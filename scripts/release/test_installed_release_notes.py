@@ -313,11 +313,14 @@ class ExtractTest(unittest.TestCase):
         # trong đó thành chữ nghiêng. Mọi dấu câu ASCII của phần thuộc code span, kể cả chuỗi backtick
         # và '\' vốn là chữ trong code, được escape để hộp thoại hiện đúng chữ GitHub hiện, rồi dòng
         # vẫn được bỏ thụt lề như mọi dòng khác. Phần còn lại của dòng, như link hay code span một dòng,
-        # giữ nguyên.
+        # giữ nguyên. slint_popup_render_test đưa đúng kết quả của ca thứ ba qua InstalledBlocks rồi
+        # bấm vào link sau backtick đóng, nên hai test phải đổi cùng nhau.
         for body, expected in (
                 ("- Run `crossdesk\n    *cache*\n  --check` and `x` now",
                  "- Run \\`crossdesk\n\\*cache\\*\n  \\-\\-check\\` and `x` now"),
                 ("Run `a\nb` and `c` [x](https://example.com)", "Run \\`a\nb\\` and `c` [x](https://example.com)"),
+                ("Run `a\nb` [Open the Linux downloads page](https://example.com/downloads)",
+                 "Run \\`a\nb\\` [Open the Linux downloads page](https://example.com/downloads)"),
                 ("Run ``C:\\path\n2. *x*``", "Run \\`\\`C\\:\\\\path\n2\\. \\*x\\*\\`\\`"),
                 ("- Run `x *y*`", None), ("Run \\`a\nb`", None)):
             with self.subTest(body=body):

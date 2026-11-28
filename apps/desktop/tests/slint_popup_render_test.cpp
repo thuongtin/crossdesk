@@ -935,30 +935,42 @@ bool VerifyUpdateRecovery(RenderTestPlatform& platform) {
              "Update installation must not be clickable behind release notes")) return false;
   if (!WriteEnglishEvidence(screen, main, "release-notes-no-sponsor")) return false;
   // Link trong notes phải tới được callback mở trình duyệt, với cả hai cách viết link mà
-  // extractor cho qua: autolink trong ngoặc nhọn và link nội dòng. Khối đi qua InstalledBlocks
-  // như notes thật, rồi bấm vào chữ đầu tiên ở góc trên bên trái vùng cuộn của hộp thoại.
+  // extractor cho qua: autolink trong ngoặc nhọn và link nội dòng. Ca thứ ba là đúng chuỗi extractor
+  // sinh cho code span kéo sang dòng sau rồi tới link (test_wrapped_code_spans_keep_their_literal_text):
+  // backtick đã escape không được làm hỏng link sau nó. Khối đi qua InstalledBlocks như notes thật,
+  // rồi bấm dọc xuống ở cách mép trái 64px của vùng cuộn tới khi mở được link: chữ không phải link ở
+  // dòng trên ngắn hơn khoảng đó, còn chữ của link dài hơn.
   std::vector<std::string> opened_links;
   main->on_open_about_link([&](slint::SharedString url) { opened_links.emplace_back(url); });
   const float notes_x = width / 2 - std::min(480.f, width - 40) / 2 + 24 + 12;
   const float notes_y = height / 2 - std::min(416.f, height - 32) / 2 + 64 + 10;
-  for (const std::string_view link_markdown :
-       {std::string_view{"<https://example.com/downloads>"},
-        std::string_view{"[Open the Linux downloads page](https://example.com/downloads)"}}) {
+  const struct {
+    std::string_view markdown;
+    size_t blocks;
+  } link_cases[] = {
+      {"<https://example.com/downloads>", 1},
+      {"[Open the Linux downloads page](https://example.com/downloads)", 1},
+      {"Run \\`a\nb\\` [Open the Linux downloads page](https://example.com/downloads)", 2},
+  };
+  for (const auto& link_case : link_cases) {
     std::vector<crossdesk::ui::ReleaseNoteBlock> link_notes;
-    for (const auto& parsed : crossdesk::release_notes_text::InstalledBlocks(link_markdown)) {
+    for (const auto& parsed : crossdesk::release_notes_text::InstalledBlocks(link_case.markdown)) {
       crossdesk::ui::ReleaseNoteBlock block{};
       block.content = parsed.content;
       block.section_gap = parsed.section_gap;
       link_notes.push_back(std::move(block));
     }
-    if (!Check(link_notes.size() == 1, "A one-line link must become one release notes block")) {
+    if (!Check(link_notes.size() == link_case.blocks,
+               "Each line of linked notes must become one release notes block")) {
       return false;
     }
     opened_links.clear();
     main->set_installed_release_notes(
         std::make_shared<slint::VectorModel<crossdesk::ui::ReleaseNoteBlock>>(std::move(link_notes)));
     screen.Settle();
-    screen.Click(notes_x + 16, notes_y + 8);
+    for (float y = notes_y + 8; opened_links.empty() && y < notes_y + 80; y += 4) {
+      screen.Click(notes_x + 64, y);
+    }
     if (!Check(opened_links == std::vector<std::string>{"https://example.com/downloads"} &&
                    main->get_release_welcome_open(),
                "A link in the installed release notes must open its URL")) return false;
