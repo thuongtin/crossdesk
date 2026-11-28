@@ -1,0 +1,43 @@
+diff --git a/gio/meson.build b/gio/meson.build
+index 854b95a..1a49523 100644
+--- a/gio/meson.build
++++ b/gio/meson.build
+@@ -1,8 +1,8 @@
+ gio_c_args = [
+   '-DG_LOG_DOMAIN="GLib-GIO"',
+   '-DGIO_LAUNCH_DESKTOP="@0@"'.format(glib_prefix / multiarch_libexecdir / 'gio-launch-desktop'),
+-  '-DGIO_MODULE_DIR="@0@"'.format(glib_giomodulesdir),
+-  '-DLOCALSTATEDIR="@0@"'.format(glib_localstatedir),
++  '-DGIO_MODULE_DIR="/usr/lib/gio/modules"',
++  '-DLOCALSTATEDIR="/var"',
+ ]
+ 
+ gio_c_args_internal = [
+diff --git a/glib/libcharset/meson.build b/glib/libcharset/meson.build
+index f286b48..8db9316 100644
+--- a/glib/libcharset/meson.build
++++ b/glib/libcharset/meson.build
+@@ -1,6 +1,6 @@
+ charset_lib = static_library('charset', 'localcharset.c',
+   include_directories : configinc,
+   pic : true,
+-  c_args : [ '-DGLIB_CHARSETALIAS_DIR="@0@"'.format(glib_charsetaliasdir) ],
++  c_args : [ '-DGLIB_CHARSETALIAS_DIR="/usr/lib"' ],
+   gnu_symbol_visibility : 'hidden',
+ )
+diff --git a/meson.build b/meson.build
+index 5c58e61..6090035 100644
+--- a/meson.build
++++ b/meson.build
+@@ -2338,9 +2338,9 @@ glib_conf.set('HAVE_BIND_TEXTDOMAIN_CODESET', have_bind_textdomain_codeset)
+ glib_conf.set('HAVE_DCGETTEXT', 1)
+ glib_conf.set('HAVE_GETTEXT', 1)
+ 
+-glib_conf.set_quoted('GLIB_LOCALE_DIR', join_paths(glib_datadir, 'locale'))
++glib_conf.set_quoted('GLIB_LOCALE_DIR', '/usr/share/locale')
+ 
+-glib_conf.set_quoted('GLIB_LOCALSTATEDIR', glib_localstatedir)
++glib_conf.set_quoted('GLIB_LOCALSTATEDIR', '/var')
+ glib_conf.set_quoted('GLIB_RUNSTATEDIR', glib_runstatedir)
+ 
+ # libmount is only used by gio, but we need to fetch the libs to generate the
