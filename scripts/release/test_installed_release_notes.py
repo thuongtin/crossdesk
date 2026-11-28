@@ -308,6 +308,21 @@ class ExtractTest(unittest.TestCase):
         # Dòng đầu thụt dưới bốn cột đọc riêng vẫn như cũ, nên chỉ mất phần thụt lề.
         self.assertEqual(notes.extract("## Changes\n\n   - a\n\n    code"), "- a\n\n    code")
 
+    def test_wrapped_code_spans_keep_their_literal_text(self):
+        # Hộp thoại đọc riêng từng dòng nên không thấy code span kéo sang dòng khác, và sẽ đọc "*cache*"
+        # trong đó thành chữ nghiêng. Mọi dấu câu ASCII của phần thuộc code span, kể cả chuỗi backtick
+        # và '\' vốn là chữ trong code, được escape để hộp thoại hiện đúng chữ GitHub hiện, rồi dòng
+        # vẫn được bỏ thụt lề như mọi dòng khác. Phần còn lại của dòng, như link hay code span một dòng,
+        # giữ nguyên.
+        for body, expected in (
+                ("- Run `crossdesk\n    *cache*\n  --check` and `x` now",
+                 "- Run \\`crossdesk\n\\*cache\\*\n  \\-\\-check\\` and `x` now"),
+                ("Run `a\nb` and `c` [x](https://example.com)", "Run \\`a\nb\\` and `c` [x](https://example.com)"),
+                ("Run ``C:\\path\n2. *x*``", "Run \\`\\`C\\:\\\\path\n2\\. \\*x\\*\\`\\`"),
+                ("- Run `x *y*`", None), ("Run \\`a\nb`", None)):
+            with self.subTest(body=body):
+                self.assertEqual(notes.extract(f"## Changes\n\n{body}"), expected or body)
+
     def test_block_quotes_are_rejected(self):
         # Markdown của Slint báo lỗi với trích dẫn, nên hộp thoại hiện cả dòng thành chữ thô và link
         # trong đó không bấm được. Trích dẫn trong mục list, ngay sau đoạn văn hay chỉ có ">" cũng vậy.
@@ -354,10 +369,13 @@ class ExtractTest(unittest.TestCase):
                            ("> [manual]: ./manual", 3), ("- [manual]: ./manual", 3)):
             with self.subTest(body=body):
                 self.assert_rejected("## Changes\n\n" + body, DEFINITION.format(line))
-        # Dòng trông như định nghĩa nhưng nằm trong code span nhiều dòng hay nối tiếp đoạn văn là chữ
-        # trên GitHub, và hộp thoại cũng hiện nguyên chữ của nó. Dòng nối tiếp "2. ..." được escape để
-        # hộp thoại, vốn đọc riêng từng dòng, không mở list ở đó.
-        for body, expected in (("- Run `crossdesk\n[notice]: https://example.com\n--check`", None),
+        # Dòng trông như định nghĩa nhưng nối tiếp đoạn văn hay nằm trong code span nhiều dòng là chữ
+        # trên GitHub, và hộp thoại cũng hiện nguyên chữ của nó. Hộp thoại đọc riêng từng dòng, nên
+        # dòng nối tiếp "2. ..." được escape để không mở list ở đó, và phần thuộc code span nhiều dòng
+        # được escape ở mọi dấu câu.
+        for body, expected in (("- Run `crossdesk\n[notice]: https://example.com\n--check`",
+                                "- Run \\`crossdesk\n\\[notice\\]\\: https\\:\\/\\/example\\.com\n\\-\\-check\\`"),
+                               ("Read the guide\n[guide]: ./guide", None),
                                ("Read the guide\n2. [guide]: ./guide", "Read the guide\n2\\. [guide]: ./guide")):
             with self.subTest(body=body):
                 self.assertEqual(notes.extract("## Changes\n\n" + body), expected or body)

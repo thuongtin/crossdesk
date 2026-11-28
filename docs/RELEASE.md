@@ -347,7 +347,7 @@ GitHub. Bấm link `https://` trong hộp thoại thì mở nó bằng trình du
   Changes bằng list. Ô của hàng thân bảng vượt quá số ô của hàng tiêu đề thì GitHub bỏ đi, nên
   script cũng cắt chúng khỏi notes nhúng và không kiểm gì trong đó: hộp thoại chỉ hiện các ô GitHub
   hiện, và ảnh hay HTML trong ô thừa không còn làm Markdown của Slint hiện cả hàng thành chữ thô.
-- Hộp thoại đọc riêng từng dòng, nên script viết lại hai loại dòng trong notes nhúng (file
+- Hộp thoại đọc riêng từng dòng, nên script viết lại ba loại dòng trong notes nhúng (file
   `.md` của release vẫn giữ nguyên) để chúng hiện như trên GitHub:
   - Dòng không thuộc khối code mà thụt từ bốn cột trở lên, như mục list lồng sâu
     `    - See [guide](https://...)` hay dòng nối tiếp của mục list lồng, được bỏ thụt lề theo bội
@@ -356,6 +356,10 @@ GitHub. Bấm link `https://` trong hộp thoại thì mở nó bằng trình du
   - Dòng nối tiếp đoạn văn hay hàng bảng mà đứng riêng sẽ mở một khối khác (`2. x`, `- x`, `# x`,
     `> x`, `***`, `<div`...) được thêm `\` trước ký tự mở khối, ví dụ `2\. x`. GitHub hiện nó thành
     chữ của đoạn văn, và hộp thoại cũng vậy.
+  - Phần thuộc code span kéo sang dòng khác, như `*cache*` ở dòng giữa của một code span ba dòng,
+    được thêm `\` trước mọi dấu câu ASCII, kể cả chuỗi backtick. Đọc riêng, dòng đó không thấy phần
+    còn lại của code span nên hộp thoại sẽ hiện `*cache*` thành chữ nghiêng, còn GitHub hiện nó thành
+    chữ trong code.
   - Dòng của khối code thụt lề (sau dòng trống) giữ nguyên: cả hai nơi đều hiện nó thành chữ thô.
 - Phần ngoài mục Changes (ví dụ Downloads) không bị kiểm, trừ fence hay khối HTML chưa đóng nằm
   trước mục. Sửa script này thì chạy

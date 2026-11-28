@@ -847,7 +847,8 @@ bool VerifyUpdateRecovery(RenderTestPlatform& platform) {
   // Hộp thoại đọc riêng từng dòng, nên với Markdown của Slint một dòng thụt từ bốn cột trở lên là
   // khối code thụt lề: cả dòng thành chữ thô và link không bấm được, như mục list lồng sâu dưới đây.
   // Extractor bỏ thụt lề của dòng đó và thêm `\` trước ký tự mở khối của dòng nối tiếp đoạn văn
-  // ("2\. more"), nên hộp thoại hiện link được và hiện chữ của đoạn văn như GitHub.
+  // ("2\. more"), nên hộp thoại hiện link được và hiện chữ của đoạn văn như GitHub. Phần thuộc code
+  // span kéo sang dòng khác được escape ở mọi dấu câu, nên "*cache*" và '\' trong code vẫn là chữ.
   if (!Check(!slint::StyledText::from_markdown("    - See [guide](https://example.com)"),
              "Slint Markdown must read a line indented four columns as code")) return false;
   const struct {
@@ -860,9 +861,12 @@ bool VerifyUpdateRecovery(RenderTestPlatform& platform) {
       {"Text", nullptr},
       {"2\\. more", "2. more"},
       {"\\- more", "- more"},
+      {"\\*cache\\*", "*cache*"},
+      {"C\\:\\\\path\\`", "C:\\path`"},
   };
   const auto rewritten = crossdesk::release_notes_text::InstalledBlocks(
-      "- Linux\n  - Installation\n- See [guide](https://example.com)\n\nText\n2\\. more\n\\- more");
+      "- Linux\n  - Installation\n- See [guide](https://example.com)\n\nText\n2\\. more\n\\- more\n"
+      "\\*cache\\*\nC\\:\\\\path\\`");
   blocks_match = rewritten.size() == std::size(rewritten_blocks) &&
                  *slint::StyledText::from_markdown("- See [guide](https://example.com)") !=
                      slint::StyledText::from_plain_text("- See [guide](https://example.com)");

@@ -12,7 +12,8 @@ import argparse
 import re
 import sys
 import unicodedata
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
+from itertools import accumulate
 from pathlib import Path
 
 # Ranh giới mục chỉ tính tiêu đề ATX ở cột 0 nằm ngoài code fence và khối HTML ở cấp cao nhất. Dòng
@@ -321,7 +322,8 @@ def scan(lines):
     inline_lines cho nội dung nội dòng của đoạn văn, tiêu đề và ô bảng ở mọi cấp, trừ ô thừa mà
     GitHub bỏ đi. quotes là tập chỉ số các dòng mở trích dẫn ở mọi cấp. rewritten là dict từ chỉ số
     dòng tới dòng viết lại cho notes nhúng: hàng thân bảng có ô thừa, ở mọi cấp, được cắt sau dấu '|'
-    đóng ô cuối mà GitHub giữ lại, và dòng không phải code được dialog_line viết lại khi cần.
+    đóng ô cuối mà GitHub giữ lại, dấu câu thuộc code span kéo sang dòng khác được escape, và dòng
+    không phải code được dialog_line viết lại khi cần.
 
     Fence thụt một tới ba dấu cách vẫn ở cấp cao nhất, trừ khi nó thuộc một mục list hay trích dẫn,
     như dòng đóng "  ```" của mục "- ```sh". Vì vậy scan giữ ngăn xếp khối chứa đang mở cùng khối lá
@@ -334,6 +336,9 @@ def scan(lines):
     # một dòng.
     units = []
     rewritten = {}
+    # Chỉ số dòng không phải code mà dialog_line viết lại khi cần, tới cờ continuation của nó. scan chỉ
+    # viết lại chúng sau khi inline_lines tìm được các code span kéo sang dòng sau.
+    dialog_lines = {}
     # Khối chứa đang mở, từ ngoài vào trong: None là trích dẫn, list là mục list, FOOTNOTE là footnote.
     containers = []
     fence = None  # (ký tự, độ dài) của code fence đang mở trong khối chứa trong cùng
@@ -455,9 +460,7 @@ def scan(lines):
             paragraph.append((index, raw_text_at(raw, len(expanded) - len(rest))))
             header = rest
             kinds.append("text")
-            lazy = dialog_line(raw, True)
-            if lazy is not None:
-                rewritten[index] = lazy
+            dialog_lines[index] = True
             continue
         continues_paragraph = paragraph is not None and all_matched and not opened and leaf is None
         table_row = table_row and not opened and leaf is None
@@ -516,10 +519,24 @@ def scan(lines):
         kinds.append(kind)
         # Dòng của khối code thụt lề giữ nguyên: hộp thoại cũng hiện nó thành chữ thô như GitHub.
         if leaf != "code":
-            line = dialog_line(rewritten.get(index, raw), continues_paragraph or table_row)
-            if line is not None:
-                rewritten[index] = line
-    return kinds, unclosed, inline_lines(units, frozenset(footnote_labels)), quotes, rewritten
+            dialog_lines[index] = continues_paragraph or table_row
+    inline = inline_lines(units, frozenset(footnote_labels))
+    for index, continuation in dialog_lines.items():
+        line = rewritten.get(index, lines[index])
+        if index in inline["code"]:
+            # Hộp thoại đọc riêng dòng này nên không thấy phần code span nằm ở dòng khác, và đọc
+            # "*cache*" trong đó thành chữ nghiêng. Thêm '\' trước từng dấu câu ASCII của phần thuộc code
+            # span, kể cả chuỗi backtick, để hộp thoại hiện đúng chữ đó như GitHub.
+            chars = list(lines[index])
+            for distance in inline["code"][index]:
+                chars[-distance] = "\\" + chars[-distance]
+            line = "".join(chars)
+        rewrite = dialog_line(line, continuation)
+        if rewrite is not None:
+            line = rewrite
+        if line != lines[index]:
+            rewritten[index] = line
+    return kinds, unclosed, inline, quotes, rewritten
 
 
 def link_destination_end(text, position):
@@ -799,7 +816,7 @@ def bare_url_end(text, index, start, limit, rejected_before=-1):
     return (end if end > index else None), rejected_before
 
 
-def inline_offsets(text, position, definitions=frozenset(), footnotes=frozenset()):
+def inline_offsets(text, position, definitions=frozenset(), footnotes=frozenset(), spans=None):
     """Các (vị trí, loại) mà hộp thoại hiện khác GitHub trong nội dung nội dòng text, tính từ position.
 
     Loại "html" là chỗ bắt đầu một đoạn HTML thô. Loại "reference" là dấu '[' hay '![' mở link hoặc ảnh
@@ -821,6 +838,9 @@ def inline_offsets(text, position, definitions=frozenset(), footnotes=frozenset(
     của link và nhãn "[...]" của link tham chiếu không chứa HTML hay link tham chiếu, còn '<' không mở
     được thẻ nào như trong "a < b" hay "x<limit" là chữ. Như tiện ích footnotes của GitHub, "[^...]"
     không thành link là chỗ gọi footnote, và mọi thứ bên trong nó chỉ còn là chữ của nhãn.
+
+    Khi spans là một list, hàm thêm vào đó (vị trí đầu, vị trí sau cùng) của mọi code span kéo sang
+    dòng sau, tính cả hai chuỗi backtick.
     """
     found = []
     newlines = [match.start() for match in re.finditer("\n", text)]
@@ -847,6 +867,7 @@ def inline_offsets(text, position, definitions=frozenset(), footnotes=frozenset(
         if char == "\\" and text[index + 1:index + 2] in ASCII_PUNCTUATION:
             index += 2
         elif char == "`":
+            opener = index
             run_end = index
             while run_end < len(text) and text[run_end] == "`":
                 run_end += 1
@@ -859,6 +880,8 @@ def inline_offsets(text, position, definitions=frozenset(), footnotes=frozenset(
                         last_runs[len(run.group())] = run.start()
                     if len(run.group()) == length:
                         index = run.end()
+                        if spans is not None and bisect_left(newlines, opener) < bisect_left(newlines, index):
+                            spans.append((opener, index))
                         break
                 else:
                     scanned_to_end = True
@@ -924,6 +947,10 @@ def inline_lines(units, footnotes=frozenset()):
     "definition" cho các dòng của định nghĩa link tham chiếu mà GitHub bỏ khỏi trang. Như cmark-gfm,
     mọi định nghĩa trong notes được gom trước, nên link dùng được định nghĩa nằm ở bất kỳ đâu, kể cả
     phía sau nó.
+
+    Riêng "code" là dict từ chỉ số dòng tới khoảng cách tính từ cuối dòng của từng dấu câu ASCII mà
+    dòng đó góp vào một code span kéo sang dòng khác. Nội dung của dòng là phần đuôi của dòng gốc,
+    nên khoảng cách đó cũng đúng trên dòng gốc.
     """
     labels = []
     contents = []
@@ -937,7 +964,7 @@ def inline_lines(units, footnotes=frozenset()):
         contents.append((text, start, entries))
     definitions = frozenset(labels)
     found = {"html": set(), "reference": set(), "footnote": set(), "split": set(), "url": set(),
-             "image": set(), "wrapped": set(), "definition": set()}
+             "image": set(), "wrapped": set(), "definition": set(), "code": {}}
 
     def line_of(offset, entries):
         """Chỉ số dòng chứa vị trí offset trong nội dung ghép từ entries."""
@@ -955,8 +982,17 @@ def inline_lines(units, footnotes=frozenset()):
                 break
             found["definition"].add(line_index)
             consumed += len(content) + 1
-        for offset, kind in inline_offsets(text, start, definitions, footnotes):
+        spans = []
+        for offset, kind in inline_offsets(text, start, definitions, footnotes, spans):
             found[kind].add(line_of(offset, entries))
+        # Vị trí ngay sau dấu xuống dòng của từng dòng trong text, tức đầu dòng kế tiếp.
+        line_ends = list(accumulate(len(content) + 1 for _, content in entries))
+        for span_start, span_end in spans:
+            for position in range(span_start, span_end):
+                if text[position] in ASCII_PUNCTUATION:
+                    line = bisect_right(line_ends, position)
+                    # Nội dung là phần đuôi của dòng gốc, nên khoảng cách tới cuối dòng giữ nguyên.
+                    found["code"].setdefault(entries[line][0], []).append(line_ends[line] - 1 - position)
     return found
 
 

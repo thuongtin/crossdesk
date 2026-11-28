@@ -29,7 +29,8 @@ namespace crossdesk::release_notes_text {
 // lồng trong mục list, có trích dẫn, HTML hay tiêu đề setext, nên notes nhúng không có những thứ
 // đó. Extractor cũng bỏ thụt lề của dòng thụt từ bốn cột trở lên mà không thuộc khối code, và thêm
 // `\` trước ký tự mở khối của dòng nối tiếp đoạn văn hay hàng bảng, nên mỗi dòng đọc riêng ở đây
-// không thành khối code thụt lề hay mục list mà GitHub không dựng.
+// không thành khối code thụt lề hay mục list mà GitHub không dựng. Phần thuộc code span kéo sang
+// dòng khác có `\` trước mọi dấu câu ASCII, nên "*cache*" trong đó vẫn là chữ thay vì chữ nghiêng.
 inline std::vector<Block> InstalledBlocks(std::string_view markdown) {
   static constexpr std::string_view kBlank = " \t";
   std::vector<Block> blocks;
@@ -69,8 +70,8 @@ inline std::vector<Block> InstalledBlocks(std::string_view markdown) {
   const auto append_markdown = [&](std::string_view line) {
     auto parsed = slint::StyledText::from_markdown(line);
     // Markdown của Slint đọc riêng dòng này, nên dòng trông như định nghĩa link "[notice]: https://x",
-    // như dòng giữa của một code span nhiều dòng hay dòng "2. [a]: /u" nối tiếp đoạn văn, chỉ còn
-    // dấu list hoặc rỗng. GitHub vẫn hiện chữ của dòng đó, nên hộp thoại cũng giữ nguyên chữ.
+    // như dòng "[guide]: ./guide" nối tiếp đoạn văn, chỉ còn dấu list hoặc rỗng. GitHub vẫn hiện chữ
+    // của dòng đó, nên hộp thoại cũng giữ nguyên chữ.
     if (parsed) {
       const std::string_view prefix = list_prefix(line);
       const auto bare = prefix.size() < line.size() ? slint::StyledText::from_markdown(prefix)
