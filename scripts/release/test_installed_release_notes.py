@@ -486,14 +486,17 @@ class ExtractTest(unittest.TestCase):
         # Khi dòng gốc trông như mục task, tiện ích tasklist của cmark-gfm bỏ ba ký tự gốc tính từ chỗ
         # đang đọc của mục list trong cùng, như "\v[x" sau dấu list hay "-\v[" ở dòng nối tiếp một mục
         # không còn đoạn văn hay bảng mở.
-        for body in ("- \v[x] Done", "- \f[ ] Todo", "- A\n\n  -\v[x] Done", "- # H\n  -\v[x] Done"):
+        for body in ("- \v[x] Done", "- \f[ ] Todo", "- A\n\n  -\v[x] Done", "- # H\n  -\v[x] Done",
+                     "- -\n\n  B\n\n  -\v[x] Done"):
             with self.subTest(body=body):
                 self.assertEqual(notes.extract(f"## Changes\n\n{body}{downloads}"), body)
         # Ba ký tự đó có thể chừa lại "[x]" (tab chỉ tính là một ký tự), và không có ô đánh dấu khi đoạn
-        # văn, bảng hay mục list lồng của mục còn mở, hoặc khi khối trong cùng không phải mục list.
+        # văn, bảng hay mục list lồng của mục còn mở, hoặc khi khối trong cùng không phải mục list. Dòng
+        # trống đóng mục list lồng rỗng nhưng list chứa nó vẫn mở tới dòng không trống kế tiếp.
         for body, line in (("- A\n\n \t-\v[x] Done", 5), ("- A\n\n  1234567890. [x] Done", 5),
                            ("- A\n  -\v[x] Done", 4), ("- A\n  | a | b |\n  | - | - |\n  -\v[x] | Done", 6),
-                           ("- A\n  - B\n\n  -\v[x] Done", 6), ("-\v[x] Done", 3)):
+                           ("- A\n  - B\n\n  -\v[x] Done", 6), ("-\v[x] Done", 3),
+                           ("- -\n\n  -\v[x] Done", 5), ("- + -\n\n\n    +\f[X] Done", 6)):
             with self.subTest(body=body):
                 self.assert_rejected(f"## Changes\n\n{body}{downloads}", REFERENCE.format(line))
 

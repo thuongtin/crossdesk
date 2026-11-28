@@ -351,11 +351,21 @@ def scan(lines):
     quotes = set()
     unclosed = None
     footnote_labels = []  # khoá label_key của nhãn mọi định nghĩa footnote
+    # Số khối chứa còn lại khi dòng trống kết thúc một mục list rỗng, hoặc None. cmark-gfm đóng mục
+    # đó nhưng list chứa nó vẫn mở bên trong khối chứa trong cùng còn lại, tới dòng không trống kế tiếp.
+    open_list_depth = None
     for index, raw in enumerate(lines):
         expanded = raw.expandtabs(4)
         rest, matched = match_containers(expanded, containers)
         blank = not rest.strip(" ")
         all_matched = matched == len(containers)
+        # Khối mà cmark-gfm đưa cho tiện ích tasklist ở dòng này là list còn mở đó khi dòng khớp đủ
+        # các khối chứa còn lại, như "  -\v[x] Done" sau "- -" và một dòng trống.
+        in_open_list = all_matched and open_list_depth == len(containers)
+        if blank and not all_matched and isinstance(containers[matched], list):
+            open_list_depth = matched
+        elif not blank:
+            open_list_depth = None
         if all_matched:
             if fence is not None:
                 kinds.append("text" if containers else "code")
@@ -374,11 +384,12 @@ def scan(lines):
         in_paragraph = paragraph is not None and all_matched
         maybe_lazy = paragraph is not None
         # Khối mà cmark-gfm đưa cho tiện ích tasklist khi dòng không mở khối chứa mới có phải mục list
-        # không: mục list trong cùng còn khớp, khi nó không có đoạn văn hay bảng đang mở. Khi một mục
-        # list lồng bên trong không khớp, khối đó là list chứa mục lồng chứ không phải mục list.
+        # không: mục list trong cùng còn khớp, khi nó không có đoạn văn, bảng hay list lồng đang mở.
+        # Khi một mục list lồng bên trong không khớp, khối đó là list chứa mục lồng chứ không phải mục
+        # list.
         if all_matched:
             item_container = (bool(containers) and isinstance(containers[-1], list)
-                              and not in_paragraph and not table)
+                              and not in_paragraph and not table and not in_open_list)
         else:
             item_container = (matched > 0 and isinstance(containers[matched - 1], list)
                               and not isinstance(containers[matched], list))
