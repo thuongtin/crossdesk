@@ -27,7 +27,9 @@ namespace crossdesk::release_notes_text {
 // Fence chỉ mở ở cột 0 và đóng ở dòng thụt tối đa ba dấu cách, khớp
 // scripts/release/installed_release_notes.py. Extractor từ chối mục Changes có fence thụt vào hay
 // lồng trong mục list, có trích dẫn, HTML hay tiêu đề setext, nên notes nhúng không có những thứ
-// đó.
+// đó. Extractor cũng bỏ thụt lề của dòng thụt từ bốn cột trở lên mà không thuộc khối code, và thêm
+// `\` trước ký tự mở khối của dòng nối tiếp đoạn văn hay hàng bảng, nên mỗi dòng đọc riêng ở đây
+// không thành khối code thụt lề hay mục list mà GitHub không dựng.
 inline std::vector<Block> InstalledBlocks(std::string_view markdown) {
   static constexpr std::string_view kBlank = " \t";
   std::vector<Block> blocks;

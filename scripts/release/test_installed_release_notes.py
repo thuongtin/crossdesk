@@ -269,6 +269,36 @@ class ExtractTest(unittest.TestCase):
                 self.assert_rejected(f"## Changes\n\n| Change | Link |\n| - | - |\n| Fixed login | {cell} |",
                                      error.format(5))
 
+    def test_indented_lines_that_are_not_code_lose_their_indent(self):
+        # Hộp thoại đưa riêng từng dòng cho Markdown của Slint, mà dòng thụt từ bốn cột trở lên đứng
+        # một mình là khối code: Slint báo lỗi và link "guide" không bấm được. GitHub đọc các dòng này
+        # theo ngữ cảnh, như mục list lồng cấp ba hay chữ nối tiếp, nên extractor bỏ thụt lề theo bội
+        # của bốn cột. Hộp thoại vốn hiện mọi cấp list như nhau.
+        for body, expected in (
+                ("- Linux\n  - Installation\n    - See [guide](https://example.com)",
+                 "- Linux\n  - Installation\n- See [guide](https://example.com)"),
+                ("- a\n  - b\n    - See the\n      [guide](https://example.com)",
+                 "- a\n  - b\n- See the\n  [guide](https://example.com)"),
+                ("- a\n  - b\n     - c\n        - d", "- a\n  - b\n - c\n- d"),
+                ("- a\n  - b\n\t- c\n  \t- d\t[x](https://example.com)", "- a\n  - b\n- c\n- d\t[x](https://example.com)"),
+                ("- a\n  - b\n    ### c", "- a\n  - b\n### c"),
+                ("Text\n    more [x](https://example.com)", "Text\nmore [x](https://example.com)"),
+                ("- a\n  - | b |\n    | - |\n    | c | <i> |", "- a\n  - | b |\n| - |\n| c |")):
+            with self.subTest(body=body):
+                self.assertEqual(notes.extract(f"## Changes\n\n{body}"), expected)
+        # Với chữ nối tiếp đoạn văn, GitHub coi cả dòng là chữ; sau khi bỏ thụt lề, ký tự mở khối được
+        # escape để Slint cũng hiện nó thành chữ.
+        for line, expected in (("- b", "\\- b"), ("-", "\\-"), ("2. b", "2\\. b"), ("10) b", "10\\) b"),
+                               ("# b", "\\# b"), ("---", "\\---"), ("***", "\\***"), ("> b", "\\> b"),
+                               ("<div", "\\<div"), (" - b", " \\- b"), ("b - c", "b - c")):
+            with self.subTest(line=line):
+                self.assertEqual(notes.extract(f"## Changes\n\nText\n    {line}"), f"Text\n{expected}")
+        # Khối code thụt lề, ở cấp cao nhất hay trong mục list, giữ nguyên: GitHub hiện nó thành code,
+        # còn hộp thoại hiện nó thành chữ thô.
+        for body in ("Text\n\n    - b [x](https://example.com)", "- a\n\n      code"):
+            with self.subTest(body=body):
+                self.assertEqual(notes.extract(f"## Changes\n\n{body}"), body)
+
     def test_block_quotes_are_rejected(self):
         # Markdown của Slint báo lỗi với trích dẫn, nên hộp thoại hiện cả dòng thành chữ thô và link
         # trong đó không bấm được. Trích dẫn trong mục list, ngay sau đoạn văn hay chỉ có ">" cũng vậy.
@@ -316,10 +346,12 @@ class ExtractTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assert_rejected("## Changes\n\n" + body, DEFINITION.format(line))
         # Dòng trông như định nghĩa nhưng nằm trong code span nhiều dòng hay nối tiếp đoạn văn là chữ
-        # trên GitHub, và hộp thoại cũng hiện nguyên chữ của nó.
-        for body in ("- Run `crossdesk\n[notice]: https://example.com\n--check`", "Read the guide\n2. [guide]: ./guide"):
+        # trên GitHub, và hộp thoại cũng hiện nguyên chữ của nó. Dòng nối tiếp "2. ..." được escape để
+        # hộp thoại, vốn đọc riêng từng dòng, không mở list ở đó.
+        for body, expected in (("- Run `crossdesk\n[notice]: https://example.com\n--check`", None),
+                               ("Read the guide\n2. [guide]: ./guide", "Read the guide\n2\\. [guide]: ./guide")):
             with self.subTest(body=body):
-                self.assertEqual(notes.extract("## Changes\n\n" + body), body)
+                self.assertEqual(notes.extract("## Changes\n\n" + body), expected or body)
 
     def test_bare_urls_are_rejected(self):
         # GitHub tự biến URL trần thành link, còn hộp thoại hiện nó thành chữ không bấm được.

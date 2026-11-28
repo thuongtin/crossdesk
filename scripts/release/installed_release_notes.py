@@ -230,6 +230,36 @@ def raw_text_at(raw, column):
     return ""
 
 
+def dialog_line(line, continuation):
+    """Dòng line viết lại để hộp thoại, vốn đọc riêng từng dòng, hiện nó như GitHub; None khi giữ nguyên.
+
+    scan chỉ gọi hàm này cho dòng mà GitHub không đọc là code. Hộp thoại đưa riêng từng dòng cho
+    Markdown của Slint, mà dòng thụt từ bốn cột trở lên đứng một mình là khối code thụt lề: Slint báo
+    lỗi, hộp thoại hiện cả dòng thành chữ thô và link trong đó không bấm được, như mục list lồng cấp
+    ba "    - See [guide](https://example.com)". Hàm bỏ thụt lề đó theo bội của bốn cột nên tab phía
+    sau vẫn mở rộng ra cùng số cột; hộp thoại vốn hiện mọi cấp list như nhau.
+
+    Với dòng mà GitHub đọc là chữ nối tiếp đoạn văn hay hàng bảng (continuation là True), dòng đó
+    đứng một mình vẫn có thể mở khối khác, như "2. x" (số thứ tự khác 1 không ngắt được đoạn văn), "-"
+    hay "    # x" sau khi bỏ thụt lề. Khi đó hàm thêm '\\' trước ký tự mở khối để Slint hiện đúng chữ đó.
+    """
+    expanded = line.expandtabs(4)
+    indent = len(expanded) - len(expanded.lstrip(" "))
+    body = expanded[indent:]
+    if not body:
+        return None
+    # Thụt dưới bốn cột chỉ gồm dấu cách, vì tab đầu dòng luôn mở rộng tới cột 4.
+    prefix, text = (line[:indent], line[indent:]) if indent < 4 else (" " * (indent % 4), raw_text_at(line, indent))
+    marker = LIST_MARKER.match(body) if list_item(body, 0, False) is not None else None
+    if continuation and (marker is not None or body.startswith(">") or ATX_HEADING.match(body)
+                         or opening_fence(body) or THEMATIC_BREAK.match(body) or html_block(body, False) is not None):
+        # Mục list có số thứ tự được escape ở dấu '.' hay ')' sau các chữ số, khối khác ở ký tự đầu.
+        at = len(marker.group(1)) if marker is not None and marker.group(1) is not None else 0
+        text = text[:at] + "\\" + text[at:]
+    text = prefix + text
+    return None if text == line else text
+
+
 def raw_column_after(raw, column, count):
     """Cột của raw.expandtabs(4) sau count ký tự gốc, tính từ ký tự gốc chứa cột column.
 
@@ -283,15 +313,15 @@ def match_containers(line, containers):
 def scan(lines):
     """Phân loại từng dòng theo khối của cmark-gfm để tìm ranh giới mục và HTML.
 
-    Trả về (kinds, unclosed, inline, quotes, trimmed). kinds[i] là "code" cho dòng nằm trong code fence cấp cao nhất
+    Trả về (kinds, unclosed, inline, quotes, rewritten). kinds[i] là "code" cho dòng nằm trong code fence cấp cao nhất
     (kể cả dòng đóng, trừ dòng mở), "footnote" cho dòng mở định nghĩa footnote ở mọi cấp, "html" cho
     các dòng khác của khối HTML ở mọi cấp, "setext" cho dòng gạch dưới biến đoạn văn ở mọi cấp thành
     tiêu đề, và "text" cho mọi dòng khác. unclosed là (chỉ số dòng mở, tên khối) của fence hay khối
     HTML loại 1 tới 5 cấp cao nhất vẫn mở khi hết notes, hoặc None. inline là kết quả của
     inline_lines cho nội dung nội dòng của đoạn văn, tiêu đề và ô bảng ở mọi cấp, trừ ô thừa mà
-    GitHub bỏ đi. quotes là tập chỉ số các dòng mở trích dẫn ở mọi cấp. trimmed là dict từ chỉ số
-    dòng của hàng thân bảng có ô thừa, ở mọi cấp, tới dòng gốc đã cắt sau dấu '|' đóng ô cuối mà
-    GitHub giữ lại.
+    GitHub bỏ đi. quotes là tập chỉ số các dòng mở trích dẫn ở mọi cấp. rewritten là dict từ chỉ số
+    dòng tới dòng viết lại cho notes nhúng: hàng thân bảng có ô thừa, ở mọi cấp, được cắt sau dấu '|'
+    đóng ô cuối mà GitHub giữ lại, và dòng không phải code được dialog_line viết lại khi cần.
 
     Fence thụt một tới ba dấu cách vẫn ở cấp cao nhất, trừ khi nó thuộc một mục list hay trích dẫn,
     như dòng đóng "  ```" của mục "- ```sh". Vì vậy scan giữ ngăn xếp khối chứa đang mở cùng khối lá
@@ -303,7 +333,7 @@ def scan(lines):
     # bằng định nghĩa link tham chiếu; "text" là đoạn văn đứng trước bảng, "heading" và "cell" chỉ
     # một dòng.
     units = []
-    trimmed = {}
+    rewritten = {}
     # Khối chứa đang mở, từ ngoài vào trong: None là trích dẫn, list là mục list, FOOTNOTE là footnote.
     containers = []
     fence = None  # (ký tự, độ dài) của code fence đang mở trong khối chứa trong cùng
@@ -425,6 +455,9 @@ def scan(lines):
             paragraph.append((index, raw_text_at(raw, len(expanded) - len(rest))))
             header = rest
             kinds.append("text")
+            lazy = dialog_line(raw, True)
+            if lazy is not None:
+                rewritten[index] = lazy
             continue
         continues_paragraph = paragraph is not None and all_matched and not opened and leaf is None
         table_row = table_row and not opened and leaf is None
@@ -444,7 +477,7 @@ def scan(lines):
             raw_body = raw_text_at(raw, len(expanded) - len(body))
             end = table_row_end(raw_body, table_width)
             if end is not None:
-                trimmed[index] = raw[:len(raw) - (len(raw_body) - end)]
+                rewritten[index] = raw[:len(raw) - (len(raw_body) - end)]
         else:
             if leaf == "table":
                 # Dòng cuối của đoạn văn thành hàng tiêu đề của bảng, các dòng trước vẫn là đoạn văn.
@@ -481,7 +514,12 @@ def scan(lines):
         if None in opened:
             quotes.add(index)
         kinds.append(kind)
-    return kinds, unclosed, inline_lines(units, frozenset(footnote_labels)), quotes, trimmed
+        # Dòng của khối code thụt lề giữ nguyên: hộp thoại cũng hiện nó thành chữ thô như GitHub.
+        if leaf != "code":
+            line = dialog_line(rewritten.get(index, raw), continues_paragraph or table_row)
+            if line is not None:
+                rewritten[index] = line
+    return kinds, unclosed, inline_lines(units, frozenset(footnote_labels)), quotes, rewritten
 
 
 def link_destination_end(text, position):
@@ -951,10 +989,11 @@ def extract(text, publish=False):
 
     Mọi kiểm tra chạy trên dòng gốc, trước khi normalize bỏ thụt lề của dòng đầu mục. Với publish,
     dòng giữ chỗ của bản nháp cũng bị từ chối. Hàng thân bảng có ô vượt quá số ô của hàng tiêu đề
-    vào kết quả ở dạng đã cắt bỏ các ô đó, như GitHub bỏ chúng khi hiện trang release.
+    vào kết quả ở dạng đã cắt bỏ các ô đó, như GitHub bỏ chúng khi hiện trang release, và dòng mà
+    hộp thoại đọc riêng sẽ hiện khác GitHub vào kết quả ở dạng dialog_line viết lại.
     """
     lines = text.replace("\r\n", "\n").split("\n")
-    kinds, unclosed, inline, quotes, trimmed = scan(lines)
+    kinds, unclosed, inline, quotes, rewritten = scan(lines)
     candidates = [index for index, kind in enumerate(kinds) if kind == "text"]
     start = next((index for index in candidates if CHANGES_HEADING.match(lines[index])), None)
     end = len(lines) if start is None else next(
@@ -1016,8 +1055,8 @@ def extract(text, publish=False):
                              "remove the '>' and write this as plain text or a list item")
     if publish and any(lines[index].strip() == PLACEHOLDER for index in section_indexes):
         raise ValueError(f"the '## Changes' section still has the '{PLACEHOLDER}' placeholder")
-    # Hàng thân bảng có ô thừa vào notes nhúng ở dạng đã cắt, chỉ còn các ô GitHub hiện.
-    section = normalize("\n".join(trimmed.get(index, lines[index]) for index in range(start + 1, end)))
+    # Dòng mà scan viết lại vào notes nhúng ở dạng hộp thoại hiện đúng như GitHub.
+    section = normalize("\n".join(rewritten.get(index, lines[index]) for index in range(start + 1, end)))
     if not section:
         raise ValueError("the '## Changes' section of the release notes is empty")
     return section

@@ -844,6 +844,37 @@ bool VerifyUpdateRecovery(RenderTestPlatform& platform) {
   }
   if (!Check(blocks_match,
              "Installed release notes must keep lines that look like link definitions")) return false;
+  // Hộp thoại đọc riêng từng dòng, nên với Markdown của Slint một dòng thụt từ bốn cột trở lên là
+  // khối code thụt lề: cả dòng thành chữ thô và link không bấm được, như mục list lồng sâu dưới đây.
+  // Extractor bỏ thụt lề của dòng đó và thêm `\` trước ký tự mở khối của dòng nối tiếp đoạn văn
+  // ("2\. more"), nên hộp thoại hiện link được và hiện chữ của đoạn văn như GitHub.
+  if (!Check(!slint::StyledText::from_markdown("    - See [guide](https://example.com)"),
+             "Slint Markdown must read a line indented four columns as code")) return false;
+  const struct {
+    const char* text;
+    const char* plain;
+  } rewritten_blocks[] = {
+      {"- Linux", nullptr},
+      {"  - Installation", nullptr},
+      {"- See [guide](https://example.com)", nullptr},
+      {"Text", nullptr},
+      {"2\\. more", "2. more"},
+      {"\\- more", "- more"},
+  };
+  const auto rewritten = crossdesk::release_notes_text::InstalledBlocks(
+      "- Linux\n  - Installation\n- See [guide](https://example.com)\n\nText\n2\\. more\n\\- more");
+  blocks_match = rewritten.size() == std::size(rewritten_blocks) &&
+                 *slint::StyledText::from_markdown("- See [guide](https://example.com)") !=
+                     slint::StyledText::from_plain_text("- See [guide](https://example.com)");
+  for (size_t index = 0; blocks_match && index < rewritten.size(); ++index) {
+    const auto& expected = rewritten_blocks[index];
+    const auto markdown = slint::StyledText::from_markdown(expected.text);
+    blocks_match = markdown && rewritten[index].content == *markdown &&
+                   (expected.plain == nullptr ||
+                    *markdown == slint::StyledText::from_plain_text(expected.plain));
+  }
+  if (!Check(blocks_match,
+             "Installed release notes must show dedented and escaped lines as GitHub does")) return false;
   // Markdown của Slint báo lỗi với trích dẫn, kể cả trích dẫn trong mục list, nên hộp thoại hiện cả
   // dòng thành chữ thô và link trong đó không bấm được. Vì vậy extractor từ chối trích dẫn.
   if (!Check(!slint::StyledText::from_markdown("> See [the guide](https://example.com)") &&
