@@ -1,0 +1,115 @@
+"""Kiểm thử build_path_leaks.py: so home theo hai kiểu dấu gạch, UTF-16LE, tên tài khoản theo từ.
+
+Chạy: python3 -B -m unittest discover -s scripts/release -p test_build_path_leaks.py
+"""
+
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+
+SCRIPT = Path(__file__).resolve().with_name("build_path_leaks.py")
+spec = importlib.util.spec_from_file_location("build_path_leaks", SCRIPT)
+leaks = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(leaks)
+
+# Danh tính giả; không phải tài khoản build thật.
+WINDOWS = ("C:\\Users\\Quokka", "Quokka")
+MAC = ("/Users/quokka", "quokka")
+HOME = leaks.HOME_CATEGORY
+ACCOUNT = leaks.ACCOUNT_CATEGORY
+
+
+def counts(data, *identities):
+    patterns, _ = leaks.build_patterns(list(identities))
+    return dict(leaks.scan_bytes(data, patterns))
+
+
+class PatternTest(unittest.TestCase):
+    def test_windows_home_matches_both_slash_styles_and_any_case(self):
+        data = b"c:/users/QUOKKA/AppData/x.c\0C:\\Users\\Quokka\\.cargo\\y.rs"
+        self.assertEqual(counts(data, WINDOWS), {HOME: 2, ACCOUNT: 2})
+
+    def test_wide_strings_are_found(self):
+        data = "C:\\Users\\Quokka\\AppData\\Local\\.xmake".encode("utf-16-le")
+        self.assertEqual(counts(data, WINDOWS), {HOME: 1, ACCOUNT: 1})
+
+    def test_account_inside_another_word_is_ignored(self):
+        self.assertEqual(counts(b"quokkas squokka QuokkaBot", MAC), {})
+        self.assertEqual(counts("quokkas".encode("utf-16-le"), MAC), {})
+
+    def test_account_alone_is_reported(self):
+        self.assertEqual(counts(b"built by quokka.", MAC), {ACCOUNT: 1})
+
+    def test_trailing_slash_in_identity_is_ignored(self):
+        self.assertEqual(counts(b"/Users/quokka/build", ("/Users/quokka/", "quokka")), {HOME: 1, ACCOUNT: 1})
+
+    def test_generic_account_is_checked_by_home_only(self):
+        patterns, skipped = leaks.build_patterns([("/root", "root")])
+        self.assertEqual(skipped, 1)
+        self.assertEqual(dict(leaks.scan_bytes(b"/root/org/a11y root", patterns)), {HOME: 1})
+
+    def test_clean_data_has_no_hits(self):
+        self.assertEqual(counts(b"~/.xmake/packages/r/rust/lib.rlib /usr/lib/ssl", MAC, WINDOWS), {})
+
+
+class IdentityTest(unittest.TestCase):
+    def test_reads_home_and_account(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "windows.txt"
+            path.write_text("\ufeffhome=C:\\Users\\Quokka\r\naccount=Quokka\r\n", encoding="utf-8")
+            self.assertEqual(leaks.read_identity(path), WINDOWS)
+
+    def test_rejects_incomplete_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "linux.txt"
+            path.write_text("home=/home/quokka\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                leaks.read_identity(path)
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, root, *args):
+        output = io.StringIO()
+        argv = ["build_path_leaks.py", *args, str(root)]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(leaks, "local_identity", return_value=MAC), \
+                contextlib.redirect_stdout(output):
+            return leaks.main(), output.getvalue()
+
+    def test_reports_counts_without_the_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "gate"
+            (root / "sub").mkdir(parents=True)
+            (root / "sub" / "a.dll").write_bytes("C:\\Users\\Quokka\\src".encode("utf-16-le"))
+            (root / "clean.exe").write_bytes(b"nothing here")
+            identity = Path(directory) / "windows.txt"
+            identity.write_text("home=C:\\Users\\Quokka\naccount=Quokka\n", encoding="utf-8")
+            status, output = self.run_main(root, "--identity", str(identity))
+        self.assertEqual(status, 1)
+        self.assertIn("gate/sub/a.dll: build account name x1, build home path x1", output)
+        self.assertIn("1 of 2 files", output)
+        self.assertNotIn("quokka", output.lower())
+
+    def test_passes_clean_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "app"
+            root.mkdir()
+            (root / "bin").write_bytes(b"~/src/main.cpp")
+            status, output = self.run_main(root)
+        self.assertEqual(status, 0)
+        self.assertIn("passed: 1 files", output)
+
+    def test_missing_input_is_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with contextlib.redirect_stderr(io.StringIO()):
+                status, _ = self.run_main(Path(directory) / "missing")
+        self.assertEqual(status, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,6 +7,8 @@ crossdesk.ecom.io.vn, khoá công khai Ed25519 của fork) và không còn đị
 hay trang issue của upstream. Với gói Linux, cổng còn kiểm runtime Slint nạp fontconfig của hệ thống
 và trường Depends khai báo đủ thư viện mà app nạp bằng dlopen. Với --notes, file thực thi chính phải
 chứa nguyên văn mục Changes của release notes (nội dung hộp thoại Release Notes sau khi cài).
+Mọi tệp trong gói (và bộ cài Windows) không được chứa thư mục home hay tên tài khoản của máy build,
+lấy từ máy đang chạy gate và từ tệp gate/build-identity/<nền tảng>.txt do script build ghi ra.
 Mặc định chỉ cảnh báo; với --strict thì thoát mã khác 0 khi có lỗi.
 """
 
@@ -14,6 +16,7 @@ import argparse
 import io
 import lzma
 import gzip
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -21,6 +24,11 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
+
+# Nạp module anh em theo đường dẫn tệp để chạy được cả với python3 -I.
+_SPEC = importlib.util.spec_from_file_location("build_path_leaks", Path(__file__).with_name("build_path_leaks.py"))
+LEAKS = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(LEAKS)
 
 FEED_PATH = "/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json"
 # Trình cập nhật của fork chỉ chấp nhận URL asset https://github.com/thuongtin/crossdesk/releases/
@@ -230,6 +238,57 @@ def linux_binaries(package):
     return found, problems
 
 
+def tree_files(prefix, root):
+    """Các tệp thường dưới root (không theo symlink), nhãn tương đối để log không mang đường dẫn dist."""
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and not path.is_symlink():
+            yield f"{prefix}:{path.relative_to(root).as_posix()}", path.read_bytes()
+
+
+def deb_files(package):
+    members = read_ar_members(package.read_bytes())
+    for prefix in ("control.tar", "data.tar"):
+        with read_tar_member(members, prefix, package) as archive:
+            for member in archive:
+                if member.isreg():
+                    yield f"{package.name}:{member.name.removeprefix('./')}", archive.extractfile(member).read()
+
+
+def artifact_files(platform, dist, version, scratch):
+    """Mọi tệp mà người dùng nhận được trong gói của một nền tảng."""
+    if platform == "macos":
+        package = dist / f"crossdesk-macos-arm64-{version}.pkg"
+        expanded = scratch / "expanded"
+        subprocess.run(["/usr/sbin/pkgutil", "--expand-full", str(package), str(expanded)],
+                       check=True, stdout=subprocess.DEVNULL)
+        yield from tree_files(package.name, expanded)
+    elif platform == "windows":
+        # Bộ cài NSIS nén payload, nên các tệp nó đóng gói được quét qua bản sao trong gate/windows
+        # (build.ps1 chép đúng các tệp mà nsis_script.nsi đưa vào); phần không nén thì quét trực tiếp.
+        installer = dist / f"crossdesk-win-x64-{version}.exe"
+        yield installer.name, installer.read_bytes()
+        yield from tree_files("windows", dist / "gate" / "windows")
+    elif platform == "linux":
+        for package in LINUX_PACKAGES:
+            yield from deb_files(dist / f"{package}-linux-amd64-{version}.deb")
+    else:
+        raise ValueError(f"unknown platform {platform}")
+
+
+def check_build_paths(platform, dist, version):
+    """Trả về lỗi khi tệp trong gói còn mang home hoặc tên tài khoản của máy build (chỉ ghi số đếm)."""
+    identity = dist / "gate" / "build-identity" / f"{platform}.txt"
+    if not identity.is_file():
+        return [f"{platform}: build identity gate/build-identity/{identity.name} is missing; "
+                f"rebuild with the current release scripts"]
+    patterns, _ = LEAKS.build_patterns([LEAKS.local_identity(), LEAKS.read_identity(identity)])
+    with tempfile.TemporaryDirectory(prefix="crossdesk-gate-") as directory:
+        scanned, problems = LEAKS.scan_items(artifact_files(platform, dist, version, Path(directory)), patterns)
+    if scanned == 0:
+        return [f"{platform}: build-path leak check found no files to scan"]
+    return [f"{problem} (build machine path leak)" for problem in problems]
+
+
 def collect(platform, dist, version):
     """Trả về các file thực thi cần kiểm và lỗi đã tìm thấy ở thư viện đi kèm gói."""
     if platform == "macos":
@@ -270,6 +329,7 @@ def main():
             binaries, problems = collect(platform, args.dist, args.version)
             for label, data, is_main in binaries:
                 problems.extend(check_binary(label, data, args.public_key, is_main, notes))
+            problems.extend(check_build_paths(platform, args.dist, args.version))
         except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
             problems = [f"{platform}: cannot inspect build output: {error}"]
         status = "PASS" if not problems else "FAIL"

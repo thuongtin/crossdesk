@@ -23,6 +23,9 @@ Tài liệu này mô tả quy trình phát hành lặp lại được cho fork `
 | `scripts/release/installed_release_notes.py` | Tách mục `## Changes` của release notes để nhúng vào hộp thoại Release Notes của app |
 | `scripts/release/test_installed_release_notes.py` | Unit test của `installed_release_notes.py` (xem bước 3 của mục 4) |
 | `scripts/release/check_conformance.py` | Fork-conformance gate trên file thực thi trong từng gói |
+| `scripts/release/build_path_leaks.py` | Tìm thư mục home và tên tài khoản của máy build trong artifact (xem [Đường dẫn của máy build](#đường-dẫn-của-máy-build)) |
+| `scripts/release/test_build_path_leaks.py` | Unit test của `build_path_leaks.py` |
+| `apps/desktop/xmake/build_paths.lua` | Option `CROSSDESK_REMAP_BUILD_PATHS`: đổi thư mục home của máy build thành `~` lúc biên dịch |
 | `scripts/release/make_release_feed.py` | Ký payload Ed25519 và sinh feed mới, không push |
 | `scripts/release/publish.sh` | Tạo release, đọc lại asset, công bố, rồi mới cập nhật feed |
 | `scripts/release/release.env.example` | Mẫu cấu hình máy build và tên identity ký |
@@ -218,7 +221,9 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     `LINUX_RUNTIME_DEPENDS` trong gate; thêm thư viện nạp động mới thì sửa cả hai;
   - file thực thi chính chứa nguyên văn `INSTALLED_RELEASE_NOTES.md` (mục `## Changes` của release
     notes, xem bước 3), so trọn từ marker đứng trước tới byte NUL kết thúc, tức hộp thoại Release
-    Notes của bản cài mới hiện đúng ghi chú của bản này, không thừa không thiếu dòng nào.
+    Notes của bản cài mới hiện đúng ghi chú của bản này, không thừa không thiếu dòng nào;
+  - không tệp nào trong gói chứa thư mục home hay tên tài khoản của máy build (xem
+    [Đường dẫn của máy build](#đường-dẫn-của-máy-build)).
 
   Ở dry-run gate chỉ cảnh báo; ở `--publish` gate trượt là dừng. Gate cố ý trượt trên mã upstream
   thuần (updater và signaling mặc định của upstream): chỉ publish khi `mcp` đã mang logic fork
@@ -230,6 +235,11 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
   bundle version (kiểm cả bản dry-run, vì hậu tố ngày hay chữ không ảnh hưởng tới giá trị mong
   đợi; trượt khi `--publish` thì dừng ngay sau khi đóng gói). Không chứa họ tên hay Team ID.
 - `gate/windows-signing.txt`: trạng thái ký gói Windows.
+- `gate/windows/`: bản sao các tệp mà bộ cài Windows đóng gói (file `.exe`, `.dll` và thư mục
+  `usbmmidd_v2`), vì bộ cài nén payload nên gate quét qua bản sao này.
+- `gate/build-identity/<platform>.txt`: thư mục home và tên tài khoản của máy build từng nền tảng,
+  để gate tìm chúng trong artifact. Chỉ nằm trong `dist/`, không tải lên release; không dán nội
+  dung tệp này vào repo, issue hay PR.
 - `gate/linux/apt-simulate-*.txt`: kết quả giả lập cài đặt trên Ubuntu 20.04.
 - `logs/<platform>.log`: log đầy đủ từng nền tảng. `FAILED_PLATFORMS.txt` xuất hiện nếu có nền
   tảng build lỗi (các nền tảng còn lại vẫn được gate và tính checksum).
@@ -237,6 +247,60 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
   không truyền `--notes`.
 - `INSTALLED_RELEASE_NOTES.md`: mục `## Changes` của `RELEASE_NOTES.md`, được viết trước khi build
   và nhúng vào app của cả ba nền tảng (bước 3).
+
+#### Đường dẫn của máy build
+
+Tới bản `v1.7.7-5`, gói macOS và Windows mang đường dẫn tuyệt đối dưới thư mục home của tài khoản
+build: mã nguồn trong cache của xmake, registry của cargo và thư mục cài gói xmake, tức lộ cả tên
+tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `HOME=/root` và mã nguồn ở
+`/workspace`. Hai lớp chống lặp lại:
+
+1. **Lúc build.** `build_macos.sh` và `windows/build.ps1` bật option xmake
+   `CROSSDESK_REMAP_BUILD_PATHS` (`apps/desktop/xmake/build_paths.lua`). Option đổi tiền tố thư mục
+   home (`$HOME`, hay `%USERPROFILE%` trên Windows, nơi chứa thư mục toàn cục của xmake và cargo)
+   thành `~`:
+   - Target CrossDesk và mọi package xmake (qua `add_requireconfs` với config `cxflags`): clang trên
+     macOS nhận `-ffile-prefix-map=<home>/=~/` (đổi `__FILE__`, thông tin debug và coverage, cả tệp
+     `.m`/`.mm` qua `add_mxflags`), MSVC trên Windows nhận `/d1trimfile:<home>/`, còn `libyuv` (build
+     bằng clang-cl) nhận `/clang:-ffile-prefix-map=<home>/=~/`. Package CMake không truyền `cxflags`
+     cho tệp Objective-C (SDL3), nên `build_macos.sh` đặt thêm `OBJCFLAGS` và `OBJCXXFLAGS`.
+   - Công cụ chỉ chạy lúc build (`cmake`, `ninja`, `meson`, `nasm`, `pkgconf`, `python`, `perl`,
+     `rust`...) không nhận cờ, để giữ hash và bản dựng sẵn của chúng. OpenSSL cũng không nhận cờ vì
+     nó ghi nguyên chuỗi CFLAGS vào thư viện (`openssl version -f`).
+   - Slint (Rust): recipe `deps/thirdparty/slint` nhận config `remap_build_paths` và truyền
+     `--remap-path-prefix=<home>=~` qua `CARGO_ENCODED_RUSTFLAGS`. Trên macOS recipe thêm
+     `-Wl,-oso_prefix,<home>/` để đường dẫn debug map (OSO) tới rlib của thư viện chuẩn Rust thành
+     tương đối, vì `libslint_cpp.dylib` không strip được (strip của Rust 1.92 làm lệch LINKEDIT mà
+     macOS 27 từ chối).
+   - Thư mục mặc định mà thư viện ghi vào binary (không phải tên tệp nguồn) được thay bằng thư mục
+     trung lập qua config `neutral_paths` (`deps/thirdparty/openssl3`, `libintl`, `minirtc_paths`):
+     OpenSSL build với `no-filenames` và `OPENSSLDIR`, `ENGINESDIR`, `MODULESDIR` dưới `/usr/lib`
+     (macOS) hay `C:\Program Files` (Windows); glib lấy thư mục module GIO, locale và `/var` chuẩn;
+     catalog XML của libxml2 nằm dưới `/etc` (macOS) hay `C:/Windows/System32/drivers/etc`
+     (Windows); gettext lấy `/usr/share` hay `C:/Program Files/gettext/share`. Các thư mục đó không
+     có tệp CrossDesk cần, nên app chạy như trước: bản cũ cũng chỉ trỏ tới thư mục chỉ có trên máy
+     build.
+   - Option chỉ nhận macOS và Windows. Build thường không bật option nên giữ nguyên hash gói trong
+     cache (config mới không có giá trị mặc định nên không vào hash). Dry-run `--ref` một commit cũ
+     hơn option thì script build ghi cảnh báo và gate báo rò rỉ.
+2. **Kiểm tra.** `build_path_leaks.py` quét từng tệp và tìm thư mục home (không phân biệt hoa
+   thường, cả `/` lẫn `\`, dạng UTF-8 và UTF-16LE) cùng tên tài khoản (nguyên từ) của máy build. Tên
+   quá chung (`root`, `admin`, `user`...) hay ngắn hơn ba ký tự chỉ được so theo home. Báo cáo chỉ ghi
+   nhãn tương đối của tệp và số lần trùng theo nhóm, không ghi lại home hay tên tài khoản.
+   - Danh tính được kiểm gồm máy đang chạy script và tệp `gate/build-identity/<platform>.txt` mà
+     `build_macos.sh`, `windows/build.ps1` và `build_linux.sh` ghi lại (dòng `home=` và `account=`).
+   - `build_macos.sh` quét `CrossDesk.app` ngay sau khi ký (ghi `build_path_check=` vào
+     `gate/macos-signing.txt`), `build_windows.sh` quét bộ cài và `gate/windows/` ngay khi chép về.
+     Với `--publish`, trúng là dừng; dry-run chỉ cảnh báo.
+   - Gate quét mọi tệp trong gói macOS (bung bằng `pkgutil --expand-full`), bộ cài Windows cùng
+     `gate/windows/`, và mọi tệp trong `control.tar`, `data.tar` của hai gói `.deb`. Thiếu tệp danh
+     tính thì gate báo lỗi: build lại bằng script hiện tại.
+   - Ngoại lệ: `usbmmidd_v2` là driver dựng sẵn đã ký của nhà cung cấp, không build lại được. Nó mang
+     đường dẫn PDB trên máy build của nhà cung cấp, không phải của máy build fork, nên vẫn qua gate.
+   - Tự kiểm một tệp hay thư mục bất kỳ:
+     `python3 -I scripts/release/build_path_leaks.py [--identity <tệp danh tính>] <đường dẫn>...`
+     (thoát mã 1 khi trúng, 2 khi không đọc được đầu vào). Sửa script thì chạy
+     `python3 -B -m unittest discover -s scripts/release -p test_build_path_leaks.py`.
 
 Nên cài thử từng gói trên máy thật trước khi publish. Với Linux, cài từng gói `.deb` bằng
 `apt install --no-install-recommends ./<gói>.deb` trên Ubuntu 20.04, 22.04 và 24.04 tối giản

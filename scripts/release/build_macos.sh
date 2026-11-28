@@ -30,7 +30,7 @@ INSTALLER_PREFIX="Developer ID Installer: "
 [[ "$(uname -s)" == "Darwin" && "$(uname -m)" == "arm64" ]] ||
     die "The macOS arm64 build must run on an Apple Silicon Mac"
 # pkg-config phải có sẵn như trên runner GitHub: meson của gói libsoup dùng nó để tìm glib.
-require_cmd git xmake xcrun pkgutil pkgbuild productbuild codesign security pkg-config plutil file awk
+require_cmd git xmake xcrun pkgutil pkgbuild productbuild codesign security pkg-config plutil file awk python3
 
 # Thông tin notarize chỉ cần trong shell này, không truyền xuống xmake hay pkg_arm64.sh.
 export -n CROSSDESK_MACOS_NOTARY_KEY CROSSDESK_MACOS_NOTARY_KEY_ID CROSSDESK_MACOS_NOTARY_ISSUER \
@@ -283,11 +283,23 @@ if grep -qs 'option("CROSSDESK_RELEASE_NOTES")' apps/desktop/xmake/options.lua; 
 else
     log "WARNING: $COMMIT has no CROSSDESK_RELEASE_NOTES option; the build embeds no release notes"
 fi
+# Bản phát hành đổi thư mục home của máy build thành "~" (xem apps/desktop/xmake/build_paths.lua).
+# Ref cũ hơn option này không nhận tham số; khi đó kiểm tra rò rỉ đường dẫn bên dưới báo lỗi.
+REMAP_ARGS=()
+if grep -qs 'option("CROSSDESK_REMAP_BUILD_PATHS")' apps/desktop/xmake/build_paths.lua; then
+    REMAP_ARGS=(--CROSSDESK_REMAP_BUILD_PATHS=y)
+    # cxflags của package không tới tệp Objective-C mà CMake biên dịch (SDL3). CMake lấy hai biến
+    # này làm cờ mặc định cho OBJC và OBJCXX; hash của package không tính chúng.
+    export OBJCFLAGS="-ffile-prefix-map=${HOME%/}/=~/" OBJCXXFLAGS="-ffile-prefix-map=${HOME%/}/=~/"
+else
+    log "WARNING: $COMMIT has no CROSSDESK_REMAP_BUILD_PATHS option; the build keeps build machine paths"
+fi
 xmake f -y -p macosx -a arm64 -m release \
     --target_minver="$MACOS_DEPLOYMENT_TARGET" \
     --CROSSDESK_VERSION="$APP_VERSION" \
     --CROSSDESK_UPDATE_PUBLIC_KEY="$FORK_UPDATE_PUBLIC_KEY" \
     ${NOTES_ARGS[@]+"${NOTES_ARGS[@]}"} \
+    ${REMAP_ARGS[@]+"${REMAP_ARGS[@]}"} \
     --USE_CUDA=false
 xmake b -vy crossdesk
 
@@ -311,6 +323,17 @@ pkgutil --expand-full "$PACKAGE" "$VERIFY_DIR/expanded"
 APP_PATH="$(find "$VERIFY_DIR/expanded" -type d -name 'CrossDesk.app' -print -quit)"
 [[ -n "$APP_PATH" ]] || die "CrossDesk.app is missing from $PACKAGE"
 "${PACKAGE_ENV[@]}" bash ./apps/desktop/scripts/macos/verify_app.sh "$APP_PATH" arm64 2>&1 | redact
+
+# Trước khi gửi Apple: không tệp nào trong app được mang thư mục home hay tên tài khoản của máy build.
+# Gate của release.sh kiểm lại cả gói bằng danh tính ghi ở đây. Log chỉ ghi số lần trùng.
+mkdir -p "$DIST_DIR/gate/build-identity"
+printf 'home=%s\naccount=%s\n' "$HOME" "$(id -un)" >"$DIST_DIR/gate/build-identity/macos.txt"
+BUILD_PATH_CHECK="pass"
+if ! python3 -I "$SCRIPT_DIR/build_path_leaks.py" "$APP_PATH"; then
+    BUILD_PATH_CHECK="fail"
+    [[ "$MODE" == "publish" ]] && die "CrossDesk.app carries build machine paths; see docs/RELEASE.md"
+    log "WARNING: CrossDesk.app carries build machine paths"
+fi
 
 # macOS Installer so phiên bản theo CFBundleVersion và pkg-ref, mà Apple chỉ đọc tối đa ba số
 # nguyên. pkg_arm64.sh vì vậy ghi tag v<MAJOR>.<MINOR>.<PATCH>-<BUILD>-<ngày hoặc hậu tố> thành
@@ -382,8 +405,9 @@ fi
 [[ "$MODE" != "publish" || "$NOTARIZED" == 1 ]] || die "--publish needs a notarized and stapled pkg"
 
 cp "$PACKAGE" "$DIST_DIR/"
-printf 'signed=%s\nsign_status=%s\nteam_check=%s\nnotarized=%s\nnotary_method=%s\nsdk=%s\nbundle_version=%s\nshort_version=%s\nbundle_check=%s\n' \
+printf 'signed=%s\nsign_status=%s\nteam_check=%s\nnotarized=%s\nnotary_method=%s\nsdk=%s\nbundle_version=%s\nshort_version=%s\nbundle_check=%s\nbuild_path_check=%s\n' \
     "$SIGNED" "$SIGN_STATUS" "$TEAM_CHECK" "$NOTARIZED" "$NOTARY_METHOD" \
     "$(xcrun --sdk macosx --show-sdk-version)" "$BUNDLE_VERSION" "$SHORT_VERSION" "$BUNDLE_CHECK" \
+    "$BUILD_PATH_CHECK" \
     >"$DIST_DIR/gate/macos-signing.txt"
 log "macOS package ready: $DIST_DIR/$(basename "$PACKAGE") ($(file_size "$PACKAGE") bytes)"
