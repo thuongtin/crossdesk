@@ -292,6 +292,9 @@ GitHub. Bấm link `https://` trong hộp thoại thì mở nó bằng trình du
     hay `>` (kể cả dòng giống fence trong khối code thụt lề), vì theo CommonMark fence lồng kết thúc
     cùng mục list chứa nó, còn extractor và hộp thoại chỉ hiểu fence ở cột 0. Ví dụ lệnh trong một
     mục list thì đặt fence ra ngoài list.
+  - Mục Changes không mở đầu bằng khối code thụt lề (dòng đầu thụt từ bốn cột trở lên): notes nhúng
+    bỏ thụt lề của dòng đầu mục, nên hộp thoại sẽ đọc dòng đó thành Markdown khác, như `    ---`
+    thành đường kẻ rồi biến mất. Dùng code fence ở cột 0 hoặc đặt một dòng chữ phía trên.
   - Không có tiêu đề cấp 1 hoặc 2 thụt lề, và không có dòng toàn `=` hay `-` ngay dưới một dòng chữ,
     kể cả trong mục list (GitHub biến dòng chữ đó thành tiêu đề). Cần đường kẻ thì để một
     dòng trống phía trên nó. Dòng cuối của bảng GFM không phải dòng chữ, nên `---` ngay dưới bảng vẫn

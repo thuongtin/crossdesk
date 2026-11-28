@@ -34,6 +34,8 @@ QUOTE = "line {}: the Release Notes dialog cannot show block quotes, so remove t
 WRAPPED = ("line {}: the Release Notes dialog reads each line on its own and cannot show a link that wraps to the "
            "next line, so keep this link on one line")
 # Ví dụ notes nằm trong một khối trước mục thật; mục giả không được thay mục thật.
+LEADING_CODE = ("line {}: the Release Notes dialog drops the indent of the first line of the section, so start the "
+                "'## Changes' section with text or a code fence at column 0 instead of an indented code block")
 FAKE_SECTION = "## Changes\n- Example only\n## Downloads"
 
 
@@ -298,6 +300,13 @@ class ExtractTest(unittest.TestCase):
         for body in ("Text\n\n    - b [x](https://example.com)", "- a\n\n      code"):
             with self.subTest(body=body):
                 self.assertEqual(notes.extract(f"## Changes\n\n{body}"), body)
+        # Notes nhúng bỏ thụt lề của dòng đầu mục, như about_resources.lua và gate, nên khối code thụt
+        # lề mở đầu mục sẽ thành Markdown khác trong hộp thoại, như "    ---" thành đường kẻ rồi biến mất.
+        for body, line in (("    ---", 3), ("\n\n    - x\n\nText", 5), ("\tcode", 3), ("  \t- x", 3)):
+            with self.subTest(body=body):
+                self.assert_rejected(f"## Changes\n\n{body}", LEADING_CODE.format(line))
+        # Dòng đầu thụt dưới bốn cột đọc riêng vẫn như cũ, nên chỉ mất phần thụt lề.
+        self.assertEqual(notes.extract("## Changes\n\n   - a\n\n    code"), "- a\n\n    code")
 
     def test_block_quotes_are_rejected(self):
         # Markdown của Slint báo lỗi với trích dẫn, nên hộp thoại hiện cả dòng thành chữ thô và link

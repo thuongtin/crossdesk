@@ -1056,7 +1056,18 @@ def extract(text, publish=False):
     if publish and any(lines[index].strip() == PLACEHOLDER for index in section_indexes):
         raise ValueError(f"the '## Changes' section still has the '{PLACEHOLDER}' placeholder")
     # Dòng mà scan viết lại vào notes nhúng ở dạng hộp thoại hiện đúng như GitHub.
-    section = normalize("\n".join(rewritten.get(index, lines[index]) for index in range(start + 1, end)))
+    embedded = [rewritten.get(index, lines[index]) for index in range(start + 1, end)]
+    # normalize, như about_resources.lua và gate, bỏ thụt lề của dòng đầu mục. Dòng không phải code đã
+    # được dialog_line đưa về dưới bốn cột, nên dòng đầu còn thụt từ bốn cột chỉ có thể là khối code
+    # thụt lề; mất thụt lề thì hộp thoại đọc nó thành Markdown, như "    ---" thành đường kẻ và biến mất.
+    first = next((offset for offset, line in enumerate(embedded) if line.strip(WHITESPACE)), None)
+    if first is not None:
+        line = embedded[first]
+        if len(line[:len(line) - len(line.lstrip(WHITESPACE))].expandtabs(4)) >= 4:
+            raise ValueError(f"line {start + first + 2}: the Release Notes dialog drops the indent of the "
+                             "first line of the section, so start the '## Changes' section with text or a "
+                             "code fence at column 0 instead of an indented code block")
+    section = normalize("\n".join(embedded))
     if not section:
         raise ValueError("the '## Changes' section of the release notes is empty")
     return section
