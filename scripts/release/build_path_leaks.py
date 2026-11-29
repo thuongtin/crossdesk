@@ -74,6 +74,8 @@ def _home_variants(home):
 
 # Mỗi cách mã hoá kèm điều kiện ranh giới từ ở phía sau tên.
 _ENCODINGS = (("utf-8", rb"(?![A-Za-z0-9])"), ("utf-16-le", rb"(?![A-Za-z0-9]\x00)"))
+# Điều kiện ranh giới từ ở phía trước tên, theo cùng thứ tự với _ENCODINGS.
+_HEADS = (rb"(?<![A-Za-z0-9])", rb"(?<![A-Za-z0-9]\x00)")
 
 
 def _alternatives(encoding, *texts):
@@ -89,9 +91,18 @@ def _word_expressions(account):
 
 
 def _path_component_expressions(account):
-    """Tên tài khoản đứng ngay sau "/" hoặc "\\" và kết thúc ở ranh giới từ, dạng UTF-8 và UTF-16LE."""
-    return [_alternatives(encoding, "/", "\\") + re.escape(account.encode(encoding)) + tail
-            for encoding, tail in _ENCODINGS]
+    """Tên tài khoản làm một thành phần đường dẫn, dạng UTF-8 và UTF-16LE.
+
+    Gồm tên đứng ngay sau "/" hoặc "\\" (kết thúc ở ranh giới từ) và tên đứng ngay trước "/" hoặc
+    "\\" (bắt đầu ở ranh giới từ), để đường dẫn tương đối như "<tên>/src/a.c" cũng bị bắt.
+    """
+    expressions = []
+    for (encoding, tail), head in zip(_ENCODINGS, _HEADS):
+        slash = _alternatives(encoding, "/", "\\")
+        name = re.escape(account.encode(encoding))
+        expressions.append(slash + name + tail)
+        expressions.append(head + name + slash)
+    return expressions
 
 
 def _home_folder_expressions(account):

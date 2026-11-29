@@ -295,8 +295,8 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
    thường, cả `/` lẫn `\`, dạng UTF-8 và UTF-16LE) cùng tên tài khoản (nguyên từ) của máy build.
    Báo cáo chỉ ghi nhãn tương đối của tệp và số lần trùng theo nhóm, không ghi lại home hay tên tài
    khoản.
-   - Tên tài khoản đứng làm một thành phần đường dẫn (ngay sau `/` hoặc `\`) là rò rỉ và làm kiểm
-     tra thất bại. Tên đứng ở chỗ khác có thể chỉ là một từ thường trong giao diện (tài khoản `mark`
+   - Tên tài khoản đứng làm một thành phần đường dẫn (ngay sau hoặc ngay trước `/` hay `\`, nên cả
+     đường dẫn tương đối như `<tên>/src/a.c`) là rò rỉ và làm kiểm tra thất bại. Tên đứng ở chỗ khác có thể chỉ là một từ thường trong giao diện (tài khoản `mark`
      và nhãn "Mark all as read"), nên chỉ thành cảnh báo `build account name outside a path`: script
      in dòng `WARNING`, gate ghi `warning:` vào `gate/CONFORMANCE.txt` mà vẫn PASS. Có cảnh báo thì
      xem lại tệp đó trước khi publish.

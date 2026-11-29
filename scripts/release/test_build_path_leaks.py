@@ -56,6 +56,10 @@ class PatternTest(unittest.TestCase):
         self.assertEqual(counts("E:\\quokka\\x".encode("utf-16-le"), MAC), {ACCOUNT: 1})
         self.assertEqual(counts(b"/Users/mark/.xmake/cache/a.c Mark", ("/Users/mark", "mark")),
                          {HOME: 1, ACCOUNT: 1, WORD: 1})
+        # Đường dẫn tương đối bắt đầu bằng tên tài khoản cũng là rò rỉ.
+        self.assertEqual(counts(b"quokka/project/a.c\0./Quokka\\b.c", MAC), {ACCOUNT: 2})
+        self.assertEqual(counts("quokka\\x".encode("utf-16-le"), MAC), {ACCOUNT: 1})
+        self.assertEqual(counts(b"squokka/a.c quokka-bot/b.c", MAC), {WORD: 1})
 
     def test_trailing_slash_in_identity_is_ignored(self):
         self.assertEqual(counts(b"/Users/quokka/build", ("/Users/quokka/", "quokka")), {HOME: 1, ACCOUNT: 1})
