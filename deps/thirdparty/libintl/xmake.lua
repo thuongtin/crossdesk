@@ -1,5 +1,6 @@
--- Bản sao recipe libintl của xmake-repo (commit ed0a4fc50), rút gọn về gettext 1.0 trên
--- macOS và Windows. port/1.0/xmake.lua được chép nguyên văn. Chỉ được include khi bật
+-- Bản sao recipe libintl của xmake-repo (Apache-2.0, commit ed0a4fc50; giấy phép ở
+-- ../XMAKE_REPO_LICENSE.md), rút gọn về gettext 1.0 trên macOS và Windows.
+-- port/1.0/xmake.lua được chép nguyên văn. Chỉ được include khi bật
 -- CROSSDESK_REMAP_BUILD_PATHS (xem xmake/build_paths.lua).
 --
 -- Port ghi installprefix vào LOCALEDIR và INSTALLPREFIX của thư viện. Khi

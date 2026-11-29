@@ -1,6 +1,6 @@
--- Bản sao recipe openssl3 của xmake-repo (Apache-2.0, commit 788dd0c1c), rút gọn về
--- OpenSSL 3.3.2 trên macOS và Windows. Chỉ được include khi bật
--- CROSSDESK_REMAP_BUILD_PATHS (xem xmake/build_paths.lua).
+-- Bản sao recipe openssl3 của xmake-repo (Apache-2.0, commit 788dd0c1c; giấy phép ở
+-- ../XMAKE_REPO_LICENSE.md), rút gọn về OpenSSL 3.3.2 trên macOS và Windows. Chỉ được
+-- include khi bật CROSSDESK_REMAP_BUILD_PATHS (xem xmake/build_paths.lua).
 --
 -- Khi config neutral_paths không được đặt, recipe build y hệt bản gốc: gói "openssl" của
 -- python dùng set_base("openssl3") nên cũng đi qua recipe này.

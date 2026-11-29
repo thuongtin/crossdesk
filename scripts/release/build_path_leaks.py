@@ -9,11 +9,14 @@ Mỗi danh tính build gồm thư mục home và tên tài khoản. Danh tính c
 kiểm; máy build từ xa (Windows, Linux) ghi danh tính của nó vào một tệp mà --identity đọc lại.
 Home được so không phân biệt hoa thường, với cả hai kiểu dấu gạch, dạng ASCII lẫn UTF-16LE (chuỗi
 wide trên Windows). Tên tài khoản được so theo nguyên từ để không bắt nhầm khi nó là một phần của
-từ khác; tên quá chung chỉ được so qua home, còn tên trùng tên sản phẩm chỉ bị bắt khi đứng làm thư
-mục home. Báo cáo chỉ ghi số lần trùng theo nhóm, không bao giờ ghi lại chính home hay tên tài khoản.
+từ khác. Tên đứng làm một thành phần đường dẫn (ngay sau "/" hoặc "\\") là rò rỉ; tên đứng ở chỗ khác
+có thể chỉ là một từ thường trong giao diện (tài khoản "mark" và nhãn "Mark all as read"), nên chỉ
+được cảnh báo để người phát hành xem lại. Tên quá chung chỉ được so qua home, còn tên trùng tên sản
+phẩm chỉ bị bắt khi đứng làm thư mục home. Báo cáo chỉ ghi số lần trùng theo nhóm, không bao giờ ghi
+lại chính home hay tên tài khoản.
 
 Usage: build_path_leaks.py [--identity FILE]... PATH...
-Thoát mã 1 khi có trùng, mã 2 khi không đọc được đầu vào.
+Thoát mã 1 khi có rò rỉ, mã 2 khi không đọc được đầu vào; chỉ có cảnh báo thì vẫn thoát mã 0.
 """
 
 import argparse
@@ -25,6 +28,9 @@ from pathlib import Path
 
 HOME_CATEGORY = "build home path"
 ACCOUNT_CATEGORY = "build account name"
+WORD_CATEGORY = "build account name outside a path"
+# Nhóm chỉ cảnh báo, không làm kiểm tra thất bại.
+WARNING_CATEGORIES = frozenset({WORD_CATEGORY})
 # Tên quá chung để so theo từ: chúng có mặt hợp lệ trong binary, ví dụ "root" là tài khoản của
 # rootfs build Linux và nằm trong đường dẫn D-Bus. Home của chúng vẫn được so như thường.
 GENERIC_ACCOUNTS = frozenset({
@@ -66,6 +72,14 @@ def _home_variants(home):
     return {stripped.replace("\\", "/"), stripped.replace("/", "\\")}
 
 
+# Mỗi cách mã hoá kèm điều kiện ranh giới từ ở phía sau tên.
+_ENCODINGS = (("utf-8", rb"(?![A-Za-z0-9])"), ("utf-16-le", rb"(?![A-Za-z0-9]\x00)"))
+
+
+def _alternatives(encoding, *texts):
+    return b"(?:" + b"|".join(re.escape(text.encode(encoding)) for text in texts) + b")"
+
+
 def _word_expressions(account):
     """Tên tài khoản đứng riêng thành một từ, dạng UTF-8 và UTF-16LE."""
     ascii_word = rb"(?<![A-Za-z0-9])" + re.escape(account.encode("utf-8")) + rb"(?![A-Za-z0-9])"
@@ -74,33 +88,44 @@ def _word_expressions(account):
     return ascii_word, wide_word
 
 
+def _path_component_expressions(account):
+    """Tên tài khoản đứng ngay sau "/" hoặc "\\" và kết thúc ở ranh giới từ, dạng UTF-8 và UTF-16LE."""
+    return [_alternatives(encoding, "/", "\\") + re.escape(account.encode(encoding)) + tail
+            for encoding, tail in _ENCODINGS]
+
+
 def _home_folder_expressions(account):
     """Tên tài khoản đứng ngay sau "Users" hoặc "home" trong đường dẫn, dạng UTF-8 và UTF-16LE."""
     expressions = []
-    for encoding, tail in (("utf-8", rb"(?![A-Za-z0-9])"), ("utf-16-le", rb"(?![A-Za-z0-9]\x00)")):
-        def alternatives(*texts):
-            return b"(?:" + b"|".join(re.escape(text.encode(encoding)) for text in texts) + b")"
-        slash = alternatives("/", "\\")
-        expressions.append(slash + alternatives(*HOME_PARENTS) + slash + re.escape(account.encode(encoding)) + tail)
+    for encoding, tail in _ENCODINGS:
+        slash = _alternatives(encoding, "/", "\\")
+        expressions.append(slash + _alternatives(encoding, *HOME_PARENTS) + slash +
+                           re.escape(account.encode(encoding)) + tail)
     return expressions
 
 
 def build_patterns(identities):
-    """Trả về danh sách (nhóm, regex trên bytes) và ghi chú về các tài khoản không được so theo từ.
+    """Trả về danh sách (nhóm, regex trên bytes) và ghi chú về phần danh tính không được so đầy đủ.
 
-    Ghi chú chỉ nêu số tài khoản, không nêu tên.
+    Ghi chú chỉ nêu số danh tính, không nêu home hay tên tài khoản.
     """
     patterns = []
+    unchecked_identities = 0
+    system_homes = 0
     generic_accounts = 0
     product_accounts = 0
-    system_homes = 0
     seen = set()
     for home, account in identities:
-        home_key = "home:" + home.rstrip("/\\").replace("\\", "/").lower()
-        if home_key[len("home:"):] in SYSTEM_HOMES:
-            if home_key not in seen:
-                seen.add(home_key)
-                system_homes += 1
+        normalized_home = home.rstrip("/\\").replace("\\", "/").lower()
+        generic = account.lower() in GENERIC_ACCOUNTS or len(account) < MIN_ACCOUNT_LENGTH
+        if normalized_home in SYSTEM_HOMES:
+            key = f"system:{normalized_home}:{account.lower()}"
+            if key not in seen:
+                seen.add(key)
+                if generic:
+                    unchecked_identities += 1
+                else:
+                    system_homes += 1
             home = ""
         for variant in sorted(_home_variants(home)):
             if not variant or variant.lower() in seen:
@@ -112,19 +137,25 @@ def build_patterns(identities):
         if key in seen:
             continue
         seen.add(key)
-        if account.lower() in GENERIC_ACCOUNTS or len(account) < MIN_ACCOUNT_LENGTH:
-            generic_accounts += 1
+        if generic:
+            # Danh tính root đã được ghi chú riêng ở trên.
+            if home:
+                generic_accounts += 1
             continue
         if account.lower() in PRODUCT_ACCOUNTS:
             product_accounts += 1
-            expressions = _home_folder_expressions(account)
+            expressions = [(ACCOUNT_CATEGORY, expression) for expression in _home_folder_expressions(account)]
         else:
-            expressions = _word_expressions(account)
-        for expression in expressions:
-            patterns.append((ACCOUNT_CATEGORY, re.compile(expression, re.IGNORECASE)))
+            expressions = ([(ACCOUNT_CATEGORY, expression) for expression in _path_component_expressions(account)] +
+                           [(WORD_CATEGORY, expression) for expression in _word_expressions(account)])
+        for category, expression in expressions:
+            patterns.append((category, re.compile(expression, re.IGNORECASE)))
     notes = []
+    if unchecked_identities:
+        notes.append(f"{unchecked_identities} root identity(ies) not checked: the system home names no one "
+                     f"and the account name is generic")
     if system_homes:
-        notes.append(f"{system_homes} system home path(s) of the root account not checked")
+        notes.append(f"{system_homes} system home path(s) not checked; their account names still are")
     if generic_accounts:
         notes.append(f"{generic_accounts} generic account name(s) checked by home path only")
     if product_accounts:
@@ -136,13 +167,19 @@ def scan_bytes(data, patterns):
     """Đếm số chỗ trùng theo nhóm trong một khối bytes.
 
     Các mẫu cùng nhóm có thể trùng chồng lên nhau (ví dụ home "/Users/x" của máy này nằm trong
-    "C:\\Users\\X" của máy Windows), nên vùng chồng nhau chỉ được đếm một lần.
+    "C:\\Users\\X" của máy Windows), nên vùng chồng nhau chỉ được đếm một lần. Chỗ trùng của nhóm
+    cảnh báo nằm trong một chỗ đã bị bắt (tên tài khoản trong một đường dẫn) không được đếm lại.
     """
     spans = {}
     for category, pattern in patterns:
         spans.setdefault(category, []).extend(match.span() for match in pattern.finditer(data))
+    blocking = [span for category, found in spans.items() if category not in WARNING_CATEGORIES
+                for span in found]
     counts = Counter()
     for category, found in spans.items():
+        if category in WARNING_CATEGORIES:
+            found = [(start, stop) for start, stop in found
+                     if not any(other_start < stop and start < other_stop for other_start, other_stop in blocking)]
         end = -1
         for start, stop in sorted(found):
             if start >= end:
@@ -156,15 +193,23 @@ def format_counts(counts):
 
 
 def scan_items(items, patterns):
-    """Quét các cặp (nhãn, bytes); trả về số tệp đã quét và danh sách lỗi chỉ ghi số đếm."""
+    """Quét các cặp (nhãn, bytes); trả về số tệp đã quét, danh sách lỗi và danh sách cảnh báo.
+
+    Lỗi và cảnh báo chỉ ghi nhãn tệp cùng số đếm theo nhóm.
+    """
     problems = []
+    warnings = []
     scanned = 0
     for label, data in items:
         scanned += 1
         counts = scan_bytes(data, patterns)
-        if counts:
-            problems.append(f"{label}: {format_counts(counts)}")
-    return scanned, problems
+        leaked = Counter({category: count for category, count in counts.items() if category not in WARNING_CATEGORIES})
+        suspicious = Counter({category: count for category, count in counts.items() if category in WARNING_CATEGORIES})
+        if leaked:
+            problems.append(f"{label}: {format_counts(leaked)}")
+        if suspicious:
+            warnings.append(f"{label}: {format_counts(suspicious)}")
+    return scanned, problems, warnings
 
 
 def iter_files(paths):
@@ -196,12 +241,14 @@ def main():
     try:
         identities = [local_identity()] + [read_identity(path) for path in args.identity]
         patterns, notes = build_patterns(identities)
-        scanned, problems = scan_items(iter_files(args.paths), patterns)
+        scanned, problems, warnings = scan_items(iter_files(args.paths), patterns)
     except (OSError, ValueError) as error:
         print(f"build-path leak check: cannot inspect input: {error}", file=sys.stderr)
         return 2
     for note in notes:
         print(f"build-path leak check: {note}")
+    for warning in warnings:
+        print(f"build-path leak check WARNING (not a path; review): {warning}")
     for problem in problems:
         print(f"  - {problem}")
     if problems:

@@ -109,8 +109,9 @@ package("slint")
             table.insert(rustflags_extra, "--remap-path-prefix=" .. home .. "=~")
             if package:is_plat("macosx") then
                 -- The symbol table keeps debug-map (OSO) paths to the Rust standard
-                -- library rlibs in the xmake package directory. ld64 makes them
-                -- relative; stripping is not an option here (see STRIP above).
+                -- library rlibs in the xmake package directory. Cargo cannot strip
+                -- them (see STRIP above), and bundle_app.sh strips only the copy it
+                -- ships, so ld64 makes them relative in the package copy too.
                 table.insert(rustflags_extra, "-Clink-arg=-Wl,-oso_prefix," .. home:gsub("/+$", "") .. "/")
             end
         end

@@ -276,17 +276,23 @@ def artifact_files(platform, dist, version, scratch):
 
 
 def check_build_paths(platform, dist, version):
-    """Trả về lỗi khi tệp trong gói còn mang home hoặc tên tài khoản của máy build (chỉ ghi số đếm)."""
+    """Trả về (lỗi, cảnh báo) về home và tên tài khoản của máy build trong gói (chỉ ghi số đếm).
+
+    Lỗi là đường dẫn của máy build; cảnh báo là tên tài khoản đứng ngoài đường dẫn, có thể chỉ là
+    một từ thường trong giao diện, nên không làm gate thất bại.
+    """
     identity = dist / "gate" / "build-identity" / f"{platform}.txt"
     if not identity.is_file():
         return [f"{platform}: build identity gate/build-identity/{identity.name} is missing; "
-                f"rebuild with the current release scripts"]
+                f"rebuild with the current release scripts"], []
     patterns, _ = LEAKS.build_patterns([LEAKS.local_identity(), LEAKS.read_identity(identity)])
     with tempfile.TemporaryDirectory(prefix="crossdesk-gate-") as directory:
-        scanned, problems = LEAKS.scan_items(artifact_files(platform, dist, version, Path(directory)), patterns)
+        scanned, problems, warnings = LEAKS.scan_items(
+            artifact_files(platform, dist, version, Path(directory)), patterns)
     if scanned == 0:
-        return [f"{platform}: build-path leak check found no files to scan"]
-    return [f"{problem} (build machine path leak)" for problem in problems]
+        return [f"{platform}: build-path leak check found no files to scan"], []
+    return ([f"{problem} (build machine path leak)" for problem in problems],
+            [f"{warning} (not a path; review before publishing)" for warning in warnings])
 
 
 def collect(platform, dist, version):
@@ -325,11 +331,13 @@ def main():
     report_lines = []
     failed = []
     for platform in [item for item in args.platforms.split(",") if item]:
+        warnings = []
         try:
             binaries, problems = collect(platform, args.dist, args.version)
             for label, data, is_main in binaries:
                 problems.extend(check_binary(label, data, args.public_key, is_main, notes))
-            problems.extend(check_build_paths(platform, args.dist, args.version))
+            path_problems, warnings = check_build_paths(platform, args.dist, args.version)
+            problems.extend(path_problems)
         except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
             problems = [f"{platform}: cannot inspect build output: {error}"]
         status = "PASS" if not problems else "FAIL"
@@ -337,6 +345,7 @@ def main():
             failed.append(platform)
         report_lines.append(f"{platform}: {status}")
         report_lines.extend(f"  - {problem}" for problem in problems)
+        report_lines.extend(f"  - warning: {warning}" for warning in warnings)
 
     report = "\n".join(report_lines) + "\n"
     gate_dir = args.dist / "gate"

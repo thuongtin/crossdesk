@@ -23,6 +23,7 @@ WINDOWS = ("C:\\Users\\Quokka", "Quokka")
 MAC = ("/Users/quokka", "quokka")
 HOME = leaks.HOME_CATEGORY
 ACCOUNT = leaks.ACCOUNT_CATEGORY
+WORD = leaks.WORD_CATEGORY
 
 
 def counts(data, *identities):
@@ -43,8 +44,18 @@ class PatternTest(unittest.TestCase):
         self.assertEqual(counts(b"quokkas squokka QuokkaBot", MAC), {})
         self.assertEqual(counts("quokkas".encode("utf-16-le"), MAC), {})
 
-    def test_account_alone_is_reported(self):
-        self.assertEqual(counts(b"built by quokka.", MAC), {ACCOUNT: 1})
+    def test_account_outside_a_path_is_only_a_warning(self):
+        # Tên tài khoản trùng một từ thường trong giao diện không phải rò rỉ đường dẫn.
+        mark = ("/Users/mark", "mark")
+        self.assertEqual(counts(b"Mark all as read\0built by quokka.", mark, MAC), {WORD: 2})
+        self.assertEqual(counts("Mark all as read".encode("utf-16-le"), mark), {WORD: 1})
+
+    def test_account_as_a_path_component_is_a_leak(self):
+        # Đường dẫn ngoài home vẫn bị bắt, và không bị đếm thêm thành cảnh báo.
+        self.assertEqual(counts(b"D:\\cache\\Quokka\\a.c /srv/build/quokka/b.c", MAC), {ACCOUNT: 2})
+        self.assertEqual(counts("E:\\quokka\\x".encode("utf-16-le"), MAC), {ACCOUNT: 1})
+        self.assertEqual(counts(b"/Users/mark/.xmake/cache/a.c Mark", ("/Users/mark", "mark")),
+                         {HOME: 1, ACCOUNT: 1, WORD: 1})
 
     def test_trailing_slash_in_identity_is_ignored(self):
         self.assertEqual(counts(b"/Users/quokka/build", ("/Users/quokka/", "quokka")), {HOME: 1, ACCOUNT: 1})
@@ -58,13 +69,17 @@ class PatternTest(unittest.TestCase):
         # Hằng hợp lệ của GLib, D-Bus và libupnp chứa "/root"; home của root không mang tên ai.
         for home in ("/root", "/root/", "/var/root"):
             patterns, notes = leaks.build_patterns([(home, "root")])
-            self.assertEqual(notes, ["1 system home path(s) of the root account not checked",
-                                     "1 generic account name(s) checked by home path only"])
+            self.assertEqual(len(notes), 1)
+            self.assertIn("1 root identity(ies) not checked", notes[0])
             data = b'/dev/root\0/org/a11y/atspi/accessible/root\0"/root/device" element not found\0/var/root'
             self.assertEqual(dict(leaks.scan_bytes(data, patterns)), {})
         # Danh tính khác đi cùng root vẫn được so đầy đủ.
         self.assertEqual(counts(b"/dev/root /Users/quokka/.xmake/cache/a.c", ("/root", "root"), MAC),
                          {HOME: 1, ACCOUNT: 1})
+        # Home hệ thống mà tên tài khoản không chung chung: tên vẫn được so.
+        patterns, notes = leaks.build_patterns([("/root", "quokka")])
+        self.assertEqual(notes, ["1 system home path(s) not checked; their account names still are"])
+        self.assertEqual(dict(leaks.scan_bytes(b"/dev/root /srv/quokka/a.c", patterns)), {ACCOUNT: 1})
 
     def test_product_account_ignores_the_release_url_but_not_build_paths(self):
         # Tài khoản trùng tên sản phẩm: URL cập nhật bắt buộc không phải rò rỉ, đường dẫn build thì có.
@@ -119,6 +134,16 @@ class MainTest(unittest.TestCase):
         self.assertIn("gate/sub/a.dll: build account name x1, build home path x1", output)
         self.assertIn("1 of 2 files", output)
         self.assertNotIn("quokka", output.lower())
+
+    def test_warnings_do_not_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "app"
+            root.mkdir()
+            (root / "ui.bin").write_bytes(b"Quokka mode")
+            status, output = self.run_main(root)
+        self.assertEqual(status, 0)
+        self.assertIn("WARNING (not a path; review): app/ui.bin: build account name outside a path x1", output)
+        self.assertIn("passed: 1 files", output)
 
     def test_passes_clean_tree(self):
         with tempfile.TemporaryDirectory() as directory:

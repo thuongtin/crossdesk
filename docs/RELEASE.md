@@ -271,10 +271,14 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
      `rust`...) không nhận cờ, để giữ hash và bản dựng sẵn của chúng. OpenSSL cũng không nhận cờ vì
      nó ghi nguyên chuỗi CFLAGS vào thư viện (`openssl version -f`).
    - Slint (Rust): recipe `deps/thirdparty/slint` nhận config `remap_build_paths` và truyền
-     `--remap-path-prefix=<home>=~` qua `CARGO_ENCODED_RUSTFLAGS`. Trên macOS recipe thêm
-     `-Wl,-oso_prefix,<home>/` để đường dẫn debug map (OSO) tới rlib của thư viện chuẩn Rust thành
-     tương đối, vì `libslint_cpp.dylib` không strip được (strip của Rust 1.92 làm lệch LINKEDIT mà
-     macOS 27 từ chối).
+     `--remap-path-prefix=<home>=~` qua `CARGO_ENCODED_RUSTFLAGS`. Cờ này cần cho cả bản đã strip,
+     vì strip không bỏ chuỗi đường dẫn tệp nguồn mà Rust ghi vào dữ liệu (vị trí panic, `file!()`).
+     Strip diễn ra ở hai bước khác nhau: Cargo không strip `libslint_cpp.dylib` trên macOS (recipe
+     đặt `CARGO_PROFILE_*_STRIP=none`, vì strip của Rust 1.92 làm lệch LINKEDIT mà macOS 27 từ chối),
+     còn `bundle_app.sh` chạy `strip -S -x` trên bản chép vào `CrossDesk.app` trước khi ký, bỏ debug
+     map (OSO) của bản phát hành. Bản trong thư mục package của xmake thì không qua bước đó, nên
+     recipe thêm `-Wl,-oso_prefix,<home>/` để đường dẫn OSO tới rlib của thư viện chuẩn Rust thành
+     tương đối.
    - Thư mục mặc định mà thư viện ghi vào binary (không phải tên tệp nguồn) được thay bằng thư mục
      trung lập qua config `neutral_paths` (`deps/thirdparty/openssl3`, `libintl`, `minirtc_paths`):
      OpenSSL build với `no-filenames` và `OPENSSLDIR`, `ENGINESDIR`, `MODULESDIR` dưới `/usr/lib`
@@ -282,20 +286,27 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
      catalog XML của libxml2 nằm dưới `/etc` (macOS) hay `C:/Windows/System32/drivers/etc`
      (Windows); gettext lấy `/usr/share` hay `C:/Program Files/gettext/share`. Các thư mục đó không
      có tệp CrossDesk cần, nên app chạy như trước: bản cũ cũng chỉ trỏ tới thư mục chỉ có trên máy
-     build.
+     build. Recipe `openssl3` và `libintl` chép từ xmake-repo (Apache-2.0); giấy phép và NOTICE của
+     xmake-repo nằm ở `deps/thirdparty/XMAKE_REPO_LICENSE.md`.
    - Option chỉ nhận macOS và Windows. Build thường không bật option nên giữ nguyên hash gói trong
      cache (config mới không có giá trị mặc định nên không vào hash). Dry-run `--ref` một commit cũ
      hơn option thì script build ghi cảnh báo và gate báo rò rỉ.
 2. **Kiểm tra.** `build_path_leaks.py` quét từng tệp và tìm thư mục home (không phân biệt hoa
-   thường, cả `/` lẫn `\`, dạng UTF-8 và UTF-16LE) cùng tên tài khoản (nguyên từ) của máy build. Tên
-   quá chung (`root`, `admin`, `user`...) hay ngắn hơn ba ký tự chỉ được so theo home. Tên trùng tên
-   của sản phẩm hay kho mã (`crossdesk`, `thuongtin`, `postcard`...) có mặt hợp lệ trong binary, như
-   URL cập nhật mà gate bắt buộc, nên chỉ bị bắt khi đứng làm thư mục home (`/Users/<tên>`,
-   `/home/<tên>`, `\Users\<tên>`), ngoài việc so home như thường. Home của tài khoản root (`/root`,
-   `/var/root`) không mang tên ai và là chuỗi con của hằng hợp lệ (`/dev/root`, đường dẫn D-Bus
-   `.../accessible/root`, XPath `/root/device`), nên khi máy build chạy bằng root thì home đó không
-   được so; các danh tính khác vẫn được so đầy đủ. Báo cáo chỉ ghi
-   nhãn tương đối của tệp và số lần trùng theo nhóm, không ghi lại home hay tên tài khoản.
+   thường, cả `/` lẫn `\`, dạng UTF-8 và UTF-16LE) cùng tên tài khoản (nguyên từ) của máy build.
+   Báo cáo chỉ ghi nhãn tương đối của tệp và số lần trùng theo nhóm, không ghi lại home hay tên tài
+   khoản.
+   - Tên tài khoản đứng làm một thành phần đường dẫn (ngay sau `/` hoặc `\`) là rò rỉ và làm kiểm
+     tra thất bại. Tên đứng ở chỗ khác có thể chỉ là một từ thường trong giao diện (tài khoản `mark`
+     và nhãn "Mark all as read"), nên chỉ thành cảnh báo `build account name outside a path`: script
+     in dòng `WARNING`, gate ghi `warning:` vào `gate/CONFORMANCE.txt` mà vẫn PASS. Có cảnh báo thì
+     xem lại tệp đó trước khi publish.
+   - Tên quá chung (`root`, `admin`, `user`...) hay ngắn hơn ba ký tự chỉ được so theo home.
+   - Tên trùng tên của sản phẩm hay kho mã (`crossdesk`, `thuongtin`, `postcard`...) có mặt hợp lệ
+     trong binary, như URL cập nhật mà gate bắt buộc, nên chỉ bị bắt khi đứng làm thư mục home
+     (`/Users/<tên>`, `/home/<tên>`, `\Users\<tên>`), ngoài việc so home như thường.
+   - Home của tài khoản root (`/root`, `/var/root`) không mang tên ai và là chuỗi con của hằng hợp lệ
+     (`/dev/root`, đường dẫn D-Bus `.../accessible/root`, XPath `/root/device`), nên khi máy build
+     chạy bằng root thì danh tính đó không được so; các danh tính khác vẫn được so đầy đủ.
    - Danh tính được kiểm gồm máy đang chạy script và tệp `gate/build-identity/<platform>.txt` mà
      `build_macos.sh`, `windows/build.ps1` và `build_linux.sh` ghi lại (dòng `home=` và `account=`).
    - `build_macos.sh` quét `CrossDesk.app` ngay sau khi ký (ghi `build_path_check=` vào
