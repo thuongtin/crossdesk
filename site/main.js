@@ -114,7 +114,7 @@
     const select = i => {
       cur = i;
       tabs.forEach((t, k) => t.setAttribute('aria-selected', k === i));
-      imgs.forEach((im, k) => { im.classList.toggle('is-active', k === i); im.toggleAttribute('aria-hidden', k !== i); im.tabIndex = k === i ? 0 : -1; });
+      imgs.forEach((im, k) => { im.classList.toggle('is-active', k === i); k === i ? im.removeAttribute('aria-hidden') : im.setAttribute('aria-hidden', 'true'); im.tabIndex = k === i ? 0 : -1; });
       const b = $('[aria-selected=true] .bar', show); b.style.display = 'none'; void b.offsetWidth; b.style.display = '';
     };
     const play = () => {
