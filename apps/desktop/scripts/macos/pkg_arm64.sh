@@ -154,6 +154,13 @@ echo ".app created successfully."
 mkdir -p build_pkg_scripts
 install -m 0755 "${SCRIPT_DIR}/autostart_postinstall.sh" build_pkg_scripts/postinstall
 install -m 0755 "${SCRIPT_DIR}/update_helper_postinstall.sh" build_pkg_scripts/update_helper_install
+# Script cài helper chỉ tin SHA-256 ghi trong phần Scripts của gói đã ký, không tin bundle nằm
+# trong /Applications, nên manifest phải được tạo sau khi ký ứng dụng (xem docs/UPDATER.md).
+{
+    printf '%s  crossdesk_update_helper\n' "$(shasum -a 256 < "${MACOS_DIR}/crossdesk_update_helper" | cut -d ' ' -f 1)"
+    printf '%s  cn.crossdesk.app.update-helper.plist\n' \
+        "$(shasum -a 256 < "${RESOURCES_DIR}/cn.crossdesk.app.update-helper.plist" | cut -d ' ' -f 1)"
+} > build_pkg_scripts/update_helper.sha256
 if [[ "${CROSSDESK_MACOS_SIGN_IDENTITY:--}" != "-" ]]; then
     install -m 0755 "${SCRIPT_DIR}/tcc_migration_preinstall.sh" build_pkg_scripts/preinstall
 fi

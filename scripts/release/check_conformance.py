@@ -16,6 +16,7 @@ import argparse
 import io
 import lzma
 import gzip
+import hashlib
 import importlib.util
 import re
 import shutil
@@ -108,7 +109,30 @@ def check_slint_runtime(label, data):
     return problems
 
 
+def check_helper_manifest(label, scripts_dir, files):
+    """Trả về lỗi khi manifest SHA-256 trong Scripts của gói không khớp helper và plist trong bundle.
+
+    Script cài helper chỉ tin manifest này; lệch nhau thì helper không được cài và mọi lần cập nhật
+    lại hỏi mật khẩu, nên gate chặn từ lúc đóng gói.
+    """
+    present = {name: path for name, path in files.items() if path.is_file()}
+    problems = [f"{label}: {name} is missing from the application bundle"
+                for name in files if name not in present]
+    manifest = scripts_dir / "update_helper.sha256"
+    if not manifest.is_file():
+        return problems + [f"{label}: Scripts/update_helper.sha256 is missing"]
+    recorded = {}
+    for line in manifest.read_text(encoding="ascii").splitlines():
+        digest, _, name = line.partition("  ")
+        recorded[name] = digest
+    for name, path in present.items():
+        if recorded.get(name) != hashlib.sha256(path.read_bytes()).hexdigest():
+            problems.append(f"{label}: Scripts/update_helper.sha256 does not match {name}")
+    return problems
+
+
 def macos_binaries(package):
+    """Trả về các file thực thi cần kiểm và lỗi về phần helper cập nhật của gói."""
     with tempfile.TemporaryDirectory(prefix="crossdesk-gate-") as directory:
         expanded = Path(directory) / "expanded"
         subprocess.run(["/usr/sbin/pkgutil", "--expand-full", str(package), str(expanded)],
@@ -117,12 +141,20 @@ def macos_binaries(package):
         if len(apps) != 1:
             raise ValueError(f"{package.name}: expected a single CrossDesk.app payload")
         macos_dir = apps[0] / "Contents" / "MacOS"
-        return [
+        helper = macos_dir / "crossdesk_update_helper"
+        binaries = [
             (f"{package.name}:CrossDesk", (macos_dir / "CrossDesk").read_bytes(), True),
             (f"{package.name}:crossdesk_updater", (macos_dir / "crossdesk_updater").read_bytes(), False),
-            (f"{package.name}:crossdesk_update_helper",
-             (macos_dir / "crossdesk_update_helper").read_bytes(), False),
         ]
+        # Thiếu helper là một lỗi riêng; ứng dụng và trình cập nhật vẫn được kiểm đầy đủ.
+        if helper.is_file():
+            binaries.append((f"{package.name}:crossdesk_update_helper", helper.read_bytes(), False))
+        problems = check_helper_manifest(package.name, apps[0].parent.parent / "Scripts", {
+            "crossdesk_update_helper": helper,
+            "cn.crossdesk.app.update-helper.plist":
+                apps[0] / "Contents" / "Resources" / "cn.crossdesk.app.update-helper.plist",
+        })
+        return binaries, problems
 
 
 def windows_binaries(gate_dir):
@@ -302,7 +334,7 @@ def check_build_paths(platform, dist, version):
 def collect(platform, dist, version):
     """Trả về các file thực thi cần kiểm và lỗi đã tìm thấy ở thư viện đi kèm gói."""
     if platform == "macos":
-        return macos_binaries(dist / f"crossdesk-macos-arm64-{version}.pkg"), []
+        return macos_binaries(dist / f"crossdesk-macos-arm64-{version}.pkg")
     if platform == "windows":
         return windows_binaries(dist / "gate" / "windows"), []
     if platform == "linux":

@@ -212,6 +212,7 @@ từ v1.7.7-6 trở về trước, vì trình nâng cấp của các bản đó 
 | Helper đã cài | `/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper`, `root:wheel`, 755 |
 | plist của launchd | `/Library/LaunchDaemons/cn.crossdesk.app.update-helper.plist`, 644; nguồn ở `apps/desktop/resources/macos/`, có trong bundle ở `Contents/Resources/` |
 | Script cài helper | `update_helper_install` trong phần scripts của PKG (nguồn `apps/desktop/scripts/macos/update_helper_postinstall.sh`), được `postinstall` gọi |
+| Manifest | `update_helper.sha256` trong phần scripts của PKG: SHA-256 của helper và plist, do `pkg_arm64.sh`/`pkg_x64.sh` ghi sau khi ký bundle |
 | Client | `apps/desktop/src/platform/macos/updater/privileged_helper.cpp` trong `crossdesk_updater`, ký với identifier `cn.crossdesk.app.updater` |
 | Gỡ cài | `Contents/Resources/uninstall.sh` |
 
@@ -233,9 +234,14 @@ Kẻ tấn công giả định là một tiến trình chạy bằng tài khoả
 
 - **Helper tự kiểm môi trường**: thoát ngay nếu không chạy bằng root hoặc không do launchd khởi động
   (`ppid` khác 1). Team đọc lúc chạy từ chữ ký mã của chính helper, không hardcode; helper không có chữ ký
-  Developer ID thì không nghe kết nối nào. Script cài chỉ cài helper khi ứng dụng và helper cùng có chữ ký
-  Developer ID hợp lệ của một team, có hardened runtime, và kiểm lại bản đã chép sang
-  `/Library/PrivilegedHelperTools`; bản build ad-hoc hoặc của team khác thì gỡ helper cũ.
+  Developer ID thì không nghe kết nối nào.
+- **Script cài helper**: không tin bundle trong `/Applications`, vì tài khoản admin có thể thay nó mà không cần
+  mật khẩu trong lúc script chạy. Script chép helper và plist vào tệp tạm trong
+  `/Library/PrivilegedHelperTools` và `/Library/LaunchDaemons` (thuộc root, không ai khác ghi được), rồi so
+  SHA-256 của chính các bản chép với `update_helper.sha256` trong phần scripts của PKG đã ký. Team lấy từ bản
+  helper đã khớp; helper và ứng dụng phải có chữ ký Developer ID hợp lệ của team đó, có hardened runtime. Chỉ
+  khi mọi bước đều qua, các bản chép mới được đổi tên thành tên thật, nên launchd không bao giờ thấy tệp chưa
+  kiểm. Thiếu manifest, lệch checksum, bản build ad-hoc hoặc của team khác thì gỡ helper cũ.
 - **Kiểm client**: listener XPC đặt code signing requirement (identifier `cn.crossdesk.app.updater`, chứng chỉ
   Developer ID Application của đúng team), nên kết nối không thỏa bị XPC bỏ trước khi tới handler. Mỗi message
   còn được kiểm lại bằng `SecCodeCreateWithXPCMessage`: chữ ký hợp lệ, có hardened runtime, không bị debug,
@@ -270,11 +276,16 @@ chữ ký, sai checksum hay envelope không hợp lệ, lần cập nhật thấ
   Login Items & Extensions > Allow in the Background dưới tên CrossDesk (`AssociatedBundleIdentifiers` trong
   plist). Tắt ở đó thì các lần cập nhật sau hỏi mật khẩu như cũ.
 - plist có `WatchPaths` trỏ tới `/Applications/CrossDesk.app`. Khi ứng dụng bị xóa, launchd khởi động helper;
-  helper cũng kiểm việc này mỗi lần khởi động. Sau 15 giây, nếu ứng dụng vẫn không còn, không có bảo trì
-  đang chạy và không có phiên nào, helper xóa plist, xóa chính binary và `bootout` job của nó.
-- `sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh` gỡ ứng dụng, helper, plist, LaunchAgent
-  khởi động cùng hệ thống của từng người dùng và receipt `cn.crossdesk.app`; cài đặt trong thư mục người dùng
-  được giữ. Uninstaller Windows không liên quan tới helper này và không đổi.
+  helper cũng kiểm việc này mỗi lần khởi động và trước khi thoát lúc rảnh, phòng ứng dụng bị xóa trong lúc
+  helper còn chạy. Sau 15 giây, nếu ứng dụng vẫn không còn, không có bảo trì đang chạy và không có phiên nào,
+  helper xóa plist, xóa chính binary và `bootout` job của nó.
+- `sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh` trước hết thoát mọi tiến trình chạy từ
+  bundle (kể cả bản mở bằng Finder): gửi SIGTERM, chờ tối đa 10 giây, rồi buộc thoát bằng SIGKILL. CrossDesk
+  trên macOS không thoát với SIGTERM (handler của SDL chờ `SDL_PumpEvents`, mà vòng lặp AppKit do Slint giữ
+  không gọi), nên bước SIGKILL là bình thường. Nếu 5 giây sau SIGKILL vẫn còn tiến trình, script dừng mà không
+  xóa gì. Sau đó nó gỡ ứng dụng, helper, plist, LaunchAgent khởi động cùng hệ thống của từng người dùng và receipt
+  `cn.crossdesk.app`; cài đặt trong thư mục người dùng được giữ. Uninstaller Windows không liên quan tới helper
+  này và không đổi.
 
 ### Ghi chú bảo trì
 

@@ -89,11 +89,22 @@ void After(std::int64_t seconds, std::function<void()> work) {
                  dispatch_get_main_queue(), ^{ work(); });
 }
 
+bool ApplicationPresent();
+void RemoveIfApplicationDeleted();
+
 void ScheduleIdleExit() {
   const auto generation = ++g_idle_generation;
   After(kIdleSeconds, [generation] {
+    if (generation != g_idle_generation || g_sessions != 0) return;
+    // Ứng dụng có thể bị xóa trong lúc helper đang chạy. Kiểm lại trước khi thoát để việc tự gỡ
+    // không phụ thuộc vào chuyện launchd có khởi động lại helper theo WatchPaths hay không.
+    if (!ApplicationPresent()) {
+      RemoveIfApplicationDeleted();
+      ScheduleIdleExit();
+      return;
+    }
     // launchd giữ cổng Mach và khởi động lại helper khi có kết nối mới.
-    if (generation == g_idle_generation && g_sessions == 0) std::exit(0);
+    std::exit(0);
   });
 }
 

@@ -16,10 +16,22 @@ HELPER_DIR=/Library/PrivilegedHelperTools
 DAEMON_DIR=/Library/LaunchDaemons
 HELPER="$HELPER_DIR/$LABEL"
 PLIST="$DAEMON_DIR/$LABEL.plist"
+# installer giải nén phần Scripts của gói đã ký vào thư mục chỉ root ghi được, nên manifest
+# SHA-256 ở đây là nguồn tin cậy cho helper và plist. Bundle trong /Applications thì không:
+# tài khoản admin có thể thay nó mà không cần mật khẩu trong lúc script đang chạy.
+MANIFEST="$(cd "$(dirname "$0")" && pwd -P)/update_helper.sha256"
+STAGED_HELPER=""
+STAGED_PLIST=""
 
 # Chỉ cài trên ổ hệ thống đang chạy, đúng vị trí cố định mà helper phục vụ.
 [[ "${3:-}" == / && "${2%/}" == /Applications ]] || exit 0
 [[ "$EUID" -eq 0 ]] || exit 0
+
+cleanup() {
+    [[ -z "$STAGED_HELPER" ]] || rm -f "$STAGED_HELPER"
+    [[ -z "$STAGED_PLIST" ]] || rm -f "$STAGED_PLIST"
+}
+trap cleanup EXIT
 
 # Helper đang chạy nghĩa là chính nó đang cài gói này qua installer. Không được bootout lúc đó
 # vì launchd sẽ giết luôn installer; tiến trình mới sẽ dùng binary mới ở lần khởi động sau.
@@ -45,16 +57,26 @@ safe_directory() {
     [[ "$owner" == 0 && "$mode" =~ ^[0-7]{3}$ ]] && (( (8#$mode & 8#022) == 0 ))
 }
 
-# Chép sang tệp tạm trong thư mục đích rồi đổi tên, để launchd không bao giờ thấy tệp dở dang.
-install_file() {
-    local source="$1" destination="$2" mode="$3" temporary=""
-    temporary="$(mktemp "$destination.XXXXXX")" || return 1
-    if cp "$source" "$temporary" && chown root:wheel "$temporary" &&
-       chmod "$mode" "$temporary" && mv -f "$temporary" "$destination"; then
-        return 0
-    fi
-    rm -f "$temporary"
+# SHA-256 của một tệp theo manifest mà bước đóng gói ghi ra sau khi ký ứng dụng.
+expected_digest() {
+    local name="$1" digest="" entry=""
+    [[ -f "$MANIFEST" && ! -L "$MANIFEST" ]] || return 1
+    while read -r digest entry; do
+        if [[ "$entry" == "$name" && "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "$digest"
+            return 0
+        fi
+    done < "$MANIFEST"
     return 1
+}
+
+# Chép nguồn vào tệp tạm có sẵn trong thư mục đích rồi so SHA-256 của chính bản chép với
+# manifest. Mọi bước kiểm sau đó chạy trên bản chép, nên đổi nguồn giữa chừng không có tác dụng.
+copy_checked() {
+    local source="$1" temporary="$2" mode="$3" expected="$4" actual=""
+    cp "$source" "$temporary" && chown root:wheel "$temporary" && chmod "$mode" "$temporary" || return 1
+    actual="$(shasum -a 256 < "$temporary" | cut -d ' ' -f 1)" || return 1
+    [[ "$actual" == "$expected" ]]
 }
 
 developer_id_requirement() {
@@ -71,32 +93,44 @@ verify_code() {
 }
 
 main() {
-    local team=""
+    local team="" helper_digest="" plist_digest=""
     if [[ ! -d "$APP" || -L "$APP" || ! -f "$HELPER_SOURCE" || ! -f "$PLIST_SOURCE" ]]; then
         remove_helper
         return 0
     fi
-    team="$(codesign --display --verbose=2 "$APP" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+    if ! helper_digest="$(expected_digest crossdesk_update_helper)" ||
+       ! plist_digest="$(expected_digest "$LABEL.plist")"; then
+        echo "CrossDesk update helper skipped: the package has no helper manifest." >&2
+        remove_helper
+        return 0
+    fi
+    if ! safe_directory "$HELPER_DIR" || ! safe_directory "$DAEMON_DIR"; then
+        echo "CrossDesk update helper skipped: unsafe system folders." >&2
+        return 0
+    fi
+    if ! STAGED_HELPER="$(mktemp "$HELPER.XXXXXX")" || ! STAGED_PLIST="$(mktemp "$PLIST.XXXXXX")"; then
+        echo "CrossDesk update helper could not be installed." >&2
+        return 0
+    fi
+    if ! copy_checked "$HELPER_SOURCE" "$STAGED_HELPER" 755 "$helper_digest" ||
+       ! copy_checked "$PLIST_SOURCE" "$STAGED_PLIST" 644 "$plist_digest"; then
+        echo "CrossDesk update helper skipped: the application does not match the package." >&2
+        remove_helper
+        return 0
+    fi
+    # Team lấy từ bản helper đã khớp manifest, tức đúng binary đã ký lúc đóng gói, rồi ứng dụng
+    # trong /Applications cũng phải mang chữ ký của team đó.
+    team="$(codesign --display --verbose=2 "$STAGED_HELPER" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
     if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]] ||
-       ! verify_code "$APP" cn.crossdesk.app "$team" ||
-       ! verify_code "$HELPER_SOURCE" "$LABEL" "$team"; then
+       ! verify_code "$STAGED_HELPER" "$LABEL" "$team" ||
+       ! verify_code "$APP" cn.crossdesk.app "$team"; then
         echo "CrossDesk update helper skipped: the application is not signed for distribution." >&2
         remove_helper
         return 0
     fi
-    if ! plutil -lint "$PLIST_SOURCE" >/dev/null 2>&1 ||
-       ! safe_directory "$HELPER_DIR" || ! safe_directory "$DAEMON_DIR"; then
-        echo "CrossDesk update helper skipped: unsafe system folders." >&2
-        return 0
-    fi
-    if ! install_file "$HELPER_SOURCE" "$HELPER" 755 || ! install_file "$PLIST_SOURCE" "$PLIST" 644; then
+    # Đổi tên trong cùng thư mục, để launchd không bao giờ thấy tệp dở dang hay chưa kiểm.
+    if ! mv -f "$STAGED_HELPER" "$HELPER" || ! mv -f "$STAGED_PLIST" "$PLIST"; then
         echo "CrossDesk update helper could not be installed." >&2
-        remove_helper
-        return 0
-    fi
-    # Kiểm lại bản đã chép vào thư mục chỉ root ghi được, phòng nguồn bị đổi giữa chừng.
-    if ! verify_code "$HELPER" "$LABEL" "$team"; then
-        echo "CrossDesk update helper failed verification after installation." >&2
         remove_helper
         return 0
     fi

@@ -39,7 +39,7 @@ Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau 
 sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh
 ```
 
-Lệnh này gỡ ứng dụng, helper cập nhật và mục tự khởi động cùng hệ thống của mọi người dùng; cài đặt trong thư mục người dùng được giữ lại. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó sau khoảng 15 giây.
+Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper cập nhật và mục tự khởi động cùng hệ thống của mọi người dùng; cài đặt trong thư mục người dùng được giữ lại. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó sau khoảng 15 giây.
 
 <a id="quick-start"></a>
 
