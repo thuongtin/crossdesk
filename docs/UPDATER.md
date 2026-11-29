@@ -295,10 +295,11 @@ trong lúc chờ (GUI ghi tệp `cancel` vào job) thì client dừng chờ ngay
   helper xóa plist, xóa chính binary và `bootout` job của nó. Helper đang dừng thì việc gỡ diễn ra khoảng
   15 giây sau khi xóa ứng dụng. Helper đang chạy (vừa có client kết nối, hoặc launchd vừa khởi động nó theo
   `WatchPaths` sau một lần cài) chỉ kiểm lại khi hết 30 giây rảnh rồi mới đếm 15 giây, nên có thể mất tới khoảng
-  45 giây. Helper xóa luôn trình gỡ cài ở bước này.
+  45 giây. Helper giữ lại trình gỡ cài: mục tự khởi động của từng người dùng và receipt vẫn còn sau khi
+  ứng dụng vào Thùng rác, và chỉ trình gỡ cài dọn được chúng (rồi tự xóa).
 - Helper bị tắt trong Login Items thì không chạy được để tự dọn: kéo ứng dụng vào Thùng rác lúc đó để lại
-  helper, plist và trình gỡ cài. Trình gỡ cài vẫn chạy được khi ứng dụng đã mất, nên tài liệu người dùng và
-  release notes hướng dẫn chạy nó trong trường hợp này.
+  cả helper và plist. Trình gỡ cài vẫn chạy được khi ứng dụng đã mất, nên tài liệu người dùng và release
+  notes hướng dẫn chạy nó sau khi kéo ứng dụng vào Thùng rác để gỡ hết.
 - `sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall` trước hết thoát mọi tiến trình chạy từ
   bundle (kể cả bản mở bằng Finder): gửi SIGTERM, chờ tối đa 10 giây, rồi buộc thoát bằng SIGKILL. CrossDesk
   trên macOS không thoát với SIGTERM (handler của SDL chờ `SDL_PumpEvents`, mà vòng lặp AppKit do Slint giữ

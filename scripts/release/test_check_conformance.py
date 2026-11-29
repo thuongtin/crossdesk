@@ -56,6 +56,20 @@ class PackageScriptsTest(unittest.TestCase):
         self.assertEqual(self.problems(),
                          ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
 
+    def test_commented_out_helper_call_is_reported(self):
+        postinstall = self.scripts / "postinstall"
+        postinstall.write_bytes(postinstall.read_bytes().replace(gate.HELPER_INSTALL_CALL,
+                                                                 b"# " + gate.HELPER_INSTALL_CALL))
+        self.assertEqual(self.problems(),
+                         ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
+
+    def test_nested_helper_call_is_reported(self):
+        postinstall = self.scripts / "postinstall"
+        postinstall.write_bytes(postinstall.read_bytes().replace(
+            gate.HELPER_INSTALL_CALL, b"if false; then\n    " + gate.HELPER_INSTALL_CALL + b"\nfi"))
+        self.assertEqual(self.problems(),
+                         ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
+
     def test_script_without_execute_bit_is_reported(self):
         (self.scripts / "update_helper_install").chmod(0o644)
         self.assertEqual(self.problems(),

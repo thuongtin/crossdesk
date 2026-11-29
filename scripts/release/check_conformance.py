@@ -58,8 +58,9 @@ LINUX_RUNTIME_DEPENDS = (
 # Script trong phần Scripts của gói macOS mà pkg_*.sh ghi ra: postinstall gọi update_helper_install
 # để cài helper và trình gỡ cài; thiếu một trong ba thì gói vẫn mang helper nhưng không đăng ký nó.
 PKG_SCRIPTS = ("postinstall", "update_helper_install", "uninstall")
-# Lời gọi trong autostart_postinstall.sh; đổi cách gọi thì sửa cả hai nơi.
-HELPER_INSTALL_CALL = b'"$(/usr/bin/dirname "$0")/update_helper_install"'
+# Dòng gọi trong autostart_postinstall.sh, phải nằm nguyên văn trên một dòng riêng ở cấp cao nhất
+# (không thụt lề, không bị comment); đổi cách gọi thì sửa cả hai nơi.
+HELPER_INSTALL_CALL = b'/bin/bash "$(/usr/bin/dirname "$0")/update_helper_install" "$@" || true'
 # Marker mà about_resources.lua đặt ngay trước notes nhúng trong file thực thi chính; hai nơi phải đổi cùng nhau.
 NOTES_MARKER = b"crossdesk-installed-release-notes\n"
 
@@ -149,7 +150,8 @@ def check_package_scripts(label, scripts_dir):
         data = script.read_bytes()
         if not script.stat().st_mode & 0o100 or not data.startswith(b"#!/bin/bash\n"):
             problems.append(f"{label}: Scripts/{name} is not an executable bash script")
-        if name == "postinstall" and HELPER_INSTALL_CALL not in data:
+        # So cả dòng để lời gọi bị comment hay nằm trong một khối lồng (ví dụ "if false") không lọt.
+        if name == "postinstall" and HELPER_INSTALL_CALL not in data.splitlines():
             problems.append(f"{label}: Scripts/postinstall does not run Scripts/update_helper_install")
     return problems
 
