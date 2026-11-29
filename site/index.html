@@ -8,13 +8,19 @@
   <meta name="theme-color" content="#faf6ec" />
   <meta property="og:title" content="CrossDesk — Remote desktop nhẹ, đa nền tảng" />
   <meta property="og:description" content="Kết nối bằng ID hoặc IP, DeskHub, CLI terminal, Agent / MCP. Windows · macOS · Linux · Web · iOS · Android." />
-  <meta property="og:image" content="assets/app-main.webp" />
+  <meta property="og:image" content="https://crossdesk.pages.dev/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://crossdesk.pages.dev/" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/icon.png" />
   <link rel="preload" as="image" href="assets/app-main.webp" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body id="top">
+  <a class="skip" href="#main">Bỏ qua đến nội dung</a>
   <div class="progress" aria-hidden="true"><span></span></div>
   <div class="cursor-glow" aria-hidden="true"></div>
 
@@ -23,7 +29,7 @@
       <img src="assets/icon.png" width="32" height="32" alt="" />
       <span>CrossDesk</span>
     </a>
-    <nav class="nav-links" aria-label="Điều hướng chính">
+    <nav class="nav-links" id="nav-links" aria-label="Điều hướng chính">
       <a href="#features">Tính năng</a>
       <a href="#gallery">Giao diện</a>
       <a href="#deskhub">DeskHub</a>
@@ -31,9 +37,10 @@
       <a href="#download">Tải xuống</a>
     </nav>
     <a class="btn btn-small" href="https://github.com/thuongtin/crossdesk/releases/latest">Tải ngay</a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Mở menu"><span></span><span></span></button>
   </header>
 
-  <main>
+  <main id="main">
     <!-- HERO -->
     <section class="hero">
       <div class="hero-bg" aria-hidden="true">
@@ -262,7 +269,7 @@
         <div class="dl-grid">
           <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>Windows</b><span>10+ · x64 · .exe</span></a>
           <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>macOS</b><span>14.0+ · Apple Silicon · .pkg</span></a>
-          <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>Linux</b><span>Ubuntu 20.04+ · amd64 · .deb</span></a>
+          <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>Linux</b><span>Ubuntu 20.04+ · .deb</span></a>
           <a class="dl magnetic" href="https://www.npmjs.com/package/@chunkdash/crossdesk-cli"><b>CLI</b><span>npm · Node.js 22+</span></a>
         </div>
         <p class="note">Dùng gói Postcard từ trang này để giữ cấu hình máy chủ signaling nội bộ.</p>
@@ -285,9 +292,9 @@
 
   <div class="lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh lớn" hidden>
     <button class="lightbox-close" aria-label="Đóng">×</button>
-    <img alt="" />
+    <figure><img alt="" /><figcaption class="lightbox-cap"></figcaption></figure>
   </div>
 
-  <script src="main.js" defer></script>
+  <script src="main.js?v=2" defer></script>
 </body>
 </html>

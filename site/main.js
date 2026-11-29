@@ -28,6 +28,18 @@
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
+  // Mobile menu
+  const tog = $('.nav-toggle');
+  const setMenu = o => {
+    nav.classList.toggle('open', o);
+    tog.setAttribute('aria-expanded', o);
+    tog.setAttribute('aria-label', o ? 'Đóng menu' : 'Mở menu');
+  };
+  tog.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  links.forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('click', e => { if (!nav.contains(e.target)) setMenu(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); tog.focus(); } });
+
   // Typewriter headline
   const tt = $('.type-target');
   if (tt && !reduce) {
@@ -176,11 +188,13 @@
   });
 
   // Lightbox
-  const lb = $('.lightbox'), lbImg = $('img', lb);
+  const lb = $('.lightbox'), lbImg = $('img', lb), lbCap = $('.lightbox-cap', lb);
   const close = () => { lb.classList.remove('open'); setTimeout(() => (lb.hidden = true), 300); opener && opener.focus(); };
   let opener = null;
   const open = img => {
     opener = img; lbImg.src = img.currentSrc || img.src; lbImg.alt = img.alt;
+    const cap = img.closest('figure')?.querySelector('figcaption');
+    lbCap.textContent = cap ? cap.textContent : img.alt;
     lb.hidden = false; requestAnimationFrame(() => lb.classList.add('open'));
     $('.lightbox-close').focus();
   };
