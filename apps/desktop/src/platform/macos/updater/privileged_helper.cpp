@@ -11,7 +11,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -68,6 +70,31 @@ bool SatisfiesRequirement(SecCodeRef code, const std::string& text) {
          SecRequirementCreateWithString(string.get(), kSecCSDefaultFlags, requirement.out()) ==
              errSecSuccess &&
          SecCodeCheckValidity(code, kSecCSDefaultFlags, requirement.get()) == errSecSuccess;
+}
+
+// Reply đến sau khi người gửi đã thôi chờ vẫn được giải phóng cùng đối tượng này.
+struct PendingReply {
+  std::mutex mutex;
+  std::condition_variable arrived;
+  xpc_object_t reply = nullptr;
+  ~PendingReply() { if (reply) xpc_release(reply); }
+};
+
+// Chờ reply tối đa `timeout`, hết hạn thì trả đối tượng rỗng. Job helper còn nạp mà binary đã bị
+// xóa thì launchd giữ message chờ mãi, nên không được dùng bản gửi đồng bộ không có hạn.
+XpcObject SendWithDeadline(xpc_connection_t peer, xpc_object_t message,
+                           std::chrono::seconds timeout) {
+  auto pending = std::make_shared<PendingReply>();
+  xpc_connection_send_message_with_reply(
+      peer, message, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(xpc_object_t reply) {
+        std::lock_guard<std::mutex> lock(pending->mutex);
+        pending->reply = xpc_retain(reply);
+        pending->arrived.notify_all();
+      });
+  std::unique_lock<std::mutex> lock(pending->mutex);
+  if (!pending->arrived.wait_for(lock, timeout, [&] { return pending->reply != nullptr; }))
+    return XpcObject();
+  return XpcObject(std::exchange(pending->reply, nullptr));
 }
 
 std::string ReplyString(xpc_object_t reply, const char* key) {
@@ -153,10 +180,12 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
   xpc_dictionary_set_string(prepare.get(), "operation", "prepare");
   xpc_dictionary_set_string(prepare.get(), "envelope", envelope.c_str());
   xpc_dictionary_set_fd(prepare.get(), "package", package.get());
-  XpcObject prepared(xpc_connection_send_message_with_reply_sync(peer, prepare.get()));
-  // Lỗi kết nối nghĩa là helper chưa cài, bị tắt trong Login Items, chữ ký helper không khớp
-  // hoặc helper dừng giữa chừng. Chưa có gì được cài nên quay về đường osascript.
-  if (xpc_get_type(prepared.get()) != XPC_TYPE_DICTIONARY) return std::nullopt;
+  // Helper chỉ sao chép và kiểm gói, vài giây là xong; 60 giây là hạn rộng cho máy chậm.
+  XpcObject prepared(SendWithDeadline(peer, prepare.get(), std::chrono::seconds(60)));
+  // Lỗi kết nối hay hết hạn nghĩa là helper chưa cài, bị tắt trong Login Items, chữ ký helper
+  // không khớp, launchd không chạy được nó hoặc nó dừng giữa chừng. Chưa có gì được cài nên quay
+  // về đường osascript.
+  if (!prepared.get() || xpc_get_type(prepared.get()) != XPC_TYPE_DICTIONARY) return std::nullopt;
   const auto status = ReplyString(prepared.get(), "status");
   if (status == "unsupported") return std::nullopt;
   if (status != "ready")

@@ -12,6 +12,8 @@
 #include <Security/Security.h>
 #include <dispatch/dispatch.h>
 #include <fcntl.h>
+#include <libproc.h>
+#include <mach-o/ldsyms.h>
 #include <os/log.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -42,6 +44,11 @@ std::string g_team;
 std::string g_requirement;
 int g_sessions = 0;
 std::uint64_t g_idle_generation = 0;
+// Thiết bị và inode của tệp mà kernel đã nạp làm binary của tiến trình này, đọc một lần lúc khởi
+// động. Không có giá trị thì coi như binary đã bị thay.
+std::optional<std::pair<std::uint32_t, std::uint64_t>> g_running_binary;
+// Đặt sau khi tiến trình đã cài xong một gói: postinstall của gói đó đã thay binary trên đĩa.
+bool g_retired = false;
 
 void Log(const std::string& message) {
   os_log_error(OS_LOG_DEFAULT, "%{public}s", message.c_str());
@@ -92,6 +99,42 @@ void After(std::int64_t seconds, std::function<void()> work) {
 bool ApplicationPresent();
 void RemoveIfApplicationDeleted();
 
+// Tệp chứa mã đang chạy, theo vùng nhớ kernel đã ánh xạ từ binary lúc exec. Đổi tên hay xóa tệp
+// trên đĩa không làm thay đổi giá trị này, nên không có khe hở giữa exec và lúc đọc.
+std::optional<std::pair<std::uint32_t, std::uint64_t>> RunningBinary() {
+  struct proc_regionwithpathinfo region{};
+  const auto address = reinterpret_cast<std::uint64_t>(&_mh_execute_header);
+  if (proc_pidinfo(getpid(), PROC_PIDREGIONPATHINFO, address, &region, sizeof(region)) !=
+          static_cast<int>(sizeof(region)) ||
+      region.prp_prinfo.pri_address > address)
+    return std::nullopt;
+  const auto& file = region.prp_vip.vip_vi.vi_stat;
+  return std::make_pair(file.vst_dev, file.vst_ino);
+}
+
+// Mốc phiên bản của helper là phiên bản của chính binary đang chạy. Khi một bản cập nhật đã thay
+// binary trên đĩa (qua helper này hoặc qua Installer trong lúc launchd đang chạy bản cũ theo
+// WatchPaths), tiến trình cũ không được nhận phiên mới: client giữ một envelope cũ hơn bản vừa
+// cài nhưng mới hơn helper cũ sẽ hạ cấp được ứng dụng.
+bool Stale() {
+  struct stat info{};
+  return g_retired || !g_running_binary || lstat(kHelperBinary, &info) || !S_ISREG(info.st_mode) ||
+         static_cast<std::uint32_t>(info.st_dev) != g_running_binary->first ||
+         static_cast<std::uint64_t>(info.st_ino) != g_running_binary->second;
+}
+
+// Thoát tiến trình. Script cài xóa binary và plist mà không bootout được khi helper đang chạy (gói
+// không khớp ứng dụng); job còn nạp mà không còn binary thì launchd giữ mọi kết nối mới chờ mãi,
+// nên tiến trình đó tự bootout job trước khi thoát.
+[[noreturn]] void ExitHelper() {
+  struct stat info{};
+  if (lstat(kHelperBinary, &info) != 0 && errno == ENOENT) {
+    Log("The update helper binary was removed; unloading its job");
+    Run("/bin/launchctl", {"bootout", std::string("system/") + kHelperLabel});
+  }
+  std::exit(0);
+}
+
 void ScheduleIdleExit() {
   const auto generation = ++g_idle_generation;
   After(kIdleSeconds, [generation] {
@@ -104,7 +147,7 @@ void ScheduleIdleExit() {
       return;
     }
     // launchd giữ cổng Mach và khởi động lại helper khi có kết nối mới.
-    std::exit(0);
+    ExitHelper();
   });
 }
 
@@ -224,6 +267,7 @@ class Session {
     // thể chen vào giữa chừng.
     WaitForApplicationExit(kInstalledApplication);
     InstallPackage(package_, kInstalledApplication);
+    g_retired = true;
     Close();
   }
 
@@ -276,7 +320,19 @@ void HandleMessage(const std::shared_ptr<Session>& session, xpc_connection_t pee
   }
   const char* value = xpc_dictionary_get_string(message, "operation");
   const std::string operation = value ? value : "";
+  // Tiến trình cũ trả unsupported để client dùng đường osascript, và thoát khi hết phiên để lần
+  // kết nối sau launchd chạy binary mới.
+  if (operation == "prepare" && Stale()) {
+    Log("The update helper binary was replaced; this process no longer accepts updates");
+    xpc_dictionary_set_string(reply.get(), "status", "unsupported");
+    xpc_connection_send_message(peer, reply.get());
+    session->Close();
+    CancelAfterSend(peer);
+    return;
+  }
   try {
+    if (operation == "commit" && Stale())
+      throw std::runtime_error("The update helper was replaced before installation");
     if (operation == "prepare") {
       session->Prepare(message);
       xpc_dictionary_set_string(reply.get(), "status", "ready");
@@ -327,7 +383,11 @@ void Accept(xpc_connection_t peer) {
       xpc_connection_cancel(peer);
       return;
     }
-    if (session->Finish() && --g_sessions == 0) ScheduleIdleExit();
+    if (!session->Finish() || --g_sessions != 0) return;
+    // Ứng dụng đã bị xóa thì đi đường hẹn giờ như thường để helper vẫn tự gỡ: thoát ngay ở đây
+    // thì launchd không chạy lại helper, vì WatchPaths đã báo thay đổi lúc tiến trình này còn sống.
+    if (Stale() && ApplicationPresent()) ExitHelper();
+    ScheduleIdleExit();
   });
   xpc_connection_resume(peer);
   XpcObject held(xpc_retain(peer));
@@ -374,6 +434,8 @@ int main() {
     return 1;
   }
   umask(077);
+  g_running_binary = RunningBinary();
+  if (!g_running_binary) Log("Cannot identify the running update helper binary");
   g_team = CurrentTeamIdentifier();
   if (g_team.empty()) {
     Log("The update helper is not signed with a Developer ID certificate");

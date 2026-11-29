@@ -121,13 +121,15 @@ def check_helper_manifest(label, scripts_dir, files):
     manifest = scripts_dir / "update_helper.sha256"
     if not manifest.is_file():
         return problems + [f"{label}: Scripts/update_helper.sha256 is missing"]
-    recorded = {}
-    for line in manifest.read_text(encoding="ascii").splitlines():
-        digest, _, name = line.partition("  ")
-        recorded[name] = digest
-    for name, path in present.items():
-        if recorded.get(name) != hashlib.sha256(path.read_bytes()).hexdigest():
-            problems.append(f"{label}: Scripts/update_helper.sha256 does not match {name}")
+    if problems:
+        return problems
+    # Script cài đọc manifest theo từng dòng, lấy mục hợp lệ đầu tiên của mỗi tên và bỏ qua dòng cuối
+    # không có ký tự xuống dòng. So nguyên văn với nội dung pkg_*.sh ghi ra, để mục trùng, mục thừa,
+    # sai thứ tự hay thiếu xuống dòng cuối đều bị báo, thay vì gate và script cài hiểu khác nhau.
+    expected = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {name}\n"
+                       for name, path in files.items())
+    if manifest.read_bytes() != expected.encode("ascii"):
+        problems.append(f"{label}: Scripts/update_helper.sha256 does not match the helper and its plist")
     return problems
 
 

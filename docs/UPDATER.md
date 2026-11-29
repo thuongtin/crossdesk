@@ -262,13 +262,21 @@ Kẻ tấn công giả định là một tiến trình chạy bằng tài khoả
   `commit` chỉ được nhận sau `ready` trên cùng kết nối, helper chờ CrossDesk thoát rồi cài và trả `installed`
   hoặc `failed`. Client phải gửi `prepare` trong 60 giây sau khi nối và `commit` trong 180 giây sau `ready`;
   helper thoát sau 30 giây rảnh và được launchd khởi động lại theo yêu cầu. Khóa bảo trì giống đường `osascript`.
+- **Mốc phiên bản**: "mới hơn" là so với binary helper đang chạy. Tiến trình helper đã cài xong một gói, hoặc
+  thấy tệp ở `/Library/PrivilegedHelperTools` không còn là binary nó đang chạy (so thiết bị và inode của vùng
+  nhớ kernel đã nạp lúc exec), trả `unsupported` cho mọi `prepare` mới, từ chối `commit` và thoát ngay khi hết
+  phiên (trừ khi ứng dụng đã bị xóa: khi đó nó chờ tự gỡ như mục bên dưới). Lần kết nối sau launchd chạy binary
+  mới, nên một envelope cũ hơn bản vừa cài nhưng mới hơn helper cũ không thể dùng để hạ cấp ứng dụng, kể cả khi
+  launchd đang chạy helper cũ theo `WatchPaths` lúc cài tay.
 
 ### Khi nào quay về hỏi mật khẩu
 
 Trình nâng cấp đi đường `osascript` như trước khi: ứng dụng không có chữ ký Developer ID (bản tự biên dịch hay
 ký ad-hoc), không nối được helper (chưa cài, bị tắt trong Login Items, plist bị xóa), helper hoặc client không
-thỏa requirement, hoặc helper trả `unsupported` (khác phiên bản giao thức). Khi helper trả `rejected` vì gói sai
-chữ ký, sai checksum hay envelope không hợp lệ, lần cập nhật thất bại và **không** chuyển sang hỏi mật khẩu.
+thỏa requirement, helper không trả lời `prepare` trong 60 giây (ví dụ job còn nạp mà launchd không chạy được
+binary), hoặc helper trả `unsupported` (khác phiên bản giao thức, hoặc tiến trình helper cũ vừa bị thay binary,
+xem mục Mốc phiên bản ở trên). Khi helper trả `rejected` vì gói sai chữ ký, sai checksum hay envelope không hợp
+lệ, lần cập nhật thất bại và **không** chuyển sang hỏi mật khẩu.
 
 ### Login Items, tự dọn và gỡ cài
 
@@ -278,7 +286,10 @@ chữ ký, sai checksum hay envelope không hợp lệ, lần cập nhật thấ
 - plist có `WatchPaths` trỏ tới `/Applications/CrossDesk.app`. Khi ứng dụng bị xóa, launchd khởi động helper;
   helper cũng kiểm việc này mỗi lần khởi động và trước khi thoát lúc rảnh, phòng ứng dụng bị xóa trong lúc
   helper còn chạy. Sau 15 giây, nếu ứng dụng vẫn không còn, không có bảo trì đang chạy và không có phiên nào,
-  helper xóa plist, xóa chính binary và `bootout` job của nó.
+  helper xóa plist, xóa chính binary và `bootout` job của nó. Helper đang dừng thì việc gỡ diễn ra khoảng
+  15 giây sau khi xóa ứng dụng. Helper đang chạy (vừa có client kết nối, hoặc launchd vừa khởi động nó theo
+  `WatchPaths` sau một lần cài) chỉ kiểm lại khi hết 30 giây rảnh rồi mới đếm 15 giây, nên có thể mất tới khoảng
+  45 giây.
 - `sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh` trước hết thoát mọi tiến trình chạy từ
   bundle (kể cả bản mở bằng Finder): gửi SIGTERM, chờ tối đa 10 giây, rồi buộc thoát bằng SIGKILL. CrossDesk
   trên macOS không thoát với SIGTERM (handler của SDL chờ `SDL_PumpEvents`, mà vòng lặp AppKit do Slint giữ
@@ -295,9 +306,13 @@ chữ ký, sai checksum hay envelope không hợp lệ, lần cập nhật thấ
   `kHelperProtocol` ở cả client lẫn helper. `sign_app.sh` ký hai binary bằng các identifier này và
   `verify_app.sh` kiểm lại.
 - Khi helper đang chạy chính lượt cài (cập nhật im lặng), script cài không `bootout` nó, vì launchd sẽ giết
-  luôn `installer`. Binary mới có hiệu lực từ lần launchd khởi động helper tiếp theo, nhưng plist mới chỉ được
-  đọc sau khi khởi động lại máy hoặc ở lần cài mà helper không chạy (cài tay). Vì vậy thay đổi plist phải vẫn
-  chạy đúng khi launchd còn giữ định nghĩa job cũ.
+  luôn `installer`. Tiến trình cũ thoát ngay khi phiên cài kết thúc và binary mới có hiệu lực từ lần launchd
+  khởi động helper tiếp theo, nhưng plist mới chỉ được đọc sau khi khởi động lại máy hoặc ở lần cài mà helper
+  không chạy (cài tay). Vì vậy thay đổi plist phải vẫn chạy đúng khi launchd còn giữ định nghĩa job cũ.
+- Cài tay một gói cũ hơn ứng dụng đang có: Installer giữ nguyên bundle mới hơn, nên script cài thấy ứng dụng
+  không khớp manifest của gói và gỡ helper; lần cập nhật sau hỏi mật khẩu một lần rồi cài lại helper. Nếu lúc
+  đó helper đang chạy, script cài chỉ xóa được tệp mà không `bootout` được job; tiến trình helper thấy binary
+  của nó đã mất thì tự `bootout` job khi thoát, để launchd không giữ kết nối mới chờ một binary không còn.
 - Helper chạy từ `/Library/PrivilegedHelperTools`, không có `Contents/Frameworks` bên cạnh, nên chỉ được
   phụ thuộc thư viện động hệ thống; `verify_app.sh` chặn khi đóng gói.
 - Kiểm thử: unit test `macos_update_helper_test`. Kiểm thử đầu cuối cần một máy macOS cách ly, ví dụ VM

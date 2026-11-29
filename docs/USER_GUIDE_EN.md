@@ -39,7 +39,7 @@ Both contain the same complete application, replace each other and preserve user
 sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh
 ```
 
-This quits CrossDesk if it is running, then removes the app, the update helper and every user's start-at-login item; settings in each user's home folder are kept. If you only drag CrossDesk.app to the Trash, the update helper removes itself after about 15 seconds.
+This quits CrossDesk if it is running, then removes the app, the update helper and every user's start-at-login item; settings in each user's home folder are kept. If you only drag CrossDesk.app to the Trash, the update helper removes itself within about a minute.
 
 <a id="quick-start"></a>
 
