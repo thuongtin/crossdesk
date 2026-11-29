@@ -56,7 +56,7 @@ def check_package(package, version, public_key):
         if info["CFBundleVersion"] != wanted_bundle_version:
             raise ValueError(f"Package CFBundleVersion must be {wanted_bundle_version}")
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-        for name in ("CrossDesk", "crossdesk_updater"):
+        for name in ("CrossDesk", "crossdesk_updater", "crossdesk_update_helper"):
             binary = str(app / "Contents/MacOS" / name)
             arch = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True)
             if arch.strip() != "arm64":

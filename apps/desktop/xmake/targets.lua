@@ -710,6 +710,28 @@ function setup_targets()
                 add_files("apps/desktop/resources/windows/crossdesk_updater.rc",
                     {defines = windows_resource_defines})
             end
+
+        if is_os("macosx") then
+            -- LaunchDaemon chạy bằng root, do postinstall của gói .pkg cài. Xem docs/UPDATER.md.
+            target("crossdesk_update_helper")
+                set_kind("binary")
+                add_deps("updater_core")
+                add_packages("openssl3")
+                add_files("apps/desktop/src/platform/macos/update_helper/*.cpp")
+                add_syslinks("xar")
+                -- Bỏ các framework đồ hoạ cấu hình chung kéo vào nhưng helper không dùng, để
+                -- tiến trình root chỉ nạp đúng thư viện nó cần.
+                add_ldflags("-Wl,-dead_strip_dylibs", {force = true})
+
+            target("macos_update_helper_test")
+                set_kind("binary")
+                set_default(false)
+                add_deps("updater_core")
+                add_packages("openssl3")
+                add_files("apps/desktop/tests/macos_update_helper_test.cpp",
+                    "apps/desktop/src/platform/macos/update_helper/package_signature.cpp")
+                add_syslinks("xar")
+        end
     end
 
     target("version_checker")
@@ -907,6 +929,9 @@ function setup_targets()
         add_deps("rd_log", "desktop_common", "gui", "single_instance")
         if not is_config("CROSSDESK_PORTABLE", true) then
             add_deps("crossdesk_updater", {inherit = false})
+            if is_os("macosx") then
+                add_deps("crossdesk_update_helper", {inherit = false})
+            end
         end
         add_files("apps/desktop/src/app/*.cpp")
         add_includedirs("apps/desktop/src", "apps/desktop/src/app", {public = true})

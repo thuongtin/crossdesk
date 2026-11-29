@@ -76,14 +76,54 @@ if [[ ! -x "$UPDATER" ]] || ! lipo "$UPDATER" -verify_arch "$EXPECTED_ARCH" >/de
     echo "Missing updater or incorrect updater architecture" >&2
     exit 1
 fi
-# The updater runs outside the bundle during installation, so it must not rely
-# on private frameworks that are being replaced.
-while IFS= read -r dependency; do
-    case "$dependency" in
-        /System/Library/*|/usr/lib/*) ;;
-        *) echo "Updater has a non-system dynamic dependency: $dependency" >&2; exit 1 ;;
-    esac
-done < <(otool -L "$UPDATER" | tail -n +2 | awk '{ print $1 }')
+# The updater runs outside the bundle during installation, and the update helper
+# runs as root from /Library/PrivilegedHelperTools, so neither may rely on
+# private frameworks that are being replaced.
+verify_system_dependencies() {
+    local macho="$1"
+    local dependency=""
+    while IFS= read -r dependency; do
+        case "$dependency" in
+            /System/Library/*|/usr/lib/*) ;;
+            *) echo "Non-system dynamic dependency in $macho: $dependency" >&2; return 1 ;;
+        esac
+    done < <(otool -L "$macho" | tail -n +2 | awk '{ print $1 }')
+}
+verify_system_dependencies "$UPDATER"
+
+HELPER="$APP_BUNDLE/Contents/MacOS/crossdesk_update_helper"
+HELPER_LABEL="cn.crossdesk.app.update-helper"
+HELPER_PLIST="$APP_BUNDLE/Contents/Resources/$HELPER_LABEL.plist"
+if [[ ! -x "$HELPER" ]] || ! lipo "$HELPER" -verify_arch "$EXPECTED_ARCH" >/dev/null 2>&1; then
+    echo "Missing update helper or incorrect update helper architecture" >&2
+    exit 1
+fi
+verify_system_dependencies "$HELPER"
+if ! plutil -lint "$HELPER_PLIST" >/dev/null ||
+   [[ "$(/usr/libexec/PlistBuddy -c 'Print :Label' "$HELPER_PLIST")" != "$HELPER_LABEL" ||
+      "$(/usr/libexec/PlistBuddy -c 'Print :Program' "$HELPER_PLIST")" != "/Library/PrivilegedHelperTools/$HELPER_LABEL" ||
+      "$(/usr/libexec/PlistBuddy -c "Print :MachServices:$HELPER_LABEL" "$HELPER_PLIST")" != true ]]; then
+    echo "Invalid update helper launchd property list: $HELPER_PLIST" >&2
+    exit 1
+fi
+# Trình gỡ cài chạy bằng sudo nên phải nằm ở bản root do gói cài ra, không được nằm trong bundle
+# mà tài khoản admin sửa được không cần mật khẩu (xem docs/UPDATER.md).
+if [[ -e "$APP_BUNDLE/Contents/Resources/uninstall.sh" ]]; then
+    echo "The uninstaller must not be inside the bundle: $APP_BUNDLE/Contents/Resources/uninstall.sh" >&2
+    exit 1
+fi
+# The helper and the updater identify each other by these signing identifiers.
+verify_identifier() {
+    # Capture first: with pipefail, grep -q closing the pipe early can fail codesign.
+    local signature=""
+    signature="$(codesign --display --verbose=2 "$1" 2>&1 || true)"
+    if ! printf '%s\n' "$signature" | grep -Fxq "Identifier=$2"; then
+        echo "Unexpected signing identifier for $1; expected $2" >&2
+        return 1
+    fi
+}
+verify_identifier "$UPDATER" cn.crossdesk.app.updater
+verify_identifier "$HELPER" "$HELPER_LABEL"
 
 SLINT_LIBRARY="$(find "$FRAMEWORKS_DIR" -maxdepth 1 -type f -name 'libslint_cpp*.dylib' -print -quit 2>/dev/null || true)"
 if [[ -z "$SLINT_LIBRARY" ]]; then
@@ -161,6 +201,7 @@ if [[ "${CROSSDESK_MACOS_SIGN_IDENTITY:--}" != "-" ||
 
     verify_distribution_signature "$APP_BUNDLE"
     verify_distribution_signature "$UPDATER"
+    verify_distribution_signature "$HELPER"
     while IFS= read -r -d '' library; do
         verify_distribution_signature "$library"
     done < <(find "$FRAMEWORKS_DIR" -type f -name '*.dylib' -print0)

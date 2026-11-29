@@ -199,7 +199,8 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
 - Các asset ở bảng mục 1 và `SHA256SUMS.txt`.
 - `gate/CONFORMANCE.txt`: kết quả fork-conformance gate cho từng file thực thi. Gate kiểm cả chuỗi
   ASCII và UTF-16LE:
-  - mọi file thực thi (app và `crossdesk_updater`) chứa khoá công khai cập nhật của fork và
+  - mọi file thực thi (app, `crossdesk_updater` và trên macOS `crossdesk_update_helper`) chứa
+    khoá công khai cập nhật của fork và
     đường dẫn release `/thuongtin/crossdesk/releases` (trình cập nhật của fork chỉ nhận URL
     `https://github.com/thuongtin/crossdesk/releases/download/v<version>/<file>`, đúng dạng URL
     mà feed ký), và không chứa `https://version.crossdesk.cn` hay `https://downloads.crossdesk.cn`;
@@ -207,6 +208,17 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     `/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json` và signaling mặc định
     `crossdesk.ecom.io.vn`, không chứa `api.crossdesk.cn` và trang issue `/kunkundi/crossdesk/issues`
     của upstream (nút phản hồi GitHub đã bỏ khỏi bản fork);
+  - gói macOS có `crossdesk_update_helper` trong `Contents/MacOS`, và `update_helper.sha256` trong
+    phần scripts của gói trùng từng byte với nội dung `pkg_arm64.sh`/`pkg_x64.sh` ghi ra từ helper
+    cùng plist `cn.crossdesk.app.update-helper.plist` trong bundle (đúng hai dòng, đúng thứ tự, có
+    xuống dòng cuối), nên gate và script cài không thể hiểu manifest khác nhau. Script cài helper
+    chỉ tin manifest này, nên lệch nhau thì helper không được cài và mọi lần cập nhật lại hỏi mật
+    khẩu (xem [UPDATER.md](UPDATER.md#helper-cập-nhật-trên-macos)). Phần scripts còn phải có
+    `postinstall`, `update_helper_install` và `uninstall` là script bash có quyền thực thi, với
+    hai lệnh đầu tiên của `postinstall` (bỏ qua comment và dòng trống) đúng nguyên văn là dòng kiểm
+    tra ổ đích và lời gọi `update_helper_install`, để không lệnh nào đứng trước bỏ qua được lời
+    gọi đó, còn bundle không được chứa
+    `Contents/Resources/uninstall.sh` (trình gỡ cài chạy bằng `sudo` nên chỉ được nằm ở bản root);
   - `usr/lib/crossdesk/libslint_cpp.so` trong mỗi gói `.deb` chứa `libfontconfig.so.1` (runtime
     Slint dlopen fontconfig của hệ thống) và không chứa `/packages/f/fontconfig/`. Fontconfig tĩnh
     do xmake build đọc `fonts.conf` dưới thư mục cài trên máy build, máy người dùng không có tệp đó
@@ -350,6 +362,13 @@ build) rồi sửa. Giữ hai phần như các bản trước:
 - `## Changes`: thay đổi chính so với bản trước, ghi rõ nền tảng mới (ví dụ bản Linux đầu tiên).
 
 Giữ câu nhắc máy đang chạy v1.7.7-1 hoặc v1.7.7-2 phải cài tay một lần (mục 2.5).
+
+Từ v1.7.7-7, bản macOS cài helper cập nhật chạy bằng root (xem
+[Helper cập nhật trên macOS](UPDATER.md#helper-cập-nhật-trên-macos)). Release notes của v1.7.7-7
+phải nói rõ: lần cập nhật đầu tiên từ v1.7.7-6 trở về trước vẫn hỏi mật khẩu quản trị viên một lần,
+macOS hiện thông báo "Background Items Added", và tắt CrossDesk trong Login Items thì các lần cập
+nhật sau lại hỏi mật khẩu. Các bản sau giữ câu này cho tới khi không còn máy nào chạy bản trước
+v1.7.7-7.
 
 Nội dung này vừa là mô tả GitHub release vừa là `releaseNotes` trong feed mà app hiển thị.
 
@@ -506,6 +525,11 @@ curl -fsSL https://raw.githubusercontent.com/thuongtin/crossdesk/desktop-updates
 Sau đó trên một máy đang chạy bản cũ của từng nền tảng: Check for updates, xem release notes, cài
 bản mới, kiểm hộp thoại Release Notes mở lần đầu hiện đúng mục `## Changes` của bản này, đọc lại
 phiên bản trong app và thử kết nối qua signaling mặc định.
+
+Trên macOS, máy đã cài từ v1.7.7-7 trở lên phải cập nhật được mà không có hộp thoại mật khẩu, và
+`launchctl print system/cn.crossdesk.app.update-helper` thấy job sau khi cài. Nếu vẫn hỏi mật khẩu,
+xem nhật ký bằng `log show --last 10m --predicate 'process == "cn.crossdesk.app.update-helper"'`
+trước khi phát hành bản kế.
 
 ## 5. Xử lý sự cố
 

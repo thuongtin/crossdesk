@@ -8,7 +8,9 @@ Trên máy tính, bạn có thể xem phiên bản mới tại **Menu chính →
 
 1. Lưu nội dung đang sửa trên máy từ xa, chờ truyền tệp hoàn tất. Cài đặt sẽ ngắt kết nối.
 2. Nhấn **Cài đặt bản cập nhật** và xác nhận, chờ tải xuống và xác minh hoàn tất.
-3. Cấp quyền cài đặt theo lời nhắc hệ điều hành.
+3. Cấp quyền cài đặt theo lời nhắc hệ điều hành. Trên macOS từ v1.7.7-7, helper cập nhật cài cùng gói
+   nhận việc cài nên không có lời nhắc nào; chỉ lần cập nhật đầu tiên từ v1.7.7-6 trở về trước còn hỏi mật khẩu
+   quản trị viên một lần, xem [Helper cập nhật trên macOS](#helper-cập-nhật-trên-macos).
 4. Cài xong, chờ CrossDesk mở lại, xác nhận phiên bản trong “Giới thiệu”, rồi kết nối lại máy từ xa.
 
 Trên macOS / Linux, hủy cấp quyền ở giai đoạn chuẩn bị giữ chương trình và kết nối cũ. Tải xuống hoặc xác minh thất bại không đóng chương trình chính, bạn có thể kiểm tra mạng rồi thử lại.
@@ -32,7 +34,7 @@ Postcard bằng bản upstream, mất cấu hình máy chủ báo hiệu nội b
 | --- | --- |
 | Bản cài đặt Windows | Dùng gói đầy đủ cập nhật chương trình chính, dịch vụ và trình trợ giúp; cần quyền quản trị viên |
 | Bản Windows portable | Tải và giải nén gói portable đầy đủ; nếu đã đăng ký dịch vụ, còn cần cập nhật thư mục dịch vụ trỏ đến, xem [quản lý dịch vụ](USER_GUIDE.md#windows-service-development-update) |
-| macOS | Cài trong ứng dụng hỗ trợ `/Applications/CrossDesk.app`; vị trí khác cài PKG thủ công |
+| macOS | Cài trong ứng dụng hỗ trợ `/Applications/CrossDesk.app`; vị trí khác cài PKG thủ công. Từ v1.7.7-7, sau lần cài đầu không hỏi mật khẩu quản trị viên nữa, trừ khi helper cập nhật bị tắt trong Login Items |
 | Linux | Bản cài DEB cần thành phần cấp quyền hệ thống và trình quản lý gói khả dụng; cập nhật chọn gói thường hoặc màn hình ảo theo loại đã cài |
 | iOS / iPadOS | Cập nhật từ App Store; ứng dụng tự ký cài lại theo cách ký cũ |
 | Android / HarmonyOS | Tải qua liên kết do ứng dụng hoặc trang phát hành cung cấp, cài bằng cách ký tương thích |
@@ -74,7 +76,9 @@ Bản CrossDesk Postcard không phát hành bằng GitHub Actions. Gói, chữ k
 4. macOS/Linux yêu cầu quyền hệ thống trước, sau đó tiến trình cài đã nâng quyền xác minh lại chữ ký,
    sao chép gói vào thư mục riêng chỉ quản trị viên ghi được, xác minh bản sao rồi lấy khóa bảo trì hệ thống cho đường dẫn cài đặt. Chỉ sau các bước này mới
    thông báo chương trình chính thoát; trong khi chờ cấp quyền, kết nối từ xa vẫn chạy, hủy cấp quyền không đóng
-   chương trình chính. Giai đoạn chuẩn bị chờ tối đa năm phút.
+   chương trình chính. Giai đoạn chuẩn bị chờ tối đa năm phút. Trên macOS có
+   [helper cập nhật](#helper-cập-nhật-trên-macos), trình nâng cấp không xin quyền mà gửi gói cho helper qua XPC;
+   helper chạy bằng root làm đúng các bước xác minh, sao chép và lấy khóa bảo trì này rồi mới trả lời sẵn sàng.
 5. Khi nhận thông báo sẵn sàng, chương trình chính gửi xác nhận cài và thoát bình thường. Windows giữ quy trình cũ:
    chờ GUI và tiến trình nền cùng người dùng thoát trước, rồi chạy tiến trình cài nâng quyền để xác minh bản sao.
 6. Sau khi xác nhận chương trình liên quan đã thoát, tiến trình cài gọi trình cài nền tảng. macOS/Linux không cài nếu chưa nhận
@@ -180,9 +184,10 @@ Gói portable và di động không có tùy chọn tự cài này.
   Dừng dịch vụ CrossDesk và chờ thoát; sau khi xác nhận mọi chương trình chính cùng đường dẫn đã kết thúc,
   gọi NSIS bằng `/S /CROSSDESK_UPDATE /D=...`. Chế độ nâng cấp không buộc kết thúc
   chương trình theo tên tiến trình; trình nâng cấp chịu trách nhiệm khởi động lại. Dịch vụ chạy trước đó được thử khôi phục.
-- macOS: Hỗ trợ `/Applications/CrossDesk.app`, gọi
-  `/usr/sbin/installer` qua cấp quyền hệ thống để cài PKG. Vị trí cài khác tải thủ công.
-  Trình nâng cấp chỉ được phụ thuộc thư viện động hệ thống; điều này được kiểm tra khi đóng gói.
+- macOS: Hỗ trợ `/Applications/CrossDesk.app`. Helper cập nhật chạy bằng root gọi
+  `/usr/sbin/installer` để cài PKG; khi không dùng được helper, trình nâng cấp gọi `installer` qua cấp quyền
+  hệ thống (`osascript`, hỏi mật khẩu quản trị viên) như trước. Vị trí cài khác tải thủ công.
+  Trình nâng cấp và helper chỉ được phụ thuộc thư viện động hệ thống; điều này được kiểm tra khi đóng gói.
 - Linux: Hỗ trợ `/usr/lib/crossdesk/crossdesk-bin`, chọn
   gói thường hoặc màn hình ảo theo `package-name`. Dùng `pkexec` cấp quyền và `apt-get install`
   cài DEB cục bộ; cấm trình quản lý gói tự xóa phụ thuộc. Cần tác nhân cấp quyền khả dụng.
@@ -194,6 +199,145 @@ Gói portable và di động không có tùy chọn tự cài này.
 
 Chờ thoát có giới hạn thời gian; nếu còn chương trình chạy thuộc người dùng khác sẽ báo thất bại. Hệ thống nhả khóa bảo trì khi tiến trình
 thoát. Trên macOS/Linux, khóa nằm trong thư mục chạy của hệ thống và chỉ tiến trình cài đã nâng quyền mới giữ được. Từng người dùng truy vấn trạng thái bảo trì qua FIFO trạng thái; trạng thái tự xóa sau khi tiến trình cài thoát.
+
+## Helper cập nhật trên macOS
+
+Từ v1.7.7-7, gói PKG cài thêm một LaunchDaemon chạy bằng root để các lần cập nhật trong ứng dụng không
+hỏi mật khẩu quản trị viên. Mật khẩu chỉ được hỏi khi cài gói: cài tay bằng PKG, hoặc lần cập nhật đầu tiên
+từ v1.7.7-6 trở về trước, vì trình nâng cấp của các bản đó chưa biết helper và luôn đi đường `osascript`.
+
+| Thành phần | Vị trí và vai trò |
+| --- | --- |
+| Helper trong bundle | `Contents/MacOS/crossdesk_update_helper`, ký với identifier `cn.crossdesk.app.update-helper` |
+| Helper đã cài | `/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper`, `root:wheel`, 755 |
+| plist của launchd | `/Library/LaunchDaemons/cn.crossdesk.app.update-helper.plist`, 644; nguồn ở `apps/desktop/resources/macos/`, có trong bundle ở `Contents/Resources/` |
+| Script cài helper | `update_helper_install` trong phần scripts của PKG (nguồn `apps/desktop/scripts/macos/update_helper_postinstall.sh`), được `postinstall` gọi |
+| Manifest | `update_helper.sha256` trong phần scripts của PKG: SHA-256 của helper và plist, do `pkg_arm64.sh`/`pkg_x64.sh` ghi sau khi ký bundle |
+| Client | `apps/desktop/src/platform/macos/updater/privileged_helper.cpp` trong `crossdesk_updater`, ký với identifier `cn.crossdesk.app.updater` |
+| Trình gỡ cài | `/Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall`, `root:wheel`, 755; nguồn `apps/desktop/scripts/macos/uninstall.sh`, nằm trong phần scripts của PKG dưới tên `uninstall` chứ không trong bundle, và được script cài helper chép ra kể cả khi helper không được cài |
+
+### Vì sao dùng LaunchDaemon do PKG cài
+
+- PKG đã chạy bằng root lúc cài, nên script cài helper đặt plist vào `/Library/LaunchDaemons` ngay trong lần
+  cài đó, không cần thêm bước nào của người dùng.
+- `SMAppService.daemon` phải được đăng ký từ phiên của người dùng, rồi người dùng còn phải tự bật nó trong
+  System Settings > General > Login Items; trước khi bật, cập nhật vẫn hỏi mật khẩu. Daemon của
+  `SMAppService` còn chạy binary nằm trong bundle ở `/Applications`, nơi mọi tài khoản admin ghi được mà
+  không cần xác thực, còn `/Library/PrivilegedHelperTools` chỉ root ghi được.
+- `SMJobBless` đã bị Apple đánh dấu deprecated từ macOS 13.
+
+### Mô hình đe dọa và các lớp kiểm tra
+
+Kẻ tấn công giả định là một tiến trình chạy bằng tài khoản người dùng, không có quyền admin, muốn mượn helper
+để chạy mã bằng root hoặc cài một gói khác. Helper chỉ làm đúng một việc: cài một gói CrossDesk vào
+`/Applications/CrossDesk.app`. Không có message nào nhận đường dẫn đích, tham số hay lệnh tùy ý.
+
+- **Helper tự kiểm môi trường**: thoát ngay nếu không chạy bằng root hoặc không do launchd khởi động
+  (`ppid` khác 1). Team đọc lúc chạy từ chữ ký mã của chính helper, không hardcode; helper không có chữ ký
+  Developer ID thì không nghe kết nối nào.
+- **Script cài helper**: không tin bundle trong `/Applications`, vì tài khoản admin có thể thay nó mà không cần
+  mật khẩu trong lúc script chạy. Script chép helper và plist vào tệp tạm trong
+  `/Library/PrivilegedHelperTools` và `/Library/LaunchDaemons` (thuộc root, không ai khác ghi được), rồi so
+  SHA-256 của chính các bản chép với `update_helper.sha256` trong phần scripts của PKG đã ký. Team lấy từ bản
+  helper đã khớp; helper và ứng dụng phải có chữ ký Developer ID hợp lệ của team đó, có hardened runtime. Chỉ
+  khi mọi bước đều qua, các bản chép mới được đổi tên thành tên thật, nên launchd không bao giờ thấy tệp chưa
+  kiểm. Thiếu manifest, lệch checksum, bản build ad-hoc hoặc của team khác thì gỡ helper cũ.
+- **Kiểm client**: listener XPC đặt code signing requirement (identifier `cn.crossdesk.app.updater`, chứng chỉ
+  Developer ID Application của đúng team), nên kết nối không thỏa bị XPC bỏ trước khi tới handler. Mỗi message
+  còn được kiểm lại bằng `SecCodeCreateWithXPCMessage`: chữ ký hợp lệ, có hardened runtime, không bị debug,
+  không có entitlement `get-task-allow`, `disable-library-validation` hay `allow-dyld-environment-variables`.
+  Client cũng đặt requirement ngược lại cho helper (identifier `cn.crossdesk.app.update-helper`, cùng team) và
+  chỉ nối tới Mach service trong system domain.
+- **Điều kiện với gói**, phải thỏa cả ba:
+  1. *Chữ ký*: `pkgutil --check-signature` phải báo gói ký bằng chứng chỉ Developer ID Installer có chuỗi tin cậy
+     tới Apple, cùng team với helper. Mọi chữ ký trong xar phải cùng fingerprint, chứng chỉ lá có đúng một OU
+     bằng team và mang OID `1.2.840.113635.100.6.1.14` (Developer ID Installer).
+  2. *Feed*: envelope Ed25519 của kênh `desktop-updates` được kiểm bằng khóa công khai nhúng trong helper, đúng
+     nền tảng, phiên bản mới hơn bản helper đang chạy; kích thước và SHA-256 của bản sao phải khớp envelope.
+  3. *Vị trí*: client gửi file descriptor đã mở, không gửi đường dẫn. Helper kiểm đó là tệp thường đúng kích
+     thước, chép bằng `pread` vào thư mục `mkdtemp` của root (0700) trong `/tmp`, rồi mọi bước kiểm và
+     `installer` đều chạy trên bản sao này. Người dùng không ghi được thư mục đó nên không thể đổi gói giữa
+     lúc kiểm và lúc cài (TOCTOU).
+- **Phiên**: một kết nối gồm `prepare` rồi `commit`. `prepare` trả `ready`, `rejected` hoặc `unsupported`;
+  `commit` chỉ được nhận sau `ready` trên cùng kết nối, helper chờ CrossDesk thoát rồi cài và trả `installed`
+  hoặc `failed`. Client phải gửi `prepare` trong 60 giây sau khi nối và `commit` trong 180 giây sau `ready`;
+  helper thoát sau 30 giây rảnh và được launchd khởi động lại theo yêu cầu. Khóa bảo trì giống đường `osascript`.
+- **Mốc phiên bản**: "mới hơn" là so với binary helper đang chạy. Tiến trình helper đã cài xong một gói, hoặc
+  thấy tệp ở `/Library/PrivilegedHelperTools` không còn là binary nó đang chạy (so thiết bị và inode của vùng
+  nhớ kernel đã nạp lúc exec), trả `unsupported` cho mọi `prepare` mới, từ chối `commit` và thoát ngay khi hết
+  phiên (trừ khi ứng dụng đã bị xóa: khi đó nó chờ tự gỡ như mục bên dưới). Lần kết nối sau launchd chạy binary
+  mới, nên một envelope cũ hơn bản vừa cài nhưng mới hơn helper cũ không thể dùng để hạ cấp ứng dụng, kể cả khi
+  launchd đang chạy helper cũ theo `WatchPaths` lúc cài tay.
+
+### Khi nào quay về hỏi mật khẩu
+
+Trình nâng cấp đi đường `osascript` như trước khi: ứng dụng không có chữ ký Developer ID (bản tự biên dịch hay
+ký ad-hoc), không nối được helper (chưa cài, bị tắt trong Login Items, plist bị xóa), helper hoặc client không
+thỏa requirement, helper không trả lời `prepare` mà cũng không giữ khóa bảo trì trong 60 giây (ví dụ job còn nạp
+mà launchd không chạy được binary), hoặc helper trả `unsupported` (khác phiên bản giao thức, hoặc tiến trình
+helper cũ vừa bị thay binary, xem mục Mốc phiên bản ở trên). Khi helper trả `rejected` vì gói sai chữ ký, sai
+checksum hay envelope không hợp lệ, lần cập nhật thất bại và **không** chuyển sang hỏi mật khẩu.
+
+Helper giữ khóa bảo trì suốt lúc sao chép và kiểm gói, nên khi khóa còn được giữ thì client chờ tiếp, tối đa 4
+phút kể từ lúc gửi `prepare` (dưới hạn 5 phút GUI chờ sẵn sàng). Quá hạn đó lần cập nhật thất bại thay vì hỏi mật
+khẩu, vì tiến trình root của đường `osascript` cũng không lấy được khóa khi helper chưa nhả. Người dùng bấm Later
+trong lúc chờ (GUI ghi tệp `cancel` vào job) thì client dừng chờ ngay, và tệp này được kiểm lại trước khi gọi
+`osascript`, nên một lần cập nhật đã hủy không bao giờ hỏi mật khẩu.
+
+### Login Items, tự dọn và gỡ cài
+
+- Lần đầu cài, macOS hiện thông báo "Background Items Added". Helper nằm trong System Settings > General >
+  Login Items & Extensions > Allow in the Background dưới tên CrossDesk (`AssociatedBundleIdentifiers` trong
+  plist). Tắt ở đó thì các lần cập nhật sau hỏi mật khẩu như cũ.
+- plist có `WatchPaths` trỏ tới `/Applications/CrossDesk.app`. Khi ứng dụng bị xóa, launchd khởi động helper;
+  helper cũng kiểm việc này mỗi lần khởi động và trước khi thoát lúc rảnh, phòng ứng dụng bị xóa trong lúc
+  helper còn chạy. Sau 15 giây, nếu ứng dụng vẫn không còn, không có bảo trì đang chạy và không có phiên nào,
+  helper xóa plist, xóa chính binary và `bootout` job của nó. Helper đang dừng thì việc gỡ diễn ra khoảng
+  15 giây sau khi xóa ứng dụng. Helper đang chạy (vừa có client kết nối, hoặc launchd vừa khởi động nó theo
+  `WatchPaths` sau một lần cài) chỉ kiểm lại khi hết 30 giây rảnh rồi mới đếm 15 giây, nên có thể mất tới khoảng
+  45 giây. Helper giữ lại trình gỡ cài: mục tự khởi động của từng người dùng và receipt vẫn còn sau khi
+  ứng dụng vào Thùng rác, và chỉ trình gỡ cài dọn được chúng (rồi tự xóa).
+- Helper bị tắt trong Login Items thì không chạy được để tự dọn: kéo ứng dụng vào Thùng rác lúc đó để lại
+  cả helper và plist. Trình gỡ cài vẫn chạy được khi ứng dụng đã mất, nên tài liệu người dùng và release
+  notes hướng dẫn chạy nó sau khi kéo ứng dụng vào Thùng rác để gỡ hết.
+- `sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall` trước hết thoát mọi tiến trình chạy từ
+  bundle (kể cả bản mở bằng Finder): gửi SIGTERM, chờ tối đa 10 giây, rồi buộc thoát bằng SIGKILL. CrossDesk
+  trên macOS không thoát với SIGTERM (handler của SDL chờ `SDL_PumpEvents`, mà vòng lặp AppKit do Slint giữ
+  không gọi), nên bước SIGKILL là bình thường. Nếu 5 giây sau SIGKILL vẫn còn tiến trình, script dừng mà không
+  xóa gì. Sau đó nó gỡ ứng dụng, helper, plist, LaunchAgent khởi động cùng hệ thống của từng người dùng và receipt
+  `cn.crossdesk.app`, cuối cùng xóa chính nó; cài đặt trong thư mục người dùng được giữ. Quyền App Management
+  của macOS có thể chặn Terminal xóa ứng dụng đã ký, kể cả khi chạy bằng `sudo`: khi đó script báo lỗi, giữ
+  receipt cùng chính nó và hướng dẫn cấp quyền hoặc kéo ứng dụng vào Thùng rác rồi chạy lại. Uninstaller
+  Windows không liên quan tới helper này và không đổi.
+- Trình gỡ cài chạy bằng `sudo`, nên nó không nằm trong bundle: tài khoản admin sửa được bundle trong
+  `/Applications` mà không cần xác thực, và một script bị sửa ở đó sẽ chạy bằng root ở lần gỡ sau. Bản trong
+  `/Library/PrivilegedHelperTools` chỉ root ghi được; `verify_app.sh` và gate chặn gói nào còn
+  `Contents/Resources/uninstall.sh`.
+
+### Ghi chú bảo trì
+
+- Identifier `cn.crossdesk.app.updater`, `cn.crossdesk.app.update-helper` (cũng là label và tên Mach service)
+  và trường `protocol` (`kHelperProtocol`, hiện là 1) là một phần của giao thức. Đổi một trong số đó thì hai
+  đầu không nhận nhau và cập nhật rơi về hỏi mật khẩu. Thay đổi message không tương thích phải tăng
+  `kHelperProtocol` ở cả client lẫn helper. `sign_app.sh` ký hai binary bằng các identifier này và
+  `verify_app.sh` kiểm lại.
+- Khi helper đang chạy chính lượt cài (cập nhật im lặng), script cài không `bootout` nó, vì launchd sẽ giết
+  luôn `installer`. Tiến trình cũ thoát ngay khi phiên cài kết thúc và binary mới có hiệu lực từ lần launchd
+  khởi động helper tiếp theo, nhưng plist mới chỉ được đọc sau khi khởi động lại máy hoặc ở lần cài mà helper
+  không chạy (cài tay). Vì vậy thay đổi plist phải vẫn chạy đúng khi launchd còn giữ định nghĩa job cũ.
+- Cài tay một gói cũ hơn ứng dụng đang có: Installer giữ nguyên bundle mới hơn, nên script cài thấy ứng dụng
+  không khớp manifest của gói và gỡ helper; lần cập nhật sau hỏi mật khẩu một lần rồi cài lại helper. Nếu lúc
+  đó helper đang chạy, script cài chỉ xóa được tệp mà không `bootout` được job; tiến trình helper thấy binary
+  của nó đã mất thì tự `bootout` job khi thoát, để launchd không giữ kết nối mới chờ một binary không còn.
+- Helper chạy từ `/Library/PrivilegedHelperTools`, không có `Contents/Frameworks` bên cạnh, nên chỉ được
+  phụ thuộc thư viện động hệ thống; `verify_app.sh` chặn khi đóng gói.
+- Kiểm thử: unit test `macos_update_helper_test`. Kiểm thử đầu cuối cần một máy macOS cách ly, ví dụ VM
+  headless: gói ký Developer ID trên máy có chứng chỉ, feed ký bằng khóa test; cài bản cũ làm gốc, cài gói A,
+  cập nhật A lên B không có lời nhắc; các ca từ chối (envelope ký bằng khóa khác, sai checksum, sai kích thước,
+  phiên bản không mới hơn helper, gói không ký, gói ký bởi team khác, descriptor là thư mục hoặc thiếu,
+  `commit` không có `prepare`, giao thức lạ, client ký ad-hoc, sai identifier, thiếu hardened runtime hay có
+  `get-task-allow`); tắt helper để thấy đường `osascript`; xóa ứng dụng để thấy helper tự dọn; chạy
+  trình gỡ cài, cả khi ứng dụng đã vào Thùng rác. Không cài thử gói sản xuất trên máy phát triển.
 
 ## Xử lý thất bại và kiểm chứng
 
@@ -214,6 +358,7 @@ chỉ khôi phục EXE để quay lui dịch vụ, thư viện phụ thuộc ho�
 xmake b update_checker_test version_checker_test
 xmake r update_checker_test
 xmake r version_checker_test
+xmake b macos_update_helper_test && xmake r macos_update_helper_test  # chỉ có trên macOS
 python3 -m unittest discover -s .github/scripts -p test_update_version_manifest.py
 xmake lua apps/desktop/tests/build_define_scope_test.lua windows true
 ```

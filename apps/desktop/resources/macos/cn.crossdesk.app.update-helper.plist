@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>cn.crossdesk.app.update-helper</string>
+    <key>Program</key>
+    <string>/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper</string>
+    </array>
+    <key>MachServices</key>
+    <dict>
+        <key>cn.crossdesk.app.update-helper</key>
+        <true/>
+    </dict>
+    <key>WatchPaths</key>
+    <array>
+        <string>/Applications/CrossDesk.app</string>
+    </array>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>cn.crossdesk.app</string>
+    </array>
+</dict>
+</plist>

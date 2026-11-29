@@ -78,6 +78,12 @@ mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
 cp "${EXECUTABLE_PATH}" "${MACOS_DIR}/${APP_NAME_UPPER}"
 cp "$(dirname "${EXECUTABLE_PATH}")/crossdesk_updater" "${MACOS_DIR}/crossdesk_updater"
 chmod +x "${MACOS_DIR}/crossdesk_updater"
+# Helper cập nhật chạy bằng root nằm trong bundle để được ký và notarize cùng ứng dụng.
+# Postinstall chép nó cùng plist ra /Library sau khi kiểm chữ ký (xem docs/UPDATER.md).
+cp "$(dirname "${EXECUTABLE_PATH}")/crossdesk_update_helper" "${MACOS_DIR}/crossdesk_update_helper"
+chmod +x "${MACOS_DIR}/crossdesk_update_helper"
+install -m 0644 "${PROJECT_ROOT}/apps/desktop/resources/macos/cn.crossdesk.app.update-helper.plist" \
+    "${RESOURCES_DIR}/cn.crossdesk.app.update-helper.plist"
 chmod +x "${MACOS_DIR}/${APP_NAME_UPPER}"
 
 if [ -f "${ICON_PATH}" ]; then
@@ -130,6 +136,17 @@ echo ".app created successfully."
 
 mkdir -p build_pkg_scripts
 install -m 0755 "${SCRIPT_DIR}/autostart_postinstall.sh" build_pkg_scripts/postinstall
+install -m 0755 "${SCRIPT_DIR}/update_helper_postinstall.sh" build_pkg_scripts/update_helper_install
+# Trình gỡ cài nằm trong phần Scripts chứ không trong bundle: tài khoản admin sửa được bundle
+# trong /Applications mà không cần mật khẩu, còn script chạy bằng sudo phải là bản root đã cài.
+install -m 0755 "${SCRIPT_DIR}/uninstall.sh" build_pkg_scripts/uninstall
+# Script cài helper chỉ tin SHA-256 ghi trong phần Scripts của gói đã ký, không tin bundle nằm
+# trong /Applications, nên manifest phải được tạo sau khi ký ứng dụng (xem docs/UPDATER.md).
+{
+    printf '%s  crossdesk_update_helper\n' "$(shasum -a 256 < "${MACOS_DIR}/crossdesk_update_helper" | cut -d ' ' -f 1)"
+    printf '%s  cn.crossdesk.app.update-helper.plist\n' \
+        "$(shasum -a 256 < "${RESOURCES_DIR}/cn.crossdesk.app.update-helper.plist" | cut -d ' ' -f 1)"
+} > build_pkg_scripts/update_helper.sha256
 if [[ "${CROSSDESK_MACOS_SIGN_IDENTITY:--}" != "-" ]]; then
     install -m 0755 "${SCRIPT_DIR}/tcc_migration_preinstall.sh" build_pkg_scripts/preinstall
 fi
