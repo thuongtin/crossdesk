@@ -3,7 +3,8 @@
 # identity to read their settings and update their own LaunchAgent.
 [[ "${3:-}" == / ]] || exit 0
 # Install the silent update helper first. Its failure must not block the rest.
-# scripts/release/check_conformance.py looks for this exact line at the top level.
+# scripts/release/check_conformance.py requires the check above and this exact line
+# to be the first two commands.
 /bin/bash "$(/usr/bin/dirname "$0")/update_helper_install" "$@" || true
 executable="${2%/}/CrossDesk.app/Contents/MacOS/CrossDesk"
 [[ -x "$executable" ]] || exit 0

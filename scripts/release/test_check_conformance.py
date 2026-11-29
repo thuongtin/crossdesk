@@ -64,9 +64,20 @@ class PackageScriptsTest(unittest.TestCase):
                          ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
 
     def test_nested_helper_call_is_reported(self):
+        original = (self.scripts / "postinstall").read_bytes()
+        # Thụt lề hay không thì bash cũng không chạy lời gọi nằm trong "if false".
+        for indent in (b"", b"    "):
+            with self.subTest(indent=indent):
+                (self.scripts / "postinstall").write_bytes(original.replace(
+                    gate.HELPER_INSTALL_CALL,
+                    b"if false; then\n" + indent + gate.HELPER_INSTALL_CALL + b"\nfi"))
+                self.assertEqual(self.problems(),
+                                 ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
+
+    def test_helper_call_after_exit_is_reported(self):
         postinstall = self.scripts / "postinstall"
         postinstall.write_bytes(postinstall.read_bytes().replace(
-            gate.HELPER_INSTALL_CALL, b"if false; then\n    " + gate.HELPER_INSTALL_CALL + b"\nfi"))
+            gate.HELPER_INSTALL_CALL, b"exit 0\n" + gate.HELPER_INSTALL_CALL))
         self.assertEqual(self.problems(),
                          ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
 

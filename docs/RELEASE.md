@@ -215,7 +215,9 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     chỉ tin manifest này, nên lệch nhau thì helper không được cài và mọi lần cập nhật lại hỏi mật
     khẩu (xem [UPDATER.md](UPDATER.md#helper-cập-nhật-trên-macos)). Phần scripts còn phải có
     `postinstall`, `update_helper_install` và `uninstall` là script bash có quyền thực thi, với
-    `postinstall` gọi `update_helper_install`, còn bundle không được chứa
+    hai lệnh đầu tiên của `postinstall` (bỏ qua comment và dòng trống) đúng nguyên văn là dòng kiểm
+    tra ổ đích và lời gọi `update_helper_install`, để không lệnh nào đứng trước bỏ qua được lời
+    gọi đó, còn bundle không được chứa
     `Contents/Resources/uninstall.sh` (trình gỡ cài chạy bằng `sudo` nên chỉ được nằm ở bản root);
   - `usr/lib/crossdesk/libslint_cpp.so` trong mỗi gói `.deb` chứa `libfontconfig.so.1` (runtime
     Slint dlopen fontconfig của hệ thống) và không chứa `/packages/f/fontconfig/`. Fontconfig tĩnh
