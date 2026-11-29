@@ -1,6 +1,7 @@
 #include "platform/macos/updater/privileged_helper.h"
 
 #include "updater/update_core.h"
+#include "updater/update_platform.h"
 
 #include <Security/Security.h>
 #include <fcntl.h>
@@ -80,10 +81,18 @@ struct PendingReply {
   ~PendingReply() { if (reply) xpc_release(reply); }
 };
 
-// Chờ reply tối đa `timeout`, hết hạn thì trả đối tượng rỗng. Job helper còn nạp mà binary đã bị
-// xóa thì launchd giữ message chờ mãi, nên không được dùng bản gửi đồng bộ không có hạn.
-XpcObject SendWithDeadline(xpc_connection_t peer, xpc_object_t message,
-                           std::chrono::seconds timeout) {
+// Không có reply mà helper cũng không giữ khóa bảo trì trong chừng này thì coi như helper không
+// làm việc. Helper chỉ sao chép và kiểm gói, vài giây là xong; 60 giây là hạn rộng cho máy chậm.
+constexpr auto kPrepareStall = std::chrono::seconds(60);
+// Hạn tuyệt đối cho `prepare`, dưới hạn 5 phút mà GUI chờ trạng thái sẵn sàng.
+constexpr auto kPrepareLimit = std::chrono::minutes(4);
+
+// Gửi `prepare` và chờ reply. Job helper còn nạp mà binary đã bị xóa thì launchd giữ message chờ
+// mãi, nên không được dùng bản gửi đồng bộ không có hạn. Helper giữ khóa bảo trì suốt lúc sao
+// chép và kiểm gói, nên khi khóa còn được giữ thì hạn kPrepareStall được tính lại. Trả đối tượng
+// rỗng khi hết hạn đó lúc khóa đã nhả, để client quay về osascript; khi còn giữ khóa thì đường
+// osascript cũng không lấy được khóa, nên tới kPrepareLimit thì báo lỗi thay vì hỏi mật khẩu.
+XpcObject AwaitPrepare(xpc_connection_t peer, xpc_object_t message, const fs::path& job) {
   auto pending = std::make_shared<PendingReply>();
   xpc_connection_send_message_with_reply(
       peer, message, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(xpc_object_t reply) {
@@ -91,9 +100,21 @@ XpcObject SendWithDeadline(xpc_connection_t peer, xpc_object_t message,
         pending->reply = xpc_retain(reply);
         pending->arrived.notify_all();
       });
+  const auto start = std::chrono::steady_clock::now();
+  auto progress = start;
   std::unique_lock<std::mutex> lock(pending->mutex);
-  if (!pending->arrived.wait_for(lock, timeout, [&] { return pending->reply != nullptr; }))
-    return XpcObject();
+  while (!pending->arrived.wait_for(lock, std::chrono::seconds(1),
+                                    [&] { return pending->reply != nullptr; })) {
+    lock.unlock();
+    if (fs::exists(job / "cancel"))
+      throw std::runtime_error("Update cancelled before application exit");
+    const auto now = std::chrono::steady_clock::now();
+    if (MaintenanceActive(kInstalledApplication)) progress = now;
+    if (now - start >= kPrepareLimit)
+      throw std::runtime_error("The update helper did not finish preparing the update");
+    if (now - progress >= kPrepareStall) return XpcObject();
+    lock.lock();
+  }
   return XpcObject(std::exchange(pending->reply, nullptr));
 }
 
@@ -180,8 +201,7 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
   xpc_dictionary_set_string(prepare.get(), "operation", "prepare");
   xpc_dictionary_set_string(prepare.get(), "envelope", envelope.c_str());
   xpc_dictionary_set_fd(prepare.get(), "package", package.get());
-  // Helper chỉ sao chép và kiểm gói, vài giây là xong; 60 giây là hạn rộng cho máy chậm.
-  XpcObject prepared(SendWithDeadline(peer, prepare.get(), std::chrono::seconds(60)));
+  XpcObject prepared(AwaitPrepare(peer, prepare.get(), job));
   // Lỗi kết nối hay hết hạn nghĩa là helper chưa cài, bị tắt trong Login Items, chữ ký helper
   // không khớp, launchd không chạy được nó hoặc nó dừng giữa chừng. Chưa có gì được cài nên quay
   // về đường osascript.

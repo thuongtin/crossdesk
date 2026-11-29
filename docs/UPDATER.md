@@ -273,10 +273,16 @@ Kẻ tấn công giả định là một tiến trình chạy bằng tài khoả
 
 Trình nâng cấp đi đường `osascript` như trước khi: ứng dụng không có chữ ký Developer ID (bản tự biên dịch hay
 ký ad-hoc), không nối được helper (chưa cài, bị tắt trong Login Items, plist bị xóa), helper hoặc client không
-thỏa requirement, helper không trả lời `prepare` trong 60 giây (ví dụ job còn nạp mà launchd không chạy được
-binary), hoặc helper trả `unsupported` (khác phiên bản giao thức, hoặc tiến trình helper cũ vừa bị thay binary,
-xem mục Mốc phiên bản ở trên). Khi helper trả `rejected` vì gói sai chữ ký, sai checksum hay envelope không hợp
-lệ, lần cập nhật thất bại và **không** chuyển sang hỏi mật khẩu.
+thỏa requirement, helper không trả lời `prepare` mà cũng không giữ khóa bảo trì trong 60 giây (ví dụ job còn nạp
+mà launchd không chạy được binary), hoặc helper trả `unsupported` (khác phiên bản giao thức, hoặc tiến trình
+helper cũ vừa bị thay binary, xem mục Mốc phiên bản ở trên). Khi helper trả `rejected` vì gói sai chữ ký, sai
+checksum hay envelope không hợp lệ, lần cập nhật thất bại và **không** chuyển sang hỏi mật khẩu.
+
+Helper giữ khóa bảo trì suốt lúc sao chép và kiểm gói, nên khi khóa còn được giữ thì client chờ tiếp, tối đa 4
+phút kể từ lúc gửi `prepare` (dưới hạn 5 phút GUI chờ sẵn sàng). Quá hạn đó lần cập nhật thất bại thay vì hỏi mật
+khẩu, vì tiến trình root của đường `osascript` cũng không lấy được khóa khi helper chưa nhả. Người dùng bấm Later
+trong lúc chờ (GUI ghi tệp `cancel` vào job) thì client dừng chờ ngay, và tệp này được kiểm lại trước khi gọi
+`osascript`, nên một lần cập nhật đã hủy không bao giờ hỏi mật khẩu.
 
 ### Login Items, tự dọn và gỡ cài
 
