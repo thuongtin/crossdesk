@@ -30,6 +30,9 @@ package("slint")
     end
 
     add_configs("shared", {description = "Build the Slint runtime as a shared library", default = true, type = "boolean", readonly = true})
+    -- Set by apps/desktop/xmake/build_paths.lua for releases. No default, so the
+    -- package hash of ordinary builds stays unchanged.
+    add_configs("remap_build_paths", {description = "Map the build machine's home directory to ~ in the Rust runtime", type = "boolean"})
     if is_plat("windows") then
         -- Include CRT linkage in the package hash so cached /MD builds are not reused.
         add_configs("static_crt", {description = "Statically link the Windows C runtime", default = true, type = "boolean", readonly = true})
@@ -79,6 +82,7 @@ package("slint")
         }
         local cmake = import("package.tools.cmake")
         local envs
+        local rustflags_extra = {}
         if package:is_plat("windows") then
             local rc = assert(package:build_getenv("mrc"),
                 "failed to find the Windows resource compiler")
@@ -87,14 +91,8 @@ package("slint")
             table.insert(configs, "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded")
 
             -- Slint is a Rust cdylib: CMake's /MT setting alone does not affect it.
-            -- Encoded flags take precedence over RUSTFLAGS set by Corrosion.
             envs = cmake.buildenvs(package)
-            local rustflags = os.getenv("CARGO_ENCODED_RUSTFLAGS")
-            if rustflags == nil then
-                rustflags = table.concat((os.getenv("RUSTFLAGS") or ""):split("%s+"), "\31")
-            end
-            envs.CARGO_ENCODED_RUSTFLAGS = (rustflags ~= "" and rustflags .. "\31" or "") ..
-                "-Ctarget-feature=+crt-static"
+            table.insert(rustflags_extra, "-Ctarget-feature=+crt-static")
         elseif package:is_plat("macosx") then
             -- Rust 1.92's implicit debuginfo stripping can misalign Mach-O
             -- LINKEDIT string pools, which macOS 27 rejects (rust-lang/rust#157750).
@@ -102,6 +100,30 @@ package("slint")
             envs = cmake.buildenvs(package)
             envs.CARGO_PROFILE_RELEASE_STRIP = "none"
             envs.CARGO_PROFILE_DEV_STRIP = "none"
+        end
+        if package:config("remap_build_paths") then
+            -- The cargo registry and the xmake source cache both live in the home
+            -- directory. rustc compares path components, so either slash style matches.
+            local home = os.getenv(is_host("windows") and "USERPROFILE" or "HOME")
+            assert(home and home ~= "", "remap_build_paths needs the home directory")
+            table.insert(rustflags_extra, "--remap-path-prefix=" .. home .. "=~")
+            if package:is_plat("macosx") then
+                -- The symbol table keeps debug-map (OSO) paths to the Rust standard
+                -- library rlibs in the xmake package directory. Cargo cannot strip
+                -- them (see STRIP above), and bundle_app.sh strips only the copy it
+                -- ships, so ld64 makes them relative in the package copy too.
+                table.insert(rustflags_extra, "-Clink-arg=-Wl,-oso_prefix," .. home:gsub("/+$", "") .. "/")
+            end
+        end
+        if #rustflags_extra > 0 then
+            -- Encoded flags take precedence over RUSTFLAGS set by Corrosion.
+            envs = envs or cmake.buildenvs(package)
+            local rustflags = os.getenv("CARGO_ENCODED_RUSTFLAGS")
+            if rustflags == nil then
+                rustflags = table.concat((os.getenv("RUSTFLAGS") or ""):split("%s+"), "\31")
+            end
+            envs.CARGO_ENCODED_RUSTFLAGS = (rustflags ~= "" and rustflags .. "\31" or "") ..
+                table.concat(rustflags_extra, "\31")
         end
         cmake.install(package, configs, {envs = envs})
     end)

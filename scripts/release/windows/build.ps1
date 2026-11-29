@@ -160,6 +160,15 @@ try {
   } else {
     Write-Step "WARNING: $Commit has no CROSSDESK_RELEASE_NOTES option; the build embeds no release notes"
   }
+  # Bản phát hành đổi thư mục home của máy build thành "~" (xem apps/desktop/xmake/build_paths.lua).
+  # Ref cũ hơn option này không nhận tham số; khi đó kiểm tra rò rỉ đường dẫn sẽ báo lỗi.
+  $buildPathsFile = Join-Path $src "apps\desktop\xmake\build_paths.lua"
+  if ((Test-Path -PathType Leaf $buildPathsFile) -and
+      (Select-String -Path $buildPathsFile -SimpleMatch -Quiet 'option("CROSSDESK_REMAP_BUILD_PATHS")')) {
+    $configureArgs += "--CROSSDESK_REMAP_BUILD_PATHS=y"
+  } else {
+    Write-Step "WARNING: $Commit has no CROSSDESK_REMAP_BUILD_PATHS option; the build keeps build machine paths"
+  }
   Invoke-Native xmake $configureArgs
   Invoke-Native xmake @("b", "-vy", "crossdesk")
 } finally {
@@ -176,7 +185,8 @@ if (!(Test-Path $installer)) {
   throw "Missing installer: $installer"
 }
 
-# Thư mục out chứa bộ cài và bản sao các file thực thi gốc để chạy fork-conformance gate.
+# Thư mục out chứa bộ cài và bản sao các file thực thi gốc để chạy fork-conformance gate. Gate quét
+# cả usbmmidd_v2 vì bộ cài nén payload: bản sao trong gate phải đủ mọi tệp mà nsis_script.nsi đóng gói.
 if (Test-Path $out) {
   Remove-Item -Recurse -Force $out
 }
@@ -189,6 +199,14 @@ Get-ChildItem -Path $buildDir -File | Where-Object { $_.Extension -in ".exe", ".
 if (!(Test-Path (Join-Path $gate "crossdesk.exe"))) {
   throw "Missing crossdesk.exe in $buildDir"
 }
+$driverDir = Join-Path $buildDir "usbmmidd_v2"
+if (Test-Path -PathType Container $driverDir) {
+  Copy-Item -Recurse $driverDir $gate
+}
+# Danh tính của máy build để gate tìm thư mục home và tên tài khoản trong artifact. Tệp chỉ nằm
+# trong dist (không commit, không tải lên release) và log không bao giờ in nội dung của nó.
+Set-Content -Path (Join-Path $out "build-identity.txt") -Encoding UTF8 `
+  -Value @("home=$($env:USERPROFILE)", "account=$($env:USERNAME)")
 
 $signature = Get-AuthenticodeSignature (Join-Path $out $installerName)
 Set-Content -Path (Join-Path $out "windows-signing.txt") -Encoding ASCII `

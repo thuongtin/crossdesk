@@ -35,6 +35,9 @@ if build_cli and not desktop_platform then
 end
 
 if desktop_platform then
+    -- Fork-owned: release builds map the build machine's home directory; see docs/RELEASE.md.
+    includes(path.join(source_dir, "apps/desktop/xmake/build_paths.lua"))
+    setup_build_path_remap()
     includes(path.join(source_dir, "apps/desktop/xmake/options.lua"))
     setup_options_and_dependencies(build_desktop)
 end

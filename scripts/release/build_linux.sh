@@ -43,8 +43,9 @@ REMOTE_NOTES="release-notes-$(date +%Y%m%d%H%M%S)-$$.md"
 scp -q "${SSH_OPTS[@]}" -P "$PORT" "$RELEASE_NOTES" "$HOST:$REMOTE_ROOT/tools/linux/$REMOTE_NOTES"
 
 log "Running Linux build on $HOST"
+# Máy Linux dùng chung với việc khác nên build chạy ở mức ưu tiên thấp nhất.
 ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" \
-    "CROSSDESK_RELEASE_SKIP_APT_SIMULATE=$SKIP_APT_SIMULATE bash '$REMOTE_ROOT/tools/linux/remote_build.sh' '$REMOTE_ROOT' '$VERSION' '$COMMIT' '$REMOTE_NOTES'" \
+    "CROSSDESK_RELEASE_SKIP_APT_SIMULATE=$SKIP_APT_SIMULATE nice -n 19 bash '$REMOTE_ROOT/tools/linux/remote_build.sh' '$REMOTE_ROOT' '$VERSION' '$COMMIT' '$REMOTE_NOTES'" \
     </dev/null
 
 STAGING="$(mktemp -d "${TMPDIR:-/tmp}/crossdesk-release-linux.XXXXXX")"
@@ -52,8 +53,12 @@ trap 'rm -rf "$STAGING"' EXIT
 log "Copying Linux artifacts back"
 scp -q "${SSH_OPTS[@]}" -P "$PORT" -r "$HOST:$REMOTE_ROOT/out/$VERSION" "$STAGING/"
 
-mkdir -p "$DIST_DIR/gate/linux"
+mkdir -p "$DIST_DIR/gate/linux" "$DIST_DIR/gate/build-identity"
 rm -f "$DIST_DIR/gate/linux/"*
+# Gói được build trong rootfs riêng với HOME=/root, nhưng mã nguồn và cache vẫn nằm dưới home của
+# user SSH, nên gate cũng tìm home và tên tài khoản đó trong các gói. Tệp chỉ nằm trong dist.
+ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" 'printf "home=%s\naccount=%s\n" "$HOME" "$(id -un)"' \
+    </dev/null >"$DIST_DIR/gate/build-identity/linux.txt"
 cp "$STAGING/$VERSION/"apt-simulate-*.txt "$DIST_DIR/gate/linux/" 2>/dev/null || true
 while IFS= read -r asset; do
     [[ -s "$STAGING/$VERSION/$asset" ]] || die "Linux build did not produce $asset"

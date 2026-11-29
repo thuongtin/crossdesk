@@ -1,0 +1,17 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b952d7b..9976f25 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -444,7 +444,11 @@ if(MSVC)
+     endif()
+ endif()
+ 
+-set(XML_SYSCONFDIR "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
++if(WIN32)
++    set(XML_SYSCONFDIR "C:/Windows/System32/drivers/etc")
++else()
++    set(XML_SYSCONFDIR "/etc")
++endif()
+ 
+ install(FILES ${LIBXML2_HDRS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/libxml2/libxml COMPONENT development)
+ 

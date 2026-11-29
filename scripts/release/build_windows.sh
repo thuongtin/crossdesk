@@ -11,6 +11,7 @@ source "$SCRIPT_DIR/lib.sh"
 VERSION="$1"
 COMMIT="$2"
 DIST_DIR="$3"
+MODE="${CROSSDESK_RELEASE_MODE:-dry-run}"
 RELEASE_NOTES="$DIST_DIR/INSTALLED_RELEASE_NOTES.md"
 [[ -s "$RELEASE_NOTES" ]] || die "Missing $RELEASE_NOTES; run the build through release.sh"
 
@@ -22,7 +23,7 @@ REMOTE_ROOT="${CROSSDESK_RELEASE_WINDOWS_DIR:-C:\\build\\crossdesk}"
 REMOTE_ROOT_SCP="${REMOTE_ROOT//\\//}"
 
 SSH_OPTS=(-o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=20)
-require_cmd ssh scp
+require_cmd ssh scp python3
 # Tên notes riêng cho mỗi lần chạy để lần chạy khác trên cùng thư mục build không ghi đè notes mà bản
 # build đang chạy chưa đọc tới; xoá trên máy Windows khi script kết thúc.
 REMOTE_NOTES="release-notes-$(date +%Y%m%d%H%M%S)-$$.md"
@@ -52,9 +53,20 @@ scp "${SSH_OPTS[@]}" -P "$PORT" -r "$HOST:$REMOTE_ROOT_SCP/out/$VERSION" "$STAGI
 
 INSTALLER="$(asset_name windows "$VERSION")"
 [[ -s "$STAGING/$VERSION/$INSTALLER" ]] || die "Windows build did not produce $INSTALLER"
-mkdir -p "$DIST_DIR/gate/windows"
-rm -f "$DIST_DIR/gate/windows/"*
-cp "$STAGING/$VERSION/gate/"* "$DIST_DIR/gate/windows/"
+# Bản sao gate gồm cả thư mục con usbmmidd_v2 nên phải xoá và chép cả cây.
+rm -rf "$DIST_DIR/gate/windows"
+mkdir -p "$DIST_DIR/gate/windows" "$DIST_DIR/gate/build-identity"
+cp -R "$STAGING/$VERSION/gate/." "$DIST_DIR/gate/windows/"
 cp "$STAGING/$VERSION/windows-signing.txt" "$DIST_DIR/gate/windows-signing.txt"
 cp "$STAGING/$VERSION/$INSTALLER" "$DIST_DIR/"
+# Danh tính của máy Windows (home và tên tài khoản) chỉ nằm trong dist; gate đọc lại tệp này.
+WINDOWS_IDENTITY="$DIST_DIR/gate/build-identity/windows.txt"
+[[ -s "$STAGING/$VERSION/build-identity.txt" ]] ||
+    die "Windows build did not write build-identity.txt; rebuild with the current release scripts"
+cp "$STAGING/$VERSION/build-identity.txt" "$WINDOWS_IDENTITY"
+if ! python3 -I "$SCRIPT_DIR/build_path_leaks.py" --identity "$WINDOWS_IDENTITY" \
+    "$DIST_DIR/gate/windows" "$DIST_DIR/$INSTALLER"; then
+    [[ "$MODE" == "publish" ]] && die "Windows artifacts carry build machine paths; see docs/RELEASE.md"
+    log "WARNING: Windows artifacts carry build machine paths"
+fi
 log "Windows installer ready: $DIST_DIR/$INSTALLER ($(file_size "$DIST_DIR/$INSTALLER") bytes)"
