@@ -177,12 +177,23 @@
 
   // Lightbox
   const lb = $('.lightbox'), lbImg = $('img', lb);
-  const close = () => { lb.classList.remove('open'); setTimeout(() => (lb.hidden = true), 300); };
-  $$('[data-zoom]').forEach(img => img.addEventListener('click', () => {
-    lbImg.src = img.currentSrc || img.src; lbImg.alt = img.alt;
+  const close = () => { lb.classList.remove('open'); setTimeout(() => (lb.hidden = true), 300); opener && opener.focus(); };
+  let opener = null;
+  const open = img => {
+    opener = img; lbImg.src = img.currentSrc || img.src; lbImg.alt = img.alt;
     lb.hidden = false; requestAnimationFrame(() => lb.classList.add('open'));
     $('.lightbox-close').focus();
-  }));
+  };
+  $$('[data-zoom]').forEach(img => {
+    img.setAttribute('role', 'button');
+    if (!img.closest('.stage-imgs')) img.tabIndex = 0;
+    img.addEventListener('click', () => open(img));
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img); } });
+  });
   lb.addEventListener('click', e => { if (e.target !== lbImg) close(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) close(); });
+  addEventListener('keydown', e => {
+    if (lb.hidden) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Tab') { e.preventDefault(); $('.lightbox-close').focus(); }
+  });
 })();
