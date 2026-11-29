@@ -263,7 +263,10 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
      macOS nhận `-ffile-prefix-map=<home>/=~/` (đổi `__FILE__`, thông tin debug và coverage, cả tệp
      `.m`/`.mm` qua `add_mxflags`), MSVC trên Windows nhận `/d1trimfile:<home>/`, còn `libyuv` (build
      bằng clang-cl) nhận `/clang:-ffile-prefix-map=<home>/=~/`. Package CMake không truyền `cxflags`
-     cho tệp Objective-C (SDL3), nên `build_macos.sh` đặt thêm `OBJCFLAGS` và `OBJCXXFLAGS`.
+     cho tệp Objective-C (SDL3), nên `build_macos.sh` đặt thêm `OBJCFLAGS` và `OBJCXXFLAGS`. Hash của
+     package không tính hai biến này, nên trên macOS option dừng cấu hình khi chúng thiếu cờ: không
+     bản SDL3 nào trong cache được build với option mà thiếu cờ rồi bị bản phát hành sau dùng lại.
+     Build tay với option thì export cả hai biến như `build_macos.sh`.
    - Công cụ chỉ chạy lúc build (`cmake`, `ninja`, `meson`, `nasm`, `pkgconf`, `python`, `perl`,
      `rust`...) không nhận cờ, để giữ hash và bản dựng sẵn của chúng. OpenSSL cũng không nhận cờ vì
      nó ghi nguyên chuỗi CFLAGS vào thư viện (`openssl version -f`).
@@ -285,7 +288,10 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
      hơn option thì script build ghi cảnh báo và gate báo rò rỉ.
 2. **Kiểm tra.** `build_path_leaks.py` quét từng tệp và tìm thư mục home (không phân biệt hoa
    thường, cả `/` lẫn `\`, dạng UTF-8 và UTF-16LE) cùng tên tài khoản (nguyên từ) của máy build. Tên
-   quá chung (`root`, `admin`, `user`...) hay ngắn hơn ba ký tự chỉ được so theo home. Báo cáo chỉ ghi
+   quá chung (`root`, `admin`, `user`...) hay ngắn hơn ba ký tự chỉ được so theo home. Tên trùng tên
+   của sản phẩm hay kho mã (`crossdesk`, `thuongtin`, `postcard`...) có mặt hợp lệ trong binary, như
+   URL cập nhật mà gate bắt buộc, nên chỉ bị bắt khi đứng làm thư mục home (`/Users/<tên>`,
+   `/home/<tên>`, `\Users\<tên>`), ngoài việc so home như thường. Báo cáo chỉ ghi
    nhãn tương đối của tệp và số lần trùng theo nhóm, không ghi lại home hay tên tài khoản.
    - Danh tính được kiểm gồm máy đang chạy script và tệp `gate/build-identity/<platform>.txt` mà
      `build_macos.sh`, `windows/build.ps1` và `build_linux.sh` ghi lại (dòng `home=` và `account=`).

@@ -289,7 +289,8 @@ REMAP_ARGS=()
 if grep -qs 'option("CROSSDESK_REMAP_BUILD_PATHS")' apps/desktop/xmake/build_paths.lua; then
     REMAP_ARGS=(--CROSSDESK_REMAP_BUILD_PATHS=y)
     # cxflags của package không tới tệp Objective-C mà CMake biên dịch (SDL3). CMake lấy hai biến
-    # này làm cờ mặc định cho OBJC và OBJCXX; hash của package không tính chúng.
+    # này làm cờ mặc định cho OBJC và OBJCXX; hash của package không tính chúng, nên build_paths.lua
+    # dừng cấu hình khi chúng thiếu cờ.
     export OBJCFLAGS="-ffile-prefix-map=${HOME%/}/=~/" OBJCXXFLAGS="-ffile-prefix-map=${HOME%/}/=~/"
 else
     log "WARNING: $COMMIT has no CROSSDESK_REMAP_BUILD_PATHS option; the build keeps build machine paths"

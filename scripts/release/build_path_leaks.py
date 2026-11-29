@@ -9,7 +9,8 @@ Mỗi danh tính build gồm thư mục home và tên tài khoản. Danh tính c
 kiểm; máy build từ xa (Windows, Linux) ghi danh tính của nó vào một tệp mà --identity đọc lại.
 Home được so không phân biệt hoa thường, với cả hai kiểu dấu gạch, dạng ASCII lẫn UTF-16LE (chuỗi
 wide trên Windows). Tên tài khoản được so theo nguyên từ để không bắt nhầm khi nó là một phần của
-từ khác. Báo cáo chỉ ghi số lần trùng theo nhóm, không bao giờ ghi lại chính home hay tên tài khoản.
+từ khác; tên quá chung chỉ được so qua home, còn tên trùng tên sản phẩm chỉ bị bắt khi đứng làm thư
+mục home. Báo cáo chỉ ghi số lần trùng theo nhóm, không bao giờ ghi lại chính home hay tên tài khoản.
 
 Usage: build_path_leaks.py [--identity FILE]... PATH...
 Thoát mã 1 khi có trùng, mã 2 khi không đọc được đầu vào.
@@ -31,6 +32,11 @@ GENERIC_ACCOUNTS = frozenset({
     "public", "root", "runner", "system", "test", "user", "users",
 })
 MIN_ACCOUNT_LENGTH = 3
+# Tên thuộc chính sản phẩm và kho mã công khai của nó: binary hợp lệ chứa chúng ở khắp nơi, ví dụ
+# URL cập nhật github.com/thuongtin/crossdesk mà gate bắt buộc phải có. Tài khoản trùng một tên này
+# chỉ bị bắt khi tên đứng làm thư mục home (".../Users/<tên>", ".../home/<tên>"), ngoài việc so home.
+PRODUCT_ACCOUNTS = frozenset({"crossdesk", "deskhub", "kunkundi", "minirtc", "postcard", "thuongtin"})
+HOME_PARENTS = ("users", "home")
 
 
 def local_identity():
@@ -56,10 +62,33 @@ def _home_variants(home):
     return {stripped.replace("\\", "/"), stripped.replace("/", "\\")}
 
 
+def _word_expressions(account):
+    """Tên tài khoản đứng riêng thành một từ, dạng UTF-8 và UTF-16LE."""
+    ascii_word = rb"(?<![A-Za-z0-9])" + re.escape(account.encode("utf-8")) + rb"(?![A-Za-z0-9])"
+    wide_word = (rb"(?<![A-Za-z0-9]\x00)" + re.escape(account.encode("utf-16-le")) +
+                 rb"(?![A-Za-z0-9]\x00)")
+    return ascii_word, wide_word
+
+
+def _home_folder_expressions(account):
+    """Tên tài khoản đứng ngay sau "Users" hoặc "home" trong đường dẫn, dạng UTF-8 và UTF-16LE."""
+    expressions = []
+    for encoding, tail in (("utf-8", rb"(?![A-Za-z0-9])"), ("utf-16-le", rb"(?![A-Za-z0-9]\x00)")):
+        def alternatives(*texts):
+            return b"(?:" + b"|".join(re.escape(text.encode(encoding)) for text in texts) + b")"
+        slash = alternatives("/", "\\")
+        expressions.append(slash + alternatives(*HOME_PARENTS) + slash + re.escape(account.encode(encoding)) + tail)
+    return expressions
+
+
 def build_patterns(identities):
-    """Trả về danh sách (nhóm, regex trên bytes) và số tài khoản bị bỏ qua vì tên quá chung."""
+    """Trả về danh sách (nhóm, regex trên bytes) và ghi chú về các tài khoản không được so theo từ.
+
+    Ghi chú chỉ nêu số tài khoản, không nêu tên.
+    """
     patterns = []
-    skipped_accounts = 0
+    generic_accounts = 0
+    product_accounts = 0
     seen = set()
     for home, account in identities:
         for variant in sorted(_home_variants(home)):
@@ -73,14 +102,21 @@ def build_patterns(identities):
             continue
         seen.add(key)
         if account.lower() in GENERIC_ACCOUNTS or len(account) < MIN_ACCOUNT_LENGTH:
-            skipped_accounts += 1
+            generic_accounts += 1
             continue
-        ascii_word = rb"(?<![A-Za-z0-9])" + re.escape(account.encode("utf-8")) + rb"(?![A-Za-z0-9])"
-        wide_word = (rb"(?<![A-Za-z0-9]\x00)" + re.escape(account.encode("utf-16-le")) +
-                     rb"(?![A-Za-z0-9]\x00)")
-        for expression in (ascii_word, wide_word):
+        if account.lower() in PRODUCT_ACCOUNTS:
+            product_accounts += 1
+            expressions = _home_folder_expressions(account)
+        else:
+            expressions = _word_expressions(account)
+        for expression in expressions:
             patterns.append((ACCOUNT_CATEGORY, re.compile(expression, re.IGNORECASE)))
-    return patterns, skipped_accounts
+    notes = []
+    if generic_accounts:
+        notes.append(f"{generic_accounts} generic account name(s) checked by home path only")
+    if product_accounts:
+        notes.append(f"{product_accounts} account name(s) shared with the product checked as a home folder only")
+    return patterns, notes
 
 
 def scan_bytes(data, patterns):
@@ -146,13 +182,13 @@ def main():
     args = parser.parse_args()
     try:
         identities = [local_identity()] + [read_identity(path) for path in args.identity]
-        patterns, skipped = build_patterns(identities)
+        patterns, notes = build_patterns(identities)
         scanned, problems = scan_items(iter_files(args.paths), patterns)
     except (OSError, ValueError) as error:
         print(f"build-path leak check: cannot inspect input: {error}", file=sys.stderr)
         return 2
-    if skipped:
-        print(f"build-path leak check: {skipped} generic account name(s) checked by home path only")
+    for note in notes:
+        print(f"build-path leak check: {note}")
     for problem in problems:
         print(f"  - {problem}")
     if problems:

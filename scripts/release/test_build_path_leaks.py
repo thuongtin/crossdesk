@@ -50,9 +50,22 @@ class PatternTest(unittest.TestCase):
         self.assertEqual(counts(b"/Users/quokka/build", ("/Users/quokka/", "quokka")), {HOME: 1, ACCOUNT: 1})
 
     def test_generic_account_is_checked_by_home_only(self):
-        patterns, skipped = leaks.build_patterns([("/root", "root")])
-        self.assertEqual(skipped, 1)
+        patterns, notes = leaks.build_patterns([("/root", "root")])
+        self.assertEqual(notes, ["1 generic account name(s) checked by home path only"])
         self.assertEqual(dict(leaks.scan_bytes(b"/root/org/a11y root", patterns)), {HOME: 1})
+
+    def test_product_account_ignores_the_release_url_but_not_build_paths(self):
+        # Tài khoản trùng tên sản phẩm: URL cập nhật bắt buộc không phải rò rỉ, đường dẫn build thì có.
+        identity = ("/Users/crossdesk", "crossdesk")
+        patterns, notes = leaks.build_patterns([identity])
+        self.assertEqual(notes, ["1 account name(s) shared with the product checked as a home folder only"])
+        release_url = b"https://github.com/thuongtin/crossdesk/releases CrossDesk crossdesk_service.exe"
+        self.assertEqual(dict(leaks.scan_bytes(release_url, patterns)), {})
+        self.assertEqual(counts(b"/Users/crossdesk/.xmake/cache/a.c", identity), {HOME: 1, ACCOUNT: 1})
+        # Cùng tên làm thư mục home ở máy khác (Linux, Windows) vẫn bị bắt.
+        self.assertEqual(counts(b"/home/CrossDesk/src/b.c", identity), {ACCOUNT: 1})
+        self.assertEqual(counts("D:\\home\\crossdesk\\x".encode("utf-16-le"), identity), {ACCOUNT: 1})
+        self.assertEqual(counts(b"/home/crossdesks/c", identity), {})
 
     def test_clean_data_has_no_hits(self):
         self.assertEqual(counts(b"~/.xmake/packages/r/rust/lib.rlib /usr/lib/ssl", MAC, WINDOWS), {})
