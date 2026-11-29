@@ -136,7 +136,7 @@
     const out = [
       '<span class="ok">added 1 package · crossdesk-cli ready</span>',
       '<span class="ok">{ "renderer": "kitty", "ok": true }</span>',
-      '<span class="ok">Connecting to 123 456 789 … password: ••••••</span>'
+      '<span class="ok">your-server.example:9099 · Connecting to 123 456 789 … password: ••••••</span>'
     ];
     const render = (done, partial) => {
       term.innerHTML = done.map((l, k) => `<span class="p">$</span> ${l}\n${out[k]}\n`).join('') +

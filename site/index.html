@@ -220,7 +220,7 @@
       <div class="cli-grid">
         <div class="terminal reveal-left">
           <div class="window-bar dark"><i></i><i></i><i></i><span>zsh — crossdesk-cli</span></div>
-          <pre><code class="typed" data-lines="npm install -g @chunkdash/crossdesk-cli@latest|crossdesk-cli doctor --json|crossdesk-cli 123456789 --renderer kitty"></code></pre>
+          <pre><code class="typed" data-lines="npm install -g @chunkdash/crossdesk-cli@latest|crossdesk-cli doctor --json|crossdesk-cli 123456789 --server your-server.example --port 9099 --renderer kitty"></code></pre>
         </div>
         <div class="compare reveal-right" data-delay="120">
           <img src="assets/cli-kitty.webp" width="1280" height="800" alt="CLI Kitty: hiển thị điểm ảnh" loading="lazy" />
@@ -248,7 +248,7 @@
       </div>
       <ol class="steps">
         <li class="reveal" data-delay="0"><span class="num">1</span><h3>Mở CrossDesk trên máy cần điều khiển</h3><p>Chờ “Connected to server”, xem ID và mật khẩu ở “This device”.</p></li>
-        <li class="reveal" data-delay="120"><span class="num">2</span><h3>Nhập ID trên máy của bạn</h3><p>Gõ ID 9 chữ số và nhấn <b>Connect</b> — từ máy tính, điện thoại hoặc trình duyệt.</p></li>
+        <li class="reveal" data-delay="120"><span class="num">2</span><h3>Nhập ID trên máy của bạn</h3><p>Gõ ID 9 chữ số và nhấn <b>Connect</b> trên máy chạy CrossDesk Postcard. Điện thoại, Web và CLI cần dùng cùng máy chủ signaling (self-host), hoặc kết nối bằng IP mode trong LAN.</p></li>
         <li class="reveal" data-delay="240"><span class="num">3</span><h3>Nhập mật khẩu</h3><p>Hình ảnh từ xa xuất hiện. Chọn “Nhớ mật khẩu” để kết nối lại nhanh từ Recent Devices.</p></li>
       </ol>
     </section>
