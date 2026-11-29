@@ -69,8 +69,9 @@ class PatternTest(unittest.TestCase):
         # Hằng hợp lệ của GLib, D-Bus và libupnp chứa "/root"; home của root không mang tên ai.
         for home in ("/root", "/root/", "/var/root"):
             patterns, notes = leaks.build_patterns([(home, "root")])
-            self.assertEqual(len(notes), 1)
+            self.assertEqual(len(notes), 2)
             self.assertIn("1 root identity(ies) not checked", notes[0])
+            self.assertIn("nothing to look for", notes[1])
             data = b'/dev/root\0/org/a11y/atspi/accessible/root\0"/root/device" element not found\0/var/root'
             self.assertEqual(dict(leaks.scan_bytes(data, patterns)), {})
         # Danh tính khác đi cùng root vẫn được so đầy đủ.

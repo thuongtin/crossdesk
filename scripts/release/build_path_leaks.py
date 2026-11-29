@@ -160,6 +160,8 @@ def build_patterns(identities):
         notes.append(f"{generic_accounts} generic account name(s) checked by home path only")
     if product_accounts:
         notes.append(f"{product_accounts} account name(s) shared with the product checked as a home folder only")
+    if not patterns:
+        notes.append("nothing to look for: no identity has a home path or account name that is checked")
     return patterns, notes
 
 

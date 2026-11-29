@@ -306,7 +306,10 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
      (`/Users/<tên>`, `/home/<tên>`, `\Users\<tên>`), ngoài việc so home như thường.
    - Home của tài khoản root (`/root`, `/var/root`) không mang tên ai và là chuỗi con của hằng hợp lệ
      (`/dev/root`, đường dẫn D-Bus `.../accessible/root`, XPath `/root/device`), nên khi máy build
-     chạy bằng root thì danh tính đó không được so; các danh tính khác vẫn được so đầy đủ.
+     chạy bằng root thì danh tính đó không được so; các danh tính khác vẫn được so đầy đủ. Phần bị bỏ
+     qua được ghi thành dòng `note:` trong `gate/CONFORMANCE.txt` (script in dòng `build-path leak check:`),
+     kể cả khi không còn danh tính nào để so. Đường dẫn của root không mang tên ai nên trường hợp đó
+     không làm gate thất bại.
    - Danh tính được kiểm gồm máy đang chạy script và tệp `gate/build-identity/<platform>.txt` mà
      `build_macos.sh`, `windows/build.ps1` và `build_linux.sh` ghi lại (dòng `home=` và `account=`).
    - `build_macos.sh` quét `CrossDesk.app` ngay sau khi ký (ghi `build_path_check=` vào
