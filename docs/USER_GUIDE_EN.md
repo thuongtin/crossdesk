@@ -33,6 +33,14 @@ Both contain the same complete application, replace each other and preserve user
 
 **First launch on macOS:** follow the app prompts to grant **Screen Recording** (called **Screen & System Audio Recording** on newer systems) and **Accessibility** under **System Settings → Privacy & Security**. Reopen the app if prompted. These permissions allow desktop capture and remote keyboard/mouse input respectively.
 
+**Updating and uninstalling on macOS:** starting with v1.7.7-7, the PKG installer also installs a background update helper, so in-app updates no longer ask for an administrator password. The first update from v1.7.7-6 or earlier still asks once. macOS shows a **Background Items Added** notification, and the helper is listed as CrossDesk under **System Settings → General → Login Items → Allow in the Background**. Turning it off there makes updates ask for the password again. To remove CrossDesk completely, run in Terminal:
+
+```bash
+sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh
+```
+
+This removes the app, the update helper and every user's start-at-login item; settings in each user's home folder are kept. If you only drag CrossDesk.app to the Trash, the update helper removes itself after about 15 seconds.
+
 <a id="quick-start"></a>
 
 ## Quick start

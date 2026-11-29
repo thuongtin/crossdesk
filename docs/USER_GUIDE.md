@@ -33,6 +33,14 @@ Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau 
 
 **Lần chạy đầu trên macOS:** Theo lời nhắc của ứng dụng, cấp cho CrossDesk quyền **Ghi màn hình** (hệ thống mới có thể hiển thị là “Ghi màn hình và âm thanh hệ thống”) và **Trợ năng** trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật”, rồi mở lại ứng dụng theo lời nhắc hệ thống. Quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa.
 
+**Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; lần cập nhật đầu tiên từ v1.7.7-6 trở về trước vẫn hỏi một lần. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì cập nhật quay về hỏi mật khẩu như trước. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
+
+```bash
+sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh
+```
+
+Lệnh này gỡ ứng dụng, helper cập nhật và mục tự khởi động cùng hệ thống của mọi người dùng; cài đặt trong thư mục người dùng được giữ lại. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó sau khoảng 15 giây.
+
 <a id="quick-start"></a>
 
 ## Kết nối nhanh
