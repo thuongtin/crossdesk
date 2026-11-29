@@ -214,7 +214,7 @@ từ v1.7.7-6 trở về trước, vì trình nâng cấp của các bản đó 
 | Script cài helper | `update_helper_install` trong phần scripts của PKG (nguồn `apps/desktop/scripts/macos/update_helper_postinstall.sh`), được `postinstall` gọi |
 | Manifest | `update_helper.sha256` trong phần scripts của PKG: SHA-256 của helper và plist, do `pkg_arm64.sh`/`pkg_x64.sh` ghi sau khi ký bundle |
 | Client | `apps/desktop/src/platform/macos/updater/privileged_helper.cpp` trong `crossdesk_updater`, ký với identifier `cn.crossdesk.app.updater` |
-| Gỡ cài | `Contents/Resources/uninstall.sh` |
+| Trình gỡ cài | `/Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall`, `root:wheel`, 755; nguồn `apps/desktop/scripts/macos/uninstall.sh`, nằm trong phần scripts của PKG dưới tên `uninstall` chứ không trong bundle, và được script cài helper chép ra kể cả khi helper không được cài |
 
 ### Vì sao dùng LaunchDaemon do PKG cài
 
@@ -295,14 +295,23 @@ trong lúc chờ (GUI ghi tệp `cancel` vào job) thì client dừng chờ ngay
   helper xóa plist, xóa chính binary và `bootout` job của nó. Helper đang dừng thì việc gỡ diễn ra khoảng
   15 giây sau khi xóa ứng dụng. Helper đang chạy (vừa có client kết nối, hoặc launchd vừa khởi động nó theo
   `WatchPaths` sau một lần cài) chỉ kiểm lại khi hết 30 giây rảnh rồi mới đếm 15 giây, nên có thể mất tới khoảng
-  45 giây.
-- `sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh` trước hết thoát mọi tiến trình chạy từ
+  45 giây. Helper xóa luôn trình gỡ cài ở bước này.
+- Helper bị tắt trong Login Items thì không chạy được để tự dọn: kéo ứng dụng vào Thùng rác lúc đó để lại
+  helper, plist và trình gỡ cài. Trình gỡ cài vẫn chạy được khi ứng dụng đã mất, nên tài liệu người dùng và
+  release notes hướng dẫn chạy nó trong trường hợp này.
+- `sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall` trước hết thoát mọi tiến trình chạy từ
   bundle (kể cả bản mở bằng Finder): gửi SIGTERM, chờ tối đa 10 giây, rồi buộc thoát bằng SIGKILL. CrossDesk
   trên macOS không thoát với SIGTERM (handler của SDL chờ `SDL_PumpEvents`, mà vòng lặp AppKit do Slint giữ
   không gọi), nên bước SIGKILL là bình thường. Nếu 5 giây sau SIGKILL vẫn còn tiến trình, script dừng mà không
   xóa gì. Sau đó nó gỡ ứng dụng, helper, plist, LaunchAgent khởi động cùng hệ thống của từng người dùng và receipt
-  `cn.crossdesk.app`; cài đặt trong thư mục người dùng được giữ. Uninstaller Windows không liên quan tới helper
-  này và không đổi.
+  `cn.crossdesk.app`, cuối cùng xóa chính nó; cài đặt trong thư mục người dùng được giữ. Quyền App Management
+  của macOS có thể chặn Terminal xóa ứng dụng đã ký, kể cả khi chạy bằng `sudo`: khi đó script báo lỗi, giữ
+  receipt cùng chính nó và hướng dẫn cấp quyền hoặc kéo ứng dụng vào Thùng rác rồi chạy lại. Uninstaller
+  Windows không liên quan tới helper này và không đổi.
+- Trình gỡ cài chạy bằng `sudo`, nên nó không nằm trong bundle: tài khoản admin sửa được bundle trong
+  `/Applications` mà không cần xác thực, và một script bị sửa ở đó sẽ chạy bằng root ở lần gỡ sau. Bản trong
+  `/Library/PrivilegedHelperTools` chỉ root ghi được; `verify_app.sh` và gate chặn gói nào còn
+  `Contents/Resources/uninstall.sh`.
 
 ### Ghi chú bảo trì
 
@@ -327,7 +336,7 @@ trong lúc chờ (GUI ghi tệp `cancel` vào job) thì client dừng chờ ngay
   phiên bản không mới hơn helper, gói không ký, gói ký bởi team khác, descriptor là thư mục hoặc thiếu,
   `commit` không có `prepare`, giao thức lạ, client ký ad-hoc, sai identifier, thiếu hardened runtime hay có
   `get-task-allow`); tắt helper để thấy đường `osascript`; xóa ứng dụng để thấy helper tự dọn; chạy
-  `uninstall.sh`. Không cài thử gói sản xuất trên máy phát triển.
+  trình gỡ cài, cả khi ứng dụng đã vào Thùng rác. Không cài thử gói sản xuất trên máy phát triển.
 
 ## Xử lý thất bại và kiểm chứng
 

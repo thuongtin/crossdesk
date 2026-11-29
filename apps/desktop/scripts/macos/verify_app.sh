@@ -106,8 +106,10 @@ if ! plutil -lint "$HELPER_PLIST" >/dev/null ||
     echo "Invalid update helper launchd property list: $HELPER_PLIST" >&2
     exit 1
 fi
-if [[ ! -x "$APP_BUNDLE/Contents/Resources/uninstall.sh" ]]; then
-    echo "Missing uninstaller: $APP_BUNDLE/Contents/Resources/uninstall.sh" >&2
+# Trình gỡ cài chạy bằng sudo nên phải nằm ở bản root do gói cài ra, không được nằm trong bundle
+# mà tài khoản admin sửa được không cần mật khẩu (xem docs/UPDATER.md).
+if [[ -e "$APP_BUNDLE/Contents/Resources/uninstall.sh" ]]; then
+    echo "The uninstaller must not be inside the bundle: $APP_BUNDLE/Contents/Resources/uninstall.sh" >&2
     exit 1
 fi
 # The helper and the updater identify each other by these signing identifiers.

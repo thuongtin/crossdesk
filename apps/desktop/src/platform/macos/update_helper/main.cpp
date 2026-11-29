@@ -35,6 +35,8 @@ namespace {
 constexpr const char* kApplicationBundle = "/Applications/CrossDesk.app";
 constexpr const char* kHelperBinary = "/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper";
 constexpr const char* kHelperPlist = "/Library/LaunchDaemons/cn.crossdesk.app.update-helper.plist";
+// Trình gỡ cài do gói .pkg cài cùng helper (xem update_helper_postinstall.sh).
+constexpr const char* kUninstaller = "/Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall";
 constexpr std::int64_t kAcceptSeconds = 60;
 constexpr std::int64_t kPreparedSeconds = 180;
 constexpr std::int64_t kIdleSeconds = 30;
@@ -407,7 +409,8 @@ bool ApplicationPresent() {
 }
 
 // launchd khởi động helper khi /Applications/CrossDesk.app thay đổi. Nếu ứng dụng đã bị xóa
-// hẳn và không có phiên cập nhật nào đang chạy, helper tự gỡ plist, binary rồi tự dừng.
+// hẳn và không có phiên cập nhật nào đang chạy, helper tự gỡ plist, binary, trình gỡ cài rồi
+// tự dừng.
 void RemoveIfApplicationDeleted() {
   if (ApplicationPresent()) return;
   After(kRemovalSeconds, [] {
@@ -420,6 +423,7 @@ void RemoveIfApplicationDeleted() {
     std::error_code ignored;
     fs::remove(kHelperPlist, ignored);
     fs::remove(kHelperBinary, ignored);
+    fs::remove(kUninstaller, ignored);
     Run("/bin/launchctl", {"bootout", std::string("system/") + kHelperLabel});
     std::exit(0);
   });

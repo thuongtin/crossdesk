@@ -36,10 +36,10 @@ Both contain the same complete application, replace each other and preserve user
 **Updating and uninstalling on macOS:** starting with v1.7.7-7, the PKG installer also installs a background update helper, so in-app updates no longer ask for an administrator password. The first update from v1.7.7-6 or earlier still asks once. macOS shows a **Background Items Added** notification, and the helper is listed as CrossDesk under **System Settings → General → Login Items → Allow in the Background**. Turning it off there makes updates ask for the password again. To remove CrossDesk completely, run in Terminal:
 
 ```bash
-sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh
+sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall
 ```
 
-This quits CrossDesk if it is running, then removes the app, the update helper and every user's start-at-login item; settings in each user's home folder are kept. If you only drag CrossDesk.app to the Trash, the update helper removes itself within about a minute.
+This quits CrossDesk if it is running, then removes the app, the update helper, every user's start-at-login item and the uninstaller itself; settings in each user's home folder are kept. If macOS blocks Terminal from deleting the app, allow Terminal under **System Settings → Privacy & Security → App Management**, or drag CrossDesk.app to the Trash, then run the command again. If you only drag CrossDesk.app to the Trash, the update helper removes itself and the uninstaller within about a minute; if you turned the helper off in Login Items, it cannot do that, so run the command above to remove it.
 
 <a id="quick-start"></a>
 

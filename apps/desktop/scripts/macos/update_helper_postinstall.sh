@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cài LaunchDaemon giúp các lần cập nhật sau không phải hỏi mật khẩu quản trị.
+# Cài LaunchDaemon giúp các lần cập nhật sau không phải hỏi mật khẩu quản trị, cùng trình gỡ cài.
 # Gói .pkg chạy script này bằng root (postinstall gọi nó). Helper chỉ được cài khi ứng dụng
 # và helper đều mang chữ ký Developer ID hợp lệ của cùng một team; bản build ad-hoc hay ký
 # bởi team khác thì gỡ helper cũ, và trình cập nhật quay về cách hỏi mật khẩu như trước.
@@ -16,12 +16,16 @@ HELPER_DIR=/Library/PrivilegedHelperTools
 DAEMON_DIR=/Library/LaunchDaemons
 HELPER="$HELPER_DIR/$LABEL"
 PLIST="$DAEMON_DIR/$LABEL.plist"
+UNINSTALLER="$HELPER_DIR/cn.crossdesk.app.uninstall"
 # installer giải nén phần Scripts của gói đã ký vào thư mục chỉ root ghi được, nên manifest
-# SHA-256 ở đây là nguồn tin cậy cho helper và plist. Bundle trong /Applications thì không:
-# tài khoản admin có thể thay nó mà không cần mật khẩu trong lúc script đang chạy.
-MANIFEST="$(cd "$(dirname "$0")" && pwd -P)/update_helper.sha256"
+# SHA-256 và trình gỡ cài ở đây là nguồn tin cậy. Bundle trong /Applications thì không: tài
+# khoản admin có thể thay nó mà không cần mật khẩu trong lúc script đang chạy.
+SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+MANIFEST="$SCRIPTS_DIR/update_helper.sha256"
+UNINSTALLER_SOURCE="$SCRIPTS_DIR/uninstall"
 STAGED_HELPER=""
 STAGED_PLIST=""
+STAGED_UNINSTALLER=""
 
 # Chỉ cài trên ổ hệ thống đang chạy, đúng vị trí cố định mà helper phục vụ.
 [[ "${3:-}" == / && "${2%/}" == /Applications ]] || exit 0
@@ -30,6 +34,7 @@ STAGED_PLIST=""
 cleanup() {
     [[ -z "$STAGED_HELPER" ]] || rm -f "$STAGED_HELPER"
     [[ -z "$STAGED_PLIST" ]] || rm -f "$STAGED_PLIST"
+    [[ -z "$STAGED_UNINSTALLER" ]] || rm -f "$STAGED_UNINSTALLER"
 }
 trap cleanup EXIT
 
@@ -79,6 +84,20 @@ copy_checked() {
     [[ "$actual" == "$expected" ]]
 }
 
+# Trình gỡ cài chạy bằng sudo, nên chỉ chép bản trong phần Scripts của gói vào thư mục của root.
+# Script này cài nó dù helper có được cài hay không, vì nó còn gỡ ứng dụng và LaunchAgent.
+install_uninstaller() {
+    if [[ ! -f "$UNINSTALLER_SOURCE" || -L "$UNINSTALLER_SOURCE" ]] || ! safe_directory "$HELPER_DIR" ||
+       ! STAGED_UNINSTALLER="$(mktemp "$UNINSTALLER.XXXXXX")" ||
+       ! cp "$UNINSTALLER_SOURCE" "$STAGED_UNINSTALLER" ||
+       ! chown root:wheel "$STAGED_UNINSTALLER" || ! chmod 755 "$STAGED_UNINSTALLER" ||
+       ! mv -f "$STAGED_UNINSTALLER" "$UNINSTALLER"; then
+        echo "CrossDesk uninstaller could not be installed." >&2
+        return 0
+    fi
+    STAGED_UNINSTALLER=""
+}
+
 developer_id_requirement() {
     printf 'anchor apple generic and identifier "%s" and certificate leaf[subject.OU] = "%s" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' \
         "$1" "$2"
@@ -94,6 +113,7 @@ verify_code() {
 
 main() {
     local team="" helper_digest="" plist_digest=""
+    install_uninstaller
     if [[ ! -d "$APP" || -L "$APP" || ! -f "$HELPER_SOURCE" || ! -f "$PLIST_SOURCE" ]]; then
         remove_helper
         return 0

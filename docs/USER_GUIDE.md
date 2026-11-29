@@ -36,10 +36,10 @@ Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau 
 **Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; lần cập nhật đầu tiên từ v1.7.7-6 trở về trước vẫn hỏi một lần. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì cập nhật quay về hỏi mật khẩu như trước. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
 
 ```bash
-sudo /Applications/CrossDesk.app/Contents/Resources/uninstall.sh
+sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall
 ```
 
-Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper cập nhật và mục tự khởi động cùng hệ thống của mọi người dùng; cài đặt trong thư mục người dùng được giữ lại. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó trong vòng khoảng một phút.
+Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper cập nhật, mục tự khởi động cùng hệ thống của mọi người dùng và cuối cùng là chính trình gỡ cài; cài đặt trong thư mục người dùng được giữ lại. Nếu macOS chặn Terminal xóa ứng dụng, hãy cho phép Terminal trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Quản lý ứng dụng” (App Management), hoặc kéo CrossDesk.app vào Thùng rác, rồi chạy lại lệnh. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó cùng trình gỡ cài trong vòng khoảng một phút; nếu bạn đã tắt helper trong Mục đăng nhập thì nó không tự gỡ được, khi đó hãy chạy lệnh trên để gỡ.
 
 <a id="quick-start"></a>
 

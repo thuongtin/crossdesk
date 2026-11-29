@@ -55,6 +55,11 @@ LINUX_RUNTIME_DEPENDS = (
     "libxkbcommon0", "libxkbcommon-x11-0", "libx11-xcb1", "libfontconfig1", "libegl1",
     "libwayland-client0", "libwayland-cursor0", "libwayland-egl1", "zlib1g", "ca-certificates",
 )
+# Script trong phần Scripts của gói macOS mà pkg_*.sh ghi ra: postinstall gọi update_helper_install
+# để cài helper và trình gỡ cài; thiếu một trong ba thì gói vẫn mang helper nhưng không đăng ký nó.
+PKG_SCRIPTS = ("postinstall", "update_helper_install", "uninstall")
+# Lời gọi trong autostart_postinstall.sh; đổi cách gọi thì sửa cả hai nơi.
+HELPER_INSTALL_CALL = b'"$(/usr/bin/dirname "$0")/update_helper_install"'
 # Marker mà about_resources.lua đặt ngay trước notes nhúng trong file thực thi chính; hai nơi phải đổi cùng nhau.
 NOTES_MARKER = b"crossdesk-installed-release-notes\n"
 
@@ -133,6 +138,22 @@ def check_helper_manifest(label, scripts_dir, files):
     return problems
 
 
+def check_package_scripts(label, scripts_dir):
+    """Trả về lỗi khi phần Scripts của gói không cài được helper cập nhật và trình gỡ cài."""
+    problems = []
+    for name in PKG_SCRIPTS:
+        script = scripts_dir / name
+        if script.is_symlink() or not script.is_file():
+            problems.append(f"{label}: Scripts/{name} is missing")
+            continue
+        data = script.read_bytes()
+        if not script.stat().st_mode & 0o100 or not data.startswith(b"#!/bin/bash\n"):
+            problems.append(f"{label}: Scripts/{name} is not an executable bash script")
+        if name == "postinstall" and HELPER_INSTALL_CALL not in data:
+            problems.append(f"{label}: Scripts/postinstall does not run Scripts/update_helper_install")
+    return problems
+
+
 def macos_binaries(package):
     """Trả về các file thực thi cần kiểm và lỗi về phần helper cập nhật của gói."""
     with tempfile.TemporaryDirectory(prefix="crossdesk-gate-") as directory:
@@ -151,11 +172,16 @@ def macos_binaries(package):
         # Thiếu helper là một lỗi riêng; ứng dụng và trình cập nhật vẫn được kiểm đầy đủ.
         if helper.is_file():
             binaries.append((f"{package.name}:crossdesk_update_helper", helper.read_bytes(), False))
-        problems = check_helper_manifest(package.name, apps[0].parent.parent / "Scripts", {
+        scripts_dir = apps[0].parent.parent / "Scripts"
+        problems = check_helper_manifest(package.name, scripts_dir, {
             "crossdesk_update_helper": helper,
             "cn.crossdesk.app.update-helper.plist":
                 apps[0] / "Contents" / "Resources" / "cn.crossdesk.app.update-helper.plist",
         })
+        problems += check_package_scripts(package.name, scripts_dir)
+        # Trình gỡ cài chạy bằng sudo nên không được nằm trong bundle mà admin sửa được không cần mật khẩu.
+        if (apps[0] / "Contents" / "Resources" / "uninstall.sh").exists():
+            problems.append(f"{package.name}: the application bundle contains uninstall.sh")
         return binaries, problems
 
 
