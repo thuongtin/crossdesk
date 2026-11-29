@@ -94,7 +94,7 @@ def check_macos_package(package, version):
             raise ValueError(f"CFBundleVersion is {info.get('CFBundleVersion')!r}, "
                              f"expected {wanted_bundle_version!r}")
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-        for name in ("CrossDesk", "crossdesk_updater"):
+        for name in ("CrossDesk", "crossdesk_updater", "crossdesk_update_helper"):
             archs = subprocess.check_output(
                 ["/usr/bin/lipo", "-archs", str(app / "Contents/MacOS" / name)], text=True).strip()
             if archs != "arm64":

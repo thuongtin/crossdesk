@@ -120,6 +120,8 @@ def macos_binaries(package):
         return [
             (f"{package.name}:CrossDesk", (macos_dir / "CrossDesk").read_bytes(), True),
             (f"{package.name}:crossdesk_updater", (macos_dir / "crossdesk_updater").read_bytes(), False),
+            (f"{package.name}:crossdesk_update_helper",
+             (macos_dir / "crossdesk_update_helper").read_bytes(), False),
         ]
 
 

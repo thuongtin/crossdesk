@@ -1,5 +1,7 @@
 #include "updater/update_platform.h"
 
+#include "platform/macos/updater/privileged_helper.h"
+
 #include <libproc.h>
 #include <mach-o/dyld.h>
 #include <unistd.h>
@@ -35,6 +37,9 @@ bool SupportedInstallation(const fs::path& application) {
          fs::is_regular_file(HelperPath(application));
 }
 int RunElevated(const fs::path& executable, const fs::path& job) {
+  // Helper do gói .pkg cài sẵn cập nhật mà không hỏi mật khẩu. Thiếu helper, helper bị tắt
+  // hoặc chữ ký không khớp thì mới dùng hộp thoại quản trị của osascript như trước.
+  if (const auto code = macos::InstallWithHelper(job)) return *code;
   const auto command = ShellQuote(executable.string()) + " --install " + ShellQuote(job.string());
   return Run("/usr/bin/osascript", {"-e", "do shell script " +
              AppleScriptString(command) + " with administrator privileges"});

@@ -30,7 +30,7 @@ if [[ -n "${CROSSDESK_MACOS_KEYCHAIN:-}" ]]; then
     SIGN_ARGS+=(--keychain "$CROSSDESK_MACOS_KEYCHAIN")
 fi
 
-for executable in CrossDesk crossdesk_updater; do
+for executable in CrossDesk crossdesk_updater crossdesk_update_helper; do
     if [[ ! -x "$APP_BUNDLE/Contents/MacOS/$executable" ]]; then
         echo "Missing app executable: $APP_BUNDLE/Contents/MacOS/$executable" >&2
         exit 1
@@ -44,10 +44,16 @@ fi
 
 # Sign nested code explicitly, from the inside out. The updater also runs
 # outside the bundle, and must retain its own valid Developer ID signature.
+# The update helper only accepts clients whose signature carries the updater
+# identifier below, and the updater only talks to a helper carrying the helper
+# identifier, so both identifiers are part of the update protocol.
 while IFS= read -r -d '' library; do
     codesign "${SIGN_ARGS[@]}" "$library"
 done < <(find "$APP_BUNDLE/Contents/Frameworks" -type f -name '*.dylib' -print0)
-codesign "${SIGN_ARGS[@]}" "$APP_BUNDLE/Contents/MacOS/crossdesk_updater"
+codesign "${SIGN_ARGS[@]}" --identifier cn.crossdesk.app.updater \
+    "$APP_BUNDLE/Contents/MacOS/crossdesk_updater"
+codesign "${SIGN_ARGS[@]}" --identifier cn.crossdesk.app.update-helper \
+    "$APP_BUNDLE/Contents/MacOS/crossdesk_update_helper"
 codesign "${SIGN_ARGS[@]}" ${APP_ARGS[@]+"${APP_ARGS[@]}"} "$APP_BUNDLE"
 codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 
