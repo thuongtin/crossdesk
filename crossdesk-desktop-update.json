@@ -1,50 +1,50 @@
 {
-  "latest_version": "1.7.7-5-20261129",
-  "version": "1.7.7-5-20261129",
+  "latest_version": "1.7.7-6-20261129",
+  "version": "1.7.7-6-20261129",
   "releaseDate": "2026-11-29",
-  "patch": 5,
-  "releaseName": "CrossDesk v1.7.7-5-20261129",
-  "releaseNotes": "## Downloads\n\n- macOS 14 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`).\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match).\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.7-5-20261129.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 or v1.7.7-4: the in-app updater offers this release.\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once. Later releases arrive in the app again.\n\n## Changes\n\nThis release is based on the same upstream CrossDesk `mcp` code as v1.7.7-4 (`26b56503`); only CrossDesk Postcard changes are new.\n\n- Windows: uninstalling CrossDesk now also removes the unattended access settings and data, the logs of the CrossDesk service, leftover update folders and the firewall rules for CrossDesk. Anything that cannot be removed is listed in the uninstaller details (<https://github.com/thuongtin/crossdesk/pull/12>).\n- Windows: the installer allows CrossDesk through Windows Defender Firewall, so Windows no longer asks the first time CrossDesk accepts a connection, which matters when nobody is at the machine for unattended access. A block you chose earlier in the firewall prompt is kept (<https://github.com/thuongtin/crossdesk/pull/12>).\n- The ID / IP mode tabs, the \"Connect to a device\" heading, the Connect button and other main window labels now fit in every language instead of being cut off or running into each other, for example in Vietnamese, Russian, German and French. Some French and Turkish labels are shorter (<https://github.com/thuongtin/crossdesk/pull/14>).\n- Linux: the `.deb` packages now declare every library the app loads. On a minimal Ubuntu, v1.7.7-4 could stop at launch with \"Library libxkbcommon-x11.so could not be loaded\"; installing this release with `sudo apt install ./<package>.deb` or the in-app updater adds the missing libraries (<https://github.com/thuongtin/crossdesk/pull/15>).\n- The Release Notes window that opens once after installing or upgrading now shows these CrossDesk Postcard notes instead of the upstream 1.7.7 highlights (<https://github.com/thuongtin/crossdesk/pull/15>).\n- Keeps Postcard, DeskHub, the fork update channel and English as the default for new installs. The default signaling endpoint remains `crossdesk.ecom.io.vn:9099`.\n",
-  "tagName": "v1.7.7-5-20261129",
+  "patch": 6,
+  "releaseName": "CrossDesk v1.7.7-6-20261129",
+  "releaseNotes": "## Downloads\n\n- macOS 14 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`).\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match).\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.7-6-20261129.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3, v1.7.7-4 or v1.7.7-5: the in-app updater offers this release.\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once. Later releases arrive in the app again.\n\n## Changes\n\nThis release is based on the same upstream CrossDesk `mcp` code as v1.7.7-5 (`26b56503`); only CrossDesk Postcard changes are new.\n\n- macOS and Windows: the app, updater, service and Slint library no longer contain file paths from the release build machine. Source and library locations from the build are now written relative to its home folder (`~`), and the compiled-in OpenSSL, libxml2, GLib and gettext locations point at standard system folders (<https://github.com/thuongtin/crossdesk/pull/16>).\n- Every release is now checked for build machine paths on all three platforms before it is published (<https://github.com/thuongtin/crossdesk/pull/16>).\n- No change in features or behavior from v1.7.7-5. Keeps Postcard, DeskHub, the fork update channel and English as the default for new installs. The default signaling endpoint remains `crossdesk.ecom.io.vn:9099`.\n",
+  "tagName": "v1.7.7-6-20261129",
   "downloads": {
     "macos-arm64": {
-      "version": "1.7.7-5-20261129",
+      "version": "1.7.7-6-20261129",
       "releaseDate": "2026-11-29",
-      "filename": "crossdesk-macos-arm64-v1.7.7-5-20261129.pkg",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-macos-arm64-v1.7.7-5-20261129.pkg",
+      "filename": "crossdesk-macos-arm64-v1.7.7-6-20261129.pkg",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-macos-arm64-v1.7.7-6-20261129.pkg",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.7-5-20261129.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"9922750d473a8606a457b665a116cd077df63be171bc05b4df5f9e461b6fa102\",\"size\":28586951,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-macos-arm64-v1.7.7-5-20261129.pkg\",\"version\":\"1.7.7-5-20261129\"}",
-        "signature": "e00fcc1594bb4512c28a6129852b9928918ee3baabfdeec68c1e6a5c024d1c37caef2aec647570a615fc5866395bf1887dd5160ceae412f9f5bf6ccbeb71430b"
+        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.7-6-20261129.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"efb6b00f15b59281aebf02b7cff48cff5c8a9d5bb62fe28c8ef032981e9ec6aa\",\"size\":28568300,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-macos-arm64-v1.7.7-6-20261129.pkg\",\"version\":\"1.7.7-6-20261129\"}",
+        "signature": "be94d89156b06ca0e08d5c59e90019e9a14c93cf76845f43e5f793440938354a846256f752c68711052d436684fc30e9c3b766e74bc18a7f76440894fe171d00"
       }
     },
     "windows-x64": {
-      "version": "1.7.7-5-20261129",
+      "version": "1.7.7-6-20261129",
       "releaseDate": "2026-11-29",
-      "filename": "crossdesk-win-x64-v1.7.7-5-20261129.exe",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-win-x64-v1.7.7-5-20261129.exe",
+      "filename": "crossdesk-win-x64-v1.7.7-6-20261129.exe",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-win-x64-v1.7.7-6-20261129.exe",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.7-5-20261129.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"de5b45f0815290aa88514f31bd154e630c9bee5997e007f662e7cfd3213edcba\",\"size\":20216126,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-win-x64-v1.7.7-5-20261129.exe\",\"version\":\"1.7.7-5-20261129\"}",
-        "signature": "ac81eefe199e5587d9a394939810907b829357da95c0bc63573a9f2815872a105d032365737262da5a6fcf18a51a071fa9d77a09530d3a3574fc5aaf60e3fa08"
+        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.7-6-20261129.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"f4f155bf68d99c97f80ee348facea68ef084d1b21127ac98563f636d8f504bfb\",\"size\":20136144,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-win-x64-v1.7.7-6-20261129.exe\",\"version\":\"1.7.7-6-20261129\"}",
+        "signature": "a8d1387de73e7dc09814c15fc23b07aec7e5fdc992a62f88193eaa916edf799f41c7c89c40103e4edd610e602872757b346f04f0e25e79f243070e693b587709"
       }
     },
     "linux-amd64": {
-      "version": "1.7.7-5-20261129",
+      "version": "1.7.7-6-20261129",
       "releaseDate": "2026-11-29",
-      "filename": "crossdesk-linux-amd64-v1.7.7-5-20261129.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-linux-amd64-v1.7.7-5-20261129.deb",
+      "filename": "crossdesk-linux-amd64-v1.7.7-6-20261129.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-linux-amd64-v1.7.7-6-20261129.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.7-5-20261129.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"ee7b6f5fe10fb31110b93be8497ba21a1e1d8333b5d6be6b0f7d6fe0df880792\",\"size\":22306144,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-linux-amd64-v1.7.7-5-20261129.deb\",\"version\":\"1.7.7-5-20261129\"}",
-        "signature": "3556ab7152f7c0ca1c22de9c6d4ad0a65740a492f70d702e4e32dcdf2ec14f08d5085eb6a07479ed46202a106363c0c52125ab645ebc736deefc4c1b3cb98807"
+        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.7-6-20261129.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"545d6c837fca0ee172323578fa7348be53a5f40673b7fe9c40b412fe51c80901\",\"size\":22302020,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-linux-amd64-v1.7.7-6-20261129.deb\",\"version\":\"1.7.7-6-20261129\"}",
+        "signature": "c767d7b08ae6caa6e77fa6d6ab5a8598dc81bc5e60d8252b685f528168c3ce17596d4abee82d78f077259045f9d8790260ca55bf61139daa12f0765d6d25cb05"
       }
     },
     "linux-amd64-virtual-desktop-xfce": {
-      "version": "1.7.7-5-20261129",
+      "version": "1.7.7-6-20261129",
       "releaseDate": "2026-11-29",
-      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-5-20261129.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-5-20261129.deb",
+      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-6-20261129.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-6-20261129.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-5-20261129.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"9bf4d350ede79002dea967a721210c481eb178497f655623b5c98b0b74592ba6\",\"size\":22306188,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-5-20261129/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-5-20261129.deb\",\"version\":\"1.7.7-5-20261129\"}",
-        "signature": "9b765f856692c4b8f65b7e0fb0a06e2bdc7ad6215a9e963c31cdb9e0feba88f8c4a00475420cba0e4153f59235f93b74514c0c9e8271c84a35327104f98f2b06"
+        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-6-20261129.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"a78568a4e92e241339da9faa84383b15ac4155cbf4cb32658d5b63d852f6d53f\",\"size\":22302072,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.7-6-20261129/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.7-6-20261129.deb\",\"version\":\"1.7.7-6-20261129\"}",
+        "signature": "72bcc68c0b6ad2bbca4f83a8730ceb36a5aba9cbbac26a9b71a369860d38cb8698546eaef06df27869929e54b011a6704af20933e07288f3e6d1aad53f16d705"
       }
     }
   }
