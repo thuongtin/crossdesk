@@ -37,6 +37,10 @@ MIN_ACCOUNT_LENGTH = 3
 # chỉ bị bắt khi tên đứng làm thư mục home (".../Users/<tên>", ".../home/<tên>"), ngoài việc so home.
 PRODUCT_ACCOUNTS = frozenset({"crossdesk", "deskhub", "kunkundi", "minirtc", "postcard", "thuongtin"})
 HOME_PARENTS = ("users", "home")
+# Home của tài khoản root trên Linux và macOS không mang tên người nào, lại là chuỗi con của hằng hợp
+# lệ trong binary ("/dev/root", "/org/a11y/atspi/accessible/root", XPath "/root/device" của libupnp),
+# nên không được so. Tên tài khoản "root" vốn đã thuộc nhóm tên quá chung.
+SYSTEM_HOMES = frozenset({"/root", "/var/root"})
 
 
 def local_identity():
@@ -89,8 +93,15 @@ def build_patterns(identities):
     patterns = []
     generic_accounts = 0
     product_accounts = 0
+    system_homes = 0
     seen = set()
     for home, account in identities:
+        home_key = "home:" + home.rstrip("/\\").replace("\\", "/").lower()
+        if home_key[len("home:"):] in SYSTEM_HOMES:
+            if home_key not in seen:
+                seen.add(home_key)
+                system_homes += 1
+            home = ""
         for variant in sorted(_home_variants(home)):
             if not variant or variant.lower() in seen:
                 continue
@@ -112,6 +123,8 @@ def build_patterns(identities):
         for expression in expressions:
             patterns.append((ACCOUNT_CATEGORY, re.compile(expression, re.IGNORECASE)))
     notes = []
+    if system_homes:
+        notes.append(f"{system_homes} system home path(s) of the root account not checked")
     if generic_accounts:
         notes.append(f"{generic_accounts} generic account name(s) checked by home path only")
     if product_accounts:

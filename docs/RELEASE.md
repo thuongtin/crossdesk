@@ -291,7 +291,10 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
    quá chung (`root`, `admin`, `user`...) hay ngắn hơn ba ký tự chỉ được so theo home. Tên trùng tên
    của sản phẩm hay kho mã (`crossdesk`, `thuongtin`, `postcard`...) có mặt hợp lệ trong binary, như
    URL cập nhật mà gate bắt buộc, nên chỉ bị bắt khi đứng làm thư mục home (`/Users/<tên>`,
-   `/home/<tên>`, `\Users\<tên>`), ngoài việc so home như thường. Báo cáo chỉ ghi
+   `/home/<tên>`, `\Users\<tên>`), ngoài việc so home như thường. Home của tài khoản root (`/root`,
+   `/var/root`) không mang tên ai và là chuỗi con của hằng hợp lệ (`/dev/root`, đường dẫn D-Bus
+   `.../accessible/root`, XPath `/root/device`), nên khi máy build chạy bằng root thì home đó không
+   được so; các danh tính khác vẫn được so đầy đủ. Báo cáo chỉ ghi
    nhãn tương đối của tệp và số lần trùng theo nhóm, không ghi lại home hay tên tài khoản.
    - Danh tính được kiểm gồm máy đang chạy script và tệp `gate/build-identity/<platform>.txt` mà
      `build_macos.sh`, `windows/build.ps1` và `build_linux.sh` ghi lại (dòng `home=` và `account=`).

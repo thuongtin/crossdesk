@@ -50,9 +50,21 @@ class PatternTest(unittest.TestCase):
         self.assertEqual(counts(b"/Users/quokka/build", ("/Users/quokka/", "quokka")), {HOME: 1, ACCOUNT: 1})
 
     def test_generic_account_is_checked_by_home_only(self):
-        patterns, notes = leaks.build_patterns([("/root", "root")])
+        patterns, notes = leaks.build_patterns([("/home/builder", "builder")])
         self.assertEqual(notes, ["1 generic account name(s) checked by home path only"])
-        self.assertEqual(dict(leaks.scan_bytes(b"/root/org/a11y root", patterns)), {HOME: 1})
+        self.assertEqual(dict(leaks.scan_bytes(b"/home/builder/src/a.c builder", patterns)), {HOME: 1})
+
+    def test_root_identity_ignores_system_constants(self):
+        # Hằng hợp lệ của GLib, D-Bus và libupnp chứa "/root"; home của root không mang tên ai.
+        for home in ("/root", "/root/", "/var/root"):
+            patterns, notes = leaks.build_patterns([(home, "root")])
+            self.assertEqual(notes, ["1 system home path(s) of the root account not checked",
+                                     "1 generic account name(s) checked by home path only"])
+            data = b'/dev/root\0/org/a11y/atspi/accessible/root\0"/root/device" element not found\0/var/root'
+            self.assertEqual(dict(leaks.scan_bytes(data, patterns)), {})
+        # Danh tính khác đi cùng root vẫn được so đầy đủ.
+        self.assertEqual(counts(b"/dev/root /Users/quokka/.xmake/cache/a.c", ("/root", "root"), MAC),
+                         {HOME: 1, ACCOUNT: 1})
 
     def test_product_account_ignores_the_release_url_but_not_build_paths(self):
         # Tài khoản trùng tên sản phẩm: URL cập nhật bắt buộc không phải rò rỉ, đường dẫn build thì có.
