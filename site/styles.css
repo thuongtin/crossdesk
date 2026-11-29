@@ -55,7 +55,7 @@ body.has-pointer .cursor-glow{opacity:1}
 .eyebrow{font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2);margin:0 0 18px}
 .eyebrow span{color:var(--rust);margin:0 6px}
 .hero h1{font-size:clamp(2.6rem,6.2vw,5.4rem);font-weight:900;margin-bottom:24px}
-.type-target{color:var(--rust);display:inline-block;min-height:1.1em;white-space:nowrap}
+.type-target{color:var(--rust);display:inline-block;min-height:1.1em}
 .type-target::after{content:"";display:inline-block;width:.08em;height:.9em;margin-left:.06em;background:currentColor;vertical-align:-.08em;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .lead{font-size:clamp(1.02rem,1.3vw,1.2rem);color:var(--ink-2);max-width:560px;margin:0 0 32px}
