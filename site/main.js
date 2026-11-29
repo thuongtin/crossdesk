@@ -109,21 +109,23 @@
   if (show) {
     const tabs = $$('[role=tab]', show), imgs = $$('.stage-imgs img', show);
     const DUR = 5000;
-    let cur = 0, timer = null, paused = false;
+    let cur = 0, timer = null, paused = false, chosen = false;
     show.style.setProperty('--dur', DUR + 'ms');
     const select = i => {
       cur = i;
       tabs.forEach((t, k) => t.setAttribute('aria-selected', k === i));
-      imgs.forEach((im, k) => im.classList.toggle('is-active', k === i));
+      imgs.forEach((im, k) => { im.classList.toggle('is-active', k === i); im.toggleAttribute('aria-hidden', k !== i); im.tabIndex = k === i ? 0 : -1; });
       const b = $('[aria-selected=true] .bar', show); b.style.display = 'none'; void b.offsetWidth; b.style.display = '';
     };
     const play = () => {
       clearInterval(timer);
-      if (reduce || paused) return show.classList.remove('playing');
+      if (reduce || paused || chosen) return show.classList.remove('playing');
       show.classList.add('playing');
       timer = setInterval(() => select((cur + 1) % tabs.length), DUR);
     };
-    tabs.forEach((t, i) => t.addEventListener('click', () => { select(i); play(); }));
+    tabs.forEach((t, i) => { t.setAttribute('aria-controls', 'shots'); t.addEventListener('click', () => { chosen = true; select(i); play(); }); });
+    show.addEventListener('focusin', () => { paused = true; play(); });
+    select(0);
     show.addEventListener('pointerenter', () => { paused = true; play(); });
     show.addEventListener('pointerleave', () => { paused = false; select(cur); play(); });
     new IntersectionObserver(([e]) => (e.isIntersecting ? play() : clearInterval(timer))).observe(show);
