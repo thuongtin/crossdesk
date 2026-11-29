@@ -252,6 +252,7 @@ body.has-pointer .cursor-glow{opacity:1}
 @media (max-width:720px){
   .nav{gap:10px}
   .nav .btn-small{margin-left:auto}
+  .nav-toggle{order:1}
   .nav-toggle{display:grid;place-content:center;gap:6px;width:44px;height:44px;padding:0;border:1.5px solid var(--ink);border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
   .nav-toggle span{display:block;width:20px;height:2px;background:currentColor;transition:transform .3s var(--ease)}
   .nav.open .nav-toggle span:first-child{transform:translateY(4px) rotate(45deg)}
