@@ -81,6 +81,20 @@ for package in "${PACKAGES[@]}"; do
     rm -rf "$verify_dir"
 done
 
+# App vừa đóng gói phải kết nối được tới signaling server của fork: bắt tay TLS, đăng nhập bằng một
+# ID bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối). v1.7.7-6 và v1.7.7-7 qua gate
+# cũ trong khi app không kết nối được. Chạy đúng crossdesk-bin và thư viện riêng trong gói, với CA
+# của rootfs Ubuntu 20.04. Bước này chỉ ghi báo cáo; build_linux.sh quyết định có dừng hay không.
+step "Checking the signaling connection of the packaged app"
+probe_dir="$(mktemp -d /tmp/crossdesk-signaling.XXXXXX)"
+dpkg-deb --extract "/workspace/crossdesk-linux-amd64-${VERSION}.deb" "$probe_dir"
+rm -f "$OUT_DIR/signaling-linux.json"
+env -u LD_PRELOAD -u LD_AUDIT LD_LIBRARY_PATH="$probe_dir/usr/lib/crossdesk" \
+    timeout --kill-after=10 90 "$probe_dir/usr/lib/crossdesk/crossdesk-bin" \
+    --signaling-check "$OUT_DIR/signaling-linux.json" >"$OUT_DIR/signaling-check.log" 2>&1 &&
+    step "Signaling check passed" || step "WARNING: the signaling check failed with exit code $?"
+rm -rf "$probe_dir"
+
 # Kiểm tra apt giải được phụ thuộc trên Ubuntu 20.04 như CI. APT::Sandbox::User=root
 # vì trong user namespace không chuyển sang user _apt được.
 if [[ "${CROSSDESK_RELEASE_SKIP_APT_SIMULATE:-0}" != 1 ]]; then

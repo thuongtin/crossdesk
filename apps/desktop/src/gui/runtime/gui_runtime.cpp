@@ -308,6 +308,16 @@ int GuiRuntime::CreateConnectionPeer() {
                            credential_recovery_attempt_pending_ &&
                            !pending_identity.empty();
   }
+  // Mật khẩu đang khôi phục chưa được xác nhận nên không dùng làm bằng chứng
+  // để bỏ ID; GUI gắn với host chạy nền thì không tự đăng nhập signaling.
+  if (!try_pending_identity && !managed_host_frontend_) {
+    if (!signal_identity_record_) {
+      signal_identity_record_ = std::make_shared<SignalIdentityRecord>(
+          std::filesystem::path(cache_path_) / "signal_identities.json");
+    }
+    peer_events_->TrackIdentity(signal_identity_record_,
+        SignalIdentityRecord::Endpoint(signal_server_ip, signal_server_port));
+  }
 
   const char *active_identity =
       self_hosted ? self_hosted_user_id_ : client_id_with_password_;

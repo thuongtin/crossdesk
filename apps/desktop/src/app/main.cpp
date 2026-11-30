@@ -35,6 +35,7 @@
 #include "platform/single_instance.h"
 #include "rd_log.h"
 #include "render.h"
+#include "runtime/signaling_check.h"
 #if CROSSDESK_HAS_UPDATER
 #include "updater/update_platform.h"
 #endif
@@ -335,6 +336,11 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
 }
 
 int main(int argc, char* argv[]) {
+  // Release gate chạy bước này trên app vừa build, trước mọi khởi tạo GUI,
+  // daemon hay single instance, nên không đụng tới app đang chạy trên máy.
+  if (argc == 3 && std::strcmp(argv[1], crossdesk::kSignalingCheckArgument) == 0) {
+    return crossdesk::RunSignalingCheck(argv[2]);
+  }
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   if (argc == 2 && std::strcmp(argv[1], "--autostart-migrate") == 0) {
     crossdesk::PathManager paths("CrossDesk");

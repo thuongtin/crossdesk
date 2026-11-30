@@ -1,0 +1,386 @@
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <system_error>
+#include <utility>
+
+#include "private_file.h"
+#include "rd_log.h"
+#include "runtime/device_login.h"
+#include "runtime/signal_identity_record.h"
+#include "runtime/signaling_probe.h"
+#include "runtime/trusted_devices.h"
+
+namespace {
+
+using crossdesk::DeviceLogin;
+using crossdesk::SignalIdentityRecord;
+using crossdesk::SignalingProbe;
+using crossdesk::TrustedDevices;
+using nlohmann::json;
+using Stage = MiniRtcSignalExchangeStage;
+
+constexpr const char* kEndpoint = "signal.example:9099";
+// Mật khẩu giả dùng để kiểm tra rằng tệp ghi ID không bao giờ chứa mật khẩu.
+constexpr const char* kPassword = "Pw7Secret";
+const std::string kNonce(64, 'a');
+
+bool Expect(bool condition, const char* message) {
+  if (condition) return true;
+  std::cerr << message << '\n';
+  return false;
+}
+
+int64_t Now() {
+  return std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+struct Result {
+  int size = 0;
+  json reply;
+};
+
+Result Send(DeviceLogin& login, Stage stage, const json& message,
+            const TrustedDevices& identity) {
+  char buffer[8192]{};
+  Result result;
+  result.size = login.Exchange(stage, message, &identity, buffer, sizeof(buffer));
+  if (result.size > 0) result.reply = json::parse(buffer, buffer + result.size);
+  return result;
+}
+
+json Challenge(const std::string& id, bool password_required) {
+  return {{"type", "login_challenge"}, {"user_id", id}, {"device_key_version", 1},
+          {"nonce", kNonce}, {"password_required", password_required}};
+}
+
+json Failure(const std::string& code) {
+  return {{"type", "login"}, {"user_id", ""}, {"status", "fail"}, {"error_code", code}};
+}
+
+json Success(const std::string& id) {
+  return {{"type", "login"}, {"user_id", id}, {"status", "success"},
+          {"device_key_version", 1}};
+}
+
+json Prepare(const std::string& identity) {
+  return {{"type", "login"}, {"user_id", identity}};
+}
+
+// Một lần kết nối: login, server đòi mật khẩu, rồi từ chối với mã lỗi cho trước.
+Result RejectedConnection(DeviceLogin& login, const TrustedDevices& identity,
+                          const std::string& code = "AUTHENTICATION_FAILED") {
+  Send(login, Stage::PrepareLogin, Prepare(std::string("914193933@") + kPassword), identity);
+  const auto signed_reply =
+      Send(login, Stage::IncomingMessage, Challenge("914193933", true), identity);
+  if (signed_reply.size <= 0 ||
+      signed_reply.reply.at("user_id") != std::string("914193933@") + kPassword)
+    return {-2, {}};
+  return Send(login, Stage::IncomingMessage, Failure(code), identity);
+}
+
+bool IsRegistration(const Result& result, const TrustedDevices& identity) {
+  return result.size > 0 && result.reply.at("type") == "login" &&
+         result.reply.at("user_id") == "" &&
+         result.reply.at("device_key") ==
+             json({{"version", 1}, {"public_key", identity.PublicKey()}});
+}
+
+std::string ReadText(const std::filesystem::path& path) {
+  return crossdesk::private_file::Read(path);
+}
+
+// Gửi một thông điệp JSON vào probe như MiniRTC làm, trả kích thước phản hồi.
+int ProbeSend(SignalingProbe& probe, Stage stage, const json& message, json* reply = nullptr) {
+  char buffer[8192]{};
+  const auto text = message.dump();
+  const int size = probe.Exchange(stage, text.data(), text.size(), buffer, sizeof(buffer));
+  if (reply && size > 0) *reply = json::parse(buffer, buffer + size);
+  return size;
+}
+
+json ProbeChallenge(bool password_required) {
+  return Challenge(SignalingProbe::kProbeId, password_required);
+}
+
+// Probe đã mở WebSocket và gửi yêu cầu đăng nhập mặc định của MiniRTC.
+std::unique_ptr<SignalingProbe> OpenedProbe(const std::filesystem::path& profile) {
+  auto probe = std::make_unique<SignalingProbe>(profile, kEndpoint);
+  ProbeSend(*probe, Stage::PrepareLogin, Prepare(SignalingProbe::kProbeId));
+  return probe;
+}
+
+std::string ProbeError(const SignalingProbe& probe) {
+  return probe.Report().at("error").get<std::string>();
+}
+
+}  // namespace
+
+int main() {
+  std::error_code error;
+  const auto root = std::filesystem::temp_directory_path() /
+      ("crossdesk-signal-identity-test-" + std::to_string(Now()) + "-" +
+       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  std::filesystem::remove_all(root, error);
+  crossdesk::private_file::EnsureDirectory(root);
+  crossdesk::InitLogger((root / "logs").string());
+  const TrustedDevices identity(root / "trusted", root);
+  bool ok = true;
+
+  // Không gắn sổ ghi: hành vi cũ, lần nào bị từ chối cũng chỉ báo thất bại.
+  {
+    DeviceLogin login;
+    for (int attempt = 0; attempt < 3; ++attempt)
+      ok &= Expect(RejectedConnection(login, identity).size == 0,
+                   "untracked login must report the rejection to MiniRTC");
+  }
+
+  // ID lạ bị từ chối hai lần trên hai kết nối thì xin ID mới ở lần thứ hai.
+  {
+    const auto path = root / "unknown.json";
+    auto record = std::make_shared<SignalIdentityRecord>(path);
+    DeviceLogin login;
+    login.TrackIdentity(record, kEndpoint);
+    ok &= Expect(RejectedConnection(login, identity).size == 0,
+                 "a single rejection must not replace the device ID");
+    ok &= Expect(!login.Pending(), "the first rejection must end the login exchange");
+    const auto retry = RejectedConnection(login, identity);
+    ok &= Expect(IsRegistration(retry, identity),
+                 "the second rejection must request a replacement ID on the same connection");
+    ok &= Expect(login.Pending() && !login.UsedPassword(),
+                 "the replacement request must wait for a new challenge without a password");
+    const auto signed_reply =
+        Send(login, Stage::IncomingMessage, Challenge("", false), identity);
+    ok &= Expect(signed_reply.size > 0 && signed_reply.reply.at("user_id") == "" &&
+                     signed_reply.reply.at("device_key").at("nonce") == kNonce &&
+                     signed_reply.reply.at("device_key").contains("signature"),
+                 "the replacement challenge must be signed for an empty ID");
+    ok &= Expect(Send(login, Stage::IncomingMessage, Success("123456789@NewPw1"),
+                      identity).size == 0,
+                 "the replacement result must reach MiniRTC");
+    ok &= Expect(login.ReplacedIdentity() && !login.Pending(),
+                 "a registered replacement must be reported once the login succeeds");
+    const auto text = ReadText(path);
+    ok &= Expect(text.find("123456789") != std::string::npos,
+                 "the replacement ID must be confirmed in the record");
+    ok &= Expect(text.find(kPassword) == std::string::npos &&
+                     text.find("NewPw1") == std::string::npos,
+                 "the record must never contain a password");
+    ok &= Expect(!record->ShouldReplace(kEndpoint, "123456789", Now()),
+                 "a confirmed replacement must not be replaced again");
+    Send(login, Stage::PrepareLogin, Prepare("123456789@NewPw1"), identity);
+    ok &= Expect(!login.ReplacedIdentity(), "a new login must reset the replacement flag");
+  }
+
+  // Mã lỗi tạm thời và từ chối khi server không đòi mật khẩu không được tính.
+  {
+    auto record = std::make_shared<SignalIdentityRecord>(root / "transient.json");
+    DeviceLogin login;
+    login.TrackIdentity(record, kEndpoint);
+    for (const auto* code : {"CREDENTIAL_SERVICE_BUSY", "CREDENTIAL_RATE_LIMITED",
+                             "AUTHENTICATION_THROTTLED", "CREDENTIAL_SERVICE_BUSY"})
+      ok &= Expect(RejectedConnection(login, identity, code).size == 0,
+                   "transient failures must not request a replacement ID");
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      Send(login, Stage::PrepareLogin, Prepare("914193933"), identity);
+      Send(login, Stage::IncomingMessage, Challenge("914193933", false), identity);
+      ok &= Expect(Send(login, Stage::IncomingMessage, Failure("AUTHENTICATION_FAILED"),
+                        identity).size == 0,
+                   "a rejected bound key must not request a replacement ID");
+    }
+    ok &= Expect(!record->ShouldReplace(kEndpoint, "914193933", Now()),
+                 "uncounted failures must leave no rejection evidence");
+  }
+
+  // Server đòi mật khẩu mà máy không có: lần đầu thất bại, lần hai xin ID mới.
+  {
+    auto record = std::make_shared<SignalIdentityRecord>(root / "nopassword.json");
+    DeviceLogin login;
+    login.TrackIdentity(record, kEndpoint);
+    Send(login, Stage::PrepareLogin, Prepare("914193933"), identity);
+    ok &= Expect(Send(login, Stage::IncomingMessage, Challenge("914193933", true),
+                      identity).size == -1,
+                 "a missing password must fail the first login");
+    Send(login, Stage::PrepareLogin, Prepare("914193933"), identity);
+    ok &= Expect(IsRegistration(Send(login, Stage::IncomingMessage,
+                                     Challenge("914193933", true), identity), identity),
+                 "a repeated missing password must request a replacement ID");
+  }
+
+  // ID controller (C-) không bao giờ tự đăng ký.
+  {
+    auto record = std::make_shared<SignalIdentityRecord>(root / "controller.json");
+    DeviceLogin login;
+    login.TrackIdentity(record, kEndpoint);
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      Send(login, Stage::PrepareLogin, Prepare("C-914193933"), identity);
+      ok &= Expect(Send(login, Stage::IncomingMessage, Challenge("C-914193933", true),
+                        identity).size == -1,
+                   "a controller identity must never request a replacement ID");
+    }
+  }
+
+  // Sổ ghi tách theo server, giữ qua lần khởi động lại, và ID đã xác nhận cần
+  // bị từ chối liên tục đủ lâu.
+  {
+    const auto path = root / "record.json";
+    const int64_t now = 1'800'000'000;
+    {
+      SignalIdentityRecord record(path);
+      record.Reject(kEndpoint, "111", now);
+      record.Reject(kEndpoint, "111", now + 5);
+      ok &= Expect(record.ShouldReplace(kEndpoint, "111", now + 5),
+                   "two rejections of an unconfirmed ID must allow a replacement");
+      ok &= Expect(!record.ShouldReplace("other.example:9099", "111", now + 5),
+                   "rejections must stay with the server that issued them");
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "222", now + 5),
+                   "rejections must stay with the rejected ID");
+      record.Reject(kEndpoint, "222", now + 6);
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "222", now + 6),
+                   "a different ID must start a new rejection count");
+      record.Confirm(kEndpoint, "333", now + 10);
+      record.Reject(kEndpoint, "333", now + 20);
+      record.Reject(kEndpoint, "333", now + 30);
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "333", now + 30),
+                   "a confirmed ID must not be replaced after a short outage");
+    }
+    {
+      SignalIdentityRecord record(path);
+      record.Reject(kEndpoint, "333", now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds - 1);
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "333",
+                       now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds - 1),
+                   "a confirmed ID needs rejections for the whole grace period");
+      ok &= Expect(record.ShouldReplace(kEndpoint, "333",
+                       now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds),
+                   "the record must survive a restart and allow the replacement later");
+      record.Confirm(kEndpoint, "333", now + 4000);
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "333", now + 9000),
+                   "a successful login must clear the rejection evidence");
+    }
+    {
+      SignalIdentityRecord record(path);
+      for (int server = 0; server < 40; ++server) {
+        const auto endpoint = "s" + std::to_string(server) + ".example:1";
+        record.Reject(endpoint, "444", now + 100 + server);
+        record.Reject(endpoint, "444", now + 100 + server);
+      }
+      ok &= Expect(!record.ShouldReplace("s0.example:1", "444", now + 200),
+                   "the oldest servers must be evicted beyond the limit");
+      ok &= Expect(record.ShouldReplace("s39.example:1", "444", now + 200),
+                   "recent servers must be kept");
+      const auto saved = json::parse(ReadText(path));
+      ok &= Expect(saved.at("servers").size() == SignalIdentityRecord::kMaxServers,
+                   "the record must keep at most the configured number of servers");
+    }
+    ok &= Expect(SignalIdentityRecord::Endpoint("CrossDesk.Example", 9099) ==
+                     "crossdesk.example:9099",
+                 "endpoint keys must ignore host name case");
+  }
+
+  // Tệp hỏng hoặc sai phiên bản bị bỏ qua, không làm hỏng lần đăng nhập.
+  {
+    const auto path = root / "corrupt.json";
+    crossdesk::private_file::Write(path, "{not json");
+    {
+      SignalIdentityRecord record(path);
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "111", 0),
+                   "a corrupt record must start empty");
+      record.Reject(kEndpoint, "111", 1);
+      record.Reject(kEndpoint, "111", 2);
+    }
+    ok &= Expect(SignalIdentityRecord(path).ShouldReplace(kEndpoint, "111", 3),
+                 "a corrupt record must be replaced by a valid one");
+    crossdesk::private_file::Write(path,
+        R"({"version":2,"servers":{"signal.example:9099":{"rejected":"111","rejections":5}}})");
+    ok &= Expect(!SignalIdentityRecord(path).ShouldReplace(kEndpoint, "111", 3),
+                 "an unknown record version must be ignored");
+    crossdesk::private_file::Write(path,
+        R"({"version":1,"servers":{"signal.example:9099":{"rejected":"1@pw","rejections":5}}})");
+    ok &= Expect(!SignalIdentityRecord(path).ShouldReplace(kEndpoint, "1@pw", 3),
+                 "a malformed ID in the record must be ignored");
+  }
+
+  // Bước kiểm của release gate đi tới challenge đăng ký mà không ký nó.
+  {
+    SignalingProbe probe(root / "probe-ok", kEndpoint);
+    json request;
+    ok &= Expect(ProbeSend(probe, Stage::PrepareLogin, Prepare(SignalingProbe::kProbeId),
+                           &request) > 0 &&
+                     request.at("user_id") == SignalingProbe::kProbeId &&
+                     !request.at("device_key").at("public_key").get<std::string>().empty(),
+                 "the probe must send a device login for the probe ID");
+    ok &= Expect(probe.Report().at("reached") == SignalingProbe::kWebSocketOpen,
+                 "an opened WebSocket must be reported");
+    json registration;
+    ok &= Expect(ProbeSend(probe, Stage::IncomingMessage, ProbeChallenge(true),
+                           &registration) > 0 &&
+                     registration.at("user_id") == "" &&
+                     !registration.at("device_key").contains("signature"),
+                 "the probe must request an unsigned replacement ID");
+    ok &= Expect(!probe.Done(), "the probe must wait for the registration challenge");
+    ok &= Expect(ProbeSend(probe, Stage::IncomingMessage, Challenge("", false)) == -1,
+                 "the probe must stop before signing the registration challenge");
+    probe.Status(MiniRtcSignalFailed);
+    ok &= Expect(probe.Done() && probe.Ok() &&
+                     probe.Report().at("reached") == SignalingProbe::kReplacementChallenge,
+                 "a registration challenge must pass the check");
+    ok &= Expect(probe.Wait(std::chrono::milliseconds(0)),
+                 "a finished probe must not wait for the timeout");
+    ok &= Expect(ProbeSend(probe, Stage::IncomingMessage, Success("123456789")) == -1 &&
+                     probe.Ok(),
+                 "messages after the verdict must not change it");
+  }
+
+  // Các đường trượt: mỗi ca ghi lý do riêng để gate báo đúng chỗ hỏng.
+  {
+    auto known = OpenedProbe(root / "probe-known");
+    ok &= Expect(ProbeSend(*known, Stage::IncomingMessage, ProbeChallenge(false)) == -1 &&
+                     !known->Ok() &&
+                     ProbeError(*known) == "server holds a device key for the probe ID",
+                 "a server that knows the probe ID must fail the check");
+
+    auto unexpected = OpenedProbe(root / "probe-unexpected");
+    ok &= Expect(ProbeSend(*unexpected, Stage::IncomingMessage, Challenge("", false)) == -1 &&
+                     !unexpected->Ok() && ProbeError(*unexpected) == "unexpected login challenge",
+                 "a registration challenge without a replacement request must fail");
+
+    auto limited = OpenedProbe(root / "probe-limited");
+    ok &= Expect(ProbeSend(*limited, Stage::IncomingMessage,
+                           Failure("RATE<LIMITED>\n")) == -1 &&
+                     ProbeError(*limited) == "login failed: RATELIMITED",
+                 "a login failure must report a sanitized error code");
+
+    auto tls = OpenedProbe(root / "probe-tls");
+    tls->Status(MiniRtcSignalTlsCertError);
+    ok &= Expect(tls->Done() && !tls->Ok() &&
+                     ProbeError(*tls) == "TLS certificate verification failed" &&
+                     tls->Report().at("signal_status") == "tls_cert_error",
+                 "a TLS certificate error must fail the check");
+
+    auto connected = OpenedProbe(root / "probe-connected");
+    connected->Status(MiniRtcSignalConnected);
+    ok &= Expect(!connected->Ok(), "a completed login must fail the check");
+
+    auto malformed = OpenedProbe(root / "probe-malformed");
+    char buffer[64]{};
+    ok &= Expect(malformed->Exchange(Stage::IncomingMessage, "{", 1, buffer,
+                                     sizeof(buffer)) == -1 &&
+                     ProbeError(*malformed) == "malformed signaling message",
+                 "malformed signaling data must fail the check");
+
+    auto idle = OpenedProbe(root / "probe-idle");
+    ok &= Expect(ProbeSend(*idle, Stage::IncomingMessage, {{"type", "ice_servers"}}) == 0 &&
+                     !idle->Done() && !idle->Wait(std::chrono::milliseconds(1)),
+                 "unrelated messages must pass through while the probe waits");
+  }
+
+  std::filesystem::remove_all(root, error);
+  if (!ok) return 1;
+  std::cout << "signal identity tests passed\n";
+  return 0;
+}

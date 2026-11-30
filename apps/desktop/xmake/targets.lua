@@ -202,6 +202,22 @@ function setup_targets()
         add_includedirs("apps/desktop/src/network/lan")
         add_files("apps/desktop/tests/lan_hosts_file_test.cpp")
 
+    target("signal_identity_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        -- Giống target gui: fmt 10 kèm spdlog 1.14 cần parser lúc chạy ở C++20.
+        add_defines("FMT_CONSTEVAL=")
+        add_deps("rd_log", "private_file")
+        add_packages("nlohmann_json", "openssl3")
+        add_includedirs("apps/desktop/src/gui", "deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/signal_identity_test.cpp",
+            "apps/desktop/src/gui/runtime/signal_identity_record.cpp",
+            "apps/desktop/src/gui/runtime/device_login.cpp",
+            "apps/desktop/src/gui/runtime/signaling_probe.cpp",
+            "apps/desktop/src/gui/runtime/trusted_devices.cpp",
+            "apps/desktop/src/gui/runtime/device_identity_store.cpp")
+
     target("frame_wait_hint_test")
         set_kind("binary")
         set_languages("c++20")
@@ -814,6 +830,7 @@ function setup_targets()
         -- version changes out of the flags for media and the rest of the GUI.
         add_files("apps/desktop/src/gui/application/gui_application.cpp",
             "apps/desktop/src/gui/runtime/peer_event_handler.cpp",
+            "apps/desktop/src/gui/runtime/signaling_check.cpp",
             {defines = version_define})
         add_includedirs("apps/desktop/src", "apps/desktop/src/gui", {public = true})
         add_includedirs("apps/desktop/src/platform/common/input")

@@ -130,6 +130,16 @@ sha256_of() {
     fi
 }
 
+# Đúng khi báo cáo của `crossdesk --signaling-check` ghi ok là true. check_conformance.py còn kiểm
+# phiên bản, nền tảng, endpoint và mốc đã đạt; bước này chỉ để dừng sớm bản build hỏng.
+signaling_check_passed() {
+    [[ -s "$1" ]] && python3 -I -c '
+import json, sys
+report = json.load(open(sys.argv[1], encoding="utf-8"))
+sys.exit(0 if isinstance(report, dict) and report.get("ok") is True else 1)
+' "$1" 2>/dev/null
+}
+
 file_size() {
     wc -c < "$1" | tr -d '[:space:]'
 }

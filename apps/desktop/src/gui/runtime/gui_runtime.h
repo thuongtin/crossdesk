@@ -32,6 +32,7 @@
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
 #include "runtime/privacy_session_policy.h"
+#include "runtime/signal_identity_record.h"
 #include "runtime/trusted_devices.h"
 #ifdef __APPLE__
 #include "platform/macos/gui/runtime/mac_permission_migration.h"
@@ -301,6 +302,8 @@ class GuiRuntime : protected gui_detail::GuiState {
   KeyboardController keyboard_;
   RemoteInputDispatcher remote_input_;
   std::shared_ptr<PeerEventHandler> peer_events_;
+  // Tạo lười ở lần kết nối signaling đầu tiên, dùng chung cho mọi peer sau đó.
+  std::shared_ptr<SignalIdentityRecord> signal_identity_record_;
   // Wakes the UI thread so a decoded frame is presented immediately instead of
   // waiting for the next fallback timer tick. Set once by the application shell
   // (macOS uses its display scheduler, other platforms post to the Slint event

@@ -213,3 +213,37 @@ Set-Content -Path (Join-Path $out "windows-signing.txt") -Encoding ASCII `
   -Value "authenticode=$($signature.Status)"
 $hash = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $out $installerName)).Hash.ToLowerInvariant()
 Write-Step "Installer ready: $installerName sha256=$hash authenticode=$($signature.Status)"
+
+# App vừa build phải kết nối được tới signaling server của fork: bắt tay TLS, đăng nhập bằng một ID
+# bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối). v1.7.7-6 và v1.7.7-7 qua gate cũ
+# trong khi app không kết nối được. Chạy trên một bản sao của gate, để gate vẫn đúng nội dung bộ cài
+# khi kiểm build path. Bản sao nằm ngoài thư mục cài đặt, nên mở tạm một rule firewall cho đúng tệp
+# đó và luôn xoá rule sau khi chạy. Script này chỉ ghi kết quả vào signaling-windows.json;
+# build_windows.sh đọc tệp đó và quyết định có dừng bản phát hành hay không.
+Write-Step "Checking the signaling connection of the built app"
+$probeDir = Join-Path $out "signaling-probe"
+New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+Get-ChildItem -Path $gate -File | ForEach-Object { Copy-Item $_.FullName $probeDir }
+$probe = Join-Path $probeDir "crossdesk.exe"
+$signalingReport = Join-Path $out "signaling-windows.json"
+$signalingLog = Join-Path $out "signaling-check.log"
+$ruleName = "CrossDeskReleaseSignalingCheck-$Version"
+Invoke-Native netsh @("advfirewall", "firewall", "add", "rule", "name=$ruleName", "dir=in",
+  "action=allow", "program=$probe", "enable=yes") | Out-Null
+try {
+  $process = Start-Process -FilePath $probe -ArgumentList @("--signaling-check", "`"$signalingReport`"") `
+    -WorkingDirectory $probeDir -NoNewWindow -PassThru `
+    -RedirectStandardOutput $signalingLog -RedirectStandardError "$signalingLog.stderr"
+  # Giữ handle ngay từ đầu, nếu không PowerShell 5.1 trả ExitCode rỗng sau khi tiến trình thoát.
+  $null = $process.Handle
+  if ($process.WaitForExit(90000)) {
+    Write-Step "Signaling check exit code $($process.ExitCode)"
+  } else {
+    $process.Kill()
+    $process.WaitForExit()
+    Write-Step "WARNING: the signaling check did not finish within 90 seconds"
+  }
+} finally {
+  Invoke-Native netsh @("advfirewall", "firewall", "delete", "rule", "name=$ruleName") | Out-Null
+  Remove-Item -Recurse -Force $probeDir -ErrorAction SilentlyContinue
+}

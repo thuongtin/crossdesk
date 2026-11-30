@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "minirtc.h"
@@ -46,6 +47,9 @@ public:
   bool StopAcceptingIfIdle() { return callbacks_.StopAcceptingIfIdle(); }
   void StopAccepting() { callbacks_.StopAccepting(); }
   bool IsActive() const { return callbacks_.IsActive(); }
+  void TrackIdentity(std::shared_ptr<SignalIdentityRecord> record, std::string endpoint) {
+    device_login_.TrackIdentity(std::move(record), std::move(endpoint));
+  }
   auto EnterCallback() { return callbacks_.Enter(); }
   void Deactivate() { callbacks_.Close(); }
 

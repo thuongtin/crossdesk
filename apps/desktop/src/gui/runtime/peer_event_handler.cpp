@@ -244,7 +244,10 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
       SendClientInfo(runtime->peer_, client_id);
       std::lock_guard<std::mutex> lock(runtime->password_change_mutex_);
       if (runtime->credential_recovery_in_progress_) {
-        if (!handler->device_login_.UsedPassword()) {
+        if (handler->device_login_.ReplacedIdentity()) {
+          // Lần đổi mật khẩu dang dở thuộc về ID cũ mà server không còn nhận.
+          runtime->credential_recovery_action_ = RecoveryAction::ClearPending;
+        } else if (!handler->device_login_.UsedPassword()) {
           runtime->credential_recovery_action_ = RecoveryAction::ResumePending;
         } else if (runtime->credential_recovery_attempt_pending_) {
           runtime->credential_recovery_action_ = RecoveryAction::PromotePending;

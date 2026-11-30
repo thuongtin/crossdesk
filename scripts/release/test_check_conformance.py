@@ -1,9 +1,10 @@
-"""Kiểm thử phần kiểm Scripts của gói macOS trong check_conformance.py.
+"""Kiểm thử phần kiểm Scripts của gói macOS và báo cáo kiểm kết nối signaling trong check_conformance.py.
 
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
 """
 
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -85,6 +86,82 @@ class PackageScriptsTest(unittest.TestCase):
         (self.scripts / "update_helper_install").chmod(0o644)
         self.assertEqual(self.problems(),
                          ["test.pkg: Scripts/update_helper_install is not an executable bash script"])
+
+
+
+class SignalingReportTest(unittest.TestCase):
+    VERSION = "v1.7.7-8-20261130"
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.dist = Path(self.directory.name)
+        self.report = {
+            "format": 1,
+            "app_version": self.VERSION[1:],
+            "platform": "windows",
+            "endpoint": gate.SIGNALING_ENDPOINT,
+            "reached": gate.SIGNALING_STAGE,
+            "ok": True,
+            "error": "",
+            "signal_status": "connecting",
+            "elapsed_ms": 600,
+        }
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def problems(self, report=None, platform="windows"):
+        path = self.dist / "gate" / "signaling" / "windows.json"
+        if report is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(report if isinstance(report, str) else json.dumps(report), encoding="utf-8")
+        return gate.check_signaling(platform, self.dist, self.VERSION)
+
+    def test_passing_report_has_no_problems(self):
+        self.assertEqual(self.problems(self.report), [])
+
+    def test_missing_report_is_reported(self):
+        self.assertEqual(self.problems(), [
+            "windows: gate/signaling/windows.json is missing; the build did not run the packaged app "
+            "against the signaling server"])
+
+    def test_unreadable_report_is_reported(self):
+        problems = self.problems("{")
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("windows: gate/signaling/windows.json is unreadable"))
+
+    def test_unknown_format_is_reported(self):
+        for report in ([], {**self.report, "format": 2}):
+            with self.subTest(report=report):
+                self.assertEqual(self.problems(report),
+                                 ["windows: gate/signaling/windows.json has an unknown format"])
+
+    def test_failed_check_names_the_stage_and_error(self):
+        # Đúng tình huống của v1.7.7-7: TLS qua được nhưng ID bị từ chối và app không xin ID mới.
+        report = {**self.report, "ok": False, "reached": "websocket_open",
+                  "error": "app did not request a replacement ID for a rejected ID"}
+        self.assertEqual(self.problems(report), [
+            "windows: the packaged app did not reach the signaling server (stopped at "
+            "'websocket_open': app did not request a replacement ID for a rejected ID)"])
+
+    def test_ok_without_the_final_stage_is_reported(self):
+        report = {**self.report, "reached": "replacement_requested"}
+        self.assertEqual(len(self.problems(report)), 1)
+
+    def test_ok_must_be_a_boolean(self):
+        report = {**self.report, "ok": "true"}
+        self.assertEqual(len(self.problems(report)), 1)
+
+    def test_stale_or_foreign_report_is_reported(self):
+        report = {**self.report, "app_version": "1.7.7-7-20261129", "platform": "linux",
+                  "endpoint": gate.UPSTREAM_SIGNALING_HOST + ":9099"}
+        self.assertEqual(self.problems(report), [
+            "windows: gate/signaling/windows.json comes from app version '1.7.7-7-20261129', "
+            "not 1.7.7-8-20261130",
+            "windows: gate/signaling/windows.json comes from platform 'linux'",
+            f"windows: gate/signaling/windows.json checked '{gate.UPSTREAM_SIGNALING_HOST}:9099', "
+            f"not {gate.SIGNALING_ENDPOINT}",
+        ])
 
 
 if __name__ == "__main__":

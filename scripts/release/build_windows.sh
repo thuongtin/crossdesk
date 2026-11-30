@@ -69,4 +69,19 @@ if ! python3 -I "$SCRIPT_DIR/build_path_leaks.py" --identity "$WINDOWS_IDENTITY"
     [[ "$MODE" == "publish" ]] && die "Windows artifacts carry build machine paths; see docs/RELEASE.md"
     log "WARNING: Windows artifacts carry build machine paths"
 fi
+# Kết quả kiểm kết nối signaling do build.ps1 ghi ra; check_conformance.py đọc lại tệp này.
+mkdir -p "$DIST_DIR/gate/signaling"
+SIGNALING_REPORT="$DIST_DIR/gate/signaling/windows.json"
+rm -f "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/windows.log"
+[[ -f "$STAGING/$VERSION/signaling-windows.json" ]] &&
+    cp "$STAGING/$VERSION/signaling-windows.json" "$SIGNALING_REPORT"
+[[ -f "$STAGING/$VERSION/signaling-check.log" ]] &&
+    cp "$STAGING/$VERSION/signaling-check.log" "$DIST_DIR/gate/signaling/windows.log"
+if signaling_check_passed "$SIGNALING_REPORT"; then
+    log "Windows signaling check passed"
+else
+    [[ "$MODE" == "publish" ]] &&
+        die "The Windows app cannot reach the signaling server; see gate/signaling/windows.json"
+    log "WARNING: the Windows app cannot reach the signaling server; see gate/signaling/windows.json"
+fi
 log "Windows installer ready: $DIST_DIR/$INSTALLER ($(file_size "$DIST_DIR/$INSTALLER") bytes)"
