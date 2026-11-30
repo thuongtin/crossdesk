@@ -64,11 +64,14 @@ cp "$STAGING/$VERSION/"apt-simulate-*.txt "$DIST_DIR/gate/linux/" 2>/dev/null ||
 # Kết quả kiểm kết nối signaling do build_in_rootfs.sh ghi ra; check_conformance.py đọc lại tệp này.
 mkdir -p "$DIST_DIR/gate/signaling"
 SIGNALING_REPORT="$DIST_DIR/gate/signaling/linux.json"
-rm -f "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/linux.log"
+rm -rf "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/linux.log" "$DIST_DIR/gate/signaling/linux-profile"
 [[ -f "$STAGING/$VERSION/signaling-linux.json" ]] &&
     cp "$STAGING/$VERSION/signaling-linux.json" "$SIGNALING_REPORT"
 [[ -f "$STAGING/$VERSION/signaling-check.log" ]] &&
     cp "$STAGING/$VERSION/signaling-check.log" "$DIST_DIR/gate/signaling/linux.log"
+# Khi trượt, hồ sơ tạm của probe (thư mục log_directory trong báo cáo) được giữ lại ở đây.
+[[ -d "$STAGING/$VERSION/signaling-profile" ]] &&
+    cp -R "$STAGING/$VERSION/signaling-profile" "$DIST_DIR/gate/signaling/linux-profile"
 if signaling_check_passed "$SIGNALING_REPORT"; then
     log "Linux signaling check passed"
 else

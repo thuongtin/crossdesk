@@ -32,7 +32,10 @@ SignalIdentityRecord::SignalIdentityRecord(std::filesystem::path path)
 
 std::string SignalIdentityRecord::Endpoint(const std::string& host, int port) {
   std::string endpoint = host;
-  std::transform(endpoint.begin(), endpoint.end(), endpoint.begin(),
+  // Tên máy không phân biệt hoa thường, còn đường dẫn WebSocket phía sau thì có:
+  // /TeamA và /teama là hai route khác nhau, không được dùng chung lịch sử.
+  const auto host_end = std::min(endpoint.find('/'), endpoint.size());
+  std::transform(endpoint.begin(), endpoint.begin() + host_end, endpoint.begin(),
                  [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   return endpoint + ":" + std::to_string(port);
 }

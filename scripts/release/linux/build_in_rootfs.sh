@@ -97,10 +97,16 @@ if ! grep -qsF 'kSignalingCheckArgument[] = "--signaling-check"' \
 else
     probe_dir="$(mktemp -d /tmp/crossdesk-signaling.XXXXXX)"
     dpkg-deb --extract "/workspace/crossdesk-linux-amd64-${VERSION}.deb" "$probe_dir"
-    env -u LD_PRELOAD -u LD_AUDIT LD_LIBRARY_PATH="$probe_dir/usr/lib/crossdesk" \
+    # /tmp của sandbox mất khi bwrap thoát, nên hồ sơ tạm của probe (log minirtc khi trượt, tên ở
+    # log_directory) nằm dưới $OUT_DIR để build_linux.sh chép về cùng báo cáo.
+    profile_dir="$OUT_DIR/signaling-profile"
+    rm -rf "$profile_dir"
+    mkdir -p "$profile_dir"
+    env -u LD_PRELOAD -u LD_AUDIT LD_LIBRARY_PATH="$probe_dir/usr/lib/crossdesk" TMPDIR="$profile_dir" \
         timeout --kill-after=10 90 "$probe_dir/usr/lib/crossdesk/crossdesk-bin" \
         --signaling-check "$OUT_DIR/signaling-linux.json" >"$OUT_DIR/signaling-check.log" 2>&1 &&
         step "Signaling check passed" || step "WARNING: the signaling check failed with exit code $?"
+    rmdir "$profile_dir" 2>/dev/null || true
     rm -rf "$probe_dir"
 fi
 

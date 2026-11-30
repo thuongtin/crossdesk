@@ -617,7 +617,14 @@ void PeerEventHandler::OnNetStatusReport(
                                      1] = '\0';
 
       LOG_DEBUG("Use client id [{}] and save id into cache file", id);
-      runtime->settings_.Save();
+      if (handler->device_login_.ReplacedIdentity()) {
+        // ID mới thay cho ID bị từ chối: lần đổi mật khẩu dang dở của ID cũ bị
+        // bỏ cùng lúc, OnSignalStatus không cần dọn nó ở tick sau.
+        if (runtime->settings_.SaveReplacedPublicIdentity() != 0)
+          LOG_ERROR("Failed to persist the replacement device ID");
+      } else {
+        runtime->settings_.Save();
+      }
     }
 #if defined(__linux__) && !defined(__OHOS__)
     HeadlessConsole::Instance().SetIdentity(id + "@" + password);

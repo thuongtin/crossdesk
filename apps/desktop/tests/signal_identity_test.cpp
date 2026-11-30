@@ -252,6 +252,19 @@ int main() {
                  "the replacement must be reported so the pending change is cleared");
   }
 
+  // Lần đổi mật khẩu dang dở còn sót của ID đã bị thay (app dừng giữa lúc lưu
+  // ID mới và lúc dọn yêu cầu cũ) phải bị bỏ ở lần kết nối sau.
+  ok &= Expect(DeviceLogin::OtherDevice("914193933@NewPw1", "123456780@NewPw2"),
+               "a pending change of a replaced ID must be recognized");
+  ok &= Expect(!DeviceLogin::OtherDevice("914193933@NewPw1", "914193933@OldPw"),
+               "a pending change of the active ID must be kept");
+  ok &= Expect(!DeviceLogin::OtherDevice("914193933@NewPw1", "914193933"),
+               "an active ID stored without a password is the same device");
+  ok &= Expect(!DeviceLogin::OtherDevice("914193933@NewPw1", ""),
+               "a missing active ID must not discard the pending change");
+  ok &= Expect(!DeviceLogin::OtherDevice("", "123456780@NewPw2"),
+               "no pending change means nothing to discard");
+
   // ID controller (C-) không bao giờ tự đăng ký.
   {
     auto record = std::make_shared<SignalIdentityRecord>(root / "controller.json");
@@ -367,6 +380,12 @@ int main() {
     ok &= Expect(SignalIdentityRecord::Endpoint("CrossDesk.Example", 9099) ==
                      "crossdesk.example:9099",
                  "endpoint keys must ignore host name case");
+    ok &= Expect(SignalIdentityRecord::Endpoint("CrossDesk.Example/TeamA", 9099) ==
+                     "crossdesk.example/TeamA:9099",
+                 "endpoint keys must keep the case of the WebSocket path");
+    ok &= Expect(SignalIdentityRecord::Endpoint("crossdesk.example/TeamA", 9099) !=
+                     SignalIdentityRecord::Endpoint("crossdesk.example/teama", 9099),
+                 "routes that differ only in case must not share history");
   }
 
   // Tệp hỏng hoặc sai phiên bản bị bỏ qua, không làm hỏng lần đăng nhập.

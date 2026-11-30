@@ -367,7 +367,12 @@ mật khẩu đang chờ, và chỉ ghi nhận lần từ chối của mật kh�
 khoát (đòi mật khẩu mà máy không có, hoặc `AUTHENTICATION_FAILED`) cả mật khẩu đang chờ. Lỗi mạng và
 mã lỗi tạm không tính; nếu lần thử mật khẩu đang chờ chỉ gặp lỗi mạng, app thử lại nó trước. Ngưỡng
 hai kết nối và 30 phút ở trên vẫn giữ nguyên. GUI gắn với host chạy nền (service Windows) không tự
-đăng nhập nên cũng không ghi nhận; chính host ghi nhận và thay ID.
+đăng nhập nên cũng không ghi nhận; chính host ghi nhận và thay ID. Chỉ server mặc định của fork được
+ghi nhận và thay ID: mọi server tự dựng dùng chung một chỗ lưu ID, nên ID mà server tự dựng B cấp
+sẽ đè mất ID của server tự dựng A khi quay lại A. Với server tự dựng, app giữ hành vi cũ. Khi lưu ID
+mới, app bỏ lần đổi mật khẩu dang dở của ID cũ trong cùng một lần ghi cache; lần đổi dang dở nào còn
+mang device ID khác ID đang dùng (đổi mật khẩu không bao giờ đổi device ID) cũng bị bỏ ở lần kết nối
+sau, để nó không chặn các lần đổi mật khẩu về sau.
 
 Để gate bắt được lỗi loại này, app có chế độ `crossdesk --signaling-check <report.json>`
 (`runtime/signaling_check.cpp`, `runtime/signaling_probe.cpp`). Chế độ này chạy trước mọi khởi tạo
@@ -389,7 +394,9 @@ ID thật của máy build:
 Báo cáo ghi `format`, `app_version`, `platform`, `endpoint`, mốc xa nhất đã đạt (`reached`), `ok`,
 lý do khi trượt (`error`, chỉ là chuỗi cố định hoặc mã lỗi đã lọc của server), trạng thái signaling
 cuối và thời gian chạy. Khi trượt, báo cáo có thêm `log_directory`: tên thư mục hồ sơ tạm (trong
-thư mục tạm của hệ thống) còn giữ log của minirtc. Mã thoát là 0 khi đạt, 1 khi trượt, 2 khi không
+thư mục tạm của hệ thống) còn giữ log của minirtc. Trên Linux, probe chạy trong sandbox mà `/tmp`
+mất khi sandbox thoát, nên script build đặt thư mục tạm của probe dưới thư mục kết quả và chép nó
+về `gate/signaling/linux-profile/`. Mã thoát là 0 khi đạt, 1 khi trượt, 2 khi không
 ghi được báo cáo. Probe chờ tối đa 30 giây tính từ lúc lệnh bắt đầu; script build còn dừng hẳn
 tiến trình sau 90 giây phòng khi app treo.
 
@@ -646,7 +653,8 @@ trước khi phát hành bản kế.
   đang sập. `websocket_open` kèm `app did not request a replacement ID for a rejected ID` nghĩa là
   app không còn tự thay ID bị từ chối, đúng lỗi của v1.7.7-7. `login failed: CREDENTIAL_RATE_LIMITED`
   là do chạy bước kiểm quá nhiều lần từ cùng địa chỉ: chờ 15 phút. Log của minirtc nằm trong thư mục `log_directory`
-  dưới thư mục tạm của máy build đó; xoá thư mục này sau khi đọc.
+  dưới thư mục tạm của máy build đó (Linux: `dist/<version>/gate/signaling/linux-profile/`); xoá thư
+  mục này sau khi đọc.
 - **Ngừng cung cấp một bản cập nhật**: tạo commit trên `desktop-updates` khôi phục feed đã biết
   tốt (`git revert`, push thường). Trình cập nhật chặn hạ phiên bản nên máy đã cài vẫn giữ bản
   mới; cài bản phục hồi riêng khi cần.

@@ -612,14 +612,7 @@ bool SettingsManager::PromotePendingPasswordChange() {
   const std::string identity = cache_v3_.pending_identity;
   const bool self_hosted = cache_v3_.pending_self_hosted;
   ActivateIdentity(identity.c_str(), self_hosted);
-  std::memset(cache_v3_.pending_identity, 0,
-              sizeof(cache_v3_.pending_identity));
-  std::memset(cache_v3_.pending_server_host, 0,
-              sizeof(cache_v3_.pending_server_host));
-  cache_v3_.pending_server_port = 0;
-  cache_v3_.pending_self_hosted = false;
-  std::memset(cache_v3_.pending_request_id, 0,
-              sizeof(cache_v3_.pending_request_id));
+  ResetPendingLocked();
   if (SaveLocked() != 0) {
     // The already-durable pending credential remains the recovery source on
     // disk. Keep it in memory as well so a reconnect in this process retries
@@ -637,6 +630,28 @@ bool SettingsManager::ClearPendingPasswordChange() {
   }
 
   const CacheV3 previous = cache_v3_;
+  ResetPendingLocked();
+  if (SaveLocked() != 0) {
+    cache_v3_ = previous;
+    return false;
+  }
+  return true;
+}
+
+int SettingsManager::SaveReplacedPublicIdentity() {
+  std::lock_guard<std::mutex> lock(cache_mutex_);
+  const CacheV3 previous = cache_v3_;
+  if (cache_v3_.pending_identity[0] != '\0' && !cache_v3_.pending_self_hosted) {
+    ResetPendingLocked();
+  }
+  if (SaveLocked() != 0) {
+    cache_v3_ = previous;
+    return -1;
+  }
+  return 0;
+}
+
+void SettingsManager::ResetPendingLocked() {
   std::memset(cache_v3_.pending_identity, 0,
               sizeof(cache_v3_.pending_identity));
   std::memset(cache_v3_.pending_server_host, 0,
@@ -645,11 +660,6 @@ bool SettingsManager::ClearPendingPasswordChange() {
   cache_v3_.pending_self_hosted = false;
   std::memset(cache_v3_.pending_request_id, 0,
               sizeof(cache_v3_.pending_request_id));
-  if (SaveLocked() != 0) {
-    cache_v3_ = previous;
-    return false;
-  }
-  return true;
 }
 
 void SettingsManager::PersistSelfHostedIdentity(const char *client_id) {

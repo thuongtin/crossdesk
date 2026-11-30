@@ -42,6 +42,12 @@ class DeviceLogin {
                                bool pending_rejected) {
     return !has_pending_change || (!trying_pending && pending_rejected);
   }
+  // Lần đổi mật khẩu dang dở `pending` ("id@password") thuộc về device ID
+  // khác ID đang dùng `active`. ID đang dùng rỗng thì chưa so được.
+  static bool OtherDevice(const std::string& pending, const std::string& active) {
+    if (pending.empty() || active.empty()) return false;
+    return pending.substr(0, pending.find('@')) != active.substr(0, active.find('@'));
+  }
 
  private:
   enum class Phase { Idle, AwaitingChallenge, AwaitingResult };
