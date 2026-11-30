@@ -61,6 +61,10 @@ public:
       int server_port, std::string* request_id = nullptr) const;
   bool PromotePendingPasswordChange();
   bool ClearPendingPasswordChange();
+  // Lưu ID mà server mặc định vừa cấp thay cho ID bị từ chối, và bỏ lần đổi
+  // mật khẩu dang dở của ID cũ trong cùng một lần ghi: dừng giữa hai lần ghi
+  // sẽ để lại yêu cầu không bao giờ phát lại được và chặn mọi lần đổi sau.
+  int SaveReplacedPublicIdentity();
 
 private:
   using Aliases = std::unordered_map<std::string, std::string>;
@@ -74,6 +78,7 @@ private:
   using CacheV3 = credential_cache::CacheV3;
 
   int SaveLocked();
+  void ResetPendingLocked();
   bool ReadV3Locked();
   bool ReadV2Locked();
   void ActivateIdentity(const char *identity, bool self_hosted);

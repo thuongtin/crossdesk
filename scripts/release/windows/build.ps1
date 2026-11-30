@@ -7,7 +7,9 @@ param(
   [Parameter(Mandatory = $true)] [string]$Commit,
   [Parameter(Mandatory = $true)] [string]$Version,
   [Parameter(Mandatory = $true)] [string]$PublicKey,
-  [Parameter(Mandatory = $true)] [string]$ReleaseNotes
+  [Parameter(Mandatory = $true)] [string]$ReleaseNotes,
+  # Bản publish bắt buộc chạy được bước kiểm kết nối signaling (cần phiên SSH elevated).
+  [switch]$RequireSignalingCheck
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,6 +42,26 @@ function Test-Native {
   $ErrorActionPreference = "Continue"
   & $File @Arguments 2>&1 | Out-Null
   return ($LASTEXITCODE -eq 0)
+}
+
+function Test-Elevated {
+  $principal = New-Object Security.Principal.WindowsPrincipal(
+    [Security.Principal.WindowsIdentity]::GetCurrent())
+  return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# Báo cáo của bước kiểm khi app không được chạy; build_windows.sh và gate coi là trượt.
+function Write-SignalingSkip {
+  param([string]$Path, [string]$Reason)
+  Write-Step "WARNING: the signaling check did not run: $Reason"
+  [ordered]@{ format = 1; platform = "windows"; reached = "none"; ok = $false; skipped = $true
+    error = $Reason } | ConvertTo-Json | Set-Content -Path $Path -Encoding ASCII
+}
+
+# crossdesk.exe đòi quyền admin (manifest requireAdministrator) và bước kiểm thêm một rule firewall
+# tạm, nên bản publish cần phiên SSH elevated. Kiểm ngay từ đầu để không mất cả lượt build.
+if ($RequireSignalingCheck -and !(Test-Elevated)) {
+  throw "Publishing needs an elevated SSH session on the Windows builder: the signaling check runs crossdesk.exe, which requires administrator rights"
 }
 
 if ($RepoUrl -ne $ForkUrl) {
@@ -213,3 +235,59 @@ Set-Content -Path (Join-Path $out "windows-signing.txt") -Encoding ASCII `
   -Value "authenticode=$($signature.Status)"
 $hash = (Get-FileHash -Algorithm SHA256 -Path (Join-Path $out $installerName)).Hash.ToLowerInvariant()
 Write-Step "Installer ready: $installerName sha256=$hash authenticode=$($signature.Status)"
+
+# App vừa build phải kết nối được tới signaling server của fork: bắt tay TLS, đăng nhập bằng một ID
+# bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối). v1.7.7-6 và v1.7.7-7 qua gate cũ
+# trong khi app không kết nối được. Chạy trên một bản sao của gate, để gate vẫn đúng nội dung bộ cài
+# khi kiểm build path. Bản sao nằm ngoài thư mục cài đặt, nên mở tạm một rule firewall cho đúng tệp
+# đó và luôn xoá rule sau khi chạy. Script này chỉ ghi kết quả vào signaling-windows.json;
+# build_windows.sh đọc tệp đó và quyết định có dừng bản phát hành hay không.
+Write-Step "Checking the signaling connection of the built app"
+$signalingReport = Join-Path $out "signaling-windows.json"
+$signalingLog = Join-Path $out "signaling-check.log"
+$probeHeader = Join-Path $src "apps\desktop\src\gui\runtime\signaling_check.h"
+if (!(Test-Path -PathType Leaf $probeHeader) -or
+    !(Select-String -Path $probeHeader -SimpleMatch -Quiet -Pattern 'kSignalingCheckArgument[] = "--signaling-check"')) {
+  # Commit cũ (dry-run với --ref) chưa có chế độ kiểm: chạy app sẽ mở GUI thường.
+  Write-SignalingSkip $signalingReport "this commit has no --signaling-check mode"
+} elseif (!(Test-Elevated)) {
+  Write-SignalingSkip $signalingReport "the Windows build account is not elevated; crossdesk.exe requires administrator rights"
+} else {
+  $probeDir = Join-Path $out "signaling-probe"
+  New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+  Get-ChildItem -Path $gate -File | ForEach-Object { Copy-Item $_.FullName $probeDir }
+  $probe = Join-Path $probeDir "crossdesk.exe"
+  $ruleName = "CrossDeskReleaseSignalingCheck-$Version"
+  $ruleAdded = $false
+  try {
+    if (!(Test-Native netsh @("advfirewall", "firewall", "add", "rule", "name=$ruleName", "dir=in",
+        "action=allow", "program=$probe", "enable=yes"))) {
+      Write-SignalingSkip $signalingReport "cannot add the temporary firewall rule"
+    } else {
+      $ruleAdded = $true
+      $process = Start-Process -FilePath $probe -ArgumentList @("--signaling-check", "`"$signalingReport`"") `
+        -WorkingDirectory $probeDir -NoNewWindow -PassThru `
+        -RedirectStandardOutput $signalingLog -RedirectStandardError "$signalingLog.stderr"
+      # Giữ handle ngay từ đầu, nếu không PowerShell 5.1 trả ExitCode rỗng sau khi tiến trình thoát.
+      $null = $process.Handle
+      if ($process.WaitForExit(90000)) {
+        Write-Step "Signaling check exit code $($process.ExitCode)"
+      } else {
+        $process.Kill()
+        $process.WaitForExit()
+        Write-Step "WARNING: the signaling check did not finish within 90 seconds"
+      }
+    }
+  } catch {
+    # Không để lỗi của bước kiểm làm mất bộ cài đã build; báo cáo ghi lại là trượt.
+    Write-Step "WARNING: the signaling check failed: $($_.Exception.Message)"
+    if (!(Test-Path $signalingReport)) {
+      Write-SignalingSkip $signalingReport "the signaling check could not start"
+    }
+  } finally {
+    if ($ruleAdded) {
+      Invoke-Native netsh @("advfirewall", "firewall", "delete", "rule", "name=$ruleName") | Out-Null
+    }
+    Remove-Item -Recurse -Force $probeDir -ErrorAction SilentlyContinue
+  }
+}

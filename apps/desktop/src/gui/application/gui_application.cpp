@@ -3353,6 +3353,18 @@ bool GuiApplication::RequestPasswordChange(const std::string &password) {
     password_change_error_.clear();
   }
 
+  // Kết nối đang chạy quyết định ghi nhận lần từ chối lúc chưa có lần đổi mật
+  // khẩu nào. Khi lần đổi này chưa được server xác nhận, server có thể đang giữ
+  // mật khẩu mới, nên lần từ chối mật khẩu cũ khi kết nối lại không chứng minh ID
+  // đã hỏng (DeviceLogin::CountsRejections). Ngừng ghi nhận trên kết nối này tới
+  // khi lần đổi bị huỷ; kết nối tạo sau lần đổi sẽ tự quyết định lại.
+  std::shared_ptr<PeerEventHandler> device_events;
+  {
+    std::shared_lock lock(remote_sessions_mutex_);
+    device_events = peer_events_;
+  }
+  if (device_events) device_events->PauseIdentityTracking(true);
+
   const bool self_hosted = config_center_->IsSelfHosted();
   const std::string server_host =
       self_hosted ? config_center_->GetSignalServerHost()
@@ -3368,6 +3380,7 @@ bool GuiApplication::RequestPasswordChange(const std::string &password) {
     pending_password_change_request_id_.clear();
     pending_local_password_.clear();
     password_change_error_.clear();
+    if (device_events) device_events->PauseIdentityTracking(false);
     offline_warning_text_ = localization::failed[localization_language_index_];
     show_offline_warning_window_ = true;
     LOG_ERROR("Could not durably stage password change");
@@ -3389,7 +3402,9 @@ bool GuiApplication::RequestPasswordChange(const std::string &password) {
           localization::signal_disconnected[localization_language_index_];
       show_offline_warning_window_ = true;
     }
-    if (!settings_.ClearPendingPasswordChange()) {
+    if (settings_.ClearPendingPasswordChange()) {
+      if (device_events) device_events->PauseIdentityTracking(false);
+    } else {
       LOG_WARN("Could not clear unsent pending password change");
     }
     notify("console_password_send_failed");
@@ -3442,7 +3457,12 @@ void GuiApplication::HandlePasswordChangeResult() {
       LOG_WARN("Password change outcome is unknown; re-authenticating");
     } else {
       LOG_WARN("Password change failed");
-      if (!settings_.ClearPendingPasswordChange()) {
+      if (settings_.ClearPendingPasswordChange()) {
+        // Server đã từ chối lần đổi trên kết nối này nên mật khẩu đang dùng
+        // vẫn là mật khẩu server giữ: ghi nhận lại như trước lần đổi.
+        std::shared_lock lock(remote_sessions_mutex_);
+        if (peer_events_) peer_events_->PauseIdentityTracking(false);
+      } else {
         LOG_WARN("Could not clear rejected pending password change");
       }
     }
@@ -3480,6 +3500,8 @@ void GuiApplication::HandleCredentialRecovery() {
     action = std::exchange(credential_recovery_action_, CredentialRecoveryAction::Idle);
     if (action == CredentialRecoveryAction::RetryActive) {
       credential_recovery_attempt_pending_ = false;
+    } else if (action == CredentialRecoveryAction::RetryPending) {
+      credential_recovery_attempt_pending_ = true;
     }
   }
 
@@ -3528,6 +3550,14 @@ void GuiApplication::HandleCredentialRecovery() {
     return;
   }
 
+  if (action == CredentialRecoveryAction::RetryPending) {
+    LOG_INFO("Active credential was rejected; retrying pending credential");
+    if (peer_) {
+      CloseConnectionPeer();
+    }
+    return;
+  }
+
   if (action == CredentialRecoveryAction::PromotePending) {
 #if defined(__linux__) && !defined(__OHOS__)
     HeadlessConsole::Instance().NotifyKey("console_password_recovered");
@@ -3554,6 +3584,7 @@ void GuiApplication::HandleCredentialRecovery() {
   std::lock_guard<std::mutex> lock(password_change_mutex_);
   credential_recovery_in_progress_ = false;
   credential_recovery_attempt_pending_ = false;
+  credential_recovery_pending_rejected_ = false;
 }
 
 void GuiApplication::UpdateLocalization() {

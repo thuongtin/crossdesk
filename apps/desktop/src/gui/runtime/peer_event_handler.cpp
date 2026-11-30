@@ -244,7 +244,10 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
       SendClientInfo(runtime->peer_, client_id);
       std::lock_guard<std::mutex> lock(runtime->password_change_mutex_);
       if (runtime->credential_recovery_in_progress_) {
-        if (!handler->device_login_.UsedPassword()) {
+        if (handler->device_login_.ReplacedIdentity()) {
+          // Lần đổi mật khẩu dang dở thuộc về ID cũ mà server không còn nhận.
+          runtime->credential_recovery_action_ = RecoveryAction::ClearPending;
+        } else if (!handler->device_login_.UsedPassword()) {
           runtime->credential_recovery_action_ = RecoveryAction::ResumePending;
         } else if (runtime->credential_recovery_attempt_pending_) {
           runtime->credential_recovery_action_ = RecoveryAction::PromotePending;
@@ -255,9 +258,17 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
     } else if (MiniRtcSignalStatus::MiniRtcSignalFailed == status) {
       runtime->signal_connected_ = false;
       std::lock_guard<std::mutex> lock(runtime->password_change_mutex_);
-      if (runtime->credential_recovery_in_progress_ &&
-          runtime->credential_recovery_attempt_pending_) {
-        runtime->credential_recovery_action_ = RecoveryAction::RetryActive;
+      if (runtime->credential_recovery_in_progress_) {
+        const bool rejected = handler->device_login_.LoginRejected();
+        if (runtime->credential_recovery_attempt_pending_) {
+          runtime->credential_recovery_action_ = RecoveryAction::RetryActive;
+          if (rejected) runtime->credential_recovery_pending_rejected_ = true;
+        } else if (rejected && !runtime->credential_recovery_pending_rejected_) {
+          // Mật khẩu đang dùng bị từ chối nhưng lần thử mật khẩu đang chờ chưa
+          // có kết quả dứt khoát (ví dụ lỗi mạng): thử lại mật khẩu đang chờ,
+          // nếu không lần từ chối của ID này không bao giờ được ghi nhận.
+          runtime->credential_recovery_action_ = RecoveryAction::RetryPending;
+        }
       }
     } else if (MiniRtcSignalStatus::MiniRtcSignalClosed == status) {
       runtime->signal_connected_ = false;
@@ -606,7 +617,14 @@ void PeerEventHandler::OnNetStatusReport(
                                      1] = '\0';
 
       LOG_DEBUG("Use client id [{}] and save id into cache file", id);
-      runtime->settings_.Save();
+      if (handler->device_login_.ReplacedIdentity()) {
+        // ID mới thay cho ID bị từ chối: lần đổi mật khẩu dang dở của ID cũ bị
+        // bỏ cùng lúc, OnSignalStatus không cần dọn nó ở tick sau.
+        if (runtime->settings_.SaveReplacedPublicIdentity() != 0)
+          LOG_ERROR("Failed to persist the replacement device ID");
+      } else {
+        runtime->settings_.Save();
+      }
     }
 #if defined(__linux__) && !defined(__OHOS__)
     HeadlessConsole::Instance().SetIdentity(id + "@" + password);

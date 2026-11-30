@@ -44,8 +44,12 @@ scp "${SSH_OPTS[@]}" -P "$PORT" "$SCRIPT_DIR/windows/build.ps1" "$HOST:$REMOTE_R
 scp "${SSH_OPTS[@]}" -P "$PORT" "$RELEASE_NOTES" "$HOST:$REMOTE_ROOT_SCP/tools/$REMOTE_NOTES"
 
 log "Running Windows build on $HOST"
+# Bản publish phải chạy được bước kiểm kết nối signaling; build.ps1 dừng ngay từ đầu nếu phiên SSH
+# không elevated, thay vì build xong mới trượt.
+REQUIRE_SIGNALING=""
+[[ "$MODE" == "publish" ]] && REQUIRE_SIGNALING=" -RequireSignalingCheck"
 ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" \
-    "powershell -NoProfile -ExecutionPolicy Bypass -File \"$REMOTE_ROOT\\tools\\build.ps1\" -Root \"$REMOTE_ROOT\" -RepoUrl \"$FORK_URL\" -Commit $COMMIT -Version $VERSION -PublicKey $FORK_UPDATE_PUBLIC_KEY -ReleaseNotes \"$REMOTE_ROOT\\tools\\$REMOTE_NOTES\""
+    "powershell -NoProfile -ExecutionPolicy Bypass -File \"$REMOTE_ROOT\\tools\\build.ps1\" -Root \"$REMOTE_ROOT\" -RepoUrl \"$FORK_URL\" -Commit $COMMIT -Version $VERSION -PublicKey $FORK_UPDATE_PUBLIC_KEY -ReleaseNotes \"$REMOTE_ROOT\\tools\\$REMOTE_NOTES\"$REQUIRE_SIGNALING"
 
 STAGING="$(mktemp -d "${TMPDIR:-/tmp}/crossdesk-release-windows.XXXXXX")"
 log "Copying Windows artifacts back"
@@ -68,5 +72,20 @@ if ! python3 -I "$SCRIPT_DIR/build_path_leaks.py" --identity "$WINDOWS_IDENTITY"
     "$DIST_DIR/gate/windows" "$DIST_DIR/$INSTALLER"; then
     [[ "$MODE" == "publish" ]] && die "Windows artifacts carry build machine paths; see docs/RELEASE.md"
     log "WARNING: Windows artifacts carry build machine paths"
+fi
+# Kết quả kiểm kết nối signaling do build.ps1 ghi ra; check_conformance.py đọc lại tệp này.
+mkdir -p "$DIST_DIR/gate/signaling"
+SIGNALING_REPORT="$DIST_DIR/gate/signaling/windows.json"
+rm -f "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/windows.log"
+[[ -f "$STAGING/$VERSION/signaling-windows.json" ]] &&
+    cp "$STAGING/$VERSION/signaling-windows.json" "$SIGNALING_REPORT"
+[[ -f "$STAGING/$VERSION/signaling-check.log" ]] &&
+    cp "$STAGING/$VERSION/signaling-check.log" "$DIST_DIR/gate/signaling/windows.log"
+if signaling_check_passed "$SIGNALING_REPORT"; then
+    log "Windows signaling check passed"
+else
+    [[ "$MODE" == "publish" ]] &&
+        die "The Windows app cannot reach the signaling server; see gate/signaling/windows.json"
+    log "WARNING: the Windows app cannot reach the signaling server; see gate/signaling/windows.json"
 fi
 log "Windows installer ready: $DIST_DIR/$INSTALLER ($(file_size "$DIST_DIR/$INSTALLER") bytes)"

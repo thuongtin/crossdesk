@@ -87,7 +87,12 @@ Tên asset và khoá feed phải khớp `ExpectedFilename()` và `PlatformKey()`
   (`clang-cl`, cần cho `libyuv`), Windows PowerShell 5.1.
 - Thư mục build riêng `C:\build\crossdesk` (không dùng chung với bản clone làm việc). Script tự
   clone fork vào `src`, đặt plugin NSIS (INetC ghim SHA-256) trong `tools` và nạp qua
-  `NSISCONFDIR`, nên không cần quyền admin. CUDA 12.6.3 lấy qua gói xmake như CI upstream.
+  `NSISCONFDIR`, nên phần build không cần quyền admin. CUDA 12.6.3 lấy qua gói xmake như CI upstream.
+- Bước kiểm kết nối signaling (mục kiểm kết nối ở Bước 4) chạy `crossdesk.exe`, mà tệp này đòi
+  quyền admin, và thêm một rule firewall tạm. Vì vậy `--publish` cần phiên SSH elevated (tài khoản
+  SSH thuộc nhóm Administrators, OpenSSH cấp token đầy đủ). `build.ps1` kiểm việc này ngay từ đầu
+  và dừng trước khi build. Dry-run vẫn chạy được với tài khoản thường: bộ cài vẫn được build và chép
+  về, còn báo cáo kiểm ghi `skipped` và gate trượt ở mục đó.
 - Bộ cài hiện **chưa ký Authenticode** (fork chưa có chứng thư số). Windows SmartScreen sẽ cảnh
   báo khi cài tay. Trình cập nhật trong app vẫn kiểm chữ ký Ed25519, kích thước và SHA-256 của
   feed nên bản tải về qua app vẫn được xác thực. File `gate/windows-signing.txt` ghi trạng thái
@@ -235,7 +240,10 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     notes, xem bước 3), so trọn từ marker đứng trước tới byte NUL kết thúc, tức hộp thoại Release
     Notes của bản cài mới hiện đúng ghi chú của bản này, không thừa không thiếu dòng nào;
   - không tệp nào trong gói chứa thư mục home hay tên tài khoản của máy build (xem
-    [Đường dẫn của máy build](#đường-dẫn-của-máy-build)).
+    [Đường dẫn của máy build](#đường-dẫn-của-máy-build));
+  - chính app đã đóng gói của từng nền tảng kết nối được tới signaling mặc định của fork: bắt tay
+    TLS, đăng nhập bằng một ID bị từ chối và xin được ID mới (xem
+    [Kiểm kết nối signaling](#kiểm-kết-nối-signaling)).
 
   Ở dry-run gate chỉ cảnh báo; ở `--publish` gate trượt là dừng. Gate cố ý trượt trên mã upstream
   thuần (updater và signaling mặc định của upstream): chỉ publish khi `mcp` đã mang logic fork
@@ -253,6 +261,8 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
   để gate tìm chúng trong artifact. Chỉ nằm trong `dist/`, không tải lên release; không dán nội
   dung tệp này vào repo, issue hay PR.
 - `gate/linux/apt-simulate-*.txt`: kết quả giả lập cài đặt trên Ubuntu 20.04.
+- `gate/signaling/<platform>.json` và `<platform>.log`: báo cáo và output của bước kiểm kết nối
+  signaling trên app đã đóng gói. Chỉ nằm trong `dist/`.
 - `logs/<platform>.log`: log đầy đủ từng nền tảng. `FAILED_PLATFORMS.txt` xuất hiện nếu có nền
   tảng build lỗi (các nền tảng còn lại vẫn được gate và tính checksum).
 - `RELEASE_NOTES.md`: bản sao của `--notes`, hoặc bản nháp theo khuôn các bản Postcard trước khi
@@ -336,6 +346,99 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
      `python3 -I scripts/release/build_path_leaks.py [--identity <tệp danh tính>] <đường dẫn>...`
      (thoát mã 1 khi trúng, 2 khi không đọc được đầu vào). Sửa script thì chạy
      `python3 -B -m unittest discover -s scripts/release -p test_build_path_leaks.py`.
+
+#### Kiểm kết nối signaling
+
+Bản `v1.7.7-6-20261129` và `v1.7.7-7-20261129` qua mọi bước kiểm tĩnh của gate, nhưng trên máy
+từng dùng bản upstream app hiện "Disconnected from server" và nút Reconnect không giúp được. Máy
+như vậy còn giữ ID do server upstream cấp. Server của fork không có khoá thiết bị cho ID đó nên đòi
+mật khẩu rồi trả `AUTHENTICATION_FAILED`, và app cứ đăng nhập lại bằng đúng ID đó. Từ bản
+`v1.7.7-8`, app ghi lại theo từng server ID nào đã được chấp nhận và ID nào đang bị từ chối
+(`signal_identities.json` trong thư mục cache của app, chỉ chứa ID và mốc thời gian). ID chưa từng
+được server đó chấp nhận mà bị từ chối trên ít nhất hai kết nối, app xin ID mới ngay trên kết nối
+đó và lưu ID mới (`runtime/device_login.cpp`, `runtime/signal_identity_record.cpp`). Một lần từ chối
+chưa đủ, vì server trả lời giống hệt nhau cho ID lạ và cho lỗi tạm của cơ sở dữ liệu. ID đã từng
+được chính server đó chấp nhận thì phải bị từ chối liên tục ít nhất 30 phút mới bị thay. "Liên tục"
+nghĩa là hai lần từ chối kế nhau cách nhau không quá 10 phút (app thử lại nhiều nhất khoảng 90 giây
+một lần); khoảng trống dài hơn, ví dụ máy tắt qua đêm, hoặc đồng hồ chạy lùi thì chuỗi tính lại từ
+đầu. Khi còn một lần đổi mật khẩu chưa được server xác nhận, server có thể đang giữ mật khẩu cũ
+hoặc mới, nên một lần từ chối riêng lẻ không chứng minh ID đã hỏng: app không ghi nhận lần thử bằng
+mật khẩu đang chờ, và chỉ ghi nhận lần từ chối của mật khẩu đang dùng sau khi server đã từ chối dứt
+khoát (đòi mật khẩu mà máy không có, hoặc `AUTHENTICATION_FAILED`) cả mật khẩu đang chờ. Lỗi mạng và
+mã lỗi tạm không tính; nếu lần thử mật khẩu đang chờ chỉ gặp lỗi mạng, app thử lại nó trước. Lần đổi
+mật khẩu bắt đầu khi đang kết nối cũng làm chính kết nối đó ngừng ghi nhận (kể cả lúc nó tự kết
+nối lại) tới khi lần đổi bị huỷ; sau khi đổi xong hay chưa rõ kết quả, app tạo kết nối mới và quyết
+định lại như trên. Ngưỡng hai kết nối và 30 phút ở trên vẫn giữ nguyên. GUI gắn với host chạy nền (service Windows) không tự
+đăng nhập nên cũng không ghi nhận; chính host ghi nhận và thay ID. Chỉ server mặc định của fork được
+ghi nhận và thay ID: mọi server tự dựng dùng chung một chỗ lưu ID, nên ID mà server tự dựng B cấp
+sẽ đè mất ID của server tự dựng A khi quay lại A. Với server tự dựng, app giữ hành vi cũ. Khi lưu ID
+mới, app bỏ lần đổi mật khẩu dang dở của ID cũ trong cùng một lần ghi cache; lần đổi dang dở nào còn
+mang device ID khác ID đang dùng (đổi mật khẩu không bao giờ đổi device ID) cũng bị bỏ ở lần kết nối
+sau, để nó không chặn các lần đổi mật khẩu về sau.
+
+Để gate bắt được lỗi loại này, app có chế độ `crossdesk --signaling-check <report.json>`
+(`runtime/signaling_check.cpp`, `runtime/signaling_probe.cpp`). Chế độ này chạy trước mọi khởi tạo
+GUI, daemon hay single instance, và dùng một hồ sơ tạm riêng nên không đụng tới cấu hình, khoá hay
+ID thật của máy build:
+
+1. Mở WebSocket TLS tới signaling mặc định của bản build (`crossdesk.ecom.io.vn:9099`) với CA của hệ
+   thống, đúng như app thật. Mốc `websocket_open` nghĩa là TLS đã bắt tay xong và app đã dựng yêu
+   cầu đăng nhập có khoá thiết bị.
+2. Đăng nhập bằng ID `release-gate-probe` kèm một mật khẩu giả đã lưu, đúng như máy mang ID và mật
+   khẩu upstream. ID không phải số nên server không bao giờ cấp nó và không có khoá thiết bị cho
+   nó, nên challenge phải đòi mật khẩu; app phải trả lời có chữ ký và gửi mật khẩu đã lưu (mốc
+   `password_sent`). Server trả `AUTHENTICATION_FAILED` vì không có thiết bị nào mang ID đó, trước
+   khi so mật khẩu, nên bước này không chạm bộ giới hạn đăng nhập sai theo ID. Hồ sơ tạm đã có sẵn một lần từ chối,
+   nên app phải xin ID mới ngay trên kết nối này (mốc `replacement_requested`). Probe gắn sổ ghi ID
+   qua đúng hàm mà app dùng khi kết nối tới server mặc định (`DeviceLogin::TrackIdentityIf`, điều
+   kiện nằm ở `DeviceLogin::TracksIdentity`), nên khi app thôi thay ID trên server mặc định thì
+   probe trượt ngay sau mốc `websocket_open`.
+3. Server gửi challenge cho yêu cầu cấp ID mới (mốc `replacement_challenge`). Probe kiểm challenge
+   đúng định dạng rồi dừng mà không ký, nên server không tạo thiết bị nào.
+
+Báo cáo ghi `format`, `app_version`, `platform`, `endpoint`, mốc xa nhất đã đạt (`reached`), `ok`,
+lý do khi trượt (`error`, chỉ là chuỗi cố định hoặc mã lỗi đã lọc của server), trạng thái signaling
+cuối và thời gian chạy. Khi trượt, báo cáo có thêm `log_directory`: tên thư mục hồ sơ tạm (trong
+thư mục tạm của hệ thống) còn giữ log của minirtc. Trên Linux, probe chạy trong sandbox mà `/tmp`
+mất khi sandbox thoát, nên script build đặt thư mục tạm của probe dưới thư mục kết quả và chép nó
+về `gate/signaling/linux-profile/`. Mã thoát là 0 khi đạt, 1 khi trượt, 2 khi không
+ghi được báo cáo. Probe chờ tối đa 30 giây tính từ lúc lệnh bắt đầu; script build còn dừng hẳn
+tiến trình sau 90 giây phòng khi app treo.
+
+Script build chạy bước này trên đúng bản sẽ phát hành. Trước khi chạy, script kiểm mã nguồn đã
+checkout có chế độ `--signaling-check` (`runtime/signaling_check.h`); commit cũ (dry-run với `--ref`)
+không có thì app không được chạy, vì nó sẽ mở GUI thường:
+
+- `build_macos.sh` chạy `CrossDesk.app/Contents/MacOS/CrossDesk` sau khi ký và kiểm build path,
+  trước khi gửi notarize.
+- `windows/build.ps1` chạy `crossdesk.exe` trên một bản sao của `gate/` (để `gate/` vẫn đúng nội
+  dung bộ cài). Bản sao nằm ngoài thư mục cài đặt, nên script thêm một rule firewall tạm bằng
+  `netsh advfirewall` cho đúng tệp đó và luôn xoá rule sau khi chạy. Phiên không elevated hoặc
+  không thêm được rule thì app không được chạy.
+- `linux/build_in_rootfs.sh` bung gói `crossdesk` `.deb` trong rootfs Ubuntu 20.04 và chạy
+  `usr/lib/crossdesk/crossdesk-bin` với thư viện riêng của gói và CA của rootfs.
+
+Khi app không được chạy, script vẫn ghi báo cáo với `"skipped": true` và lý do trong `error`.
+Báo cáo được chép vào `gate/signaling/<platform>.json`. Với `--publish`, `ok` khác `true` là dừng
+ngay ở script build; dry-run chỉ cảnh báo. Gate (`check_conformance.py`) đọc lại từng báo cáo và
+trượt khi thiếu báo cáo, khi báo cáo ghi `skipped`, khi `ok` khác `true` hay mốc cuối khác
+`replacement_challenge`, hoặc khi
+phiên bản, nền tảng hay endpoint không khớp bản đang phát hành. Gate dùng mốc chứ không chỉ "TCP mở
+được", vì v1.7.7-7 vẫn bắt tay TLS bình thường mà không bao giờ vào được trạng thái connected.
+
+Bước kiểm cần mạng tới `crossdesk.ecom.io.vn:9099` từ cả ba máy build. Server sập thì mọi bản build
+đều trượt ở bước này: xác nhận server đã chạy lại rồi build lại, không bỏ qua gate. Server giới hạn
+số lần đăng nhập theo địa chỉ nguồn (120 lần trong 15 phút), nên đừng chạy bước kiểm trong vòng
+lặp. Tự chạy trên một bản đã build:
+
+```bash
+CrossDesk.app/Contents/MacOS/CrossDesk --signaling-check /tmp/signaling.json; echo "exit $?"
+python3 -m json.tool /tmp/signaling.json
+```
+
+Sửa phần kiểm báo cáo trong gate thì chạy
+`python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py`; sửa probe thì
+build và chạy target `signal_identity_test`.
 
 Nên cài thử từng gói trên máy thật trước khi publish. Với Linux, cài từng gói `.deb` bằng
 `apt install --no-install-recommends ./<gói>.deb` trên Ubuntu 20.04, 22.04 và 24.04 tối giản
@@ -524,7 +627,8 @@ curl -fsSL https://raw.githubusercontent.com/thuongtin/crossdesk/desktop-updates
 
 Sau đó trên một máy đang chạy bản cũ của từng nền tảng: Check for updates, xem release notes, cài
 bản mới, kiểm hộp thoại Release Notes mở lần đầu hiện đúng mục `## Changes` của bản này, đọc lại
-phiên bản trong app và thử kết nối qua signaling mặc định.
+phiên bản trong app và thử kết nối qua signaling mặc định: sau khi cài, app phải hiện trạng thái
+đã kết nối với server, kể cả trên máy từng dùng bản upstream.
 
 Trên macOS, máy đã cài từ v1.7.7-7 trở lên phải cập nhật được mà không có hộp thoại mật khẩu, và
 `launchctl print system/cn.crossdesk.app.update-helper` thấy job sau khi cài. Nếu vẫn hỏi mật khẩu,
@@ -548,6 +652,14 @@ trước khi phát hành bản kế.
 - **Push feed bị từ chối** (nhánh `desktop-updates` vừa đổi): release đã công bố, feed chưa đổi.
   Sinh lại feed từ bản `desktop-updates` mới nhất bằng `make_release_feed.py` (tham số giống
   `publish.sh`), commit vào một worktree của `origin/desktop-updates` và push thường.
+- **Bước kiểm kết nối signaling trượt**: đọc `error` và `reached` trong
+  `dist/<version>/gate/signaling/<platform>.json`. `reached` là `none` thì app không mở được
+  WebSocket: kiểm mạng, DNS và CA của máy build (`TLS certificate verification failed`), hoặc server
+  đang sập. `websocket_open` kèm `app did not request a replacement ID for a rejected ID` nghĩa là
+  app không còn tự thay ID bị từ chối, đúng lỗi của v1.7.7-7. `login failed: CREDENTIAL_RATE_LIMITED`
+  là do chạy bước kiểm quá nhiều lần từ cùng địa chỉ: chờ 15 phút. Log của minirtc nằm trong thư mục `log_directory`
+  dưới thư mục tạm của máy build đó (Linux: `dist/<version>/gate/signaling/linux-profile/`); xoá thư
+  mục này sau khi đọc.
 - **Ngừng cung cấp một bản cập nhật**: tạo commit trên `desktop-updates` khôi phục feed đã biết
   tốt (`git revert`, push thường). Trình cập nhật chặn hạ phiên bản nên máy đã cài vẫn giữ bản
   mới; cài bản phục hồi riêng khi cần.

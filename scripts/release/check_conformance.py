@@ -9,6 +9,9 @@ và trường Depends khai báo đủ thư viện mà app nạp bằng dlopen. V
 chứa nguyên văn mục Changes của release notes (nội dung hộp thoại Release Notes sau khi cài).
 Mọi tệp trong gói (và bộ cài Windows) không được chứa thư mục home hay tên tài khoản của máy build,
 lấy từ máy đang chạy gate và từ tệp gate/build-identity/<nền tảng>.txt do script build ghi ra.
+Mỗi nền tảng còn phải có báo cáo gate/signaling/<nền tảng>.json do script build ghi ra khi chạy chính
+app đã đóng gói với --signaling-check: app phải bắt tay TLS với signaling của fork, đăng nhập bằng một
+ID bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối).
 Mặc định chỉ cảnh báo; với --strict thì thoát mã khác 0 khi có lỗi.
 """
 
@@ -18,6 +21,7 @@ import lzma
 import gzip
 import hashlib
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -37,6 +41,11 @@ FEED_PATH = "/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json"
 RELEASE_PATH = "/thuongtin/crossdesk/releases"
 FORK_SIGNALING_HOST = "crossdesk.ecom.io.vn"
 UPSTREAM_SIGNALING_HOST = "api.crossdesk.cn"
+# Báo cáo của `crossdesk --signaling-check`. Mốc cuối là challenge mà server gửi cho yêu cầu cấp ID mới:
+# app đã qua TLS, bị từ chối ID và tự xin ID thay thế. v1.7.7-6 và v1.7.7-7 qua mọi bước kiểm tĩnh của
+# gate trong khi app không kết nối được, nên chỉ chuỗi trong file thực thi là chưa đủ.
+SIGNALING_ENDPOINT = f"{FORK_SIGNALING_HOST}:9099"
+SIGNALING_STAGE = "replacement_challenge"
 UPSTREAM_UPDATE_ORIGINS = ("https://version.crossdesk.cn", "https://downloads.crossdesk.cn")
 # Nút phản hồi của upstream mở trang issue này và nhắc đính kèm log chẩn đoán; bản fork không được
 # đưa người dùng tới đó. Liên kết mã nguồn kunkundi/crossdesk trong mục giới thiệu vẫn được giữ.
@@ -369,6 +378,40 @@ def check_build_paths(platform, dist, version):
     return [f"{problem} (build machine path leak)" for problem in problems], info
 
 
+def check_signaling(platform, dist, version):
+    """Đọc báo cáo kiểm kết nối signaling của app đã đóng gói cho một nền tảng."""
+    name = f"gate/signaling/{platform}.json"
+    path = dist / "gate" / "signaling" / f"{platform}.json"
+    if not path.is_file():
+        return [f"{platform}: {name} is missing; the build did not run the packaged app "
+                "against the signaling server"]
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{platform}: {name} is unreadable: {error}"]
+    if not isinstance(report, dict) or report.get("format") != 1:
+        return [f"{platform}: {name} has an unknown format"]
+    # Script build ghi báo cáo "skipped" khi không chạy được app: commit chưa có chế độ kiểm, hoặc máy
+    # Windows không có quyền admin hay không thêm được quy tắc firewall tạm. Gate vẫn phải trượt.
+    if report.get("skipped") is True:
+        error = report.get("error") or "no reason recorded"
+        return [f"{platform}: the build did not run the signaling check: {error}"]
+    problems = []
+    app_version = version[1:] if version.startswith("v") else version
+    if report.get("app_version") != app_version:
+        problems.append(f"{platform}: {name} comes from app version {report.get('app_version')!r}, "
+                        f"not {app_version}")
+    if report.get("platform") != platform:
+        problems.append(f"{platform}: {name} comes from platform {report.get('platform')!r}")
+    if report.get("endpoint") != SIGNALING_ENDPOINT:
+        problems.append(f"{platform}: {name} checked {report.get('endpoint')!r}, not {SIGNALING_ENDPOINT}")
+    if report.get("ok") is not True or report.get("reached") != SIGNALING_STAGE:
+        error = report.get("error") or "no reason recorded"
+        problems.append(f"{platform}: the packaged app did not reach the signaling server "
+                        f"(stopped at {report.get('reached')!r}: {error})")
+    return problems
+
+
 def collect(platform, dist, version):
     """Trả về các file thực thi cần kiểm và lỗi đã tìm thấy ở thư viện đi kèm gói."""
     if platform == "macos":
@@ -412,6 +455,7 @@ def main():
                 problems.extend(check_binary(label, data, args.public_key, is_main, notes))
             path_problems, info = check_build_paths(platform, args.dist, args.version)
             problems.extend(path_problems)
+            problems.extend(check_signaling(platform, args.dist, args.version))
         except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
             problems = [f"{platform}: cannot inspect build output: {error}"]
         status = "PASS" if not problems else "FAIL"

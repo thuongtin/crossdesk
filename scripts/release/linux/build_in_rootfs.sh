@@ -81,6 +81,35 @@ for package in "${PACKAGES[@]}"; do
     rm -rf "$verify_dir"
 done
 
+# App vừa đóng gói phải kết nối được tới signaling server của fork: bắt tay TLS, đăng nhập bằng một
+# ID bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối). v1.7.7-6 và v1.7.7-7 qua gate
+# cũ trong khi app không kết nối được. Chạy đúng crossdesk-bin và thư viện riêng trong gói, với CA
+# của rootfs Ubuntu 20.04. Bước này chỉ ghi báo cáo; build_linux.sh quyết định có dừng hay không.
+step "Checking the signaling connection of the packaged app"
+rm -f "$OUT_DIR/signaling-linux.json"
+# Commit cũ (dry-run với --ref) chưa có chế độ kiểm: chạy app sẽ mở GUI thường. Ghi báo cáo "chưa
+# chạy" để gate trượt đúng lý do thay vì khởi động app.
+if ! grep -qsF 'kSignalingCheckArgument[] = "--signaling-check"' \
+    apps/desktop/src/gui/runtime/signaling_check.h; then
+    step "WARNING: this commit has no --signaling-check mode; the signaling check did not run"
+    printf '{"format": 1, "platform": "linux", "reached": "none", "ok": false, "skipped": true, "error": "this commit has no --signaling-check mode"}\n' \
+        >"$OUT_DIR/signaling-linux.json"
+else
+    probe_dir="$(mktemp -d /tmp/crossdesk-signaling.XXXXXX)"
+    dpkg-deb --extract "/workspace/crossdesk-linux-amd64-${VERSION}.deb" "$probe_dir"
+    # /tmp của sandbox mất khi bwrap thoát, nên hồ sơ tạm của probe (log minirtc khi trượt, tên ở
+    # log_directory) nằm dưới $OUT_DIR để build_linux.sh chép về cùng báo cáo.
+    profile_dir="$OUT_DIR/signaling-profile"
+    rm -rf "$profile_dir"
+    mkdir -p "$profile_dir"
+    env -u LD_PRELOAD -u LD_AUDIT LD_LIBRARY_PATH="$probe_dir/usr/lib/crossdesk" TMPDIR="$profile_dir" \
+        timeout --kill-after=10 90 "$probe_dir/usr/lib/crossdesk/crossdesk-bin" \
+        --signaling-check "$OUT_DIR/signaling-linux.json" >"$OUT_DIR/signaling-check.log" 2>&1 &&
+        step "Signaling check passed" || step "WARNING: the signaling check failed with exit code $?"
+    rmdir "$profile_dir" 2>/dev/null || true
+    rm -rf "$probe_dir"
+fi
+
 # Kiểm tra apt giải được phụ thuộc trên Ubuntu 20.04 như CI. APT::Sandbox::User=root
 # vì trong user namespace không chuyển sang user _apt được.
 if [[ "${CROSSDESK_RELEASE_SKIP_APT_SIMULATE:-0}" != 1 ]]; then

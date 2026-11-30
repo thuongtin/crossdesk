@@ -1,11 +1,55 @@
 #include "runtime/device_login.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <utility>
 
+#include "rd_log.h"
+#include "runtime/signal_identity_record.h"
 #include "runtime/trusted_devices.h"
 
 namespace crossdesk {
+namespace {
+int64_t Now() {
+  return std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count();
+}
+}  // namespace
+
+void DeviceLogin::TrackIdentity(std::shared_ptr<SignalIdentityRecord> record,
+                                std::string endpoint) {
+  record_ = std::move(record);
+  endpoint_ = std::move(endpoint);
+}
+
+bool DeviceLogin::TrackIdentityIf(const IdentityTrackingState& state,
+                                  std::shared_ptr<SignalIdentityRecord>& record,
+                                  const std::filesystem::path& cache_dir,
+                                  const std::string& host, int port) {
+  if (!TracksIdentity(state)) return false;
+  if (!record) record = std::make_shared<SignalIdentityRecord>(cache_dir / kIdentityRecordFile);
+  TrackIdentity(record, SignalIdentityRecord::Endpoint(host, port));
+  return true;
+}
+
+std::optional<nlohmann::json> DeviceLogin::Rejected(const std::string& id) {
+  // Kết nối controller (C-) chỉ mượn ID của thiết bị, không được tự đăng ký.
+  if (!record_ || tracking_paused_ || id.empty() || id.rfind("C-", 0) == 0) return std::nullopt;
+  const auto now = Now();
+  record_->Reject(endpoint_, id, now);
+  if (!record_->ShouldReplace(endpoint_, id, now)) return std::nullopt;
+  LOG_WARN("Signaling server rejects the cached device ID; registering a replacement ID");
+  // Server cho đăng nhập lại trên cùng kết nối; ID rỗng nghĩa là xin cấp ID
+  // mới, khoá thiết bị (đã có sẵn trong request_) được gắn ngay khi đăng ký.
+  request_["user_id"] = "";
+  password_.clear();
+  used_password_ = false;
+  replacing_ = true;
+  phase_ = Phase::AwaitingChallenge;
+  return request_;
+}
+
 int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json& message,
     const TrustedDevices* identity, char* response, size_t capacity) {
   auto output = [&](const nlohmann::json& reply) {
@@ -17,6 +61,9 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
   if (stage == MiniRtcSignalExchangeStage::PrepareLogin) {
     phase_ = Phase::Idle;
     used_password_ = false;
+    replacing_ = false;
+    replaced_identity_ = false;
+    login_rejected_ = false;
     password_.clear();
     request_ = message;
     const auto login = message.at("user_id").get<std::string>();
@@ -43,7 +90,14 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     auto reply = request_;
     used_password_ = message.at("password_required").get<bool>();
     if (used_password_) {
-      if (id.empty() || id.rfind("C-", 0) == 0 || password_.empty()) return -1;
+      if (id.empty() || id.rfind("C-", 0) == 0) return -1;
+      if (password_.empty()) {
+        // Server không có khoá cho ID này và máy cũng không có mật khẩu: đăng
+        // nhập chắc chắn thất bại, chỉ còn cách xin ID mới khi đủ bằng chứng.
+        login_rejected_ = true;
+        const auto retry = Rejected(id);
+        return retry ? output(*retry) : -1;
+      }
       reply["user_id"] = id + "@" + password_;
     }
     const auto transcript = nlohmann::json::array(
@@ -60,6 +114,17 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
       const auto assigned = message.at("user_id").get<std::string>();
       const auto expected = request_.at("user_id").get<std::string>();
       if (assigned.empty() || (!expected.empty() && assigned != expected)) return -1;
+      if (record_) record_->Confirm(endpoint_, assigned.substr(0, assigned.find('@')), Now());
+      if (replacing_) {
+        replaced_identity_ = true;
+        LOG_INFO("Registered a replacement device ID");
+      }
+    } else if (phase_ == Phase::AwaitingResult && used_password_ &&
+               message.value("error_code", "") == "AUTHENTICATION_FAILED") {
+      // Mã lỗi khác (BUSY, RATE_LIMITED, THROTTLED...) không chứng minh gì về ID.
+      login_rejected_ = true;
+      if (const auto retry = Rejected(request_.at("user_id").get<std::string>()))
+        return output(*retry);
     }
     password_.clear();
     request_.clear();

@@ -336,6 +336,33 @@ if ! python3 -I "$SCRIPT_DIR/build_path_leaks.py" "$APP_PATH"; then
     log "WARNING: CrossDesk.app carries build machine paths"
 fi
 
+# App vừa đóng gói phải kết nối được tới signaling server của fork: bắt tay TLS, đăng nhập bằng một
+# ID bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối). v1.7.7-6 và v1.7.7-7 qua
+# gate cũ trong khi app không kết nối được. Chạy trước khi gửi Apple để bản hỏng không đi tiếp.
+# perl alarm chặn trường hợp app treo; bản thân bước kiểm tự dừng sau 30 giây.
+mkdir -p "$DIST_DIR/gate/signaling"
+SIGNALING_REPORT="$DIST_DIR/gate/signaling/macos.json"
+rm -f "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/macos.log"
+log "Checking the signaling connection of the packaged app"
+# Commit cũ (dry-run với --ref) chưa có chế độ kiểm: chạy app sẽ mở GUI thường hoặc gọi cửa sổ
+# CrossDesk đang chạy lên trước. Ghi báo cáo "chưa chạy" để gate trượt đúng lý do.
+if grep -qsF 'kSignalingCheckArgument[] = "--signaling-check"' \
+    "$SRC_DIR/apps/desktop/src/gui/runtime/signaling_check.h"; then
+    perl -e 'alarm shift; exec @ARGV' 90 "$APP_PATH/Contents/MacOS/CrossDesk" \
+        --signaling-check "$SIGNALING_REPORT" >"$DIST_DIR/gate/signaling/macos.log" 2>&1 || true
+else
+    log "WARNING: this commit has no --signaling-check mode; the signaling check did not run"
+    printf '{"format": 1, "platform": "macos", "reached": "none", "ok": false, "skipped": true, "error": "this commit has no --signaling-check mode"}\n' \
+        >"$SIGNALING_REPORT"
+fi
+if signaling_check_passed "$SIGNALING_REPORT"; then
+    log "macOS signaling check passed"
+else
+    [[ "$MODE" == "publish" ]] &&
+        die "The macOS app cannot reach the signaling server; see gate/signaling/macos.json"
+    log "WARNING: the macOS app cannot reach the signaling server; see gate/signaling/macos.json"
+fi
+
 # macOS Installer so phiên bản theo CFBundleVersion và pkg-ref, mà Apple chỉ đọc tối đa ba số
 # nguyên. pkg_arm64.sh vì vậy ghi tag v<MAJOR>.<MINOR>.<PATCH>-<BUILD>-<ngày hoặc hậu tố> thành
 # <MAJOR>.<MINOR>.<PATCH*1000+BUILD> (v1.7.7-3-20261126 thành 1.7.7003), lớn hơn 1.7.7 mà macOS

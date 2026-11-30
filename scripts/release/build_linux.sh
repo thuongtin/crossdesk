@@ -12,6 +12,7 @@ source "$SCRIPT_DIR/lib.sh"
 VERSION="$1"
 COMMIT="$2"
 DIST_DIR="$3"
+MODE="${CROSSDESK_RELEASE_MODE:-dry-run}"
 RELEASE_NOTES="$DIST_DIR/INSTALLED_RELEASE_NOTES.md"
 [[ -s "$RELEASE_NOTES" ]] || die "Missing $RELEASE_NOTES; run the build through release.sh"
 
@@ -60,6 +61,24 @@ rm -f "$DIST_DIR/gate/linux/"*
 ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" 'printf "home=%s\naccount=%s\n" "$HOME" "$(id -un)"' \
     </dev/null >"$DIST_DIR/gate/build-identity/linux.txt"
 cp "$STAGING/$VERSION/"apt-simulate-*.txt "$DIST_DIR/gate/linux/" 2>/dev/null || true
+# Kết quả kiểm kết nối signaling do build_in_rootfs.sh ghi ra; check_conformance.py đọc lại tệp này.
+mkdir -p "$DIST_DIR/gate/signaling"
+SIGNALING_REPORT="$DIST_DIR/gate/signaling/linux.json"
+rm -rf "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/linux.log" "$DIST_DIR/gate/signaling/linux-profile"
+[[ -f "$STAGING/$VERSION/signaling-linux.json" ]] &&
+    cp "$STAGING/$VERSION/signaling-linux.json" "$SIGNALING_REPORT"
+[[ -f "$STAGING/$VERSION/signaling-check.log" ]] &&
+    cp "$STAGING/$VERSION/signaling-check.log" "$DIST_DIR/gate/signaling/linux.log"
+# Khi trượt, hồ sơ tạm của probe (thư mục log_directory trong báo cáo) được giữ lại ở đây.
+[[ -d "$STAGING/$VERSION/signaling-profile" ]] &&
+    cp -R "$STAGING/$VERSION/signaling-profile" "$DIST_DIR/gate/signaling/linux-profile"
+if signaling_check_passed "$SIGNALING_REPORT"; then
+    log "Linux signaling check passed"
+else
+    [[ "$MODE" == "publish" ]] &&
+        die "The Linux app cannot reach the signaling server; see gate/signaling/linux.json"
+    log "WARNING: the Linux app cannot reach the signaling server; see gate/signaling/linux.json"
+fi
 while IFS= read -r asset; do
     [[ -s "$STAGING/$VERSION/$asset" ]] || die "Linux build did not produce $asset"
     cp "$STAGING/$VERSION/$asset" "$DIST_DIR/"

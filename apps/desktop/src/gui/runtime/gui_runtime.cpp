@@ -289,28 +289,48 @@ int GuiRuntime::CreateConnectionPeer() {
   }
 
   const bool self_hosted = config_center_->IsSelfHosted();
-  const std::string pending_identity =
+  const char *active_identity =
+      self_hosted ? self_hosted_user_id_ : client_id_with_password_;
+  std::string pending_identity =
       settings_.PendingPasswordChangeIdentity(
           self_hosted, signal_server_ip, signal_server_port);
+  // Đổi mật khẩu không đổi device ID, nên lần đổi dang dở mang ID khác ID đang
+  // dùng là của ID đã bị thay; nó không bao giờ phát lại được và sẽ chặn mọi
+  // lần đổi mật khẩu sau.
+  if (DeviceLogin::OtherDevice(pending_identity, active_identity)) {
+    LOG_WARN("Discarding a password change left by a replaced device ID");
+    if (settings_.ClearPendingPasswordChange()) pending_identity.clear();
+  }
   bool try_pending_identity = false;
+  bool pending_rejected = false;
   {
     std::lock_guard<std::mutex> lock(password_change_mutex_);
     if (pending_identity.empty()) {
       credential_recovery_in_progress_ = false;
       credential_recovery_attempt_pending_ = false;
+      credential_recovery_pending_rejected_ = false;
       credential_recovery_action_ = CredentialRecoveryAction::Idle;
     } else if (!credential_recovery_in_progress_) {
       credential_recovery_in_progress_ = true;
       credential_recovery_attempt_pending_ = true;
+      credential_recovery_pending_rejected_ = false;
       LOG_INFO("Recovering an interrupted password change");
     }
     try_pending_identity = credential_recovery_in_progress_ &&
                            credential_recovery_attempt_pending_ &&
                            !pending_identity.empty();
+    pending_rejected = credential_recovery_pending_rejected_;
   }
+  // Mật khẩu trong định danh do server cấp và chỉ đổi được khi đang kết nối,
+  // nên ID có khoá rỗng bị từ chối mật khẩu đã lưu thì không còn cách nào đăng
+  // nhập lại. Điều kiện ghi nhận nằm ở DeviceLogin::TracksIdentity; probe của
+  // release gate gọi cùng hàm với trạng thái server mặc định.
+  peer_events_->TrackIdentityIf(
+      {self_hosted, managed_host_frontend_, !pending_identity.empty(),
+       try_pending_identity, pending_rejected},
+      signal_identity_record_, std::filesystem::path(cache_path_), signal_server_ip,
+      signal_server_port);
 
-  const char *active_identity =
-      self_hosted ? self_hosted_user_id_ : client_id_with_password_;
 #if defined(__linux__) && !defined(__OHOS__)
   // Publish the committed identity; an unconfirmed recovery credential must
   // not be advertised as the current connection password.
