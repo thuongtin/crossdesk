@@ -293,29 +293,32 @@ int GuiRuntime::CreateConnectionPeer() {
       settings_.PendingPasswordChangeIdentity(
           self_hosted, signal_server_ip, signal_server_port);
   bool try_pending_identity = false;
+  bool track_identity = false;
   {
     std::lock_guard<std::mutex> lock(password_change_mutex_);
     if (pending_identity.empty()) {
       credential_recovery_in_progress_ = false;
       credential_recovery_attempt_pending_ = false;
+      credential_recovery_pending_rejected_ = false;
       credential_recovery_action_ = CredentialRecoveryAction::Idle;
     } else if (!credential_recovery_in_progress_) {
       credential_recovery_in_progress_ = true;
       credential_recovery_attempt_pending_ = true;
+      credential_recovery_pending_rejected_ = false;
       LOG_INFO("Recovering an interrupted password change");
     }
     try_pending_identity = credential_recovery_in_progress_ &&
                            credential_recovery_attempt_pending_ &&
                            !pending_identity.empty();
+    track_identity = DeviceLogin::CountsRejections(!pending_identity.empty(),
+        try_pending_identity, credential_recovery_pending_rejected_);
   }
-  // Khi còn một lần đổi mật khẩu chưa xác nhận, server có thể đang giữ mật khẩu
-  // mới hoặc mật khẩu cũ, nên bị từ chối bằng bất kỳ mật khẩu nào cũng không
-  // chứng minh ID đã hỏng; không ghi nhận gì cho tới khi lần đổi đó kết thúc.
   // Mật khẩu trong định danh do server cấp và chỉ đổi được khi đang kết nối,
-  // nên ngoài trường hợp này, ID có khoá rỗng bị từ chối mật khẩu đã lưu thì
-  // không còn cách nào đăng nhập lại. GUI gắn với host chạy nền thì không tự
-  // đăng nhập signaling.
-  if (pending_identity.empty() && !managed_host_frontend_) {
+  // nên ID có khoá rỗng bị từ chối mật khẩu đã lưu thì không còn cách nào đăng
+  // nhập lại. Khi còn một lần đổi mật khẩu chưa xác nhận, chỉ ghi nhận sau khi
+  // server đã từ chối cả hai mật khẩu (DeviceLogin::CountsRejections). GUI gắn
+  // với host chạy nền thì không tự đăng nhập signaling.
+  if (track_identity && !managed_host_frontend_) {
     if (!signal_identity_record_) {
       signal_identity_record_ = std::make_shared<SignalIdentityRecord>(
           std::filesystem::path(cache_path_) / "signal_identities.json");

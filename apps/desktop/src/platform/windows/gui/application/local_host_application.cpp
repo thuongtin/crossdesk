@@ -354,6 +354,7 @@ void GuiApplication::TickLocalHost() {
           password_change_pending_ = status.at("password_pending");
           credential_recovery_in_progress_ = false;
           credential_recovery_attempt_pending_ = false;
+          credential_recovery_pending_rejected_ = false;
         }
         if (local_host_status_.controllers_dirty) {
           bool applied = true;

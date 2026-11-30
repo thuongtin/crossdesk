@@ -53,6 +53,7 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     used_password_ = false;
     replacing_ = false;
     replaced_identity_ = false;
+    login_rejected_ = false;
     password_.clear();
     request_ = message;
     const auto login = message.at("user_id").get<std::string>();
@@ -83,6 +84,7 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
       if (password_.empty()) {
         // Server không có khoá cho ID này và máy cũng không có mật khẩu: đăng
         // nhập chắc chắn thất bại, chỉ còn cách xin ID mới khi đủ bằng chứng.
+        login_rejected_ = true;
         const auto retry = Rejected(id);
         return retry ? output(*retry) : -1;
       }
@@ -110,6 +112,7 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     } else if (phase_ == Phase::AwaitingResult && used_password_ &&
                message.value("error_code", "") == "AUTHENTICATION_FAILED") {
       // Mã lỗi khác (BUSY, RATE_LIMITED, THROTTLED...) không chứng minh gì về ID.
+      login_rejected_ = true;
       if (const auto retry = Rejected(request_.at("user_id").get<std::string>()))
         return output(*retry);
     }

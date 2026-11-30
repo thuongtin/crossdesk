@@ -172,7 +172,7 @@ struct UserSettingsState {
 
 struct PasswordChangeState {
   enum class CredentialRecoveryAction {
-    Idle, RetryActive, PromotePending, ClearPending, ResumePending
+    Idle, RetryActive, RetryPending, PromotePending, ClearPending, ResumePending
   };
   std::mutex password_change_mutex_;
   uint64_t next_password_change_request_id_ = 0;
@@ -187,6 +187,8 @@ struct PasswordChangeState {
   std::string password_change_error_;
   bool credential_recovery_in_progress_ = false;
   bool credential_recovery_attempt_pending_ = false;
+  // Trong lần khôi phục hiện tại, server đã từ chối dứt khoát mật khẩu đang chờ.
+  bool credential_recovery_pending_rejected_ = false;
   CredentialRecoveryAction credential_recovery_action_ = CredentialRecoveryAction::Idle;
 };
 

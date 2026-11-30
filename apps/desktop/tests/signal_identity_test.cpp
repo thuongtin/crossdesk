@@ -212,6 +212,46 @@ int main() {
                  "a repeated missing password must request a replacement ID");
   }
 
+  // Lần đổi mật khẩu dang dở mà server từ chối cả hai mật khẩu: mỗi kết nối
+  // dùng một DeviceLogin mới như GuiRuntime. Lần từ chối của mật khẩu đang chờ
+  // không được tính; sau đó mật khẩu đang dùng vẫn cần đủ hai lần từ chối.
+  {
+    auto record = std::make_shared<SignalIdentityRecord>(root / "recovery.json");
+    ok &= Expect(!DeviceLogin::CountsRejections(true, true, false),
+                 "the pending password attempt must never count rejections");
+    ok &= Expect(!DeviceLogin::CountsRejections(true, false, false),
+                 "the active password must not count before the pending one is rejected");
+    ok &= Expect(DeviceLogin::CountsRejections(false, false, false),
+                 "a login without a pending password change must count rejections");
+    {
+      DeviceLogin pending;
+      ok &= Expect(RejectedConnection(pending, identity, "CREDENTIAL_RATE_LIMITED").size == 0 &&
+                       !pending.LoginRejected(),
+                   "a transient failure must not reject the pending password");
+      ok &= Expect(RejectedConnection(pending, identity).size == 0 && pending.LoginRejected(),
+                   "a rejected pending password must be reported");
+      Send(pending, Stage::PrepareLogin, Prepare("914193933"), identity);
+      ok &= Expect(!pending.LoginRejected(), "a new login must reset the rejection flag");
+      ok &= Expect(RejectedConnection(pending, identity).size == 0 && pending.LoginRejected(),
+                   "a rejected pending password must be reported");
+    }
+    ok &= Expect(!record->ShouldReplace(kEndpoint, "914193933", Now()),
+                 "the pending password attempt must leave no rejection evidence");
+    const bool pending_rejected = true;
+    ok &= Expect(DeviceLogin::CountsRejections(true, false, pending_rejected),
+                 "the active password must count once the pending one is rejected");
+    DeviceLogin active;
+    active.TrackIdentity(record, kEndpoint);
+    ok &= Expect(RejectedConnection(active, identity).size == 0 && active.LoginRejected(),
+                 "one rejection of both passwords must not replace the device ID");
+    ok &= Expect(IsRegistration(RejectedConnection(active, identity), identity),
+                 "a repeated rejection of the active password must request a replacement ID");
+    Send(active, Stage::IncomingMessage, Challenge("", false), identity);
+    Send(active, Stage::IncomingMessage, Success("123456780@NewPw2"), identity);
+    ok &= Expect(active.ReplacedIdentity(),
+                 "the replacement must be reported so the pending change is cleared");
+  }
+
   // ID controller (C-) không bao giờ tự đăng ký.
   {
     auto record = std::make_shared<SignalIdentityRecord>(root / "controller.json");

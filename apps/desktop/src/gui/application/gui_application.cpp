@@ -3480,6 +3480,8 @@ void GuiApplication::HandleCredentialRecovery() {
     action = std::exchange(credential_recovery_action_, CredentialRecoveryAction::Idle);
     if (action == CredentialRecoveryAction::RetryActive) {
       credential_recovery_attempt_pending_ = false;
+    } else if (action == CredentialRecoveryAction::RetryPending) {
+      credential_recovery_attempt_pending_ = true;
     }
   }
 
@@ -3528,6 +3530,14 @@ void GuiApplication::HandleCredentialRecovery() {
     return;
   }
 
+  if (action == CredentialRecoveryAction::RetryPending) {
+    LOG_INFO("Active credential was rejected; retrying pending credential");
+    if (peer_) {
+      CloseConnectionPeer();
+    }
+    return;
+  }
+
   if (action == CredentialRecoveryAction::PromotePending) {
 #if defined(__linux__) && !defined(__OHOS__)
     HeadlessConsole::Instance().NotifyKey("console_password_recovered");
@@ -3554,6 +3564,7 @@ void GuiApplication::HandleCredentialRecovery() {
   std::lock_guard<std::mutex> lock(password_change_mutex_);
   credential_recovery_in_progress_ = false;
   credential_recovery_attempt_pending_ = false;
+  credential_recovery_pending_rejected_ = false;
 }
 
 void GuiApplication::UpdateLocalization() {

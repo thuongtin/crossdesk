@@ -361,8 +361,12 @@ chưa đủ, vì server trả lời giống hệt nhau cho ID lạ và cho lỗi
 được chính server đó chấp nhận thì phải bị từ chối liên tục ít nhất 30 phút mới bị thay. "Liên tục"
 nghĩa là hai lần từ chối kế nhau cách nhau không quá 10 phút (app thử lại nhiều nhất khoảng 90 giây
 một lần); khoảng trống dài hơn, ví dụ máy tắt qua đêm, hoặc đồng hồ chạy lùi thì chuỗi tính lại từ
-đầu. Khi còn một lần đổi mật khẩu chưa được server xác nhận, app không ghi nhận lần từ chối nào, vì
-server có thể đang giữ mật khẩu cũ hoặc mới. GUI gắn với host chạy nền (service Windows) không tự
+đầu. Khi còn một lần đổi mật khẩu chưa được server xác nhận, server có thể đang giữ mật khẩu cũ
+hoặc mới, nên một lần từ chối riêng lẻ không chứng minh ID đã hỏng: app không ghi nhận lần thử bằng
+mật khẩu đang chờ, và chỉ ghi nhận lần từ chối của mật khẩu đang dùng sau khi server đã từ chối dứt
+khoát (đòi mật khẩu mà máy không có, hoặc `AUTHENTICATION_FAILED`) cả mật khẩu đang chờ. Lỗi mạng và
+mã lỗi tạm không tính; nếu lần thử mật khẩu đang chờ chỉ gặp lỗi mạng, app thử lại nó trước. Ngưỡng
+hai kết nối và 30 phút ở trên vẫn giữ nguyên. GUI gắn với host chạy nền (service Windows) không tự
 đăng nhập nên cũng không ghi nhận; chính host ghi nhận và thay ID.
 
 Để gate bắt được lỗi loại này, app có chế độ `crossdesk --signaling-check <report.json>`

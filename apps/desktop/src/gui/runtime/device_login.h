@@ -30,6 +30,18 @@ class DeviceLogin {
   void TrackIdentity(std::shared_ptr<SignalIdentityRecord> record, std::string endpoint);
   // Lần đăng nhập thành công gần nhất là đăng ký ID thay thế.
   bool ReplacedIdentity() const { return replaced_identity_; }
+  // Lần đăng nhập gần nhất bị server từ chối dứt khoát: đòi mật khẩu mà máy
+  // không có, hoặc trả AUTHENTICATION_FAILED cho mật khẩu đã gửi. Lỗi mạng và
+  // mã lỗi tạm thời không tính.
+  bool LoginRejected() const { return login_rejected_; }
+  // Khi còn một lần đổi mật khẩu chưa xác nhận, server có thể đang giữ mật
+  // khẩu mới hoặc mật khẩu cũ, nên một lần từ chối riêng lẻ không chứng minh ID
+  // đã hỏng. Chỉ ghi nhận lần từ chối của mật khẩu đang dùng sau khi server đã
+  // từ chối dứt khoát cả mật khẩu đang chờ.
+  static bool CountsRejections(bool has_pending_change, bool trying_pending,
+                               bool pending_rejected) {
+    return !has_pending_change || (!trying_pending && pending_rejected);
+  }
 
  private:
   enum class Phase { Idle, AwaitingChallenge, AwaitingResult };
@@ -43,6 +55,7 @@ class DeviceLogin {
   std::string endpoint_;
   bool replacing_ = false;
   bool replaced_identity_ = false;
+  bool login_rejected_ = false;
 };
 }  // namespace crossdesk
 
