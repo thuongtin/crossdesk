@@ -391,6 +391,11 @@ def check_signaling(platform, dist, version):
         return [f"{platform}: {name} is unreadable: {error}"]
     if not isinstance(report, dict) or report.get("format") != 1:
         return [f"{platform}: {name} has an unknown format"]
+    # Script build ghi báo cáo "skipped" khi không chạy được app: commit chưa có chế độ kiểm, hoặc máy
+    # Windows không có quyền admin hay không thêm được quy tắc firewall tạm. Gate vẫn phải trượt.
+    if report.get("skipped") is True:
+        error = report.get("error") or "no reason recorded"
+        return [f"{platform}: the build did not run the signaling check: {error}"]
     problems = []
     app_version = version[1:] if version.startswith("v") else version
     if report.get("app_version") != app_version:

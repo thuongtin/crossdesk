@@ -20,17 +20,23 @@ class TrustedDevices;
 // signaling server và đi đúng đường khôi phục ID bị từ chối, mà không đăng ký
 // thiết bị nào trên server.
 //
-// Probe đăng nhập bằng kProbeId. ID này không phải số nên server không bao giờ
-// cấp nó, không có khoá thiết bị nào gắn với nó, và server luôn đòi mật khẩu.
-// Sổ ghi ID đã có sẵn đủ số lần từ chối, nên DeviceLogin phải xin ID mới ngay
-// trên kết nối này. Khi server gửi challenge cho yêu cầu ID mới, probe dừng mà
-// không ký, nên server không tạo thiết bị.
+// Probe đi đúng đường của máy mang ID do server upstream cấp: đăng nhập bằng
+// kProbeId kèm mật khẩu đã lưu (kProbePassword). ID này không phải số nên
+// server không bao giờ cấp nó và không có khoá thiết bị nào gắn với nó; server
+// đòi mật khẩu, nhận chữ ký kèm mật khẩu rồi trả AUTHENTICATION_FAILED. Server
+// từ chối ID lạ trước khi kiểm mật khẩu, nên lần thử này không chạm bộ đếm sai
+// mật khẩu. Sổ ghi ID đã có sẵn đủ số lần từ chối, nên DeviceLogin phải xin ID
+// mới ngay trên kết nối này. Khi server gửi challenge cho yêu cầu ID mới, probe
+// dừng mà không ký, nên server không tạo thiết bị.
 class SignalingProbe {
  public:
   static constexpr char kProbeId[] = "release-gate-probe";
+  // Mật khẩu giả, không phải bí mật: chỉ để app gửi mật khẩu như máy thật.
+  static constexpr char kProbePassword[] = "000000";
   // Các mốc theo thứ tự; báo cáo ghi mốc xa nhất đã đạt.
   static constexpr char kNone[] = "none";
   static constexpr char kWebSocketOpen[] = "websocket_open";
+  static constexpr char kPasswordSent[] = "password_sent";
   static constexpr char kReplacementRequested[] = "replacement_requested";
   static constexpr char kReplacementChallenge[] = "replacement_challenge";
 
@@ -38,6 +44,9 @@ class SignalingProbe {
   // riêng của lần chạy). Ném ngoại lệ khi không tạo được khoá.
   SignalingProbe(const std::filesystem::path& profile, const std::string& endpoint);
   ~SignalingProbe();
+
+  // Chuỗi user_id truyền cho MiniRTC: ID kèm mật khẩu đã lưu, như app thật.
+  static std::string LoginId();
 
   // Cùng hợp đồng với MiniRtcOnSignalExchange.
   int Exchange(MiniRtcSignalExchangeStage stage, const char* message, size_t size,
@@ -54,6 +63,11 @@ class SignalingProbe {
 
  private:
   int Incoming(const nlohmann::json& message, char* response, size_t capacity);
+  // Chuyển thông điệp của server cho DeviceLogin và kiểm câu trả lời của app.
+  int Answer(const nlohmann::json& message, char* response, size_t capacity,
+             const std::string& user_id, bool signed_login, const char* stage,
+             const char* missing, const char* unexpected);
+  std::string Reached() const;
   void Reach(const char* stage);
   void Finish(bool ok, const std::string& reason);
 

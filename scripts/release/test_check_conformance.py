@@ -138,11 +138,27 @@ class SignalingReportTest(unittest.TestCase):
 
     def test_failed_check_names_the_stage_and_error(self):
         # Đúng tình huống của v1.7.7-7: TLS qua được nhưng ID bị từ chối và app không xin ID mới.
-        report = {**self.report, "ok": False, "reached": "websocket_open",
+        report = {**self.report, "ok": False, "reached": "password_sent",
                   "error": "app did not request a replacement ID for a rejected ID"}
         self.assertEqual(self.problems(report), [
             "windows: the packaged app did not reach the signaling server (stopped at "
-            "'websocket_open': app did not request a replacement ID for a rejected ID)"])
+            "'password_sent': app did not request a replacement ID for a rejected ID)"])
+
+    def test_skipped_check_is_reported(self):
+        # Báo cáo do script build ghi khi không chạy app: chỉ có format, platform và lý do.
+        report = {"format": 1, "platform": "windows", "reached": "none", "ok": False,
+                  "skipped": True, "error": "this commit has no --signaling-check mode"}
+        self.assertEqual(self.problems(report), [
+            "windows: the build did not run the signaling check: "
+            "this commit has no --signaling-check mode"])
+
+    def test_skipped_must_be_a_boolean(self):
+        # "skipped" khác True không được che các lỗi thật của báo cáo.
+        report = {**self.report, "ok": False, "skipped": "false", "reached": "none",
+                  "error": "timed out"}
+        self.assertEqual(self.problems(report), [
+            "windows: the packaged app did not reach the signaling server (stopped at "
+            "'none': timed out)"])
 
     def test_ok_without_the_final_stage_is_reported(self):
         report = {**self.report, "reached": "replacement_requested"}

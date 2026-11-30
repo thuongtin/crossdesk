@@ -308,9 +308,14 @@ int GuiRuntime::CreateConnectionPeer() {
                            credential_recovery_attempt_pending_ &&
                            !pending_identity.empty();
   }
-  // Mật khẩu đang khôi phục chưa được xác nhận nên không dùng làm bằng chứng
-  // để bỏ ID; GUI gắn với host chạy nền thì không tự đăng nhập signaling.
-  if (!try_pending_identity && !managed_host_frontend_) {
+  // Khi còn một lần đổi mật khẩu chưa xác nhận, server có thể đang giữ mật khẩu
+  // mới hoặc mật khẩu cũ, nên bị từ chối bằng bất kỳ mật khẩu nào cũng không
+  // chứng minh ID đã hỏng; không ghi nhận gì cho tới khi lần đổi đó kết thúc.
+  // Mật khẩu trong định danh do server cấp và chỉ đổi được khi đang kết nối,
+  // nên ngoài trường hợp này, ID có khoá rỗng bị từ chối mật khẩu đã lưu thì
+  // không còn cách nào đăng nhập lại. GUI gắn với host chạy nền thì không tự
+  // đăng nhập signaling.
+  if (pending_identity.empty() && !managed_host_frontend_) {
     if (!signal_identity_record_) {
       signal_identity_record_ = std::make_shared<SignalIdentityRecord>(
           std::filesystem::path(cache_path_) / "signal_identities.json");

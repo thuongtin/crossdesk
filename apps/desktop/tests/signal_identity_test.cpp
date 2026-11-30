@@ -111,7 +111,7 @@ json ProbeChallenge(bool password_required) {
 // Probe đã mở WebSocket và gửi yêu cầu đăng nhập mặc định của MiniRTC.
 std::unique_ptr<SignalingProbe> OpenedProbe(const std::filesystem::path& profile) {
   auto probe = std::make_unique<SignalingProbe>(profile, kEndpoint);
-  ProbeSend(*probe, Stage::PrepareLogin, Prepare(SignalingProbe::kProbeId));
+  ProbeSend(*probe, Stage::PrepareLogin, Prepare(SignalingProbe::LoginId()));
   return probe;
 }
 
@@ -249,18 +249,65 @@ int main() {
       ok &= Expect(!record.ShouldReplace(kEndpoint, "333", now + 30),
                    "a confirmed ID must not be replaced after a short outage");
     }
+    // App thử lại khoảng 90 giây một lần; chuỗi từ chối đi qua một lần khởi
+    // động lại vẫn được tính liền mạch.
+    const int64_t grace_end = now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds;
     {
       SignalIdentityRecord record(path);
-      record.Reject(kEndpoint, "333", now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds - 1);
-      ok &= Expect(!record.ShouldReplace(kEndpoint, "333",
-                       now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds - 1),
+      for (int64_t at = now + 120; at < grace_end; at += 90) record.Reject(kEndpoint, "333", at);
+    }
+    {
+      SignalIdentityRecord record(path);
+      record.Reject(kEndpoint, "333", grace_end - 1);
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "333", grace_end - 1),
                    "a confirmed ID needs rejections for the whole grace period");
-      ok &= Expect(record.ShouldReplace(kEndpoint, "333",
-                       now + 20 + SignalIdentityRecord::kConfirmedRejectionSeconds),
+      record.Reject(kEndpoint, "333", grace_end);
+      ok &= Expect(record.ShouldReplace(kEndpoint, "333", grace_end),
                    "the record must survive a restart and allow the replacement later");
+      ok &= Expect(!record.ShouldReplace(kEndpoint, "333",
+                       grace_end + SignalIdentityRecord::kRejectionGapSeconds + 1),
+                   "a stale rejection streak must not allow a replacement");
       record.Confirm(kEndpoint, "333", now + 4000);
       ok &= Expect(!record.ShouldReplace(kEndpoint, "333", now + 9000),
                    "a successful login must clear the rejection evidence");
+    }
+    // Hai lần lỗi ngắn cách nhau nhiều giờ (app tắt ở giữa) không chứng minh
+    // server từ chối suốt thời gian đó, kể cả với ID chưa xác nhận.
+    {
+      const auto gap_path = root / "gap.json";
+      const int64_t later = now + 6 * 60 * 60;
+      {
+        SignalIdentityRecord record(gap_path);
+        record.Confirm(kEndpoint, "555", now);
+        record.Reject(kEndpoint, "555", now + 60);
+      }
+      {
+        SignalIdentityRecord record(gap_path);
+        record.Reject(kEndpoint, "555", later);
+        ok &= Expect(!record.ShouldReplace(kEndpoint, "555", later),
+                     "rejections hours apart must not replace a confirmed ID");
+        record.Reject(kEndpoint, "555", later + 60);
+        ok &= Expect(!record.ShouldReplace(kEndpoint, "555", later + 60),
+                     "a new streak must restart the grace period");
+      }
+      const auto saved = json::parse(ReadText(gap_path)).at("servers").at(kEndpoint);
+      ok &= Expect(saved.at("rejected_since") == later && saved.at("last_rejected") == later + 60,
+                   "the record must keep the start and the end of the current streak");
+      {
+        SignalIdentityRecord record(gap_path);
+        record.Reject(kEndpoint, "666", later + 120);
+        record.Reject(kEndpoint, "666", later + 120 + SignalIdentityRecord::kRejectionGapSeconds + 1);
+        ok &= Expect(!record.ShouldReplace(kEndpoint, "666",
+                         later + 120 + SignalIdentityRecord::kRejectionGapSeconds + 1),
+                     "two widely separated rejections must not replace an unconfirmed ID");
+        record.Reject(kEndpoint, "666", later + 300 + SignalIdentityRecord::kRejectionGapSeconds);
+        ok &= Expect(record.ShouldReplace(kEndpoint, "666",
+                         later + 300 + SignalIdentityRecord::kRejectionGapSeconds),
+                     "two close rejections must still replace an unconfirmed ID");
+        record.Reject(kEndpoint, "666", later);
+        ok &= Expect(!record.ShouldReplace(kEndpoint, "666", later),
+                     "a clock that moved backwards must restart the streak");
+      }
     }
     {
       SignalIdentityRecord record(path);
@@ -309,19 +356,29 @@ int main() {
   {
     SignalingProbe probe(root / "probe-ok", kEndpoint);
     json request;
-    ok &= Expect(ProbeSend(probe, Stage::PrepareLogin, Prepare(SignalingProbe::kProbeId),
+    ok &= Expect(ProbeSend(probe, Stage::PrepareLogin, Prepare(SignalingProbe::LoginId()),
                            &request) > 0 &&
                      request.at("user_id") == SignalingProbe::kProbeId &&
                      !request.at("device_key").at("public_key").get<std::string>().empty(),
-                 "the probe must send a device login for the probe ID");
+                 "the probe must send a device login for the probe ID without the password");
     ok &= Expect(probe.Report().at("reached") == SignalingProbe::kWebSocketOpen,
                  "an opened WebSocket must be reported");
-    json registration;
+    json password_login;
     ok &= Expect(ProbeSend(probe, Stage::IncomingMessage, ProbeChallenge(true),
+                           &password_login) > 0 &&
+                     password_login.at("user_id") == SignalingProbe::LoginId() &&
+                     password_login.at("device_key").contains("signature") &&
+                     probe.Report().at("reached") == SignalingProbe::kPasswordSent,
+                 "the probe must answer the challenge with the cached password");
+    ok &= Expect(probe.Report().dump().find(SignalingProbe::LoginId()) == std::string::npos,
+                 "the report must not carry the login password");
+    json registration;
+    ok &= Expect(ProbeSend(probe, Stage::IncomingMessage, Failure("AUTHENTICATION_FAILED"),
                            &registration) > 0 &&
                      registration.at("user_id") == "" &&
-                     !registration.at("device_key").contains("signature"),
-                 "the probe must request an unsigned replacement ID");
+                     !registration.at("device_key").contains("signature") &&
+                     probe.Report().at("reached") == SignalingProbe::kReplacementRequested,
+                 "a rejected password must make the probe request an unsigned replacement ID");
     ok &= Expect(!probe.Done(), "the probe must wait for the registration challenge");
     ok &= Expect(ProbeSend(probe, Stage::IncomingMessage, Challenge("", false)) == -1,
                  "the probe must stop before signing the registration challenge");
@@ -343,6 +400,24 @@ int main() {
                      !known->Ok() &&
                      ProbeError(*known) == "server holds a device key for the probe ID",
                  "a server that knows the probe ID must fail the check");
+
+    auto no_password = std::make_unique<SignalingProbe>(root / "probe-no-password", kEndpoint);
+    ProbeSend(*no_password, Stage::PrepareLogin, Prepare(SignalingProbe::kProbeId));
+    ok &= Expect(ProbeSend(*no_password, Stage::IncomingMessage, ProbeChallenge(true)) == -1 &&
+                     ProbeError(*no_password) == "app did not send the cached password",
+                 "a login without the cached password must fail the check");
+
+    auto early = OpenedProbe(root / "probe-early");
+    ok &= Expect(ProbeSend(*early, Stage::IncomingMessage, Failure("AUTHENTICATION_FAILED")) == -1 &&
+                     ProbeError(*early) == "login failed: AUTHENTICATION_FAILED",
+                 "a rejection before the password login must fail the check");
+
+    auto accepted = OpenedProbe(root / "probe-accepted");
+    ProbeSend(*accepted, Stage::IncomingMessage, ProbeChallenge(true));
+    ok &= Expect(ProbeSend(*accepted, Stage::IncomingMessage,
+                           Success(SignalingProbe::kProbeId)) == -1 &&
+                     ProbeError(*accepted) == "server accepted a login for the probe",
+                 "a server that accepts the probe password must fail the check");
 
     auto unexpected = OpenedProbe(root / "probe-unexpected");
     ok &= Expect(ProbeSend(*unexpected, Stage::IncomingMessage, Challenge("", false)) == -1 &&

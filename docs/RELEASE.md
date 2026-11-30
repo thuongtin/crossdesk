@@ -87,7 +87,12 @@ Tên asset và khoá feed phải khớp `ExpectedFilename()` và `PlatformKey()`
   (`clang-cl`, cần cho `libyuv`), Windows PowerShell 5.1.
 - Thư mục build riêng `C:\build\crossdesk` (không dùng chung với bản clone làm việc). Script tự
   clone fork vào `src`, đặt plugin NSIS (INetC ghim SHA-256) trong `tools` và nạp qua
-  `NSISCONFDIR`, nên không cần quyền admin. CUDA 12.6.3 lấy qua gói xmake như CI upstream.
+  `NSISCONFDIR`, nên phần build không cần quyền admin. CUDA 12.6.3 lấy qua gói xmake như CI upstream.
+- Bước kiểm kết nối signaling (mục kiểm kết nối ở Bước 4) chạy `crossdesk.exe`, mà tệp này đòi
+  quyền admin, và thêm một rule firewall tạm. Vì vậy `--publish` cần phiên SSH elevated (tài khoản
+  SSH thuộc nhóm Administrators, OpenSSH cấp token đầy đủ). `build.ps1` kiểm việc này ngay từ đầu
+  và dừng trước khi build. Dry-run vẫn chạy được với tài khoản thường: bộ cài vẫn được build và chép
+  về, còn báo cáo kiểm ghi `skipped` và gate trượt ở mục đó.
 - Bộ cài hiện **chưa ký Authenticode** (fork chưa có chứng thư số). Windows SmartScreen sẽ cảnh
   báo khi cài tay. Trình cập nhật trong app vẫn kiểm chữ ký Ed25519, kích thước và SHA-256 của
   feed nên bản tải về qua app vẫn được xác thực. File `gate/windows-signing.txt` ghi trạng thái
@@ -353,7 +358,12 @@ mật khẩu rồi trả `AUTHENTICATION_FAILED`, và app cứ đăng nhập l�
 được server đó chấp nhận mà bị từ chối trên ít nhất hai kết nối, app xin ID mới ngay trên kết nối
 đó và lưu ID mới (`runtime/device_login.cpp`, `runtime/signal_identity_record.cpp`). Một lần từ chối
 chưa đủ, vì server trả lời giống hệt nhau cho ID lạ và cho lỗi tạm của cơ sở dữ liệu. ID đã từng
-được chính server đó chấp nhận thì phải bị từ chối liên tục ít nhất 30 phút mới bị thay.
+được chính server đó chấp nhận thì phải bị từ chối liên tục ít nhất 30 phút mới bị thay. "Liên tục"
+nghĩa là hai lần từ chối kế nhau cách nhau không quá 10 phút (app thử lại nhiều nhất khoảng 90 giây
+một lần); khoảng trống dài hơn, ví dụ máy tắt qua đêm, hoặc đồng hồ chạy lùi thì chuỗi tính lại từ
+đầu. Khi còn một lần đổi mật khẩu chưa được server xác nhận, app không ghi nhận lần từ chối nào, vì
+server có thể đang giữ mật khẩu cũ hoặc mới. GUI gắn với host chạy nền (service Windows) không tự
+đăng nhập nên cũng không ghi nhận; chính host ghi nhận và thay ID.
 
 Để gate bắt được lỗi loại này, app có chế độ `crossdesk --signaling-check <report.json>`
 (`runtime/signaling_check.cpp`, `runtime/signaling_probe.cpp`). Chế độ này chạy trước mọi khởi tạo
@@ -363,9 +373,12 @@ ID thật của máy build:
 1. Mở WebSocket TLS tới signaling mặc định của bản build (`crossdesk.ecom.io.vn:9099`) với CA của hệ
    thống, đúng như app thật. Mốc `websocket_open` nghĩa là TLS đã bắt tay xong và app đã dựng yêu
    cầu đăng nhập có khoá thiết bị.
-2. Đăng nhập bằng ID `release-gate-probe`. ID không phải số nên server không bao giờ cấp nó và luôn
-   đòi mật khẩu, giống máy mang ID upstream. Hồ sơ tạm đã có sẵn một lần từ chối, nên app phải xin ID
-   mới ngay trên kết nối này (mốc `replacement_requested`).
+2. Đăng nhập bằng ID `release-gate-probe` kèm một mật khẩu giả đã lưu, đúng như máy mang ID và mật
+   khẩu upstream. ID không phải số nên server không bao giờ cấp nó và không có khoá thiết bị cho
+   nó, nên challenge phải đòi mật khẩu; app phải trả lời có chữ ký và gửi mật khẩu đã lưu (mốc
+   `password_sent`). Server trả `AUTHENTICATION_FAILED` vì ID chưa gắn khoá, trước khi so mật khẩu,
+   nên bước này không chạm bộ giới hạn đăng nhập sai theo ID. Hồ sơ tạm đã có sẵn một lần từ chối,
+   nên app phải xin ID mới ngay trên kết nối này (mốc `replacement_requested`).
 3. Server gửi challenge cho yêu cầu cấp ID mới (mốc `replacement_challenge`). Probe kiểm challenge
    đúng định dạng rồi dừng mà không ký, nên server không tạo thiết bị nào.
 
@@ -373,21 +386,27 @@ Báo cáo ghi `format`, `app_version`, `platform`, `endpoint`, mốc xa nhất �
 lý do khi trượt (`error`, chỉ là chuỗi cố định hoặc mã lỗi đã lọc của server), trạng thái signaling
 cuối và thời gian chạy. Khi trượt, báo cáo có thêm `log_directory`: tên thư mục hồ sơ tạm (trong
 thư mục tạm của hệ thống) còn giữ log của minirtc. Mã thoát là 0 khi đạt, 1 khi trượt, 2 khi không
-ghi được báo cáo; toàn bộ bước kiểm tự dừng sau 30 giây.
+ghi được báo cáo. Probe chờ tối đa 30 giây tính từ lúc lệnh bắt đầu; script build còn dừng hẳn
+tiến trình sau 90 giây phòng khi app treo.
 
-Script build chạy bước này trên đúng bản sẽ phát hành:
+Script build chạy bước này trên đúng bản sẽ phát hành. Trước khi chạy, script kiểm mã nguồn đã
+checkout có chế độ `--signaling-check` (`runtime/signaling_check.h`); commit cũ (dry-run với `--ref`)
+không có thì app không được chạy, vì nó sẽ mở GUI thường:
 
 - `build_macos.sh` chạy `CrossDesk.app/Contents/MacOS/CrossDesk` sau khi ký và kiểm build path,
   trước khi gửi notarize.
 - `windows/build.ps1` chạy `crossdesk.exe` trên một bản sao của `gate/` (để `gate/` vẫn đúng nội
   dung bộ cài). Bản sao nằm ngoài thư mục cài đặt, nên script thêm một rule firewall tạm bằng
-  `netsh advfirewall` cho đúng tệp đó và luôn xoá rule sau khi chạy.
+  `netsh advfirewall` cho đúng tệp đó và luôn xoá rule sau khi chạy. Phiên không elevated hoặc
+  không thêm được rule thì app không được chạy.
 - `linux/build_in_rootfs.sh` bung gói `crossdesk` `.deb` trong rootfs Ubuntu 20.04 và chạy
   `usr/lib/crossdesk/crossdesk-bin` với thư viện riêng của gói và CA của rootfs.
 
+Khi app không được chạy, script vẫn ghi báo cáo với `"skipped": true` và lý do trong `error`.
 Báo cáo được chép vào `gate/signaling/<platform>.json`. Với `--publish`, `ok` khác `true` là dừng
 ngay ở script build; dry-run chỉ cảnh báo. Gate (`check_conformance.py`) đọc lại từng báo cáo và
-trượt khi thiếu báo cáo, khi `ok` khác `true` hay mốc cuối khác `replacement_challenge`, hoặc khi
+trượt khi thiếu báo cáo, khi báo cáo ghi `skipped`, khi `ok` khác `true` hay mốc cuối khác
+`replacement_challenge`, hoặc khi
 phiên bản, nền tảng hay endpoint không khớp bản đang phát hành. Gate dùng mốc chứ không chỉ "TCP mở
 được", vì v1.7.7-7 vẫn bắt tay TLS bình thường mà không bao giờ vào được trạng thái connected.
 

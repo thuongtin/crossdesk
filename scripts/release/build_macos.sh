@@ -344,8 +344,17 @@ mkdir -p "$DIST_DIR/gate/signaling"
 SIGNALING_REPORT="$DIST_DIR/gate/signaling/macos.json"
 rm -f "$SIGNALING_REPORT" "$DIST_DIR/gate/signaling/macos.log"
 log "Checking the signaling connection of the packaged app"
-perl -e 'alarm shift; exec @ARGV' 90 "$APP_PATH/Contents/MacOS/CrossDesk" \
-    --signaling-check "$SIGNALING_REPORT" >"$DIST_DIR/gate/signaling/macos.log" 2>&1 || true
+# Commit cũ (dry-run với --ref) chưa có chế độ kiểm: chạy app sẽ mở GUI thường hoặc gọi cửa sổ
+# CrossDesk đang chạy lên trước. Ghi báo cáo "chưa chạy" để gate trượt đúng lý do.
+if grep -qsF 'kSignalingCheckArgument[] = "--signaling-check"' \
+    "$SRC_DIR/apps/desktop/src/gui/runtime/signaling_check.h"; then
+    perl -e 'alarm shift; exec @ARGV' 90 "$APP_PATH/Contents/MacOS/CrossDesk" \
+        --signaling-check "$SIGNALING_REPORT" >"$DIST_DIR/gate/signaling/macos.log" 2>&1 || true
+else
+    log "WARNING: this commit has no --signaling-check mode; the signaling check did not run"
+    printf '{"format": 1, "platform": "macos", "reached": "none", "ok": false, "skipped": true, "error": "this commit has no --signaling-check mode"}\n' \
+        >"$SIGNALING_REPORT"
+fi
 if signaling_check_passed "$SIGNALING_REPORT"; then
     log "macOS signaling check passed"
 else

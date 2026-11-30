@@ -80,42 +80,55 @@ int SignalingProbe::Exchange(MiniRtcSignalExchangeStage stage, const char* messa
   }
 }
 
+std::string SignalingProbe::LoginId() {
+  return std::string(kProbeId) + "@" + kProbePassword;
+}
+
+int SignalingProbe::Answer(const json& message, char* response, size_t capacity,
+                           const std::string& user_id, bool signed_login, const char* stage,
+                           const char* missing, const char* unexpected) {
+  const int result = login_.Exchange(MiniRtcSignalExchangeStage::IncomingMessage, message,
+                                     identity_.get(), response, capacity);
+  if (result <= 0) {
+    Finish(false, missing);
+    return -1;
+  }
+  const auto reply = json::parse(response, response + result);
+  if (reply.value("type", "") != "login" || reply.value("user_id", "-") != user_id ||
+      reply.at("device_key").contains("signature") != signed_login) {
+    Finish(false, unexpected);
+    return -1;
+  }
+  Reach(stage);
+  return result;
+}
+
 int SignalingProbe::Incoming(const json& message, char* response, size_t capacity) {
   const auto type = message.value("type", "");
+  const auto reached = Reached();
   if (type == "login") {
-    Finish(false, message.value("status", "") == "success"
-                      ? "server completed a login the probe never signed"
-                      : "login failed: " + ErrorCode(message));
+    const bool success = message.value("status", "") == "success";
+    // Server từ chối ID kèm mật khẩu: app phải xin ID mới trên chính kết nối này.
+    if (!success && reached == kPasswordSent && ErrorCode(message) == "AUTHENTICATION_FAILED")
+      return Answer(message, response, capacity, "", false, kReplacementRequested,
+                    "app did not request a replacement ID for a rejected ID",
+                    "app sent an unexpected replacement request");
+    Finish(false, success ? "server accepted a login for the probe"
+                          : "login failed: " + ErrorCode(message));
     return -1;
   }
   if (type != "login_challenge") return 0;
   const auto id = message.at("user_id").get<std::string>();
-  if (id == kProbeId) {
+  if (id == kProbeId && reached == kWebSocketOpen) {
     if (!message.at("password_required").get<bool>()) {
       Finish(false, "server holds a device key for the probe ID");
       return -1;
     }
-    const int result = login_.Exchange(MiniRtcSignalExchangeStage::IncomingMessage, message,
-                                       identity_.get(), response, capacity);
-    if (result <= 0) {
-      Finish(false, "app did not request a replacement ID for a rejected ID");
-      return -1;
-    }
-    const auto reply = json::parse(response, response + result);
-    if (reply.value("type", "") != "login" || reply.value("user_id", "-") != "" ||
-        reply.at("device_key").contains("signature")) {
-      Finish(false, "app sent an unexpected replacement request");
-      return -1;
-    }
-    Reach(kReplacementRequested);
-    return result;
+    return Answer(message, response, capacity, LoginId(), true, kPasswordSent,
+                  "app did not answer the login challenge",
+                  "app did not send the cached password");
   }
-  bool requested;
-  {
-    std::lock_guard lock(mutex_);
-    requested = reached_ == kReplacementRequested;
-  }
-  if (!id.empty() || !requested) {
+  if (!id.empty() || reached != kReplacementRequested) {
     Finish(false, "unexpected login challenge");
     return -1;
   }
@@ -140,7 +153,7 @@ void SignalingProbe::Status(MiniRtcSignalStatus status) {
   } else if (status == MiniRtcSignalFailed) {
     Finish(false, "signaling connection or login failed");
   } else if (status == MiniRtcSignalConnected) {
-    Finish(false, "server completed a login the probe never signed");
+    Finish(false, "server accepted a login for the probe");
   }
 }
 
@@ -165,6 +178,11 @@ json SignalingProbe::Report() const {
   std::lock_guard lock(mutex_);
   return {{"reached", reached_}, {"ok", ok_}, {"error", error_},
           {"signal_status", signal_status_}};
+}
+
+std::string SignalingProbe::Reached() const {
+  std::lock_guard lock(mutex_);
+  return reached_;
 }
 
 void SignalingProbe::Reach(const char* stage) {

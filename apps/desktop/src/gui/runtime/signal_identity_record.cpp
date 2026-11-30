@@ -37,6 +37,12 @@ std::string SignalIdentityRecord::Endpoint(const std::string& host, int port) {
   return endpoint + ":" + std::to_string(port);
 }
 
+bool SignalIdentityRecord::Continuous(const Entry& entry, int64_t now) {
+  // Đồng hồ lùi cũng làm chuỗi mất giá trị: không đo được khoảng trống thật.
+  return entry.rejected_since <= entry.last_rejected && entry.last_rejected <= now &&
+         now - entry.last_rejected <= kRejectionGapSeconds;
+}
+
 void SignalIdentityRecord::Load() {
   std::error_code error;
   if (!std::filesystem::exists(path_, error)) return;
@@ -49,6 +55,8 @@ void SignalIdentityRecord::Load() {
       entry.rejected = value.value("rejected", "");
       entry.rejections = value.value("rejections", 0);
       entry.rejected_since = value.value("rejected_since", int64_t{0});
+      // Thiếu mốc này thì coi chuỗi cũ đã hết hạn.
+      entry.last_rejected = value.value("last_rejected", int64_t{0});
       entry.updated = value.value("updated", int64_t{0});
       if (endpoint.size() > 300 || !ValidId(entry.confirmed) || !ValidId(entry.rejected) ||
           entry.rejections < 0 || entry.rejections > kMaxRejections)
@@ -70,6 +78,7 @@ void SignalIdentityRecord::SaveLocked() const {
       value["rejected"] = entry.rejected;
       value["rejections"] = entry.rejections;
       value["rejected_since"] = entry.rejected_since;
+      value["last_rejected"] = entry.last_rejected;
     }
     servers[endpoint] = std::move(value);
   }
@@ -101,7 +110,7 @@ void SignalIdentityRecord::Confirm(const std::string& endpoint, const std::strin
   if (entry.confirmed == id && entry.rejected.empty() && entry.updated <= now &&
       now - entry.updated < kRefreshSeconds)
     return;
-  entry = Entry{id, "", 0, 0, now};
+  entry = Entry{id, "", 0, 0, 0, now};
   SaveLocked();
 }
 
@@ -110,12 +119,13 @@ void SignalIdentityRecord::Reject(const std::string& endpoint, const std::string
   if (id.empty() || !ValidId(id)) return;
   std::lock_guard lock(mutex_);
   auto& entry = EntryLocked(endpoint);
-  if (entry.rejected != id) {
+  if (entry.rejected != id || !Continuous(entry, now)) {
     entry.rejected = id;
     entry.rejections = 0;
     entry.rejected_since = now;
   }
   entry.rejections = std::min(entry.rejections + 1, kMaxRejections);
+  entry.last_rejected = now;
   entry.updated = now;
   SaveLocked();
 }
@@ -127,7 +137,8 @@ bool SignalIdentityRecord::ShouldReplace(const std::string& endpoint, const std:
   const auto found = servers_.find(endpoint);
   if (found == servers_.end()) return false;
   const auto& entry = found->second;
-  if (entry.rejected != id || entry.rejections < kMinRejections) return false;
+  if (entry.rejected != id || entry.rejections < kMinRejections || !Continuous(entry, now))
+    return false;
   if (entry.confirmed != id) return true;
   return now - entry.rejected_since >= kConfirmedRejectionSeconds;
 }

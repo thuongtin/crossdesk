@@ -1,5 +1,6 @@
 #include "runtime/signaling_check.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -19,7 +20,8 @@
 
 namespace crossdesk {
 namespace {
-// Server đóng challenge sau 10 giây; 30 giây đủ cho DNS, TLS và một lần nối lại.
+// Server đóng challenge sau 10 giây; 30 giây tính từ lúc lệnh bắt đầu đủ cho
+// việc tạo khoá, DNS, TLS và một lần nối lại.
 constexpr auto kTimeout = std::chrono::seconds(30);
 
 #if defined(_WIN32)
@@ -104,7 +106,8 @@ int RunSignalingCheck(const char* report_path) {
   params.on_connection_status = OnConnectionStatus;
   params.on_net_status_report = OnNetStatusReport;
   params.on_signal_exchange = OnExchange;
-  params.user_id = SignalingProbe::kProbeId;
+  const auto login_id = SignalingProbe::LoginId();
+  params.user_id = login_id.c_str();
   params.user_data = probe.get();
   const auto minirtc_logs = (root / "minirtc").string();
   MiniRtcPeerPtr* peer = MiniRtcCreatePeerWithLogDirectory(&params, minirtc_logs.c_str());
@@ -112,7 +115,10 @@ int RunSignalingCheck(const char* report_path) {
     probe->Fail("cannot create the signaling peer");
   } else {
     if (MiniRtcInit(peer) != 0) probe->Fail("cannot start signaling");
-    if (!probe->Wait(kTimeout)) probe->Fail("timed out before the replacement challenge");
+    const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+        started + kTimeout - std::chrono::steady_clock::now());
+    if (!probe->Wait(std::max(remaining, std::chrono::milliseconds::zero())))
+      probe->Fail("timed out before the replacement challenge");
     MiniRtcDestroyPeer(&peer);
   }
 

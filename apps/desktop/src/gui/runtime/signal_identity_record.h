@@ -23,12 +23,18 @@ namespace crossdesk {
 // thì phải bị từ chối liên tục ít nhất kConfirmedRejectionSeconds, vì trường
 // hợp đó chỉ xảy ra khi server xoá thiết bị (retention) hoặc server đang lỗi.
 //
+// Hai lần từ chối chỉ thuộc cùng một chuỗi khi cách nhau không quá
+// kRejectionGapSeconds. App tự thử lại tối đa khoảng 90 giây một lần, nên
+// khoảng trống dài hơn nghĩa là app đã tắt hoặc mất mạng; khi đó không có bằng
+// chứng server từ chối suốt thời gian ấy, và chuỗi bắt đầu lại từ đầu.
+//
 // Tệp chỉ chứa ID và mốc thời gian, không chứa mật khẩu. Dùng được từ nhiều
 // luồng; lỗi đọc ghi đĩa không ném ngoại lệ ra ngoài.
 class SignalIdentityRecord {
  public:
   static constexpr int kMinRejections = 2;
   static constexpr int64_t kConfirmedRejectionSeconds = 30 * 60;
+  static constexpr int64_t kRejectionGapSeconds = 10 * 60;
   static constexpr size_t kMaxServers = 32;
 
   explicit SignalIdentityRecord(std::filesystem::path path);
@@ -50,9 +56,12 @@ class SignalIdentityRecord {
     std::string rejected;
     int rejections = 0;
     int64_t rejected_since = 0;
+    int64_t last_rejected = 0;
     int64_t updated = 0;
   };
 
+  // Lần từ chối gần nhất còn đủ mới để lần tiếp theo nối vào cùng chuỗi.
+  static bool Continuous(const Entry& entry, int64_t now);
   void Load();
   void SaveLocked() const;
   Entry& EntryLocked(const std::string& endpoint);

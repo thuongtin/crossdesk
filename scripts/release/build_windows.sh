@@ -44,8 +44,12 @@ scp "${SSH_OPTS[@]}" -P "$PORT" "$SCRIPT_DIR/windows/build.ps1" "$HOST:$REMOTE_R
 scp "${SSH_OPTS[@]}" -P "$PORT" "$RELEASE_NOTES" "$HOST:$REMOTE_ROOT_SCP/tools/$REMOTE_NOTES"
 
 log "Running Windows build on $HOST"
+# Bản publish phải chạy được bước kiểm kết nối signaling; build.ps1 dừng ngay từ đầu nếu phiên SSH
+# không elevated, thay vì build xong mới trượt.
+REQUIRE_SIGNALING=""
+[[ "$MODE" == "publish" ]] && REQUIRE_SIGNALING=" -RequireSignalingCheck"
 ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" \
-    "powershell -NoProfile -ExecutionPolicy Bypass -File \"$REMOTE_ROOT\\tools\\build.ps1\" -Root \"$REMOTE_ROOT\" -RepoUrl \"$FORK_URL\" -Commit $COMMIT -Version $VERSION -PublicKey $FORK_UPDATE_PUBLIC_KEY -ReleaseNotes \"$REMOTE_ROOT\\tools\\$REMOTE_NOTES\""
+    "powershell -NoProfile -ExecutionPolicy Bypass -File \"$REMOTE_ROOT\\tools\\build.ps1\" -Root \"$REMOTE_ROOT\" -RepoUrl \"$FORK_URL\" -Commit $COMMIT -Version $VERSION -PublicKey $FORK_UPDATE_PUBLIC_KEY -ReleaseNotes \"$REMOTE_ROOT\\tools\\$REMOTE_NOTES\"$REQUIRE_SIGNALING"
 
 STAGING="$(mktemp -d "${TMPDIR:-/tmp}/crossdesk-release-windows.XXXXXX")"
 log "Copying Windows artifacts back"
