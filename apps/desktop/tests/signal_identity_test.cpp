@@ -24,6 +24,8 @@ using crossdesk::TrustedDevices;
 using nlohmann::json;
 using Stage = MiniRtcSignalExchangeStage;
 
+constexpr const char* kHost = "signal.example";
+constexpr int kPort = 9099;
 constexpr const char* kEndpoint = "signal.example:9099";
 // Mật khẩu giả dùng để kiểm tra rằng tệp ghi ID không bao giờ chứa mật khẩu.
 constexpr const char* kPassword = "Pw7Secret";
@@ -110,7 +112,7 @@ json ProbeChallenge(bool password_required) {
 
 // Probe đã mở WebSocket và gửi yêu cầu đăng nhập mặc định của MiniRTC.
 std::unique_ptr<SignalingProbe> OpenedProbe(const std::filesystem::path& profile) {
-  auto probe = std::make_unique<SignalingProbe>(profile, kEndpoint);
+  auto probe = std::make_unique<SignalingProbe>(profile, kHost, kPort);
   ProbeSend(*probe, Stage::PrepareLogin, Prepare(SignalingProbe::LoginId()));
   return probe;
 }
@@ -252,6 +254,25 @@ int main() {
                  "the replacement must be reported so the pending change is cleared");
   }
 
+  // Lần đổi mật khẩu bắt đầu trên kết nối đang ghi nhận: lúc kết nối lại, các
+  // lần từ chối mật khẩu cũ không được tính tới khi lần đổi bị huỷ.
+  {
+    auto record = std::make_shared<SignalIdentityRecord>(root / "paused.json");
+    DeviceLogin login;
+    login.TrackIdentity(record, kEndpoint);
+    login.PauseTracking(true);
+    for (int attempt = 0; attempt < 3; ++attempt)
+      ok &= Expect(RejectedConnection(login, identity).size == 0,
+                   "a paused tracker must report the rejection to MiniRTC");
+    ok &= Expect(!record->ShouldReplace(kEndpoint, "914193933", Now()),
+                 "a paused tracker must leave no rejection evidence");
+    login.PauseTracking(false);
+    ok &= Expect(RejectedConnection(login, identity).size == 0,
+                 "a resumed tracker must start counting from the first rejection");
+    ok &= Expect(IsRegistration(RejectedConnection(login, identity), identity),
+                 "a resumed tracker must request a replacement ID again");
+  }
+
   // Lần đổi mật khẩu dang dở còn sót của ID đã bị thay (app dừng giữa lúc lưu
   // ID mới và lúc dọn yêu cầu cũ) phải bị bỏ ở lần kết nối sau.
   ok &= Expect(DeviceLogin::OtherDevice("914193933@NewPw1", "123456780@NewPw2"),
@@ -264,6 +285,47 @@ int main() {
                "a missing active ID must not discard the pending change");
   ok &= Expect(!DeviceLogin::OtherDevice("", "123456780@NewPw2"),
                "no pending change means nothing to discard");
+
+  // Điều kiện ghi nhận dùng chung cho app và probe: chỉ server mặc định, không
+  // phải GUI gắn với host chạy nền, và theo CountsRejections khi đang đổi mật khẩu.
+  {
+    using crossdesk::IdentityTrackingState;
+    const auto cache_dir = root / "tracking-cache";
+    std::filesystem::create_directories(cache_dir, error);
+    std::shared_ptr<SignalIdentityRecord> record;
+    DeviceLogin self_hosted;
+    IdentityTrackingState state;
+    state.self_hosted = true;
+    ok &= Expect(!self_hosted.TrackIdentityIf(state, record, cache_dir, kHost, kPort) && !record,
+                 "a self-hosted server must never track or replace device IDs");
+    DeviceLogin frontend;
+    state = {};
+    state.managed_host_frontend = true;
+    ok &= Expect(!frontend.TrackIdentityIf(state, record, cache_dir, kHost, kPort) && !record,
+                 "a GUI that fronts a background host must not track device IDs");
+    DeviceLogin pending;
+    state = {};
+    state.has_pending_change = true;
+    state.trying_pending = true;
+    ok &= Expect(!pending.TrackIdentityIf(state, record, cache_dir, kHost, kPort) && !record,
+                 "the pending password attempt must not track device IDs");
+    DeviceLogin tracked;
+    ok &= Expect(tracked.TrackIdentityIf({}, record, cache_dir, "Signal.Example", kPort) &&
+                     record != nullptr,
+                 "the default server must track device IDs");
+    RejectedConnection(tracked, identity);
+    ok &= Expect(SignalIdentityRecord(cache_dir / DeviceLogin::kIdentityRecordFile)
+                     .ShouldReplace(kEndpoint, "914193933", Now()) == false &&
+                     ReadText(cache_dir / DeviceLogin::kIdentityRecordFile)
+                         .find(kEndpoint) != std::string::npos,
+                 "the tracked rejection must be stored under the server key in the cache");
+    auto shared = record;
+    DeviceLogin next;
+    ok &= Expect(next.TrackIdentityIf({}, record, cache_dir, kHost, kPort) && record == shared,
+                 "later connections must reuse the same record");
+    ok &= Expect(IsRegistration(RejectedConnection(next, identity), identity),
+                 "a rejection on the next connection must request a replacement ID");
+  }
 
   // ID controller (C-) không bao giờ tự đăng ký.
   {
@@ -413,7 +475,7 @@ int main() {
 
   // Bước kiểm của release gate đi tới challenge đăng ký mà không ký nó.
   {
-    SignalingProbe probe(root / "probe-ok", kEndpoint);
+    SignalingProbe probe(root / "probe-ok", kHost, kPort);
     json request;
     ok &= Expect(ProbeSend(probe, Stage::PrepareLogin, Prepare(SignalingProbe::LoginId()),
                            &request) > 0 &&
@@ -460,7 +522,7 @@ int main() {
                      ProbeError(*known) == "server holds a device key for the probe ID",
                  "a server that knows the probe ID must fail the check");
 
-    auto no_password = std::make_unique<SignalingProbe>(root / "probe-no-password", kEndpoint);
+    auto no_password = std::make_unique<SignalingProbe>(root / "probe-no-password", kHost, kPort);
     ProbeSend(*no_password, Stage::PrepareLogin, Prepare(SignalingProbe::kProbeId));
     ok &= Expect(ProbeSend(*no_password, Stage::IncomingMessage, ProbeChallenge(true)) == -1 &&
                      ProbeError(*no_password) == "app did not send the cached password",

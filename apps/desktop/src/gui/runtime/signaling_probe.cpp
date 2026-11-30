@@ -42,17 +42,21 @@ std::string ErrorCode(const json& message) {
 }
 }  // namespace
 
-SignalingProbe::SignalingProbe(const std::filesystem::path& profile,
-                               const std::string& endpoint)
+SignalingProbe::SignalingProbe(const std::filesystem::path& profile, const std::string& host,
+                               int port)
     : identity_(std::make_unique<TrustedDevices>(profile / "keys", profile / "cache")) {
-  auto record = std::make_shared<SignalIdentityRecord>(profile / "signal_identities.json");
-  // Ghi sẵn các lần từ chối trước đó, để lần từ chối trên kết nối này vừa đủ
-  // ngưỡng và app phải xin ID mới, đúng như máy mang ID upstream cũ.
-  const auto now = std::chrono::duration_cast<std::chrono::seconds>(
-      std::chrono::system_clock::now().time_since_epoch()).count();
-  for (int i = 1; i < SignalIdentityRecord::kMinRejections; ++i)
-    record->Reject(endpoint, kProbeId, now);
-  login_.TrackIdentity(std::move(record), endpoint);
+  // Ghi sẵn vào tệp các lần từ chối trước đó, để lần từ chối trên kết nối này
+  // vừa đủ ngưỡng và app phải xin ID mới, đúng như máy mang ID upstream cũ. Sổ
+  // ghi mà app gắn được đọc lại từ tệp, nên tên tệp và khoá server cũng được kiểm.
+  {
+    SignalIdentityRecord seed(profile / DeviceLogin::kIdentityRecordFile);
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    for (int i = 1; i < SignalIdentityRecord::kMinRejections; ++i)
+      seed.Reject(SignalIdentityRecord::Endpoint(host, port), kProbeId, now);
+  }
+  std::shared_ptr<SignalIdentityRecord> record;
+  tracked_ = login_.TrackIdentityIf(IdentityTrackingState{}, record, profile, host, port);
 }
 
 SignalingProbe::~SignalingProbe() = default;
@@ -64,6 +68,11 @@ int SignalingProbe::Exchange(MiniRtcSignalExchangeStage stage, const char* messa
     const auto parsed = json::parse(message, message + size);
     if (stage != MiniRtcSignalExchangeStage::PrepareLogin)
       return Incoming(parsed, response, capacity);
+    if (!tracked_) {
+      Reach(kWebSocketOpen);
+      Finish(false, "app does not replace rejected IDs on the default server");
+      return -1;
+    }
     const int result = login_.Exchange(stage, parsed, identity_.get(), response, capacity);
     const auto request = result > 0 ? json::parse(response, response + result) : json();
     if (result <= 0 || request.value("user_id", "") != kProbeId ||

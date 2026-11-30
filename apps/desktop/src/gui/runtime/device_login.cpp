@@ -23,9 +23,19 @@ void DeviceLogin::TrackIdentity(std::shared_ptr<SignalIdentityRecord> record,
   endpoint_ = std::move(endpoint);
 }
 
+bool DeviceLogin::TrackIdentityIf(const IdentityTrackingState& state,
+                                  std::shared_ptr<SignalIdentityRecord>& record,
+                                  const std::filesystem::path& cache_dir,
+                                  const std::string& host, int port) {
+  if (!TracksIdentity(state)) return false;
+  if (!record) record = std::make_shared<SignalIdentityRecord>(cache_dir / kIdentityRecordFile);
+  TrackIdentity(record, SignalIdentityRecord::Endpoint(host, port));
+  return true;
+}
+
 std::optional<nlohmann::json> DeviceLogin::Rejected(const std::string& id) {
   // Kết nối controller (C-) chỉ mượn ID của thiết bị, không được tự đăng ký.
-  if (!record_ || id.empty() || id.rfind("C-", 0) == 0) return std::nullopt;
+  if (!record_ || tracking_paused_ || id.empty() || id.rfind("C-", 0) == 0) return std::nullopt;
   const auto now = Now();
   record_->Reject(endpoint_, id, now);
   if (!record_->ShouldReplace(endpoint_, id, now)) return std::nullopt;

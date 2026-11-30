@@ -47,9 +47,13 @@ public:
   bool StopAcceptingIfIdle() { return callbacks_.StopAcceptingIfIdle(); }
   void StopAccepting() { callbacks_.StopAccepting(); }
   bool IsActive() const { return callbacks_.IsActive(); }
-  void TrackIdentity(std::shared_ptr<SignalIdentityRecord> record, std::string endpoint) {
-    device_login_.TrackIdentity(std::move(record), std::move(endpoint));
+  bool TrackIdentityIf(const IdentityTrackingState& state,
+                       std::shared_ptr<SignalIdentityRecord>& record,
+                       const std::filesystem::path& cache_dir, const std::string& host,
+                       int port) {
+    return device_login_.TrackIdentityIf(state, record, cache_dir, host, port);
   }
+  void PauseIdentityTracking(bool paused) { device_login_.PauseTracking(paused); }
   auto EnterCallback() { return callbacks_.Enter(); }
   void Deactivate() { callbacks_.Close(); }
 

@@ -41,8 +41,10 @@ class SignalingProbe {
   static constexpr char kReplacementChallenge[] = "replacement_challenge";
 
   // Tạo khoá thiết bị và sổ ghi ID trong thư mục profile (phải là thư mục tạm
-  // riêng của lần chạy). Ném ngoại lệ khi không tạo được khoá.
-  SignalingProbe(const std::filesystem::path& profile, const std::string& endpoint);
+  // riêng của lần chạy) cho server `host:port`. Sổ ghi được gắn qua đúng hàm mà
+  // app dùng cho server mặc định (DeviceLogin::TrackIdentityIf). Ném ngoại lệ khi
+  // không tạo được khoá.
+  SignalingProbe(const std::filesystem::path& profile, const std::string& host, int port);
   ~SignalingProbe();
 
   // Chuỗi user_id truyền cho MiniRTC: ID kèm mật khẩu đã lưu, như app thật.
@@ -73,6 +75,7 @@ class SignalingProbe {
 
   std::unique_ptr<TrustedDevices> identity_;
   DeviceLogin login_;
+  bool tracked_ = false;
   mutable std::mutex mutex_;
   std::condition_variable changed_;
   bool done_ = false;

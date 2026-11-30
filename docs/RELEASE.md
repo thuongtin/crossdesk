@@ -365,8 +365,10 @@ một lần); khoảng trống dài hơn, ví dụ máy tắt qua đêm, hoặc 
 hoặc mới, nên một lần từ chối riêng lẻ không chứng minh ID đã hỏng: app không ghi nhận lần thử bằng
 mật khẩu đang chờ, và chỉ ghi nhận lần từ chối của mật khẩu đang dùng sau khi server đã từ chối dứt
 khoát (đòi mật khẩu mà máy không có, hoặc `AUTHENTICATION_FAILED`) cả mật khẩu đang chờ. Lỗi mạng và
-mã lỗi tạm không tính; nếu lần thử mật khẩu đang chờ chỉ gặp lỗi mạng, app thử lại nó trước. Ngưỡng
-hai kết nối và 30 phút ở trên vẫn giữ nguyên. GUI gắn với host chạy nền (service Windows) không tự
+mã lỗi tạm không tính; nếu lần thử mật khẩu đang chờ chỉ gặp lỗi mạng, app thử lại nó trước. Lần đổi
+mật khẩu bắt đầu khi đang kết nối cũng làm chính kết nối đó ngừng ghi nhận (kể cả lúc nó tự kết
+nối lại) tới khi lần đổi bị huỷ; sau khi đổi xong hay chưa rõ kết quả, app tạo kết nối mới và quyết
+định lại như trên. Ngưỡng hai kết nối và 30 phút ở trên vẫn giữ nguyên. GUI gắn với host chạy nền (service Windows) không tự
 đăng nhập nên cũng không ghi nhận; chính host ghi nhận và thay ID. Chỉ server mặc định của fork được
 ghi nhận và thay ID: mọi server tự dựng dùng chung một chỗ lưu ID, nên ID mà server tự dựng B cấp
 sẽ đè mất ID của server tự dựng A khi quay lại A. Với server tự dựng, app giữ hành vi cũ. Khi lưu ID
@@ -387,7 +389,10 @@ ID thật của máy build:
    nó, nên challenge phải đòi mật khẩu; app phải trả lời có chữ ký và gửi mật khẩu đã lưu (mốc
    `password_sent`). Server trả `AUTHENTICATION_FAILED` vì không có thiết bị nào mang ID đó, trước
    khi so mật khẩu, nên bước này không chạm bộ giới hạn đăng nhập sai theo ID. Hồ sơ tạm đã có sẵn một lần từ chối,
-   nên app phải xin ID mới ngay trên kết nối này (mốc `replacement_requested`).
+   nên app phải xin ID mới ngay trên kết nối này (mốc `replacement_requested`). Probe gắn sổ ghi ID
+   qua đúng hàm mà app dùng khi kết nối tới server mặc định (`DeviceLogin::TrackIdentityIf`, điều
+   kiện nằm ở `DeviceLogin::TracksIdentity`), nên khi app thôi thay ID trên server mặc định thì
+   probe trượt ngay sau mốc `websocket_open`.
 3. Server gửi challenge cho yêu cầu cấp ID mới (mốc `replacement_challenge`). Probe kiểm challenge
    đúng định dạng rồi dừng mà không ký, nên server không tạo thiết bị nào.
 

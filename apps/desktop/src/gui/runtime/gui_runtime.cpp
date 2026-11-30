@@ -302,7 +302,7 @@ int GuiRuntime::CreateConnectionPeer() {
     if (settings_.ClearPendingPasswordChange()) pending_identity.clear();
   }
   bool try_pending_identity = false;
-  bool track_identity = false;
+  bool pending_rejected = false;
   {
     std::lock_guard<std::mutex> lock(password_change_mutex_);
     if (pending_identity.empty()) {
@@ -319,24 +319,17 @@ int GuiRuntime::CreateConnectionPeer() {
     try_pending_identity = credential_recovery_in_progress_ &&
                            credential_recovery_attempt_pending_ &&
                            !pending_identity.empty();
-    track_identity = DeviceLogin::CountsRejections(!pending_identity.empty(),
-        try_pending_identity, credential_recovery_pending_rejected_);
+    pending_rejected = credential_recovery_pending_rejected_;
   }
   // Mật khẩu trong định danh do server cấp và chỉ đổi được khi đang kết nối,
   // nên ID có khoá rỗng bị từ chối mật khẩu đã lưu thì không còn cách nào đăng
-  // nhập lại. Khi còn một lần đổi mật khẩu chưa xác nhận, chỉ ghi nhận sau khi
-  // server đã từ chối cả hai mật khẩu (DeviceLogin::CountsRejections). GUI gắn
-  // với host chạy nền thì không tự đăng nhập signaling. Chỉ server mặc định
-  // được thay ID: mọi server tự dựng dùng chung một chỗ lưu ID, nên ID mà một
-  // server tự dựng cấp sẽ đè mất ID của server tự dựng trước đó.
-  if (track_identity && !self_hosted && !managed_host_frontend_) {
-    if (!signal_identity_record_) {
-      signal_identity_record_ = std::make_shared<SignalIdentityRecord>(
-          std::filesystem::path(cache_path_) / "signal_identities.json");
-    }
-    peer_events_->TrackIdentity(signal_identity_record_,
-        SignalIdentityRecord::Endpoint(signal_server_ip, signal_server_port));
-  }
+  // nhập lại. Điều kiện ghi nhận nằm ở DeviceLogin::TracksIdentity; probe của
+  // release gate gọi cùng hàm với trạng thái server mặc định.
+  peer_events_->TrackIdentityIf(
+      {self_hosted, managed_host_frontend_, !pending_identity.empty(),
+       try_pending_identity, pending_rejected},
+      signal_identity_record_, std::filesystem::path(cache_path_), signal_server_ip,
+      signal_server_port);
 
 #if defined(__linux__) && !defined(__OHOS__)
   // Publish the committed identity; an unconfirmed recovery credential must

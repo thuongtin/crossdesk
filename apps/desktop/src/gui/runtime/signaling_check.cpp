@@ -90,7 +90,7 @@ int RunSignalingCheck(const char* report_path) {
     port = config.GetDefaultSignalServerPort();
     const auto endpoint = SignalIdentityRecord::Endpoint(host, port);
     report["endpoint"] = endpoint;
-    probe = std::make_unique<SignalingProbe>(root, endpoint);
+    probe = std::make_unique<SignalingProbe>(root, host, port);
   } catch (const std::exception&) {
     report["error"] = "cannot prepare the probe identity";
     report["log_directory"] = root.filename().string();
