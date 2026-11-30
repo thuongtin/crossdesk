@@ -376,8 +376,8 @@ ID thật của máy build:
 2. Đăng nhập bằng ID `release-gate-probe` kèm một mật khẩu giả đã lưu, đúng như máy mang ID và mật
    khẩu upstream. ID không phải số nên server không bao giờ cấp nó và không có khoá thiết bị cho
    nó, nên challenge phải đòi mật khẩu; app phải trả lời có chữ ký và gửi mật khẩu đã lưu (mốc
-   `password_sent`). Server trả `AUTHENTICATION_FAILED` vì ID chưa gắn khoá, trước khi so mật khẩu,
-   nên bước này không chạm bộ giới hạn đăng nhập sai theo ID. Hồ sơ tạm đã có sẵn một lần từ chối,
+   `password_sent`). Server trả `AUTHENTICATION_FAILED` vì không có thiết bị nào mang ID đó, trước
+   khi so mật khẩu, nên bước này không chạm bộ giới hạn đăng nhập sai theo ID. Hồ sơ tạm đã có sẵn một lần từ chối,
    nên app phải xin ID mới ngay trên kết nối này (mốc `replacement_requested`).
 3. Server gửi challenge cho yêu cầu cấp ID mới (mốc `replacement_challenge`). Probe kiểm challenge
    đúng định dạng rồi dừng mà không ký, nên server không tạo thiết bị nào.
