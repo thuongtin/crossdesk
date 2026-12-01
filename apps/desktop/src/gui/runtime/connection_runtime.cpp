@@ -831,11 +831,15 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     props->connection_status_.store(MiniRtcConnectionStatus::MiniRtcConnectionConnecting);
     std::string remote_id_with_pwd = remote_id + "@" + props->remote_password_;
     if (props->peer_) {
+      // Arm the deadline before Join: the remote offer can reach
+      // DispatchConnectionStatus on a MiniRTC thread before Join returns, and
+      // a later Start() would erase that answer (or re-arm a finished attempt).
+      props->join_deadline_.Start();
       ret = MiniRtcJoinConnection(props->peer_, remote_id_with_pwd.c_str());
       if (0 == ret) {
         props->rejoin_ = false;
-        props->join_deadline_.Start();
       } else {
+        props->join_deadline_.Stop();
         props->rejoin_ = true;
         need_to_rejoin_ = true;
       }

@@ -1,5 +1,9 @@
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
+#include <string>
 
 #include "runtime/join_deadline.h"
 
@@ -9,6 +13,22 @@ bool Expect(bool condition, const char* message) {
   if (condition) return true;
   std::cerr << message << '\n';
   return false;
+}
+
+std::string ReadConnectionRuntime() {
+  // Đi ngược từ thư mục chạy test lên gốc repo để đọc mã nguồn thật.
+  for (auto dir = std::filesystem::current_path(); !dir.empty();
+       dir = dir.parent_path()) {
+    const auto file = dir / "apps/desktop/src/gui/runtime/connection_runtime.cpp";
+    if (std::filesystem::exists(dir / "xmake.lua") && std::filesystem::exists(file)) {
+      std::ifstream stream(file, std::ios::binary);
+      std::ostringstream content;
+      content << stream.rdbuf();
+      return content.str();
+    }
+    if (dir == dir.parent_path()) break;
+  }
+  return {};
 }
 
 }  // namespace
@@ -92,6 +112,18 @@ int main() {
                  "a late offer after the timeout must not re-arm the deadline");
     ok &= Expect(deadline.Expired() == Expiry::no_answer,
                  "a late offer must not change the reported reason");
+  }
+
+  {
+    // Offer của máy từ xa có thể tới (Answered) trước khi Join trả về, nên
+    // ConnectTo phải bật hạn chót trước khi gọi Join, nếu không Start() sẽ
+    // xoá mất dấu đã trả lời và phiên đang chạy bị đóng nhầm sau 30 giây.
+    const std::string source = ReadConnectionRuntime();
+    const auto start = source.find("join_deadline_.Start()");
+    const auto join = source.find("MiniRtcJoinConnection(");
+    ok &= Expect(!source.empty(), "connection_runtime.cpp must be readable from the repo");
+    ok &= Expect(start != std::string::npos && join != std::string::npos && start < join,
+                 "ConnectTo must arm the join deadline before calling Join");
   }
 
   if (ok) std::cout << "join_deadline_test passed\n";
