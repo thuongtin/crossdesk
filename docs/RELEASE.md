@@ -232,7 +232,8 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     `v1.7.7-8-20261130` crash ở mọi kết nối trên macOS 14 đến 26, cả khi điều khiển lẫn khi được
     điều khiển. Recipe `deps/thirdparty/glib_macos` bỏ `pipe2` khỏi phép dò của glib trên macOS;
   - các file Mach-O đó cũng không chứa chuỗi lỗi `Skia Metal Renderer: Failed to retrieve next
-    drawable for rendering` của runtime Slint 1.17.1 chưa vá. Lỗi này làm display link dừng khi màn
+    drawable for rendering` của runtime Slint 1.17.1 chưa vá (vùng release notes nhúng được bỏ qua,
+    nên notes có thể trích chuỗi này). Lỗi này làm display link dừng khi màn
     hình khoá, nên cửa sổ đứng ở khung hình cũ (có khi trắng hẳn) sau khi mở khoá; bản tới
     `v1.7.7-10-20261201` bị lỗi này. Patch `1.17.1-macos-metal-occluded-drawable.patch` của recipe
     `deps/thirdparty/slint` bỏ chuỗi đó;
