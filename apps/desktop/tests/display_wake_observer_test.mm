@@ -120,6 +120,20 @@ int main() {
                    consume < app.find("\n}\n", tick),
                "Tick must redraw the windows after a display wake");
 
+  // Cửa sổ xem phải vẽ lại khung hình đã lưu trên bề mặt video native, vì máy từ xa
+  // đang đứng yên có thể không gửi khung hình mới nào.
+  const auto redraw = app.find("void GuiApplication::RedrawAfterDisplayWake() {");
+  const auto invalidate = app.find("view.presenter.InvalidateSurface();", redraw);
+  ok &= Expect(redraw != std::string::npos && invalidate != std::string::npos &&
+                   invalidate < app.find("\n}\n", redraw),
+               "a display wake must redraw the cached frame of every viewer window");
+  const auto presenter = ReadSource("apps/desktop/src/gui/rendering/slint_video_presenter.cpp");
+  const auto forward = presenter.find("void SlintVideoPresenter::InvalidateSurface() {");
+  ok &= Expect(forward != std::string::npos &&
+                   presenter.find("metal_renderer->InvalidateSurface();", forward) <
+                       presenter.find("\n}\n", forward),
+               "the presenter must invalidate the native Metal video surface");
+
   // Patch Slint phải được đăng ký cho macOS cùng một config riêng trong cache.
   const auto recipe = ReadSource("deps/thirdparty/slint/xmake.lua");
   const auto macos = recipe.find("elseif is_plat(\"macosx\") then");

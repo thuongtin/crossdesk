@@ -1215,6 +1215,12 @@ bool MacMetalVideoRenderer::NeedsSurfaceRedraw() const {
       std::memory_order_acquire);
 }
 
+void MacMetalVideoRenderer::InvalidateSurface() {
+  if (impl_) {
+    impl_->native_surface_needs_redraw->store(true, std::memory_order_release);
+  }
+}
+
 MacMetalVideoRenderer::RenderOutcome MacMetalVideoRenderer::RenderLatest(
     std::string_view remote_id, double top_inset_points) {
   if (!IsReady() || !IsAttached()) {

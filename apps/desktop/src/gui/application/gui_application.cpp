@@ -2783,10 +2783,13 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
 // A window that is occluded while the screen is locked or asleep cannot get a
 // Metal drawable, so Slint skips its frames. Draw every window once the screen
 // wakes or unlocks, so none of them keeps showing a frame from before the lock.
+// The native video surface is redrawn from its cached frame, because an idle
+// remote desktop may send no new frame.
 void GuiApplication::RedrawAfterDisplayWake() {
   for (const auto& window : {ui_->main, ui_->wall}) window->window().request_redraw();
   for (auto& [id, view] : ui_->streams) {
     view.window->window().request_redraw();
+    view.presenter.InvalidateSurface();
     NotifyVideoFrameReady(*view.session);
   }
   for (auto& [id, notification] : ui_->transfer_notifications)

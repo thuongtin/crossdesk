@@ -63,6 +63,11 @@ class MacMetalVideoRenderer final : public VideoRenderer {
   // scale, stream selection, and retry work without a full session sync.
   bool NeedsSurfaceRedraw() const;
 
+  // Marks the native surface so the next render draws the cached frame again
+  // even without a new decoded frame, e.g. after the display wakes or the
+  // screen unlocks while the remote desktop is idle.
+  void InvalidateSurface();
+
   // Draws the newest queued frame for |remote_id|. top_inset_points reserves
   // Slint's tab strip above the native video surface. A rendered outcome
   // carries metadata from the exact slot submitted to the command buffer.
