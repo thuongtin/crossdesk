@@ -120,6 +120,7 @@ if build_cli then
             {version = "3.3.2", system = false, override = true})
         includes(path.join(source_dir, "deps/thirdparty/openssl"))
         includes(path.join(source_dir, "deps/submodules/minirtc"))
+        includes(path.join(source_dir, "deps/thirdparty/glib_macos"))
     end
     includes(path.join(source_dir, "apps/cli/xmake.lua"))
 end

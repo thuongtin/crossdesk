@@ -1,0 +1,25 @@
+diff --git a/meson.build b/meson.build
+index 5c58e61..3223edf 100644
+--- a/meson.build
++++ b/meson.build
+@@ -813,6 +813,20 @@ if host_system != 'aix'
+   functions += ['splice']
+ endif
+ 
++# CrossDesk: phép thử chỉ link của Meson thấy pipe2 trong SDK macOS mới dù hàm chỉ có từ
++# macOS 27 và bị weak-link. GLib gọi nó không kiểm tra khi tạo main context, nên máy
++# macOS cũ hơn crash ở địa chỉ 0. Dùng nhánh pipe + fcntl sẵn có trên mọi bản macOS.
++if host_system == 'darwin'
++  functions_without_pipe2 = []
++  foreach f : functions
++    if f != 'pipe2'
++      functions_without_pipe2 += f
++    endif
++  endforeach
++  functions = functions_without_pipe2
++  have_func_pipe2 = false
++endif
++
+ foreach f : functions
+   if cc.has_function(f)
+     define = 'HAVE_' + f.underscorify().to_upper()

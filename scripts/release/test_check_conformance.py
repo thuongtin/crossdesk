@@ -1,4 +1,5 @@
-"""Kiểm thử phần kiểm Scripts của gói macOS và báo cáo kiểm kết nối signaling trong check_conformance.py.
+"""Kiểm thử phần kiểm Scripts và weak import của gói macOS cùng báo cáo kiểm kết nối signaling trong
+check_conformance.py.
 
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
 """
@@ -7,6 +8,8 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -178,6 +181,77 @@ class SignalingReportTest(unittest.TestCase):
             f"windows: gate/signaling/windows.json checked '{gate.UPSTREAM_SIGNALING_HOST}:9099', "
             f"not {gate.SIGNALING_ENDPOINT}",
         ])
+
+
+
+class WeakImportsTest(unittest.TestCase):
+    # Đầu ra `nm -m` của file thực thi v1.7.7-8: glib weak-import pipe2, còn VideoToolbox thì được phép.
+    NM_OUTPUT = (
+        "                 (undefined) weak external __availability_version_check (from libSystem)\n"
+        "                 (undefined) weak external _kVTCompressionPropertyKey_SpatialAdaptiveQPLevel "
+        "(from VideoToolbox)\n"
+        "                 (undefined) weak external _pipe2 (from libSystem)\n"
+        "                 (undefined) external _pipe (from libSystem)\n"
+    )
+
+    def test_pipe2_is_reported(self):
+        self.assertEqual(gate.libsystem_weak_imports(self.NM_OUTPUT), ["_pipe2"])
+
+    def test_availability_check_other_libraries_and_strong_imports_pass(self):
+        output = "".join(line for line in self.NM_OUTPUT.splitlines(keepends=True) if "_pipe2" not in line)
+        self.assertEqual(gate.libsystem_weak_imports(output), [])
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("clang"), "needs clang on macOS")
+    def test_weak_import_in_a_real_binary_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "weak.c"
+            binary = Path(directory) / "weak"
+            # pipe có trong mọi SDK; khai báo weak_import cho nó giống hệt cách SDK mới khai báo pipe2.
+            source.write_text("extern int pipe(int fds[2]) __attribute__((weak_import));\n"
+                              "int main(void) { int fds[2]; return pipe(fds); }\n", encoding="utf-8")
+            subprocess.run(["clang", "-o", str(binary), str(source)], check=True)
+            self.assertEqual(gate.check_macos_weak_imports("test.pkg:weak", binary), [
+                "test.pkg:weak: weak-imports _pipe from libSystem; on macOS releases without them "
+                "an unchecked call jumps to address 0",
+            ])
+            source.write_text("extern int pipe(int fds[2]);\n"
+                              "int main(void) { int fds[2]; return pipe(fds); }\n", encoding="utf-8")
+            subprocess.run(["clang", "-o", str(binary), str(source)], check=True)
+            self.assertEqual(gate.check_macos_weak_imports("test.pkg:weak", binary), [])
+
+    @unittest.skipUnless(sys.platform == "darwin" and all(shutil.which(tool) for tool in
+                                                          ("clang", "pkgbuild", "productbuild")),
+                         "needs clang, pkgbuild and productbuild on macOS")
+    def test_weak_import_in_a_bundled_dylib_fails_the_package(self):
+        # glib nằm trong file thực thi, nhưng một thư viện khác có thể được đóng gói thành dylib; gate
+        # phải mở gói thật và kiểm cả Contents/Frameworks, không chỉ file thực thi.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contents = root / "payload" / "CrossDesk.app" / "Contents"
+            (contents / "MacOS").mkdir(parents=True)
+            (contents / "Frameworks").mkdir()
+            program = root / "main.c"
+            program.write_text("int main(void) { return 0; }\n", encoding="utf-8")
+            for name in ("CrossDesk", "crossdesk_updater"):
+                subprocess.run(["clang", "-o", str(contents / "MacOS" / name), str(program)], check=True)
+            library = root / "weak.c"
+            library.write_text("extern int pipe(int fds[2]) __attribute__((weak_import));\n"
+                               "int open_pipe(int fds[2]) { return pipe(fds); }\n", encoding="utf-8")
+            subprocess.run(["clang", "-dynamiclib", "-o", str(contents / "Frameworks" / "libweak.dylib"),
+                            str(library)], check=True)
+            component = root / "component.pkg"
+            package = root / "CrossDesk-test.pkg"
+            subprocess.run(["pkgbuild", "--root", str(root / "payload"), "--identifier",
+                            "test.crossdesk.gate", "--version", "1", "--install-location", "/Applications",
+                            str(component)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["productbuild", "--package", str(component), str(package)], check=True,
+                           stdout=subprocess.DEVNULL)
+            _, problems = gate.macos_binaries(package)
+            weak = [problem for problem in problems if "weak-imports" in problem]
+            self.assertEqual(weak, [
+                "CrossDesk-test.pkg:libweak.dylib: weak-imports _pipe from libSystem; on macOS releases "
+                "without them an unchecked call jumps to address 0",
+            ])
 
 
 if __name__ == "__main__":
