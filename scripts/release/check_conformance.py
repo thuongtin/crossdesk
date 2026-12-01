@@ -9,6 +9,8 @@ và trường Depends khai báo đủ thư viện mà app nạp bằng dlopen. V
 chứa nguyên văn mục Changes của release notes (nội dung hộp thoại Release Notes sau khi cài).
 Với gói macOS, file thực thi và dylib đi kèm không được weak-import hàm của libSystem: hàm đó vắng
 trên bản macOS cũ hơn SDK và lời gọi không kiểm tra sẽ nhảy tới địa chỉ 0.
+Chúng cũng không được mang runtime Slint chưa vá drawable của Metal (cửa sổ đứng ở khung hình cũ
+sau khi mở khoá màn hình).
 Mọi tệp trong gói (và bộ cài Windows) không được chứa thư mục home hay tên tài khoản của máy build,
 lấy từ máy đang chạy gate và từ tệp gate/build-identity/<nền tảng>.txt do script build ghi ra.
 Mỗi nền tảng còn phải có báo cáo gate/signaling/<nền tảng>.json do script build ghi ra khi chạy chính
@@ -80,6 +82,10 @@ POSTINSTALL_PREFIX = [TARGET_GUARD, HELPER_INSTALL_CALL]
 # ký hiệu mà clang tự sinh cho @available.
 ALLOWED_LIBSYSTEM_WEAK_IMPORTS = frozenset({"__availability_version_check"})
 LIBSYSTEM_WEAK_IMPORT = re.compile(r"\(undefined\) weak external (\S+) \(from libSystem[^)]*\)")
+# Runtime Slint 1.17.1 chưa vá trả lỗi này khi CAMetalLayer không cấp drawable (màn hình khoá, cửa sổ bị
+# che), và lỗi đó làm display link dừng nên cửa sổ đứng ở khung hình cũ sau khi mở khoá. Bản vá
+# 1.17.1-macos-metal-occluded-drawable.patch bỏ chuỗi này; còn thấy nó nghĩa là gói mang runtime chưa vá.
+UNPATCHED_SLINT_METAL_ERROR = b"Skia Metal Renderer: Failed to retrieve next drawable for rendering"
 # Marker mà about_resources.lua đặt ngay trước notes nhúng trong file thực thi chính; hai nơi phải đổi cùng nhau.
 NOTES_MARKER = b"crossdesk-installed-release-notes\n"
 
@@ -198,6 +204,34 @@ def check_macos_weak_imports(label, binary):
             f"them an unchecked call jumps to address 0"]
 
 
+def without_embedded_notes(data):
+    """Bỏ mọi vùng notes nhúng (từ marker tới NUL kết thúc) khỏi một file thực thi.
+
+    Notes là chữ do người viết, có thể trích nguyên văn một thông báo lỗi; chỉ phần còn lại mới là
+    mã và chuỗi của chương trình. Marker không có NUL theo sau thì giữ nguyên phần sau nó, để vùng
+    không trọn vẹn không che mất phần còn lại của file.
+    """
+    parts = []
+    start = 0
+    while (index := data.find(NOTES_MARKER, start)) != -1:
+        end = data.find(b"\0", index + len(NOTES_MARKER))
+        if end == -1:
+            break
+        parts.append(data[start:index])
+        start = end + 1
+    parts.append(data[start:])
+    # Nối bằng NUL để hai phần kề nhau không ghép thành một chuỗi mới.
+    return b"\0".join(parts)
+
+
+def check_slint_metal_patch(label, data):
+    """Báo lỗi khi một file Mach-O mang runtime Slint chưa có bản vá drawable của Metal."""
+    if UNPATCHED_SLINT_METAL_ERROR not in without_embedded_notes(data):
+        return []
+    return [f"{label}: carries the unpatched Slint Metal renderer, which stops redrawing a window "
+            f"while the screen is locked and leaves it stale after unlock"]
+
+
 def macos_binaries(package):
     """Trả về các file thực thi cần kiểm và lỗi về phần helper cập nhật của gói."""
     with tempfile.TemporaryDirectory(prefix="crossdesk-gate-") as directory:
@@ -228,6 +262,7 @@ def macos_binaries(package):
         machos += sorted((apps[0] / "Contents" / "Frameworks").glob("*.dylib"))
         for macho in machos:
             problems += check_macos_weak_imports(f"{package.name}:{macho.name}", macho)
+            problems += check_slint_metal_patch(f"{package.name}:{macho.name}", macho.read_bytes())
         # Trình gỡ cài chạy bằng sudo nên không được nằm trong bundle mà admin sửa được không cần mật khẩu.
         if (apps[0] / "Contents" / "Resources" / "uninstall.sh").exists():
             problems.append(f"{package.name}: the application bundle contains uninstall.sh")

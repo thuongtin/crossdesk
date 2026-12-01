@@ -1,4 +1,4 @@
-"""Kiểm thử phần kiểm Scripts và weak import của gói macOS cùng báo cáo kiểm kết nối signaling trong
+"""Kiểm thử phần kiểm Scripts, weak import và runtime Slint của gói macOS cùng báo cáo kiểm kết nối signaling trong
 check_conformance.py.
 
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
@@ -184,6 +184,33 @@ class SignalingReportTest(unittest.TestCase):
 
 
 
+PACKAGE_TOOLS = sys.platform == "darwin" and all(shutil.which(tool) for tool in
+                                                 ("clang", "pkgbuild", "productbuild"))
+
+
+def build_package(root, library_name, library_source):
+    """Dựng một gói .pkg tối giản có CrossDesk.app với một dylib biên dịch từ library_source."""
+    contents = root / "payload" / "CrossDesk.app" / "Contents"
+    (contents / "MacOS").mkdir(parents=True)
+    (contents / "Frameworks").mkdir()
+    program = root / "main.c"
+    program.write_text("int main(void) { return 0; }\n", encoding="utf-8")
+    for name in ("CrossDesk", "crossdesk_updater"):
+        subprocess.run(["clang", "-o", str(contents / "MacOS" / name), str(program)], check=True)
+    library = root / "library.c"
+    library.write_text(library_source, encoding="utf-8")
+    subprocess.run(["clang", "-dynamiclib", "-o", str(contents / "Frameworks" / library_name),
+                    str(library)], check=True)
+    component = root / "component.pkg"
+    package = root / "CrossDesk-test.pkg"
+    subprocess.run(["pkgbuild", "--root", str(root / "payload"), "--identifier",
+                    "test.crossdesk.gate", "--version", "1", "--install-location", "/Applications",
+                    str(component)], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["productbuild", "--package", str(component), str(package)], check=True,
+                   stdout=subprocess.DEVNULL)
+    return package
+
+
 class WeakImportsTest(unittest.TestCase):
     # Đầu ra `nm -m` của file thực thi v1.7.7-8: glib weak-import pipe2, còn VideoToolbox thì được phép.
     NM_OUTPUT = (
@@ -219,39 +246,76 @@ class WeakImportsTest(unittest.TestCase):
             subprocess.run(["clang", "-o", str(binary), str(source)], check=True)
             self.assertEqual(gate.check_macos_weak_imports("test.pkg:weak", binary), [])
 
-    @unittest.skipUnless(sys.platform == "darwin" and all(shutil.which(tool) for tool in
-                                                          ("clang", "pkgbuild", "productbuild")),
-                         "needs clang, pkgbuild and productbuild on macOS")
+    @unittest.skipUnless(PACKAGE_TOOLS, "needs clang, pkgbuild and productbuild on macOS")
     def test_weak_import_in_a_bundled_dylib_fails_the_package(self):
         # glib nằm trong file thực thi, nhưng một thư viện khác có thể được đóng gói thành dylib; gate
         # phải mở gói thật và kiểm cả Contents/Frameworks, không chỉ file thực thi.
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            contents = root / "payload" / "CrossDesk.app" / "Contents"
-            (contents / "MacOS").mkdir(parents=True)
-            (contents / "Frameworks").mkdir()
-            program = root / "main.c"
-            program.write_text("int main(void) { return 0; }\n", encoding="utf-8")
-            for name in ("CrossDesk", "crossdesk_updater"):
-                subprocess.run(["clang", "-o", str(contents / "MacOS" / name), str(program)], check=True)
-            library = root / "weak.c"
-            library.write_text("extern int pipe(int fds[2]) __attribute__((weak_import));\n"
-                               "int open_pipe(int fds[2]) { return pipe(fds); }\n", encoding="utf-8")
-            subprocess.run(["clang", "-dynamiclib", "-o", str(contents / "Frameworks" / "libweak.dylib"),
-                            str(library)], check=True)
-            component = root / "component.pkg"
-            package = root / "CrossDesk-test.pkg"
-            subprocess.run(["pkgbuild", "--root", str(root / "payload"), "--identifier",
-                            "test.crossdesk.gate", "--version", "1", "--install-location", "/Applications",
-                            str(component)], check=True, stdout=subprocess.DEVNULL)
-            subprocess.run(["productbuild", "--package", str(component), str(package)], check=True,
-                           stdout=subprocess.DEVNULL)
+            package = build_package(Path(directory), "libweak.dylib",
+                                    "extern int pipe(int fds[2]) __attribute__((weak_import));\n"
+                                    "int open_pipe(int fds[2]) { return pipe(fds); }\n")
             _, problems = gate.macos_binaries(package)
             weak = [problem for problem in problems if "weak-imports" in problem]
             self.assertEqual(weak, [
                 "CrossDesk-test.pkg:libweak.dylib: weak-imports _pipe from libSystem; on macOS releases "
                 "without them an unchecked call jumps to address 0",
             ])
+
+
+class SlintMetalPatchTest(unittest.TestCase):
+    PROBLEM = ("test.pkg:libslint_cpp.dylib: carries the unpatched Slint Metal renderer, which stops "
+               "redrawing a window while the screen is locked and leaves it stale after unlock")
+
+    def test_unpatched_runtime_is_reported(self):
+        data = b"\0prefix\0" + gate.UNPATCHED_SLINT_METAL_ERROR + b"\0suffix"
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data), [self.PROBLEM])
+
+    def test_patched_runtime_passes(self):
+        # Bản vá vẫn giữ các thông báo lỗi khác của renderer Metal.
+        data = b"\0Skia Metal Renderer: Failed to create command buffer\0"
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data), [])
+
+    def test_error_quoted_in_release_notes_passes(self):
+        # Release notes nhúng trong file thực thi chính được trích nguyên văn lỗi cũ.
+        notes = b"- Fixed \"" + gate.UNPATCHED_SLINT_METAL_ERROR + b"\" after unlock"
+        data = b"\0code\0" + gate.NOTES_MARKER + notes + b"\0more code\0"
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:CrossDesk", data), [])
+
+    def test_unpatched_runtime_next_to_release_notes_is_reported(self):
+        # Chuỗi lỗi nằm ngoài vùng notes, trước hoặc sau nó, vẫn bị báo.
+        notes = gate.NOTES_MARKER + b"- Changes\0"
+        error = gate.UNPATCHED_SLINT_METAL_ERROR
+        for data in (b"\0" + error + b"\0" + notes, notes + error + b"\0",
+                     notes + b"\0" + notes + error):
+            self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data),
+                             [self.PROBLEM])
+
+    def test_notes_without_terminator_do_not_hide_the_rest(self):
+        # Marker không có NUL theo sau thì phần sau marker vẫn được kiểm.
+        data = b"\0" + gate.NOTES_MARKER + b"- Changes " + gate.UNPATCHED_SLINT_METAL_ERROR
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data),
+                         [self.PROBLEM])
+
+    def test_removing_notes_does_not_join_strings(self):
+        # Hai nửa chuỗi lỗi kẹp một vùng notes không được ghép lại thành chuỗi lỗi.
+        error = gate.UNPATCHED_SLINT_METAL_ERROR
+        data = error[:20] + gate.NOTES_MARKER + b"- Changes\0" + error[20:]
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:CrossDesk", data), [])
+
+    @unittest.skipUnless(PACKAGE_TOOLS, "needs clang, pkgbuild and productbuild on macOS")
+    def test_unpatched_dylib_fails_the_package(self):
+        # Gate phải đọc dylib trong Contents/Frameworks của gói thật, nơi runtime Slint được đóng gói.
+        message = gate.UNPATCHED_SLINT_METAL_ERROR.decode("ascii")
+        with tempfile.TemporaryDirectory() as directory:
+            package = build_package(Path(directory), "libslint_cpp.dylib",
+                                    f'const char* next_drawable_error(void) {{ return "{message}"; }}\n')
+            _, problems = gate.macos_binaries(package)
+            self.assertIn(self.PROBLEM.replace("test.pkg", package.name), problems)
+        with tempfile.TemporaryDirectory() as directory:
+            package = build_package(Path(directory), "libslint_cpp.dylib",
+                                    "const char* next_drawable_error(void) { return 0; }\n")
+            _, problems = gate.macos_binaries(package)
+            self.assertEqual([problem for problem in problems if "Slint" in problem], [])
 
 
 if __name__ == "__main__":

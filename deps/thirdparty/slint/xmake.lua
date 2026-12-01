@@ -27,6 +27,13 @@ package("slint")
         add_configs("accesskit_macos_kvo", {description = "Preserve AppKit observers on window teardown", default = true, type = "boolean", readonly = true})
         add_patches("1.17.1", path.join(os.scriptdir(), "patches/1.17.1-macos-accesskit-kvo.patch"),
             "ed51c3125bad6a69fe5dcf212c5c8a0c360ab97c6e1095afe7e10bd5ec3b1b96")
+        -- While the screen is locked a window that was visible gets no Metal
+        -- drawable. Skip frames of an occluded window and retry a missing
+        -- drawable instead of pausing the display link, which left the window
+        -- stale after unlock. Keep the fixed runtime in its own cache.
+        add_configs("macos_metal_occluded", {description = "Retry Metal frames of occluded windows", default = true, type = "boolean", readonly = true})
+        add_patches("1.17.1", path.join(os.scriptdir(), "patches/1.17.1-macos-metal-occluded-drawable.patch"),
+            "91a0249d60fb00ab6c51ae5db174f305cb7ae2d8fb8fccdc755cafb239b72b46")
     end
 
     add_configs("shared", {description = "Build the Slint runtime as a shared library", default = true, type = "boolean", readonly = true})

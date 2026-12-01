@@ -309,6 +309,15 @@ function setup_targets()
                 "apps/desktop/src/log", "libs/wire/include")
             add_files("apps/desktop/tests/macos_keyboard_tap_state_test.cpp")
             add_frameworks("ApplicationServices")
+
+        target("display_wake_observer_test")
+            set_kind("binary")
+            set_languages("c++20")
+            set_default(false)
+            add_includedirs("apps/desktop/src/platform/macos/gui")
+            add_files("apps/desktop/src/platform/macos/gui/display_wake_observer.mm",
+                "apps/desktop/tests/display_wake_observer_test.mm", {mxxflags = "-fobjc-arc"})
+            add_frameworks("AppKit")
     end
 
     target("windows_sas_guard_test")
@@ -873,6 +882,8 @@ function setup_targets()
                 "apps/desktop/src/platform/macos/gui/metal_video_renderer.mm",
                 "apps/desktop/src/platform/macos/gui/video_frame_scheduler.mm",
                 "apps/desktop/src/platform/macos/gui/video_renderer_factory_metal.mm")
+            add_files("apps/desktop/src/platform/macos/gui/display_wake_observer.mm",
+                {mxxflags = "-fobjc-arc"})
             add_frameworks("Security", "UniformTypeIdentifiers", {public = true})
             add_includedirs("apps/desktop/src/platform/macos/gui",
                 "apps/desktop/src/platform/macos/gui/tray")

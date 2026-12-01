@@ -101,6 +101,10 @@ Bạn có thể cài trực tiếp từ [App Store](https://apps.apple.com/app/i
 
 ---
 
+## Cửa sổ CrossDesk trên macOS trắng hoặc đứng hình sau khi mở khoá màn hình
+
+Bản cũ hơn v1.7.7-11 có thể để cửa sổ chính, DeskHub hay cửa sổ xem đứng ở khung hình cũ (có khi trắng hẳn) sau khi khoá rồi mở khoá màn hình, cho tới khi có thay đổi khác buộc cửa sổ vẽ lại. Cập nhật CrossDesk lên bản mới nhất: từ v1.7.7-11, cửa sổ bị che không còn làm dừng việc vẽ, và CrossDesk vẽ lại mọi cửa sổ khi màn hình thức dậy hoặc được mở khoá.
+
 <a id="english"></a>
 
 ## English
@@ -121,6 +125,7 @@ Bạn có thể cài trực tiếp từ [App Store](https://apps.apple.com/app/i
 | Privacy screen does not activate for a mobile connection | Use **Privacy screen** in the native mobile floating menu. Update both clients if the entry is missing. Automatic activation also requires the host setting and a supported user desktop; older or Web controllers connected at the same time may prevent it. Locking on disconnect is separate. |
 | Mac host has no monitor attached | In a signed-in session with Screen Recording permission, **Create a virtual display when no monitor is connected** is on by default. When only the macOS placeholder or no output is available, CrossDesk creates a virtual display at 1920×1080. During a connection, select **Settings → Resolution** in the control bar to switch to 2560×1440 or 3840×2160 (4K). CrossDesk reuses existing displays, including Snug. The managed display remains available between connections and is released when idle after a monitor is attached or the setting is disabled. |
 | Windows host has no monitor attached | CrossDesk automatically selects a capture method and tries the bundled virtual display. Check that CrossDesk Service is installed and running. Unattended mode prefers a saved resolution, otherwise 1920×1080. If the driver is unavailable, resolution and frame rate may be limited. Reconnect after attaching a physical monitor to check recovery. |
+| Blank or frozen macOS window after unlocking the screen | Releases before v1.7.7-11 could leave the main window, DeskHub or a viewer window showing an old (sometimes white) frame after the screen was locked and unlocked, until something else made it redraw. Update CrossDesk: from v1.7.7-11 an occluded window no longer stops drawing, and CrossDesk redraws every window when the display wakes or the screen is unlocked. |
 | Removing the bundled virtual display driver | The installer removes a driver installed by CrossDesk. For a portable build, uninstall “USB Mobile Monitor Virtual Display” in Device Manager when it is no longer needed. |
 | Saved password no longer works | Use six case-sensitive ASCII letters or digits. ID password changes require a server connection; wait for confirmation. Direct IP has a separate password that applies immediately after a successful change. Enter the new password on the controller. |
 | Correct password but device is not trusted | Copy the controller’s pairing information, add it to the host’s trusted list, and compare fingerprints. Mobile: Settings → This device’s pairing info. Older clients and the current terminal CLI do not support this restriction. |

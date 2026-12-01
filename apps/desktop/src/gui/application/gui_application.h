@@ -66,6 +66,8 @@ private:
   void Tick();
 #ifdef _WIN32
   void TickLocalHost();
+#elif defined(__APPLE__)
+  void RedrawAfterDisplayWake();
 #endif
   void PollUpdateCheck();
   void ExportDiagnosticLogs();

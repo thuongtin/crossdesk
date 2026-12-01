@@ -321,6 +321,15 @@ bool SlintVideoPresenter::NeedsRedraw() const {
 #endif
 }
 
+void SlintVideoPresenter::InvalidateSurface() {
+#if defined(__APPLE__)
+  if (auto* metal_renderer =
+          dynamic_cast<MacMetalVideoRenderer*>(impl_->renderer.get())) {
+    metal_renderer->InvalidateSurface();
+  }
+#endif
+}
+
 SlintVideoPresenter::PresentResult SlintVideoPresenter::Present(
     const Frame& incoming_frame) {
 #if !defined(__APPLE__) && !defined(__OHOS__)
