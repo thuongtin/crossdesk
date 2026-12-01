@@ -1824,8 +1824,10 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
   }
   main->set_force_relay_enabled(config_center_->IsForceRelay());
   main->set_self_hosted_enabled(enable_self_hosted_);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   // The machine setting can also be changed by the CLI or another admin.
+  // macOS và Linux cũng đọc đăng ký thật (LaunchAgent, tệp .desktop) vì nó có thể
+  // bị xoá ngoài app; nếu giữ giá trị cũ thì lần lưu sau sẽ tạo lại đăng ký.
   enable_autostart_ = config_center_->IsEnableAutostart();
 #endif
   main->set_autostart_enabled(enable_autostart_);
@@ -3757,7 +3759,16 @@ void GuiApplication::SyncMainWindow() {
     main->set_latest_version(UiText(latest_version_));
     main->set_release_name(UiText(release_name_));
     main->set_release_date(UiText(release_date_));
-    main->set_settings_session_active(HasActiveSession());
+    const bool session_active = HasActiveSession();
+    main->set_settings_session_active(session_active);
+#ifdef _WIN32
+    // Chưa gắn vào host nền thì bật Auto Start sẽ đóng peer signaling của GUI để
+    // service nhận ID (PrepareSharedGuiIdentity), nên controller đang kết nối vào
+    // qua signaling bị ngắt; Settings nêu lý do này dưới công tắc đang bị khóa.
+    // Phiên direct IP hay phiên điều khiển máy khác không bị ngắt nên không tính.
+    main->set_autostart_handover(SupportsServiceAutostart() && !shared_identity_ &&
+                                 session_active && HasSignalingController());
+#endif
   }
   if (show_offline_warning_window_) {
     ui_->main->set_offline_warning(UiText(offline_warning_text_));

@@ -42,6 +42,18 @@ bool GuiRuntime::HasActiveSession() {
                      });
 }
 
+bool GuiRuntime::HasSignalingController() {
+  // CloseConnectionPeer chỉ ngắt các controller này; phiên direct IP ("lan/")
+  // và phiên điều khiển máy khác dùng peer riêng nên vẫn giữ.
+  std::shared_lock lock(connection_status_mutex_);
+  return std::any_of(connection_status_.begin(), connection_status_.end(),
+                     [](const auto& entry) {
+                       return entry.first.rfind("lan/", 0) != 0 &&
+                              (entry.second == MiniRtcConnectionStatus::MiniRtcConnectionConnecting ||
+                               entry.second == MiniRtcConnectionStatus::MiniRtcConnectionConnected);
+                     });
+}
+
 void GuiRuntime::MuteRemoteAudio(const std::shared_ptr<RemoteSession>& props) {
   if (!props) return;
   std::lock_guard delivery_lock(audio_delivery_mutex_);

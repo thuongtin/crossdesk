@@ -147,7 +147,11 @@ bool DisableAutostart(const std::string& app_name) {
 
 bool IsAutostartEnabled(const std::string& app_name) {
   const std::filesystem::path path = AutostartPath(app_name);
-  return !path.empty() && std::filesystem::is_regular_file(path);
+  if (path.empty()) return false;
+  // Settings đọc giá trị này lúc khởi động, nên lỗi quyền truy cập thư mục chỉ
+  // làm công tắc hiện OFF, không được ném ngoại lệ làm app thoát.
+  std::error_code error;
+  return std::filesystem::is_regular_file(path, error) && !error;
 }
 
 }  // namespace crossdesk::platform

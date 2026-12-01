@@ -16574,6 +16574,36 @@
       "tr": "Uzak bilgisayar ekran yakalamayı başlatamadı. Uzak bilgisayarda CrossDesk'i yeniden başlatın, ardından yeniden bağlanın.",
       "he": "המחשב המרוחק לא הצליח להתחיל לכידת מסך. הפעילו מחדש את CrossDesk במחשב המרוחק, ואז התחברו מחדש.",
       "vi": "Máy tính từ xa không thể bắt đầu ghi màn hình. Hãy khởi động lại CrossDesk trên máy tính từ xa, rồi kết nối lại."
+    },
+    "CrossDesk 连接进行中时，视频编码格式、强制中继连接、自托管配置、文件接收保存路径、开机自启和启用守护进程无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。": {
+      "zh-Hans": "CrossDesk 连接进行中时，视频编码格式、强制中继连接、自托管配置、文件接收保存路径、开机自启和启用守护进程无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
+      "en": "While a CrossDesk session is active, “Video codec”, “Force relay connection”, “Self-hosted server”, “File Transfer Save Path”, “Auto Start” and “Enable Daemon” are locked. To change them, end all sessions; if you reach this computer only through CrossDesk, use another remote access tool.",
+      "ru": "Пока идёт сеанс CrossDesk, параметры «Видеокодек», «Только через ретранслятор», «Собственный сервер», «Путь сохранения файлов», «Автозапуск» и «Включить демон» заблокированы. Чтобы изменить их, завершите все сеансы; если вы подключаетесь к этому компьютеру только через CrossDesk, воспользуйтесь другим средством удалённого доступа.",
+      "zh-Hant": "CrossDesk 連線進行中時，影片編碼格式、強制中繼連線、自託管配置、檔案接收儲存路徑、開機自啟和啟用守護程序無法變更。如需變更，請中斷所有連線；如果只能透過 CrossDesk 存取本機，請改用其他遠端工具。",
+      "ja": "CrossDesk のセッション中は、「ビデオコーデック」「強制リレー接続」「セルフホストサーバー」「ファイル転送の保存パス」「オートスタート」「デーモンを有効にする」を変更できません。変更するにはすべてのセッションを終了してください。このコンピューターに CrossDesk でしか接続できない場合は、別のリモートアクセスツールを使用してください。",
+      "ko": "CrossDesk 세션 중에는 '비디오 코덱', '강제 릴레이 연결', '자체 호스팅 서버', '파일 전송 저장 경로', '자동 시작', '데몬 활성화'를 바꿀 수 없습니다. 변경하려면 모든 세션을 종료하세요. 이 컴퓨터에 CrossDesk로만 접속한다면 다른 원격 접속 도구를 사용하세요.",
+      "de": "Solange eine CrossDesk-Sitzung aktiv ist, sind „Videocodec“, „Relaisverbindung erzwingen“, „Selbstgehosteter Server“, „Speicherpfad für die Dateiübertragung“, „Autostart“ und „Daemon aktivieren“ gesperrt. Beenden Sie alle Sitzungen, um sie zu ändern; wenn Sie diesen Computer nur über CrossDesk erreichen, verwenden Sie ein anderes Fernzugriffstool.",
+      "fr": "Pendant une session CrossDesk, « Codec vidéo », « Forcer la connexion du relais », « Serveur auto-hébergé », « Chemin d'enregistrement du transfert de fichiers », « Démarrage automatique » et « Activer le démon » sont verrouillés. Pour les modifier, terminez toutes les sessions ; si vous n'accédez à cet ordinateur que par CrossDesk, utilisez un autre outil d'accès à distance.",
+      "es": "Mientras haya una sesión de CrossDesk activa, «Códec de vídeo», «Conexión del relé de fuerza», «Servidor autohospedado», «Ruta para guardar la transferencia de archivos», «Inicio automático» y «Habilitar demonio» están bloqueados. Para cambiarlos, finalice todas las sesiones; si solo accede a este equipo mediante CrossDesk, use otra herramienta de acceso remoto.",
+      "pt-BR": "Durante uma sessão do CrossDesk, \"Codec de vídeo\", \"Forçar conexão do relé\", \"Servidor auto-hospedado\", \"Caminho para salvar transferência de arquivos\", \"Início automático\" e \"Habilitar Daemon\" ficam bloqueados. Para alterá-los, encerre todas as sessões; se você só acessa este computador pelo CrossDesk, use outra ferramenta de acesso remoto.",
+      "tr": "Bir CrossDesk oturumu sürerken \"Video kodlama biçimi\", \"Aktarıcı üzerinden bağlanmaya zorla\", \"Özel sunucu yapılandırması\", \"Alınan dosyaların kayıt yolu\", \"Açılışta başlat\" ve \"Arka plan hizmetini etkinleştir\" değiştirilemez. Değiştirmek için tüm oturumları sonlandırın; bu bilgisayara yalnızca CrossDesk ile erişiyorsanız başka bir uzaktan erişim aracı kullanın.",
+      "he": "כל עוד חיבור CrossDesk פעיל, ההגדרות \"קודק וידאו\", \"חיבור דרך ממסר בלבד\", \"שרת באירוח עצמי\", \"נתיב שמירה לקבצים שמתקבלים\", \"הפעלה אוטומטית\" ו\"הפעלת שירות הרקע\" נעולות. כדי לשנות אותן, נתקו את כל החיבורים; אם אתם מגיעים למחשב הזה רק דרך CrossDesk, השתמשו בכלי גישה מרחוק אחר.",
+      "vi": "Khi đang có phiên CrossDesk, các mục “Codec video”, “Buộc kết nối qua relay”, “Cấu hình máy chủ self-host”, “Đường dẫn lưu tệp nhận”, “Tự khởi động cùng hệ thống” và “Bật daemon” bị khóa. Muốn thay đổi, hãy kết thúc mọi phiên; nếu chỉ truy cập máy này qua CrossDesk, hãy dùng một công cụ điều khiển từ xa khác."
+    },
+    "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。": {
+      "zh-Hans": "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。",
+      "en": "Turning on Auto Start hands this device's ID to the background service and ends the current CrossDesk session, so it can't be turned on during a session.",
+      "ru": "При включении «Автозапуска» ID этого устройства передаётся фоновой службе, а текущий сеанс CrossDesk завершается, поэтому во время сеанса его нельзя включить.",
+      "zh-Hant": "開啟「開機自啟」會把本機 ID 交給背景服務，並中斷目前的 CrossDesk 連線，因此連線期間無法開啟。",
+      "ja": "「オートスタート」をオンにすると、このデバイスの ID がバックグラウンドサービスに引き継がれ、現在の CrossDesk セッションが終了するため、セッション中はオンにできません。",
+      "ko": "'자동 시작'을 켜면 이 기기의 ID가 백그라운드 서비스로 넘어가고 현재 CrossDesk 세션이 종료되므로, 세션 중에는 켤 수 없습니다.",
+      "de": "Beim Einschalten von „Autostart“ übernimmt der Hintergrunddienst die ID dieses Geräts und die aktuelle CrossDesk-Sitzung endet; daher lässt es sich während einer Sitzung nicht einschalten.",
+      "fr": "Activer « Démarrage automatique » confie l'ID de cet appareil au service en arrière-plan et met fin à la session CrossDesk en cours ; il ne peut donc pas être activé pendant une session.",
+      "es": "Al activar «Inicio automático», el servicio en segundo plano asume el ID de este dispositivo y la sesión actual de CrossDesk termina, por eso no se puede activar durante una sesión.",
+      "pt-BR": "Ativar \"Início automático\" passa o ID deste dispositivo para o serviço em segundo plano e encerra a sessão atual do CrossDesk, por isso não é possível ativá-lo durante uma sessão.",
+      "tr": "\"Açılışta başlat\" açılınca bu cihazın kimliği arka plan hizmetine devredilir ve geçerli CrossDesk oturumu sona erer; bu yüzden oturum sürerken açılamaz.",
+      "he": "הפעלת \"הפעלה אוטומטית\" מעבירה את המזהה של המכשיר הזה לשירות הרקע ומסיימת את חיבור CrossDesk הנוכחי, ולכן אי אפשר להפעיל אותה במהלך חיבור.",
+      "vi": "Bật “Tự khởi động cùng hệ thống” sẽ chuyển ID của máy này sang dịch vụ nền và kết thúc phiên CrossDesk hiện tại, nên không bật được khi đang có phiên."
     }
   },
   "desktop": {
@@ -17204,7 +17234,9 @@
     "松手复制 ",
     " 项到此目录",
     "远端 → 本机",
-    "本机 → 远端"
+    "本机 → 远端",
+    "CrossDesk 连接进行中时，视频编码格式、强制中继连接、自托管配置、文件接收保存路径、开机自启和启用守护进程无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
+    "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。"
   ],
   "platforms": {
     "desktop": [
@@ -17876,7 +17908,9 @@
       "远程电脑正在录制屏幕，但画面未能到达此窗口。请重新连接；如果问题持续，请检查两台电脑的网络。",
       "远程电脑未允许 CrossDesk 录制屏幕。请在那台 Mac 上打开“系统设置 > 隐私与安全性 > 录屏与系统录音”（较早的 macOS 中称为“屏幕录制”），开启 CrossDesk，然后在那台电脑上重新启动 CrossDesk。",
       "远程屏幕处于睡眠或关闭状态，正在等待唤醒...若持续如此，请唤醒远程电脑或检查其显示器是否已连接。",
-      "远程电脑无法开始屏幕录制。请在远程电脑上重新启动 CrossDesk，然后重新连接。"
+      "远程电脑无法开始屏幕录制。请在远程电脑上重新启动 CrossDesk，然后重新连接。",
+      "CrossDesk 连接进行中时，视频编码格式、强制中继连接、自托管配置、文件接收保存路径、开机自启和启用守护进程无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
+      "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。"
     ],
     "android": [
       " · 已完成",

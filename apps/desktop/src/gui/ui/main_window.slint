@@ -806,6 +806,9 @@ export component MainWindow inherits Window {
     in-out property <string> server-port: "";
     in-out property <string> self-host-settings-error: "";
     in property <bool> settings-session-active: false;
+    // Windows: GUI chưa gắn vào host nền và đang có phiên. Bật Auto Start lúc này sẽ chuyển
+    // ID sang service và ngắt phiên đang mở, nên dưới nhóm Startup nói rõ lý do công tắc bị khóa.
+    in property <bool> autostart-handover: false;
 
     callback copy-local-id() -> bool;
     callback toggle-password-visibility;
@@ -3330,6 +3333,12 @@ export component MainWindow inherits Window {
                         padding: 0px;
                         padding-right: settings-dialog.scrollbar-gutter; padding-bottom: 4px;
                         spacing: 14px;
+                        // Nêu đúng tên các mục khóa theo phiên (không phải mọi mục xám, ví dụ
+                        // LAN listener xám vì direct IP đang tắt), kèm lý do và cách đổi.
+                        if root.settings-session-active: Text {
+                            text: GalleryStrings.texts[319]; wrap: word-wrap;
+                            font-size: 12px; color: WorkbenchStyle.muted;
+                        }
                         SettingsGroup {
                             title: GalleryStrings.texts[114]; rows: 1;
                             SettingsRow {
@@ -3459,9 +3468,13 @@ export component MainWindow inherits Window {
                             }
                             SettingsToggleRow { label: UiStrings.daemon; checked <=> root.daemon-enabled; enabled: !root.settings-session-active; divider: false; }
                         }
+                        // Auto Start đang tắt và bật nó sẽ ngắt phiên: thay dòng mô tả bằng lý do khóa.
                         if root.service-autostart-platform: Text {
-                            text: root.service-autostart-hint; wrap: word-wrap;
-                            font-size: 13px; color: WorkbenchStyle.muted;
+                            text: root.autostart-handover && !root.autostart-enabled
+                                ? GalleryStrings.texts[320] : root.service-autostart-hint;
+                            wrap: word-wrap; font-size: 13px;
+                            color: root.autostart-handover && !root.autostart-enabled
+                                ? #a15c07 : WorkbenchStyle.muted;
                         }
 
                     }

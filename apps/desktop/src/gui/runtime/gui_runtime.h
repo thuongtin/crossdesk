@@ -115,6 +115,8 @@ class GuiRuntime : protected gui_detail::GuiState {
   void HandlePendingPresenceProbe();
   void HandlePresenceProbeTimeout();
   bool HasActiveSession();
+  // Có controller kết nối vào qua peer signaling của GUI (không tính direct IP).
+  bool HasSignalingController();
   void HandleServerControllerDisconnected(const std::string& remote_id,
                                           const char* reason);
   void HandleWindowsServiceIntegration();
