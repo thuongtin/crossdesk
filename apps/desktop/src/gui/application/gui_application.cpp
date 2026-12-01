@@ -78,6 +78,7 @@
 #include "platform/windows/service/interactive_desktop.h"
 #include "platform/windows/service/unattended_config.h"
 #elif defined(__APPLE__)
+#include "platform/macos/gui/display_wake_observer.h"
 #include "platform/macos/gui/tray/mac_tray.h"
 #include "platform/macos/gui/video_frame_scheduler.h"
 #include "platform/window_drag.h"
@@ -1127,6 +1128,8 @@ struct GuiApplication::StreamView {
 struct GuiApplication::SlintUi {
 #if _WIN32
   SessionEndObserver session_end;
+#elif defined(__APPLE__)
+  DisplayWakeObserver display_wake;
 #endif
   gallery::Workspace gallery;
   std::filesystem::path gallery_path;
@@ -1568,6 +1571,8 @@ void GuiApplication::InitializeUi() {
                           ConfigCenter::CONNECTION_MODE::DIRECT_IP);
 #if _WIN32
   ui_->session_end.Start();
+#elif defined(__APPLE__)
+  ui_->display_wake.Start();
 #endif
   const auto last_presented = config_center_->GetLastPresentedRelease();
   // Fork-owned: only builds carrying the fork's notes for this version present
@@ -2774,12 +2779,32 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
   });
 }
 
+#if defined(__APPLE__)
+// A window that is occluded while the screen is locked or asleep cannot get a
+// Metal drawable, so Slint skips its frames. Draw every window once the screen
+// wakes or unlocks, so none of them keeps showing a frame from before the lock.
+void GuiApplication::RedrawAfterDisplayWake() {
+  for (const auto& window : {ui_->main, ui_->wall}) window->window().request_redraw();
+  for (auto& [id, view] : ui_->streams) {
+    view.window->window().request_redraw();
+    NotifyVideoFrameReady(*view.session);
+  }
+  for (auto& [id, notification] : ui_->transfer_notifications)
+    if (notification.window) (*notification.window)->window().request_redraw();
+  if (ui_->clipboard_notification) (*ui_->clipboard_notification)->window().request_redraw();
+  for (auto& [id, browser] : ui_->file_browsers)
+    if (browser) browser->RequestRedraw();
+}
+#endif
+
 void GuiApplication::Tick() {
 #if _WIN32
   if (ui_) {
     ui_->session_end.Start();  // Retry a transient native-window creation failure.
     if (ui_->session_end.Ending()) exit_ = true;
   }
+#elif defined(__APPLE__)
+  if (ui_ && ui_->display_wake.Consume()) RedrawAfterDisplayWake();
 #endif
   if (exit_) {
     BeginShutdown();
