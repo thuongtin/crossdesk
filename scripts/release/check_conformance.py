@@ -204,9 +204,29 @@ def check_macos_weak_imports(label, binary):
             f"them an unchecked call jumps to address 0"]
 
 
+def without_embedded_notes(data):
+    """Bỏ mọi vùng notes nhúng (từ marker tới NUL kết thúc) khỏi một file thực thi.
+
+    Notes là chữ do người viết, có thể trích nguyên văn một thông báo lỗi; chỉ phần còn lại mới là
+    mã và chuỗi của chương trình. Marker không có NUL theo sau thì giữ nguyên phần sau nó, để vùng
+    không trọn vẹn không che mất phần còn lại của file.
+    """
+    parts = []
+    start = 0
+    while (index := data.find(NOTES_MARKER, start)) != -1:
+        end = data.find(b"\0", index + len(NOTES_MARKER))
+        if end == -1:
+            break
+        parts.append(data[start:index])
+        start = end + 1
+    parts.append(data[start:])
+    # Nối bằng NUL để hai phần kề nhau không ghép thành một chuỗi mới.
+    return b"\0".join(parts)
+
+
 def check_slint_metal_patch(label, data):
     """Báo lỗi khi một file Mach-O mang runtime Slint chưa có bản vá drawable của Metal."""
-    if UNPATCHED_SLINT_METAL_ERROR not in data:
+    if UNPATCHED_SLINT_METAL_ERROR not in without_embedded_notes(data):
         return []
     return [f"{label}: carries the unpatched Slint Metal renderer, which stops redrawing a window "
             f"while the screen is locked and leaves it stale after unlock"]

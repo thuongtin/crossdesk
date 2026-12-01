@@ -275,6 +275,33 @@ class SlintMetalPatchTest(unittest.TestCase):
         data = b"\0Skia Metal Renderer: Failed to create command buffer\0"
         self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data), [])
 
+    def test_error_quoted_in_release_notes_passes(self):
+        # Release notes nhúng trong file thực thi chính được trích nguyên văn lỗi cũ.
+        notes = b"- Fixed \"" + gate.UNPATCHED_SLINT_METAL_ERROR + b"\" after unlock"
+        data = b"\0code\0" + gate.NOTES_MARKER + notes + b"\0more code\0"
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:CrossDesk", data), [])
+
+    def test_unpatched_runtime_next_to_release_notes_is_reported(self):
+        # Chuỗi lỗi nằm ngoài vùng notes, trước hoặc sau nó, vẫn bị báo.
+        notes = gate.NOTES_MARKER + b"- Changes\0"
+        error = gate.UNPATCHED_SLINT_METAL_ERROR
+        for data in (b"\0" + error + b"\0" + notes, notes + error + b"\0",
+                     notes + b"\0" + notes + error):
+            self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data),
+                             [self.PROBLEM])
+
+    def test_notes_without_terminator_do_not_hide_the_rest(self):
+        # Marker không có NUL theo sau thì phần sau marker vẫn được kiểm.
+        data = b"\0" + gate.NOTES_MARKER + b"- Changes " + gate.UNPATCHED_SLINT_METAL_ERROR
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:libslint_cpp.dylib", data),
+                         [self.PROBLEM])
+
+    def test_removing_notes_does_not_join_strings(self):
+        # Hai nửa chuỗi lỗi kẹp một vùng notes không được ghép lại thành chuỗi lỗi.
+        error = gate.UNPATCHED_SLINT_METAL_ERROR
+        data = error[:20] + gate.NOTES_MARKER + b"- Changes\0" + error[20:]
+        self.assertEqual(gate.check_slint_metal_patch("test.pkg:CrossDesk", data), [])
+
     @unittest.skipUnless(PACKAGE_TOOLS, "needs clang, pkgbuild and productbuild on macOS")
     def test_unpatched_dylib_fails_the_package(self):
         # Gate phải đọc dylib trong Contents/Frameworks của gói thật, nơi runtime Slint được đóng gói.
