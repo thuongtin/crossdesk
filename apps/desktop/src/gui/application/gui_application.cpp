@@ -3760,8 +3760,9 @@ void GuiApplication::SyncMainWindow() {
     const bool session_active = HasActiveSession();
     main->set_settings_session_active(session_active);
 #ifdef _WIN32
-    // Chưa gắn vào host nền thì lưu Auto Start sẽ đóng peer của GUI để service
-    // nhận ID (PrepareSharedGuiIdentity), nên phiên đang mở rớt một lần.
+    // Chưa gắn vào host nền thì bật Auto Start sẽ đóng peer của GUI để service
+    // nhận ID (PrepareSharedGuiIdentity), nên phiên đang mở bị ngắt; Settings nêu
+    // lý do này dưới công tắc đang bị khóa.
     main->set_autostart_handover(SupportsServiceAutostart() && !shared_identity_ &&
                                  session_active);
 #endif

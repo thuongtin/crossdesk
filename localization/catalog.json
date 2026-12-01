@@ -16575,35 +16575,35 @@
       "he": "המחשב המרוחק לא הצליח להתחיל לכידת מסך. הפעילו מחדש את CrossDesk במחשב המרוחק, ואז התחברו מחדש.",
       "vi": "Máy tính từ xa không thể bắt đầu ghi màn hình. Hãy khởi động lại CrossDesk trên máy tính từ xa, rồi kết nối lại."
     },
-    "连接进行中，灰色设置暂不可更改。断开所有连接后即可修改。": {
-      "zh-Hans": "连接进行中，灰色设置暂不可更改。断开所有连接后即可修改。",
-      "en": "Dimmed settings are locked while a session is active. End all sessions to change them.",
-      "ru": "Затемнённые параметры заблокированы во время сеанса. Завершите все сеансы, чтобы изменить их.",
-      "zh-Hant": "連線進行中，灰色設定暫時無法變更。中斷所有連線後即可修改。",
-      "ja": "セッション中は淡色表示の設定を変更できません。変更するにはすべてのセッションを終了してください。",
-      "ko": "세션 중에는 흐리게 표시된 설정을 바꿀 수 없습니다. 변경하려면 모든 세션을 종료하세요.",
-      "de": "Abgeblendete Einstellungen sind während einer Sitzung gesperrt. Beenden Sie alle Sitzungen, um sie zu ändern.",
-      "fr": "Les réglages grisés sont verrouillés pendant une session. Terminez toutes les sessions pour les modifier.",
-      "es": "Los ajustes atenuados están bloqueados durante una sesión. Finalice todas las sesiones para cambiarlos.",
-      "pt-BR": "As configurações esmaecidas ficam bloqueadas durante uma sessão. Encerre todas as sessões para alterá-las.",
-      "tr": "Soluk görünen ayarlar bir oturum sürerken değiştirilemez. Değiştirmek için tüm oturumları sonlandırın.",
-      "he": "הגדרות מעומעמות נעולות בזמן חיבור פעיל. כדי לשנות אותן, נתקו את כל החיבורים.",
-      "vi": "Các mục bị làm mờ không đổi được khi đang có phiên kết nối. Hãy kết thúc mọi phiên để thay đổi."
+    "CrossDesk 连接进行中时，灰色设置无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。": {
+      "zh-Hans": "CrossDesk 连接进行中时，灰色设置无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
+      "en": "Dimmed settings are locked while a CrossDesk session is active. To change them, end all sessions; if you reach this computer only through CrossDesk, use another remote access tool.",
+      "ru": "Затемнённые параметры заблокированы, пока идёт сеанс CrossDesk. Чтобы изменить их, завершите все сеансы; если вы подключаетесь к этому компьютеру только через CrossDesk, воспользуйтесь другим средством удалённого доступа.",
+      "zh-Hant": "CrossDesk 連線進行中時，灰色設定無法變更。如需變更，請中斷所有連線；如果只能透過 CrossDesk 存取本機，請改用其他遠端工具。",
+      "ja": "CrossDesk のセッション中は、淡色表示の設定を変更できません。変更するにはすべてのセッションを終了してください。このコンピューターに CrossDesk でしか接続できない場合は、別のリモートアクセスツールを使用してください。",
+      "ko": "CrossDesk 세션 중에는 흐리게 표시된 설정을 바꿀 수 없습니다. 변경하려면 모든 세션을 종료하세요. 이 컴퓨터에 CrossDesk로만 접속한다면 다른 원격 접속 도구를 사용하세요.",
+      "de": "Abgeblendete Einstellungen sind gesperrt, solange eine CrossDesk-Sitzung aktiv ist. Beenden Sie alle Sitzungen, um sie zu ändern; wenn Sie diesen Computer nur über CrossDesk erreichen, verwenden Sie ein anderes Fernzugriffstool.",
+      "fr": "Les réglages grisés sont verrouillés pendant une session CrossDesk. Pour les modifier, terminez toutes les sessions ; si vous n'accédez à cet ordinateur que par CrossDesk, utilisez un autre outil d'accès à distance.",
+      "es": "Los ajustes atenuados están bloqueados mientras haya una sesión de CrossDesk activa. Para cambiarlos, finalice todas las sesiones; si solo accede a este equipo mediante CrossDesk, use otra herramienta de acceso remoto.",
+      "pt-BR": "As configurações esmaecidas ficam bloqueadas durante uma sessão do CrossDesk. Para alterá-las, encerre todas as sessões; se você só acessa este computador pelo CrossDesk, use outra ferramenta de acesso remoto.",
+      "tr": "Bir CrossDesk oturumu sürerken soluk görünen ayarlar değiştirilemez. Değiştirmek için tüm oturumları sonlandırın; bu bilgisayara yalnızca CrossDesk ile erişiyorsanız başka bir uzaktan erişim aracı kullanın.",
+      "he": "הגדרות מעומעמות נעולות כל עוד חיבור CrossDesk פעיל. כדי לשנות אותן, נתקו את כל החיבורים; אם אתם מגיעים למחשב הזה רק דרך CrossDesk, השתמשו בכלי גישה מרחוק אחר.",
+      "vi": "Các mục bị làm mờ bị khóa khi đang có phiên CrossDesk. Muốn thay đổi, hãy kết thúc mọi phiên; nếu chỉ truy cập máy này qua CrossDesk, hãy dùng một công cụ điều khiển từ xa khác."
     },
-    "保存后本机将转由后台服务托管，当前连接会断开一次，之后可用同一 ID 和密码重新连接。": {
-      "zh-Hans": "保存后本机将转由后台服务托管，当前连接会断开一次，之后可用同一 ID 和密码重新连接。",
-      "en": "Saving hands this device to the background service. Active sessions drop once; reconnect with the same ID and password.",
-      "ru": "После сохранения устройством будет управлять фоновая служба. Текущие сеансы прервутся один раз; подключитесь снова с тем же ID и паролем.",
-      "zh-Hant": "儲存後本機將改由背景服務託管，目前連線會中斷一次，之後可用同一 ID 和密碼重新連線。",
-      "ja": "保存するとこのデバイスはバックグラウンドサービスに引き継がれます。現在のセッションは一度切断されますが、同じ ID とパスワードで再接続できます。",
-      "ko": "저장하면 이 기기가 백그라운드 서비스로 넘어갑니다. 현재 세션은 한 번 끊기며 같은 ID와 비밀번호로 다시 연결할 수 있습니다.",
-      "de": "Beim Speichern übernimmt der Hintergrunddienst dieses Gerät. Aktive Sitzungen werden einmal getrennt; verbinden Sie sich mit derselben ID und demselben Passwort neu.",
-      "fr": "À l'enregistrement, le service en arrière-plan prend le relais. Les sessions actives sont coupées une fois ; reconnectez-vous avec le même ID et le même mot de passe.",
-      "es": "Al guardar, el servicio en segundo plano se encarga de este dispositivo. Las sesiones activas se cortan una vez; vuelva a conectarse con el mismo ID y contraseña.",
-      "pt-BR": "Ao salvar, o serviço em segundo plano assume este dispositivo. As sessões ativas caem uma vez; reconecte com o mesmo ID e senha.",
-      "tr": "Kaydettiğinizde bu cihazı arka plan hizmeti devralır. Etkin oturumlar bir kez kesilir; aynı kimlik ve parolayla yeniden bağlanın.",
-      "he": "בשמירה, שירות הרקע יקבל את המכשיר. החיבורים הפעילים ינותקו פעם אחת; התחברו מחדש עם אותו מזהה ואותה סיסמה.",
-      "vi": "Khi lưu, dịch vụ nền sẽ tiếp quản máy này. Các phiên đang mở sẽ ngắt một lần; hãy kết nối lại bằng cùng ID và mật khẩu."
+    "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。": {
+      "zh-Hans": "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。",
+      "en": "Turning on Auto Start hands this device's ID to the background service and ends the current CrossDesk session, so it can't be turned on during a session.",
+      "ru": "При включении «Автозапуска» ID этого устройства передаётся фоновой службе, а текущий сеанс CrossDesk завершается, поэтому во время сеанса его нельзя включить.",
+      "zh-Hant": "開啟「開機自啟」會把本機 ID 交給背景服務，並中斷目前的 CrossDesk 連線，因此連線期間無法開啟。",
+      "ja": "「オートスタート」をオンにすると、このデバイスの ID がバックグラウンドサービスに引き継がれ、現在の CrossDesk セッションが終了するため、セッション中はオンにできません。",
+      "ko": "'자동 시작'을 켜면 이 기기의 ID가 백그라운드 서비스로 넘어가고 현재 CrossDesk 세션이 종료되므로, 세션 중에는 켤 수 없습니다.",
+      "de": "Beim Einschalten von „Autostart“ übernimmt der Hintergrunddienst die ID dieses Geräts und die aktuelle CrossDesk-Sitzung endet; daher lässt es sich während einer Sitzung nicht einschalten.",
+      "fr": "Activer « Démarrage automatique » confie l'ID de cet appareil au service en arrière-plan et met fin à la session CrossDesk en cours ; il ne peut donc pas être activé pendant une session.",
+      "es": "Al activar «Inicio automático», el servicio en segundo plano asume el ID de este dispositivo y la sesión actual de CrossDesk termina, por eso no se puede activar durante una sesión.",
+      "pt-BR": "Ativar \"Início automático\" passa o ID deste dispositivo para o serviço em segundo plano e encerra a sessão atual do CrossDesk, por isso não é possível ativá-lo durante uma sessão.",
+      "tr": "\"Açılışta başlat\" açılınca bu cihazın kimliği arka plan hizmetine devredilir ve geçerli CrossDesk oturumu sona erer; bu yüzden oturum sürerken açılamaz.",
+      "he": "הפעלת \"הפעלה אוטומטית\" מעבירה את המזהה של המכשיר הזה לשירות הרקע ומסיימת את חיבור CrossDesk הנוכחי, ולכן אי אפשר להפעיל אותה במהלך חיבור.",
+      "vi": "Bật “Tự khởi động cùng hệ thống” sẽ chuyển ID của máy này sang dịch vụ nền và kết thúc phiên CrossDesk hiện tại, nên không bật được khi đang có phiên."
     }
   },
   "desktop": {
@@ -17235,8 +17235,8 @@
     " 项到此目录",
     "远端 → 本机",
     "本机 → 远端",
-    "连接进行中，灰色设置暂不可更改。断开所有连接后即可修改。",
-    "保存后本机将转由后台服务托管，当前连接会断开一次，之后可用同一 ID 和密码重新连接。"
+    "CrossDesk 连接进行中时，灰色设置无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
+    "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。"
   ],
   "platforms": {
     "desktop": [
@@ -17909,8 +17909,8 @@
       "远程电脑未允许 CrossDesk 录制屏幕。请在那台 Mac 上打开“系统设置 > 隐私与安全性 > 录屏与系统录音”（较早的 macOS 中称为“屏幕录制”），开启 CrossDesk，然后在那台电脑上重新启动 CrossDesk。",
       "远程屏幕处于睡眠或关闭状态，正在等待唤醒...若持续如此，请唤醒远程电脑或检查其显示器是否已连接。",
       "远程电脑无法开始屏幕录制。请在远程电脑上重新启动 CrossDesk，然后重新连接。",
-      "连接进行中，灰色设置暂不可更改。断开所有连接后即可修改。",
-      "保存后本机将转由后台服务托管，当前连接会断开一次，之后可用同一 ID 和密码重新连接。"
+      "CrossDesk 连接进行中时，灰色设置无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
+      "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。"
     ],
     "android": [
       " · 已完成",
