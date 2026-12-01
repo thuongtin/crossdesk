@@ -114,6 +114,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   void CancelPendingConnection(const std::string& remote_id);
   void HandlePendingPresenceProbe();
   void HandlePresenceProbeTimeout();
+  void HandleJoinTimeouts();
   bool HasActiveSession();
   // Có controller kết nối vào qua peer signaling của GUI (không tính direct IP).
   bool HasSignalingController();

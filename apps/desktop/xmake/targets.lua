@@ -226,6 +226,13 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/frame_wait_hint_test.cpp")
 
+    target("join_deadline_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/tests/join_deadline_test.cpp")
+
     target("builtin_panel_wait_test")
         set_kind("binary")
         set_languages("c++20")

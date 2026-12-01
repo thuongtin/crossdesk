@@ -280,6 +280,13 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
       runtime->signal_connected_ = false;
     }
   } else {
+    // MiniRTC sends a Join queued during login right before reporting
+    // Connected, so the answer deadline only starts counting from here. The
+    // lookup below keys on the controller's own ID and misses this session.
+    if (const auto session = handler->BoundSession()) {
+      session->join_deadline_.SignalStatus(
+          status == MiniRtcSignalStatus::MiniRtcSignalConnected);
+    }
     if (client_id.rfind("C-", 0) != 0) {
       return;
     }
@@ -381,10 +388,20 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
   }
 
   if (props) {
+    // A controller only gets Connecting/Gathering from MiniRTC once the
+    // remote device has answered Join with an offer. Report the status to the
+    // join deadline before it takes effect: once HandleJoinTimeouts has
+    // committed to closing this attempt, the status is dropped so it cannot
+    // land behind the close.
+    const bool negotiating = status == MiniRtcConnectionStatus::MiniRtcConnectionConnecting ||
+                             status == MiniRtcConnectionStatus::MiniRtcConnectionGathering;
+    if (!(negotiating ? props->join_deadline_.Answered()
+                      : props->join_deadline_.Settled(
+                            status == MiniRtcConnectionStatus::MiniRtcConnectionConnected)))
+      return;
     runtime->is_client_mode_ = true;
     props->connection_status_.store(status);
-    if (status != MiniRtcConnectionStatus::MiniRtcConnectionConnecting && status != MiniRtcConnectionStatus::MiniRtcConnectionGathering)
-      props->connection_auth_.Complete();
+    if (!negotiating) props->connection_auth_.Complete();
 
     switch (status) {
       case MiniRtcConnectionStatus::MiniRtcConnectionConnected: {
