@@ -225,11 +225,35 @@ int main() {
   }
   {
     // Nếu không ai báo trạng thái signaling của peer phiên, mọi lần thử đều
-    // hết hạn ở bước đăng nhập dù Join đã được gửi.
-    const std::string source =
+    // hết hạn ở bước đăng nhập dù Join đã được gửi. Peer phiên đăng nhập bằng
+    // "C-" cộng ID của chính máy điều khiển, nên tra phiên theo ID trong
+    // callback (FindRemoteSession) không bao giờ ra phiên của máy đích. Trạng
+    // thái phải đi qua phiên đã gắn với handler từ ConnectTo.
+    const std::string handler =
         ReadSource("apps/desktop/src/gui/runtime/peer_event_handler.cpp");
-    ok &= Expect(source.find("join_deadline_.SignalStatus(") != std::string::npos,
-                 "OnSignalStatus must report the session signaling state to the deadline");
+    const auto on_status = handler.find("void PeerEventHandler::OnSignalStatus");
+    const auto bound = on_status == std::string::npos
+                           ? std::string::npos
+                           : handler.find("handler->BoundSession()", on_status);
+    const auto report = on_status == std::string::npos
+                            ? std::string::npos
+                            : handler.find("join_deadline_.SignalStatus(", on_status);
+    const auto lookup = on_status == std::string::npos
+                            ? std::string::npos
+                            : handler.find("FindRemoteSession(remote_id)", on_status);
+    ok &= Expect(bound != std::string::npos && report != std::string::npos && bound < report,
+                 "OnSignalStatus must report signaling state through the bound session");
+    ok &= Expect(lookup == std::string::npos || report < lookup,
+                 "the deadline must not depend on the login-ID session lookup");
+    ok &= Expect(handler.find("props->join_deadline_.SignalStatus(") == std::string::npos,
+                 "the login-ID lookup never finds the joining session");
+
+    const std::string runtime =
+        ReadSource("apps/desktop/src/gui/runtime/connection_runtime.cpp");
+    const auto bind = runtime.find("peer_events_->BindSession(props)");
+    const auto create = runtime.find("MiniRtcCreatePeerWithVideoCodec(");
+    ok &= Expect(bind != std::string::npos && create != std::string::npos && bind < create,
+                 "ConnectTo must bind the session before its peer can report status");
   }
 
   if (ok) std::cout << "join_deadline_test passed\n";

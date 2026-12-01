@@ -214,8 +214,10 @@ void GuiRuntime::HandleJoinTimeouts() {
     for (const auto& [_, props] : remote_sessions_) {
       if (!props || props->closing_ || props->lan_session_) continue;
       // An established session is past every Join deadline, even if a
-      // status callback raced the attempt that armed it.
-      if (props->connection_established_) {
+      // status callback raced the attempt that armed it. Read the atomic
+      // status: connection_established_ is written on the MiniRTC thread.
+      if (props->connection_status_.load() ==
+          MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
         props->join_deadline_.Stop();
         continue;
       }
@@ -775,6 +777,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         memcpy(&props->params_, &params_, sizeof(MiniRtcParams));
         props->params_.user_id = props->local_id_.c_str();
         props->peer_events_ = std::make_shared<PeerEventHandler>(*this);
+        props->peer_events_->BindSession(props);
         props->params_.user_data = props->peer_events_.get();
         props->peer_ = MiniRtcCreatePeerWithVideoCodec(
             &props->params_, dll_log_path_.c_str(), preferred_video_codec_);

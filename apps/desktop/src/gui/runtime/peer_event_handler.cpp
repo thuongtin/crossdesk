@@ -280,6 +280,13 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
       runtime->signal_connected_ = false;
     }
   } else {
+    // MiniRTC sends a Join queued during login right before reporting
+    // Connected, so the answer deadline only starts counting from here. The
+    // lookup below keys on the controller's own ID and misses this session.
+    if (const auto session = handler->BoundSession()) {
+      session->join_deadline_.SignalStatus(
+          status == MiniRtcSignalStatus::MiniRtcSignalConnected);
+    }
     if (client_id.rfind("C-", 0) != 0) {
       return;
     }
@@ -288,10 +295,6 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
     auto props = runtime->FindRemoteSession(remote_id);
     if (!props) return;
     props->signal_status_ = status;
-    // MiniRTC sends a Join queued during login right before reporting
-    // Connected, so the answer deadline only starts counting from here.
-    props->join_deadline_.SignalStatus(
-        status == MiniRtcSignalStatus::MiniRtcSignalConnected);
     if (MiniRtcSignalStatus::MiniRtcSignalConnecting == status) {
       props->signal_connected_ = false;
     } else if (MiniRtcSignalStatus::MiniRtcSignalConnected == status) {
