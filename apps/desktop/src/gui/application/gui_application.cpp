@@ -3970,7 +3970,9 @@ void GuiApplication::SyncConnectionDialog() {
   } else if (auth.unresponsive) {
     text = localization::join_unresponsive[localization_language_index_];
   } else if (expiry != JoinDeadline::Expiry::none) {
-    text = expiry == JoinDeadline::Expiry::no_answer
+    text = expiry == JoinDeadline::Expiry::signaling
+               ? localization::join_signaling_timeout[localization_language_index_]
+           : expiry == JoinDeadline::Expiry::no_answer
                ? localization::join_no_answer[localization_language_index_]
                : localization::join_stalled[localization_language_index_];
   } else if (pending && auth.checking_delivery) {

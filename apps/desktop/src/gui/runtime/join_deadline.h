@@ -6,35 +6,59 @@
 
 namespace crossdesk {
 
-// Hạn chót cho một lần kết nối qua ID, tính từ lúc Join được gửi đi.
+// Hạn chót cho một lần kết nối qua ID.
 // Bên điều khiển là bên trả lời: MiniRTC chỉ báo trạng thái khi máy từ xa gửi
 // offer, và libnice không bao giờ báo failed khi chưa có candidate từ xa. Nếu
 // máy từ xa không trả lời (ví dụ tiến trình bị crash ngay sau khi nhận Join),
 // phiên sẽ treo ở "Connecting" mãi. Lớp này phát hiện tình huống đó.
+// Peer của phiên tự đăng nhập signaling; khi chưa đăng nhập xong, MiniRTC xếp
+// Join chờ và chỉ gửi đi sau "Login successful". Vì vậy đồng hồ trả lời và
+// đồng hồ tổng chỉ chạy từ lúc Join thật sự được gửi, còn bước đăng nhập có
+// hạn riêng để lỗi signaling không bị báo thành "máy từ xa không trả lời".
 // Callback của MiniRTC và luồng UI cùng truy cập, nên mọi thao tác đều khoá.
 class JoinDeadline {
  public:
   using Clock = std::chrono::steady_clock;
+  // Thời gian chờ peer của phiên đăng nhập signaling để gửi Join đang chờ.
+  static constexpr std::chrono::seconds kSignalingTimeout{30};
   // Thời gian chờ máy từ xa trả lời (gửi offer) sau khi Join được gửi.
   static constexpr std::chrono::seconds kAnswerTimeout{30};
   // Tổng thời gian tối đa từ lúc gửi Join tới khi kết nối xong.
   static constexpr std::chrono::seconds kConnectTimeout{60};
 
-  enum class Expiry { none, no_answer, stalled };
+  enum class Expiry { none, signaling, no_answer, stalled };
 
-  // Join vừa được gửi: bắt đầu đếm lại và xoá kết quả hết hạn trước đó.
+  // ConnectTo sắp gọi Join: bắt đầu đếm lại và xoá kết quả hết hạn trước đó.
+  // Signaling của phiên đã đăng nhập thì MiniRTC gửi Join ngay, nên tính là đã
+  // gửi từ bây giờ; chưa đăng nhập thì Join nằm chờ tới SignalStatus(true).
   void Start(Clock::time_point now = Clock::now()) {
     std::lock_guard lock(mutex_);
     armed_ = true;
+    submitted_ = signal_connected_;
     answered_ = false;
     started_ = now;
     expired_ = Expiry::none;
   }
 
-  // MiniRTC báo Connecting/Gathering: máy từ xa đã trả lời bằng offer.
+  // Signaling của peer phiên đổi trạng thái. Lần đăng nhập thành công đầu tiên
+  // trong một lần thử là lúc MiniRTC gửi Join đang chờ, nên đồng hồ trả lời
+  // chạy từ đây. Các lần kết nối lại sau đó không gia hạn thêm.
+  void SignalStatus(bool connected, Clock::time_point now = Clock::now()) {
+    std::lock_guard lock(mutex_);
+    signal_connected_ = connected;
+    if (connected && armed_ && !submitted_) {
+      submitted_ = true;
+      started_ = now;
+    }
+  }
+
+  // MiniRTC báo Connecting/Gathering: máy từ xa đã trả lời bằng offer, nghĩa
+  // là Join chắc chắn đã tới nơi dù callback đăng nhập có tới muộn hơn.
   void Answered() {
     std::lock_guard lock(mutex_);
-    if (armed_) answered_ = true;
+    if (!armed_) return;
+    answered_ = true;
+    submitted_ = true;
   }
 
   // Kết nối xong, thất bại, bị đóng hoặc bị huỷ: không cần đếm nữa.
@@ -48,12 +72,16 @@ class JoinDeadline {
     std::lock_guard lock(mutex_);
     if (!armed_) return Expiry::none;
     const auto elapsed = now - started_;
-    if (!answered_ && elapsed >= kAnswerTimeout)
+    if (!submitted_) {
+      if (elapsed < kSignalingTimeout) return Expiry::none;
+      expired_ = Expiry::signaling;
+    } else if (!answered_ && elapsed >= kAnswerTimeout) {
       expired_ = Expiry::no_answer;
-    else if (elapsed >= kConnectTimeout)
+    } else if (elapsed >= kConnectTimeout) {
       expired_ = Expiry::stalled;
-    else
+    } else {
       return Expiry::none;
+    }
     armed_ = false;
     return expired_;
   }
@@ -67,6 +95,8 @@ class JoinDeadline {
  private:
   mutable std::mutex mutex_;
   bool armed_ = false;
+  bool signal_connected_ = false;
+  bool submitted_ = false;
   bool answered_ = false;
   Clock::time_point started_{};
   Expiry expired_ = Expiry::none;

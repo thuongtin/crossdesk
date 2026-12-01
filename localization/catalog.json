@@ -16634,6 +16634,21 @@
       "tr": "Bağlantı zamanında tamamlanamadı. Her iki cihazın ağını kontrol edip tekrar deneyin.",
       "he": "לא ניתן היה להשלים את החיבור בזמן. בדקו את הרשת בשני המכשירים ונסו שוב.",
       "vi": "Không thể hoàn tất kết nối kịp thời. Hãy kiểm tra mạng trên cả hai thiết bị, rồi thử lại."
+    },
+    "未能及时登录服务器以发起连接。请检查网络和服务器设置，然后重试。": {
+      "zh-Hans": "未能及时登录服务器以发起连接。请检查网络和服务器设置，然后重试。",
+      "en": "Could not sign in to the server in time to start the connection. Check the network and server settings, then try again.",
+      "ru": "Не удалось вовремя войти на сервер, чтобы начать подключение. Проверьте сеть и настройки сервера и повторите попытку.",
+      "zh-Hant": "未能及時登入伺服器以發起連線。請檢查網路和伺服器設定，然後重試。",
+      "ja": "接続を開始するためのサーバーへのサインインが時間内に完了しませんでした。ネットワークとサーバー設定を確認してから、もう一度お試しください。",
+      "ko": "연결을 시작하기 위한 서버 로그인을 제시간에 완료하지 못했습니다. 네트워크와 서버 설정을 확인한 후 다시 시도하세요.",
+      "de": "Die Anmeldung am Server zum Starten der Verbindung ist nicht rechtzeitig gelungen. Prüfen Sie das Netzwerk und die Servereinstellungen und versuchen Sie es erneut.",
+      "fr": "Impossible de se connecter au serveur à temps pour démarrer la connexion. Vérifiez le réseau et les paramètres du serveur, puis réessayez.",
+      "es": "No se pudo iniciar sesión en el servidor a tiempo para comenzar la conexión. Comprueba la red y la configuración del servidor y vuelve a intentarlo.",
+      "pt-BR": "Não foi possível entrar no servidor a tempo de iniciar a conexão. Verifique a rede e as configurações do servidor e tente novamente.",
+      "tr": "Bağlantıyı başlatmak için sunucuda zamanında oturum açılamadı. Ağı ve sunucu ayarlarını kontrol edip tekrar deneyin.",
+      "he": "לא ניתן היה להתחבר לשרת בזמן כדי להתחיל את החיבור. בדקו את הרשת ואת הגדרות השרת ונסו שוב.",
+      "vi": "Không đăng nhập được vào máy chủ kịp thời để bắt đầu kết nối. Hãy kiểm tra mạng và cài đặt máy chủ, rồi thử lại."
     }
   },
   "desktop": {
@@ -16941,6 +16956,7 @@
     "join_received": "正在建立远程连接",
     "join_no_answer": "远程设备未应答连接请求。请在该设备上重新启动或更新 CrossDesk，然后重试。",
     "join_stalled": "连接未能及时完成。请检查两台设备的网络，然后重试。",
+    "join_signaling_timeout": "未能及时登录服务器以发起连接。请检查网络和服务器设置，然后重试。",
     "frame_wait_no_picture": "尚未收到远程电脑的画面。请确认对方电脑已唤醒，且其上的 CrossDesk 已获准录制屏幕，然后重新连接。",
     "frame_wait_no_video": "远程电脑正在录制屏幕，但画面未能到达此窗口。请重新连接；如果问题持续，请检查两台电脑的网络。",
     "frame_wait_permission_denied": "远程电脑未允许 CrossDesk 录制屏幕。请在那台 Mac 上打开“系统设置 > 隐私与安全性 > 录屏与系统录音”（较早的 macOS 中称为“屏幕录制”），开启 CrossDesk，然后在那台电脑上重新启动 CrossDesk。",

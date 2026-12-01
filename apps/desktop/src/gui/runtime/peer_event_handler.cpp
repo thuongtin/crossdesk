@@ -288,6 +288,10 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
     auto props = runtime->FindRemoteSession(remote_id);
     if (!props) return;
     props->signal_status_ = status;
+    // MiniRTC sends a Join queued during login right before reporting
+    // Connected, so the answer deadline only starts counting from here.
+    props->join_deadline_.SignalStatus(
+        status == MiniRtcSignalStatus::MiniRtcSignalConnected);
     if (MiniRtcSignalStatus::MiniRtcSignalConnecting == status) {
       props->signal_connected_ = false;
     } else if (MiniRtcSignalStatus::MiniRtcSignalConnected == status) {

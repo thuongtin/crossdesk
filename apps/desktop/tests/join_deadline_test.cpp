@@ -15,11 +15,11 @@ bool Expect(bool condition, const char* message) {
   return false;
 }
 
-std::string ReadConnectionRuntime() {
+std::string ReadSource(const char* relative) {
   // Đi ngược từ thư mục chạy test lên gốc repo để đọc mã nguồn thật.
   for (auto dir = std::filesystem::current_path(); !dir.empty();
        dir = dir.parent_path()) {
-    const auto file = dir / "apps/desktop/src/gui/runtime/connection_runtime.cpp";
+    const auto file = dir / relative;
     if (std::filesystem::exists(dir / "xmake.lua") && std::filesystem::exists(file)) {
       std::ifstream stream(file, std::ios::binary);
       std::ostringstream content;
@@ -38,6 +38,7 @@ int main() {
   using Expiry = JoinDeadline::Expiry;
   using std::chrono::seconds;
   const auto t0 = JoinDeadline::Clock::time_point{} + seconds(1000);
+  const auto signaling = JoinDeadline::kSignalingTimeout;
   const auto answer = JoinDeadline::kAnswerTimeout;
   const auto connect = JoinDeadline::kConnectTimeout;
 
@@ -52,6 +53,7 @@ int main() {
   }
   {
     JoinDeadline deadline;
+    deadline.SignalStatus(true, t0 - seconds(5));
     deadline.Start(t0);
     ok &= Expect(deadline.Check(t0 + answer - seconds(1)) == Expiry::none,
                  "a silent remote gets the full answer timeout");
@@ -65,6 +67,7 @@ int main() {
   }
   {
     JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
     deadline.Start(t0);
     deadline.Answered();
     ok &= Expect(deadline.Check(t0 + answer) == Expiry::none,
@@ -77,6 +80,7 @@ int main() {
   }
   {
     JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
     deadline.Start(t0);
     deadline.Stop();
     ok &= Expect(deadline.Check(t0 + connect * 10) == Expiry::none,
@@ -85,6 +89,7 @@ int main() {
   }
   {
     JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
     deadline.Answered();
     deadline.Start(t0);
     ok &= Expect(deadline.Check(t0 + answer) == Expiry::no_answer,
@@ -92,6 +97,7 @@ int main() {
   }
   {
     JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
     deadline.Start(t0);
     ok &= Expect(deadline.Check(t0 + answer) == Expiry::no_answer, "first attempt expires");
     const auto t1 = t0 + seconds(100);
@@ -105,6 +111,7 @@ int main() {
   }
   {
     JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
     deadline.Start(t0);
     ok &= Expect(deadline.Check(t0 + answer) == Expiry::no_answer, "attempt expires");
     deadline.Answered();
@@ -115,15 +122,89 @@ int main() {
   }
 
   {
+    // Peer của phiên còn đang đăng nhập: Join nằm chờ trong MiniRTC, nên thời
+    // gian đăng nhập không được tính vào thời gian chờ máy từ xa trả lời.
+    JoinDeadline deadline;
+    deadline.Start(t0);
+    const auto login = t0 + seconds(20);
+    deadline.SignalStatus(true, login);
+    ok &= Expect(deadline.Check(login + answer - seconds(1)) == Expiry::none,
+                 "a slow signaling login must not shorten the answer timeout");
+    ok &= Expect(deadline.Check(login + answer) == Expiry::no_answer,
+                 "the answer timeout must count from the queued Join being sent");
+  }
+  {
+    JoinDeadline deadline;
+    deadline.Start(t0);
+    deadline.SignalStatus(true, t0 + seconds(10));
+    deadline.Answered();
+    ok &= Expect(deadline.Check(t0 + seconds(10) + connect - seconds(1)) == Expiry::none,
+                 "the connect timeout must count from the queued Join being sent");
+    ok &= Expect(deadline.Check(t0 + seconds(10) + connect) == Expiry::stalled,
+                 "a delayed Join must still have a total deadline");
+  }
+  {
+    JoinDeadline deadline;
+    deadline.Start(t0);
+    ok &= Expect(deadline.Check(t0 + signaling - seconds(1)) == Expiry::none,
+                 "a session still signing in gets the full signaling timeout");
+    ok &= Expect(deadline.Check(t0 + signaling) == Expiry::signaling,
+                 "a session that never signs in must report a signaling timeout");
+    ok &= Expect(deadline.Expired() == Expiry::signaling,
+                 "a signaling expiry must not be reported as a silent remote");
+    deadline.SignalStatus(true, t0 + signaling + seconds(1));
+    ok &= Expect(deadline.Check(t0 + signaling * 10) == Expiry::none,
+                 "a late login after the timeout must not re-arm the deadline");
+  }
+  {
+    JoinDeadline deadline;
+    deadline.SignalStatus(true, t0 - seconds(5));
+    deadline.SignalStatus(false, t0 - seconds(1));
+    deadline.Start(t0);
+    ok &= Expect(deadline.Check(t0 + signaling) == Expiry::signaling,
+                 "a reconnecting session must wait for login before timing the answer");
+  }
+  {
+    // Signaling kết nối lại sau khi Join đã gửi không được gia hạn lần thử.
+    JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
+    deadline.Start(t0);
+    deadline.SignalStatus(false, t0 + seconds(10));
+    deadline.SignalStatus(true, t0 + seconds(20));
+    ok &= Expect(deadline.Check(t0 + answer) == Expiry::no_answer,
+                 "a signaling reconnect must not extend an attempt already sent");
+  }
+  {
+    // Offer có thể tới trước callback đăng nhập của cùng lần thử.
+    JoinDeadline deadline;
+    deadline.Start(t0);
+    deadline.Answered();
+    ok &= Expect(deadline.Check(t0 + signaling) == Expiry::none,
+                 "an answered Join must not report a signaling timeout");
+    deadline.SignalStatus(true, t0 + seconds(40));
+    ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled,
+                 "a login callback after the answer must not extend the attempt");
+  }
+
+  {
     // Offer của máy từ xa có thể tới (Answered) trước khi Join trả về, nên
     // ConnectTo phải bật hạn chót trước khi gọi Join, nếu không Start() sẽ
     // xoá mất dấu đã trả lời và phiên đang chạy bị đóng nhầm sau 30 giây.
-    const std::string source = ReadConnectionRuntime();
+    const std::string source =
+        ReadSource("apps/desktop/src/gui/runtime/connection_runtime.cpp");
     const auto start = source.find("join_deadline_.Start()");
     const auto join = source.find("MiniRtcJoinConnection(");
     ok &= Expect(!source.empty(), "connection_runtime.cpp must be readable from the repo");
     ok &= Expect(start != std::string::npos && join != std::string::npos && start < join,
                  "ConnectTo must arm the join deadline before calling Join");
+  }
+  {
+    // Nếu không ai báo trạng thái signaling của peer phiên, mọi lần thử đều
+    // hết hạn ở bước đăng nhập dù Join đã được gửi.
+    const std::string source =
+        ReadSource("apps/desktop/src/gui/runtime/peer_event_handler.cpp");
+    ok &= Expect(source.find("join_deadline_.SignalStatus(") != std::string::npos,
+                 "OnSignalStatus must report the session signaling state to the deadline");
   }
 
   if (ok) std::cout << "join_deadline_test passed\n";

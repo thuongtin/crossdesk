@@ -213,6 +213,12 @@ void GuiRuntime::HandleJoinTimeouts() {
     std::shared_lock lock(remote_sessions_mutex_);
     for (const auto& [_, props] : remote_sessions_) {
       if (!props || props->closing_ || props->lan_session_) continue;
+      // An established session is past every Join deadline, even if a
+      // status callback raced the attempt that armed it.
+      if (props->connection_established_) {
+        props->join_deadline_.Stop();
+        continue;
+      }
       if (const auto expiry = props->join_deadline_.Check(now);
           expiry != JoinDeadline::Expiry::none)
         expired.emplace_back(props, expiry);
@@ -226,7 +232,9 @@ void GuiRuntime::HandleJoinTimeouts() {
     // the dialog can explain the timeout from join_deadline_. The next
     // Connect recreates the peer from scratch.
     LOG_WARN("Connection attempt timed out: {}",
-             expiry == JoinDeadline::Expiry::no_answer
+             expiry == JoinDeadline::Expiry::signaling
+                 ? "session did not sign in to the signaling server"
+             : expiry == JoinDeadline::Expiry::no_answer
                  ? "remote device did not answer"
                  : "connection did not complete");
     props->rejoin_ = false;
@@ -834,6 +842,8 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
       // Arm the deadline before Join: the remote offer can reach
       // DispatchConnectionStatus on a MiniRTC thread before Join returns, and
       // a later Start() would erase that answer (or re-arm a finished attempt).
+      // While the session peer is still signing in, MiniRTC queues the Join and
+      // the deadline waits for OnSignalStatus before timing the remote answer.
       props->join_deadline_.Start();
       ret = MiniRtcJoinConnection(props->peer_, remote_id_with_pwd.c_str());
       if (0 == ret) {
