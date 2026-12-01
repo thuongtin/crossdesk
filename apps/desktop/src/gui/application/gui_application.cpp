@@ -2365,8 +2365,10 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     const auto props = FindRemoteSession(ui_->connection_dialog_remote_id);
     if (props) {
       const MiniRtcConnectionStatus status = props->connection_status_.load();
+      // A timed-out attempt has already left its peer; drop the record too.
       if (status == MiniRtcConnectionStatus::MiniRtcConnectionNoSuchTransmissionId ||
-          status == MiniRtcConnectionStatus::MiniRtcConnectionRemoteUnavailable) {
+          status == MiniRtcConnectionStatus::MiniRtcConnectionRemoteUnavailable ||
+          props->join_deadline_.Expired() != JoinDeadline::Expiry::none) {
         DisconnectSession(props->remote_id_);
         re_enter_remote_id_ = true;
       }
@@ -3018,6 +3020,7 @@ void GuiApplication::Tick() {
   HandleConnectionStatusChange();
   HandlePendingPresenceProbe();
   HandlePresenceProbeTimeout();
+  HandleJoinTimeouts();
   HandlePrivacy();
   if (privacy_settings_changed_) {
     for (const auto& window : {ui_->main, ui_->wall})
@@ -3952,7 +3955,10 @@ void GuiApplication::SyncConnectionDialog() {
   const auto auth = props->connection_auth_.Get();
   const bool password_required = auth.password_required ||
       (status == MiniRtcConnectionStatus::MiniRtcConnectionIncorrectPassword && auth.validating);
-  const bool pending = !password_required &&
+  // A timed-out attempt is over even if a late MiniRTC callback still stored
+  // Connecting after the session was closed.
+  const auto expiry = props->join_deadline_.Expired();
+  const bool pending = !password_required && expiry == JoinDeadline::Expiry::none &&
       (status == MiniRtcConnectionStatus::MiniRtcConnectionConnecting || status == MiniRtcConnectionStatus::MiniRtcConnectionGathering);
   std::string text;
   if (password_required) {
@@ -3963,6 +3969,10 @@ void GuiApplication::SyncConnectionDialog() {
                : localization::input_password[localization_language_index_];
   } else if (auth.unresponsive) {
     text = localization::join_unresponsive[localization_language_index_];
+  } else if (expiry != JoinDeadline::Expiry::none) {
+    text = expiry == JoinDeadline::Expiry::no_answer
+               ? localization::join_no_answer[localization_language_index_]
+               : localization::join_stalled[localization_language_index_];
   } else if (pending && auth.checking_delivery) {
     text = localization::join_checking[localization_language_index_];
   } else if (pending && auth.received) {

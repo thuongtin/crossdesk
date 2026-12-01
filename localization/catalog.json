@@ -16604,6 +16604,36 @@
       "tr": "\"Açılışta başlat\" açılınca bu cihazın kimliği arka plan hizmetine devredilir ve geçerli CrossDesk oturumu sona erer; bu yüzden oturum sürerken açılamaz.",
       "he": "הפעלת \"הפעלה אוטומטית\" מעבירה את המזהה של המכשיר הזה לשירות הרקע ומסיימת את חיבור CrossDesk הנוכחי, ולכן אי אפשר להפעיל אותה במהלך חיבור.",
       "vi": "Bật “Tự khởi động cùng hệ thống” sẽ chuyển ID của máy này sang dịch vụ nền và kết thúc phiên CrossDesk hiện tại, nên không bật được khi đang có phiên."
+    },
+    "远程设备未应答连接请求。请在该设备上重新启动或更新 CrossDesk，然后重试。": {
+      "zh-Hans": "远程设备未应答连接请求。请在该设备上重新启动或更新 CrossDesk，然后重试。",
+      "en": "The remote device did not answer the connection request. Restart or update CrossDesk on that device, then try again.",
+      "ru": "Удалённое устройство не ответило на запрос подключения. Перезапустите или обновите CrossDesk на этом устройстве и повторите попытку.",
+      "zh-Hant": "遠端裝置未回應連線請求。請在該裝置上重新啟動或更新 CrossDesk，然後重試。",
+      "ja": "リモート端末が接続要求に応答しませんでした。その端末で CrossDesk を再起動または更新してから、もう一度お試しください。",
+      "ko": "원격 장치가 연결 요청에 응답하지 않았습니다. 해당 장치에서 CrossDesk를 다시 시작하거나 업데이트한 후 다시 시도하세요.",
+      "de": "Das entfernte Gerät hat nicht auf die Verbindungsanfrage geantwortet. Starten Sie CrossDesk auf diesem Gerät neu oder aktualisieren Sie es und versuchen Sie es dann erneut.",
+      "fr": "L’appareil distant n’a pas répondu à la demande de connexion. Redémarrez ou mettez à jour CrossDesk sur cet appareil, puis réessayez.",
+      "es": "El dispositivo remoto no respondió a la solicitud de conexión. Reinicia o actualiza CrossDesk en ese dispositivo y vuelve a intentarlo.",
+      "pt-BR": "O dispositivo remoto não respondeu à solicitação de conexão. Reinicie ou atualize o CrossDesk nesse dispositivo e tente novamente.",
+      "tr": "Uzak cihaz bağlantı isteğine yanıt vermedi. O cihazda CrossDesk'i yeniden başlatın veya güncelleyin, ardından tekrar deneyin.",
+      "he": "המכשיר המרוחק לא ענה לבקשת החיבור. הפעילו מחדש או עדכנו את CrossDesk במכשיר הזה, ונסו שוב.",
+      "vi": "Máy từ xa không trả lời yêu cầu kết nối. Hãy khởi động lại hoặc cập nhật CrossDesk trên máy đó, rồi thử lại."
+    },
+    "连接未能及时完成。请检查两台设备的网络，然后重试。": {
+      "zh-Hans": "连接未能及时完成。请检查两台设备的网络，然后重试。",
+      "en": "The connection could not be completed in time. Check the network on both devices, then try again.",
+      "ru": "Не удалось вовремя установить подключение. Проверьте сеть на обоих устройствах и повторите попытку.",
+      "zh-Hant": "連線未能及時完成。請檢查兩台裝置的網路，然後重試。",
+      "ja": "接続を時間内に完了できませんでした。両方の端末のネットワークを確認してから、もう一度お試しください。",
+      "ko": "연결을 제시간에 완료하지 못했습니다. 두 장치의 네트워크를 확인한 후 다시 시도하세요.",
+      "de": "Die Verbindung konnte nicht rechtzeitig hergestellt werden. Prüfen Sie das Netzwerk auf beiden Geräten und versuchen Sie es erneut.",
+      "fr": "La connexion n’a pas pu aboutir à temps. Vérifiez le réseau des deux appareils, puis réessayez.",
+      "es": "No se pudo completar la conexión a tiempo. Comprueba la red de ambos dispositivos y vuelve a intentarlo.",
+      "pt-BR": "Não foi possível concluir a conexão a tempo. Verifique a rede dos dois dispositivos e tente novamente.",
+      "tr": "Bağlantı zamanında tamamlanamadı. Her iki cihazın ağını kontrol edip tekrar deneyin.",
+      "he": "לא ניתן היה להשלים את החיבור בזמן. בדקו את הרשת בשני המכשירים ונסו שוב.",
+      "vi": "Không thể hoàn tất kết nối kịp thời. Hãy kiểm tra mạng trên cả hai thiết bị, rồi thử lại."
     }
   },
   "desktop": {
@@ -16909,6 +16939,8 @@
     "join_checking": "正在确认设备状态…",
     "join_unresponsive": "对端未响应，请确认设备在线后重试。",
     "join_received": "正在建立远程连接",
+    "join_no_answer": "远程设备未应答连接请求。请在该设备上重新启动或更新 CrossDesk，然后重试。",
+    "join_stalled": "连接未能及时完成。请检查两台设备的网络，然后重试。",
     "frame_wait_no_picture": "尚未收到远程电脑的画面。请确认对方电脑已唤醒，且其上的 CrossDesk 已获准录制屏幕，然后重新连接。",
     "frame_wait_no_video": "远程电脑正在录制屏幕，但画面未能到达此窗口。请重新连接；如果问题持续，请检查两台电脑的网络。",
     "frame_wait_permission_denied": "远程电脑未允许 CrossDesk 录制屏幕。请在那台 Mac 上打开“系统设置 > 隐私与安全性 > 录屏与系统录音”（较早的 macOS 中称为“屏幕录制”），开启 CrossDesk，然后在那台电脑上重新启动 CrossDesk。",

@@ -32,6 +32,7 @@
 #include "runtime/net_traffic_stats_cache.h"
 #include "runtime/received_video_stats.h"
 #include "runtime/connection_auth_state.h"
+#include "runtime/join_deadline.h"
 
 namespace crossdesk {
 class PeerEventHandler;
@@ -155,6 +156,7 @@ struct RemoteSession {
   bool remember_password_ = false;
   char remote_password_[7] = "";
   ConnectionAuthState connection_auth_;
+  JoinDeadline join_deadline_;
   // Reused across frames by the decode callback thread when a CPU NV12
   // native frame has to be materialized for a renderer that rejects it.
   std::vector<unsigned char> native_cpu_fallback_;

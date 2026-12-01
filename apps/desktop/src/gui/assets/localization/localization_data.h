@@ -990,6 +990,8 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"join_checking", "正在确认设备状态…"},
   {"join_unresponsive", "对端未响应，请确认设备在线后重试。"},
   {"join_received", "正在建立远程连接"},
+  {"join_no_answer", "远程设备未应答连接请求。请在该设备上重新启动或更新 CrossDesk，然后重试。"},
+  {"join_stalled", "连接未能及时完成。请检查两台设备的网络，然后重试。"},
   {"frame_wait_no_picture", "尚未收到远程电脑的画面。请确认对方电脑已唤醒，且其上的 CrossDesk 已获准录制屏幕，然后重新连接。"},
   {"frame_wait_no_video", "远程电脑正在录制屏幕，但画面未能到达此窗口。请重新连接；如果问题持续，请检查两台电脑的网络。"},
   {"frame_wait_permission_denied", "远程电脑未允许 CrossDesk 录制屏幕。请在那台 Mac 上打开“系统设置 > 隐私与安全性 > 录屏与系统录音”（较早的 macOS 中称为“屏幕录制”），开启 CrossDesk，然后在那台电脑上重新启动 CrossDesk。"},
@@ -1624,6 +1626,8 @@ inline constexpr const char* kSlintLiterals[] = {
   X(join_checking) \
   X(join_unresponsive) \
   X(join_received) \
+  X(join_no_answer) \
+  X(join_stalled) \
   X(frame_wait_no_picture) \
   X(frame_wait_no_video) \
   X(frame_wait_permission_denied) \

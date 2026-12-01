@@ -205,6 +205,36 @@ void GuiRuntime::HandlePresenceProbeTimeout() {
   }
 }
 
+void GuiRuntime::HandleJoinTimeouts() {
+  const auto now = std::chrono::steady_clock::now();
+  std::vector<std::pair<std::shared_ptr<RemoteSession>, JoinDeadline::Expiry>>
+      expired;
+  {
+    std::shared_lock lock(remote_sessions_mutex_);
+    for (const auto& [_, props] : remote_sessions_) {
+      if (!props || props->closing_ || props->lan_session_) continue;
+      if (const auto expiry = props->join_deadline_.Check(now);
+          expiry != JoinDeadline::Expiry::none)
+        expired.emplace_back(props, expiry);
+    }
+  }
+  for (const auto& [props, expiry] : expired) {
+    // The controller answers the remote offer, so a remote device that never
+    // sends one leaves MiniRTC silent and the session Connecting forever.
+    // Leave the transmission and destroy the peer like a user cancel, so no
+    // transport is left running behind the dialog, but keep the record so
+    // the dialog can explain the timeout from join_deadline_. The next
+    // Connect recreates the peer from scratch.
+    LOG_WARN("Connection attempt timed out: {}",
+             expiry == JoinDeadline::Expiry::no_answer
+                 ? "remote device did not answer"
+                 : "connection did not complete");
+    props->rejoin_ = false;
+    CloseRemoteSession(props);
+    props->connection_auth_.Complete();
+  }
+}
+
 void GuiRuntime::HandleServerControllerDisconnected(
     const std::string& remote_id, const char* reason) {
   if (auto events = ControllerEvents(remote_id))
@@ -804,6 +834,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
       ret = MiniRtcJoinConnection(props->peer_, remote_id_with_pwd.c_str());
       if (0 == ret) {
         props->rejoin_ = false;
+        props->join_deadline_.Start();
       } else {
         props->rejoin_ = true;
         need_to_rejoin_ = true;
