@@ -1,4 +1,5 @@
-"""Kiểm thử phần kiểm Scripts của gói macOS và báo cáo kiểm kết nối signaling trong check_conformance.py.
+"""Kiểm thử phần kiểm Scripts và weak import của gói macOS cùng báo cáo kiểm kết nối signaling trong
+check_conformance.py.
 
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
 """
@@ -7,6 +8,8 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -178,6 +181,43 @@ class SignalingReportTest(unittest.TestCase):
             f"windows: gate/signaling/windows.json checked '{gate.UPSTREAM_SIGNALING_HOST}:9099', "
             f"not {gate.SIGNALING_ENDPOINT}",
         ])
+
+
+
+class WeakImportsTest(unittest.TestCase):
+    # Đầu ra `nm -m` của file thực thi v1.7.7-8: glib weak-import pipe2, còn VideoToolbox thì được phép.
+    NM_OUTPUT = (
+        "                 (undefined) weak external __availability_version_check (from libSystem)\n"
+        "                 (undefined) weak external _kVTCompressionPropertyKey_SpatialAdaptiveQPLevel "
+        "(from VideoToolbox)\n"
+        "                 (undefined) weak external _pipe2 (from libSystem)\n"
+        "                 (undefined) external _pipe (from libSystem)\n"
+    )
+
+    def test_pipe2_is_reported(self):
+        self.assertEqual(gate.libsystem_weak_imports(self.NM_OUTPUT), ["_pipe2"])
+
+    def test_availability_check_other_libraries_and_strong_imports_pass(self):
+        output = "".join(line for line in self.NM_OUTPUT.splitlines(keepends=True) if "_pipe2" not in line)
+        self.assertEqual(gate.libsystem_weak_imports(output), [])
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("clang"), "needs clang on macOS")
+    def test_weak_import_in_a_real_binary_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "weak.c"
+            binary = Path(directory) / "weak"
+            # pipe có trong mọi SDK; khai báo weak_import cho nó giống hệt cách SDK mới khai báo pipe2.
+            source.write_text("extern int pipe(int fds[2]) __attribute__((weak_import));\n"
+                              "int main(void) { int fds[2]; return pipe(fds); }\n", encoding="utf-8")
+            subprocess.run(["clang", "-o", str(binary), str(source)], check=True)
+            self.assertEqual(gate.check_macos_weak_imports("test.pkg:weak", binary), [
+                "test.pkg:weak: weak-imports _pipe from libSystem; on macOS releases without them "
+                "an unchecked call jumps to address 0",
+            ])
+            source.write_text("extern int pipe(int fds[2]);\n"
+                              "int main(void) { int fds[2]; return pipe(fds); }\n", encoding="utf-8")
+            subprocess.run(["clang", "-o", str(binary), str(source)], check=True)
+            self.assertEqual(gate.check_macos_weak_imports("test.pkg:weak", binary), [])
 
 
 if __name__ == "__main__":

@@ -224,6 +224,13 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     tra ổ đích và lời gọi `update_helper_install`, để không lệnh nào đứng trước bỏ qua được lời
     gọi đó, còn bundle không được chứa
     `Contents/Resources/uninstall.sh` (trình gỡ cài chạy bằng `sudo` nên chỉ được nằm ở bản root);
+  - file thực thi trong `Contents/MacOS` và dylib trong `Contents/Frameworks` của gói macOS không
+    weak-import hàm nào của libSystem ngoài `__availability_version_check` (đọc bằng `nm -m`). Hàm
+    bị weak-import là hàm SDK lúc build có mà macOS 14 có thể không có; thư viện C bên thứ ba gọi
+    nó không kiểm tra nên trên máy thiếu hàm tiến trình nhảy tới địa chỉ 0. glib build bằng SDK
+    macOS 27 từng gọi `pipe2` (chỉ có từ macOS 27) mỗi khi ICE tạo main context, nên các bản tới
+    `v1.7.7-8-20261130` crash ở mọi kết nối trên macOS 14 đến 26, cả khi điều khiển lẫn khi được
+    điều khiển. Recipe `deps/thirdparty/glib_macos` bỏ `pipe2` khỏi phép dò của glib trên macOS;
   - `usr/lib/crossdesk/libslint_cpp.so` trong mỗi gói `.deb` chứa `libfontconfig.so.1` (runtime
     Slint dlopen fontconfig của hệ thống) và không chứa `/packages/f/fontconfig/`. Fontconfig tĩnh
     do xmake build đọc `fonts.conf` dưới thư mục cài trên máy build, máy người dùng không có tệp đó

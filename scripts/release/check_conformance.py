@@ -7,6 +7,8 @@ crossdesk.ecom.io.vn, khoá công khai Ed25519 của fork) và không còn đị
 hay trang issue của upstream. Với gói Linux, cổng còn kiểm runtime Slint nạp fontconfig của hệ thống
 và trường Depends khai báo đủ thư viện mà app nạp bằng dlopen. Với --notes, file thực thi chính phải
 chứa nguyên văn mục Changes của release notes (nội dung hộp thoại Release Notes sau khi cài).
+Với gói macOS, file thực thi và dylib đi kèm không được weak-import hàm của libSystem: hàm đó vắng
+trên bản macOS cũ hơn SDK và lời gọi không kiểm tra sẽ nhảy tới địa chỉ 0.
 Mọi tệp trong gói (và bộ cài Windows) không được chứa thư mục home hay tên tài khoản của máy build,
 lấy từ máy đang chạy gate và từ tệp gate/build-identity/<nền tảng>.txt do script build ghi ra.
 Mỗi nền tảng còn phải có báo cáo gate/signaling/<nền tảng>.json do script build ghi ra khi chạy chính
@@ -72,6 +74,12 @@ PKG_SCRIPTS = ("postinstall", "update_helper_install", "uninstall")
 TARGET_GUARD = b'[[ "${3:-}" == / ]] || exit 0'
 HELPER_INSTALL_CALL = b'/bin/bash "$(/usr/bin/dirname "$0")/update_helper_install" "$@" || true'
 POSTINSTALL_PREFIX = [TARGET_GUARD, HELPER_INSTALL_CALL]
+# Hàm libSystem bị weak-import là hàm mà SDK lúc build có nhưng deployment target có thể không có.
+# Thư viện C bên thứ ba thường gọi hàm do configure dò được mà không kiểm tra lúc chạy: glib build bằng
+# SDK macOS 27 gọi pipe2 nên các bản tới v1.7.7-8 crash ở mọi kết nối trên macOS 14 đến 26. Chỉ cho phép
+# ký hiệu mà clang tự sinh cho @available.
+ALLOWED_LIBSYSTEM_WEAK_IMPORTS = frozenset({"__availability_version_check"})
+LIBSYSTEM_WEAK_IMPORT = re.compile(r"\(undefined\) weak external (\S+) \(from libSystem[^)]*\)")
 # Marker mà about_resources.lua đặt ngay trước notes nhúng trong file thực thi chính; hai nơi phải đổi cùng nhau.
 NOTES_MARKER = b"crossdesk-installed-release-notes\n"
 
@@ -173,6 +181,23 @@ def check_package_scripts(label, scripts_dir):
     return problems
 
 
+def libsystem_weak_imports(nm_output):
+    """Ký hiệu libSystem bị weak-import ngoài danh sách cho phép, đọc từ đầu ra của `nm -m`."""
+    found = {match.group(1) for match in LIBSYSTEM_WEAK_IMPORT.finditer(nm_output)}
+    return sorted(found - ALLOWED_LIBSYSTEM_WEAK_IMPORTS)
+
+
+def check_macos_weak_imports(label, binary):
+    """Báo lỗi khi một file Mach-O weak-import hàm libSystem mà bản macOS cũ có thể không có."""
+    output = subprocess.run(["/usr/bin/nm", "-m", str(binary)], check=True,
+                            capture_output=True, text=True).stdout
+    symbols = libsystem_weak_imports(output)
+    if not symbols:
+        return []
+    return [f"{label}: weak-imports {', '.join(symbols)} from libSystem; on macOS releases without "
+            f"them an unchecked call jumps to address 0"]
+
+
 def macos_binaries(package):
     """Trả về các file thực thi cần kiểm và lỗi về phần helper cập nhật của gói."""
     with tempfile.TemporaryDirectory(prefix="crossdesk-gate-") as directory:
@@ -198,6 +223,11 @@ def macos_binaries(package):
                 apps[0] / "Contents" / "Resources" / "cn.crossdesk.app.update-helper.plist",
         })
         problems += check_package_scripts(package.name, scripts_dir)
+        machos = [path for path in (macos_dir / "CrossDesk", macos_dir / "crossdesk_updater", helper)
+                  if path.is_file()]
+        machos += sorted((apps[0] / "Contents" / "Frameworks").glob("*.dylib"))
+        for macho in machos:
+            problems += check_macos_weak_imports(f"{package.name}:{macho.name}", macho)
         # Trình gỡ cài chạy bằng sudo nên không được nằm trong bundle mà admin sửa được không cần mật khẩu.
         if (apps[0] / "Contents" / "Resources" / "uninstall.sh").exists():
             problems.append(f"{package.name}: the application bundle contains uninstall.sh")
