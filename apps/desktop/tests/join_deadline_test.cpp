@@ -31,6 +31,15 @@ std::string ReadSource(const char* relative) {
   return {};
 }
 
+// Bỏ mọi khoảng trắng để so đoạn mã mà không phụ thuộc cách xuống dòng.
+std::string Squash(const std::string& text) {
+  std::string out;
+  for (const char c : text) {
+    if (c != ' ' && c != '\n' && c != '\r' && c != '\t') out += c;
+  }
+  return out;
+}
+
 }  // namespace
 
 int main() {
@@ -274,22 +283,25 @@ int main() {
     ok &= Expect(!source.empty(), "connection_runtime.cpp must be readable from the repo");
     ok &= Expect(start != std::string::npos && join != std::string::npos && start < join,
                  "ConnectTo must arm the join deadline before calling Join");
-    // Callback Connected có thể tới giữa Check() và lúc đóng peer, nên
-    // HandleJoinTimeouts phải kiểm lại trạng thái trước khi đóng.
+    // Callback Connected hoặc offer có thể tới giữa Check() và lúc đóng peer,
+    // nên HandleJoinTimeouts phải kiểm lại và bỏ qua phiên đó (continue) thay
+    // vì rơi xuống đoạn đóng peer.
     const auto handler = source.find("void GuiRuntime::HandleJoinTimeouts");
-    const auto recheck = handler == std::string::npos
-                             ? std::string::npos
-                             : source.find("join_deadline_.ClearExpiry()", handler);
-    const auto close = handler == std::string::npos
-                           ? std::string::npos
-                           : source.find("CloseRemoteSession(props)", handler);
-    ok &= Expect(recheck != std::string::npos && close != std::string::npos && recheck < close,
-                 "HandleJoinTimeouts must keep a session that connected before closing it");
-    const auto resume = handler == std::string::npos
-                            ? std::string::npos
-                            : source.find("join_deadline_.ResumeIfAnswered(", handler);
-    ok &= Expect(resume != std::string::npos && close != std::string::npos && resume < close,
-                 "HandleJoinTimeouts must keep a session that got an offer before closing it");
+    const auto handler_end = handler == std::string::npos
+                                 ? std::string::npos
+                                 : source.find("\nvoid GuiRuntime::", handler + 1);
+    const std::string body = Squash(handler == std::string::npos
+                                        ? std::string{}
+                                        : source.substr(handler, handler_end - handler));
+    const auto close = body.find("CloseRemoteSession(props);");
+    const auto recheck = body.find("props->join_deadline_.ClearExpiry();continue;");
+    const auto resume =
+        body.find("if(props->join_deadline_.ResumeIfAnswered(now))continue;");
+    ok &= Expect(close != std::string::npos, "HandleJoinTimeouts must close expired sessions");
+    ok &= Expect(recheck != std::string::npos && recheck < close,
+                 "HandleJoinTimeouts must skip, not close, a session that connected");
+    ok &= Expect(resume != std::string::npos && resume < close,
+                 "HandleJoinTimeouts must skip, not close, a session that got an offer");
   }
   {
     // Nếu không ai báo trạng thái signaling của peer phiên, mọi lần thử đều
