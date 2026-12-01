@@ -185,6 +185,20 @@ int main() {
     ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled,
                  "a login callback after the answer must not extend the attempt");
   }
+  {
+    // Kết nối hoàn tất ngay sau khi hết hạn: lý do hết hạn được rút lại.
+    JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
+    deadline.Start(t0);
+    deadline.Answered();
+    ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled, "attempt stalls");
+    deadline.Stop();
+    deadline.ClearExpiry();
+    ok &= Expect(deadline.Expired() == Expiry::none,
+                 "a session that connected at the deadline must not report a timeout");
+    ok &= Expect(deadline.Check(t0 + connect * 2) == Expiry::none,
+                 "a withdrawn expiry must not re-arm the deadline");
+  }
 
   {
     // Offer của máy từ xa có thể tới (Answered) trước khi Join trả về, nên
@@ -197,6 +211,17 @@ int main() {
     ok &= Expect(!source.empty(), "connection_runtime.cpp must be readable from the repo");
     ok &= Expect(start != std::string::npos && join != std::string::npos && start < join,
                  "ConnectTo must arm the join deadline before calling Join");
+    // Callback Connected có thể tới giữa Check() và lúc đóng peer, nên
+    // HandleJoinTimeouts phải kiểm lại trạng thái trước khi đóng.
+    const auto handler = source.find("void GuiRuntime::HandleJoinTimeouts");
+    const auto recheck = handler == std::string::npos
+                             ? std::string::npos
+                             : source.find("join_deadline_.ClearExpiry()", handler);
+    const auto close = handler == std::string::npos
+                           ? std::string::npos
+                           : source.find("CloseRemoteSession(props)", handler);
+    ok &= Expect(recheck != std::string::npos && close != std::string::npos && recheck < close,
+                 "HandleJoinTimeouts must keep a session that connected before closing it");
   }
   {
     // Nếu không ai báo trạng thái signaling của peer phiên, mọi lần thử đều

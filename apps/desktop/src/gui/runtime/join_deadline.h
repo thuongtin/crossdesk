@@ -86,6 +86,14 @@ class JoinDeadline {
     return expired_;
   }
 
+  // Callback Connected có thể tới ngay sau Check() nhưng trước khi luồng UI
+  // đóng peer. Khi đó phiên đã chạy, nên rút lại lý do hết hạn để hộp thoại
+  // không báo hết thời gian cho một kết nối đang hoạt động.
+  void ClearExpiry() {
+    std::lock_guard lock(mutex_);
+    expired_ = Expiry::none;
+  }
+
   // Lý do của lần hết hạn gần nhất, giữ nguyên cho tới lần Start sau.
   Expiry Expired() const {
     std::lock_guard lock(mutex_);
