@@ -207,6 +207,8 @@ Open **☰ → Settings** in the top-right corner, choose **General / DeskHub**,
 | Enable Daemon | On Windows / macOS / Linux desktops, saving immediately enables or disables restart after an abnormal exit. Normal exit or logoff does not relaunch the app; headless console mode does not use the built-in daemon |
 | File Save Path | Choose where received files are saved |
 
+While any session is active, Video Encode Format, Force Relay, Self-Hosted Config and File Save Path are dimmed, and a line at the top of Settings says so; end all sessions to change them. Auto Start and Enable Daemon stay switchable during a session, so an owner who reaches the computer only remotely can still turn them on.
+
 The direct IP switch in the Network group is independent of the relay settings used for ID connections:
 
 <p align="center">
@@ -326,7 +328,7 @@ These are development builds. Follow the [HarmonyOS build guide](../apps/harmony
 
 The installer registers an on-demand service by default. CrossDesk tries to start it on launch. Unless unattended mode is enabled, the service exits when no local CrossDesk client is running. Portable builds offer service installation in the prompt or **Settings → Lock Screen Service**, with administrator privileges.
 
-In installed Windows Release builds, **Auto Start** enables remote access before sign-in with the same ID and password. After sign-in, the client starts in the system tray. Existing connections stay active. Turning this off disables unattended startup. **Enable Daemon** separately controls recovery after an interface crash. Portable and Debug builds do not offer unattended Auto Start.
+In installed Windows Release builds, **Auto Start** enables remote access before sign-in with the same ID and password. After sign-in, the client starts in the system tray. Existing connections stay active. The first time Auto Start is saved, a client that is not yet attached to the background service hands the ID over to it: if a session is active, Settings warns before saving that sessions drop once, and they reconnect with the same ID and password. Turning this off disables unattended startup. **Enable Daemon** separately controls recovery after an interface crash. Portable and Debug builds do not offer unattended Auto Start.
 
 If Auto Start was enabled in the old version, the upgrade configures unattended access with the existing device ID, password, and paired devices. If the old credentials need conversion, the client finishes setup the next time it runs. A newer setting that explicitly disabled unattended startup takes precedence.
 
