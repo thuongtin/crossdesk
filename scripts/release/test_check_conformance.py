@@ -219,6 +219,40 @@ class WeakImportsTest(unittest.TestCase):
             subprocess.run(["clang", "-o", str(binary), str(source)], check=True)
             self.assertEqual(gate.check_macos_weak_imports("test.pkg:weak", binary), [])
 
+    @unittest.skipUnless(sys.platform == "darwin" and all(shutil.which(tool) for tool in
+                                                          ("clang", "pkgbuild", "productbuild")),
+                         "needs clang, pkgbuild and productbuild on macOS")
+    def test_weak_import_in_a_bundled_dylib_fails_the_package(self):
+        # glib nằm trong file thực thi, nhưng một thư viện khác có thể được đóng gói thành dylib; gate
+        # phải mở gói thật và kiểm cả Contents/Frameworks, không chỉ file thực thi.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contents = root / "payload" / "CrossDesk.app" / "Contents"
+            (contents / "MacOS").mkdir(parents=True)
+            (contents / "Frameworks").mkdir()
+            program = root / "main.c"
+            program.write_text("int main(void) { return 0; }\n", encoding="utf-8")
+            for name in ("CrossDesk", "crossdesk_updater"):
+                subprocess.run(["clang", "-o", str(contents / "MacOS" / name), str(program)], check=True)
+            library = root / "weak.c"
+            library.write_text("extern int pipe(int fds[2]) __attribute__((weak_import));\n"
+                               "int open_pipe(int fds[2]) { return pipe(fds); }\n", encoding="utf-8")
+            subprocess.run(["clang", "-dynamiclib", "-o", str(contents / "Frameworks" / "libweak.dylib"),
+                            str(library)], check=True)
+            component = root / "component.pkg"
+            package = root / "CrossDesk-test.pkg"
+            subprocess.run(["pkgbuild", "--root", str(root / "payload"), "--identifier",
+                            "test.crossdesk.gate", "--version", "1", "--install-location", "/Applications",
+                            str(component)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["productbuild", "--package", str(component), str(package)], check=True,
+                           stdout=subprocess.DEVNULL)
+            _, problems = gate.macos_binaries(package)
+            weak = [problem for problem in problems if "weak-imports" in problem]
+            self.assertEqual(weak, [
+                "CrossDesk-test.pkg:libweak.dylib: weak-imports _pipe from libSystem; on macOS releases "
+                "without them an unchecked call jumps to address 0",
+            ])
+
 
 if __name__ == "__main__":
     unittest.main()
