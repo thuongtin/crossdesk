@@ -227,16 +227,11 @@ void GuiRuntime::HandleJoinTimeouts() {
     }
   }
   for (const auto& [props, expiry] : expired) {
-    // MiniRTC publishes Connected before anything else, so a session that
-    // finished connecting right after Check() is kept instead of torn down.
-    if (props->connection_status_.load() ==
-        MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
-      props->join_deadline_.ClearExpiry();
-      continue;
-    }
-    // An offer that arrived right after Check() means the remote answered
-    // and negotiation is under way, so keep counting the connect deadline.
-    if (props->join_deadline_.ResumeIfAnswered(now)) continue;
+    // A Connected status or a remote offer can land between Check() and
+    // here. ConfirmExpiry keeps such a session; otherwise it commits to the
+    // close, and from then on the status callback drops every status for
+    // this attempt, so none can take effect behind the close.
+    if (!props->join_deadline_.ConfirmExpiry(now)) continue;
     // The controller answers the remote offer, so a remote device that never
     // sends one leaves MiniRTC silent and the session Connecting forever.
     // Leave the transmission and destroy the peer like a user cancel, so no

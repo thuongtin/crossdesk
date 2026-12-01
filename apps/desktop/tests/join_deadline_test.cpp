@@ -73,8 +73,14 @@ int main() {
                  "an expired deadline must report only once");
     ok &= Expect(deadline.Expired() == Expiry::no_answer,
                  "the expiry reason must survive later checks");
-    ok &= Expect(!deadline.ResumeIfAnswered(t0 + connect),
-                 "a remote that stayed silent must not be resumed");
+    ok &= Expect(deadline.ConfirmExpiry(t0 + connect),
+                 "a remote that stayed silent must be closed");
+    ok &= Expect(!deadline.Answered(t0 + connect),
+                 "an offer after the close was committed must be dropped");
+    ok &= Expect(!deadline.Settled(true),
+                 "a Connected status after the close was committed must be dropped");
+    ok &= Expect(deadline.Expired() == Expiry::no_answer,
+                 "a dropped status must not change the reported reason");
   }
   {
     JoinDeadline deadline;
@@ -88,8 +94,8 @@ int main() {
     ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled,
                  "a negotiation that never completes must time out");
     ok &= Expect(deadline.Expired() == Expiry::stalled, "a stalled expiry must be kept");
-    deadline.Answered(t0 + connect);
-    ok &= Expect(!deadline.ResumeIfAnswered(t0 + connect),
+    ok &= Expect(deadline.Answered(t0 + connect), "an offer before the commit is accepted");
+    ok &= Expect(deadline.ConfirmExpiry(t0 + connect),
                  "a stalled negotiation must not be resumed by another offer callback");
   }
   {
@@ -221,17 +227,17 @@ int main() {
     deadline.SignalStatus(true, t0);
     deadline.Start(t0);
     ok &= Expect(deadline.Check(t0 + answer) == Expiry::no_answer, "attempt expires");
-    deadline.Answered(t0 + answer);
+    ok &= Expect(deadline.Answered(t0 + answer), "a late offer before the commit is accepted");
     const auto resumed = t0 + answer + seconds(1);
-    ok &= Expect(deadline.ResumeIfAnswered(resumed),
+    ok &= Expect(!deadline.ConfirmExpiry(resumed),
                  "an offer right after the expiry check must keep the session");
     ok &= Expect(deadline.Expired() == Expiry::none,
                  "a resumed session must not report a timeout");
-    ok &= Expect(!deadline.ResumeIfAnswered(resumed), "a late offer resumes only once");
     ok &= Expect(deadline.Check(resumed + connect - seconds(1)) == Expiry::none,
                  "a resumed session gets the full connect timeout");
     ok &= Expect(deadline.Check(resumed + connect) == Expiry::stalled,
                  "a resumed session must still have a total deadline");
+    ok &= Expect(deadline.ConfirmExpiry(resumed + connect), "a late offer resumes only once");
   }
   {
     // Offer tới sau khi hết hạn ở bước đăng nhập cũng chứng tỏ Join đã tới nơi.
@@ -239,22 +245,25 @@ int main() {
     deadline.Start(t0);
     ok &= Expect(deadline.Check(t0 + signaling) == Expiry::signaling, "login expires");
     deadline.Answered(t0 + signaling);
-    ok &= Expect(deadline.ResumeIfAnswered(t0 + signaling),
+    ok &= Expect(!deadline.ConfirmExpiry(t0 + signaling),
                  "an offer after a signaling expiry must keep the session");
   }
   {
-    // Lần thử mới hoặc trạng thái kết thúc xoá dấu offer muộn của lần trước.
+    // Trạng thái kết thúc khác Connected hoặc lần thử mới xoá dấu offer muộn.
     JoinDeadline deadline;
     deadline.SignalStatus(true, t0);
     deadline.Start(t0);
     deadline.Check(t0 + answer);
     deadline.Answered(t0 + answer);
-    deadline.Stop();
-    ok &= Expect(!deadline.ResumeIfAnswered(t0 + answer),
-                 "a finished attempt must not be resumed by an earlier late offer");
+    ok &= Expect(deadline.Settled(false), "a failure before the commit is accepted");
+    ok &= Expect(deadline.ConfirmExpiry(t0 + answer),
+                 "a failed attempt must not be resumed by an earlier late offer");
     deadline.Start(t0 + seconds(100));
-    deadline.Check(t0 + seconds(100) + answer);
-    ok &= Expect(!deadline.ResumeIfAnswered(t0 + seconds(100) + answer),
+    ok &= Expect(deadline.Answered(t0 + seconds(100)),
+                 "a new Join must accept statuses again after a committed close");
+    deadline.Start(t0 + seconds(200));
+    deadline.Check(t0 + seconds(200) + answer);
+    ok &= Expect(deadline.ConfirmExpiry(t0 + seconds(200) + answer),
                  "a new Join must not inherit a late offer");
   }
   {
@@ -262,10 +271,11 @@ int main() {
     JoinDeadline deadline;
     deadline.SignalStatus(true, t0);
     deadline.Start(t0);
-    deadline.Answered();
+    deadline.Answered(t0);
     ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled, "attempt stalls");
-    deadline.Stop();
-    deadline.ClearExpiry();
+    ok &= Expect(deadline.Settled(true), "a Connected status before the commit is accepted");
+    ok &= Expect(!deadline.ConfirmExpiry(t0 + connect),
+                 "a session that connected at the deadline must be kept");
     ok &= Expect(deadline.Expired() == Expiry::none,
                  "a session that connected at the deadline must not report a timeout");
     ok &= Expect(deadline.Check(t0 + connect * 2) == Expiry::none,
@@ -284,8 +294,8 @@ int main() {
     ok &= Expect(start != std::string::npos && join != std::string::npos && start < join,
                  "ConnectTo must arm the join deadline before calling Join");
     // Callback Connected hoặc offer có thể tới giữa Check() và lúc đóng peer,
-    // nên HandleJoinTimeouts phải kiểm lại và bỏ qua phiên đó (continue) thay
-    // vì rơi xuống đoạn đóng peer.
+    // nên HandleJoinTimeouts phải hỏi ConfirmExpiry() và bỏ qua phiên được giữ
+    // (continue) thay vì rơi xuống đoạn đóng peer.
     const auto handler = source.find("void GuiRuntime::HandleJoinTimeouts");
     const auto handler_end = handler == std::string::npos
                                  ? std::string::npos
@@ -294,14 +304,29 @@ int main() {
                                         ? std::string{}
                                         : source.substr(handler, handler_end - handler));
     const auto close = body.find("CloseRemoteSession(props);");
-    const auto recheck = body.find("props->join_deadline_.ClearExpiry();continue;");
-    const auto resume =
-        body.find("if(props->join_deadline_.ResumeIfAnswered(now))continue;");
+    const auto confirm =
+        body.find("if(!props->join_deadline_.ConfirmExpiry(now))continue;");
     ok &= Expect(close != std::string::npos, "HandleJoinTimeouts must close expired sessions");
-    ok &= Expect(recheck != std::string::npos && recheck < close,
-                 "HandleJoinTimeouts must skip, not close, a session that connected");
-    ok &= Expect(resume != std::string::npos && resume < close,
-                 "HandleJoinTimeouts must skip, not close, a session that got an offer");
+    ok &= Expect(confirm != std::string::npos && confirm < close,
+                 "HandleJoinTimeouts must skip, not close, a session that progressed");
+
+    // Callback trạng thái phải báo cho hạn chót trước khi lưu trạng thái, và
+    // bỏ trạng thái khi luồng UI đã chốt đóng, nếu không Connected tới sau
+    // ConfirmExpiry() vẫn có tác dụng sau lúc đóng.
+    const std::string events =
+        Squash(ReadSource("apps/desktop/src/gui/runtime/peer_event_handler.cpp"));
+    const auto dispatch = events.find("voidPeerEventHandler::DispatchConnectionStatus(");
+    const auto report = dispatch == std::string::npos
+                            ? std::string::npos
+                            : events.find("props->join_deadline_.Settled(", dispatch);
+    const auto drop = report == std::string::npos ? std::string::npos
+                                                  : events.find(")))return;", report);
+    const auto store = dispatch == std::string::npos
+                           ? std::string::npos
+                           : events.find("props->connection_status_.store(status);", dispatch);
+    ok &= Expect(report != std::string::npos && drop != std::string::npos &&
+                     store != std::string::npos && drop < store,
+                 "the status callback must be dropped once the timeout committed to closing");
   }
   {
     // Nếu không ai báo trạng thái signaling của peer phiên, mọi lần thử đều

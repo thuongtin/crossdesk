@@ -16,6 +16,9 @@ namespace crossdesk {
 // đồng hồ tổng chỉ chạy từ lúc Join thật sự được gửi, còn bước đăng nhập có
 // hạn riêng để lỗi signaling không bị báo thành "máy từ xa không trả lời".
 // Callback của MiniRTC và luồng UI cùng truy cập, nên mọi thao tác đều khoá.
+// Khi hết hạn, ConfirmExpiry() là điểm quyết định duy nhất giữa luồng UI và
+// callback trạng thái: callback báo qua Answered()/Settled() trước khi có tác
+// dụng, nên hoặc nó tới trước và phiên được giữ, hoặc nó tới sau và bị bỏ.
 class JoinDeadline {
  public:
   using Clock = std::chrono::steady_clock;
@@ -39,6 +42,8 @@ class JoinDeadline {
     started_ = now;
     expired_ = Expiry::none;
     late_answer_ = false;
+    connected_ = false;
+    closing_ = false;
   }
 
   // Signaling của peer phiên đổi trạng thái. Lần đăng nhập thành công đầu tiên
@@ -58,24 +63,38 @@ class JoinDeadline {
   // offer tới trước callback đăng nhập, Join được gửi muộn nhất là lúc này,
   // nên hạn tổng tính từ đây chứ không tính cả thời gian chờ đăng nhập.
   // Offer tới ngay sau khi Check() báo hết hạn vì chưa trả lời thì được ghi
-  // lại để ResumeIfAnswered() giữ phiên, thay vì đóng một phiên vừa có offer.
-  void Answered(Clock::time_point now = Clock::now()) {
+  // lại để ConfirmExpiry() giữ phiên, thay vì đóng một phiên vừa có offer.
+  // Trả về false khi luồng UI đã chốt đóng lần thử: callback phải bỏ trạng
+  // thái này để nó không có tác dụng sau lúc đóng.
+  bool Answered(Clock::time_point now = Clock::now()) {
     std::lock_guard lock(mutex_);
+    if (closing_) return false;
     if (!armed_) {
       if (expired_ == Expiry::signaling || expired_ == Expiry::no_answer)
         late_answer_ = true;
-      return;
+      return true;
     }
     if (!submitted_) started_ = now;
     answered_ = true;
     submitted_ = true;
+    return true;
   }
 
-  // Kết nối xong, thất bại, bị đóng hoặc bị huỷ: không cần đếm nữa.
+  // MiniRTC báo trạng thái khác Connecting/Gathering (kết nối xong, thất bại,
+  // cần mật khẩu...): không cần đếm nữa. Trả về false như Answered().
+  bool Settled(bool connected) {
+    std::lock_guard lock(mutex_);
+    if (closing_) return false;
+    armed_ = false;
+    late_answer_ = false;
+    connected_ = connected;
+    return true;
+  }
+
+  // Luồng UI ngừng đếm: Join lỗi, hoặc phiên đã kết nối.
   void Stop() {
     std::lock_guard lock(mutex_);
     armed_ = false;
-    late_answer_ = false;
   }
 
   // Trả về lý do hết hạn đúng một lần, rồi ngừng đếm.
@@ -97,27 +116,28 @@ class JoinDeadline {
     return expired_;
   }
 
-  // Callback Connected có thể tới ngay sau Check() nhưng trước khi luồng UI
-  // đóng peer. Khi đó phiên đã chạy, nên rút lại lý do hết hạn để hộp thoại
-  // không báo hết thời gian cho một kết nối đang hoạt động.
-  void ClearExpiry() {
+  // Luồng UI gọi ngay trước khi đóng một phiên mà Check() vừa báo hết hạn.
+  // Callback có thể tới giữa hai lần gọi đó:
+  // - Phiên đã kết nối: rút lại lý do hết hạn, giữ phiên.
+  // - Máy từ xa vừa gửi offer: đếm tiếp hạn kết nối từ bây giờ, giữ phiên.
+  // Ngược lại thì chốt đóng và trả về true; từ đây Answered()/Settled() trả
+  // về false nên không callback nào còn đổi được trạng thái của lần thử này.
+  bool ConfirmExpiry(Clock::time_point now = Clock::now()) {
     std::lock_guard lock(mutex_);
-    expired_ = Expiry::none;
-    late_answer_ = false;
-  }
-
-  // Luồng UI gọi trước khi đóng một phiên vừa hết hạn. Nếu máy từ xa đã gửi
-  // offer sau Check(), phiên đang thương lượng: rút lại lý do hết hạn, đếm
-  // tiếp hạn kết nối từ bây giờ và trả về true để phiên được giữ lại.
-  bool ResumeIfAnswered(Clock::time_point now = Clock::now()) {
-    std::lock_guard lock(mutex_);
-    if (!late_answer_) return false;
-    late_answer_ = false;
-    armed_ = true;
-    submitted_ = true;
-    answered_ = true;
-    started_ = now;
-    expired_ = Expiry::none;
+    if (connected_) {
+      expired_ = Expiry::none;
+      return false;
+    }
+    if (late_answer_) {
+      late_answer_ = false;
+      armed_ = true;
+      submitted_ = true;
+      answered_ = true;
+      started_ = now;
+      expired_ = Expiry::none;
+      return false;
+    }
+    closing_ = true;
     return true;
   }
 
@@ -134,6 +154,8 @@ class JoinDeadline {
   bool submitted_ = false;
   bool answered_ = false;
   bool late_answer_ = false;
+  bool connected_ = false;
+  bool closing_ = false;
   Clock::time_point started_{};
   Expiry expired_ = Expiry::none;
 };
