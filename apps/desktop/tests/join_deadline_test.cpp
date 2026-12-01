@@ -64,6 +64,8 @@ int main() {
                  "an expired deadline must report only once");
     ok &= Expect(deadline.Expired() == Expiry::no_answer,
                  "the expiry reason must survive later checks");
+    ok &= Expect(!deadline.ResumeIfAnswered(t0 + connect),
+                 "a remote that stayed silent must not be resumed");
   }
   {
     JoinDeadline deadline;
@@ -77,6 +79,9 @@ int main() {
     ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled,
                  "a negotiation that never completes must time out");
     ok &= Expect(deadline.Expired() == Expiry::stalled, "a stalled expiry must be kept");
+    deadline.Answered(t0 + connect);
+    ok &= Expect(!deadline.ResumeIfAnswered(t0 + connect),
+                 "a stalled negotiation must not be resumed by another offer callback");
   }
   {
     JoinDeadline deadline;
@@ -178,12 +183,70 @@ int main() {
     // Offer có thể tới trước callback đăng nhập của cùng lần thử.
     JoinDeadline deadline;
     deadline.Start(t0);
-    deadline.Answered();
+    const auto offer = t0 + seconds(5);
+    deadline.Answered(offer);
     ok &= Expect(deadline.Check(t0 + signaling) == Expiry::none,
                  "an answered Join must not report a signaling timeout");
     deadline.SignalStatus(true, t0 + seconds(40));
-    ok &= Expect(deadline.Check(t0 + connect) == Expiry::stalled,
+    ok &= Expect(deadline.Check(offer + connect) == Expiry::stalled,
                  "a login callback after the answer must not extend the attempt");
+  }
+  {
+    // Offer tới trước callback đăng nhập: Join được gửi muộn nhất lúc có offer,
+    // nên hạn tổng không được tính cả thời gian chờ đăng nhập.
+    JoinDeadline deadline;
+    deadline.Start(t0);
+    const auto offer = t0 + seconds(20);
+    deadline.Answered(offer);
+    deadline.SignalStatus(true, offer + seconds(5));
+    ok &= Expect(deadline.Check(t0 + connect) == Expiry::none,
+                 "time spent signing in must not shorten the connect timeout");
+    ok &= Expect(deadline.Check(offer + connect - seconds(1)) == Expiry::none,
+                 "an offer before the login callback gets the full connect timeout");
+    ok &= Expect(deadline.Check(offer + connect) == Expiry::stalled,
+                 "an offer before the login callback must still have a total deadline");
+  }
+  {
+    // Offer tới giữa Check() và lúc luồng UI đóng phiên: phiên được giữ lại.
+    JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
+    deadline.Start(t0);
+    ok &= Expect(deadline.Check(t0 + answer) == Expiry::no_answer, "attempt expires");
+    deadline.Answered(t0 + answer);
+    const auto resumed = t0 + answer + seconds(1);
+    ok &= Expect(deadline.ResumeIfAnswered(resumed),
+                 "an offer right after the expiry check must keep the session");
+    ok &= Expect(deadline.Expired() == Expiry::none,
+                 "a resumed session must not report a timeout");
+    ok &= Expect(!deadline.ResumeIfAnswered(resumed), "a late offer resumes only once");
+    ok &= Expect(deadline.Check(resumed + connect - seconds(1)) == Expiry::none,
+                 "a resumed session gets the full connect timeout");
+    ok &= Expect(deadline.Check(resumed + connect) == Expiry::stalled,
+                 "a resumed session must still have a total deadline");
+  }
+  {
+    // Offer tới sau khi hết hạn ở bước đăng nhập cũng chứng tỏ Join đã tới nơi.
+    JoinDeadline deadline;
+    deadline.Start(t0);
+    ok &= Expect(deadline.Check(t0 + signaling) == Expiry::signaling, "login expires");
+    deadline.Answered(t0 + signaling);
+    ok &= Expect(deadline.ResumeIfAnswered(t0 + signaling),
+                 "an offer after a signaling expiry must keep the session");
+  }
+  {
+    // Lần thử mới hoặc trạng thái kết thúc xoá dấu offer muộn của lần trước.
+    JoinDeadline deadline;
+    deadline.SignalStatus(true, t0);
+    deadline.Start(t0);
+    deadline.Check(t0 + answer);
+    deadline.Answered(t0 + answer);
+    deadline.Stop();
+    ok &= Expect(!deadline.ResumeIfAnswered(t0 + answer),
+                 "a finished attempt must not be resumed by an earlier late offer");
+    deadline.Start(t0 + seconds(100));
+    deadline.Check(t0 + seconds(100) + answer);
+    ok &= Expect(!deadline.ResumeIfAnswered(t0 + seconds(100) + answer),
+                 "a new Join must not inherit a late offer");
   }
   {
     // Kết nối hoàn tất ngay sau khi hết hạn: lý do hết hạn được rút lại.
@@ -222,6 +285,11 @@ int main() {
                            : source.find("CloseRemoteSession(props)", handler);
     ok &= Expect(recheck != std::string::npos && close != std::string::npos && recheck < close,
                  "HandleJoinTimeouts must keep a session that connected before closing it");
+    const auto resume = handler == std::string::npos
+                            ? std::string::npos
+                            : source.find("join_deadline_.ResumeIfAnswered(", handler);
+    ok &= Expect(resume != std::string::npos && close != std::string::npos && resume < close,
+                 "HandleJoinTimeouts must keep a session that got an offer before closing it");
   }
   {
     // Nếu không ai báo trạng thái signaling của peer phiên, mọi lần thử đều

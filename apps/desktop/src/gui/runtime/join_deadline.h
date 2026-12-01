@@ -38,6 +38,7 @@ class JoinDeadline {
     answered_ = false;
     started_ = now;
     expired_ = Expiry::none;
+    late_answer_ = false;
   }
 
   // Signaling của peer phiên đổi trạng thái. Lần đăng nhập thành công đầu tiên
@@ -53,10 +54,19 @@ class JoinDeadline {
   }
 
   // MiniRTC báo Connecting/Gathering: máy từ xa đã trả lời bằng offer, nghĩa
-  // là Join chắc chắn đã tới nơi dù callback đăng nhập có tới muộn hơn.
-  void Answered() {
+  // là Join chắc chắn đã tới nơi dù callback đăng nhập có tới muộn hơn. Khi
+  // offer tới trước callback đăng nhập, Join được gửi muộn nhất là lúc này,
+  // nên hạn tổng tính từ đây chứ không tính cả thời gian chờ đăng nhập.
+  // Offer tới ngay sau khi Check() báo hết hạn vì chưa trả lời thì được ghi
+  // lại để ResumeIfAnswered() giữ phiên, thay vì đóng một phiên vừa có offer.
+  void Answered(Clock::time_point now = Clock::now()) {
     std::lock_guard lock(mutex_);
-    if (!armed_) return;
+    if (!armed_) {
+      if (expired_ == Expiry::signaling || expired_ == Expiry::no_answer)
+        late_answer_ = true;
+      return;
+    }
+    if (!submitted_) started_ = now;
     answered_ = true;
     submitted_ = true;
   }
@@ -65,6 +75,7 @@ class JoinDeadline {
   void Stop() {
     std::lock_guard lock(mutex_);
     armed_ = false;
+    late_answer_ = false;
   }
 
   // Trả về lý do hết hạn đúng một lần, rồi ngừng đếm.
@@ -92,6 +103,22 @@ class JoinDeadline {
   void ClearExpiry() {
     std::lock_guard lock(mutex_);
     expired_ = Expiry::none;
+    late_answer_ = false;
+  }
+
+  // Luồng UI gọi trước khi đóng một phiên vừa hết hạn. Nếu máy từ xa đã gửi
+  // offer sau Check(), phiên đang thương lượng: rút lại lý do hết hạn, đếm
+  // tiếp hạn kết nối từ bây giờ và trả về true để phiên được giữ lại.
+  bool ResumeIfAnswered(Clock::time_point now = Clock::now()) {
+    std::lock_guard lock(mutex_);
+    if (!late_answer_) return false;
+    late_answer_ = false;
+    armed_ = true;
+    submitted_ = true;
+    answered_ = true;
+    started_ = now;
+    expired_ = Expiry::none;
+    return true;
   }
 
   // Lý do của lần hết hạn gần nhất, giữ nguyên cho tới lần Start sau.
@@ -106,6 +133,7 @@ class JoinDeadline {
   bool signal_connected_ = false;
   bool submitted_ = false;
   bool answered_ = false;
+  bool late_answer_ = false;
   Clock::time_point started_{};
   Expiry expired_ = Expiry::none;
 };

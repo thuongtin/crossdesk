@@ -234,6 +234,9 @@ void GuiRuntime::HandleJoinTimeouts() {
       props->join_deadline_.ClearExpiry();
       continue;
     }
+    // An offer that arrived right after Check() means the remote answered
+    // and negotiation is under way, so keep counting the connect deadline.
+    if (props->join_deadline_.ResumeIfAnswered(now)) continue;
     // The controller answers the remote offer, so a remote device that never
     // sends one leaves MiniRTC silent and the session Connecting forever.
     // Leave the transmission and destroy the peer like a user cancel, so no
