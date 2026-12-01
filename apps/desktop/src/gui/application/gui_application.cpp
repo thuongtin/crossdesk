@@ -3757,7 +3757,14 @@ void GuiApplication::SyncMainWindow() {
     main->set_latest_version(UiText(latest_version_));
     main->set_release_name(UiText(release_name_));
     main->set_release_date(UiText(release_date_));
-    main->set_settings_session_active(HasActiveSession());
+    const bool session_active = HasActiveSession();
+    main->set_settings_session_active(session_active);
+#ifdef _WIN32
+    // Chưa gắn vào host nền thì lưu Auto Start sẽ đóng peer của GUI để service
+    // nhận ID (PrepareSharedGuiIdentity), nên phiên đang mở rớt một lần.
+    main->set_autostart_handover(SupportsServiceAutostart() && !shared_identity_ &&
+                                 session_active);
+#endif
   }
   if (show_offline_warning_window_) {
     ui_->main->set_offline_warning(UiText(offline_warning_text_));

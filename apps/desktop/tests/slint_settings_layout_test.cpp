@@ -4,11 +4,14 @@
 // và các hộp thoại mở từ đó để soát giao diện bằng mắt.
 #include "slint_layout_test_support.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -48,7 +51,8 @@ constexpr float kToggleInset = 12.0f;
 class Fixture {
  public:
   Fixture(ScaledPlatform& platform, const DisplayCase& display, int language)
-      : display_(display), main_(crossdesk::ui::MainWindow::create()) {
+      : display_(display), language_(language),
+        main_(crossdesk::ui::MainWindow::create()) {
     screen_ = platform.adapter;
     fit_scale_ = PrepareMainWindow(main_, *screen_, display, language);
     ConfigureData();
@@ -111,6 +115,7 @@ class Fixture {
     main_->set_settings_open(false);
     main_->set_settings_tab(0);
     main_->set_settings_session_active(false);
+    main_->set_autostart_handover(false);
     main_->set_settings_save_error("");
     main_->set_self_host_settings_error("");
     MovePointer(8.0f, titlebar_ + 8.0f);
@@ -141,11 +146,13 @@ class Fixture {
     main_->set_feedback_succeeded(true);
     main_->set_feedback_saved_path(
         "/Users/fixture/Desktop/CrossDesk-diagnostics-20261128-101500.zip");
-    main_->set_service_autostart_hint(
-        "The lock-screen service starts with the system and keeps this device reachable.");
+    // Dòng giải thích dưới nhóm Startup của bản cài Windows, đúng chữ app hiển thị.
+    main_->set_service_autostart_hint(slint::SharedString(crossdesk::localization::Literal(
+        "开机后无需登录即可连接；登录后继续使用同一 ID、密码和完整功能。", language_)));
   }
 
   DisplayCase display_;
+  int language_ = 0;
   slint::ComponentHandle<crossdesk::ui::MainWindow> main_;
   ScaledWindow* screen_ = nullptr;
   float fit_scale_ = 1.0f;
@@ -248,6 +255,106 @@ bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string&
   }
   WriteFailureFrame(screen, kEvidenceEnv, label + " " + probe.name);
   return Check(false, label + " " + probe.name + ": the probed row never became visible");
+}
+
+// Màu nền công tắc tắt (#98a2b3) và công tắc bị khoá (#d0d5dd) trong common.slint.
+bool NearColor(const slint::Rgb8Pixel& pixel, int r, int g, int b) {
+  return std::abs(pixel.r - r) <= 12 && std::abs(pixel.g - g) <= 12 &&
+         std::abs(pixel.b - b) <= 12;
+}
+bool ToggleOffTrack(const slint::Rgb8Pixel& pixel) { return NearColor(pixel, 0x98, 0xa2, 0xb3); }
+bool ToggleLockedTrack(const slint::Rgb8Pixel& pixel) {
+  return NearColor(pixel, 0xd0, 0xd5, 0xdd);
+}
+
+// Một công tắc tìm thấy trên cột dò: tâm theo pixel vật lý và có bị khoá không.
+struct TrackRun {
+  float center;
+  bool locked;
+};
+
+// Dò các công tắc đang tắt trên một cột pixel, từ trên xuống. Cột nằm ở phần phải
+// của rãnh nên núm trắng (bên trái khi tắt) không cắt đoạn màu. Chữ khử răng cưa có
+// thể trùng màu rãnh, nhưng không tạo được đoạn dọc dài gần bằng chiều cao công tắc.
+std::vector<TrackRun> FindOffToggles(Fixture& fixture, int column, int top, int bottom) {
+  auto& screen = fixture.screen();
+  const int min_length = int(kToggleHeight * 0.7f * fixture.Physical(1.0f));
+  std::vector<TrackRun> runs;
+  for (int y = top; y <= bottom;) {
+    const auto pixel = screen.At(column, y);
+    const bool locked = ToggleLockedTrack(pixel);
+    if (!locked && !ToggleOffTrack(pixel)) { ++y; continue; }
+    const int start = y;
+    while (y <= bottom && (locked ? ToggleLockedTrack(screen.At(column, y))
+                                  : ToggleOffTrack(screen.At(column, y)))) ++y;
+    if (y - start >= min_length) runs.push_back({(start + y - 1) / 2.0f, locked});
+  }
+  return runs;
+}
+
+// Chủ máy thường điều khiển máy từ xa, nên phiên luôn đang mở khi họ vào Settings.
+// Auto Start và Daemon không dựng lại kết nối nên phải bật được trong lúc có phiên;
+// trước bản sửa, cả hai bị khoá xám theo settings-session-active. Khi Windows cần
+// chuyển ID sang service thì dòng gợi ý đổi sang cảnh báo màu hổ phách.
+bool VerifyStartupTogglesDuringSession(Fixture& fixture, const std::string& label) {
+  auto& main = fixture.main();
+  auto& screen = fixture.screen();
+  main.set_service_autostart_platform(true);
+  main.set_autostart_available(true);
+  main.set_autostart_enabled(false);
+  main.set_daemon_enabled(false);
+  main.set_autostart_handover(true);
+  main.set_settings_session_active(true);
+  main.set_settings_open(true);
+  screen.Settle();
+  fixture.Scroll(-5000.0f);
+
+  const float unit = fixture.Physical(1.0f);
+  const float track_x = fixture.RowRight() - kToggleInset - 6.0f;
+  const int column = int(std::lround(fixture.Physical(track_x)));
+  const int top = int(std::ceil(fixture.Physical(fixture.ViewportTop()))) + 2;
+  // Chỉ dò trong vùng cuộn: nút Save/Cancel bên dưới có thể trùng màu rãnh khoá.
+  const float scroll_bottom =
+      fixture.DialogY() + kScrollTop + kDialogHeight - kScrollBottomReserve;
+  const int bottom = std::min(int(std::floor(fixture.Physical(scroll_bottom))) - 1,
+                              int(screen.extent.height) - 1);
+  const auto runs = FindOffToggles(fixture, column, top, bottom);
+  // Hai công tắc cuối của vùng cuộn là Auto Start rồi Daemon.
+  if (!Check(runs.size() >= 2, label + " startup toggles: expected the Auto Start and "
+                                       "Daemon switches at the bottom of Settings")) {
+    WriteFailureFrame(screen, kEvidenceEnv, label + " startup toggles");
+    return false;
+  }
+  const TrackRun autostart = runs[runs.size() - 2];
+  const TrackRun daemon = runs.back();
+  bool ok = Check(!autostart.locked, label + ": Auto Start must stay enabled during a session");
+  ok &= Check(!daemon.locked, label + ": Daemon must stay enabled during a session");
+
+  const float toggle_x = fixture.RowRight() - kToggleInset - kToggleWidth / 2;
+  // Bấm Daemon trước: bật Auto Start đổi dòng gợi ý bên dưới nên bố cục có thể dịch.
+  fixture.Click(toggle_x, daemon.center / unit);
+  fixture.Click(toggle_x, autostart.center / unit);
+  ok &= Check(main.get_autostart_enabled(),
+              label + ": clicking Auto Start during a session must turn it on");
+  ok &= Check(main.get_daemon_enabled(),
+              label + ": clicking Daemon during a session must turn it on");
+
+  // Cảnh báo chuyển giao nằm dưới nhóm, chữ màu #a15c07: đỏ trội rõ so với xanh dương.
+  fixture.Scroll(-5000.0f);
+  int amber = 0;
+  const int left = int(std::lround(fixture.Physical(fixture.RowLeft())));
+  const int right = int(std::lround(fixture.Physical(fixture.RowRight())));
+  const int warning_top = int(std::lround(daemon.center + kRowHeight * unit / 2));
+  const int warning_bottom =
+      std::min(bottom, int(std::lround(fixture.Physical(fixture.DialogY() + kDialogHeight))));
+  for (int y = warning_top; y <= warning_bottom; ++y)
+    for (int x = left; x < right; ++x) {
+      const auto pixel = screen.At(x, y);
+      if (pixel.r > pixel.b + 60 && pixel.r > pixel.g + 25) ++amber;
+    }
+  ok &= Check(amber > 20, label + ": the handover warning must replace the service hint");
+  if (!ok) WriteFailureFrame(screen, kEvidenceEnv, label + " startup toggles");
+  return ok;
 }
 
 // Chỉ hạ chữ hoa ASCII. Chữ hoa ngoài ASCII lệch nhau thì test báo lỗi chứ không
@@ -357,6 +464,25 @@ const std::vector<EvidencePage>& EvidencePages() {
          f.main().set_settings_open(true); f.screen().Settle();
          f.ScrollToTop(); f.Scroll(-200.0f);
        }},
+      {"settings-session-active-top", [](Fixture& f) {
+         f.main().set_settings_session_active(true);
+         f.main().set_settings_open(true); f.screen().Settle();
+         f.ScrollToTop();
+       }},
+      {"settings-session-active-startup", [](Fixture& f) {
+         f.main().set_service_autostart_platform(true);
+         f.main().set_settings_session_active(true);
+         f.main().set_settings_open(true); f.screen().Settle();
+         f.Scroll(-5000.0f);
+       }},
+      {"settings-autostart-handover", [](Fixture& f) {
+         f.main().set_service_autostart_platform(true);
+         f.main().set_settings_session_active(true);
+         f.main().set_autostart_handover(true);
+         f.main().set_autostart_enabled(true);
+         f.main().set_settings_open(true); f.screen().Settle();
+         f.Scroll(-5000.0f);
+       }},
       {"settings-save-error", [](Fixture& f) {
          f.main().set_settings_save_error(
              "The settings could not be saved because the configuration file is read only.");
@@ -449,6 +575,18 @@ int main() {
     }
   }
   if (ok) std::cout << "Settings row buttons fit and center at every scale and language.\n";
+  bool startup_ok = true;
+  for (const auto& display : DisplayCases()) {
+    for (const auto& language : LayoutLanguages()) {
+      Fixture fixture(*platform, display, language.index);
+      startup_ok &= VerifyStartupTogglesDuringSession(
+          fixture, std::string(display.name) + "/" + language.name);
+    }
+  }
+  if (startup_ok)
+    std::cout << "Auto Start and Daemon stay switchable during a session at every scale "
+                 "and language.\n";
+  ok &= startup_ok;
   if (VerifyManageNames())
     std::cout << "Manage buttons keep their visible text in the accessible name in every "
                  "language.\n";
