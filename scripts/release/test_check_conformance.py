@@ -1,5 +1,5 @@
-"""Kiểm thử phần kiểm Scripts, weak import và runtime Slint của gói macOS cùng báo cáo kiểm kết nối signaling trong
-check_conformance.py.
+"""Kiểm thử phần kiểm Scripts, helper cập nhật, weak import và runtime Slint của gói macOS cùng báo cáo kiểm kết
+nối signaling trong check_conformance.py.
 
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
 """
@@ -7,6 +7,7 @@ Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conform
 import importlib.util
 import json
 from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,8 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 MACOS_SCRIPTS = Path(__file__).resolve().parents[2] / "apps" / "desktop" / "scripts" / "macos"
+HELPER_PLIST = (Path(__file__).resolve().parents[2] / "apps" / "desktop" / "resources" / "macos" /
+                f"{gate.HELPER_LABEL}.plist")
 # Tên trong phần Scripts của gói và tệp nguồn mà pkg_*.sh chép vào đó.
 SOURCES = {
     "postinstall": "autostart_postinstall.sh",
@@ -184,12 +187,95 @@ class SignalingReportTest(unittest.TestCase):
 
 
 
+class HelperOwnerTest(unittest.TestCase):
+    """Trình dọn dẹp chỉ giữ LaunchDaemon helper khi bundle có Contents/Library/LaunchServices/<label>."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.app = Path(self.directory.name) / "CrossDesk.app"
+        (self.app / "Contents" / "Resources").mkdir(parents=True)
+        shutil.copy(HELPER_PLIST, self.app / "Contents" / "Resources" / HELPER_PLIST.name)
+        (self.app / gate.HELPER_BUNDLE_PATH).parent.mkdir(parents=True)
+        (self.app / gate.HELPER_BUNDLE_PATH).write_bytes(b"helper")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def problems(self):
+        return gate.check_helper_owner("test.pkg", self.app)
+
+    def edit_plist(self, **changes):
+        path = self.app / "Contents" / "Resources" / HELPER_PLIST.name
+        plist = plistlib.loads(path.read_bytes())
+        for key, value in changes.items():
+            if value is None:
+                plist.pop(key)
+            else:
+                plist[key] = value
+        path.write_bytes(plistlib.dumps(plist))
+
+    def test_repository_layout_passes(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_missing_launch_services_helper_is_reported(self):
+        (self.app / gate.HELPER_BUNDLE_PATH).unlink()
+        self.assertEqual(self.problems(), [
+            "test.pkg: Contents/Library/LaunchServices/cn.crossdesk.app.update-helper is missing, so "
+            "cleaners such as Mole treat the helper LaunchDaemon as orphaned and delete it",
+        ])
+
+    def test_symlinked_helper_is_reported(self):
+        helper = self.app / gate.HELPER_BUNDLE_PATH
+        target = helper.with_name("real-helper")
+        helper.rename(target)
+        helper.symlink_to(target.name)
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_helper_left_in_contents_macos_is_reported(self):
+        # Bố cục của v1.7.7-7 tới v1.7.8-1, khiến Mole 1.43 xóa plist của helper.
+        (self.app / gate.HELPER_BUNDLE_PATH).unlink()
+        (self.app / "Contents" / "MacOS").mkdir()
+        (self.app / gate.LEGACY_HELPER_BUNDLE_PATH).write_bytes(b"helper")
+        self.assertEqual(len(self.problems()), 2)
+        self.assertIn("test.pkg: the update helper is still in Contents/MacOS/crossdesk_update_helper",
+                      self.problems())
+
+    def test_program_that_does_not_match_the_bundle_is_reported(self):
+        self.edit_plist(Program="/Library/PrivilegedHelperTools/cn.crossdesk.app.helper")
+        self.assertEqual(self.problems(), [
+            "test.pkg: the helper launchd property list must run "
+            "/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper under the label "
+            "cn.crossdesk.app.update-helper",
+        ])
+
+    def test_missing_association_is_reported(self):
+        self.edit_plist(AssociatedBundleIdentifiers=None)
+        self.assertEqual(self.problems(), [
+            "test.pkg: the helper launchd property list is not associated with cn.crossdesk.app",
+        ])
+
+    def test_unreadable_plist_is_reported(self):
+        (self.app / "Contents" / "Resources" / HELPER_PLIST.name).write_bytes(b"not a plist")
+        self.assertEqual(len(self.problems()), 1)
+        self.assertIn("cannot read", self.problems()[0])
+
+    def test_postinstall_reads_the_helper_from_the_same_place(self):
+        # Script cài helper chép từ đúng vị trí mà gate kiểm; lệch nhau thì helper bị gỡ ở lần cài.
+        script = (MACOS_SCRIPTS / "update_helper_postinstall.sh").read_text(encoding="utf-8")
+        self.assertIn("LABEL=" + gate.HELPER_LABEL + "\n", script)
+        self.assertIn('HELPER_SOURCE="$APP/Contents/Library/LaunchServices/$LABEL"\n', script)
+        self.assertIn('expected_digest "$LABEL"', script)
+
+
 PACKAGE_TOOLS = sys.platform == "darwin" and all(shutil.which(tool) for tool in
                                                  ("clang", "pkgbuild", "productbuild"))
 
 
-def build_package(root, library_name, library_source):
-    """Dựng một gói .pkg tối giản có CrossDesk.app với một dylib biên dịch từ library_source."""
+def build_package(root, library_name, library_source, helper_path=None):
+    """Dựng một gói .pkg tối giản có CrossDesk.app với một dylib biên dịch từ library_source.
+
+    helper_path (tương đối với CrossDesk.app) đặt thêm helper cập nhật cùng plist của nó vào bundle.
+    """
     contents = root / "payload" / "CrossDesk.app" / "Contents"
     (contents / "MacOS").mkdir(parents=True)
     (contents / "Frameworks").mkdir()
@@ -197,6 +283,12 @@ def build_package(root, library_name, library_source):
     program.write_text("int main(void) { return 0; }\n", encoding="utf-8")
     for name in ("CrossDesk", "crossdesk_updater"):
         subprocess.run(["clang", "-o", str(contents / "MacOS" / name), str(program)], check=True)
+    if helper_path is not None:
+        helper = contents.parent / helper_path
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["clang", "-o", str(helper), str(program)], check=True)
+        (contents / "Resources").mkdir()
+        shutil.copy(HELPER_PLIST, contents / "Resources" / HELPER_PLIST.name)
     library = root / "library.c"
     library.write_text(library_source, encoding="utf-8")
     subprocess.run(["clang", "-dynamiclib", "-o", str(contents / "Frameworks" / library_name),
@@ -316,6 +408,29 @@ class SlintMetalPatchTest(unittest.TestCase):
                                     "const char* next_drawable_error(void) { return 0; }\n")
             _, problems = gate.macos_binaries(package)
             self.assertEqual([problem for problem in problems if "Slint" in problem], [])
+
+
+class HelperPackageLayoutTest(unittest.TestCase):
+    @unittest.skipUnless(PACKAGE_TOOLS, "needs clang, pkgbuild and productbuild on macOS")
+    def test_gate_reads_the_helper_location_from_the_package(self):
+        # Gate phải mở payload thật của gói: helper ở Contents/MacOS như v1.7.8-1 thì gói bị chặn,
+        # helper ở Contents/Library/LaunchServices thì phần kiểm chủ sở hữu không báo gì.
+        def owner_problems(helper_path):
+            with tempfile.TemporaryDirectory() as directory:
+                package = build_package(Path(directory), "libplain.dylib",
+                                        "int plain(void) { return 0; }\n", helper_path)
+                _, problems = gate.macos_binaries(package)
+                return [problem for problem in problems
+                        if "LaunchServices" in problem or "still in" in problem], package.name
+
+        problems, name = owner_problems(gate.LEGACY_HELPER_BUNDLE_PATH)
+        self.assertEqual(problems, [
+            f"{name}: Contents/Library/LaunchServices/cn.crossdesk.app.update-helper is missing, so "
+            "cleaners such as Mole treat the helper LaunchDaemon as orphaned and delete it",
+            f"{name}: the update helper is still in Contents/MacOS/crossdesk_update_helper",
+        ])
+        problems, _ = owner_problems(gate.HELPER_BUNDLE_PATH)
+        self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":

@@ -10,7 +10,9 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
 LABEL=cn.crossdesk.app.update-helper
 APP=/Applications/CrossDesk.app
-HELPER_SOURCE="$APP/Contents/MacOS/crossdesk_update_helper"
+# Vị trí SMJobBless chuẩn trong bundle. Trình dọn dẹp như Mole thấy tệp này thì coi LaunchDaemon
+# cùng label là của CrossDesk, không xóa plist như với helper mồ côi.
+HELPER_SOURCE="$APP/Contents/Library/LaunchServices/$LABEL"
 PLIST_SOURCE="$APP/Contents/Resources/$LABEL.plist"
 HELPER_DIR=/Library/PrivilegedHelperTools
 DAEMON_DIR=/Library/LaunchDaemons
@@ -118,7 +120,7 @@ main() {
         remove_helper
         return 0
     fi
-    if ! helper_digest="$(expected_digest crossdesk_update_helper)" ||
+    if ! helper_digest="$(expected_digest "$LABEL")" ||
        ! plist_digest="$(expected_digest "$LABEL.plist")"; then
         echo "CrossDesk update helper skipped: the package has no helper manifest." >&2
         remove_helper

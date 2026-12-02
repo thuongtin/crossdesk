@@ -5,6 +5,7 @@
 
 #include <Security/Security.h>
 #include <fcntl.h>
+#include <os/log.h>
 #include <unistd.h>
 #include <xpc/xpc.h>
 
@@ -122,6 +123,24 @@ std::string ReplyString(xpc_object_t reply, const char* key) {
   const char* value = xpc_dictionary_get_string(reply, key);
   return value ? value : "";
 }
+
+// Ghi lý do không dùng được helper vào unified log rồi báo cho RunElevated quay về hộp thoại mật
+// khẩu. Thiếu dòng này thì không phân biệt được helper chưa cài, bị tắt trong Login Items hay bị
+// trình dọn dẹp gỡ plist. Xem bằng:
+// /usr/bin/log show --predicate 'subsystem == "cn.crossdesk.app.updater"' --info
+std::nullopt_t FallBackToPassword(const std::string& reason, const std::string& detail = {}) {
+  static const os_log_t updater_log = os_log_create("cn.crossdesk.app.updater", "helper");
+  const auto message = detail.empty() ? reason : reason + " (" + detail + ")";
+  os_log_error(updater_log, "Update helper unavailable, falling back to the administrator prompt: %{public}s",
+               message.c_str());
+  return std::nullopt;
+}
+
+// Mô tả lỗi XPC, ví dụ "Connection invalid" khi launchd không có job nào mang label của helper.
+std::string XpcErrorDescription(xpc_object_t object) {
+  if (!object || xpc_get_type(object) != XPC_TYPE_ERROR) return {};
+  return ReplyString(object, XPC_ERROR_KEY_DESCRIPTION);
+}
 }  // namespace
 
 bool IsTeamIdentifier(const std::string& value) {
@@ -166,7 +185,7 @@ std::string CurrentTeamIdentifier() {
 
 std::optional<int> InstallWithHelper(const fs::path& job) {
   const auto team = CurrentTeamIdentifier();
-  if (team.empty()) return std::nullopt;
+  if (team.empty()) return FallBackToPassword("the updater has no valid Developer ID signature");
   const auto request = nlohmann::json::parse(ReadText(job / "request.json"));
   const auto envelope = request.at("envelope").get<std::string>();
   const auto artifact = VerifyEnvelope(envelope, PublicKey(), PlatformKey(kInstalledApplication),
@@ -179,7 +198,7 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
 
   const xpc_connection_t peer = xpc_connection_create_mach_service(
       kHelperLabel, nullptr, XPC_CONNECTION_MACH_SERVICE_PRIVILEGED);
-  if (!peer) return std::nullopt;
+  if (!peer) return FallBackToPassword("cannot create the helper connection");
   XpcObject connection(peer);
   auto broken = std::make_shared<std::atomic<bool>>(false);
   xpc_connection_set_event_handler(peer, ^(xpc_object_t event) {
@@ -194,7 +213,7 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
     xpc_connection_t value;
     ~CancelOnExit() { xpc_connection_cancel(value); }
   } cancel_on_exit{peer};
-  if (!pinned) return std::nullopt;
+  if (!pinned) return FallBackToPassword("cannot pin the helper code signing requirement");
 
   XpcObject prepare(xpc_dictionary_create(nullptr, nullptr, 0));
   xpc_dictionary_set_int64(prepare.get(), "protocol", kHelperProtocol);
@@ -202,12 +221,18 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
   xpc_dictionary_set_string(prepare.get(), "envelope", envelope.c_str());
   xpc_dictionary_set_fd(prepare.get(), "package", package.get());
   XpcObject prepared(AwaitPrepare(peer, prepare.get(), job));
-  // Lỗi kết nối hay hết hạn nghĩa là helper chưa cài, bị tắt trong Login Items, chữ ký helper
-  // không khớp, launchd không chạy được nó hoặc nó dừng giữa chừng. Chưa có gì được cài nên quay
-  // về đường osascript.
-  if (!prepared.get() || xpc_get_type(prepared.get()) != XPC_TYPE_DICTIONARY) return std::nullopt;
+  // Lỗi kết nối hay hết hạn nghĩa là helper chưa cài, bị tắt trong Login Items, plist của nó trong
+  // /Library/LaunchDaemons bị trình dọn dẹp như Mole xóa, chữ ký helper không khớp, launchd không
+  // chạy được nó hoặc nó dừng giữa chừng. Chưa có gì được cài nên quay về đường osascript.
+  if (!prepared.get())
+    return FallBackToPassword("the helper did not answer the prepare request in time");
+  if (xpc_get_type(prepared.get()) != XPC_TYPE_DICTIONARY)
+    return FallBackToPassword("the helper connection failed; its launchd job may be missing or disabled",
+                              XpcErrorDescription(prepared.get()));
   const auto status = ReplyString(prepared.get(), "status");
-  if (status == "unsupported") return std::nullopt;
+  if (status == "unsupported")
+    return FallBackToPassword("the helper does not support this request",
+                              ReplyString(prepared.get(), "error"));
   if (status != "ready")
     throw std::runtime_error("The update helper rejected the update: " +
                              ReplyString(prepared.get(), "error"));

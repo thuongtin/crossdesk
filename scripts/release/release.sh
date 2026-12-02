@@ -107,6 +107,11 @@ elif [[ ! -f "$DIST_DIR/RELEASE_NOTES.md" ]]; then
 - Use `SHA256SUMS.txt` to verify the downloads.
 - Installs of v1.7.7-1 or v1.7.7-2 must download and install this release manually once: the update signing key changed in v1.7.7-3, so those builds cannot verify the new update feed. Builds from v1.7.7-3 on update from the app.
 
+## Upgrading
+
+- macOS: the installed version performs the update, so installs of v1.7.7-7 or later update without an administrator password through the update helper.
+- macOS asks for an administrator password once only when updating from v1.7.7-6 or earlier, or when the update helper was turned off in Login Items or removed by a cleaner app such as Mole. That install puts the helper back, so later updates are silent again.
+
 ## Changes
 
 - TODO

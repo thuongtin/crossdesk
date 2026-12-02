@@ -79,6 +79,11 @@ APP_BUNDLE="${APP_NAME_UPPER}.app"
 CONTENTS_DIR="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
 RESOURCES_DIR="${CONTENTS_DIR}/Resources"
+# Helper cập nhật nằm ở vị trí SMJobBless chuẩn, Contents/Library/LaunchServices/<label>. Các
+# trình dọn dẹp như Mole dựa vào đúng tệp này để biết LaunchDaemon cùng label có ứng dụng chủ;
+# thiếu nó, chúng coi plist trong /Library/LaunchDaemons là mồ côi và xóa đi.
+HELPER_LABEL="cn.crossdesk.app.update-helper"
+LAUNCH_SERVICES_DIR="${CONTENTS_DIR}/Library/LaunchServices"
 INSTALLER_TITLE="${APP_NAME_UPPER} ${APP_VERSION}"
 
 PKG_NAME="${APP_NAME}-${PLATFORM}-${ARCH}-${APP_VERSION}.pkg"
@@ -89,17 +94,17 @@ echo "delete old files"
 rm -rf "${APP_BUNDLE}" "${PKG_NAME}" "${DMG_NAME}" build_pkg_temp build_pkg_scripts CrossDesk_dmg_temp
 
 mkdir -p build_pkg_temp
-mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
+mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}" "${LAUNCH_SERVICES_DIR}"
 
 cp "${EXECUTABLE_PATH}" "${MACOS_DIR}/${APP_NAME_UPPER}"
 cp "$(dirname "${EXECUTABLE_PATH}")/crossdesk_updater" "${MACOS_DIR}/crossdesk_updater"
 chmod +x "${MACOS_DIR}/crossdesk_updater"
 # Helper cập nhật chạy bằng root nằm trong bundle để được ký và notarize cùng ứng dụng.
 # Postinstall chép nó cùng plist ra /Library sau khi kiểm chữ ký (xem docs/UPDATER.md).
-cp "$(dirname "${EXECUTABLE_PATH}")/crossdesk_update_helper" "${MACOS_DIR}/crossdesk_update_helper"
-chmod +x "${MACOS_DIR}/crossdesk_update_helper"
-install -m 0644 "${PROJECT_ROOT}/apps/desktop/resources/macos/cn.crossdesk.app.update-helper.plist" \
-    "${RESOURCES_DIR}/cn.crossdesk.app.update-helper.plist"
+cp "$(dirname "${EXECUTABLE_PATH}")/crossdesk_update_helper" "${LAUNCH_SERVICES_DIR}/${HELPER_LABEL}"
+chmod +x "${LAUNCH_SERVICES_DIR}/${HELPER_LABEL}"
+install -m 0644 "${PROJECT_ROOT}/apps/desktop/resources/macos/${HELPER_LABEL}.plist" \
+    "${RESOURCES_DIR}/${HELPER_LABEL}.plist"
 chmod +x "${MACOS_DIR}/${APP_NAME_UPPER}"
 
 if [ -f "${ICON_PATH}" ]; then
@@ -159,9 +164,8 @@ install -m 0755 "${SCRIPT_DIR}/uninstall.sh" build_pkg_scripts/uninstall
 # Script cài helper chỉ tin SHA-256 ghi trong phần Scripts của gói đã ký, không tin bundle nằm
 # trong /Applications, nên manifest phải được tạo sau khi ký ứng dụng (xem docs/UPDATER.md).
 {
-    printf '%s  crossdesk_update_helper\n' "$(shasum -a 256 < "${MACOS_DIR}/crossdesk_update_helper" | cut -d ' ' -f 1)"
-    printf '%s  cn.crossdesk.app.update-helper.plist\n' \
-        "$(shasum -a 256 < "${RESOURCES_DIR}/cn.crossdesk.app.update-helper.plist" | cut -d ' ' -f 1)"
+    printf '%s  %s\n' "$(shasum -a 256 < "${LAUNCH_SERVICES_DIR}/${HELPER_LABEL}" | cut -d ' ' -f 1)" "${HELPER_LABEL}"
+    printf '%s  %s.plist\n' "$(shasum -a 256 < "${RESOURCES_DIR}/${HELPER_LABEL}.plist" | cut -d ' ' -f 1)" "${HELPER_LABEL}"
 } > build_pkg_scripts/update_helper.sha256
 if [[ "${CROSSDESK_MACOS_SIGN_IDENTITY:--}" != "-" ]]; then
     install -m 0755 "${SCRIPT_DIR}/tcc_migration_preinstall.sh" build_pkg_scripts/preinstall
