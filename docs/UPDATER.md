@@ -10,8 +10,9 @@ Trên máy tính, bạn có thể xem phiên bản mới tại **Menu chính →
 2. Nhấn **Cài đặt bản cập nhật** và xác nhận, chờ tải xuống và xác minh hoàn tất.
 3. Cấp quyền cài đặt theo lời nhắc hệ điều hành. Trên macOS từ v1.7.7-7, helper cập nhật cài cùng gói
    nhận việc cài nên không có lời nhắc nào. Mật khẩu quản trị viên chỉ được hỏi một lần khi cập nhật từ
-   v1.7.7-6 trở về trước, hoặc khi helper đã bị tắt trong Login Items hay bị trình dọn dẹp (ví dụ Mole) gỡ;
-   lần cài đó cài lại helper. Xem [Helper cập nhật trên macOS](#helper-cập-nhật-trên-macos).
+   v1.7.7-6 trở về trước, hoặc khi helper đã bị trình dọn dẹp (ví dụ Mole) gỡ; lần cài đó cài lại helper.
+   Khi helper bị tắt trong Login Items thì mỗi lần cập nhật đều hỏi, vì macOS không cho nạp daemon đã
+   bị tắt; bật lại để cập nhật im lặng. Xem [Helper cập nhật trên macOS](#helper-cập-nhật-trên-macos).
 4. Cài xong, chờ CrossDesk mở lại, xác nhận phiên bản trong “Giới thiệu”, rồi kết nối lại máy từ xa.
 
 Trên macOS / Linux, hủy cấp quyền ở giai đoạn chuẩn bị giữ chương trình và kết nối cũ. Tải xuống hoặc xác minh thất bại không đóng chương trình chính, bạn có thể kiểm tra mạng rồi thử lại.

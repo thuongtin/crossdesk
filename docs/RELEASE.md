@@ -490,8 +490,10 @@ cài, không theo bản mới. Bản nháp mà `release.sh` tạo có sẵn mụ
 nó, chỉ sửa khi thực tế đổi:
 
 - từ v1.7.7-7 trở lên, cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên;
-- chỉ hỏi một lần khi cập nhật từ v1.7.7-6 trở về trước, hoặc khi helper đã bị tắt trong Login Items
-  hay bị trình dọn dẹp như Mole gỡ; lần cài đó cài lại helper;
+- chỉ hỏi một lần khi cập nhật từ v1.7.7-6 trở về trước, hoặc khi helper đã bị trình dọn dẹp như
+  Mole gỡ; lần cài đó cài lại helper;
+- hỏi ở mọi lần cập nhật khi người dùng tắt CrossDesk trong Login Items, vì macOS không nạp daemon
+  đã bị tắt; lần cài không bật lại thay người dùng;
 - không giải thích mọi lần hỏi bằng "bản cũ chưa biết helper": lý do đó chỉ đúng với v1.7.7-6 trở
   về trước. Notes của v1.7.8-1 chỉ nêu lý do này và bỏ sót trường hợp helper bị tắt hoặc bị trình
   dọn dẹp gỡ, nên người ở v1.7.7-7 trở lên vẫn bị hỏi mà notes không giải thích vì sao.

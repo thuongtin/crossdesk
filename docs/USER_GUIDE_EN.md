@@ -35,7 +35,7 @@ Both contain the same complete application, replace each other and preserve user
 
 To check permission status in CrossDesk, open **Settings → General → Privacy → Manage system permissions**. If the screen stays black or remote input stops working after an upgrade, see [macOS permission repair](FAQ.md#repair-macos-permissions).
 
-**Updating and uninstalling on macOS:** starting with v1.7.7-7, the PKG installer also installs a background update helper, so in-app updates no longer ask for an administrator password. An update asks once only when the installed version is v1.7.7-6 or earlier, or when the helper was turned off or removed by a cleaner app such as Mole; that install puts the helper back. macOS shows a **Background Items Added** notification, and the helper is listed as CrossDesk under **System Settings → General → Login Items → Allow in the Background**. Turning it off there makes updates ask for the password again. To remove CrossDesk completely, run in Terminal:
+**Updating and uninstalling on macOS:** starting with v1.7.7-7, the PKG installer also installs a background update helper, so in-app updates no longer ask for an administrator password. An update asks once only when the installed version is v1.7.7-6 or earlier, or when a cleaner app such as Mole removed the helper; that install puts the helper back. macOS shows a **Background Items Added** notification, and the helper is listed as CrossDesk under **System Settings → General → Login Items → Allow in the Background**. While it is turned off there, every update asks for the password until you turn it back on. To remove CrossDesk completely, run in Terminal:
 
 ```bash
 sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall
