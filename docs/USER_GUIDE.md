@@ -35,7 +35,7 @@ Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau 
 
 Để xem trạng thái cấp quyền ngay trong CrossDesk, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống**. Nếu sau khi nâng cấp vẫn bị màn hình đen hoặc không thao tác được bàn phím và chuột, xem [sửa quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
 
-**Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; lần cập nhật đầu tiên từ v1.7.7-6 trở về trước vẫn hỏi một lần. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì cập nhật quay về hỏi mật khẩu như trước. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
+**Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; chỉ hỏi một lần khi bản đang cài là v1.7.7-6 trở về trước, hoặc khi helper đã bị ứng dụng dọn dẹp như Mole gỡ; lần cài đó cài lại helper. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì mọi lần cập nhật đều hỏi mật khẩu cho tới khi bạn bật lại. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
 
 ```bash
 sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall

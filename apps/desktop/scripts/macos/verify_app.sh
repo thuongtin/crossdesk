@@ -91,8 +91,14 @@ verify_system_dependencies() {
 }
 verify_system_dependencies "$UPDATER"
 
-HELPER="$APP_BUNDLE/Contents/MacOS/crossdesk_update_helper"
 HELPER_LABEL="cn.crossdesk.app.update-helper"
+# Helper phải nằm ở Contents/Library/LaunchServices/<label>: trình dọn dẹp dựa vào đúng tệp này
+# để biết LaunchDaemon có ứng dụng chủ. Bản cũ trong Contents/MacOS khiến Mole xóa plist của helper.
+HELPER="$APP_BUNDLE/Contents/Library/LaunchServices/$HELPER_LABEL"
+if [[ -e "$APP_BUNDLE/Contents/MacOS/crossdesk_update_helper" ]]; then
+    echo "The update helper must not be in Contents/MacOS; expected $HELPER" >&2
+    exit 1
+fi
 HELPER_PLIST="$APP_BUNDLE/Contents/Resources/$HELPER_LABEL.plist"
 if [[ ! -x "$HELPER" ]] || ! lipo "$HELPER" -verify_arch "$EXPECTED_ARCH" >/dev/null 2>&1; then
     echo "Missing update helper or incorrect update helper architecture" >&2

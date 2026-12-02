@@ -204,7 +204,7 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
 - Các asset ở bảng mục 1 và `SHA256SUMS.txt`.
 - `gate/CONFORMANCE.txt`: kết quả fork-conformance gate cho từng file thực thi. Gate kiểm cả chuỗi
   ASCII và UTF-16LE:
-  - mọi file thực thi (app, `crossdesk_updater` và trên macOS `crossdesk_update_helper`) chứa
+  - mọi file thực thi (app, `crossdesk_updater` và trên macOS helper `cn.crossdesk.app.update-helper`) chứa
     khoá công khai cập nhật của fork và
     đường dẫn release `/thuongtin/crossdesk/releases` (trình cập nhật của fork chỉ nhận URL
     `https://github.com/thuongtin/crossdesk/releases/download/v<version>/<file>`, đúng dạng URL
@@ -213,7 +213,11 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     `/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json` và signaling mặc định
     `crossdesk.ecom.io.vn`, không chứa `api.crossdesk.cn` và trang issue `/kunkundi/crossdesk/issues`
     của upstream (nút phản hồi GitHub đã bỏ khỏi bản fork);
-  - gói macOS có `crossdesk_update_helper` trong `Contents/MacOS`, và `update_helper.sha256` trong
+  - gói macOS có helper ở `Contents/Library/LaunchServices/cn.crossdesk.app.update-helper` (không
+    còn ở `Contents/MacOS`), plist của helper có `Label` đó, `Program` là
+    `/Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper` và `AssociatedBundleIdentifiers`
+    chứa `cn.crossdesk.app`, để trình dọn dẹp như Mole nhận ra helper thuộc CrossDesk.app và không xóa
+    plist của nó (xem [UPDATER.md](UPDATER.md#trình-dọn-dẹp-như-mole)); `update_helper.sha256` trong
     phần scripts của gói trùng từng byte với nội dung `pkg_arm64.sh`/`pkg_x64.sh` ghi ra từ helper
     cùng plist `cn.crossdesk.app.update-helper.plist` trong bundle (đúng hai dòng, đúng thứ tự, có
     xuống dòng cuối), nên gate và script cài không thể hiểu manifest khác nhau. Script cài helper
@@ -224,7 +228,7 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     tra ổ đích và lời gọi `update_helper_install`, để không lệnh nào đứng trước bỏ qua được lời
     gọi đó, còn bundle không được chứa
     `Contents/Resources/uninstall.sh` (trình gỡ cài chạy bằng `sudo` nên chỉ được nằm ở bản root);
-  - file thực thi trong `Contents/MacOS` và dylib trong `Contents/Frameworks` của gói macOS không
+  - file thực thi trong `Contents/MacOS`, helper cập nhật và dylib trong `Contents/Frameworks` của gói macOS không
     weak-import hàm nào của libSystem ngoài `__availability_version_check` (đọc bằng `nm -m`). Hàm
     bị weak-import là hàm SDK lúc build có mà macOS 14 có thể không có; thư viện C bên thứ ba gọi
     nó không kiểm tra nên trên máy thiếu hàm tiến trình nhảy tới địa chỉ 0. glib build bằng SDK
@@ -480,11 +484,19 @@ build) rồi sửa. Giữ hai phần như các bản trước:
 Giữ câu nhắc máy đang chạy v1.7.7-1 hoặc v1.7.7-2 phải cài tay một lần (mục 2.5).
 
 Từ v1.7.7-7, bản macOS cài helper cập nhật chạy bằng root (xem
-[Helper cập nhật trên macOS](UPDATER.md#helper-cập-nhật-trên-macos)). Release notes của v1.7.7-7
-phải nói rõ: lần cập nhật đầu tiên từ v1.7.7-6 trở về trước vẫn hỏi mật khẩu quản trị viên một lần,
-macOS hiện thông báo "Background Items Added", và tắt CrossDesk trong Login Items thì các lần cập
-nhật sau lại hỏi mật khẩu. Các bản sau giữ câu này cho tới khi không còn máy nào chạy bản trước
-v1.7.7-7.
+[Helper cập nhật trên macOS](UPDATER.md#helper-cập-nhật-trên-macos)). Lần cập nhật nào cũng do
+trình nâng cấp và helper của bản **đang cài** thực hiện, nên câu về mật khẩu phải nói theo bản đang
+cài, không theo bản mới. Bản nháp mà `release.sh` tạo có sẵn mục `## Upgrading` với câu đúng; giữ
+nó, chỉ sửa khi thực tế đổi:
+
+- từ v1.7.7-7 trở lên, cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên;
+- chỉ hỏi một lần khi cập nhật từ v1.7.7-6 trở về trước, hoặc khi helper đã bị trình dọn dẹp như
+  Mole gỡ; lần cài đó cài lại helper;
+- hỏi ở mọi lần cập nhật khi người dùng tắt CrossDesk trong Login Items, vì macOS không nạp daemon
+  đã bị tắt; lần cài không bật lại thay người dùng;
+- không giải thích mọi lần hỏi bằng "bản cũ chưa biết helper": lý do đó chỉ đúng với v1.7.7-6 trở
+  về trước. Notes của v1.7.8-1 chỉ nêu lý do này và bỏ sót trường hợp helper bị tắt hoặc bị trình
+  dọn dẹp gỡ, nên người ở v1.7.7-7 trở lên vẫn bị hỏi mà notes không giải thích vì sao.
 
 Nội dung này vừa là mô tả GitHub release vừa là `releaseNotes` trong feed mà app hiển thị.
 
@@ -645,8 +657,15 @@ phiên bản trong app và thử kết nối qua signaling mặc định: sau kh
 
 Trên macOS, máy đã cài từ v1.7.7-7 trở lên phải cập nhật được mà không có hộp thoại mật khẩu, và
 `launchctl print system/cn.crossdesk.app.update-helper` thấy job sau khi cài. Nếu vẫn hỏi mật khẩu,
-xem nhật ký bằng `log show --last 10m --predicate 'process == "cn.crossdesk.app.update-helper"'`
-trước khi phát hành bản kế.
+xem lý do mà trình nâng cấp ghi (từ v1.7.8-2) và nhật ký helper trước khi phát hành bản kế:
+
+```sh
+/usr/bin/log show --last 1h --info --predicate 'subsystem == "cn.crossdesk.app.updater" OR process == "cn.crossdesk.app.update-helper"'
+ls -l /Library/LaunchDaemons/cn.crossdesk.app.update-helper.plist /Library/PrivilegedHelperTools/cn.crossdesk.app.update-helper
+```
+
+Binary helper còn mà plist mất thường là do trình dọn dẹp (xem
+[UPDATER.md](UPDATER.md#trình-dọn-dẹp-như-mole)).
 
 ## 5. Xử lý sự cố
 

@@ -56,8 +56,10 @@ def check_package(package, version, public_key):
         if info["CFBundleVersion"] != wanted_bundle_version:
             raise ValueError(f"Package CFBundleVersion must be {wanted_bundle_version}")
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-        for name in ("CrossDesk", "crossdesk_updater", "crossdesk_update_helper"):
-            binary = str(app / "Contents/MacOS" / name)
+        # Helper cập nhật nằm ở Contents/Library/LaunchServices để trình dọn dẹp biết nó thuộc ứng dụng.
+        for name in ("MacOS/CrossDesk", "MacOS/crossdesk_updater",
+                     "Library/LaunchServices/cn.crossdesk.app.update-helper"):
+            binary = str(app / "Contents" / name)
             arch = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True)
             if arch.strip() != "arm64":
                 raise ValueError(f"Unexpected architecture in {name}")
@@ -66,7 +68,7 @@ def check_package(package, version, public_key):
                 raise ValueError(f"Package update key is missing or mismatched in {name}")
             if b"https://version.crossdesk.cn" in strings or b"https://downloads.crossdesk.cn" in strings:
                 raise ValueError(f"Upstream update origin found in {name}")
-            if name == "CrossDesk" and (
+            if name == "MacOS/CrossDesk" and (
                 b"/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json" not in strings
                 or b"crossdesk.ecom.io.vn" not in strings
                 or b"api.crossdesk.cn" in strings

@@ -107,6 +107,12 @@ elif [[ ! -f "$DIST_DIR/RELEASE_NOTES.md" ]]; then
 - Use `SHA256SUMS.txt` to verify the downloads.
 - Installs of v1.7.7-1 or v1.7.7-2 must download and install this release manually once: the update signing key changed in v1.7.7-3, so those builds cannot verify the new update feed. Builds from v1.7.7-3 on update from the app.
 
+## Upgrading
+
+- macOS: the installed version performs the update, so installs of v1.7.7-7 or later update without an administrator password through the update helper.
+- macOS asks for an administrator password once when updating from v1.7.7-6 or earlier, or when a cleaner app such as Mole removed the update helper. That install puts the helper back, so later updates are silent again.
+- macOS asks on every update while CrossDesk is turned off in **System Settings → General → Login Items → Allow in the Background**. Turn it back on there to update without the password.
+
 ## Changes
 
 - TODO

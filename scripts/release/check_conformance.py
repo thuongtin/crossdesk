@@ -26,6 +26,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import plistlib
 import re
 import shutil
 import subprocess
@@ -76,6 +77,14 @@ PKG_SCRIPTS = ("postinstall", "update_helper_install", "uninstall")
 TARGET_GUARD = b'[[ "${3:-}" == / ]] || exit 0'
 HELPER_INSTALL_CALL = b'/bin/bash "$(/usr/bin/dirname "$0")/update_helper_install" "$@" || true'
 POSTINSTALL_PREFIX = [TARGET_GUARD, HELPER_INSTALL_CALL]
+# Label của LaunchDaemon helper cập nhật; đổi label thì mọi bản đã cài phải hỏi mật khẩu một lần.
+HELPER_LABEL = "cn.crossdesk.app.update-helper"
+HELPER_TOOLS_DIR = "/Library/PrivilegedHelperTools"
+# Vị trí SMJobBless của helper trong bundle. Trình dọn dẹp như Mole coi plist trong /Library/LaunchDaemons
+# là mồ côi rồi bootout và xóa nó khi không có ứng dụng nào chứa Contents/Library/LaunchServices/<tên
+# tệp của Program>; bản v1.7.7-7 tới v1.7.8-1 để helper trong Contents/MacOS nên bị Mole 1.43 gỡ.
+HELPER_BUNDLE_PATH = Path("Contents") / "Library" / "LaunchServices" / HELPER_LABEL
+LEGACY_HELPER_BUNDLE_PATH = Path("Contents") / "MacOS" / "crossdesk_update_helper"
 # Hàm libSystem bị weak-import là hàm mà SDK lúc build có nhưng deployment target có thể không có.
 # Thư viện C bên thứ ba thường gọi hàm do configure dò được mà không kiểm tra lúc chạy: glib build bằng
 # SDK macOS 27 gọi pipe2 nên các bản tới v1.7.7-8 crash ở mọi kết nối trên macOS 14 đến 26. Chỉ cho phép
@@ -164,6 +173,37 @@ def check_helper_manifest(label, scripts_dir, files):
     return problems
 
 
+def check_helper_owner(label, app):
+    """Trả về lỗi khi trình dọn dẹp không nhận ra LaunchDaemon helper thuộc về CrossDesk.app.
+
+    Mole và các công cụ tương tự lấy tên tệp của Program trong plist dưới /Library/PrivilegedHelperTools
+    rồi tìm Contents/Library/LaunchServices/<tên đó> trong các ứng dụng đã cài. Gate kiểm cả plist sẽ
+    được cài lẫn bundle, vì đổi Program hay đổi chỗ helper trong bundle đều làm mất quan hệ đó.
+    """
+    plist_path = app / "Contents" / "Resources" / f"{HELPER_LABEL}.plist"
+    try:
+        with plist_path.open("rb") as handle:
+            plist = plistlib.load(handle)
+    except (OSError, plistlib.InvalidFileException, ValueError) as error:
+        return [f"{label}: cannot read Contents/Resources/{HELPER_LABEL}.plist: {error}"]
+    if not isinstance(plist, dict):
+        plist = {}
+    problems = []
+    if plist.get("Label") != HELPER_LABEL or plist.get("Program") != f"{HELPER_TOOLS_DIR}/{HELPER_LABEL}":
+        problems.append(f"{label}: the helper launchd property list must run "
+                        f"{HELPER_TOOLS_DIR}/{HELPER_LABEL} under the label {HELPER_LABEL}")
+    associated = plist.get("AssociatedBundleIdentifiers")
+    if not isinstance(associated, list) or "cn.crossdesk.app" not in associated:
+        problems.append(f"{label}: the helper launchd property list is not associated with cn.crossdesk.app")
+    owned = app / HELPER_BUNDLE_PATH
+    if owned.is_symlink() or not owned.is_file():
+        problems.append(f"{label}: {HELPER_BUNDLE_PATH} is missing, so cleaners such as Mole treat the "
+                        f"helper LaunchDaemon as orphaned and delete it")
+    if (app / LEGACY_HELPER_BUNDLE_PATH).exists():
+        problems.append(f"{label}: the update helper is still in {LEGACY_HELPER_BUNDLE_PATH}")
+    return problems
+
+
 def check_package_scripts(label, scripts_dir):
     """Trả về lỗi khi phần Scripts của gói không cài được helper cập nhật và trình gỡ cài."""
     problems = []
@@ -242,20 +282,20 @@ def macos_binaries(package):
         if len(apps) != 1:
             raise ValueError(f"{package.name}: expected a single CrossDesk.app payload")
         macos_dir = apps[0] / "Contents" / "MacOS"
-        helper = macos_dir / "crossdesk_update_helper"
+        helper = apps[0] / HELPER_BUNDLE_PATH
         binaries = [
             (f"{package.name}:CrossDesk", (macos_dir / "CrossDesk").read_bytes(), True),
             (f"{package.name}:crossdesk_updater", (macos_dir / "crossdesk_updater").read_bytes(), False),
         ]
         # Thiếu helper là một lỗi riêng; ứng dụng và trình cập nhật vẫn được kiểm đầy đủ.
         if helper.is_file():
-            binaries.append((f"{package.name}:crossdesk_update_helper", helper.read_bytes(), False))
+            binaries.append((f"{package.name}:{HELPER_LABEL}", helper.read_bytes(), False))
         scripts_dir = apps[0].parent.parent / "Scripts"
         problems = check_helper_manifest(package.name, scripts_dir, {
-            "crossdesk_update_helper": helper,
-            "cn.crossdesk.app.update-helper.plist":
-                apps[0] / "Contents" / "Resources" / "cn.crossdesk.app.update-helper.plist",
+            HELPER_LABEL: helper,
+            f"{HELPER_LABEL}.plist": apps[0] / "Contents" / "Resources" / f"{HELPER_LABEL}.plist",
         })
+        problems += check_helper_owner(package.name, apps[0])
         problems += check_package_scripts(package.name, scripts_dir)
         machos = [path for path in (macos_dir / "CrossDesk", macos_dir / "crossdesk_updater", helper)
                   if path.is_file()]
