@@ -1,50 +1,50 @@
 {
-  "latest_version": "1.7.8-1-20261202",
-  "version": "1.7.8-1-20261202",
+  "latest_version": "1.7.8-2-20261202",
+  "version": "1.7.8-2-20261202",
   "releaseDate": "2026-12-02",
-  "patch": 1,
-  "releaseName": "CrossDesk v1.7.8-1-20261202",
-  "releaseNotes": "## Downloads\n\n- macOS 14 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`).\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match).\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.8-1-20261202.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 through v1.7.7-11: the in-app updater offers this release. The updater does not need the signaling server, so it also works while the app shows \"Disconnected from server\".\n- macOS: updating to this release from v1.7.7-6 or earlier still asks for an administrator password once, because the older updater does not know the update helper. macOS then shows a **Background Items Added** notification; if you turn CrossDesk off in **System Settings → General → Login Items → Allow in the Background**, later updates ask for the password again.\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once. Later releases arrive in the app again.\n\n## Changes\n\nThis release brings CrossDesk Postcard up to upstream CrossDesk v1.7.8-1 (`d8461db3`). All Postcard changes from earlier releases are kept (<https://github.com/thuongtin/crossdesk/pull/24>).\n\n### Video\n\n- Hardware AV1 encoding and decoding where the GPU supports it, and automatic codec selection now prefers H.265.\n- A new codec setting chooses between H.264/H.265 and AV1.\n- 120 and 144 FPS options.\n- The stream stats show the negotiated, decoded and presented frame rates.\n\n### Host and controller\n\n- The host display wakes up when a controller connects.\n- Automatic privacy is restored when a controller reconnects.\n- Remote audio keeps playing while CrossDesk is in the background.\n- Hosts accept relative mouse motion from the upstream mobile game controls on Windows, macOS, X11 and Wayland.\n- DeskHub supports direct IP connections and keeps the correct window size after leaving fullscreen.\n- Direct IP connections also work through Docker port mappings.\n- Labeled copy buttons for the local device ID and password.\n- New installs start with the automatic privacy screen and lock on disconnect turned off. Existing installs keep their current settings.\n- On a self-hosted signaling server, a rejected device ID now offers to retry the old ID or register a new one. On the default server, CrossDesk still replaces a rejected ID automatically.\n\n### Windows\n\n- Fallback fonts for Chinese, Japanese and Korean follow the interface language.\n- Clicks in the UI line up with the native window frame.\n- Outbound connections from the GUI work across Windows sessions.\n- Diagnostics include the persistent host logs.\n- The uninstaller asks whether to keep the machine profile, in your installer language. A silent uninstall keeps it.\n\n### macOS\n\n- Clicking the Dock icon restores or reopens the most recently active window.\n- The Fn key stays on the local Mac, and Caps Lock and Control+Arrow are forwarded correctly.\n\n### Unchanged\n\n- The default signaling endpoint remains `crossdesk.ecom.io.vn:9099`. Postcard, DeskHub, the fork update channel and English as the default for new installs are unchanged. Vietnamese has translations for all new text.\n",
-  "tagName": "v1.7.8-1-20261202",
+  "patch": 2,
+  "releaseName": "CrossDesk v1.7.8-2-20261202",
+  "releaseNotes": "## Downloads\n\n- macOS 14 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`).\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match).\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.8-2-20261202.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 through v1.7.8-1: the in-app updater offers this release. The updater does not need the signaling server, so it also works while the app shows \"Disconnected from server\".\n- macOS: the installed version performs the update, so installs of v1.7.7-7 or later update without an administrator password through the update helper.\n- macOS asks for an administrator password once when updating from v1.7.7-6 or earlier, or when a cleaner app such as Mole removed the update helper. That install puts the helper back, so later updates are silent again.\n- macOS asks on every update while CrossDesk is turned off in **System Settings → General → Login Items → Allow in the Background**. Turn it back on there to update without the password.\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once. Later releases arrive in the app again.\n\n## Changes\n\n### macOS\n\n- The update helper now ships inside the app at `Contents/Library/LaunchServices`, where cleaner apps such as Mole look for the owner of a background helper. Older Mole versions treated the helper of v1.7.7-7 through v1.7.8-1 as left over from a removed app and deleted it, and the next in-app update then asked for the administrator password (<https://github.com/thuongtin/crossdesk/pull/25>).\n- When the update helper is unavailable, the updater writes the reason to the system log before it falls back to the password prompt.\n\n### Unchanged\n\n- The default signaling endpoint remains `crossdesk.ecom.io.vn:9099`. Postcard, DeskHub, the fork update channel and English as the default for new installs are unchanged.\n",
+  "tagName": "v1.7.8-2-20261202",
   "downloads": {
     "macos-arm64": {
-      "version": "1.7.8-1-20261202",
+      "version": "1.7.8-2-20261202",
       "releaseDate": "2026-12-02",
-      "filename": "crossdesk-macos-arm64-v1.7.8-1-20261202.pkg",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-macos-arm64-v1.7.8-1-20261202.pkg",
+      "filename": "crossdesk-macos-arm64-v1.7.8-2-20261202.pkg",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-macos-arm64-v1.7.8-2-20261202.pkg",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.8-1-20261202.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"db3dcb87ed4042cc353747d0312e72caf8b5691f1036e7913ba53ed6daddf5c7\",\"size\":30648658,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-macos-arm64-v1.7.8-1-20261202.pkg\",\"version\":\"1.7.8-1-20261202\"}",
-        "signature": "874990fcf30b1d64e7ec85110fd89be04c80a47bb7dae329c9462b00fbee77f99204128db42a62b43179252c8d16ec90895e3ab6ba27c262f7d4fb1673e07e05"
+        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.8-2-20261202.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"f2956b76f6a47208278493068fdb8f3eac89dd893ee3fbce952585aa3962b205\",\"size\":30652099,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-macos-arm64-v1.7.8-2-20261202.pkg\",\"version\":\"1.7.8-2-20261202\"}",
+        "signature": "ed0b8c4cb46cf0211e585e9fc3773e3f4558e4299e2f0ef9e5e06cb0425419366de2ec967a12e9dac704801bb2c40be8092bd837c075b4548fbd5a9eb81ccd08"
       }
     },
     "windows-x64": {
-      "version": "1.7.8-1-20261202",
+      "version": "1.7.8-2-20261202",
       "releaseDate": "2026-12-02",
-      "filename": "crossdesk-win-x64-v1.7.8-1-20261202.exe",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-win-x64-v1.7.8-1-20261202.exe",
+      "filename": "crossdesk-win-x64-v1.7.8-2-20261202.exe",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-win-x64-v1.7.8-2-20261202.exe",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.8-1-20261202.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"7de849f4daebc38b9edfc4bedb040e2168391a066eda89c790c2a8d7fdeb4bda\",\"size\":20240525,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-win-x64-v1.7.8-1-20261202.exe\",\"version\":\"1.7.8-1-20261202\"}",
-        "signature": "fb564aee2c160ecd426c50f7ac1510b67108ecd90bbf620cae47c1b80c49462fb2c130fe17b648e658cf260d6f36e4d377cb9620a48aa874925fec6daaaae40d"
+        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.8-2-20261202.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"f8cf6e7e4918ead1fd4c2f1e486c4aefc8cb1a859c1840b29ef6b8b193097396\",\"size\":20238432,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-win-x64-v1.7.8-2-20261202.exe\",\"version\":\"1.7.8-2-20261202\"}",
+        "signature": "6d34925ee0f72c53aa9407d164cbb616087fb521ce04af2414d7e935535090680a5854d3649e5d1df27679548e8240471963046e7679761934f7c8a6373c730a"
       }
     },
     "linux-amd64": {
-      "version": "1.7.8-1-20261202",
+      "version": "1.7.8-2-20261202",
       "releaseDate": "2026-12-02",
-      "filename": "crossdesk-linux-amd64-v1.7.8-1-20261202.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-linux-amd64-v1.7.8-1-20261202.deb",
+      "filename": "crossdesk-linux-amd64-v1.7.8-2-20261202.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-linux-amd64-v1.7.8-2-20261202.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.8-1-20261202.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"5aed5862dac3f82b0571a32dd122f392efa770adc6a33f0352e1f643595d8b8a\",\"size\":22413668,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-linux-amd64-v1.7.8-1-20261202.deb\",\"version\":\"1.7.8-1-20261202\"}",
-        "signature": "cc25d4f50ead1cc649bc8616bfb9f2739a324551cbb9c62d6490c8928516786cc2d97dfc26806c715f344aa7fb527a932f2a6713a82aea6e147beaabd66f440b"
+        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.8-2-20261202.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"3f619106f285320533e5e9c408e0fc0758d9de97bcbde72a03d3ac86f4d89f18\",\"size\":22408116,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-linux-amd64-v1.7.8-2-20261202.deb\",\"version\":\"1.7.8-2-20261202\"}",
+        "signature": "31df1edd1d90e7f0ce17113e2ecf46211f79bd545a6316c00aee65ebbc8fe4efb6b220d5cdea667ef7dccc3f990319bb3d632ddefbba275820ed2f96205cde0f"
       }
     },
     "linux-amd64-virtual-desktop-xfce": {
-      "version": "1.7.8-1-20261202",
+      "version": "1.7.8-2-20261202",
       "releaseDate": "2026-12-02",
-      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-1-20261202.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-1-20261202.deb",
+      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-2-20261202.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-2-20261202.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-1-20261202.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"e286d182c0c5ea36b677571857dec52a7cc181967168aee9d7b61c93ca5378a7\",\"size\":22413732,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-1-20261202/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-1-20261202.deb\",\"version\":\"1.7.8-1-20261202\"}",
-        "signature": "9fffd8dcd3ee2cb225ea97d0557f0a06d768601db7ce91ce10bd8346ccb46018cbda7d1a0718e4ee946dea11bc965f1ffecaa80468460321fd1d6bb54ccacc02"
+        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-2-20261202.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"0bbe2da7ba5d984cffe60f4a84e8674a076c28557803f8cdb3dc851b0a16ca63\",\"size\":22408176,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.8-2-20261202/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.8-2-20261202.deb\",\"version\":\"1.7.8-2-20261202\"}",
+        "signature": "776a858f814bf085811295d07959a5e536167deedc029df37597a36b4580a5bb89612baec691c93c24a5119b79ce57983e243953157ff2f32de453645f14b000"
       }
     }
   }
