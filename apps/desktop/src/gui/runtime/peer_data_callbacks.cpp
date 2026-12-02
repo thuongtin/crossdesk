@@ -21,6 +21,7 @@
 #include "device_controller.h"
 #include "file_transfer.h"
 #include "localization.h"
+#include "features/clipboard/clipboard_log_limiter.h"
 #include "filesystem_utf8.h"
 #include "platform.h"
 #include "rd_log.h"
@@ -174,9 +175,12 @@ void PeerEventHandler::OnReceiveDataBuffer(
   } else if (source_id == runtime->clipboard_label_) {
     if (size > 0) {
       if (viewer && !viewer->clipboard_allowed_.load()) {
+        CLIPBOARD_LOG("Clipboard received while the stream is not focused, dropped: {} bytes",
+                      size);
         return;
       }
 
+      CLIPBOARD_LOG("Clipboard received: {} bytes, from_host={}", size, viewer != nullptr);
       runtime->clipboard_.QueueRemoteText(
           data, size, viewer ? remote_id : std::string{}, {},
           viewer ? std::function<bool()>{} : [runtime, remote_id] {
