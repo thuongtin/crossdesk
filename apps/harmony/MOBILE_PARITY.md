@@ -25,20 +25,25 @@ Dự án sinh dựng lại thư mục nguồn/thư viện mỗi lần để bỏ
 
 ## Đối chiếu tính năng
 
+Khi chưa xác nhận được chế độ riêng tư hoặc màn hình riêng tư thoát bất thường, mép dưới ảnh từ xa sẽ hiện cảnh báo. Nhấn × để thu gọn cảnh báo lần này; vẫn xem được nguyên nhân lỗi do máy tính báo trong menu nổi.
+
 | Tính năng Android | Triển khai HarmonyOS |
 | --- | --- |
 | Tự đăng nhập tiền cảnh, dừng nền khi rảnh, cách ly máy chủ | identity peer riêng; chỉ tạo controller peer khi chủ động điều khiển; từ chối mọi kết nối được điều khiển đến |
+| Kết nối IP trực tiếp | Nhập địa chỉ IP hoặc tên miền của máy tính trên trang chủ, có thể chỉ định cổng. Khi kết nối dùng mật khẩu kết nối IP trực tiếp của máy tính, xem [hướng dẫn kết nối IP trực tiếp](../../docs/USER_GUIDE.md#lan-direct) |
 | Màn hình riêng tư máy tính | Bật/tắt trực tiếp menu nổi, không trang chi tiết; nút theo trạng thái máy tính xác nhận hiện “Đã bật màn hình riêng tư” hoặc “Đã tắt màn hình riêng tư”, cùng màu khi bật/tắt, đổi thường không thêm chữ, chỉ gợi ý khi lỗi; bật thì chặn bàn phím/chuột cục bộ như máy tính; trạng thái hết hạn 5 giây, lệnh quá hạn 15 giây, cách ly phiên |
 | Xác nhận quyền riêng tư lần đầu, rút lại, đọc ngoại tuyến | Trước đồng ý không yêu cầu mạng danh tính/thông báo/trực tuyến/phiên bản; rút lại kết thúc phiên và xóa xem trước |
 | Danh tính mã hóa, tùy chọn nhớ mật khẩu truy cập | Asset Store hệ thống, đọc sau mở khóa thiết bị đầu tiên, cấm đồng bộ thiết bị; Preferences thường không lưu mật khẩu |
 | Kết nối gần đây, xóa, trực tuyến | 20 máy gần nhất, ưu tiên trực tuyến, đăng ký tín hiệu thật, làm mới 30 giây/hết hạn 60 giây; xóa đồng thời mật khẩu/xem trước |
+| H.265 Main | Thiết bị điều khiển có khả năng giải mã phần cứng HEVC thì tham gia thương lượng H.265, dùng bộ giải mã phần cứng của hệ thống xuất NV12 |
 | H.264 / AV1 | Giải mã phần cứng hệ thống; thiếu khả năng, lỗi cấu hình/chạy thì giữ định dạng thương lượng và về OpenH264 / dav1d; hiển thị NV12 GLES |
 | Âm thanh từ xa, tắt tiếng | OHAudio đơn kênh 48 kHz, tắt tiếng đồng bộ menu/PiP |
 | Chuột tương đối/tuyệt đối, chạm | Nhấn, kéo tuyệt đối, giữ nhấn phải, thu phóng tiêu điểm 1–10 lần, hai ngón di chuyển khi phóng, theo sát bốn cạnh khi kéo bằng chuột tương đối và chuột ảo, lăn hai ngón khi 1 lần. Khi mở bàn phím, đưa con trỏ tới mép trên bàn phím sẽ đẩy ảnh lên để lộ phần bị che. |
-| Bàn phím/chuột ngoài | Ánh xạ phím vật lý, chuột di chuyển/nút/lăn; mất tiêu điểm, nền, ngắt, chuyển màn hình nhả nhập |
+| Bàn phím/chuột ngoài | Ánh xạ phím vật lý, giữ nút trái, giữa hoặc phải của chuột để kéo, con lăn ngang và dọc. Mất tiêu điểm, chuyển nền, ngắt kết nối và chuyển màn hình thì nhả nhập |
+| Cảm ứng gốc và chế độ chơi game | Bật Cảm ứng gốc trong menu nổi để chuyển cử chỉ nhiều ngón tới máy được điều khiển có hỗ trợ. Chế độ chơi game có cần điều hướng, nút thao tác và bố cục tùy chỉnh được. Xem [các cách điều khiển cảm ứng](../../docs/USER_GUIDE.md#mobile-input) và [sửa bố cục](README.md#chế-độ-chơi-game-trên-di-động) |
 | Phiên tự toàn màn hình | Điện thoại kết nối thành công thì ẩn thanh trạng thái và thanh điều hướng dưới, về trang chủ thì khôi phục. Khi chia màn hình, hệ thống quản lý việc hiển thị các thanh. |
-| Điều khiển nổi | Bóng thương hiệu kéo được, menu ba cột (bốn khi ngang thấp), bàn phím ASCII/máy tính kéo được, tổ hợp phím đầy đủ, chuột ảo 140×68 (mặc định hiện ở góc dưới bên phải, kéo mép trên để di chuyển độc lập) |
-| Thiết lập video | Thấp/trung bình/cao, 30/60 fps, FPS/chất lượng/cân bằng; thương lượng khả năng, số yêu cầu, bỏ ACK cũ, từ chối quay lại, quá hạn 5 giây |
+| Điều khiển nổi | Bóng thương hiệu kéo được, menu ba cột (bốn khi ngang thấp), bàn phím ASCII/máy tính kéo được, tổ hợp phím đầy đủ, chuột ảo 140×68 (mặc định hiện ở góc dưới bên phải, kéo mép trên để di chuyển mũi tên ở góc trên bên trái, chạm ảnh hoặc nhấn nút trái/phải ảo đều tác động tại đầu mũi tên) |
+| Thiết lập video | Thấp/trung bình/cao, 30/60/120/144 fps, FPS/chất lượng/cân bằng. Mức FPS cao cần máy được điều khiển hỗ trợ; HarmonyOS làm máy được điều khiển thì ghi hình tối đa 60 FPS. Hỗ trợ thương lượng khả năng, số yêu cầu, bỏ ACK cũ, từ chối quay lại và quá hạn 5 giây |
 | Chẩn đoán mạng | Lưu lượng video/âm thanh/dữ liệu/tổng, tốc độ hai chiều, mất gói, FPS/kích thước gửi thực, trễ hình, RTT mượt, P2P/TURN, SRTP; hết hạn 3 giây |
 | Nhiều màn hình, Ctrl+Alt+Del | Chuyển theo danh sách từ xa; chỉ gửi SAS khi dịch vụ Windows từ xa báo khả dụng |
 | Bảng nhớ tạm | Dùng nút “Dán” của hệ thống để nạp văn bản trên máy hoặc tự sửa, nhấn “Gửi văn bản” để gửi tới máy tính hiện tại (tối đa 128 KB UTF-8), rồi nhấn “Dán vào máy từ xa” để nhập. Hỗ trợ sao chép thủ công văn bản nhận; thoát phiên xóa bản nháp và văn bản đã nhận |

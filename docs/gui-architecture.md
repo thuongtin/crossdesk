@@ -2,8 +2,6 @@
 
 Tài liệu này giải thích cấu trúc thư mục, kiểu cốt lõi, hướng phụ thuộc và nơi đặt mã trong `apps/desktop/src/gui`. Xem thao tác giao diện ở [hướng dẫn sử dụng máy tính](USER_GUIDE.md), giao thức kết nối ở [kiến trúc kết nối](connection-architecture.md).
 
-Xem tô-pô mạng, xác thực và quy trình truyền tải của kết nối ID và IP trực tiếp trong [kiến trúc chế độ kết nối](connection-architecture.md).
-
 ## Cấu trúc thư mục
 
 ```text
@@ -21,6 +19,8 @@ apps/desktop/src/gui/
 ├── runtime/                         # Runtime GUI không có giao diện
 │   ├── gui_runtime.h/.cpp           # Giao diện phối hợp runtime và triển khai chung
 │   ├── connection_runtime.cpp       # Kết nối, dò trực tuyến, hết thời gian và dọn phiên
+│   ├── lan_runtime.cpp              # Lắng nghe kết nối trực tiếp, đăng ký và dọn phiên
+│   ├── device_trust_runtime.cpp     # Thách thức và xác minh thiết bị đáng tin cậy
 │   ├── gui_state.h                  # Điểm kết hợp ApplicationState và RuntimeState
 │   ├── runtime_state.h              # Trạng thái cấu hình, kết nối, nền tảng và liên lạc
 │   ├── remote_session.h             # Một phiên từ xa RemoteSession
@@ -29,9 +29,12 @@ apps/desktop/src/gui/
 │   ├── peer_media_callbacks.cpp     # Callback video và âm thanh
 │   └── peer_data_callbacks.cpp      # Callback dữ liệu điều khiển, clipboard và tệp
 ├── features/                        # Mô-đun tính năng có thể phát triển độc lập
+│   ├── about/                       # Phiên bản và ghi chú cập nhật
 │   ├── clipboard/                   # Đồng bộ clipboard cục bộ và từ xa
 │   ├── devices/                     # Vòng đời thiết bị đa phương tiện và đầu vào
+│   ├── feedback/                    # Xuất nhật ký chẩn đoán
 │   ├── file_transfer/               # Hàng đợi tệp, gửi, xác nhận và tiến độ
+│   ├── gallery/                     # Nhóm DeskHub, đăng ký xem trước và phân bổ băng thông
 │   ├── input/                       # Trạng thái bàn phím, lệnh và xử lý hết thời gian
 │   └── settings/                    # Bộ nhớ đệm cấu hình và bí danh kết nối gần đây
 ├── ui/                              # Giao diện khai báo Slint
@@ -39,6 +42,8 @@ apps/desktop/src/gui/
 │   ├── common.slint                 # Điều khiển chung, cỡ chữ, màu và hình dạng biểu tượng
 │   ├── main_window.slint            # Cửa sổ chính, bảng, cài đặt và hộp thoại
 │   ├── stream_window.slint          # Cửa sổ luồng cho từng kết nối và thanh điều khiển
+│   ├── gallery_view.slint           # DeskHub, chế độ xem phóng to và điều khiển nhóm
+│   ├── file_browser.slint           # Cửa sổ truyền tệp hai cột
 │   ├── server_window.slint          # Bảng phiên đang được điều khiển trong cửa sổ chính
 │   ├── ui_localization.h           # Ánh xạ dữ liệu bản địa hóa sang thuộc tính Slint
 │   └── icons/                      # Tài nguyên biểu tượng SVG
@@ -100,7 +105,7 @@ Không thêm trạng thái cửa sổ, kết nối hoặc phương thức nghi�
 
 Lớp này không nên triển khai chi tiết giao thức kết nối, truyền tệp, clipboard hoặc điều khiển thiết bị.
 
-SDL vẫn dùng cho khả năng nền tảng như âm thanh, thông tin màn hình, clipboard. Lớp hiển thị ImGui cũ, xử lý sự kiện cửa sổ và tài nguyên riêng đã bỏ; `ImGuiLineStyle`, `ImGuiFontStyle` và `ImGuiCheckBox` trong `ui/common.slint` là thành phần Slint mà giao diện hiện dùng, tên chỉ phong cách thị giác kế thừa, không phụ thuộc thư viện ImGui. `assets/fonts/fa_solid_900.h` vẫn cung cấp phông biểu tượng Font Awesome cho cửa sổ Slint.
+SDL dùng cho âm thanh, thông tin màn hình và clipboard. `ImGuiFontStyle` và `ImGuiCheckBox` trong `ui/common.slint` do Slint triển khai, tên giữ theo phong cách thị giác cũ. `assets/fonts/fa_solid_900.h` cung cấp phông biểu tượng Font Awesome cho cửa sổ Slint.
 
 ### GuiRuntime
 
@@ -125,7 +130,7 @@ SDL vẫn dùng cho khả năng nền tảng như âm thanh, thông tin màn hì
 - Trạng thái truyền tệp;
 - Trạng thái dịch vụ Windows và màn hình bảo mật.
 
-`remote_sessions_` là bảng phiên theo chỉ mục ID từ xa. Runtime thống nhất xử lý tìm kiếm, kết nối và dọn phiên.
+`remote_sessions_` dùng ID thiết bị từ xa làm chỉ mục phiên ở chế độ ID, và dùng `lan/<giá trị ngẫu nhiên>` sinh cho mỗi lần kết nối ở chế độ IP trực tiếp. Runtime thống nhất xử lý tìm kiếm, kết nối và dọn phiên.
 
 ## Phân chia trạng thái
 

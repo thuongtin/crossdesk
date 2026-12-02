@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/crossdesk-banner.svg" width="420" alt="Logo CrossDesk: biểu tượng bên trái, chữ hai màu bên phải" />
   <p>Ứng dụng điều khiển máy tính từ xa nhẹ, đa nền tảng, hỗ trợ kết nối từ máy tính, trình duyệt, thiết bị di động và terminal; xem và điều khiển tập trung nhiều thiết bị bằng DeskHub.</p>
-  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 <div align="center">
@@ -31,6 +31,7 @@
 ## Nhà tài trợ đặc biệt
 
 <table border="1">
+<tbody>
   <tr>
     <td align="center" valign="middle" width="160">
       <a href="https://crossdesk.hualong-ai.com/">
@@ -42,6 +43,20 @@
       <p>Dịch vụ trung chuyển API ổn định, hiệu quả, chuyên về Codex, Kiro không chèn nội dung và các mô hình dòng Claude. 100% lấy trực tiếp từ nguồn chính thức, không pha trộn, độ sẵn sàng cao, SLA trung bình trên 99,2%. Tính phí minh bạch, hóa đơn theo từng token có thể đối soát từng giao dịch, hỗ trợ hợp đồng doanh nghiệp và hóa đơn.</p>
     </td>
   </tr>
+</tbody>
+<tbody>
+  <tr>
+    <td align="center" valign="middle" width="160">
+      <a href="https://zhenapi.ai/p/crossdesk">
+        <img src="apps/desktop/src/gui/ui/icons/sponsors/zhenapi.png" width="128" height="128" alt="ZhenAPI.AI 真API" />
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://zhenapi.ai/p/crossdesk">ZhenAPI.AI 真API</a></strong></p>
+      <p>Dịch vụ trung chuyển API mô hình ngôn ngữ lớn cấp doanh nghiệp, minh bạch và đáng tin cậy, hỗ trợ đầy đủ các dòng Claude, Codex, GPT, Gemini, DeepSeek và nhiều mô hình khác. 100% lấy từ nguồn chính thức với đầy đủ năng lực, không thay thế; tính phí minh bạch theo mức dùng, số dư không hết hạn, tặng hạn mức dùng thử khi đăng ký, hỗ trợ hợp đồng doanh nghiệp và hóa đơn.</p>
+    </td>
+  </tr>
+</tbody>
 </table>
 
 ## Giới thiệu
@@ -58,7 +73,7 @@ CrossDesk cho phép bạn kết nối đến máy tính từ xa từ máy tính,
 - **Kết nối IP trực tiếp trong mạng LAN:** Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS có thể kết nối đến máy tính bằng IP, cổng và mật khẩu sáu ký tự, không cần dịch vụ signaling đám mây; hỗ trợ cổng riêng, nhớ mật khẩu và hiển thị thiết bị gần đây theo chế độ.
 - **Điều khiển từ terminal:** Xem và điều khiển máy tính từ xa bằng ID thiết bị trong terminal, hỗ trợ hình ảnh ANSI / Kitty / Sixel, thu phóng và di chuyển từng vùng, chế độ lệnh cục bộ liên tục và phần mở rộng Pi; có thể biên dịch riêng.
 - **DeskHub:** Xem trước nhiều thiết bị theo thời gian thực, phân nhóm, phóng to để điều khiển, điều khiển nhóm và gửi tệp hàng loạt.
-- **Hình ảnh và âm thanh:** Hỗ trợ H.264, AV1 và âm thanh từ xa. Với kết nối gốc, khi cả hai bên đều hỗ trợ mã hóa và giải mã phần cứng HEVC thì có thể chọn H.265: Windows dùng Media Foundation hoặc bộ mã hóa NVIDIA, macOS dùng VideoToolbox, Linux dùng card NVIDIA tương thích. Có thể điều chỉnh chất lượng hình ảnh, tốc độ khung hình và độ phân giải màn hình từ xa ngay trong phiên; ghi nhớ lựa chọn độ phân giải đã được xác nhận, khôi phục chế độ hiển thị ban đầu khi máy điều khiển cuối cùng ngắt kết nối. Khả năng sử dụng tùy thuộc nền tảng và thiết bị.
+- **Hình ảnh và âm thanh:** Mặc định, ứng dụng máy tính ưu tiên H.265 khi cả hai bên đều hỗ trợ và quay về H.264 khi không hỗ trợ; cũng có thể chọn AV1. Máy Windows tương thích và máy Linux x86-64 có CUDA có thể mã hóa và giải mã AV1 bằng phần cứng; máy Mac được hỗ trợ có thể giải mã AV1 bằng phần cứng. Ứng dụng di động gốc có giải mã phần cứng HEVC có thể nhận H.265. Máy điều khiển trên web nhận được H.265 hoặc AV1 khi trình duyệt hỗ trợ codec mà máy được điều khiển đã chọn, nếu không thì dùng H.264. Trong phiên có thể dùng âm thanh từ xa, điều chỉnh chất lượng hình ảnh, tốc độ ghi hình tới 144 FPS trên máy được điều khiển hỗ trợ và độ phân giải màn hình từ xa.
 - **Cộng tác hằng ngày:** Chuyển nhiều màn hình, bàn phím, chuột và tổ hợp phím, clipboard văn bản; trình duyệt tệp hai khung hỗ trợ duyệt thư mục, truyền tệp và thư mục hai chiều, kéo thả và quản lý tác vụ.
 - **Agent / MCP:** Cấp quyền cho Agent quan sát và thao tác máy tính từ xa qua dịch vụ MCP trên máy này, cung cấp giám sát thời gian thực, tiếp quản thủ công, nhiều phiên, công cụ clipboard và tệp; có thể cài gói MCP tương ứng với nền tảng.
 - **Thiết bị đáng tin cậy:** Ứng dụng máy tính có thể bật giới hạn thiết bị đáng tin cậy để xác minh danh tính thiết bị ngoài mật khẩu kết nối; hỗ trợ sao chép và dán thông tin ghép đôi, thêm trước các thiết bị được phép truy cập máy này.
@@ -142,7 +157,7 @@ Thông tin ghép đôi chỉ gồm khóa công khai, tên thiết bị và ID, k
 
 Việc thêm và xóa được lưu ngay; khi giới hạn đang bật, **Xóa tin cậy** sẽ ngắt phiên của thiết bị tương ứng, danh sách rỗng sẽ từ chối tất cả máy điều khiển. Bạn cũng có thể thêm máy điều khiển đã hoàn tất xác minh danh tính từ các thiết bị đã kết nối trong giao diện quản lý.
 
-**Phạm vi tương thích:** Dùng phiên bản mới có hỗ trợ ghép đôi của ứng dụng máy tính, iOS, Android hoặc HarmonyOS di động. Trên điện thoại và máy tính bảng, sao chép thông tin ghép đôi từ “Cài đặt → Thông tin ghép đôi máy này”, rồi thêm vào máy tính được điều khiển. Ứng dụng cũ và CLI terminal hiện tại không thể kết nối đến máy được điều khiển đang bật giới hạn này.
+**Phạm vi tương thích:** Dùng phiên bản mới có hỗ trợ ghép đôi của ứng dụng máy tính, iOS, Android hoặc HarmonyOS di động. Trên điện thoại và máy tính bảng, sao chép thông tin ghép đôi từ “Cài đặt → Thông tin ghép đôi máy này”, rồi thêm vào máy tính được điều khiển. Ứng dụng cũ, CLI terminal hiện tại và MCP không thể kết nối đến máy được điều khiển đang bật giới hạn này.
 
 Trước khi cài đặt lại, xóa dữ liệu ứng dụng hoặc chuyển máy tính, hãy xem [sao lưu và di chuyển danh tính](docs/CONNECTIONS.md#backup). Chỉ lưu ID và mật khẩu không đủ để khôi phục danh tính máy tính đã liên kết; sau khi thay đổi danh tính thiết bị cần ghép đôi lại.
 
@@ -170,7 +185,7 @@ Thông tin xác thực máy này, kết nối từ xa và thiết bị gần đ�
 
 ### DeskHub
 
-Xem nhiều thiết bị theo nhóm, nhấn hình ảnh để phóng to rồi chọn tiếp quản điều khiển; hỗ trợ kết nối hàng loạt, tắt tiếng và gửi tệp.
+Chọn **Thêm → Thêm bằng ID thiết bị** hoặc **Thêm → Thêm bằng IP** để dựng bức tường thiết bị; với máy được điều khiển trong mạng LAN, nhập địa chỉ và mật khẩu kết nối IP trực tiếp của máy đó. Xem nhiều thiết bị theo nhóm, nhấn hình ảnh để phóng to rồi chọn tiếp quản điều khiển; hỗ trợ kết nối hàng loạt, tắt tiếng và gửi tệp.
 
 <p align="center">
   <img src="docs/images/desktop-deskhub-zh.png" width="960" alt="DeskHub DeskHub: hình ảnh từ xa của sáu thiết bị và thanh công cụ quản lý" />
@@ -292,6 +307,8 @@ Hỗ trợ tối đa 8 phiên thiết bị song song, quan sát nhiều màn hì
 
 ## Thiết bị di động và HarmonyOS
 
+Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở menu nổi của phiên để dùng **Cảm ứng gốc** với máy được điều khiển tương thích; khi đó thao tác chụm hai ngón sẽ thu phóng bên trong ứng dụng từ xa có hỗ trợ cử chỉ này. **Chế độ chơi game** cung cấp cần điều hướng và các nút thao tác có thể tùy chỉnh. Xem [chế độ nhập liệu trên di động và yêu cầu với máy được điều khiển](docs/USER_GUIDE.md#mobile-input).
+
 <a id="ios"></a>
 
 ### iOS / iPadOS
@@ -360,6 +377,16 @@ Khi gặp sự cố, bạn có thể mở **Phản hồi và góp ý** trong men
   <a href="https://afdian.com/u/49d40918e87311efb07a5254001e7c00"><img src="docs/images/backers/xs-guend.png" width="48" height="48" alt="XS.GUEND" /></a>
   <a href="https://afdian.com/u/e9addbece5b211f1970052540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_e9add" /></a>
   <a href="https://afdian.com/u/ec7329c4bc1511eda50252540025c377"><img src="docs/images/backers/afdian-avatar-yellow.png" width="48" height="48" alt="爱发电用户_ucXS" /></a>
+  <a href="https://afdian.com/u/16035876e7dd11f19a125254001e7c00"><img src="docs/images/backers/afdian-avatar-blue.png" width="48" height="48" alt="爱发电用户_Bvxr" /></a>
+  <a href="https://afdian.com/u/16e41a40e81011f1916a52540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_YBPw" /></a>
+  <a href="https://afdian.com/u/71c92d5ea13f11ed9aa55254001e7c00"><img src="docs/images/backers/wang-songya.png" width="48" height="48" alt="汪凇涯" /></a>
+  <a href="https://afdian.com/u/6015f4c0e88011f184be525400c8052f"><img src="docs/images/backers/afdian-avatar-blue.png" width="48" height="48" alt="Google" /></a>
+  <a href="https://afdian.com/u/6d43b79ce9b411f198c952540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_6d43b" /></a>
+  <a href="https://afdian.com/u/415f656eea1711f187dd52540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_3kYf" /></a>
+  <a href="https://afdian.com/u/24dcb50cebc211f1a8a852540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_24dcb" /></a>
+  <a href="https://afdian.com/u/7ce8a018ebcb11f1ad9352540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_7ce8a" /></a>
+  <a href="https://afdian.com/u/c01fb29cc9c011efa6c052540025c377"><img src="docs/images/backers/trixie.png" width="48" height="48" alt="Trixie" /></a>
+  <a href="https://afdian.com/u/42db1258ebed11f18cfa5254001e7c00"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_42db1" /></a>
 </p>
 
 ### Tham gia tài trợ

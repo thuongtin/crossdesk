@@ -32,7 +32,8 @@ body:
     attributes:
       label: Ảnh chụp hoặc nhật ký (tùy chọn) / Screenshots or logs (optional)
       description: |
-        Có thể kéo thả ảnh chụp, ghi màn hình hoặc tệp nhật ký; hãy che mật khẩu và thông tin nhạy cảm khác.
-        Drag in screenshots, recordings, or logs. Hide passwords and other sensitive information.
+        Trong ứng dụng CrossDesk trên máy tính, chọn **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, rồi kéo tệp ZIP vừa xuất vào đây. Có thể đính kèm thêm ảnh chụp hoặc ghi màn hình. Hãy kiểm tra tệp đính kèm và che mật khẩu cùng thông tin nhạy cảm khác trước khi tải lên.
+
+        In the CrossDesk desktop app, choose **☰ → Feedback & suggestions → Export diagnostic logs**, then drag the exported ZIP file here. You can also attach screenshots or recordings. Review attachments and remove sensitive information such as passwords before uploading.
     validations:
       required: false

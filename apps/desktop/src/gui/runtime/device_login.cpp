@@ -66,8 +66,10 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     login_rejected_ = false;
     password_.clear();
     request_ = message;
-    const auto login = message.at("user_id").get<std::string>();
     if (!identity) return -1;  // Never fall back when local key storage fails.
+    auto expected = Recovery::RegisterOnce;
+    const auto login = recovery_.compare_exchange_strong(expected, Recovery::Idle)
+        ? std::string{} : message.at("user_id").get<std::string>();
     const auto at = login.find('@');
     request_["user_id"] = login.substr(0, at);
     if (at != std::string::npos) password_ = login.substr(at + 1);
@@ -95,8 +97,12 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
         // Server không có khoá cho ID này và máy cũng không có mật khẩu: đăng
         // nhập chắc chắn thất bại, chỉ còn cách xin ID mới khi đủ bằng chứng.
         login_rejected_ = true;
-        const auto retry = Rejected(id);
-        return retry ? output(*retry) : -1;
+        if (const auto retry = Rejected(id)) return output(*retry);
+        // Không tự thay được ID thì để người dùng chọn đăng ký ID mới, giống khi
+        // server trả AUTHENTICATION_FAILED cho mật khẩu đã gửi.
+        auto expected = Recovery::Idle;
+        recovery_.compare_exchange_strong(expected, Recovery::Rejected);
+        return -1;
       }
       reply["user_id"] = id + "@" + password_;
     }
@@ -119,12 +125,21 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
         replaced_identity_ = true;
         LOG_INFO("Registered a replacement device ID");
       }
+      recovery_ = Recovery::Idle;
     } else if (phase_ == Phase::AwaitingResult && used_password_ &&
                message.value("error_code", "") == "AUTHENTICATION_FAILED") {
       // Mã lỗi khác (BUSY, RATE_LIMITED, THROTTLED...) không chứng minh gì về ID.
       login_rejected_ = true;
       if (const auto retry = Rejected(request_.at("user_id").get<std::string>()))
         return output(*retry);
+    }
+    // Chưa tự thay ID được (server tự dựng, chưa đủ bằng chứng hoặc đang đổi mật khẩu):
+    // báo cho GUI để người dùng tự chọn thử lại ID cũ hay đăng ký ID mới.
+    if (message.at("status") == "fail" &&
+        message.value("error_code", "") == "AUTHENTICATION_FAILED" &&
+        !request_.at("user_id").get_ref<const std::string&>().empty()) {
+      auto expected = Recovery::Idle;
+      recovery_.compare_exchange_strong(expected, Recovery::Rejected);
     }
     password_.clear();
     request_.clear();

@@ -164,6 +164,7 @@
     <string name="text_7eea7966c0b746c5" formatted="false">"Ứng dụng này sử dụng OpenFEC cho cơ chế Forward Error Correction (FEC) theo giấy phép CeCILL-C 1.0. Giấy phép quy định bảo hành có giới hạn và giới hạn trách nhiệm; xem toàn văn giấy phép để biết chi tiết."</string>
     <string name="text_c611b4e50b0dbc08" formatted="false">"ID máy này  "</string>
     <string name="text_97d10220f08dd7fc" formatted="false">"ID máy này  {0}"</string>
+    <string name="text_d5c68aaedf77bdac" formatted="false">"Máy này chỉ dùng để kết nối đi, không có mật khẩu truy cập."</string>
     <string name="text_91f15d505770d7a0" formatted="false">"Mã nguồn và hướng dẫn biên dịch phiên bản này"</string>
     <string name="text_5b2c8ca2c5a87241" formatted="false">"Thông tin mã nguồn phiên bản này tạm thời không khả dụng."</string>
     <string name="text_f0e274aa130e08a2" formatted="false">"Thả để làm mới"</string>
@@ -285,6 +286,8 @@
     <string name="text_26c6e011e343708c" formatted="false">"Quyền riêng tư và sự đồng ý"</string>
     <string name="text_6cad42fd3da85585" formatted="false">"Chế độ riêng tư"</string>
     <string name="text_e157fafb76aad954" formatted="false">"Đã tắt chế độ riêng tư"</string>
+    <string name="text_11a35e83a67480ee" formatted="false">"Màn hình chưa được bảo vệ. Người ngồi trước máy được điều khiển có thể thấy thao tác của bạn."</string>
+    <string name="text_934c8d0236b295ed" formatted="false">"Chưa xác nhận được chế độ riêng tư. Người ngồi trước máy được điều khiển có thể thấy thao tác của bạn."</string>
     <string name="text_bbef0eac0c04f214" formatted="false">"Đã bật chế độ riêng tư"</string>
     <string name="text_0c7535f7c5e43b6f" formatted="false">"Chế độ riêng tư đã được mở khóa"</string>
     <string name="text_b62ac3dfb606c00b" formatted="false">"Lỗi chế độ riêng tư"</string>
@@ -411,4 +414,15 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"Nhập IP hoặc tên miền, có thể kèm cổng"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"Nhập IP hoặc tên miền hợp lệ"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"Hãy kiểm tra mạng cục bộ, phân giải tên cục bộ và quyền truy cập mạng cục bộ"</string>
+    <string name="text_fda0e5d87bac4091" formatted="false">"Chế độ chơi game"</string>
+    <string name="text_75c4de70c1d973bd" formatted="false">"Thoát chế độ chơi game"</string>
+    <string name="text_66dadd5c95cfa114" formatted="false">"Phím chơi game"</string>
+    <string name="text_a1d97a75d8ac35a1" formatted="false">"Bộ bố cục"</string>
+    <string name="text_4891f08cd3ff1895" formatted="false">"Nhân bản bố cục"</string>
+    <string name="text_48952d45d053879f" formatted="false">"Thêm phím"</string>
+    <string name="text_0d0cbac2eee54113" formatted="false">"Đổi tên"</string>
+    <string name="text_1eab42ae106362d7" formatted="false">"Dùng tên ngắn hơn và không trùng"</string>
+    <string name="text_ad676972388dd903" formatted="false">"Chạm để chọn, chụm hai ngón để đổi cỡ, chạm lần nữa để sửa"</string>
+    <string name="text_ca7c055606bf477e" formatted="false">"Đổi kích thước"</string>
+    <string name="text_755651185711f539" formatted="false">"Cảm ứng gốc"</string>
 </resources>

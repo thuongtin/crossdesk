@@ -87,7 +87,19 @@ class DeviceLogin {
     return pending.substr(0, pending.find('@')) != active.substr(0, active.find('@'));
   }
 
+  bool IdentityRejected() const { return recovery_ == Recovery::Rejected; }
+  bool RequestRegistration() {
+    auto expected = Recovery::Rejected;
+    return recovery_.compare_exchange_strong(expected, Recovery::RegisterOnce);
+  }
+  void CancelRegistration() {
+    auto expected = Recovery::RegisterOnce;
+    recovery_.compare_exchange_strong(expected, Recovery::Rejected);
+  }
+
  private:
+  enum class Recovery { Idle, Rejected, RegisterOnce };
+  std::atomic<Recovery> recovery_{Recovery::Idle};
   enum class Phase { Idle, AwaitingChallenge, AwaitingResult };
   std::optional<nlohmann::json> Rejected(const std::string& id);
 

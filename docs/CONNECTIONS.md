@@ -11,7 +11,7 @@ Tài liệu này giúp bạn chọn phương thức kết nối, quản lý thi�
 | ID thiết bị | Truy cập qua các mạng khác nhau, hoặc kết nối từ trình duyệt, điện thoại, terminal | Máy tính được điều khiển trực tuyến, hai bên kết nối cùng máy chủ, chuẩn bị ID gồm 9 chữ số và mật khẩu |
 | IP trực tiếp | Máy tính, điện thoại hoặc máy tính bảng truy cập được máy tính được điều khiển qua mạng LAN hoặc VPN | Máy tính được điều khiển bật IP trực tiếp, chuẩn bị IP hoặc tên miền, cổng và mật khẩu của chế độ này trên máy đó |
 
-Kết nối ID tự thử truyền trực tiếp giữa các thiết bị; nếu không thể kết nối trực tiếp thì có thể dùng relay. IP trực tiếp không phụ thuộc signaling server, cũng không tự xuyên qua bộ định tuyến Internet. IP trực tiếp hiện dành cho ứng dụng máy tính thông thường Windows, macOS, Linux; ứng dụng di động Android, iOS và HarmonyOS cũng có thể làm máy điều khiển. Web và CLI terminal dùng kết nối ID.
+Kết nối ID tự thử truyền trực tiếp giữa các thiết bị; nếu không thể kết nối trực tiếp thì có thể dùng relay. IP trực tiếp không phụ thuộc signaling server, cũng không tự xuyên qua bộ định tuyến Internet. IP trực tiếp hiện dành cho ứng dụng máy tính thông thường Windows, macOS, Linux; ứng dụng di động Android, iOS và HarmonyOS cũng có thể làm máy điều khiển. Web, CLI terminal và MCP dùng kết nối ID.
 
 <a id="41-id-模式"></a>
 
@@ -60,7 +60,7 @@ Tùy chọn này mặc định tắt. Sau khi bật, máy điều khiển bắt 
 
 Thông tin ghép đôi không chứa mật khẩu kết nối hay khóa riêng. Tin cậy là một chiều; nếu muốn điều khiển lẫn nhau, cần thêm bên kia trên cả hai máy. Thêm và xóa được lưu ngay; khi bật giới hạn, xóa một thiết bị sẽ ngắt kết nối của nó; danh sách rỗng sẽ từ chối tất cả máy điều khiển.
 
-Ứng dụng máy tính mới, iOS, Android và HarmonyOS di động cung cấp mục ghép đôi. Ứng dụng cũ và CLI terminal hiện tại không hỗ trợ xác thực này, không thể kết nối đến máy tính được điều khiển đang bật giới hạn. Khi dùng gói đã phát hành, hãy xác nhận cài đặt đã có mục ghép đôi.
+Ứng dụng máy tính mới, iOS, Android và HarmonyOS di động cung cấp mục ghép đôi. Ứng dụng cũ, CLI terminal hiện tại và MCP dựa trên CLI không hỗ trợ xác thực này, không thể kết nối đến máy tính được điều khiển đang bật giới hạn. Khi dùng gói đã phát hành, hãy xác nhận cài đặt đã có mục ghép đôi.
 
 <a id="backup"></a>
 

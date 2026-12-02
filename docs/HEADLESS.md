@@ -63,17 +63,18 @@ Sau khi chương trình chạy, nhập lệnh trong cùng terminal rồi nhấn 
 
 Menu cài đặt dùng chung `config.ini` với GUI; mỗi thay đổi được lưu ngay sau khi xác minh hợp lệ, không cần lệnh lưu riêng. Nhập `cancel` để bỏ giá trị đang sửa. Trạng thái console, menu, lời nhắc mật khẩu và trợ giúp dùng ngôn ngữ giao diện đã chọn, gồm cả tiếng Việt; mọi ngôn ngữ dùng chung tên lệnh.
 
-H.264 tự ưu tiên mã hóa và giải mã phần cứng, quay về phần mềm nếu không khả dụng hoặc khởi tạo thất bại; AV1 dùng mã hóa và giải mã phần mềm. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
+Chế độ mặc định `h264/h265` ưu tiên H.265 khi cả hai bên hỗ trợ HEVC phần cứng, nếu không thì dùng H.264. Giá trị `h264` và `h265` trong lệnh cũ đều chọn chế độ này. H.264 ưu tiên mã hóa và giải mã phần cứng, quay về phần mềm nếu không khả dụng hoặc khởi tạo thất bại. Trong bản biên dịch Linux x86-64 bật CUDA, AV1 dò riêng khả năng mã hóa NVENC và giải mã NVDEC; thiếu phần cứng tương ứng thì dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
 
 | Tên cài đặt | Giá trị / định dạng | Cách có hiệu lực |
 | --- | --- | --- |
 | `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `vi` / `tr` / `he` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
-| `codec` | `h264` / `av1` | Kết nối lại sau khi lưu |
+| `codec` | `h264/h265` / `av1` | Kết nối lại sau khi lưu |
 | `turn` | `off` / `auto` / `udp` / `tcp` | Kết nối lại sau khi lưu; `udp` / `tcp` nghĩa là buộc dùng relay |
 | `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Nếu chưa bật self-host thì lưu dự phòng, nếu đã bật thì kết nối lại |
 | `server_port` | `1`–`65535` | Như trên |
 | `self_hosted` | `on` / `off` | Cấu hình địa chỉ, cổng trước rồi bật; kết nối lại sau khi lưu |
-| `privacy` | `on` / `off` | Hành vi tự bật chế độ riêng tư của kết nối từ xa sau đó |
+| `privacy` | `on` / `off` | Mặc định tắt. Khi bật, các kết nối từ xa sau đó sẽ tự bật chế độ riêng tư |
+| `lock_on_disconnect` | `on` / `off` | Mặc định tắt. Khi bật, máy này yêu cầu khóa màn hình sau khi máy điều khiển cuối cùng ngắt kết nối; môi trường máy tính phải hỗ trợ khóa màn hình |
 | `file_path` | Thư mục tuyệt đối đã tồn tại và ghi được; `default` khôi phục mặc định | Tệp nhận sau đó; đường dẫn có thể có dấu cách, không cần thêm dấu ngoặc kép |
 | `autostart` | `on` / `off` | Khởi động khi đăng nhập màn hình đồ họa lần sau; không đồng nghĩa dịch vụ hệ thống khởi động cùng máy |
 | `daemon` | `on` / `off` | Có hiệu lực ở lần khởi động sau trong chế độ thường; console headless vẫn ở foreground |
@@ -93,7 +94,7 @@ Khi có phiên từ xa (kể cả đang kết nối) hoặc đổi mật khẩu 
 
 Đổi mật khẩu cần kết nối signaling server. Console hiện kết quả gửi, xác nhận và kết nối lại; chỉ dùng mật khẩu mới sau khi máy chủ xác nhận, dùng cùng quy trình lưu thông tin xác thực và phục hồi hết thời gian như GUI. Khi ngoại tuyến, sai định dạng mật khẩu hoặc thay đổi chưa hoàn tất sẽ có thông báo rõ. Đổi mật khẩu kích hoạt kết nối lại.
 
-Đường dẫn nhật ký hiện khi khởi động, tiếp tục dùng `crossdesk-YYYYMMDD-HHMMSS.log` và `minirtc-YYYYMMDD-HHMMSS.log`, giữ tên tệp và quy tắc luân chuyển cũ, không tạo riêng nhật ký chế độ headless. Chẩn đoán khởi động headless ghi vào nhật ký CrossDesk; bản sao nhật ký terminal và nội dung thành phần bên thứ ba ghi trực tiếp stdout/stderr được xử lý im lặng. Đầu ra trạng thái ID/mật khẩu gửi thẳng terminal, không qua hệ thống nhật ký. Chạy không tương tác (ví dụ systemd, chuyển hướng đầu ra) mặc định không hiện mật khẩu rõ; đóng đầu vào chuẩn không kết thúc dịch vụ nền.
+Khi khởi động, terminal hiện đường dẫn nhật ký CrossDesk. Khởi động và việc chọn màn hình được ghi vào `crossdesk.log`, chẩn đoán truyền tải ghi vào `minirtc.log`. Mỗi tệp luân chuyển khi đạt 5 MiB, giữ tối đa 3 bản sao lưu và dùng lại cùng bộ tệp sau khi khởi động lại. ID thiết bị và mật khẩu hiện trực tiếp trên terminal tương tác. Khi chạy không tương tác (ví dụ systemd hoặc chuyển hướng đầu ra), mật khẩu dạng rõ bị ẩn; đóng đầu vào chuẩn thì dịch vụ vẫn tiếp tục chạy.
 
 Console tương tác chạy ở foreground; cài đặt daemon tích hợp không tách tiến trình trong chế độ này. Khi đã có tiến trình bản cũ, cần thoát phiên bản đó rồi chạy bản mới mới dùng được console.
 

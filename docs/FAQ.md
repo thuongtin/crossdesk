@@ -81,7 +81,7 @@ Mật khẩu gồm 6 chữ số hoặc chữ cái tiếng Anh, phân biệt hoa 
 
 ## Mật khẩu đúng nhưng vẫn báo không phải thiết bị đáng tin cậy
 
-Máy tính được điều khiển có thể đã bật “Chỉ cho phép thiết bị đáng tin cậy điều khiển”. Sao chép thông tin ghép đôi trên máy điều khiển trước, rồi thêm vào danh sách tin cậy của máy được điều khiển và đối chiếu fingerprint; trên điện thoại, mở **Cài đặt → Thông tin ghép đôi máy này**. Ứng dụng cũ và CLI terminal hiện tại không hỗ trợ xác thực này. Sau khi đổi thiết bị hoặc xóa dữ liệu ứng dụng, có thể cần ghép đôi lại; xem [tài liệu thiết bị đáng tin cậy](CONNECTIONS.md#trusted-devices).
+Máy tính được điều khiển có thể đã bật “Chỉ cho phép thiết bị đáng tin cậy điều khiển”. Sao chép thông tin ghép đôi trên máy điều khiển trước, rồi thêm vào danh sách tin cậy của máy được điều khiển và đối chiếu fingerprint; trên điện thoại, mở **Cài đặt → Thông tin ghép đôi máy này**. Ứng dụng cũ, CLI terminal hiện tại và MCP đều không thể ghép đôi theo cách này. Sau khi đổi thiết bị hoặc xóa dữ liệu ứng dụng, có thể cần ghép đôi lại; xem [tài liệu thiết bị đáng tin cậy](CONNECTIONS.md#trusted-devices).
 
 ## Tệp nhận được nằm ở đâu
 
@@ -128,7 +128,7 @@ Bản cũ hơn v1.7.7-11 có thể để cửa sổ chính, DeskHub hay cửa s�
 | Blank or frozen macOS window after unlocking the screen | Releases before v1.7.7-11 could leave the main window, DeskHub or a viewer window showing an old (sometimes white) frame after the screen was locked and unlocked, until something else made it redraw. Update CrossDesk: from v1.7.7-11 an occluded window no longer stops drawing, and CrossDesk redraws every window when the display wakes or the screen is unlocked. |
 | Removing the bundled virtual display driver | The installer removes a driver installed by CrossDesk. For a portable build, uninstall “USB Mobile Monitor Virtual Display” in Device Manager when it is no longer needed. |
 | Saved password no longer works | Use six case-sensitive ASCII letters or digits. ID password changes require a server connection; wait for confirmation. Direct IP has a separate password that applies immediately after a successful change. Enter the new password on the controller. |
-| Correct password but device is not trusted | Copy the controller’s pairing information, add it to the host’s trusted list, and compare fingerprints. Mobile: Settings → This device’s pairing info. Older clients and the current terminal CLI do not support this restriction. |
+| Correct password but device is not trusted | Copy the controller’s pairing information, add it to the host’s trusted list, and compare fingerprints. Mobile: Settings → This device’s pairing info. Older clients, the current terminal CLI and MCP cannot complete this pairing. |
 | Cannot find received files | Desktop: Settings → File Save Path. iOS: share from `Documents/Received`. Android / HarmonyOS: use the save/export action. Export Android files before disconnecting, as its temporary received files are cleared when the session ends. |
 | Main window closed but app still running | Closing hides the window. Use the tray/menu-bar exit command to quit. |
 | Windows build without CUDA | Build with `--USE_CUDA=false`, or follow the [CUDA build instructions](BUILD_EN.md). Use `$env:CUDA_PATH` in PowerShell. |

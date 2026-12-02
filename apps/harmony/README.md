@@ -13,6 +13,12 @@ Cả hai vẫn là bản phát triển. Xem kiểm chứng giả lập đã hoà
 
 “Cài đặt → Hướng màn hình → Khóa hướng ngang sau khi kết nối” trên ứng dụng điều khiển điện thoại mặc định tắt, lưu trên máy. Khi bật, điện thoại vào và giữ hướng ngang khi kết nối; khi tắt, theo hướng thiết bị. Máy tính bảng và đa cửa sổ không chịu tùy chọn này. Thoát phiên khôi phục hướng trang chủ; quay lại phiên nền giữ cài đặt hướng của phiên đó. Đã bỏ logic bỏ khóa ngang ban đầu sau khi phát hiện tư thế điện thoại.
 
+## Chế độ chơi game trên di động
+
+Sau khi kết nối máy được điều khiển, mở “Chế độ chơi game” trong menu nổi của phiên. Cần điều hướng bên trái mặc định ứng với WASD và hỗ trợ di chuyển chéo. Nút thao tác có thể gán phím bàn phím hoặc nút chuột, mặc định là chuột trái, chuột phải, Space và R. Khi kết nối máy Windows, macOS hoặc Linux hỗ trợ nhập chuột tương đối, vuốt vùng trống để xoay hướng liên tục; giữ LMB hoặc RMB rồi kéo để vừa bắn hoặc ngắm vừa xoay. Với máy được điều khiển đời cũ hoặc máy tính HarmonyOS, cần điều hướng và nút thao tác vẫn dùng được; nút chuột nhấp tại vị trí con trỏ hiện tại của ứng dụng.
+
+Nhấn biểu tượng bánh răng để vào chế độ sửa, chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; mỗi bộ có tối đa 12 nút thao tác, máy này lưu được tối đa 12 bộ.
+
 ## Phím tắt di động
 
 Điện thoại và máy tính bảng cung cấp thanh phím tắt thường dùng và mục “Thêm” trên bàn phím nổi hiện có; bảng thêm thay vùng phím, gồm “Thường dùng / Phím / Hệ thống / Của tôi”. Cấu hình sẵn thích ứng Windows, macOS, Linux từ xa; cấu hình hệ thống Linux cần chọn GNOME hoặc KDE Plasma. Điểm nhập hiện vẫn là bàn phím nổi ArkUI, chưa đổi thành bộ gõ hệ thống.
