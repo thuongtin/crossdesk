@@ -391,9 +391,11 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_codec_index() == 0,
              "A disabled codec dropdown must close and reject its stale options")) return false;
   main->set_settings_session_active(false);
+  // Dropdown codec chỉ còn hai mục (tự động H.264/H.265 và AV1): H.265 nằm trong
+  // chế độ tự động nên không còn mục riêng; hàng thứ hai phải chọn được AV1.
   screen.Click(combo_x, codec_y);
-  screen.Click(combo_x, codec_y + 79, 4);
-  if (!Check(main->get_codec_index() == 2, "The codec dropdown must offer H.265")) return false;
+  screen.Click(combo_x, codec_y + 48, 4);
+  if (!Check(main->get_codec_index() == 1, "The codec dropdown must offer AV1")) return false;
 
   const bool low_load_before = main->get_desktop_realtime_rate_control();
   const bool pause_before = main->get_pause_video_when_minimized();
@@ -401,7 +403,7 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_desktop_realtime_rate_control() != low_load_before &&
                  main->get_pause_video_when_minimized() == pause_before,
              "Low-load encoding must toggle independently of video pause")) return false;
-  if (!WriteEnglishEvidence(screen, main, "settings-h265-low-load")) return false;
+  if (!WriteEnglishEvidence(screen, main, "settings-av1-low-load")) return false;
   main->set_codec_index(0);
   main->set_desktop_realtime_rate_control(low_load_before);
   if (!WriteEnglishEvidence(screen, main, "settings")) return false;
