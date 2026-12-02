@@ -96,7 +96,7 @@ int main() {
   ok &= ExpectContains("main_window.slint", main_window,
                        "in property <bool> connection-dialog-open: false;");
   ok &= ExpectContains("main_window.slint", main_window,
-                       "text: root.prompt-status-text;");
+                       "? root.lan-prompt-endpoint + \"\\n\" + root.prompt-status-text : root.prompt-status-text;");
   ok &= ExpectContains("gui_application.cpp", gui_application,
                        "case MiniRtcConnectionStatus::MiniRtcConnectionRemoteUnavailable:");
   ok &= ExpectContains("gui_application.cpp", gui_application,

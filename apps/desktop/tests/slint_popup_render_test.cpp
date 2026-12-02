@@ -479,7 +479,7 @@ bool VerifyPostcardIpControls(RenderTestPlatform& platform) {
     picked = std::string(address);
     return true;
   });
-  main->on_lan_prepare_connect([&](slint::SharedString address) {
+  main->on_lan_prepare_connect([&](slint::SharedString address, bool) {
     if (address == "203.0.113.8:53210") ++connects;
     return slint::SharedString();
   });
