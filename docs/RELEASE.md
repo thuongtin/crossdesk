@@ -492,8 +492,9 @@ nó, chỉ sửa khi thực tế đổi:
 - từ v1.7.7-7 trở lên, cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên;
 - chỉ hỏi một lần khi cập nhật từ v1.7.7-6 trở về trước, hoặc khi helper đã bị tắt trong Login Items
   hay bị trình dọn dẹp như Mole gỡ; lần cài đó cài lại helper;
-- không viết "bản cũ chưa biết helper" cho mọi máy: câu đó chỉ đúng với v1.7.7-6 trở về trước, và
-  v1.7.8-1 đã viết sai như vậy cho người ở v1.7.7-7 trở lên.
+- không giải thích mọi lần hỏi bằng "bản cũ chưa biết helper": lý do đó chỉ đúng với v1.7.7-6 trở
+  về trước. Notes của v1.7.8-1 chỉ nêu lý do này và bỏ sót trường hợp helper bị tắt hoặc bị trình
+  dọn dẹp gỡ, nên người ở v1.7.7-7 trở lên vẫn bị hỏi mà notes không giải thích vì sao.
 
 Nội dung này vừa là mô tả GitHub release vừa là `releaseNotes` trong feed mà app hiển thị.
 
