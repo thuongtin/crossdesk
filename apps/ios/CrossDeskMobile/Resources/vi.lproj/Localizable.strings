@@ -157,6 +157,7 @@
 "未连接" = "Chưa kết nối";
 "本应用使用 OpenFEC 提供前向纠错功能，遵循 CeCILL-C 1.0 许可。该许可规定了有限保证及责任限制，详情见许可全文。" = "Ứng dụng này sử dụng OpenFEC cho cơ chế Forward Error Correction (FEC) theo giấy phép CeCILL-C 1.0. Giấy phép quy định bảo hành có giới hạn và giới hạn trách nhiệm; xem toàn văn giấy phép để biết chi tiết.";
 "本机 ID  %1$@" = "ID máy này  %1$@";
+"本机仅用于发起连接，没有访问密码。" = "Máy này chỉ dùng để kết nối đi, không có mật khẩu truy cập.";
 "本机登录凭据暂时无法安全存取。请解锁设备后，在设置中点击“应用”重试。" = "Tạm thời không thể lưu hoặc truy cập an toàn thông tin đăng nhập máy này. Hãy mở khóa thiết bị rồi nhấn “Áp dụng” trong cài đặt để thử lại.";
 "本版本源码与构建说明" = "Mã nguồn và hướng dẫn biên dịch phiên bản này";
 "本版本源码信息暂不可用。" = "Thông tin mã nguồn phiên bản này tạm thời không khả dụng.";
@@ -263,6 +264,8 @@
 "隐私与授权" = "Quyền riêng tư và sự đồng ý";
 "隐私屏" = "Chế độ riêng tư";
 "隐私屏已关闭" = "Đã tắt chế độ riêng tư";
+"当前屏幕未受保护，被控电脑前的人可能看到你的操作。" = "Màn hình chưa được bảo vệ. Người ngồi trước máy được điều khiển có thể thấy thao tác của bạn.";
+"暂时无法确认隐私保护，被控电脑前的人可能看到你的操作。" = "Chưa xác nhận được chế độ riêng tư. Người ngồi trước máy được điều khiển có thể thấy thao tác của bạn.";
 "隐私屏已开启" = "Đã bật chế độ riêng tư";
 "隐私屏已被解锁" = "Chế độ riêng tư đã được mở khóa";
 "隐私屏异常" = "Lỗi chế độ riêng tư";
@@ -388,3 +391,14 @@
 "输入 IP 或域名，可指定端口" = "Nhập IP hoặc tên miền, có thể kèm cổng";
 "请输入有效的 IP 或域名" = "Nhập IP hoặc tên miền hợp lệ";
 "请检查同一局域网、本地名称解析和本地网络权限" = "Hãy kiểm tra mạng cục bộ, phân giải tên cục bộ và quyền truy cập mạng cục bộ";
+"游戏模式" = "Chế độ chơi game";
+"退出游戏模式" = "Thoát chế độ chơi game";
+"游戏按键" = "Phím chơi game";
+"布局方案" = "Bộ bố cục";
+"复制布局" = "Nhân bản bố cục";
+"添加按键" = "Thêm phím";
+"重命名" = "Đổi tên";
+"名称无效或已存在" = "Dùng tên ngắn hơn và không trùng";
+"轻点选中，双指缩放，再点编辑" = "Chạm để chọn, chụm hai ngón để đổi cỡ, chạm lần nữa để sửa";
+"调整大小" = "Đổi kích thước";
+"原生触控" = "Cảm ứng gốc";

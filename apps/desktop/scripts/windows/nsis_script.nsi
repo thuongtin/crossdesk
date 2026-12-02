@@ -51,6 +51,9 @@ Var UninstallIncomplete
 ; Header of the last uninstaller page, set at the end of the Uninstall section.
 Var UninstallFinishTitle
 Var UninstallFinishSubtitle
+; 1 when the user chose to keep the machine profile for a reinstallation,
+; so un.RemoveMachineData leaves %ProgramData%\CrossDeskUnattended alone.
+Var KeepMachineProfile
 
 !insertmacro MUI_UNPAGE_CONFIRM
 !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "$UninstallFinishTitle"
@@ -274,6 +277,22 @@ uninstallApp:
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRemoveFailed)"
     ${EndIf}
     Call un.UnregisterInstalledService
+    StrCpy $KeepMachineProfile 0
+    SetShellVarContext all
+    IfFileExists "$APPDATA\CrossDeskUnattended" 0 keepMachineProfile
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(CD_DeleteMachineProfile)" /SD IDNO IDNO keepMachineProfile
+    ClearErrors
+    ExecWait '"$INSTDIR\CrossDesk.exe" --purge-unattended-profile' $0
+    ${If} ${Errors}
+    ${OrIf} $0 != 0
+        MessageBox MB_ICONSTOP|MB_OK "$(CD_MachineProfileDeleteFailed)"
+        Abort
+    ${EndIf}
+    Goto machineProfileHandled
+keepMachineProfile:
+    StrCpy $KeepMachineProfile 1
+machineProfileHandled:
+    SetShellVarContext current
     Call un.RemoveUsbmmiddDriver
     Call un.RemoveMachineData
 
@@ -705,8 +724,10 @@ Function un.RemoveMachineData
     SetShellVarContext all
     StrCpy $R6 $APPDATA
     SetShellVarContext current
-    StrCpy $R9 "$R6\CrossDeskUnattended"
-    Call un.RemovePrivateMachineDirectory
+    ${If} $KeepMachineProfile != 1
+        StrCpy $R9 "$R6\CrossDeskUnattended"
+        Call un.RemovePrivateMachineDirectory
+    ${EndIf}
     FindFirst $R5 $R4 "$R6\CrossDesk-update-*"
     ${DoWhile} $R4 != ""
         StrCpy $R9 "$R6\$R4"

@@ -134,7 +134,7 @@ Ubuntu 20.04/glibc 2.31 làm mức tương thích cơ sở. Các lệnh phụ th
 sudo apt-get update
 sudo apt-get install -y \
   git curl unzip build-essential gcc-10 g++-10 python3-pip \
-  pkg-config binutils dpkg-dev \
+  pkg-config binutils dpkg-dev libdbus-1-dev \
   libx11-dev libxext-dev libxrender-dev libxft-dev libfribidi-dev libxrandr-dev \
   libxinerama-dev libxcursor-dev libxi-dev libxfixes-dev libxv-dev \
   libxtst-dev libxcb-randr0-dev libxcb-xtest0-dev libxcb-xinerama0-dev \
@@ -168,10 +168,10 @@ libyuv do xmake biên dịch ở bước cấu hình đều dùng GCC 10. Nếu 
 
 Kết quả biên dịch amd64 ở `build/linux/x86_64/release/crossdesk`, arm64 ở `build/linux/arm64/release/crossdesk`.
 
-Khi bật Wayland và DRM, cài thêm phụ thuộc phát triển D-Bus, DRM và PipeWire. Ubuntu 20.04 dùng SDK header PipeWire do kho mã cung cấp; Ubuntu 22.04 trở lên có thể dùng gói hệ thống `libpipewire-0.3-dev` và `libspa-0.2-dev`:
+Bản biên dịch X11 cơ bản cũng dùng D-Bus để quản lý trạng thái nguồn điện trong lúc chia sẻ màn hình. Bật ghi hình DRM cần thêm `libdrm-dev`, bật ghi hình Wayland cần header phát triển PipeWire. Ubuntu 20.04 dùng SDK header PipeWire do kho mã cung cấp, Ubuntu 22.04 trở lên có thể dùng gói hệ thống `libpipewire-0.3-dev` và `libspa-0.2-dev`.
 
 ```bash
-sudo apt-get install -y libdbus-1-dev libdrm-dev
+sudo apt-get install -y libdrm-dev
 # Bỏ qua dòng này nếu đã cài gói phát triển PipeWire 0.3 hệ thống
 sudo ./docker/linux-build/install-pipewire-sdk.sh
 
@@ -205,7 +205,7 @@ nếu không có thư viện này vẫn dùng được ghi hình X11 (và DRM n�
 --CROSSDESK_PORTABLE=true/false: Biên dịch bản portable, mặc định tắt
 --CROSSDESK_VERSION=xxx: Chỉ định phiên bản CrossDesk
 --CROSSDESK_UPDATE_PUBLIC_KEY=xxx: Khóa công khai Ed25519 tùy chọn để xác minh chữ ký cập nhật, 64 ký tự thập lục phân viết thường; mặc định rỗng, không bật tự cài bản cập nhật
---MINIRTC_ENABLE_AOM=true/false: Biên dịch backend libaom tùy chọn, mặc định tắt; AV1 vẫn dùng SVT-AV1 / dav1d
+--MINIRTC_ENABLE_AOM=true/false: Biên dịch backend libaom tùy chọn, mặc định tắt; AV1 dự phòng bằng phần mềm dùng SVT-AV1 / dav1d
 
 # Ví dụ
 xmake f --CROSSDESK_VERSION=1.4.3 --USE_CUDA=true
@@ -234,7 +234,9 @@ Bạn cũng có thể đặt biến môi trường cùng tên trước khi biên
 
 GitHub Actions đọc khóa công khai từ biến kho mã `CROSSDESK_UPDATE_PUBLIC_KEY`; khóa riêng tương ứng chỉ dùng ký manifest phát hành. Xem tạo khóa, ký manifest và điều kiện cài trong [biên dịch và phát hành trình nâng cấp](UPDATER.md#biên-dịch-và-phát-hành-trình-nâng-cấp).
 
-## Biên dịch khi không có CUDA
+<a id="不使用-cuda-构建"></a>
+
+## Biên dịch bản CUDA khi máy chưa cài CUDA
 
 Với **lập trình viên Linux chưa cài môi trường CUDA nhưng muốn sản phẩm biên dịch có mã hóa và giải mã phần cứng**, dự án cung cấp [ảnh môi trường biên dịch tương thích Ubuntu 20.04](https://hub.docker.com/r/crossdesk/ubuntu20.04) đã cấu hình sẵn. Ảnh chứa phụ thuộc cần thiết để tạo hai loại gói Linux tương thích glibc 2.31.
 
@@ -327,9 +329,9 @@ Tham khảo thêm cách dùng trong [tài liệu Xmake chính thức](https://xm
 
 ## iOS / iPadOS
 
-Ứng dụng native dùng dự án Xcode riêng, cần thiết bị thật arm64 chạy iOS 16+. Xem các bước biên dịch và kiểm chứng âm thanh, video, truyền tệp trong [tài liệu phát triển iOS](../apps/ios/README.md). CI hiện xuất ứng dụng chưa ký, cần tự ký để cài thiết bị thật.
+Ứng dụng native dùng dự án Xcode riêng, chạy được trên thiết bị thật arm64 iOS 16+ hoặc trình giả lập iOS trên máy Mac Apple Silicon. Xem các bước biên dịch và kiểm chứng âm thanh, video, truyền tệp trong [tài liệu phát triển iOS](../apps/ios/README.md).
 
-[CI iOS](../.github/workflows/build-ios.yml) có thể chạy thủ công riêng và được quy trình biên dịch chính gọi; Pull Request liên quan cũng kích hoạt. Kiểm tra chuỗi công cụ, giấy phép và quyền riêng tư, xác minh ứng dụng và đóng ZIP dùng quy trình hiện có; phát hành tag tiếp tục thu thập tệp lưu trữ ứng dụng chưa ký cùng tên.
+[CI iOS](../.github/workflows/build-ios.yml) có thể chạy thủ công; PR sửa tệp liên quan tới iOS và quy trình biên dịch chính cũng kích hoạt. CI biên dịch bản cho thiết bị thật, kiểm tra kiến trúc arm64, phiên bản, thông tin mã nguồn và khai báo quyền riêng tư, rồi đóng ứng dụng chưa ký cùng ký hiệu gỡ lỗi thành ZIP. Cần tự ký sản phẩm này trước khi cài lên thiết bị thật.
 
 ## Cập nhật ảnh chụp giao diện
 
@@ -339,4 +341,6 @@ Tham khảo thêm cách dùng trong [tài liệu Xmake chính thức](https://xm
 
 Ứng dụng điều khiển native nằm trong dự án Gradle riêng `apps/android`, cần thiết bị arm64 Android 8.0+, dùng SDK 36, NDK r28c và Xmake 3.1.1 hoặc mới hơn. Xem biên dịch, cài APK và kiểm thử trình giả lập trong [tài liệu phát triển Android](../apps/android/README.md).
 
-[CI Android](../.github/workflows/build-android.yml) có thể chạy thủ công riêng và được quy trình biên dịch chính gọi. CI cung cấp APK Debug / kiểm thử thiết bị, APK Release chưa ký và báo cáo Lint, chạy kiểm thử giao thức native, kiểm tra căn chỉnh 16 KB và giấy phép; phát hành tag thu thập APK Release chưa ký, cần tự ký trước khi cài. Kiểm thử thiết bị cần thực hiện riêng trên điện thoại arm64 hoặc trình giả lập.
+[CI Android](../.github/workflows/build-android.yml) có thể chạy thủ công; PR sửa tệp liên quan tới Android và quy trình biên dịch chính cũng kích hoạt. CI tải lên APK Debug ký bằng khóa gỡ lỗi tạm thời và APK Release chưa ký, kiểm tra tên gói, phiên bản, kiến trúc arm64, căn chỉnh 16 KB, chính sách quyền riêng tư, thông tin mã nguồn và chữ ký Debug. Lint, unit test và kiểm thử thiết bị chạy cục bộ theo nhu cầu.
+
+Phát hành tag toàn nền tảng và phát hành tag Android riêng đều gọi [quy trình ký](../.github/workflows/sign-android.yml) để cung cấp APK Release cài trực tiếp được. Khi tự dùng sản phẩm chưa ký của CI, hãy ký theo [hướng dẫn ký Release](../apps/android/README.md#ký-release) rồi mới cài.

@@ -4,7 +4,7 @@
 
 Lần đầu sử dụng, hãy xem [tải xuống và cài đặt](../README.md#download) trước. Tài liệu này giới thiệu ứng dụng theo trình tự cài đặt, kết nối và thao tác hằng ngày; một số tính năng mới có thể chưa nằm trong gói đã phát hành, hãy xem thêm ghi chú phiên bản tương ứng.
 
-[Cài đặt và quyền](#installation) · [Kết nối nhanh](#quick-start) · [Kết nối IP trực tiếp](#lan-direct) · [Thiết bị đáng tin cậy](#trusted-devices) · [DeskHub](#deskhub) · [Thao tác phiên](#session) · [Cài đặt và cập nhật](#settings) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows không giám sát](#windows-service) · [Self-host](#self-hosting)
+[Cài đặt và quyền](#installation) · [Kết nối nhanh](#quick-start) · [Kết nối IP trực tiếp](#lan-direct) · [Thiết bị đáng tin cậy](#trusted-devices) · [DeskHub](#deskhub) · [Thao tác phiên](#session) · [Cài đặt và cập nhật](#settings) · [Cảm ứng trên di động](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows không giám sát](#windows-service) · [Self-host](#self-hosting)
 
 <a id="installation"></a>
 
@@ -32,6 +32,8 @@ sudo apt install "./crossdesk-virtual-desktop-xfce-linux-amd64-<version>.deb"
 Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau và giữ cấu hình người dùng; bản thường cũng tạo được màn hình ảo sau khi bạn tự bổ sung phụ thuộc. Cài bản màn hình ảo không tự khởi động phiên hay đổi màn hình mặc định; xem cách khởi động trong [chạy Linux headless](HEADLESS.md). Nút tải xuống khi cập nhật ứng dụng chọn đúng loại gói đã cài. Nâng cấp phiên bản hiện có không tự xóa Xfce đã cài trước đó.
 
 **Lần chạy đầu trên macOS:** Theo lời nhắc của ứng dụng, cấp cho CrossDesk quyền **Ghi màn hình** (hệ thống mới có thể hiển thị là “Ghi màn hình và âm thanh hệ thống”) và **Trợ năng** trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật”, rồi mở lại ứng dụng theo lời nhắc hệ thống. Quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa.
+
+Để xem trạng thái cấp quyền ngay trong CrossDesk, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống**. Nếu sau khi nâng cấp vẫn bị màn hình đen hoặc không thao tác được bàn phím và chuột, xem [sửa quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
 
 **Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; lần cập nhật đầu tiên từ v1.7.7-6 trở về trước vẫn hỏi một lần. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì cập nhật quay về hỏi mật khẩu như trước. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
 
@@ -65,15 +67,19 @@ Nút mắt bên cạnh mật khẩu máy này dùng để hiện / ẩn mật kh
 1. **Bật và chuyển chế độ.** Trên ứng dụng máy tính, bật **kết nối IP trực tiếp** trong **Cài đặt → Chung → Kết nối mạng** rồi lưu (mặc định bật), sau đó dùng nút góc trên bên trái cửa sổ chính để chuyển sang **Chế độ kết nối IP**.
 2. **Lấy địa chỉ bên kia.** Máy được điều khiển xem địa chỉ trong “IP / cổng máy này”; nút sao chép sẽ sao chép đầy đủ `IP:cổng`. Khi có nhiều địa chỉ, chọn địa chỉ mà máy điều khiển truy cập được.
 3. **Kết nối và xác minh.** Máy điều khiển nhập ví dụ `192.168.1.20:52888` hoặc `[2001:db8::20]:52888` trong “IP hoặc tên miền máy từ xa”, nhấn “Kết nối”, rồi nhập mật khẩu sáu ký tự của máy được điều khiển trong chế độ này. Nếu bỏ cổng, dùng **52888**. Cũng có thể nhập `home.example.net` hoặc `home.example.net:55001`. Tên DDNS IPv6 công cộng chỉ có bản ghi AAAA có thể nhập trực tiếp; tường lửa công cộng cần mở cổng TCP dùng để thương lượng và đường UDP thực tế được dùng. Trong cùng mạng LAN, có thể nhập tên mà máy được điều khiển công bố, ví dụ `mini.local`. Máy điều khiển Windows và Linux hỗ trợ tìm các tên này qua multicast trong mạng LAN.
-
-Kết nối gần đây giữ lại tên miền và cổng. Khi lưu mật khẩu, ứng dụng cũng lưu fingerprint khóa công khai TLS của máy được điều khiển. Khi tên miền phân giải sang IP mới, ứng dụng vẫn dùng cùng mục lịch sử; nếu khóa công khai thay đổi, hãy đối chiếu fingerprint trước rồi mới tự nhập mật khẩu. Trên máy được điều khiển, chạy `openssl x509 -in certificate.pem -noout -pubkey | openssl pkey -pubin -outform DER | openssl dgst -sha256` trong thư mục cấu hình kết nối trực tiếp để đối chiếu fingerprint.
 4. **Lưu và kết nối lại.** Bạn có thể chọn “Nhớ mật khẩu” trong hộp thoại mật khẩu. Trên máy tính, kết nối gần đây hiển thị riêng theo chế độ ID / IP; không chọn vẫn lưu lịch sử thiết bị, nhưng lần sau cần nhập lại mật khẩu. Bạn có thể kết nối lại, sửa tên gợi nhớ hoặc xóa lịch sử từ thẻ.
+
+Khi dùng tên miền, kết nối gần đây giữ lại tên miền và cổng. Khi lưu mật khẩu, ứng dụng cũng lưu fingerprint khóa công khai TLS của máy được điều khiển. Khi tên miền phân giải sang IP mới, ứng dụng vẫn dùng cùng mục lịch sử; nếu khóa công khai thay đổi, hãy đối chiếu fingerprint trước rồi mới tự nhập mật khẩu. Trên máy được điều khiển, chạy `openssl x509 -in certificate.pem -noout -pubkey | openssl pkey -pubin -outform DER | openssl dgst -sha256` trong thư mục cấu hình kết nối trực tiếp để đối chiếu fingerprint.
 
 <p align="center">
   <img src="images/desktop-lan-password-zh.png" width="720" alt="Hộp thoại mật khẩu IP trực tiếp và tùy chọn nhớ mật khẩu, nền là thiết bị LAN minh họa" />
 </p>
 
 **Địa chỉ và cổng:** Nhấn “Đổi IP” để chọn địa chỉ hiển thị và chia sẻ, nhấn “Đổi cổng” để sửa cổng của IP đó. Mặc định mọi giao diện dùng chung một cổng; sau khi tắt “Lắng nghe trên tất cả interface mạng”, chương trình đồng thời lắng nghe IPv4 và IPv6 trên các card mạng vật lý khả dụng, lưu cổng riêng cho từng IP. Đổi địa chỉ hiển thị không vô hiệu hóa địa chỉ khác. Khi cấp cổng lần đầu cho một IP, ưu tiên dùng **52888**; nếu đã bị chiếm, tự cấp và lưu cổng khả dụng. Nếu cổng đã cấu hình bị xung đột, chương trình thông báo và bạn cần đổi thủ công. Phạm vi cổng là **1–65535**; đổi thất bại giữ cài đặt cũ; bên kết nối cần dùng cổng thực tế hiển thị trên giao diện. Tường lửa LAN cần cho phép kết nối thương lượng TCP và lưu lượng điều khiển từ xa UDP của CrossDesk.
+
+**Máy được điều khiển chạy trong Docker bridge.** Trong container của máy được điều khiển, đặt `MINIRTC_DIRECT_UDP_PORT_RANGE=47570-47601` rồi khởi động CrossDesk với biến môi trường đó. Giả sử giao diện hiển thị cổng TCP `52888`, tham số publish Docker tương ứng là `-p 21118:52888/tcp -p 47570-47601:47570-47601/udp`. Máy điều khiển kết nối tới `HOST_IP:21118`, trong đó `HOST_IP` là IP của máy chủ chạy Docker. Tường lửa cần cho phép máy điều khiển truy cập các cổng này, và cả hai bên đều phải dùng phiên bản có hỗ trợ chuyển đổi địa chỉ của Docker.
+
+Phạm vi UDP bao gồm cả cổng đầu và cổng cuối; mỗi cổng UDP bên trong và bên ngoài container phải có cùng số hiệu. Cũng có thể điền một cổng duy nhất; khi kết nối lại cần chờ phiên trước giải phóng cổng đó. Hãy dành nhiều cổng UDP khi có nhiều kết nối đồng thời hoặc cần kết nối lại nhanh. Nếu không đặt biến này, hệ thống tự cấp cổng động; khi cấu hình không hợp lệ hoặc hết cổng, kết nối IP trực tiếp đến lần đó sẽ thất bại.
 
 **Lắng nghe tất cả interface mạng:** Mặc định bật, có thể truy cập qua địa chỉ mạng dây, Wi-Fi, VPN hoặc card mạng ảo, dùng chung một cổng. Đổi cổng của bất kỳ địa chỉ nào cũng đổi cổng dùng chung; tắt tùy chọn sẽ khôi phục cổng riêng cho IP từng card mạng vật lý. Sau khi thay đổi cần lưu. Hãy chia sẻ địa chỉ thực tế trong giao diện, không nhập `0.0.0.0` hay `::`. Hai đầu VPN vẫn cần cho phép TCP và UDP liên lạc; không hỗ trợ kết nối địa chỉ loopback của máy này và không tự xuyên qua bộ định tuyến Internet.
 
@@ -101,7 +107,7 @@ Nếu dùng máy chủ tự triển khai, cần cho máy điều khiển và má
 
 Nhấn **DeskHub** ở góc trên bên trái cửa sổ chính để mở cửa sổ riêng; cửa sổ kết nối vẫn có thể dùng cho kết nối từ xa thông thường và cài đặt toàn cục. DeskHub lưu thành viên thiết bị, nhóm, thứ tự và bố cục cửa sổ; sau khi khởi động lại, cần kết nối thiết bị thủ công.
 
-1. **Thêm thiết bị.** Nhấn **Thêm → Thêm bằng ID thiết bị**, nhập ID, mật khẩu và nhóm tùy chọn, nhấn “Thêm và kết nối”; chỉ lưu thông tin xác thực khi chọn “Nhớ mật khẩu”. Bạn cũng có thể chọn **Thêm từ kết nối gần đây**, chọn nhiều bản ghi hiện có rồi nhập vào; sau đó dùng “Chọn → Kết nối” để kết nối.
+1. **Thêm thiết bị.** Nhấn **Thêm → Thêm bằng ID thiết bị**, nhập ID, mật khẩu và nhóm tùy chọn, nhấn “Thêm và kết nối”; chỉ lưu thông tin xác thực khi chọn “Nhớ mật khẩu”. Khi dùng kết nối IP trực tiếp, chọn **Thêm → Thêm bằng IP**, trong cùng hộp thoại điền địa chỉ IP hoặc tên miền (có thể kèm cổng), **Mật khẩu kết nối IP trực tiếp** 6 ký tự của máy được điều khiển và nhóm tùy chọn, rồi nhấn “Thêm và kết nối”. Bạn cũng có thể chọn **Thêm từ kết nối gần đây**, chọn nhiều bản ghi hiện có rồi nhập vào; sau đó dùng “Chọn → Kết nối” để kết nối.
 2. **Xem và sắp xếp.** Chuyển từ “Tất cả thiết bị” sang nhóm chỉ định; kéo đường phân cách lưới để điều chỉnh đồng loạt kích thước hình ảnh, kéo thiết bị lên thiết bị khác để đổi vị trí. Chế độ thu gọn ẩn tên và thanh công cụ quản lý; toàn màn hình mở rộng vùng xem; lật trang vẫn giữ kết nối.
 3. **Phóng to và điều khiển.** Nhấn hình ảnh thiết bị để vào chế độ xem phóng to chỉ xem; hình thu nhỏ phía trên cho phép chuyển thiết bị, kéo thanh phân cách giữa để điều chỉnh vùng trên và dưới. Chỉ gửi bàn phím và chuột sau khi nhấn **Tiếp quản điều khiển**; nhấn “Nhả điều khiển” hoặc **Ctrl / ⌘ + Shift + Esc** để nhả. Chuyển thiết bị hoặc cửa sổ mất tiêu điểm cũng nhả điều khiển.
 4. **Thao tác hàng loạt.** Nhấn **Chọn**, chọn thiết bị hoặc “Chọn tất cả” để kết nối, ngắt kết nối, hoặc vào “Thêm” để tắt / bật tiếng, gửi tệp. “Chọn tất cả” bao phủ mọi trang của nhóm hiện tại; đổi nhóm xóa lựa chọn.
@@ -157,6 +163,8 @@ Trên Linux, cửa sổ chính và cửa sổ điều khiển từ xa dùng mã 
 
 macOS giữ một biểu tượng ứng dụng CrossDesk trên Dock; cửa sổ chính và cửa sổ điều khiển từ xa có thể chuyển và thu nhỏ độc lập, không tự gộp thành thẻ cửa sổ hệ thống. Sau khi đóng cửa sổ chính, miễn còn cửa sổ hiển thị hoặc đã thu nhỏ, biểu tượng Dock vẫn được giữ và kết nối từ xa tiếp tục chạy; khi mọi cửa sổ đóng, ứng dụng ở lại thanh menu. Bạn có thể mở lại cửa sổ chính từ thanh menu.
 
+Với H.265, Windows có thể dùng Media Foundation hoặc codec NVIDIA khi bật CUDA, macOS dùng VideoToolbox, Linux x86-64 bật CUDA dùng codec NVIDIA. Bản dựng Linux arm64 hỗ trợ mã hóa và giải mã phần mềm H.264 và AV1.
+
 “Bộ mã hóa máy được điều khiển” và “Bộ giải mã máy điều khiển” trong trạng thái mạng hiển thị cách xử lý video thực tế đang dùng, giúp xác định có dùng tăng tốc phần cứng hay không. Thiết bị cũ không hỗ trợ hoặc chưa nhận dữ liệu sẽ hiển thị “—”. Khi báo cáo hình ảnh giật, bạn có thể đính kèm thông tin này.
 
 ### Duyệt thư mục và truyền tệp
@@ -171,7 +179,9 @@ Danh sách tác vụ phía dưới hiển thị trạng thái và tiến độ t
 
 ### Điều chỉnh hình ảnh trong phiên
 
-Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để chọn trực tiếp chất lượng thấp / trung bình / cao, **30 / 60 fps**, cùng ưu tiên độ mượt / ưu tiên chất lượng / cân bằng. Tùy chọn được gửi đến máy được điều khiển hiện tại, không cần ngắt rồi kết nối lại; hình ảnh thực tế phụ thuộc mạng, thiết bị và khả năng bộ mã hóa. Nếu máy được điều khiển cũ không hỗ trợ, menu thông báo và vô hiệu hóa tùy chọn.
+Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao, tốc độ khung hình mục tiêu, cùng ưu tiên độ mượt / ưu tiên chất lượng / cân bằng. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
+
+**Trạng thái mạng** của phiên hiển thị riêng tốc độ khung hình mục tiêu được máy được điều khiển xác nhận, tốc độ máy điều khiển đưa ra khung hình đã giải mã, và tốc độ cửa sổ hiển thị khung hình mới. Khi màn hình đứng yên, số đo có thể giảm xuống từ 0 đến vài khung hình mỗi giây. Khi thử tần số quét cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục. Ví dụ mục tiêu là 120, giải mã gần 120 nhưng hiển thị khoảng 60, trước tiên hãy kiểm tra tần số quét và hiệu năng hiển thị của màn hình máy điều khiển.
 
 Điều chỉnh tốc độ cuộn ngang và dọc trong **Cài đặt hình ảnh → Độ nhạy con lăn**. Máy điều khiển ghi nhớ giá trị này cho từng máy được điều khiển và tự khôi phục ở lần kết nối sau. Khi điều khiển nhóm trong DeskHub, mỗi thiết bị dùng độ nhạy con lăn riêng của nó.
 
@@ -196,11 +206,14 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 | Cài đặt | Giải thích |
 | --- | --- |
 | Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 13 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew và Tiếng Việt, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
-| Codec video | H.264 / AV1; H.264 tự ưu tiên mã hóa và giải mã phần cứng, chuyển về phần mềm nếu không khả dụng hoặc khởi tạo thất bại; AV1 trên máy tính dùng mã hóa và giải mã phần mềm |
+| Codec video | Mặc định H.264 / H.265: dùng H.265 khi cả hai bên hỗ trợ, nếu không thì dùng H.264. Cũng có thể chọn AV1. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
+| Mã hóa tải thấp | Mặc định bật; từ lần kết nối máy tính tiếp theo, ưu tiên dùng thiết lập tải thấp mà bộ mã hóa hỗ trợ |
+| Tạm dừng video khi thu nhỏ | Mặc định bật; thu nhỏ cửa sổ điều khiển thông thường giúp giảm tải giải mã video trên máy này. Âm thanh từ xa đang bật vẫn phát khi cửa sổ mất tiêu điểm hoặc bị thu nhỏ; muốn tắt tiếng, nhấn nút loa trên thanh công cụ của phiên |
 | Bật kết nối IP | Mặc định bật; lưu sẽ bật/tắt IP trực tiếp ngay. Tắt sẽ ngắt phiên IP, dừng lắng nghe và ẩn nút chế độ cửa sổ chính, giữ trạng thái sau khi khởi động lại |
 | Buộc kết nối qua relay | Khi tắt, tự chọn phương thức kết nối, cho phép P2P và chuyển sang TURN relay khi cần; khi bật, chỉ kết nối qua relay |
 | Lưu ảnh xem trước màn hình từ xa | Mặc định bật, lưu ảnh xem trước màn hình từ xa; khi tắt, vùng hình thu nhỏ hiển thị nền tảng máy được điều khiển và xóa ảnh xem trước hiện có, giữ lịch sử kết nối và mật khẩu |
-| Bật chế độ riêng tư khi có kết nối đến | Thiết lập có tự bật chế độ riêng tư khi máy này được kết nối từ xa hay không; trong phiên có thể chuyển qua thanh công cụ máy điều khiển |
+| Bật chế độ riêng tư khi có kết nối đến | Mặc định tắt. Khi bật, chế độ riêng tư tự bật khi máy này được kết nối từ xa. Trong phiên cũng có thể chuyển qua thanh công cụ của máy điều khiển |
+| Khóa màn hình khi ngắt kết nối | Mặc định tắt. Khi bật, máy này yêu cầu khóa màn hình sau khi máy điều khiển cuối cùng ngắt kết nối; cần môi trường desktop hỗ trợ khóa màn hình |
 | Cấu hình máy chủ self-host | Nhấn “Chỉnh sửa” để nhập địa chỉ máy chủ và cổng dịch vụ signaling, bật bằng công tắc bên phải |
 | Tự khởi động cùng hệ thống | Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
 | Bật daemon | Ở chế độ máy tính Windows / macOS / Linux, lưu sẽ bật hoặc tắt ngay tự khởi động lại sau khi thoát bất thường, không cần khởi động lại chương trình; thoát bình thường hoặc đăng xuất sẽ không khởi chạy lại, chế độ console headless không bật tiến trình giám sát tích hợp |
@@ -245,7 +258,7 @@ Cấu hình thống nhất thiết bị trong bức tường tại **Cài đặt
 | Cài đặt | Giải thích |
 | --- | --- |
 | Độ phân giải tối đa | Tự động, 320 × 180, 640 × 360, 1280 × 720, 1920 × 1080, 2560 × 1440, 3840 × 2160 hoặc độ phân giải gốc; chế độ tự động điều chỉnh theo lưới / chế độ phóng to, giới hạn cố định giữ tỷ lệ và không phóng lớn hình ảnh nguồn |
-| Tốc độ khung hình | Theo cài đặt thiết bị, hoặc chỉ định 15 / 30 / 60 FPS |
+| Tốc độ khung hình | Theo cài đặt thiết bị, hoặc chỉ định 15 / 30 / 60 / 120 / 144 FPS |
 | Tổng băng thông | Mặc định 20 Mbps, có thể chọn 2 / 5 / 10 / 20 / 50 / 100 Mbps; các phiên DeskHub hỗ trợ khả năng này dùng chung, ưu tiên cấp cho hình ảnh phóng to, không gồm âm thanh, truyền tệp và kết nối thông thường, cũng không phải giới hạn cứng của lưu lượng tức thời |
 
 <p align="center">
@@ -266,7 +279,9 @@ Thiết bị hỗ trợ đăng ký xem trước có thể tạm dừng truyền 
 
 ### Phản hồi và nhật ký chẩn đoán
 
-Mở **☰ → Phản hồi và góp ý** trong cửa sổ chính, nhấn **Xuất nhật ký chẩn đoán** để lưu nhật ký CrossDesk, MiniRTC và thông tin phiên bản cơ bản thành tệp ZIP. Sau khi xuất thành công, giao diện hiển thị vị trí lưu; hãy gửi gói nhật ký cho quản trị viên CrossDesk, kèm hệ điều hành hai bên, phiên bản, phương thức kết nối và các bước tái hiện. Bản CrossDesk Postcard không có nút gửi phản hồi trên GitHub, nên ảnh minh họa bên dưới (chụp từ bản upstream) còn nút đó.
+Mở **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán** trong cửa sổ chính, rồi tìm tệp ZIP theo đường dẫn hiển thị trên giao diện. `environment.txt` liệt kê phiên bản, commit mã nguồn và khoảng thời gian mà từng nhật ký bao phủ. Khi xử lý sự cố kết nối trước lúc đăng nhập Windows, xem phần cuối nhật ký của máy chủ nền trong `host/`, mỗi tệp tối đa 2 MiB. Nếu thiếu nhật ký, trước tiên hãy xem trạng thái xuất trong `environment.txt`.
+
+Nhật ký được xuất nguyên văn. Trước khi gửi gói nhật ký cho quản trị viên CrossDesk, hãy kiểm tra nhật ký có chứa thông tin cá nhân hay không, và ghi rõ thời điểm xảy ra sự cố, hệ điều hành và phiên bản hai bên, phương thức kết nối và các bước tái hiện. Bản CrossDesk Postcard không có nút gửi phản hồi trên GitHub, nên ảnh minh họa bên dưới (chụp từ bản upstream) còn nút đó.
 
 <p align="center">
   <img src="images/desktop-feedback-zh.png" width="720" alt="Phản hồi và góp ý: liên kết phản hồi GitHub và nút xuất nhật ký chẩn đoán" />
@@ -278,7 +293,22 @@ Mở **☰ → Phản hồi và góp ý** trong cửa sổ chính, nhấn **Xu�
 
 Nếu máy tính bật “Chỉ cho phép thiết bị đáng tin cậy điều khiển”, hãy sao chép thông tin ghép đôi trên máy điều khiển trước, rồi thêm vào danh sách tin cậy của máy tính và đối chiếu fingerprint. Trên máy tính, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Thiết bị đáng tin cậy → Quản lý**; trên iOS, Android, HarmonyOS di động là **Cài đặt → Thông tin ghép đôi máy này**. Sau khi ghép đôi vẫn cần xác minh mật khẩu kết nối.
 
-Trước khi bật giới hạn, xác nhận máy điều khiển định dùng hỗ trợ ghép đôi; CLI terminal hiện chưa hỗ trợ. Xem đầy đủ các bước và thông tin cài lại, di chuyển trong [hướng dẫn thiết bị đáng tin cậy](CONNECTIONS.md#trusted-devices).
+Trước khi bật giới hạn, xác nhận máy điều khiển định dùng hỗ trợ ghép đôi. CLI terminal và MCP (dùng CLI để tạo phiên) đều không kết nối được tới máy tính đã bật giới hạn này. Xem đầy đủ các bước và thông tin cài lại, di chuyển trong [hướng dẫn thiết bị đáng tin cậy](CONNECTIONS.md#trusted-devices).
+
+<a id="mobile-input"></a>
+
+## Điều khiển cảm ứng trên điện thoại và máy tính bảng
+
+Ứng dụng điều khiển native trên iOS, Android và HarmonyOS đều cho phép đổi cách nhập trong menu nổi của phiên.
+
+| Muốn làm gì | Thao tác |
+| --- | --- |
+| Di chuyển chuột hoặc nhấp vào vị trí cụ thể | Trước tiên thu gọn chuột ảo trong menu nổi. Chọn **Bàn di chuột** để di chuyển con trỏ như trên touchpad, chọn **Chạm trực tiếp** để nhấp thẳng vào vị trí trên hình ảnh |
+| Nhấp chính xác vào mục tiêu nhỏ | Hiện **Chuột ảo**, kéo cạnh trên của thanh chuột để đưa đầu mũi tên ở góc trên bên trái vào mục tiêu. Khi đó chạm vào hình ảnh hoặc nhấn nút trái ảo đều nhấp tại đầu mũi tên |
+| Dùng hai ngón tay thu phóng nội dung trong ứng dụng từ xa | Thoát chế độ chơi game, bật **Cảm ứng gốc** trong menu nổi. Các điểm chạm trên hình ảnh được chuyển cho ứng dụng từ xa xử lý. Nhấn lại nút này để quay về cử chỉ chuột |
+| Chơi game bằng cần điều hướng và nút thao tác | Mở **Chế độ chơi game**. Cần điều hướng mặc định ứng với WASD. Nhấn biểu tượng bánh răng để di chuyển, đổi cỡ hoặc đổi phím cho các điều khiển, và lưu nhiều bố cục trong **Bộ bố cục** |
+
+**Cảm ứng gốc** chỉ xuất hiện khi máy được điều khiển báo có hỗ trợ. Trên Windows, cần dùng trên desktop người dùng thông thường có hỗ trợ chèn sự kiện cảm ứng. Trên Linux X11, CrossDesk cần quyền ghi `/dev/uinput` và Xorg phải nhận ra màn hình cảm ứng ảo; trên Wayland, desktop portal cần cấp quyền cảm ứng cho phiên chia sẻ hiện tại. HarmonyOS PC cần quyền chèn sự kiện nhập. Khi kết nối tới macOS, hãy dùng **Bàn di chuột** hoặc **Chạm trực tiếp**.
 
 <a id="ios"></a>
 
@@ -288,12 +318,12 @@ Trước khi bật giới hạn, xác nhận máy điều khiển định dùng 
 
 1. Cài từ [App Store](https://apps.apple.com/app/id6828859211), yêu cầu hệ thống cụ thể theo trang cửa hàng; bạn cũng có thể dùng Xcode biên dịch và ký theo [hướng dẫn sử dụng và biên dịch iOS](../apps/ios/README.md), mã nguồn hiện nhắm tới iOS 16+.
 2. Nhập ID máy từ xa ở trang chủ, nhấn kết nối và nhập mật khẩu; sau khi kết nối thành công có thể kết nối lại từ “Kết nối gần đây”.
-3. Chọn chế độ chuột trong cài đặt: **Bàn di chuột** di chuyển con trỏ như bàn di chuột, **Chạm trực tiếp** ánh xạ vị trí chạm trực tiếp lên hình ảnh từ xa.
+3. Khi hình ảnh xuất hiện, có thể kéo chuột ảo để ngắm rồi nhấp, hoặc thu gọn nó để dùng cử chỉ **Bàn di chuột** hoặc **Chạm trực tiếp**. Xem [điều khiển cảm ứng](#mobile-input).
 4. Nhấn biểu tượng nổi để mở menu; có thể chuyển màn hình, hiện bàn phím, điều khiển âm thanh hoặc gửi tệp. Tệp nhận nằm trong `Documents/Received` của ứng dụng, có thể xuất bằng nút chia sẻ cạnh trạng thái truyền.
 
 Hỗ trợ nhận văn bản từ xa vào clipboard iOS; nhấn **Clipboard** trong menu nổi để gửi văn bản máy này đến máy từ xa. Giới hạn văn bản mỗi lần là **128 KiB**; khi văn bản rỗng hoặc quá giới hạn sẽ hiển thị thông báo.
 
-Bạn có thể chụm ngón tay để thu phóng hình ảnh, dùng hai ngón tay di chuyển khung nhìn sau khi phóng to. Cử chỉ của ứng dụng native và trình duyệt có thể khác nhau. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
+Ở chế độ chuột, có thể chụm ngón tay để thu phóng hình ảnh trên máy này, rồi dùng hai ngón tay di chuyển khung nhìn sau khi phóng to. Khi thiết bị hỗ trợ hình trong hình và hệ thống cho phép, sau khi nhận khung hình đầu tiên, chuyển sang ứng dụng khác vẫn có thể tiếp tục xem màn hình từ xa trong cửa sổ nhỏ; nhấn cửa sổ nhỏ để quay lại phiên hiện tại. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
 
 <a id="android"></a>
 
@@ -306,7 +336,7 @@ Bạn có thể chụm ngón tay để thu phóng hình ảnh, dùng hai ngón t
 3. Mở menu nổi để chuyển màn hình, điều chỉnh chất lượng hình ảnh và tốc độ khung hình, dùng chuột ảo, gửi nhận tệp, xem trạng thái mạng và gửi văn bản clipboard. Tệp nhận có thể xuất qua mục lưu.
 4. Khi chuyển ứng dụng, phiên hiện có ưu tiên duy trì qua hình trong hình của hệ thống; nếu không khả dụng, thử dùng dịch vụ foreground có thông báo. Đóng cửa sổ hình trong hình hoặc không khởi động được cơ chế duy trì nền sẽ kết thúc phiên.
 
-Android hỗ trợ H.264 / AV1; chất lượng hình ảnh và độ mượt thực tế phụ thuộc khả năng thiết bị. Điện thoại hiện không thể làm máy được điều khiển. Bạn có thể bật/tắt chế độ riêng tư của máy tính ngay trong menu nổi; nút hiển thị trạng thái được máy tính xác nhận; khi bật sẽ chặn bàn phím và chuột cục bộ của máy tính.
+Android nhận được hình ảnh H.264 và AV1; thiết bị có giải mã HEVC phần cứng còn có thể thương lượng H.265. Ứng dụng Android chỉ dùng làm máy điều khiển. Bạn có thể bật/tắt chế độ riêng tư của máy tính ngay trong menu nổi; nút hiển thị trạng thái được máy tính xác nhận; khi bật sẽ chặn bàn phím và chuột cục bộ của máy tính.
 
 <a id="harmonyos"></a>
 
@@ -384,7 +414,9 @@ Khi không có màn hình vật lý, ứng dụng thử tạo màn hình ảo, �
 .\CrossDesk.exe --unattended-disable
 ```
 
-Tắt “Tự khởi động cùng hệ thống” trong cài đặt tương đương tắt chế độ không giám sát; kết quả bật/tắt bằng CLI cũng phản ánh trên công tắc này. Tắt hoặc gỡ dịch vụ hủy khởi động không giám sát nhưng giữ cấu hình máy được bảo vệ; nếu cần xóa hoàn toàn thông tin xác thực, quản trị viên xóa thư mục đó sau khi dừng dịch vụ.
+Tắt “Tự khởi động cùng hệ thống” trong cài đặt tương đương tắt chế độ không giám sát; kết quả bật/tắt bằng CLI cũng phản ánh trên công tắc này. Chỉ tắt hoặc gỡ dịch vụ thì vẫn giữ danh tính của máy. Khi gỡ toàn bộ ứng dụng, có thể chọn xóa ID thiết bị của máy, mật khẩu đã lưu và danh sách thiết bị đáng tin cậy để đăng ký lại sau khi cài lại. Gỡ cài đặt im lặng mặc định giữ danh tính của máy.
+
+Khi máy chủ self-host từ chối ID của máy này, nhấn **Kết nối lại** trên thanh trạng thái để thử lại ID cũ hoặc chọn **Đăng ký ID thiết bị mới**. Sau khi đăng ký thành công, ứng dụng lưu ID và mật khẩu mới do máy chủ đó cấp; máy điều khiển cần dùng chúng để kết nối lại. Khi máy chủ nền đang giữ kết nối signaling, máy chủ nền sẽ thực hiện kết nối lại và đăng ký.
 
 <details>
 <summary>Triển khai thủ công và lệnh quản lý dịch vụ</summary>

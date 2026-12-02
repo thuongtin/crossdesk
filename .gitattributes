@@ -1,3 +1,15 @@
 *.h   linguist-language=C++
 *.cpp linguist-language=C++
 *.lua linguist-language=Xmake
+deps/thirdparty/slint/patches/*.patch text eol=lf whitespace=-blank-at-eol
+
+# Kết quả của localization/generate.py: sửa localization/catalog.json rồi chạy lại script.
+# Đánh dấu generated để GitHub thu gọn diff và Devin Review không tính các tệp này vào
+# giới hạn kích thước của PR (PR đồng bộ upstream thường đổi cả catalog).
+apps/desktop/src/gui/assets/localization/localization_data.h linguist-generated
+apps/android/app/src/main/res/values*/strings.xml linguist-generated
+apps/android/app/src/main/res/xml/locales_config.xml linguist-generated
+apps/android/app/src/main/java/cn/crossdesk/mobile/LocalizationKeys.java linguist-generated
+apps/ios/CrossDeskMobile/Resources/*.lproj/Localizable.strings linguist-generated
+apps/ios/CrossDeskMobile/Resources/*.lproj/InfoPlist.strings linguist-generated
+apps/harmony/entry/src/main/ets/mobile/LocalizationData.ets linguist-generated

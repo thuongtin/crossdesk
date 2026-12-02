@@ -21,6 +21,8 @@ Bạn cần hai máy tính:
 
 Cài đặt cần mạng để tải phụ thuộc. MCP và ứng dụng hiển thị hình ảnh nên chạy trên cùng máy cục bộ. Nếu máy từ xa dùng máy chủ tự triển khai, nhập cùng máy chủ và cổng trong “Cài đặt nâng cao” của bảng kết nối.
 
+MCP dùng CLI gốc để lập phiên bằng ID thiết bị; máy chủ cần hỗ trợ danh tính `cli` tạm thời. Quyền đã lưu trong bảng dùng để quản lý việc Agent truy cập thiết bị đó. Nếu máy được điều khiển bật **Chỉ cho phép thiết bị đáng tin cậy điều khiển**, MCP hiện chưa có khả năng ghép nối thiết bị cần thiết; khi đó hãy dùng ứng dụng máy tính hoặc di động đã ghép nối với máy được điều khiển. Xem [thiết bị đáng tin cậy và ghép nối](../../docs/CONNECTIONS.md#trusted-devices).
+
 Thanh bên hiện đã được kiểm chứng trên Codex macOS và DSH 0.2.2-rc.1; Harness bản web không hỗ trợ thanh bên này. Hình ảnh, nhập liệu và quyền hệ thống trên nền tảng khác cần theo môi trường thực tế.
 
 <a id="install-package"></a>

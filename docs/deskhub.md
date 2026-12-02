@@ -7,8 +7,9 @@ DeskHub dùng để xem nhiều máy tính từ xa cùng lúc, sắp xếp thi�
 ## Thêm và kết nối thiết bị
 
 1. Nhấn **Thêm → Thêm bằng ID thiết bị**, nhập ID, mật khẩu và nhóm tùy chọn, rồi nhấn **Thêm và kết nối**.
-2. Nếu thiết bị đã trong kết nối gần đây, chọn **Thêm từ kết nối gần đây**, đánh dấu thiết bị cần rồi nhập, sau đó thiết lập kết nối qua **Chọn → Kết nối**.
-3. Chỉ lưu mật khẩu khi đánh dấu “Nhớ mật khẩu”; nếu chưa lưu, kết nối sẽ nhắc nhập.
+2. Khi dùng kết nối IP trực tiếp, nhấn **Thêm → Thêm bằng IP**, nhập địa chỉ IP hoặc tên miền, mật khẩu kết nối IP trực tiếp 6 chữ số của máy được điều khiển và nhóm tùy chọn, rồi nhấn **Thêm và kết nối**. Cổng mặc định là `52888`, cũng có thể chỉ định cổng, ví dụ `192.168.1.20:53000` hoặc `[fd00::20]:53000`.
+3. Nếu thiết bị đã trong kết nối gần đây, chọn **Thêm từ kết nối gần đây**, đánh dấu thiết bị cần rồi nhập, sau đó thiết lập kết nối qua **Chọn → Kết nối**.
+4. Chỉ lưu mật khẩu khi đánh dấu “Nhớ mật khẩu”; nếu chưa lưu, kết nối sẽ nhắc nhập.
 
 Thành viên, nhóm, thứ tự và bố cục cửa sổ được giữ. Sau khi khởi động lại ứng dụng cần kết nối thủ công. Xóa thành viên DeskHub khác với ngắt kết nối hiện tại, hãy chú ý lời nhắc xác nhận.
 
@@ -51,7 +52,7 @@ Mở **Cài đặt → DeskHub** ở cửa sổ chính, sửa rồi nhấn **Lư
 | Cài đặt | Cách chọn |
 | --- | --- |
 | Độ phân giải tối đa | Chế độ tự động điều chỉnh theo hình thu nhỏ và hình phóng to; tăng giới hạn khi cần chi tiết, giảm khi cần tiết kiệm mạng |
-| Tốc độ khung hình | Theo cài đặt thiết bị hoặc chọn 15 / 30 / 60 FPS; có thể giảm khi chủ yếu quan sát |
+| Tốc độ khung hình | Theo cài đặt thiết bị hoặc chọn 15 / 30 / 60 / 120 / 144 FPS; có thể giảm khi chủ yếu quan sát |
 | Tổng băng thông | Mặc định 20 Mbps, chọn 2 / 5 / 10 / 20 / 50 / 100 Mbps; hình phóng to được ưu tiên băng thông |
 
 Ở đây điều chỉnh hình truyền đi, không đổi độ phân giải hiển thị hệ thống từ xa. Tổng băng thông video là mục tiêu duy trì chung của kết nối DeskHub hỗ trợ tính năng này, không gồm âm thanh, truyền tệp, kết nối thường và ứng dụng cũ không hỗ trợ, cũng không phải trần cứng lưu lượng tức thời.
@@ -73,9 +74,9 @@ Phần sau giải thích đăng ký xem trước, tương thích phiên bản, p
 
 Trong chế độ độ phân giải tự động, phiên do DeskHub khởi tạo hoặc tiếp quản mặc định yêu cầu hình có cạnh dài nhất không quá 320 pixel sau thương lượng khả năng. Khi nhấn thẻ để mở rộng, yêu cầu độ phân giải theo pixel vật lý thực tế của vùng hiển thị video (gồm co giãn HiDPI); tính lại sau khi toàn màn hình, thoát toàn màn hình hoặc đổi kích thước cửa sổ, cập nhật đăng ký sau khi kích thước ổn định 200 mili giây. Về lưới hoặc chuyển thiết bị khác khôi phục kích thước hình thu nhỏ. Thiết bị không hiển thị tạm dừng video; nếu cùng thiết bị vẫn hiện trong cửa sổ luồng riêng đang hiển thị, tiếp tục truyền. Khi cùng phiên đồng thời hiện trong cửa sổ luồng riêng, yêu cầu theo kích thước lớn hơn của hai vùng video đang hiển thị để tránh xem trước nhỏ giảm độ rõ cửa sổ lớn. Chọn độ phân giải cố định hoặc gốc sẽ dùng giới hạn tương ứng; khôi phục tự động lại theo khung nhìn. Phiên khởi tạo từ trang kết nối thường và chưa do DeskHub quản lý giữ hành vi độ phân giải cũ.
 
-Máy được điều khiển co giãn riêng từng kết nối trước mã hóa, giữ đầy đủ tỷ lệ màn hình, không phóng lớn vượt kích thước nguồn hay đổi độ phân giải hệ thống của màn hình máy đó. Chiều rộng và cao yêu cầu là giới hạn trên, thích ứng chất lượng và mạng vẫn có thể giảm kích thước gửi thực tế. Mặc định theo cài đặt 30／60 khung hình ban đầu mỗi phiên; chỉ định tốc độ khung hình chỉ ghi đè đăng ký DeskHub, không sửa chất lượng hoặc tùy chọn tốc độ ban đầu của phiên. Âm thanh vẫn cần bật rõ.
+Máy được điều khiển co giãn riêng từng kết nối trước mã hóa, giữ đầy đủ tỷ lệ màn hình, không phóng lớn vượt kích thước nguồn hay đổi độ phân giải hệ thống của màn hình máy đó. Chiều rộng và cao yêu cầu là giới hạn trên, thích ứng chất lượng và mạng vẫn có thể giảm kích thước gửi thực tế. Mặc định theo cài đặt tốc độ khung hình của từng phiên. Tốc độ khung hình chỉ định chỉ ảnh hưởng đăng ký DeskHub, tùy chọn chất lượng và tốc độ khung hình ban đầu của thiết bị vẫn được giữ. Âm thanh vẫn cần bật rõ.
 
-Đăng ký 15 khung hình dùng tiết lưu gửi trước mã hóa và ngân sách thời gian ổn định cho từng luồng hiển thị, áp dụng chiến lược giữ độ phân giải để tránh tốc độ khung hình thấp kích hoạt giảm chất lượng video tương tác. Tùy chọn 30／60 dùng điều khiển tốc độ tương tác của chính bộ mã hóa. Chỉ gửi `fps=15` cho máy từ xa khai báo `supports_deskhub_fps15`; máy từ xa v1／v2 thiếu khả năng này dùng định dạng cũ `fps=60, frame_rate=30` để về 30 FPS, bản cũ hơn chưa khai báo xem trước giữ hành vi cũ. Giao thức vẫn nhận yêu cầu 1／8 khung hình từ máy điều khiển cũ nhưng giao diện cài đặt không còn hai mức này.
+Đăng ký 15 khung hình dùng tiết lưu gửi trước mã hóa và ngân sách thời gian ổn định cho từng luồng hiển thị, áp dụng chiến lược giữ độ phân giải để tránh tốc độ khung hình thấp kích hoạt giảm chất lượng video tương tác. 30, 60, 120 và 144 FPS dùng điều khiển tốc độ khung hình tương tác. Chỉ máy được điều khiển khai báo `supports_high_frame_rate` mới nhận yêu cầu 120 hoặc 144 FPS; các thiết bị hỗ trợ đăng ký khác được yêu cầu tối đa 60 FPS. Chỉ gửi `fps=15` cho máy từ xa khai báo `supports_deskhub_fps15`; máy từ xa v1／v2 thiếu khả năng này dùng định dạng cũ `fps=60, frame_rate=30` để về 30 FPS, bản cũ hơn chưa khai báo xem trước giữ hành vi cũ. Giao thức vẫn nhận yêu cầu 1／8 khung hình từ máy điều khiển cũ nhưng giao diện cài đặt không còn hai mức này.
 
 Ảnh xem trước được tạo thành hình thu nhỏ có giới hạn trong callback giải mã theo hình nhận được; DeskHub đang hiển thị trình bày khung mới nhất theo nhịp làm mới UI. UI không xử lý chuyển đổi độ phân giải đầy đủ, chỉ giữ ảnh mới nhất của thiết bị đang hiển thị, đánh dấu đứng hình khi hơn 5 giây chưa cập nhật. Hình giữ tỷ lệ, hiển thị hình chữ nhật đầy đủ; ô bảng và hình có khoảng đệm, không cắt nội dung màn hình hay góc hình. Tốc độ hiển thị thực tế chịu ảnh hưởng hiệu năng thiết bị và mạng.
 
@@ -109,7 +110,7 @@ Kết nối và gửi tệp khởi động tối đa 4 thao tác song song. Th�
 
 Thao tác hàng loạt chỉ chạy lần này, không có danh sách tác vụ, lịch sử thao tác hay phục hồi sau khởi động lại. Dữ liệu thành viên và trạng thái cửa sổ (gồm chiều rộng ô chung) lưu trong `deskhub.json` và `deskhub.json.window` ở thư mục bộ nhớ đệm ứng dụng, không chứa mật khẩu thiết bị và nội dung tệp.
 
-`deskhub.json` phiên bản 2 lưu riêng bản ghi nhóm và ID thiết bị DeskHub, dùng `device_order` tùy chọn để lưu thứ tự thủ công và `stream_settings` tùy chọn để lưu cấu hình sẵn độ phân giải và tốc độ khung hình. Cấu hình cũ không có thứ tự thủ công tiếp tục dùng cách sắp xếp cũ. Cài đặt thiếu hoặc sai dùng độ phân giải tự động và tốc độ theo thiết bị, không ảnh hưởng thành viên. 1／8 FPS đã lưu tự chuyển thành 15 FPS, giữ cấu hình sẵn độ phân giải gốc; 30／60 FPS cũ không đổi. Vẫn đọc được cấu hình phiên bản 1, giữ thành viên, nhóm và thứ tự cũ; dữ liệu cũ không ghi nguồn thêm nên không tự xóa thành viên hiện có.
+`deskhub.json` phiên bản 2 lưu riêng bản ghi nhóm và ID thiết bị DeskHub, dùng `device_order` tùy chọn để lưu thứ tự thủ công và lưu cấu hình sẵn độ phân giải, tốc độ khung hình cùng tổng băng thông video trong `stream_settings`. `lan_endpoints` lưu địa chỉ kết nối trực tiếp đã thêm vào DeskHub để kết nối lại. Mật khẩu kết nối trực tiếp và fingerprint khóa công khai đã nhớ do lịch sử kết nối quản lý. Cấu hình cũ không có thứ tự thủ công tiếp tục dùng cách sắp xếp cũ. Cài đặt thiếu hoặc sai dùng độ phân giải tự động và tốc độ theo thiết bị, không ảnh hưởng thành viên. 1／8 FPS đã lưu tự chuyển thành 15 FPS, giữ cấu hình sẵn độ phân giải gốc; 30／60 FPS cũ không đổi. Vẫn đọc được cấu hình phiên bản 1, giữ thành viên, nhóm và thứ tự cũ; dữ liệu cũ không ghi nguồn thêm nên không tự xóa thành viên hiện có.
 
 Chưa có lệnh từ xa và khởi động lại hàng loạt. Năng lực đồng thời quy mô lớn thực tế cần đo bằng thiết bị thật.
 

@@ -109,6 +109,8 @@ flowchart LR
 
 `52888` hoặc cổng tùy chỉnh người dùng nhập là **đầu vào xác thực và thương lượng TCP của máy được điều khiển**. Video, âm thanh và dữ liệu nghiệp vụ dùng cổng UDP do ICE thương lượng, không cố định chiếm cùng `52888`. Chỉ mở cổng TCP thương lượng không đủ bảo đảm dữ liệu điều khiển qua tường lửa.
 
+Máy được điều khiển có thể dùng `MINIRTC_DIRECT_UDP_PORT_RANGE` để chỉ định dải cổng UDP cục bộ cho kết nối IP trực tiếp đi vào. MiniRTC chuyển dải này cho libnice trước khi thu thập ứng viên, libnice trực tiếp bind cổng còn trống. Khi triển khai Docker bridge phải publish dải UDP này với cùng số cổng; lối vào TCP có thể ánh xạ độc lập.
+
 Kênh thương lượng LAN dùng TLS 1.3, đường dẫn `/crossdesk/lan/v2` và giao thức con WebSocket `crossdesk.lan.v2`. Không cần triển khai signaling trung tâm nhưng mỗi máy bật tính năng này đều cung cấp dịch vụ lắng nghe cục bộ. Đăng nhập nền chế độ ID cũ có thể vẫn chạy; “phiên IP không phụ thuộc mạng bên ngoài” không có nghĩa cả tiến trình tuyệt đối không truy cập mạng bên ngoài.
 
 ### 3.2 Khởi tạo và lắng nghe nhiều địa chỉ
@@ -168,6 +170,8 @@ sequenceDiagram
 IP trực tiếp do **máy điều khiển** khởi tạo offer. ID nội bộ hai bên và `session_id` ngẫu nhiên dùng định tuyến phiên này, người dùng không cần điền ID thiết bị. Thông điệp thương lượng mang ID phiên và số thứ tự tăng nghiêm ngặt; trình quản lý kiểm tra thứ tự trạng thái rồi gọi `MiniRtcReceiveDirectSignal()`. MiniRTC kiểm tra thêm SDP, số ứng viên, địa chỉ, sự nhất quán định danh ICE và loại ứng viên trùng.
 
 SessionManager truyền IPv4/IPv6 cục bộ và máy từ xa của socket WSS hiện tại vào `MiniRtcInitDirectPeer()`, MiniRTC tạo chính sách `HostOnly`, khởi động ICE worker riêng, không đăng nhập đám mây. MiniRTC giao thông điệp thương lượng cho SessionManager qua callback `SignalSender`, rồi gửi bằng WSS.
+
+IP trực tiếp khởi động DTLS sau khi thành phần ICE cục bộ lần đầu vào `READY`. Nhờ vậy, kể cả khi kiểm tra ICE chậm do đi qua ánh xạ cổng, ngay khi hoàn tất bắt tay mã hóa là có thể gửi khung hình đầu tiên và thông điệp điều khiển.
 
 VPN tầng ứng dụng có thể khiến IP card ảo mà máy bên kia công bố khác với IP của đầu WSS bên kia. Khi nhận ứng viên UDP host hợp lệ cùng họ địa chỉ, MiniRTC dùng IP của đầu WSS đã xác thực kèm cổng mà ứng viên công bố để thực hiện kiểm tra ICE. Quy tắc này áp dụng cho cả ứng viên gửi riêng lẻ lẫn ứng viên trong SDP offer/answer.
 
@@ -234,7 +238,7 @@ Mã tương ứng: [xác minh mật khẩu](../apps/desktop/src/network/lan/lan_
 
 ### 4.3 Xác thực thiết bị đáng tin cậy tùy chọn
 
-Máy tính và bản iOS, Android, HarmonyOS di động mới hỗ trợ xác thực ghép đôi; CLI terminal chưa tích hợp. Khóa di động dùng lưu trữ bảo mật từng nền tảng; đường dẫn `identity.json` dưới đây mô tả máy tính.
+Máy tính và bản iOS, Android, HarmonyOS di động mới hỗ trợ xác thực ghép đôi; CLI terminal và MCP dùng CLI đó chưa tích hợp xác thực ghép đôi. Khóa di động dùng lưu trữ bảo mật từng nền tảng; đường dẫn `identity.json` dưới đây mô tả máy tính.
 
 Giới hạn thiết bị đáng tin cậy mặc định tắt, xác thực và cấp quyền hoàn toàn do tầng ứng dụng CrossDesk thực hiện. Máy được điều khiển tạo thử thách ngẫu nhiên 32 byte mỗi phiên mới, máy điều khiển ký miền giao thức `crossdesk.device-trust.v1`, số ngẫu nhiên thử thách, khóa công khai máy này, ID và tên thiết bị. Sau xác minh chữ ký, máy được điều khiển còn bắt buộc xác nhận khóa công khai trong danh sách tin cậy cục bộ mới mở quyền điều khiển; cùng ID hoặc tên không thay được khớp khóa công khai.
 
