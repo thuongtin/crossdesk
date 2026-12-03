@@ -99,6 +99,16 @@ bool WindowShownAfterReturnIsNotRefreshed() {
   return Expect(windows.Return({4}).empty(), "refreshed a window shown after the return");
 }
 
+bool TickComparisonHandlesWraparound() {
+  using crossdesk::TickAtOrAfter;
+  bool ok = Expect(TickAtOrAfter(1000, 1000), "same tick is not at or after");
+  ok &= Expect(TickAtOrAfter(1001, 1000), "later tick is not after");
+  ok &= Expect(!TickAtOrAfter(999, 1000), "earlier tick counted as after");
+  ok &= Expect(TickAtOrAfter(5, 0xFFFFFFF0u), "tick after wraparound is not after");
+  ok &= Expect(!TickAtOrAfter(0xFFFFFFF0u, 5), "tick before wraparound counted as after");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -113,6 +123,7 @@ int main() {
   ok &= OnlyWindowsStillVisibleAreRefreshed();
   ok &= LaterAwayEventsKeepTheFirstSnapshot();
   ok &= WindowShownAfterReturnIsNotRefreshed();
+  ok &= TickComparisonHandlesWraparound();
   if (!ok) return 1;
   std::cout << "session_return_policy_test passed\n";
   return 0;

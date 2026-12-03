@@ -90,6 +90,12 @@ class SessionAwayWindows {
   std::vector<Handle> shown_;
 };
 
+// So hai mốc GetTickCount 32 bit, đúng cả khi bộ đếm quay vòng sau khoảng 49,7
+// ngày: tick nằm tại hoặc sau since nếu cách since chưa tới nửa vòng đếm.
+inline bool TickAtOrAfter(uint32_t tick, uint32_t since) {
+  return static_cast<uint32_t>(tick - since) < 0x80000000u;
+}
+
 }  // namespace crossdesk
 
 #endif

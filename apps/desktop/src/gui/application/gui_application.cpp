@@ -1136,6 +1136,8 @@ struct GuiApplication::SlintUi {
   // Cửa sổ ẩn lúc vắng mặt để làm mới, chờ hiện lại từ mốc show_refreshed_after.
   std::vector<HWND> refreshing_windows;
   HWND refreshing_foreground = nullptr;
+  // Mốc GetTickCount lúc ẩn, để so với GetLastInputInfo khi hiện lại.
+  DWORD refreshing_hidden_tick = 0;
   ULONGLONG show_refreshed_after = 0;
   ULONGLONG next_user_desktop_probe = 0;
   bool main_window_deferred = false;
@@ -2911,8 +2913,16 @@ void GuiApplication::TickSessionReturn() {
       SetWindowPos(window, nullptr, 0, 0, 0, 0, kRefreshVisibilityFlags | SWP_SHOWWINDOW);
       RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
     }
+    // Chỉ trả lại foreground khi không có thao tác bàn phím hay chuột nào từ lúc ẩn:
+    // khi đó foreground đổi là do chính CrossDesk ẩn cửa sổ. Người dùng đã chuyển
+    // sang ứng dụng khác thì giữ nguyên lựa chọn đó, không giành focus.
+    LASTINPUTINFO input{};
+    input.cbSize = sizeof(input);
+    const bool user_input = !GetLastInputInfo(&input) ||
+                            TickAtOrAfter(input.dwTime, ui_->refreshing_hidden_tick);
     const HWND foreground = ui_->refreshing_foreground;
-    if (foreground && IsWindowVisible(foreground) && GetForegroundWindow() != foreground)
+    if (foreground && !user_input && IsWindowVisible(foreground) &&
+        GetForegroundWindow() != foreground)
       SetForegroundWindow(foreground);
     ui_->refreshing_windows.clear();
     ui_->refreshing_foreground = nullptr;
@@ -2929,6 +2939,7 @@ void GuiApplication::TickSessionReturn() {
     return;
   }
   const HWND foreground = GetForegroundWindow();
+  ui_->refreshing_hidden_tick = GetTickCount();
   for (const auto handle : stale) {
     const HWND window = reinterpret_cast<HWND>(handle);
     if (window == foreground) ui_->refreshing_foreground = window;
