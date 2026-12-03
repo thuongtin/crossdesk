@@ -40,6 +40,13 @@ int SendToViewer(const gui_detail::RemoteSession& session, const std::string& te
                                          wire.data(), wire.size());
 }
 
+// Ghi nhận máy ở xa của phiên đang giữ văn bản có băm này; bản nó tự sao chép
+// trước đó (nếu có) đã bị văn bản này thay.
+void HoldText(gui_detail::RemoteSession& session, size_t text) {
+  session.clipboard_text_hash_ = text;
+  session.clipboard_own_copy_change_.store(0);
+}
+
 } // namespace
 
 struct ClipboardController::WebSession {
@@ -358,7 +365,7 @@ void ClipboardController::ApplyPendingWrite() {
                 written, advanced);
   // Máy gửi văn bản này đang giữ nó, nên không gửi ngược lại khi cửa sổ stream
   // của nó nhận focus; các phiên xem khác vẫn nhận văn bản này (RelayTextToViewers).
-  if (written && source) source->clipboard_text_hash_ = ClipboardTextHash(last_text_);
+  if (written && source) HoldText(*source, ClipboardTextHash(last_text_));
   if (complete) complete(written);
 }
 
@@ -412,6 +419,8 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
       local_files_ = false;
       deferred_file_session_.reset();
       deferred_local_session_.reset();
+      relay_pending_ = false;
+      relay_failures_ = 0;
       SendLocalFiles(true);
     }
     next_poll_ = {};
@@ -440,7 +449,9 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
         SendDeferredLocalText();
         // Phiên vừa nhận focus có thể chưa giữ văn bản hiện tại, ví dụ văn bản
         // vừa nhận từ một máy khác mà máy điều khiển này cũng đang nối tới.
-        if (update == LocalUpdate::StreamFocus) RelayTextToViewers(change);
+        // Ngoài ra, lần gửi trước lỗi ở một phiên không có bản hoãn thì thử lại.
+        if (update == LocalUpdate::StreamFocus) RelayTextToViewers(change, false);
+        else if (relay_pending_) RelayTextToViewers(change, true);
       }
       return;
     }
@@ -520,7 +531,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     // Một lần sao chép mới ra đúng văn bản đã đồng bộ (hoặc cửa sổ stream vừa
     // nhận focus) vẫn phải tới phiên xem đang có quyền clipboard mà chưa giữ nó;
     // phiên đã giữ văn bản này, kể cả máy nguồn của nó, thì không nhận lại.
-    if (!baseline || update == LocalUpdate::StreamFocus) RelayTextToViewers(change);
+    if (!baseline || update == LocalUpdate::StreamFocus) RelayTextToViewers(change, false);
     return;
   }
 
@@ -528,11 +539,13 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   // remote write of the same value must not create a clipboard feedback loop.
   last_text_ = std::move(text);
   deferred_local_session_.reset();
+  relay_pending_ = false;
+  relay_failures_ = 0;
   if (baseline) {
     CLIPBOARD_LOG("Clipboard baseline recorded: {} bytes", last_text_.size());
     // Mốc chung chỉ cho biết văn bản này đã tới một máy nào đó hoặc đến từ máy ở
     // xa; phiên vừa nhận focus mà chưa giữ nó thì vẫn nhận.
-    if (update == LocalUpdate::StreamFocus) RelayTextToViewers(change);
+    if (update == LocalUpdate::StreamFocus) RelayTextToViewers(change, false);
     return;
   }
   ++clipboard_revision_;
@@ -595,16 +608,21 @@ void ClipboardController::SendDeferredLocalText() {
   }
   CLIPBOARD_LOG("Clipboard deferred send: {} bytes, attempts={}", last_text_.size(),
                 deferred_send_failures_ + 1);
-  session->clipboard_text_hash_ = ClipboardTextHash(last_text_);
+  HoldText(*session, ClipboardTextHash(last_text_));
   deferred_local_session_.reset();
   deferred_send_failures_ = 0;
   RecordViewerSync();
 }
 
-void ClipboardController::RelayTextToViewers(uint64_t change) {
+void ClipboardController::RelayTextToViewers(uint64_t change, bool retry) {
+  // Một lần gửi tiếp mới (nhận focus hoặc sao chép mới) đếm lại số lần thử từ đầu.
+  if (!retry) relay_failures_ = 0;
+  relay_pending_ = false;
   // Tệp và lời mời nhận tệp đi đường riêng (SendLocalFiles); ở đây chỉ gửi văn bản.
-  if (last_text_.empty() || last_text_.size() > kMaxClipboardTextBytes || local_files_ ||
-      !last_files_.empty() || file_offer_) {
+  // change == 0 (Linux) thì RelayTextToViewer không bao giờ cho gửi.
+  if (change == 0 || last_text_.empty() || last_text_.size() > kMaxClipboardTextBytes ||
+      local_files_ || !last_files_.empty() || file_offer_) {
+    relay_failures_ = 0;
     return;
   }
   const size_t text = ClipboardTextHash(last_text_);
@@ -618,32 +636,52 @@ void ClipboardController::RelayTextToViewers(uint64_t change) {
       // khiển trên DeskHub wall); phiên nền nhận khi tới lượt nó được focus.
       if (!session || !ConnectedViewer(*session) || !session->clipboard_allowed_.load())
         continue;
-      if (!RelayTextToViewer(change, startup_change_, session->clipboard_text_hash_, text))
+      if (!RelayTextToViewer(change, startup_change_, session->clipboard_own_copy_change_.load(),
+                             session->clipboard_text_hash_, text))
         continue;
       // Bản hoãn của phiên này đang chờ gửi lại đúng văn bản này.
       if (session == deferred) continue;
       const int ret = SendToViewer(*session, last_text_);
       if (ret == 0) {
-        session->clipboard_text_hash_ = text;
+        HoldText(*session, text);
         ++sent;
         continue;
       }
       result = ret;
       ++failed;
-      // Như SendToPeers: lỗi có thể chỉ là tạm thời, nên phiên đang giữ focus và
-      // quyền điều khiển được thử lại qua bản hoãn; lần lỗi này là lần thứ nhất.
-      if (session->stream_window_open_ && session->last_focused_stream_ &&
-          session->control_mouse_) {
-        deferred_local_session_ = session;
-        deferred_send_failures_ = 1;
-      }
     }
   }
-  if (sent == 0 && failed == 0) return;
-  if (failed) LOG_WARN("Failed to relay clipboard data, ret={}", result);
-  else RecordViewerSync();
-  CLIPBOARD_LOG("Clipboard relayed to viewers without it: {} bytes, sent={} failed={} ret={}",
-                last_text_.size(), sent, failed, result);
+  if (sent == 0 && failed == 0) {
+    relay_failures_ = 0;
+    return;
+  }
+  if (failed) {
+    // Lỗi gửi có thể chỉ là tạm thời, mà các lần kiểm tra sau thấy clipboard không
+    // đổi nên không tự gửi lại. Phiên lỗi chưa được ghi nhận là giữ văn bản, nên
+    // các lần kiểm tra kế tiếp thử lại với cùng giới hạn số lần như bản hoãn. Khác
+    // bản hoãn, cách này áp cả cho phiên điều khiển trên DeskHub wall, vốn không có
+    // cửa sổ stream giữ focus.
+    ++relay_failures_;
+    relay_pending_ = RetryDeferredSend(relay_failures_);
+    if (relay_failures_ == 1 || !relay_pending_)
+      LOG_WARN("Failed to relay clipboard data, ret={}, attempt={}", result, relay_failures_);
+  } else {
+    RecordViewerSync();
+  }
+  CLIPBOARD_LOG("Clipboard relayed to viewers without it: {} bytes, sent={} failed={} ret={} "
+                "attempt={} retry={}",
+                last_text_.size(), sent, failed, result, relay_failures_, relay_pending_);
+  if (!relay_pending_) relay_failures_ = 0;
+}
+
+void ClipboardController::NoteViewerCopy(gui_detail::RemoteSession& session) {
+  uint64_t change = 0;
+#ifndef __OHOS__
+  // Đọc số đếm từ luồng mạng: GetClipboardSequenceNumber không cần mở clipboard,
+  // và luồng theo dõi clipboard trên macOS cũng đọc changeCount ngoài luồng chính.
+  change = Clipboard::ChangeCount();
+#endif
+  session.clipboard_own_copy_change_.store(change);
 }
 
 void ClipboardController::RecordViewerSync() {
@@ -678,7 +716,7 @@ int ClipboardController::SendToPeers(const std::string &text, bool include_contr
 
     const int ret = SendToViewer(*props, text);
     ++viewers;
-    if (ret == 0) props->clipboard_text_hash_ = text_hash;
+    if (ret == 0) HoldText(*props, text_hash);
     if (ret != 0) {
       LOG_WARN("Failed to send clipboard data, ret={}", ret);
       result = ret;
@@ -692,6 +730,12 @@ int ClipboardController::SendToPeers(const std::string &text, bool include_contr
       if (props->stream_window_open_ && props->last_focused_stream_ && props->control_mouse_) {
         deferred_local_session_ = props;
         deferred_send_failures_ = 1;
+      } else {
+        // Phiên không có cửa sổ stream giữ focus (đang điều khiển trên DeskHub
+        // wall) chưa được ghi nhận là giữ văn bản này, nên RelayTextToViewers thử
+        // gửi lại ở các lần kiểm tra sau.
+        relay_pending_ = true;
+        relay_failures_ = 1;
       }
     }
   }

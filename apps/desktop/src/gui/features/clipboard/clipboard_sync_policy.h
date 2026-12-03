@@ -50,11 +50,19 @@ inline size_t ClipboardTextHash(std::string_view text) {
 // sau giữ việc chống gửi ngược cho đúng máy nguồn, và không ghi đè thứ máy kia
 // sao chép sau lần nhận trước nếu máy điều khiển không có gì mới.
 //
+// viewer_copy_change khác 0 khi máy kia đã tự sao chép trong lúc phiên không có
+// quyền clipboard, lúc clipboard của máy điều khiển ở số đếm đó. Khi ấy không
+// biết máy kia đang giữ gì, nhưng bản của nó mới hơn nội dung máy điều khiển có
+// ở số đếm đó, nên chỉ gửi khi máy điều khiển đã có nội dung mới hơn nữa.
+//
 // change == 0 nghĩa là nền tảng không có số đếm thay đổi (Linux): không phân
 // biệt được nội dung có trước lúc khởi động, nên không gửi tiếp kiểu này.
 inline bool RelayTextToViewer(uint64_t change, uint64_t startup_change,
+                              uint64_t viewer_copy_change,
                               const std::optional<size_t>& viewer_text, size_t text) {
-  return change != 0 && change != startup_change && viewer_text != text;
+  if (change == 0 || change == startup_change) return false;
+  if (viewer_copy_change != 0) return change != viewer_copy_change;
+  return viewer_text != text;
 }
 
 // Số lần thử gửi lại một bản sao chép đã hoãn khi kênh dữ liệu báo lỗi. Bản hoãn

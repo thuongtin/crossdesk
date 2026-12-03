@@ -113,9 +113,9 @@ bool TextFromOneHostReachesAnother() {
   const std::optional<size_t> host_a = text;
   const std::optional<size_t> host_b;
   bool ok = true;
-  ok &= Expect(RelayTextToViewer(42, 7, host_b, text),
+  ok &= Expect(RelayTextToViewer(42, 7, 0, host_b, text),
                "text copied on host A is sent to host B when B gains focus");
-  ok &= Expect(!RelayTextToViewer(42, 7, host_a, text),
+  ok &= Expect(!RelayTextToViewer(42, 7, 0, host_a, text),
                "text is not echoed back to the host it came from");
   return ok;
 }
@@ -126,9 +126,9 @@ bool TextFromOneHostReachesAnother() {
 bool AHostReceivesOnlyTextItDoesNotHold() {
   const std::optional<size_t> host_b = ClipboardTextHash("older text");
   bool ok = true;
-  ok &= Expect(RelayTextToViewer(43, 7, host_b, ClipboardTextHash("newer text")),
+  ok &= Expect(RelayTextToViewer(43, 7, 0, host_b, ClipboardTextHash("newer text")),
                "a host that holds older text receives the new text");
-  ok &= Expect(!RelayTextToViewer(43, 7, host_b, ClipboardTextHash("older text")),
+  ok &= Expect(!RelayTextToViewer(43, 7, 0, host_b, ClipboardTextHash("older text")),
                "a host that already holds the text does not receive it again");
   return ok;
 }
@@ -138,10 +138,66 @@ bool AHostReceivesOnlyTextItDoesNotHold() {
 bool ContentFromBeforeStartupIsNotRelayed() {
   const auto text = ClipboardTextHash("copied before CrossDesk started");
   bool ok = true;
-  ok &= Expect(!RelayTextToViewer(7, 7, std::nullopt, text),
+  ok &= Expect(!RelayTextToViewer(7, 7, 0, std::nullopt, text),
                "clipboard content from before startup is not relayed");
-  ok &= Expect(!RelayTextToViewer(0, 0, std::nullopt, text),
+  ok &= Expect(!RelayTextToViewer(0, 0, 0, std::nullopt, text),
                "a platform without a change count does not relay");
+  return ok;
+}
+
+// B tự sao chép (bị bỏ vì cửa sổ stream của B không có focus) khi clipboard của
+// máy điều khiển ở số đếm 42. Lúc B nhận focus, bản của B mới hơn nên không bị
+// ghi đè, kể cả khi văn bản B nhận trước đó đã cũ. Một bản sao chép mới hơn trên
+// máy điều khiển (43) thì tới B, kể cả khi đó là văn bản B từng nhận.
+bool AHostsOwnNewerCopyIsKept() {
+  const auto text = ClipboardTextHash("text the controller holds");
+  const std::optional<size_t> host_b = ClipboardTextHash("text sent to B earlier");
+  bool ok = true;
+  ok &= Expect(!RelayTextToViewer(42, 7, 42, host_b, text),
+               "a copy the host made after the controller's current text is kept");
+  ok &= Expect(!RelayTextToViewer(42, 7, 42, std::nullopt, text),
+               "a host that never received text still keeps its own newer copy");
+  ok &= Expect(RelayTextToViewer(43, 7, 42, text, text),
+               "a newer copy on the controller reaches the host even if it held that text");
+  ok &= Expect(!RelayTextToViewer(7, 7, 6, std::nullopt, text),
+               "content from before startup is still not relayed");
+  return ok;
+}
+
+std::string FunctionBody(const std::string& source, const char* signature) {
+  const auto start = source.find(signature);
+  if (start == std::string::npos) return {};
+  const auto end = source.find("\n}", start);
+  return source.substr(start, end == std::string::npos ? std::string::npos : end - start);
+}
+
+// Bản bị bỏ vì cửa sổ stream không có focus phải được ghi nhận cho phiên đó;
+// thiếu bước này thì lần nhận focus sau ghi đè bản máy kia tự sao chép.
+bool DroppedHostCopiesAreRecorded() {
+  const auto source = ReadSource("apps/desktop/src/gui/runtime/peer_data_callbacks.cpp");
+  if (!Expect(!source.empty(), "peer_data_callbacks.cpp must be readable")) return false;
+  const auto start = source.find("not focused, dropped");
+  if (!Expect(start != std::string::npos, "the dropped clipboard path must exist"))
+    return false;
+  const auto end = source.find("return;", start);
+  return Expect(source.substr(start, end - start).find("NoteViewerCopy(") != std::string::npos,
+                "a dropped host copy must be recorded for its session");
+}
+
+// Lần gửi lỗi tới phiên không có bản hoãn (điều khiển trên DeskHub wall) phải
+// được thử lại ở các lần kiểm tra sau, vì clipboard không đổi nên không tự gửi.
+bool FailedSendsWithoutADeferredCopyAreRetried() {
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp");
+  if (!Expect(!source.empty(), "clipboard_controller.cpp must be readable")) return false;
+  const auto update = FunctionBody(source, "void ClipboardController::HandleLocalUpdate(");
+  const auto peers = FunctionBody(source, "int ClipboardController::SendToPeers(");
+  bool ok = true;
+  ok &= Expect(update.find("if (relay_pending_) RelayTextToViewers(change, true)") !=
+                   std::string::npos,
+               "an unchanged clipboard retries a pending relay");
+  ok &= Expect(peers.find("relay_pending_ = true") != std::string::npos,
+               "a failed send without a deferred copy arms the relay retry");
   return ok;
 }
 
@@ -157,7 +213,7 @@ bool AppliedTextIsRecordedForItsSource() {
   const auto end = source.find("\n}", start);
   const auto body = source.substr(start, end == std::string::npos ? std::string::npos
                                                                   : end - start);
-  return Expect(body.find("source->clipboard_text_hash_") != std::string::npos,
+  return Expect(body.find("HoldText(*source,") != std::string::npos,
                 "text applied from a viewer session must be recorded for that session");
 }
 
@@ -186,6 +242,9 @@ int main() {
   ok &= AHostReceivesOnlyTextItDoesNotHold();
   ok &= ContentFromBeforeStartupIsNotRelayed();
   ok &= AppliedTextIsRecordedForItsSource();
+  ok &= AHostsOwnNewerCopyIsKept();
+  ok &= DroppedHostCopiesAreRecorded();
+  ok &= FailedSendsWithoutADeferredCopyAreRetried();
   if (ok) std::cout << "clipboard_sync_policy_test passed\n";
   return ok ? 0 : 1;
 }

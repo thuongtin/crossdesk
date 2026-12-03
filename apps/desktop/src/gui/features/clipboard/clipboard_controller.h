@@ -54,6 +54,10 @@ public:
   // hiện tại phải tới máy kia dù chưa có mốc lấy mẫu (xem ResyncOnStreamFocus).
   enum class LocalUpdate { Poll, Check, ExternalChange, StreamFocus };
   void HandleLocalUpdate(LocalUpdate update = LocalUpdate::Check);
+  // Gọi được từ mọi luồng. Máy được điều khiển của session vừa tự đổi clipboard
+  // khi phiên không có quyền clipboard, nên bản đó bị bỏ; ghi nhận để lần cửa sổ
+  // stream nhận focus không ghi đè nó bằng văn bản cũ hơn của máy này.
+  void NoteViewerCopy(gui_detail::RemoteSession& session);
   void ReceiveWeb(const char* data, size_t size, const std::string& remote_id,
                    PeerEventHandler* source);
   void ForgetWeb(const std::string& remote_id);
@@ -84,7 +88,7 @@ private:
   int SendToController(const std::string& remote_id, const std::string& text);
   int SendToPeers(const std::string &text, bool include_controllers = true);
   void SendDeferredLocalText();
-  void RelayTextToViewers(uint64_t change);
+  void RelayTextToViewers(uint64_t change, bool retry);
   void RecordViewerSync();
   bool HasLocalRecipient();
 
@@ -105,6 +109,12 @@ private:
   std::weak_ptr<gui_detail::RemoteSession> deferred_local_session_;
   // Số lần gửi bản hoãn đã thất bại liên tiếp; đặt lại khi có bản hoãn mới.
   uint32_t deferred_send_failures_ = 0;
+  // UI thread only. Có phiên xem đang có quyền clipboard chưa nhận được văn bản
+  // hiện tại vì lần gửi lỗi, và không giữ được bằng bản hoãn (ví dụ phiên điều
+  // khiển trên DeskHub wall); các lần kiểm tra sau thử lại qua RelayTextToViewers.
+  bool relay_pending_ = false;
+  // Số lần gửi tiếp như vậy đã thất bại liên tiếp, cùng giới hạn với bản hoãn.
+  uint32_t relay_failures_ = 0;
   std::mutex web_sessions_mutex_;
   std::unordered_map<std::string, std::shared_ptr<WebSession>> web_sessions_;
   std::mutex file_sessions_mutex_;

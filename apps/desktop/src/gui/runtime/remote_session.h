@@ -109,6 +109,12 @@ struct RemoteSession {
   // bản nó gửi sang. Nhờ vậy văn bản nhận từ máy A vẫn tới máy B khi B nhận focus,
   // còn máy A không bị gửi ngược lại chính văn bản của nó.
   std::optional<size_t> clipboard_text_hash_;
+  // Số đếm thay đổi clipboard của máy điều khiển lúc máy ở xa của phiên này tự đổi
+  // clipboard trong khi phiên không có quyền clipboard (bản đó bị bỏ, xem
+  // peer_data_callbacks.cpp). Khác 0 nghĩa là clipboard_text_hash_ đã cũ và bản
+  // của máy ở xa mới hơn nội dung máy điều khiển có ở số đếm này. Ghi từ luồng
+  // mạng; đặt lại 0 khi văn bản của phiên được ghi nhận lại.
+  std::atomic<uint64_t> clipboard_own_copy_change_{0};
   std::atomic<uint64_t> input_generation_{0};
   std::atomic<bool> audio_allowed_{false};
   std::atomic<int> gallery_preview_width_{0};
