@@ -145,9 +145,6 @@ private:
   // Lần sao chép mà từng thiết bị đang xem không cần nhận (xem RelayTextToViewer),
   // giữ qua các lần phiên nối lại.
   ViewerClipboardRecords viewer_changes_;
-  // Các lần sao chép mà lần lấy mẫu đã thấy, để NoteViewerCopy không ghi một bản
-  // tới trễ là mới hơn lần sao chép vừa làm trên máy này.
-  LocalChangeLog local_changes_;
   // Lần lấy mẫu hiện tại chỉ được ghi làm mốc, chưa gửi tới ai.
   bool unsent_baseline_ = false;
   std::chrono::steady_clock::time_point next_poll_{};

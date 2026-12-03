@@ -73,7 +73,6 @@ void ClipboardController::Initialize() {
   startup_change_ = known_change_;
   local_only_text_.reset();
   viewer_changes_.Clear();
-  local_changes_.Clear();
   last_files_.clear();
   local_files_ = false;
   deferred_file_session_.reset();
@@ -438,7 +437,6 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
 #ifndef __OHOS__
   change = Clipboard::ChangeCount();
 #endif
-  local_changes_.Observe(change, now);
   // SDL notifications and focus changes bypass the fallback delay. Backends
   // without a sequence number only resample occasionally for missed events.
   const auto poll_interval = change ? std::chrono::milliseconds(250) : std::chrono::seconds(2);
@@ -698,10 +696,16 @@ void ClipboardController::NoteViewerCopy(const gui_detail::RemoteSession& sessio
   // và luồng theo dõi clipboard trên macOS cũng đọc changeCount ngoài luồng chính.
   change = Clipboard::ChangeCount();
 #endif
-  // Bản máy kia tự sao chép mới hơn những lần sao chép máy này đã có từ trước khi
-  // bản đó kịp tới, nên ghi như thể nó đã giữ các lần đó. Bản tới trễ không che
-  // lần sao chép máy này vừa làm: lần đó và các lần sau vẫn tới nó.
-  HoldChange(session, local_changes_.HeldBefore(change, std::chrono::steady_clock::now()));
+  // Bản máy kia tự sao chép mới hơn nội dung máy này có ở số đếm hiện tại, nên
+  // ghi như thể nó đã giữ lần sao chép đó; lần sao chép sau đó vẫn tới nó.
+  //
+  // Bản này tới trễ sau lúc máy kia sao chép (chờ lần lấy mẫu của nó rồi qua
+  // mạng), và gói tin không mang thông tin thứ tự. Một lần sao chép trên máy này
+  // trong khoảng trễ đó có thể cũ hơn hoặc mới hơn bản kia mà không phân biệt được.
+  // Khi đó giữ bản của máy kia: ghi đè nó làm mất thứ người dùng bên đó vừa sao
+  // chép, còn lần sao chép trên máy này vẫn nằm ở đây và một lần sao chép mới vẫn
+  // tới máy kia khi cửa sổ stream nhận focus.
+  HoldChange(session, change);
 }
 
 void ClipboardController::HoldChange(const gui_detail::RemoteSession& session,
