@@ -177,6 +177,9 @@ void PeerEventHandler::OnReceiveDataBuffer(
       if (viewer && !viewer->clipboard_allowed_.load()) {
         CLIPBOARD_LOG("Clipboard received while the stream is not focused, dropped: {} bytes",
                       size);
+        // Máy kia vừa tự đổi clipboard của nó. Ghi nhận để lần cửa sổ stream của
+        // nó nhận focus không ghi đè bản này bằng văn bản cũ hơn của máy này.
+        runtime->clipboard_.NoteViewerCopy(*viewer);
         return;
       }
 

@@ -1,7 +1,14 @@
 #ifndef CROSSDESK_GUI_CLIPBOARD_SYNC_POLICY_H_
 #define CROSSDESK_GUI_CLIPBOARD_SYNC_POLICY_H_
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 
 namespace crossdesk {
 
@@ -25,6 +32,82 @@ namespace crossdesk {
 inline bool ResyncOnStreamFocus(bool unsent_sample, bool stream_focus, uint64_t change,
                                 uint64_t known_change) {
   return unsent_sample && stream_focus && change != 0 && change != known_change;
+}
+
+// Mốc chống gửi lặp ở trên (known_change_ và văn bản đã đồng bộ gần nhất) là
+// chung cho mọi phiên. Khi máy điều khiển nối tới hai máy A và B, văn bản sao
+// chép trên A được ghi vào clipboard của máy điều khiển, và chính mốc chung đó
+// chặn nó tới B: lúc B nhận focus, số đếm bằng mốc của lần ghi từ A, và các lần
+// sao chép lại cùng văn bản bị coi là đã đồng bộ. Vì vậy dán ở B ra nội dung cũ.
+//
+// Vì vậy máy điều khiển ghi nhận, cho từng thiết bị, số đếm thay đổi clipboard
+// (tức một lần sao chép cụ thể) mà thiết bị đó không cần nhận: lần sao chép đã
+// gửi thành công tới nó, lần ghi văn bản nó gửi sang, hoặc số đếm lúc nó tự sao
+// chép trong khi phiên không có quyền clipboard (bản của nó mới hơn nội dung máy
+// điều khiển có ở số đếm đó). Ghi theo lần sao chép chứ không theo văn bản, nên
+// một lần sao chép mới, kể cả ra đúng văn bản cũ hay sau khi tệp đã thay
+// clipboard bên kia, vẫn tới thiết bị đó.
+//
+// Hàm này trả về true khi văn bản hiện tại phải được gửi tới một phiên xem đang
+// có quyền clipboard: clipboard đã đổi kể từ lúc ứng dụng khởi động (nội dung có
+// trước đó không bao giờ được gửi) và thiết bị của phiên chưa giữ lần sao chép
+// này (viewer_change, 0 khi chưa có bản ghi).
+//
+// change == 0 nghĩa là nền tảng không có số đếm thay đổi (Linux): không phân
+// biệt được nội dung có trước lúc khởi động, nên không gửi tiếp kiểu này.
+inline bool RelayTextToViewer(uint64_t change, uint64_t startup_change,
+                              uint64_t viewer_change) {
+  return change != 0 && change != startup_change && change != viewer_change;
+}
+
+// Dấu vết của một văn bản clipboard, để nhận ra nó mà không giữ chính văn bản.
+inline size_t ClipboardTextHash(std::string_view text) {
+  return std::hash<std::string_view>{}(text);
+}
+
+// Copy Password ghi mật khẩu truy cập của máy này vào clipboard mà không đồng bộ
+// (SetLocalTextWithoutSync). Văn bản đó không bao giờ được gửi tiếp tới phiên xem
+// nào. So theo văn bản chứ không theo số đếm, vì số đếm có thể tăng thêm mà nội
+// dung không đổi (một ứng dụng khác ghi lại clipboard), và khi đó lần sao chép
+// trông như mới. local_only là dấu vết của văn bản ghi gần nhất theo cách đó.
+inline bool LocalOnlyText(const std::optional<size_t>& local_only, std::string_view text) {
+  return local_only && *local_only == ClipboardTextHash(text);
+}
+
+// Bản ghi ở trên, theo định danh thiết bị (DeviceRecordId) chứ không theo phiên:
+// phiên bị thay khi kết nối rớt rồi nối lại, mà clipboard của máy điều khiển thì
+// không đổi. Nếu bản ghi mất theo phiên cũ, lần nhận focus sau khi nối lại gửi
+// lại lần sao chép thiết bị đã nhận và ghi đè thứ người dùng bên đó sao chép
+// trong lúc mất kết nối. Gọi được từ mọi luồng.
+class ViewerClipboardRecords {
+public:
+  void Hold(const std::string& device, uint64_t change) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    changes_[device] = change;
+  }
+  uint64_t Held(const std::string& device) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto found = changes_.find(device);
+    return found == changes_.end() ? 0 : found->second;
+  }
+  void Clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    changes_.clear();
+  }
+
+private:
+  mutable std::mutex mutex_;
+  std::unordered_map<std::string, uint64_t> changes_;
+};
+
+// Bấm điều khiển trên DeskHub wall lấy mẫu lại như lúc cửa sổ stream nhận focus,
+// nhưng chỉ để gửi bù văn bản: lời mời nhận tệp chỉ tới cửa sổ stream đang giữ
+// focus (SendLocalFiles), nên nếu lần lấy mẫu này đánh dấu tệp là đã xử lý thì
+// cửa sổ stream mở sau đó không bao giờ nhận được tệp. Trả về true khi tệp vừa
+// lấy mẫu phải được giữ làm mốc chưa gửi, để lần cửa sổ stream nhận focus gửi
+// bù nó.
+inline bool KeepFilesUnsent(bool baseline, bool stream_resync, bool wall_control) {
+  return baseline || (stream_resync && wall_control);
 }
 
 // Số lần thử gửi lại một bản sao chép đã hoãn khi kênh dữ liệu báo lỗi. Bản hoãn
