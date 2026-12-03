@@ -116,6 +116,8 @@ private:
   // ngay sau lần ghi nội dung từ máy ở xa, hoặc sau lần gửi thành công tới một
   // phiên xem. 0 khi nền tảng không có số đếm.
   uint64_t known_change_ = 0;
+  // Lần lấy mẫu hiện tại chỉ được ghi làm mốc, chưa gửi tới ai.
+  bool unsent_baseline_ = false;
   std::chrono::steady_clock::time_point next_poll_{};
   bool local_files_ = false;
   std::weak_ptr<gui_detail::RemoteSession> deferred_file_session_;

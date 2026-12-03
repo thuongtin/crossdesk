@@ -59,6 +59,7 @@ uint32_t ClipboardController::event_type() const { return event_type_; }
 
 void ClipboardController::Initialize() {
   sampled_change_.reset();
+  unsent_baseline_ = false;
   next_poll_ = {};
   last_text_.clear();
   deferred_local_session_.reset();
@@ -399,6 +400,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     if (sampled_change_) {
       CLIPBOARD_LOG("Clipboard sync paused: no eligible recipient");
       sampled_change_.reset();
+      unsent_baseline_ = false;
       last_files_.clear();
       last_text_.clear();
       local_files_ = false;
@@ -421,9 +423,19 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   const auto poll_interval = change ? std::chrono::milliseconds(250) : std::chrono::seconds(2);
   next_poll_ = now + poll_interval;
   if (change && sampled_change_ == change) {
-    if (local_files_) SendLocalFiles(false);
-    else SendDeferredLocalText();
-    return;
+    // Khi phiên nối lại, lần poll định kỳ thường lấy mẫu trước khi người dùng
+    // bấm lại vào cửa sổ stream, nên bản sao chép làm trong lúc mất kết nối đã
+    // bị ghi làm mốc. Lần nhận focus này lấy mẫu lại để gửi bù bản đó.
+    if (!ResyncOnStreamFocus(unsent_baseline_, update == LocalUpdate::StreamFocus, change,
+                             known_change_)) {
+      if (local_files_) SendLocalFiles(false);
+      else SendDeferredLocalText();
+      return;
+    }
+    // Mốc chưa gửi tới ai nên không có tệp hay văn bản nào phải thu hồi.
+    sampled_change_.reset();
+    last_files_.clear();
+    last_text_.clear();
   }
   // Bản sao chép làm trong khoảng không có người nhận vẫn tới phiên xem vừa nhận
   // focus, thay vì bị ghi làm mốc rồi không bao giờ được gửi.
@@ -437,6 +449,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   if (file_offer_) {
     if (Clipboard::OwnsFileOffer(file_offer_->offer)) {
       sampled_change_ = change;
+      unsent_baseline_ = false;
       return;
     }
     ClearFileOffer();
@@ -449,6 +462,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     const bool changed = files != last_files_ || change != sampled_change_ ||
         (change == 0 && update == LocalUpdate::ExternalChange);
     sampled_change_ = change;
+    unsent_baseline_ = baseline;
     if (changed) {
       CLIPBOARD_LOG("Clipboard change: {} files, baseline={} focus_resync={}", files.size(),
                     baseline, stream_resync);
@@ -467,6 +481,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   }
   if (!SDL_HasClipboardText()) {
     sampled_change_ = change;
+    unsent_baseline_ = false;
     if (log_sample) CLIPBOARD_LOG("Clipboard change has no text, baseline={}", baseline);
     if (!last_text_.empty()) ++clipboard_revision_;
     last_text_.clear();
@@ -483,6 +498,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   std::string text(clipboard_text);
   SDL_free(clipboard_text);
   sampled_change_ = change;
+  unsent_baseline_ = baseline;
   if (text == last_text_) {
     if (log_sample) {
       CLIPBOARD_LOG("Clipboard change matches the last synchronized text: {} bytes, baseline={}",
