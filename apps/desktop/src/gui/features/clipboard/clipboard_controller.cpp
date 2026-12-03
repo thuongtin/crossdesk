@@ -563,6 +563,13 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     LOG_WARN("Ignore oversized local clipboard text: {} bytes", last_text_.size());
     return;
   }
+  // Mật khẩu của Copy Password không rời máy này, kể cả khi lần lấy mẫu này trông
+  // như một lần sao chép mới: số đếm tăng thêm mà nội dung không đổi, sau khi văn
+  // bản đã đồng bộ bị xoá lúc không còn người nhận.
+  if (LocalOnlyText(local_only_text_, last_text_)) {
+    CLIPBOARD_LOG("Clipboard holds local-only text, not sent: {} bytes", last_text_.size());
+    return;
+  }
 
   // Lần gửi bù khi nhận focus chỉ dành cho phiên xem đang giữ focus; máy đang
   // điều khiển máy này vẫn chỉ nhận những thay đổi sau mốc của nó.

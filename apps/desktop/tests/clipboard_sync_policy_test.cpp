@@ -189,6 +189,13 @@ bool CopiedPasswordsAreNeverRelayed() {
                "text from a remote host is written without the local-only mark");
   ok &= Expect(relay.find("LocalOnlyText(local_only_text_, last_text_)") != std::string::npos,
                "the relay honors the local-only mark");
+  // Nhánh gửi thường cũng phải kiểm trước khi gửi, vì một lần lấy mẫu sau khi văn
+  // bản đã đồng bộ bị xoá có thể đọc lại mật khẩu như một lần sao chép mới.
+  const auto update = FunctionBody(source, "void ClipboardController::HandleLocalUpdate(");
+  const auto guard = update.find("LocalOnlyText(local_only_text_, last_text_)");
+  const auto send = update.find("SendToPeers(last_text_");
+  ok &= Expect(guard != std::string::npos && send != std::string::npos && guard < send,
+               "the normal send path honors the local-only mark");
   return ok;
 }
 
