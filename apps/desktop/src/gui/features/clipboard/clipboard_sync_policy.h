@@ -1,7 +1,11 @@
 #ifndef CROSSDESK_GUI_CLIPBOARD_SYNC_POLICY_H_
 #define CROSSDESK_GUI_CLIPBOARD_SYNC_POLICY_H_
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <string_view>
 
 namespace crossdesk {
 
@@ -25,6 +29,32 @@ namespace crossdesk {
 inline bool ResyncOnStreamFocus(bool unsent_sample, bool stream_focus, uint64_t change,
                                 uint64_t known_change) {
   return unsent_sample && stream_focus && change != 0 && change != known_change;
+}
+
+// Dấu vết của một văn bản clipboard, lưu theo từng phiên xem thay cho chính văn
+// bản (có thể tới 128 KiB).
+inline size_t ClipboardTextHash(std::string_view text) {
+  return std::hash<std::string_view>{}(text);
+}
+
+// Mốc chống gửi lặp ở trên (known_change_ và văn bản đã đồng bộ gần nhất) là
+// chung cho mọi phiên. Khi máy điều khiển nối tới hai máy A và B, văn bản sao
+// chép trên A được ghi vào clipboard của máy điều khiển, và chính mốc chung đó
+// chặn nó tới B: lúc B nhận focus, số đếm bằng mốc của lần ghi từ A, và các lần
+// sao chép lại cùng văn bản bị coi là đã đồng bộ. Vì vậy dán ở B ra nội dung cũ.
+//
+// Hàm này trả về true khi văn bản hiện tại phải được gửi tới một phiên xem đang
+// có quyền clipboard: clipboard đã đổi kể từ lúc ứng dụng khởi động (nội dung có
+// trước đó không bao giờ được gửi) và phiên đó chưa giữ văn bản này, tức là chưa
+// nhận nó từ máy điều khiển và cũng không phải nơi nó được sao chép. Điều kiện
+// sau giữ việc chống gửi ngược cho đúng máy nguồn, và không ghi đè thứ máy kia
+// sao chép sau lần nhận trước nếu máy điều khiển không có gì mới.
+//
+// change == 0 nghĩa là nền tảng không có số đếm thay đổi (Linux): không phân
+// biệt được nội dung có trước lúc khởi động, nên không gửi tiếp kiểu này.
+inline bool RelayTextToViewer(uint64_t change, uint64_t startup_change,
+                              const std::optional<size_t>& viewer_text, size_t text) {
+  return change != 0 && change != startup_change && viewer_text != text;
 }
 
 // Số lần thử gửi lại một bản sao chép đã hoãn khi kênh dữ liệu báo lỗi. Bản hoãn

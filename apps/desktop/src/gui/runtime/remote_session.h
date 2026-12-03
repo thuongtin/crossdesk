@@ -104,6 +104,11 @@ struct RemoteSession {
   gallery::PreviewResolutionDebouncer preview_resolution_;
   std::chrono::steady_clock::time_point preview_request_at_{};
   std::atomic<bool> clipboard_allowed_{false};
+  // UI thread only. Băm của văn bản clipboard mà máy ở xa của phiên này đang giữ
+  // theo hiểu biết của máy điều khiển: văn bản đã gửi thành công tới nó, hoặc văn
+  // bản nó gửi sang. Nhờ vậy văn bản nhận từ máy A vẫn tới máy B khi B nhận focus,
+  // còn máy A không bị gửi ngược lại chính văn bản của nó.
+  std::optional<size_t> clipboard_text_hash_;
   std::atomic<uint64_t> input_generation_{0};
   std::atomic<bool> audio_allowed_{false};
   std::atomic<int> gallery_preview_width_{0};

@@ -84,6 +84,7 @@ private:
   int SendToController(const std::string& remote_id, const std::string& text);
   int SendToPeers(const std::string &text, bool include_controllers = true);
   void SendDeferredLocalText();
+  void RelayTextToViewers(uint64_t change);
   void RecordViewerSync();
   bool HasLocalRecipient();
 
@@ -117,6 +118,9 @@ private:
   // tới một phiên xem. Lời mời nhận tệp không tính, vì nó mất khi kết nối rớt.
   // 0 khi nền tảng không có số đếm.
   uint64_t known_change_ = 0;
+  // Số đếm thay đổi lúc khởi động. Nội dung có từ trước đó không bao giờ được gửi
+  // tiếp tới một phiên xem chưa giữ nó (xem RelayTextToViewer).
+  uint64_t startup_change_ = 0;
   // Lần lấy mẫu hiện tại chỉ được ghi làm mốc, chưa gửi tới ai.
   bool unsent_baseline_ = false;
   std::chrono::steady_clock::time_point next_poll_{};

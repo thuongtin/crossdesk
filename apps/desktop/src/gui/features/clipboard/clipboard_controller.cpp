@@ -70,6 +70,7 @@ void ClipboardController::Initialize() {
   // được gửi khi cửa sổ stream nhận focus.
   known_change_ = Clipboard::ChangeCount();
 #endif
+  startup_change_ = known_change_;
   last_files_.clear();
   local_files_ = false;
   deferred_file_session_.reset();
@@ -297,6 +298,7 @@ void ClipboardController::ApplyPendingWrite() {
   uint64_t generation = 0;
   std::function<void(bool)> complete;
   std::function<bool()> allowed;
+  std::shared_ptr<gui_detail::RemoteSession> source;
   {
     std::lock_guard<std::mutex> lock(pending_mutex_);
     pending_text.swap(pending_remote_text_);
@@ -322,6 +324,7 @@ void ClipboardController::ApplyPendingWrite() {
       if (complete) complete(false);
       return;
     }
+    source = std::move(props);
   }
   if (!pending_text) {
     if (complete) complete(false);
@@ -353,6 +356,9 @@ void ClipboardController::ApplyPendingWrite() {
                          : change_after != change_before ? "yes" : "no";
   CLIPBOARD_LOG("Clipboard applied: {} bytes, written={} change_advanced={}", bytes,
                 written, advanced);
+  // Máy gửi văn bản này đang giữ nó, nên không gửi ngược lại khi cửa sổ stream
+  // của nó nhận focus; các phiên xem khác vẫn nhận văn bản này (RelayTextToViewers).
+  if (written && source) source->clipboard_text_hash_ = ClipboardTextHash(last_text_);
   if (complete) complete(written);
 }
 
@@ -428,8 +434,14 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     // bị ghi làm mốc. Lần nhận focus này lấy mẫu lại để gửi bù bản đó.
     if (!ResyncOnStreamFocus(unsent_baseline_, update == LocalUpdate::StreamFocus, change,
                              known_change_)) {
-      if (local_files_) SendLocalFiles(false);
-      else SendDeferredLocalText();
+      if (local_files_) {
+        SendLocalFiles(false);
+      } else {
+        SendDeferredLocalText();
+        // Phiên vừa nhận focus có thể chưa giữ văn bản hiện tại, ví dụ văn bản
+        // vừa nhận từ một máy khác mà máy điều khiển này cũng đang nối tới.
+        if (update == LocalUpdate::StreamFocus) RelayTextToViewers(change);
+      }
       return;
     }
     // Mốc chưa gửi tới ai nên không có tệp hay văn bản nào phải thu hồi.
@@ -505,6 +517,10 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
                     text.size(), baseline);
     }
     SendDeferredLocalText();
+    // Một lần sao chép mới ra đúng văn bản đã đồng bộ (hoặc cửa sổ stream vừa
+    // nhận focus) vẫn phải tới phiên xem đang có quyền clipboard mà chưa giữ nó;
+    // phiên đã giữ văn bản này, kể cả máy nguồn của nó, thì không nhận lại.
+    if (!baseline || update == LocalUpdate::StreamFocus) RelayTextToViewers(change);
     return;
   }
 
@@ -514,6 +530,9 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   deferred_local_session_.reset();
   if (baseline) {
     CLIPBOARD_LOG("Clipboard baseline recorded: {} bytes", last_text_.size());
+    // Mốc chung chỉ cho biết văn bản này đã tới một máy nào đó hoặc đến từ máy ở
+    // xa; phiên vừa nhận focus mà chưa giữ nó thì vẫn nhận.
+    if (update == LocalUpdate::StreamFocus) RelayTextToViewers(change);
     return;
   }
   ++clipboard_revision_;
@@ -576,9 +595,55 @@ void ClipboardController::SendDeferredLocalText() {
   }
   CLIPBOARD_LOG("Clipboard deferred send: {} bytes, attempts={}", last_text_.size(),
                 deferred_send_failures_ + 1);
+  session->clipboard_text_hash_ = ClipboardTextHash(last_text_);
   deferred_local_session_.reset();
   deferred_send_failures_ = 0;
   RecordViewerSync();
+}
+
+void ClipboardController::RelayTextToViewers(uint64_t change) {
+  // Tệp và lời mời nhận tệp đi đường riêng (SendLocalFiles); ở đây chỉ gửi văn bản.
+  if (last_text_.empty() || last_text_.size() > kMaxClipboardTextBytes || local_files_ ||
+      !last_files_.empty() || file_offer_) {
+    return;
+  }
+  const size_t text = ClipboardTextHash(last_text_);
+  const auto deferred = deferred_local_session_.lock();
+  size_t sent = 0, failed = 0;
+  int result = 0;
+  {
+    std::shared_lock lock(owner_.remote_sessions_mutex_);
+    for (const auto& [_, session] : owner_.remote_sessions_) {
+      // Chỉ phiên đang có quyền clipboard (cửa sổ stream giữ focus, hoặc đang điều
+      // khiển trên DeskHub wall); phiên nền nhận khi tới lượt nó được focus.
+      if (!session || !ConnectedViewer(*session) || !session->clipboard_allowed_.load())
+        continue;
+      if (!RelayTextToViewer(change, startup_change_, session->clipboard_text_hash_, text))
+        continue;
+      // Bản hoãn của phiên này đang chờ gửi lại đúng văn bản này.
+      if (session == deferred) continue;
+      const int ret = SendToViewer(*session, last_text_);
+      if (ret == 0) {
+        session->clipboard_text_hash_ = text;
+        ++sent;
+        continue;
+      }
+      result = ret;
+      ++failed;
+      // Như SendToPeers: lỗi có thể chỉ là tạm thời, nên phiên đang giữ focus và
+      // quyền điều khiển được thử lại qua bản hoãn; lần lỗi này là lần thứ nhất.
+      if (session->stream_window_open_ && session->last_focused_stream_ &&
+          session->control_mouse_) {
+        deferred_local_session_ = session;
+        deferred_send_failures_ = 1;
+      }
+    }
+  }
+  if (sent == 0 && failed == 0) return;
+  if (failed) LOG_WARN("Failed to relay clipboard data, ret={}", result);
+  else RecordViewerSync();
+  CLIPBOARD_LOG("Clipboard relayed to viewers without it: {} bytes, sent={} failed={} ret={}",
+                last_text_.size(), sent, failed, result);
 }
 
 void ClipboardController::RecordViewerSync() {
@@ -591,6 +656,7 @@ void ClipboardController::RecordViewerSync() {
 int ClipboardController::SendToPeers(const std::string &text, bool include_controllers) {
   size_t viewers = 0, deferred = 0, skipped = 0, failed = 0, controllers = 0;
   int result = 0;
+  const size_t text_hash = ClipboardTextHash(text);
   std::shared_lock lock(owner_.remote_sessions_mutex_);
   for (const auto &[remote_id, props] : owner_.remote_sessions_) {
     if (!props || !ConnectedViewer(*props)) {
@@ -612,6 +678,7 @@ int ClipboardController::SendToPeers(const std::string &text, bool include_contr
 
     const int ret = SendToViewer(*props, text);
     ++viewers;
+    if (ret == 0) props->clipboard_text_hash_ = text_hash;
     if (ret != 0) {
       LOG_WARN("Failed to send clipboard data, ret={}", ret);
       result = ret;

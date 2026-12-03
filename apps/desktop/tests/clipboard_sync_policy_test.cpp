@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -9,7 +10,9 @@
 
 namespace {
 
+using crossdesk::ClipboardTextHash;
 using crossdesk::kMaxDeferredSendAttempts;
+using crossdesk::RelayTextToViewer;
 using crossdesk::ResyncOnStreamFocus;
 using crossdesk::RetryDeferredSend;
 
@@ -101,6 +104,63 @@ bool FileOffersDoNotCountAsDelivered() {
                 "a queued file offer must not be recorded as delivered");
 }
 
+// Máy điều khiển nối tới máy A và máy B. Văn bản sao chép trên A được ghi vào
+// clipboard của máy điều khiển (số đếm 42, mốc khởi động là 7), nên số đếm bằng
+// mốc chung của lần ghi đó. Khi cửa sổ stream của B nhận focus, B chưa giữ văn
+// bản này nên phải nhận nó; A là máy nguồn nên không nhận lại.
+bool TextFromOneHostReachesAnother() {
+  const auto text = ClipboardTextHash("copied on host A");
+  const std::optional<size_t> host_a = text;
+  const std::optional<size_t> host_b;
+  bool ok = true;
+  ok &= Expect(RelayTextToViewer(42, 7, host_b, text),
+               "text copied on host A is sent to host B when B gains focus");
+  ok &= Expect(!RelayTextToViewer(42, 7, host_a, text),
+               "text is not echoed back to the host it came from");
+  return ok;
+}
+
+// B đã nhận văn bản cũ; một văn bản mới (từ A hoặc sao chép trên máy điều khiển)
+// vẫn phải tới B. Văn bản B đã nhận thì không gửi lại, để không ghi đè thứ người
+// dùng bên đó sao chép sau đó.
+bool AHostReceivesOnlyTextItDoesNotHold() {
+  const std::optional<size_t> host_b = ClipboardTextHash("older text");
+  bool ok = true;
+  ok &= Expect(RelayTextToViewer(43, 7, host_b, ClipboardTextHash("newer text")),
+               "a host that holds older text receives the new text");
+  ok &= Expect(!RelayTextToViewer(43, 7, host_b, ClipboardTextHash("older text")),
+               "a host that already holds the text does not receive it again");
+  return ok;
+}
+
+// Nội dung có từ trước lúc khởi động không bao giờ được gửi tiếp, và nền tảng
+// không có số đếm thay đổi (Linux) không phân biệt được nội dung đó.
+bool ContentFromBeforeStartupIsNotRelayed() {
+  const auto text = ClipboardTextHash("copied before CrossDesk started");
+  bool ok = true;
+  ok &= Expect(!RelayTextToViewer(7, 7, std::nullopt, text),
+               "clipboard content from before startup is not relayed");
+  ok &= Expect(!RelayTextToViewer(0, 0, std::nullopt, text),
+               "a platform without a change count does not relay");
+  return ok;
+}
+
+// Chống gửi ngược phụ thuộc vào việc ghi nhận máy nguồn khi áp dụng văn bản nó
+// gửi sang; thiếu bước này thì cửa sổ stream của máy nguồn nhận lại văn bản.
+bool AppliedTextIsRecordedForItsSource() {
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp");
+  if (!Expect(!source.empty(), "clipboard_controller.cpp must be readable")) return false;
+  const auto start = source.find("void ClipboardController::ApplyPendingWrite(");
+  if (!Expect(start != std::string::npos, "ApplyPendingWrite must be defined there"))
+    return false;
+  const auto end = source.find("\n}", start);
+  const auto body = source.substr(start, end == std::string::npos ? std::string::npos
+                                                                  : end - start);
+  return Expect(body.find("source->clipboard_text_hash_") != std::string::npos,
+                "text applied from a viewer session must be recorded for that session");
+}
+
 bool DeferredSendRetriesAreBounded() {
   bool ok = true;
   ok &= Expect(RetryDeferredSend(1), "the first failure is retried");
@@ -122,6 +182,10 @@ int main() {
   ok &= PlatformsWithoutChangeCountKeepTheBaseline();
   ok &= DeferredSendRetriesAreBounded();
   ok &= FileOffersDoNotCountAsDelivered();
+  ok &= TextFromOneHostReachesAnother();
+  ok &= AHostReceivesOnlyTextItDoesNotHold();
+  ok &= ContentFromBeforeStartupIsNotRelayed();
+  ok &= AppliedTextIsRecordedForItsSource();
   if (ok) std::cout << "clipboard_sync_policy_test passed\n";
   return ok ? 0 : 1;
 }
