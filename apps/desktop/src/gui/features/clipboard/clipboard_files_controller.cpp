@@ -131,7 +131,7 @@ void ClipboardController::ReceiveFiles(const char* data, size_t size, const std:
     session->transfer->Receive(data, size);
 }
 
-void ClipboardController::SendLocalFiles(bool changed) {
+void ClipboardController::SendLocalFiles(bool changed, bool viewers_only) {
   std::vector<std::pair<std::string, std::shared_ptr<FileSession>>> sessions;
   {
     std::lock_guard lock(file_sessions_mutex_);
@@ -147,6 +147,9 @@ void ClipboardController::SendLocalFiles(bool changed) {
       session->transfer->Stop();
       continue;
     }
+    // Lần gửi bù khi cửa sổ stream nhận focus không chạm tới máy đang điều khiển
+    // máy này.
+    if (viewers_only && !session->controlling) continue;
     if (changed) session->transfer->Copy({});
     if (!local_files_ || last_files_.empty()) continue;
     if (session->controlling) {
@@ -162,6 +165,9 @@ void ClipboardController::SendLocalFiles(bool changed) {
         continue;
       }
       if (!changed && deferred_file_session_.lock() != viewer) continue;
+      // Không gọi RecordViewerSync ở đây: Copy chỉ xếp hàng một lời mời nhận tệp,
+      // tệp chỉ được tải khi bên kia dán, và lời mời bị xóa khi kết nối rớt. Nếu
+      // ghi nhận là đã giao thì sau khi nối lại, lần nhận focus sẽ không mời lại.
       session->transfer->Copy(last_files_);
       deferred_file_session_.reset();
     } else if (changed) session->transfer->Copy(last_files_);

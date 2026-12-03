@@ -128,6 +128,8 @@ private:
   void SyncStreamKeyboardFocus();
   void SetStreamKeyboardFocus(StreamView& view, bool focused);
   bool AcceptStreamInput(StreamView& view);
+  // Giao clipboard cho phiên đang giữ focus và gửi bản sao chép còn hoãn.
+  void AllowStreamClipboard(const std::shared_ptr<RemoteSession>& props);
   void SyncIncomingControllers();
   void SyncTrustedDevices();
   void SyncFileTransferNotifications();

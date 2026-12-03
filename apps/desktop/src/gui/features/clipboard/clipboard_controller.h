@@ -50,7 +50,9 @@ public:
   // UI thread only. Write to the OS clipboard without broadcasting to peers.
   bool SetLocalTextWithoutSync(std::string text);
   bool QueueRead(std::function<void(std::optional<std::string>)> complete);
-  enum class LocalUpdate { Poll, Check, ExternalChange };
+  // StreamFocus: cửa sổ stream có quyền điều khiển vừa nhận focus, nên clipboard
+  // hiện tại phải tới máy kia dù chưa có mốc lấy mẫu (xem ResyncOnStreamFocus).
+  enum class LocalUpdate { Poll, Check, ExternalChange, StreamFocus };
   void HandleLocalUpdate(LocalUpdate update = LocalUpdate::Check);
   void ReceiveWeb(const char* data, size_t size, const std::string& remote_id,
                    PeerEventHandler* source);
@@ -72,7 +74,7 @@ private:
   struct WebSession;
   struct FileSession;
   bool FileSessionActive(const std::string& remote_id, const std::shared_ptr<FileSession>& session);
-  void SendLocalFiles(bool changed);
+  void SendLocalFiles(bool changed, bool viewers_only = false);
   void ApplyPendingFiles();
   void StopFiles();
   void ClearFileOffer();
@@ -80,8 +82,9 @@ private:
   bool WebSessionActive(const std::string& remote_id,
                          const std::shared_ptr<WebSession>& session);
   int SendToController(const std::string& remote_id, const std::string& text);
-  int SendToPeers(const std::string &text);
+  int SendToPeers(const std::string &text, bool include_controllers = true);
   void SendDeferredLocalText();
+  void RecordViewerSync();
   bool HasLocalRecipient();
 
   GuiRuntime &owner_;
@@ -99,6 +102,8 @@ private:
   // UI thread only. Retain the destination of a local copy while its stream
   // window is unfocused; last_text_ holds the latest value to send on return.
   std::weak_ptr<gui_detail::RemoteSession> deferred_local_session_;
+  // Số lần gửi bản hoãn đã thất bại liên tiếp; đặt lại khi có bản hoãn mới.
+  uint32_t deferred_send_failures_ = 0;
   std::mutex web_sessions_mutex_;
   std::unordered_map<std::string, std::shared_ptr<WebSession>> web_sessions_;
   std::mutex file_sessions_mutex_;
@@ -107,6 +112,13 @@ private:
   std::vector<std::string> last_files_;
   // No sample until the first eligible peer establishes a local baseline.
   std::optional<uint64_t> sampled_change_;
+  // Số đếm thay đổi của clipboard mà máy kia không cần nhận lại: lúc khởi động,
+  // ngay sau lần ghi nội dung từ máy ở xa, hoặc sau lần gửi văn bản thành công
+  // tới một phiên xem. Lời mời nhận tệp không tính, vì nó mất khi kết nối rớt.
+  // 0 khi nền tảng không có số đếm.
+  uint64_t known_change_ = 0;
+  // Lần lấy mẫu hiện tại chỉ được ghi làm mốc, chưa gửi tới ai.
+  bool unsent_baseline_ = false;
   std::chrono::steady_clock::time_point next_poll_{};
   bool local_files_ = false;
   std::weak_ptr<gui_detail::RemoteSession> deferred_file_session_;
