@@ -302,6 +302,13 @@ function setup_targets()
         set_default(false)
         add_files("apps/desktop/tests/windows_mouse_controller_safety_test.cpp")
 
+    target("session_return_policy_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src")
+        add_files("apps/desktop/tests/session_return_policy_test.cpp")
+
     if is_os("windows") then
         target("windows_keyboard_capturer_test")
             set_kind("binary")
@@ -880,6 +887,7 @@ function setup_targets()
                 "apps/desktop/src/platform/windows/gui/window_icons.cpp",
                 "apps/desktop/src/platform/windows/gui/window_taskbar.cpp",
                 "apps/desktop/src/platform/windows/gui/session_end_observer.cpp",
+                "apps/desktop/src/platform/windows/gui/session_return_observer.cpp",
                 "apps/desktop/src/platform/windows/gui/slint_renderer_probe.cpp",
                 "apps/desktop/src/platform/common/gui/opengl_video_renderer.cpp",
                 "apps/desktop/src/platform/common/gui/cuda_driver.cpp",
