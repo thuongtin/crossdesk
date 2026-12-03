@@ -48,20 +48,29 @@ class SessionAwayWindows {
 
   // Bắt đầu vắng mặt và nhớ các cửa sổ đang hiện. Lần gọi sau trong cùng đợt vắng
   // mặt giữ ảnh chụp đầu tiên, vì cửa sổ hiện ra giữa hai sự kiện vẫn là hiện lúc
-  // vắng mặt.
+  // vắng mặt; desktop lại bị khoá nên các lần dò sau đó ghi nhận tiếp.
   void Leave(const std::vector<Handle>& visible) {
+    desktop_seen_active_ = false;
     if (away_) return;
     away_ = true;
     before_ = visible;
     shown_.clear();
   }
 
-  // Gọi định kỳ khi vẫn chưa quay lại desktop người dùng: ghi nhận cửa sổ mới hiện.
-  void Observe(const std::vector<Handle>& visible) {
+  // Gọi ở mỗi lần dò desktop người dùng khi đang vắng mặt. Ghi nhận cửa sổ mới hiện
+  // trừ khi lần dò trước đã thấy desktop hoạt động: cửa sổ hiện ra sau lần dò còn
+  // khoá cuối cùng nhưng trước lúc mở khoá vẫn được lần dò đầu tiên thấy desktop
+  // hoạt động ghi nhận. Sau lần dò đó, cửa sổ mới hiện là cửa sổ mở trên desktop đã
+  // hoạt động nên bỏ qua. Cửa sổ mở giữa lúc mở khoá và lần dò đó chỉ bị ẩn hiện thừa
+  // một lần. Lần dò thấy desktop còn khoá thì ghi nhận lại từ lần dò kế tiếp.
+  void Probe(bool user_desktop_active, const std::vector<Handle>& visible) {
     if (!away_) return;
-    for (const Handle handle : visible) {
-      if (!Contains(before_, handle) && !Contains(shown_, handle)) shown_.push_back(handle);
+    if (!desktop_seen_active_) {
+      for (const Handle handle : visible) {
+        if (!Contains(before_, handle) && !Contains(shown_, handle)) shown_.push_back(handle);
+      }
     }
+    desktop_seen_active_ = user_desktop_active;
   }
 
   // Kết thúc vắng mặt; trả về những cửa sổ đã hiện lúc vắng mặt và vẫn đang hiện.
@@ -73,6 +82,7 @@ class SessionAwayWindows {
       }
     }
     away_ = false;
+    desktop_seen_active_ = false;
     before_.clear();
     shown_.clear();
     return stale;
@@ -86,6 +96,7 @@ class SessionAwayWindows {
   }
 
   bool away_ = false;
+  bool desktop_seen_active_ = false;
   std::vector<Handle> before_;
   std::vector<Handle> shown_;
 };

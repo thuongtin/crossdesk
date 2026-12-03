@@ -2889,16 +2889,22 @@ void GuiApplication::TickSessionReturn() {
   if (ui_->session_return.ConsumeAway()) ui_->away_windows.Leave(ShownWindowHandles(true));
 
   const ULONGLONG now = GetTickCount64();
+  // Đợt quay lại đã yên thì dò ngay trong tick này, để lần dò đầu tiên thấy desktop
+  // hoạt động luôn chạy trước khi chọn cửa sổ cần làm mới.
+  const bool return_due = ui_->session_return.ConsumeReturn();
+  bool user_desktop_active = true;
   if ((ui_->main_window_deferred || ui_->away_windows.Away()) &&
-      now >= ui_->next_user_desktop_probe) {
+      (return_due || now >= ui_->next_user_desktop_probe)) {
     ui_->next_user_desktop_probe = now + kUserDesktopProbeMs;
-    if (!IsCurrentSessionUserDesktopActive()) {
-      ui_->away_windows.Observe(ShownWindowHandles(true));
-    } else {
+    user_desktop_active = IsCurrentSessionUserDesktopActive();
+    // Ghi nhận trước khi hiện cửa sổ chính được hoãn, để cửa sổ đó không bị tính
+    // là hiện lúc vắng mặt.
+    ui_->away_windows.Probe(user_desktop_active, ShownWindowHandles(true));
+    if (user_desktop_active) {
       if (ui_->main_window_deferred) PresentInitialMainWindow();
       // Phòng khi thông báo phiên không tới, ví dụ đăng ký thất bại: desktop
       // người dùng đã hoạt động thì tự coi là đã quay lại.
-      if (ui_->away_windows.Away() && !ui_->session_return.ReturnPending())
+      if (ui_->away_windows.Away() && !return_due && !ui_->session_return.ReturnPending())
         ui_->session_return.NoteUserDesktopActive();
     }
   }
@@ -2929,9 +2935,9 @@ void GuiApplication::TickSessionReturn() {
     RedrawAfterDisplayWake();
   }
 
-  if (!ui_->session_return.ConsumeReturn()) return;
+  if (!return_due) return;
   // Nối lại console khi phiên vẫn khoá cũng phát sự kiện quay lại; chờ lần mở khoá.
-  if (ui_->away_windows.Away() && !IsCurrentSessionUserDesktopActive()) return;
+  if (ui_->away_windows.Away() && !user_desktop_active) return;
   const auto stale = ui_->away_windows.Return(ShownWindowHandles(true));
   LOG_INFO("Refreshing windows after Windows session return: reshown={}", stale.size());
   if (stale.empty()) {

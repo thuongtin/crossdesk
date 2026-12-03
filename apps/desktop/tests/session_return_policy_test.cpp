@@ -54,14 +54,14 @@ bool LaterEventsPostponeTheRefresh() {
 bool ReturnWithoutAwayRefreshesNothing() {
   // Đổi chế độ hiển thị khi người dùng vẫn ngồi máy: không ẩn hiện cửa sổ nào.
   SessionAwayWindows windows;
-  windows.Observe({1, 2});
+  windows.Probe(false, {1, 2});
   return Expect(windows.Return({1, 2}).empty(), "refreshed without an away period");
 }
 
 bool WindowsVisibleBeforeLockStay() {
   SessionAwayWindows windows;
   windows.Leave({1, 2});
-  windows.Observe({1, 2});
+  windows.Probe(false, {1, 2});
   return Expect(windows.Return({1, 2}).empty(), "refreshed a window shown before the lock");
 }
 
@@ -69,7 +69,7 @@ bool WindowShownWhileLockedIsRefreshed() {
   // Trình cập nhật khởi động lại CrossDesk khi phiên đang khoá: chưa có gì hiện.
   SessionAwayWindows windows;
   windows.Leave({});
-  windows.Observe({7});
+  windows.Probe(false, {7});
   return Expect(windows.Return({7}) == Handles{7}, "missed the window shown while locked") &&
          Expect(!windows.Away(), "still away after the return");
 }
@@ -77,8 +77,8 @@ bool WindowShownWhileLockedIsRefreshed() {
 bool OnlyWindowsStillVisibleAreRefreshed() {
   SessionAwayWindows windows;
   windows.Leave({1});
-  windows.Observe({1, 2});
-  windows.Observe({1, 2, 3});
+  windows.Probe(false, {1, 2});
+  windows.Probe(false, {1, 2, 3});
   return Expect(windows.Return({1, 3}) == Handles{3}, "refreshed a window that was hidden again");
 }
 
@@ -86,7 +86,7 @@ bool LaterAwayEventsKeepTheFirstSnapshot() {
   // Khoá rồi ngắt console: cửa sổ hiện giữa hai sự kiện vẫn tính là hiện lúc vắng mặt.
   SessionAwayWindows windows;
   windows.Leave({1});
-  windows.Observe({1, 2});
+  windows.Probe(false, {1, 2});
   windows.Leave({1, 2});
   return Expect(windows.Return({1, 2}) == Handles{2}, "second away event reset the snapshot");
 }
@@ -95,8 +95,48 @@ bool WindowShownAfterReturnIsNotRefreshed() {
   SessionAwayWindows windows;
   windows.Leave({});
   windows.Return({});
-  windows.Observe({4});
+  windows.Probe(false, {4});
   return Expect(windows.Return({4}).empty(), "refreshed a window shown after the return");
+}
+
+bool WindowShownBeforeTheUnlockIsRefreshed() {
+  // Cửa sổ hiện sau lần dò còn khoá cuối cùng, rồi phiên được mở khoá: lần dò đầu
+  // tiên thấy desktop hoạt động vẫn phải ghi nhận nó.
+  SessionAwayWindows windows;
+  windows.Leave({});
+  windows.Probe(false, {});
+  windows.Probe(true, {5});
+  return Expect(windows.Return({5}) == Handles{5}, "missed a window shown before the unlock");
+}
+
+bool WindowOpenedOnTheActiveDesktopIsNotRefreshed() {
+  // Cửa sổ chính được hoãn chỉ hiện sau lần dò thấy desktop đã hoạt động.
+  SessionAwayWindows windows;
+  windows.Leave({});
+  windows.Probe(false, {});
+  windows.Probe(true, {});
+  windows.Probe(true, {6});
+  return Expect(windows.Return({6}).empty(), "refreshed a window opened after the unlock");
+}
+
+bool LockingAgainBeforeTheReturnTracksAgain() {
+  // Mở khoá rồi khoá lại trước khi đợt quay lại kịp yên.
+  SessionAwayWindows windows;
+  windows.Leave({1});
+  windows.Probe(true, {1});
+  windows.Leave({1});
+  windows.Probe(false, {1, 8});
+  return Expect(windows.Return({1, 8}) == Handles{8}, "missed a window shown after locking again");
+}
+
+bool ActiveProbeDuringTheLockDoesNotStopTracking() {
+  // Lần dò ngay sau sự kiện khoá có thể còn thấy desktop cũ đang hoạt động.
+  SessionAwayWindows windows;
+  windows.Leave({});
+  windows.Probe(true, {});
+  windows.Probe(false, {});
+  windows.Probe(false, {9});
+  return Expect(windows.Return({9}) == Handles{9}, "stopped tracking after an early active probe");
 }
 
 bool TickComparisonHandlesWraparound() {
@@ -123,6 +163,10 @@ int main() {
   ok &= OnlyWindowsStillVisibleAreRefreshed();
   ok &= LaterAwayEventsKeepTheFirstSnapshot();
   ok &= WindowShownAfterReturnIsNotRefreshed();
+  ok &= WindowShownBeforeTheUnlockIsRefreshed();
+  ok &= WindowOpenedOnTheActiveDesktopIsNotRefreshed();
+  ok &= LockingAgainBeforeTheReturnTracksAgain();
+  ok &= ActiveProbeDuringTheLockDoesNotStopTracking();
   ok &= TickComparisonHandlesWraparound();
   if (!ok) return 1;
   std::cout << "session_return_policy_test passed\n";
