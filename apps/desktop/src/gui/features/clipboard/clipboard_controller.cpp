@@ -589,7 +589,7 @@ void ClipboardController::RecordViewerSync() {
 }
 
 int ClipboardController::SendToPeers(const std::string &text, bool include_controllers) {
-  size_t viewers = 0, deferred = 0, skipped = 0, controllers = 0;
+  size_t viewers = 0, deferred = 0, skipped = 0, failed = 0, controllers = 0;
   int result = 0;
   std::shared_lock lock(owner_.remote_sessions_mutex_);
   for (const auto &[remote_id, props] : owner_.remote_sessions_) {
@@ -615,22 +615,35 @@ int ClipboardController::SendToPeers(const std::string &text, bool include_contr
     if (ret != 0) {
       LOG_WARN("Failed to send clipboard data, ret={}", ret);
       result = ret;
-      break;
+      ++failed;
+      // Lỗi ở một phiên không chặn các phiên còn lại. Lỗi có thể chỉ là tạm thời
+      // (kênh dữ liệu chưa sẵn sàng ngay sau khi nối lại hay lúc cửa sổ stream
+      // vừa nhận focus), mà các lần poll sau thấy clipboard không đổi nên sẽ
+      // không gửi lại. Vì vậy phiên xem đang giữ focus và quyền điều khiển được
+      // giữ làm bản hoãn, để SendDeferredLocalText thử lại với cùng giới hạn số
+      // lần như bản hoãn thường; lần lỗi này đã tính là lần thứ nhất.
+      if (props->stream_window_open_ && props->last_focused_stream_ && props->control_mouse_) {
+        deferred_local_session_ = props;
+        deferred_send_failures_ = 1;
+      }
     }
   }
 
   lock.unlock();
-  if (result == 0 && viewers > 0) RecordViewerSync();
-  if (result == 0 && include_controllers) {
+  // Chỉ ghi nhận đã giao khi mọi phiên xem đều nhận được; phiên lỗi tự ghi nhận
+  // khi lần thử lại của bản hoãn thành công.
+  if (failed == 0 && viewers > 0) RecordViewerSync();
+  if (include_controllers) {
     for (const auto& id : owner_.ConnectedControllers()) {
       ++controllers;
-      result = SendToController(id, text);
-      if (result != 0) break;
+      const int ret = SendToController(id, text);
+      if (ret != 0) result = ret;
     }
   }
 
-  CLIPBOARD_LOG("Clipboard sent: {} bytes, viewers={} deferred={} skipped={} controllers={} ret={}",
-                text.size(), viewers, deferred, skipped, controllers, result);
+  CLIPBOARD_LOG("Clipboard sent: {} bytes, viewers={} failed={} deferred={} skipped={} "
+                "controllers={} ret={}",
+                text.size(), viewers, failed, deferred, skipped, controllers, result);
   return result;
 }
 
