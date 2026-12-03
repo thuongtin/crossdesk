@@ -538,6 +538,10 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     // Một lần sao chép mới ra đúng văn bản đã đồng bộ (hoặc cửa sổ stream vừa
     // nhận focus) vẫn phải tới phiên xem đang có quyền clipboard mà chưa giữ nó;
     // thiết bị đã giữ lần sao chép này, kể cả máy nguồn của nó, thì không nhận lại.
+    // Nhánh này chỉ chạy với một số đếm mới (hoặc khi nhận focus), nên được đếm lại
+    // số lần thử từ đầu: lần poll mà số đếm không đổi đã thoát ở nhánh
+    // sampled_change_ == change phía trên và thử lại với retry, có giới hạn. Nền
+    // tảng không có số đếm (change == 0) tới đây mỗi lần poll nhưng không gửi tiếp.
     if (!baseline || focus) RelayTextToViewers(change, false);
     return;
   }

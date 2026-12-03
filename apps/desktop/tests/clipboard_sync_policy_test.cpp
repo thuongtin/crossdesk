@@ -287,6 +287,14 @@ bool FailedSendsWithoutADeferredCopyAreRetried() {
                "an unchanged clipboard retries a pending relay");
   ok &= Expect(peers.find("relay_pending_ = true") != std::string::npos,
                "a failed send without a deferred copy arms the relay retry");
+  // Số lần thử chỉ được đếm lại từ đầu với một lần sao chép mới: lần poll mà số
+  // đếm không đổi phải thoát ở nhánh thử lại trước khi tới lần gửi tiếp mới.
+  const auto unchanged = update.find("if (change && sampled_change_ == change)");
+  const auto retry = update.find("if (relay_pending_) RelayTextToViewers(change, true)");
+  const auto fresh = update.find("if (!baseline || focus) RelayTextToViewers(change, false)");
+  ok &= Expect(unchanged != std::string::npos && retry != std::string::npos &&
+                   fresh != std::string::npos && unchanged < retry && retry < fresh,
+               "an unchanged clipboard retries before a new copy restarts the count");
   return ok;
 }
 
