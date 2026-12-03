@@ -102,7 +102,8 @@ bool EmptyWindowsDoNotCarryOldLines() {
 bool LogsNeverIncludeClipboardContent() {
   bool ok = true;
   for (const char* path : {"apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp",
-                           "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp"}) {
+                           "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp",
+                           "apps/desktop/src/gui/application/gui_application.cpp"}) {
     const auto source = ReadSource(path);
     ok &= Expect(!source.empty(), "the instrumented source must be readable from the repo");
     size_t calls = 0;

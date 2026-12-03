@@ -42,6 +42,7 @@
 #include "crossdesk_ui.h"
 #include "fa_solid_900.h"
 #include "features/about/about_catalog.h"
+#include "features/clipboard/clipboard_log_limiter.h"
 #include "features/feedback/diagnostic_export.h"
 #include "features/file_transfer/transfer_notification_layout.h"
 #include "features/file_transfer/transfer_notification_state.h"
@@ -4235,17 +4236,33 @@ void GuiApplication::SetStreamKeyboardFocus(StreamView& view, bool focused) {
     return;
   }
   if (focus_on_stream_window_ && controlled_remote_id_ == id &&
-      start_keyboard_capturer_ == props->control_mouse_) return;
+      start_keyboard_capturer_ == props->control_mouse_) {
+    // Kết nối rớt rồi nối lại giữa hai tick (Disconnected rồi Connected) làm
+    // peer_event_handler xoá clipboard_allowed_ mà không nhả quyền điều khiển.
+    // Khi đó phím vẫn tới máy kia còn clipboard bị hoãn cho tới lần đổi focus
+    // kế tiếp, nên dán ra nội dung cũ. Đặt lại cờ ngay khi cửa sổ vẫn giữ focus.
+    if (props->control_mouse_ && !props->clipboard_allowed_.load()) {
+      CLIPBOARD_LOG("Clipboard sync restored for the focused stream after a reconnect");
+      AllowStreamClipboard(props);
+    }
+    return;
+  }
   if (!controlled_remote_id_.empty()) ReleaseControl();
   controlled_remote_id_ = id;
   focus_on_stream_window_ = true;
   start_keyboard_capturer_ = props->control_mouse_;
+  CLIPBOARD_LOG("Stream focus gained: control={}", props->control_mouse_);
+  AllowStreamClipboard(props);
+}
+
+void GuiApplication::AllowStreamClipboard(const std::shared_ptr<RemoteSession>& props) {
   {
     std::unique_lock lock(remote_sessions_mutex_);
     for (const auto& [_, session] : remote_sessions_)
       session->last_focused_stream_ = session == props;
     props->clipboard_allowed_ = props->control_mouse_;
   }
+  // Gửi ngay nội dung đã sao chép lúc cửa sổ phiên chưa có focus.
   if (props->control_mouse_) clipboard_.HandleLocalUpdate();
 }
 
