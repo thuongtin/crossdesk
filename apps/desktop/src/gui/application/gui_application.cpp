@@ -6826,6 +6826,13 @@ void GuiApplication::GalleryAction(const std::string& action,
     // off so local toolbar/menu events never leak into this remote session.
     start_keyboard_capturer_ = false;
     ui_->wall->set_gallery_controlling(true);
+    // Bấm điều khiển trên DeskHub wall mở clipboard như lúc cửa sổ stream nhận
+    // focus, nên phải lấy mẫu lại ngay như AllowStreamClipboard. Rời wall để
+    // sao chép ở app khác làm nhả quyền điều khiển; khi không còn phiên nào
+    // nhận, bản sao chép đó chưa được lấy mẫu, và nếu để lần poll kế tiếp lấy
+    // thì nó bị ghi làm mốc rồi không bao giờ được gửi.
+    CLIPBOARD_LOG("Gallery control gained");
+    clipboard_.HandleLocalUpdate(ClipboardController::LocalUpdate::StreamFocus);
   } else if (action == "remove") {
     ReleaseControl();
     auto updated = wall;
