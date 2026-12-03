@@ -25,6 +25,7 @@ class FileBrowserWindow {
   bool Tick();
   bool Visible() const { return window_->window().is_visible(); }
   void RequestRedraw() { window_->window().request_redraw(); }
+  const slint::Window& SlintWindow() const { return window_->window(); }
   bool PresentsTransfers() const { return Visible() && !window_->window().is_minimized(); }
   bool PresentsResult(uint32_t id, FileTransferManager::FileTransferState::FileTransferStatus status) const;
 

@@ -71,6 +71,7 @@
 #include "platform/windows/gui/folder_dialog.h"
 #include "platform/windows/gui/slint_backend.h"
 #include "platform/windows/gui/session_end_observer.h"
+#include "platform/windows/gui/session_return_observer.h"
 #include "platform/windows/gui/tray/win_tray.h"
 #include "platform/windows/gui/window_icons.h"
 #include "platform/windows/gui/window_taskbar.h"
@@ -1130,6 +1131,16 @@ struct GuiApplication::StreamView {
 struct GuiApplication::SlintUi {
 #if _WIN32
   SessionEndObserver session_end;
+  SessionReturnObserver session_return;
+  SessionAwayWindows away_windows;
+  // Cửa sổ ẩn lúc vắng mặt để làm mới, chờ hiện lại từ mốc show_refreshed_after.
+  std::vector<HWND> refreshing_windows;
+  HWND refreshing_foreground = nullptr;
+  // Mốc GetTickCount lúc ẩn, để so với GetLastInputInfo khi hiện lại.
+  DWORD refreshing_hidden_tick = 0;
+  ULONGLONG show_refreshed_after = 0;
+  ULONGLONG next_user_desktop_probe = 0;
+  bool main_window_deferred = false;
 #elif defined(__APPLE__)
   DisplayWakeObserver display_wake;
 #endif
@@ -1571,6 +1582,10 @@ void GuiApplication::InitializeUi() {
                           ConfigCenter::CONNECTION_MODE::DIRECT_IP);
 #if _WIN32
   ui_->session_end.Start();
+  ui_->session_return.Start();
+  // Trình cập nhật có thể khởi động lại CrossDesk khi phiên đang khoá; mọi cửa sổ
+  // hiện ra trước khi người dùng quay lại đều tính là hiện lúc vắng mặt.
+  if (!IsCurrentSessionUserDesktopActive()) ui_->away_windows.Leave({});
 #elif defined(__APPLE__)
   ui_->display_wake.Start();
 #endif
@@ -1702,6 +1717,21 @@ void GuiApplication::PresentInitialMainWindow() {
     return;
   }
   ui_->login_launch_tray.Cancel();
+#if _WIN32
+  // Cửa sổ tạo lúc phiên đang khoá có thể giữ nền trắng sau khi mở khoá trên một
+  // số máy, dù được vẽ lại. Mạng và host vẫn chạy để có thể điều khiển từ xa mở
+  // khoá; chỉ hoãn cửa sổ đến khi desktop người dùng hoạt động.
+  if (!IsCurrentSessionUserDesktopActive()) {
+    if (!ui_->main_window_deferred)
+      LOG_INFO("Deferring the main window until the unlocked user desktop is active");
+    ui_->main_window_deferred = true;
+    return;
+  }
+  if (ui_->main_window_deferred) {
+    LOG_INFO("Showing the deferred main window on the unlocked user desktop");
+    ui_->main_window_deferred = false;
+  }
+#endif
   ui_->main->show();
 #if _WIN32
   ConfigureWindowsWindowIcons(ui_->main->window().win32_hwnd());
@@ -1719,6 +1749,9 @@ void GuiApplication::ShowMainWindow(const std::string& activation_token) {
     return;
   }
   ui_->login_launch_tray.Cancel();
+#if _WIN32
+  ui_->main_window_deferred = false;
+#endif
   ui_->main->show();
   ui_->main->window().set_minimized(false);
 #if _WIN32
@@ -2817,12 +2850,121 @@ void GuiApplication::UpdateTickInterval() {
     ui_->timer.start(slint::TimerMode::Repeated, interval, [this] { Tick(); });
 }
 
-#if defined(__APPLE__)
+#if _WIN32
+// Handle của các cửa sổ Slint đang hiện. on_screen_only bỏ qua cửa sổ thu nhỏ và
+// cửa sổ đang bị ẩn tạm ở tầng Windows; Slint vẫn coi cửa sổ đó là đang hiện.
+std::vector<uintptr_t> GuiApplication::ShownWindowHandles(bool on_screen_only) const {
+  std::vector<uintptr_t> handles;
+  const auto add = [&handles, on_screen_only](const slint::Window& window) {
+    if (!window.is_visible()) return;
+    const HWND handle = window.win32_hwnd();
+    if (!handle) return;
+    if (on_screen_only && (!IsWindowVisible(handle) || IsIconic(handle))) return;
+    handles.push_back(reinterpret_cast<uintptr_t>(handle));
+  };
+  add(ui_->main->window());
+  add(ui_->wall->window());
+  for (const auto& [id, view] : ui_->streams) add(view.window->window());
+  for (const auto& [id, notification] : ui_->transfer_notifications)
+    if (notification.window) add((*notification.window)->window());
+  if (ui_->clipboard_notification) add((*ui_->clipboard_notification)->window());
+  for (const auto& [id, browser] : ui_->file_browsers)
+    if (browser) add(browser->SlintWindow());
+  return handles;
+}
+
+namespace {
+constexpr UINT kRefreshVisibilityFlags =
+    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+constexpr ULONGLONG kRefreshHiddenMs = 100;
+constexpr ULONGLONG kUserDesktopProbeMs = 250;
+}  // namespace
+
+// Trên máy của owner, cửa sổ hiện ra lúc phiên đang khoá giữ nền trắng sau khi
+// mở khoá: vẽ lại, rê chuột hay bấm đều không đổi, chỉ ẩn rồi hiện lại cửa sổ mới
+// hết. Làm đúng việc đó cho cửa sổ hiện lúc vắng mặt, không kích hoạt cửa sổ và
+// không đổi thứ tự chồng. Cửa sổ đã hiện từ trước khi khoá chỉ được vẽ lại.
+void GuiApplication::TickSessionReturn() {
+  ui_->session_return.Start();  // Thử lại khi đăng ký thông báo thất bại.
+  if (ui_->session_return.ConsumeAway()) ui_->away_windows.Leave(ShownWindowHandles(true));
+
+  const ULONGLONG now = GetTickCount64();
+  // Đợt quay lại đã yên thì dò ngay trong tick này, để lần dò đầu tiên thấy desktop
+  // hoạt động luôn chạy trước khi chọn cửa sổ cần làm mới.
+  const bool return_due = ui_->session_return.ConsumeReturn();
+  bool user_desktop_active = true;
+  if ((ui_->main_window_deferred || ui_->away_windows.Away()) &&
+      (return_due || now >= ui_->next_user_desktop_probe)) {
+    ui_->next_user_desktop_probe = now + kUserDesktopProbeMs;
+    user_desktop_active = IsCurrentSessionUserDesktopActive();
+    // Ghi nhận trước khi hiện cửa sổ chính được hoãn, để cửa sổ đó không bị tính
+    // là hiện lúc vắng mặt.
+    ui_->away_windows.Probe(user_desktop_active, ShownWindowHandles(true));
+    if (user_desktop_active) {
+      if (ui_->main_window_deferred) PresentInitialMainWindow();
+      // Phòng khi thông báo phiên không tới, ví dụ đăng ký thất bại: desktop
+      // người dùng đã hoạt động thì tự coi là đã quay lại.
+      if (ui_->away_windows.Away() && !return_due && !ui_->session_return.ReturnPending())
+        ui_->session_return.NoteUserDesktopActive();
+    }
+  }
+
+  if (!ui_->refreshing_windows.empty() && now >= ui_->show_refreshed_after) {
+    const auto shown = ShownWindowHandles(false);
+    for (const HWND window : ui_->refreshing_windows) {
+      // Bỏ qua cửa sổ đã bị đóng hoặc bị ẩn bởi CrossDesk trong lúc chờ.
+      if (std::find(shown.begin(), shown.end(), reinterpret_cast<uintptr_t>(window)) ==
+          shown.end())
+        continue;
+      SetWindowPos(window, nullptr, 0, 0, 0, 0, kRefreshVisibilityFlags | SWP_SHOWWINDOW);
+      RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+    }
+    // Chỉ trả lại foreground khi không có thao tác bàn phím hay chuột nào từ lúc ẩn:
+    // khi đó foreground đổi là do chính CrossDesk ẩn cửa sổ. Người dùng đã chuyển
+    // sang ứng dụng khác thì giữ nguyên lựa chọn đó, không giành focus.
+    LASTINPUTINFO input{};
+    input.cbSize = sizeof(input);
+    const bool user_input = !GetLastInputInfo(&input) ||
+                            TickAtOrAfter(input.dwTime, ui_->refreshing_hidden_tick);
+    const HWND foreground = ui_->refreshing_foreground;
+    if (foreground && !user_input && IsWindowVisible(foreground) &&
+        GetForegroundWindow() != foreground)
+      SetForegroundWindow(foreground);
+    ui_->refreshing_windows.clear();
+    ui_->refreshing_foreground = nullptr;
+    RedrawAfterDisplayWake();
+  }
+
+  if (!return_due) return;
+  // Nối lại console khi phiên vẫn khoá cũng phát sự kiện quay lại; chờ lần mở khoá.
+  if (ui_->away_windows.Away() && !user_desktop_active) return;
+  const auto stale = ui_->away_windows.Return(ShownWindowHandles(true));
+  LOG_INFO("Refreshing windows after Windows session return: reshown={}", stale.size());
+  if (stale.empty()) {
+    RedrawAfterDisplayWake();
+    return;
+  }
+  const HWND foreground = GetForegroundWindow();
+  ui_->refreshing_hidden_tick = GetTickCount();
+  for (const auto handle : stale) {
+    const HWND window = reinterpret_cast<HWND>(handle);
+    if (window == foreground) ui_->refreshing_foreground = window;
+    SetWindowPos(window, nullptr, 0, 0, 0, 0, kRefreshVisibilityFlags | SWP_HIDEWINDOW);
+    ui_->refreshing_windows.push_back(window);
+  }
+  // Để DWM kịp thấy cửa sổ bị ẩn trước khi hiện lại, như lúc owner bấm X rồi mở lại.
+  ui_->show_refreshed_after = now + kRefreshHiddenMs;
+}
+#endif
+
+#if defined(_WIN32) || defined(__APPLE__)
 // A window that is occluded while the screen is locked or asleep cannot get a
 // Metal drawable, so Slint skips its frames. Draw every window once the screen
 // wakes or unlocks, so none of them keeps showing a frame from before the lock.
 // The native video surface is redrawn from its cached frame, because an idle
 // remote desktop may send no new frame.
+// Trên Windows hàm này chạy sau khi người dùng quay lại phiên (mở khoá, nối lại
+// console, bật màn hình), để cửa sổ không giữ khung hình cũ từ lúc vắng mặt.
 void GuiApplication::RedrawAfterDisplayWake() {
   for (const auto& window : {ui_->main, ui_->wall}) window->window().request_redraw();
   for (auto& [id, view] : ui_->streams) {
@@ -2843,6 +2985,7 @@ void GuiApplication::Tick() {
   if (ui_) {
     ui_->session_end.Start();  // Retry a transient native-window creation failure.
     if (ui_->session_end.Ending()) exit_ = true;
+    TickSessionReturn();
   }
 #elif defined(__APPLE__)
   if (ui_ && ui_->display_wake.Consume()) RedrawAfterDisplayWake();

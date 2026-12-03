@@ -9,11 +9,13 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <remote_action.h>
 
@@ -72,7 +74,10 @@ private:
   uint64_t next_host_presence_query_ = 0;
   std::optional<bool> service_host_online_;
   bool service_host_in_other_session_ = false;
-#elif defined(__APPLE__)
+  void TickSessionReturn();
+  std::vector<uintptr_t> ShownWindowHandles(bool on_screen_only) const;
+#endif
+#if defined(_WIN32) || defined(__APPLE__)
   void RedrawAfterDisplayWake();
 #endif
   void PollUpdateCheck();
