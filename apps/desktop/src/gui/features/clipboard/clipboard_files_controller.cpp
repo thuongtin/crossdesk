@@ -165,9 +165,11 @@ void ClipboardController::SendLocalFiles(bool changed, bool viewers_only) {
         continue;
       }
       if (!changed && deferred_file_session_.lock() != viewer) continue;
+      // Không gọi RecordViewerSync ở đây: Copy chỉ xếp hàng một lời mời nhận tệp,
+      // tệp chỉ được tải khi bên kia dán, và lời mời bị xóa khi kết nối rớt. Nếu
+      // ghi nhận là đã giao thì sau khi nối lại, lần nhận focus sẽ không mời lại.
       session->transfer->Copy(last_files_);
       deferred_file_session_.reset();
-      RecordViewerSync();
     } else if (changed) session->transfer->Copy(last_files_);
   }
 }

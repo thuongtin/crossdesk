@@ -1,5 +1,9 @@
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
+#include <string>
 
 #include "features/clipboard/clipboard_sync_policy.h"
 
@@ -13,6 +17,22 @@ bool Expect(bool condition, const char* message) {
   if (condition) return true;
   std::cerr << message << '\n';
   return false;
+}
+
+std::string ReadSource(const char* relative) {
+  // Đi ngược từ thư mục chạy test lên gốc repo để đọc mã nguồn thật.
+  for (auto dir = std::filesystem::current_path(); !dir.empty();
+       dir = dir.parent_path()) {
+    const auto file = dir / relative;
+    if (std::filesystem::exists(dir / "xmake.lua") && std::filesystem::exists(file)) {
+      std::ifstream stream(file, std::ios::binary);
+      std::ostringstream content;
+      content << stream.rdbuf();
+      return content.str();
+    }
+    if (dir == dir.parent_path()) break;
+  }
+  return {};
 }
 
 // Bản sao chép làm lúc chưa có phiên nhận clipboard phải tới máy kia khi cửa sổ
@@ -62,6 +82,25 @@ bool PlatformsWithoutChangeCountKeepTheBaseline() {
                 "a platform without a change count keeps the baseline");
 }
 
+// Lời mời nhận tệp chỉ là lời hứa: tệp được tải khi máy kia dán, và lời mời bị
+// xóa khi kết nối rớt. Nếu SendLocalFiles ghi nhận nó là đã giao (cập nhật
+// known_change_), lần nhận focus sau khi nối lại sẽ không mời lại và máy kia mất
+// tệp đã sao chép.
+bool FileOffersDoNotCountAsDelivered() {
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_files_controller.cpp");
+  if (!Expect(!source.empty(), "clipboard_files_controller.cpp must be readable"))
+    return false;
+  const auto start = source.find("void ClipboardController::SendLocalFiles(");
+  if (!Expect(start != std::string::npos, "SendLocalFiles must be defined there"))
+    return false;
+  const auto end = source.find("\n}", start);
+  const auto body = source.substr(start, end == std::string::npos ? std::string::npos
+                                                                  : end - start);
+  return Expect(body.find("RecordViewerSync()") == std::string::npos,
+                "a queued file offer must not be recorded as delivered");
+}
+
 bool DeferredSendRetriesAreBounded() {
   bool ok = true;
   ok &= Expect(RetryDeferredSend(1), "the first failure is retried");
@@ -82,6 +121,7 @@ int main() {
   ok &= ReenabledControlDoesNotReplayASyncedCopy();
   ok &= PlatformsWithoutChangeCountKeepTheBaseline();
   ok &= DeferredSendRetriesAreBounded();
+  ok &= FileOffersDoNotCountAsDelivered();
   if (ok) std::cout << "clipboard_sync_policy_test passed\n";
   return ok ? 0 : 1;
 }

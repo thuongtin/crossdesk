@@ -113,8 +113,9 @@ private:
   // No sample until the first eligible peer establishes a local baseline.
   std::optional<uint64_t> sampled_change_;
   // Số đếm thay đổi của clipboard mà máy kia không cần nhận lại: lúc khởi động,
-  // ngay sau lần ghi nội dung từ máy ở xa, hoặc sau lần gửi thành công tới một
-  // phiên xem. 0 khi nền tảng không có số đếm.
+  // ngay sau lần ghi nội dung từ máy ở xa, hoặc sau lần gửi văn bản thành công
+  // tới một phiên xem. Lời mời nhận tệp không tính, vì nó mất khi kết nối rớt.
+  // 0 khi nền tảng không có số đếm.
   uint64_t known_change_ = 0;
   // Lần lấy mẫu hiện tại chỉ được ghi làm mốc, chưa gửi tới ai.
   bool unsent_baseline_ = false;

@@ -582,9 +582,9 @@ void ClipboardController::SendDeferredLocalText() {
 }
 
 void ClipboardController::RecordViewerSync() {
-  // Máy kia đã nhận nội dung của lần lấy mẫu hiện tại, nên lần nhận focus sau
+  // Máy kia đã nhận văn bản của lần lấy mẫu hiện tại, nên lần nhận focus sau
   // một khoảng không có người nhận không gửi lại nó và ghi đè thứ người dùng
-  // bên đó đã sao chép trong lúc ấy.
+  // bên đó đã sao chép trong lúc ấy. Chỉ gọi sau khi gửi văn bản thành công.
   if (sampled_change_ && *sampled_change_) known_change_ = *sampled_change_;
 }
 

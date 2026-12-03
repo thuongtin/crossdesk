@@ -16,9 +16,9 @@ namespace crossdesk {
 // dung hiện tại chưa gửi tới ai (lần lấy mẫu đầu tiên đó, hoặc một mốc mà lần
 // poll định kỳ đã ghi ngay khi phiên nối lại, trước khi người dùng bấm lại vào
 // cửa sổ stream) và clipboard đã đổi kể từ mốc đã biết (lúc ứng dụng khởi động,
-// lần ghi gần nhất từ máy ở xa, hoặc lần gửi thành công gần nhất tới một phiên
-// xem). Khi đó người dùng đang chủ động dán sang máy kia nên nội dung hiện tại
-// phải được gửi đi.
+// lần ghi gần nhất từ máy ở xa, hoặc lần gửi văn bản thành công gần nhất tới
+// một phiên xem; lời mời nhận tệp không tính vì nó mất khi kết nối rớt). Khi đó
+// người dùng đang chủ động dán sang máy kia nên nội dung hiện tại phải được gửi.
 //
 // change == 0 nghĩa là nền tảng không có số đếm thay đổi (Linux): không phân
 // biệt được bản sao chép mới với nội dung cũ, nên giữ nguyên hành vi baseline.
