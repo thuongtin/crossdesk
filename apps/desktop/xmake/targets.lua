@@ -240,6 +240,13 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/clipboard_log_limiter_test.cpp")
 
+    target("clipboard_sync_policy_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/tests/clipboard_sync_policy_test.cpp")
+
     target("builtin_panel_wait_test")
         set_kind("binary")
         set_languages("c++20")

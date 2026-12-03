@@ -4262,8 +4262,10 @@ void GuiApplication::AllowStreamClipboard(const std::shared_ptr<RemoteSession>& 
       session->last_focused_stream_ = session == props;
     props->clipboard_allowed_ = props->control_mouse_;
   }
-  // Gửi ngay nội dung đã sao chép lúc cửa sổ phiên chưa có focus.
-  if (props->control_mouse_) clipboard_.HandleLocalUpdate();
+  // Gửi ngay nội dung đã sao chép lúc cửa sổ phiên chưa có focus, kể cả khi
+  // bản sao chép đó làm trong lúc chưa có phiên nào nhận clipboard.
+  if (props->control_mouse_)
+    clipboard_.HandleLocalUpdate(ClipboardController::LocalUpdate::StreamFocus);
 }
 
 bool GuiApplication::AcceptStreamInput(StreamView& view) {

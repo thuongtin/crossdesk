@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "features/clipboard/clipboard_log_limiter.h"
+#include "features/clipboard/clipboard_sync_policy.h"
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 #include "runtime/peer_transport.h"
@@ -61,6 +62,13 @@ void ClipboardController::Initialize() {
   next_poll_ = {};
   last_text_.clear();
   deferred_local_session_.reset();
+  deferred_send_failures_ = 0;
+  known_change_ = 0;
+#ifndef __OHOS__
+  // Chỉ đọc số đếm, không đọc nội dung: clipboard có trước lúc khởi động không
+  // được gửi khi cửa sổ stream nhận focus.
+  known_change_ = Clipboard::ChangeCount();
+#endif
   last_files_.clear();
   local_files_ = false;
   deferred_file_session_.reset();
@@ -356,6 +364,11 @@ bool ClipboardController::SetLocalTextWithoutSync(std::string text) {
 
   // Record the write before SDL delivers its clipboard update event.
   last_text_ = std::move(text);
+#ifndef __OHOS__
+  // Nội dung này đến từ máy ở xa, nên không gửi ngược lại khi cửa sổ stream nhận
+  // focus mà chưa có mốc lấy mẫu.
+  known_change_ = Clipboard::ChangeCount();
+#endif
   ++clipboard_revision_;
   last_files_.clear(); local_files_ = false;
   deferred_file_session_.reset();
@@ -412,7 +425,11 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     else SendDeferredLocalText();
     return;
   }
-  const bool baseline = !sampled_change_;
+  // Bản sao chép làm trong khoảng không có người nhận vẫn tới phiên xem vừa nhận
+  // focus, thay vì bị ghi làm mốc rồi không bao giờ được gửi.
+  const bool stream_resync = ResyncOnStreamFocus(
+      !sampled_change_, update == LocalUpdate::StreamFocus, change, known_change_);
+  const bool baseline = !sampled_change_ && !stream_resync;
   // Nền tảng không có số đếm thay đổi (Linux) đọc lại clipboard mỗi 2 giây dù
   // không có gì đổi; chỉ ghi log khi biết chắc đây là một lần thay đổi thật.
   const bool log_sample = change != 0 || update != LocalUpdate::Poll || baseline;
@@ -433,12 +450,13 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
         (change == 0 && update == LocalUpdate::ExternalChange);
     sampled_change_ = change;
     if (changed) {
-      CLIPBOARD_LOG("Clipboard change: {} files, baseline={}", files.size(), baseline);
+      CLIPBOARD_LOG("Clipboard change: {} files, baseline={} focus_resync={}", files.size(),
+                    baseline, stream_resync);
       if (!baseline) ++clipboard_revision_;
       last_files_ = std::move(files); last_text_.clear(); local_files_ = !baseline;
       deferred_local_session_.reset(); deferred_file_session_.reset();
     }
-    if (!baseline) SendLocalFiles(changed);
+    if (!baseline) SendLocalFiles(changed, stream_resync);
     return;
   }
 #endif
@@ -489,7 +507,10 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     return;
   }
 
-  SendToPeers(last_text_);
+  // Lần gửi bù khi nhận focus chỉ dành cho phiên xem đang giữ focus; máy đang
+  // điều khiển máy này vẫn chỉ nhận những thay đổi sau mốc của nó.
+  if (stream_resync) CLIPBOARD_LOG("Clipboard resync on stream focus: {} bytes", last_text_.size());
+  SendToPeers(last_text_, !stream_resync);
 }
 
 void ClipboardController::SendDeferredLocalText() {
@@ -518,15 +539,32 @@ void ClipboardController::SendDeferredLocalText() {
     return;
   }
 
-  // Gửi một lần rồi bỏ bản hoãn kể cả khi lỗi: thử lại mỗi 250ms với một peer
-  // không còn khớp sẽ làm đầy log MiniRTC; lần sao chép kế tiếp sẽ gửi lại.
+  // Lỗi gửi có thể chỉ là tạm thời (kênh dữ liệu chưa sẵn sàng ngay sau khi nối
+  // lại), nên giữ bản hoãn để lần kiểm tra kế tiếp gửi lại. Số lần thử có giới
+  // hạn để một kết nối đã hỏng không bị gửi mãi mỗi 250ms; chỉ cảnh báo ở lần
+  // lỗi đầu và lần bỏ cuộc, các lần giữa đi qua bộ giới hạn log clipboard.
   const int ret = SendToViewer(*session, last_text_);
-  if (ret != 0) LOG_WARN("Failed to send deferred clipboard data, ret={}", ret);
-  CLIPBOARD_LOG("Clipboard deferred send: {} bytes, ret={}", last_text_.size(), ret);
+  if (ret != 0) {
+    ++deferred_send_failures_;
+    const bool retry = RetryDeferredSend(deferred_send_failures_);
+    if (deferred_send_failures_ == 1 || !retry)
+      LOG_WARN("Failed to send deferred clipboard data, ret={}, attempt={}", ret,
+               deferred_send_failures_);
+    CLIPBOARD_LOG("Clipboard deferred send failed: {} bytes, ret={} attempt={} retry={}",
+                  last_text_.size(), ret, deferred_send_failures_, retry);
+    if (!retry) {
+      deferred_local_session_.reset();
+      deferred_send_failures_ = 0;
+    }
+    return;
+  }
+  CLIPBOARD_LOG("Clipboard deferred send: {} bytes, attempts={}", last_text_.size(),
+                deferred_send_failures_ + 1);
   deferred_local_session_.reset();
+  deferred_send_failures_ = 0;
 }
 
-int ClipboardController::SendToPeers(const std::string &text) {
+int ClipboardController::SendToPeers(const std::string &text, bool include_controllers) {
   size_t viewers = 0, deferred = 0, skipped = 0, controllers = 0;
   int result = 0;
   std::shared_lock lock(owner_.remote_sessions_mutex_);
@@ -540,6 +578,7 @@ int ClipboardController::SendToPeers(const std::string &text) {
       // background windows or DeskHub previews.
       if (props->stream_window_open_ && props->last_focused_stream_ && props->control_mouse_) {
         deferred_local_session_ = props;
+        deferred_send_failures_ = 0;
         ++deferred;
       } else {
         ++skipped;
@@ -557,7 +596,7 @@ int ClipboardController::SendToPeers(const std::string &text) {
   }
 
   lock.unlock();
-  if (result == 0) {
+  if (result == 0 && include_controllers) {
     for (const auto& id : owner_.ConnectedControllers()) {
       ++controllers;
       result = SendToController(id, text);

@@ -11,17 +11,22 @@ namespace crossdesk {
 // Giới hạn số dòng log chẩn đoán clipboard trong một cửa sổ thời gian cố định.
 // Các dòng này chỉ ghi kích thước, mã trả về và trạng thái cờ, không bao giờ ghi
 // nội dung clipboard hay ID thiết bị. Một máy sao chép liên tục vẫn có thể sinh
-// nhiều dòng, nên mỗi cửa sổ chỉ cho tối đa max_lines dòng; dòng đầu tiên được
-// phép sau khi bị chặn báo số dòng đã bỏ để người đọc log biết có khoảng trống.
+// nhiều dòng, nên mỗi cửa sổ chỉ cho tối đa max_lines dòng, tính cả dòng báo số
+// dòng đã bỏ mà lần được phép đầu tiên sau khi bị chặn ghi kèm để người đọc log
+// biết có khoảng trống.
 class ClipboardLogLimiter {
  public:
   using Clock = std::chrono::steady_clock;
 
+  // Trần nhỏ nhất là 2 dòng để luôn chứa được dòng báo số dòng đã bỏ cùng
+  // dòng log đi kèm nó.
   ClipboardLogLimiter(size_t max_lines, Clock::duration window)
-      : max_lines_(max_lines), window_(window) {}
+      : max_lines_(max_lines < 2 ? 2 : max_lines), window_(window) {}
 
   // Trả về true khi được ghi thêm một dòng. Khi trả về true, *suppressed nhận số
-  // dòng đã bị bỏ kể từ dòng được phép gần nhất (0 nếu không bỏ dòng nào).
+  // dòng đã bị bỏ kể từ dòng được phép gần nhất (0 nếu không bỏ dòng nào); khi
+  // số đó khác 0 người gọi ghi thêm một dòng báo, nên lần cho phép đó tính là
+  // hai dòng trong trần của cửa sổ.
   bool Allow(Clock::time_point now, uint64_t* suppressed) {
     std::lock_guard lock(mutex_);
     if (!started_ || now - window_start_ >= window_) {
@@ -29,11 +34,12 @@ class ClipboardLogLimiter {
       window_start_ = now;
       lines_ = 0;
     }
-    if (lines_ >= max_lines_) {
+    const size_t needed = suppressed_ ? 2 : 1;
+    if (lines_ + needed > max_lines_) {
       ++suppressed_;
       return false;
     }
-    ++lines_;
+    lines_ += needed;
     if (suppressed) *suppressed = suppressed_;
     suppressed_ = 0;
     return true;
