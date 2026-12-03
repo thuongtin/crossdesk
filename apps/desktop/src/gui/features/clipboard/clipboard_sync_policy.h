@@ -1,14 +1,17 @@
 #ifndef CROSSDESK_GUI_CLIPBOARD_SYNC_POLICY_H_
 #define CROSSDESK_GUI_CLIPBOARD_SYNC_POLICY_H_
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 namespace crossdesk {
 
@@ -98,6 +101,73 @@ public:
 private:
   mutable std::mutex mutex_;
   std::unordered_map<std::string, uint64_t> changes_;
+};
+
+// Máy kia gửi bản nó tự sao chép trễ sau lúc sao chép: chờ tới lần lấy mẫu kế
+// tiếp của nó (250ms) rồi qua mạng. Một bản tới trong khi phiên không có quyền
+// clipboard có thể cũ hơn một lần sao chép vừa làm trên máy này, nên chỉ những lần
+// sao chép máy này đã thấy từ trước khoảng trễ đó mới chắc chắn cũ hơn bản đó.
+inline constexpr std::chrono::milliseconds kViewerCopyLag{1000};
+// Lần lấy mẫu cách nhau 250ms; khoảng lặng dài hơn mức này nghĩa là đã ngừng lấy
+// mẫu (không còn người nhận) nên không biết lần sao chép mới làm lúc nào.
+inline constexpr std::chrono::milliseconds kLocalSamplingGap{1000};
+
+// Các lần sao chép (số đếm thay đổi) mà máy này đã thấy qua lần lấy mẫu, cùng lúc
+// thấy lần đầu, để đặt một bản máy kia tự sao chép vào đúng chỗ so với chúng.
+// Observe gọi trên UI thread; HeldBefore gọi được từ mọi luồng.
+class LocalChangeLog {
+public:
+  using Clock = std::chrono::steady_clock;
+
+  void Clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    seen_.clear();
+    sampled_ = {};
+  }
+
+  void Observe(uint64_t change, Clock::time_point now) {
+    if (change == 0) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const bool resumed = seen_.empty() || now - sampled_ > kLocalSamplingGap;
+    sampled_ = now;
+    if (!seen_.empty() && seen_.back().first == change) return;
+    if (resumed) {
+      // Lần sao chép thấy ngay khi bắt đầu lấy mẫu lại có thể làm từ lâu; coi nó
+      // cũ hơn mọi bản máy kia gửi tới, như trước khi có bản ghi này.
+      seen_.clear();
+      seen_.emplace_back(change, Clock::time_point::min());
+      return;
+    }
+    seen_.emplace_back(change, now);
+    // Chỉ cần lần mới nhất đã qua khoảng trễ và các lần sau nó.
+    while (seen_.size() > 1 && seen_[1].second <= now - kViewerCopyLag) seen_.pop_front();
+    while (seen_.size() > kMaxEntries) seen_.pop_front();
+  }
+
+  // Một bản máy kia tự sao chép vừa tới lúc now, khi clipboard máy này có số đếm
+  // live. Trả về lần sao chép của máy này chắc chắn cũ hơn bản đó, tức lần máy kia
+  // không cần nhận nữa; lần mới hơn vẫn tới máy kia khi cửa sổ stream nhận focus.
+  // 0 khi không có lần nào như vậy.
+  uint64_t HeldBefore(uint64_t live, Clock::time_point now) const {
+    if (live == 0) return 0;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const bool seen = !seen_.empty() && seen_.back().first == live;
+    // Đã ngừng lấy mẫu nên không biết lần sao chép chưa thấy làm lúc nào: coi bản
+    // máy kia mới hơn, để không ghi đè nó.
+    if (!seen && (seen_.empty() || now - sampled_ > kLocalSamplingGap)) return live;
+    uint64_t held = 0;
+    for (const auto& [change, at] : seen_) {
+      if (at > now - kViewerCopyLag) break;
+      held = change;
+    }
+    return held;
+  }
+
+private:
+  static constexpr size_t kMaxEntries = 64;
+  mutable std::mutex mutex_;
+  std::deque<std::pair<uint64_t, Clock::time_point>> seen_;
+  Clock::time_point sampled_{};
 };
 
 // Bấm điều khiển trên DeskHub wall lấy mẫu lại như lúc cửa sổ stream nhận focus,

@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +13,7 @@ namespace {
 
 using crossdesk::ClipboardTextHash;
 using crossdesk::KeepFilesUnsent;
+using crossdesk::LocalChangeLog;
 using crossdesk::kMaxDeferredSendAttempts;
 using crossdesk::LocalOnlyText;
 using crossdesk::RelayTextToViewer;
@@ -256,6 +258,58 @@ bool DroppedHostCopiesAreRecorded() {
                 "a dropped host copy must be recorded for its session");
 }
 
+// Bản máy kia tự sao chép tới trễ (chờ lần lấy mẫu của nó rồi qua mạng). Chỉ lần
+// sao chép máy này đã thấy từ trước khoảng trễ đó mới được ghi là máy kia không
+// cần nhận; lần vừa làm trên máy này vẫn tới máy kia khi cửa sổ stream nhận focus.
+bool LateHostCopiesDoNotHideANewerCopy() {
+  using std::chrono::milliseconds;
+  const LocalChangeLog::Clock::time_point start{std::chrono::seconds(100)};
+  bool ok = true;
+  {
+    LocalChangeLog log;
+    log.Observe(40, start);
+    for (int tick = 1; tick <= 12; ++tick) log.Observe(40, start + milliseconds(250 * tick));
+    ok &= Expect(log.HeldBefore(40, start + milliseconds(3000)) == 40,
+                 "a host copy arriving long after the local copy supersedes it");
+  }
+  {
+    LocalChangeLog log;
+    log.Observe(40, start);
+    for (int tick = 1; tick <= 8; ++tick) log.Observe(40, start + milliseconds(250 * tick));
+    log.Observe(41, start + milliseconds(2250));
+    ok &= Expect(log.HeldBefore(41, start + milliseconds(2400)) == 40,
+                 "a local copy seen just before the host copy arrived still reaches it");
+    ok &= Expect(log.HeldBefore(41, start + milliseconds(3500)) == 41,
+                 "once the lag has passed the local copy is older than the host copy");
+    ok &= Expect(log.HeldBefore(42, start + milliseconds(2400)) == 40,
+                 "a local copy not sampled yet while sampling runs still reaches it");
+  }
+  {
+    LocalChangeLog log;
+    log.Observe(40, start);
+    ok &= Expect(log.HeldBefore(41, start + milliseconds(5000)) == 41,
+                 "a copy made while sampling was paused counts as older than the host copy");
+    log.Observe(41, start + milliseconds(5000));
+    ok &= Expect(log.HeldBefore(41, start + milliseconds(5100)) == 41,
+                 "the first copy seen when sampling resumes may be old");
+  }
+  {
+    LocalChangeLog log;
+    ok &= Expect(log.HeldBefore(41, start) == 41, "nothing sampled yet keeps the host copy");
+    ok &= Expect(log.HeldBefore(0, start) == 0, "platforms without a change count hold nothing");
+  }
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp");
+  if (!Expect(!source.empty(), "clipboard_controller.cpp must be readable")) return false;
+  ok &= Expect(FunctionBody(source, "void ClipboardController::NoteViewerCopy(")
+                       .find("local_changes_.HeldBefore(") != std::string::npos,
+               "a dropped host copy is placed against the local copies seen before it");
+  ok &= Expect(FunctionBody(source, "void ClipboardController::HandleLocalUpdate(")
+                       .find("local_changes_.Observe(change, now)") != std::string::npos,
+               "every clipboard sample records the local copy it saw");
+  return ok;
+}
+
 // Lần gửi lỗi tới phiên không có bản hoãn (điều khiển trên DeskHub wall) phải
 // được thử lại ở các lần kiểm tra sau, vì clipboard không đổi nên không tự gửi.
 bool FailedSendsWithoutADeferredCopyAreRetried() {
@@ -321,6 +375,7 @@ int main() {
   ok &= ReconnectingKeepsWhatAHostHolds();
   ok &= AFileOfferDoesNotHideLaterText();
   ok &= WallControlLeavesFilesForAStream();
+  ok &= LateHostCopiesDoNotHideANewerCopy();
   if (ok) std::cout << "clipboard_sync_policy_test passed\n";
   return ok ? 0 : 1;
 }
