@@ -562,6 +562,14 @@ void ClipboardController::SendDeferredLocalText() {
                 deferred_send_failures_ + 1);
   deferred_local_session_.reset();
   deferred_send_failures_ = 0;
+  RecordViewerSync();
+}
+
+void ClipboardController::RecordViewerSync() {
+  // Máy kia đã nhận nội dung của lần lấy mẫu hiện tại, nên lần nhận focus sau
+  // một khoảng không có người nhận không gửi lại nó và ghi đè thứ người dùng
+  // bên đó đã sao chép trong lúc ấy.
+  if (sampled_change_ && *sampled_change_) known_change_ = *sampled_change_;
 }
 
 int ClipboardController::SendToPeers(const std::string &text, bool include_controllers) {
@@ -596,6 +604,7 @@ int ClipboardController::SendToPeers(const std::string &text, bool include_contr
   }
 
   lock.unlock();
+  if (result == 0 && viewers > 0) RecordViewerSync();
   if (result == 0 && include_controllers) {
     for (const auto& id : owner_.ConnectedControllers()) {
       ++controllers;

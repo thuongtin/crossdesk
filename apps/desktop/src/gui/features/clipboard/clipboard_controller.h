@@ -84,6 +84,7 @@ private:
   int SendToController(const std::string& remote_id, const std::string& text);
   int SendToPeers(const std::string &text, bool include_controllers = true);
   void SendDeferredLocalText();
+  void RecordViewerSync();
   bool HasLocalRecipient();
 
   GuiRuntime &owner_;
@@ -111,8 +112,9 @@ private:
   std::vector<std::string> last_files_;
   // No sample until the first eligible peer establishes a local baseline.
   std::optional<uint64_t> sampled_change_;
-  // Số đếm thay đổi của clipboard mà máy kia không cần nhận lại: lúc khởi động
-  // hoặc ngay sau lần ghi nội dung từ máy ở xa. 0 khi nền tảng không có số đếm.
+  // Số đếm thay đổi của clipboard mà máy kia không cần nhận lại: lúc khởi động,
+  // ngay sau lần ghi nội dung từ máy ở xa, hoặc sau lần gửi thành công tới một
+  // phiên xem. 0 khi nền tảng không có số đếm.
   uint64_t known_change_ = 0;
   std::chrono::steady_clock::time_point next_poll_{};
   bool local_files_ = false;

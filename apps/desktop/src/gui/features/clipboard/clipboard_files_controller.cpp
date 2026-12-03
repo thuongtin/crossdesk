@@ -167,6 +167,7 @@ void ClipboardController::SendLocalFiles(bool changed, bool viewers_only) {
       if (!changed && deferred_file_session_.lock() != viewer) continue;
       session->transfer->Copy(last_files_);
       deferred_file_session_.reset();
+      RecordViewerSync();
     } else if (changed) session->transfer->Copy(last_files_);
   }
 }
