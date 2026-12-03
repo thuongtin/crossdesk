@@ -11,10 +11,13 @@
 namespace {
 
 using crossdesk::ClipboardTextHash;
+using crossdesk::KeepFilesUnsent;
 using crossdesk::kMaxDeferredSendAttempts;
+using crossdesk::LocalOnlyText;
 using crossdesk::RelayTextToViewer;
 using crossdesk::ResyncOnStreamFocus;
 using crossdesk::RetryDeferredSend;
+using crossdesk::ViewerClipboardRecords;
 
 bool Expect(bool condition, const char* message) {
   if (condition) return true;
@@ -36,6 +39,13 @@ std::string ReadSource(const char* relative) {
     if (dir == dir.parent_path()) break;
   }
   return {};
+}
+
+std::string FunctionBody(const std::string& source, const char* signature) {
+  const auto start = source.find(signature);
+  if (start == std::string::npos) return {};
+  const auto end = source.find("\n}", start);
+  return source.substr(start, end == std::string::npos ? std::string::npos : end - start);
 }
 
 // Bản sao chép làm lúc chưa có phiên nhận clipboard phải tới máy kia khi cửa sổ
@@ -106,69 +116,131 @@ bool FileOffersDoNotCountAsDelivered() {
 
 // Máy điều khiển nối tới máy A và máy B. Văn bản sao chép trên A được ghi vào
 // clipboard của máy điều khiển (số đếm 42, mốc khởi động là 7), nên số đếm bằng
-// mốc chung của lần ghi đó. Khi cửa sổ stream của B nhận focus, B chưa giữ văn
-// bản này nên phải nhận nó; A là máy nguồn nên không nhận lại.
+// mốc chung của lần ghi đó. Khi cửa sổ stream của B nhận focus, B chưa giữ lần
+// sao chép này nên phải nhận nó; A là máy nguồn (đã ghi nhận 42) nên không nhận lại.
 bool TextFromOneHostReachesAnother() {
-  const auto text = ClipboardTextHash("copied on host A");
-  const std::optional<size_t> host_a = text;
-  const std::optional<size_t> host_b;
   bool ok = true;
-  ok &= Expect(RelayTextToViewer(42, 7, 0, host_b, text),
+  ok &= Expect(RelayTextToViewer(42, 7, 0),
                "text copied on host A is sent to host B when B gains focus");
-  ok &= Expect(!RelayTextToViewer(42, 7, 0, host_a, text),
+  ok &= Expect(!RelayTextToViewer(42, 7, 42),
                "text is not echoed back to the host it came from");
   return ok;
 }
 
-// B đã nhận văn bản cũ; một văn bản mới (từ A hoặc sao chép trên máy điều khiển)
-// vẫn phải tới B. Văn bản B đã nhận thì không gửi lại, để không ghi đè thứ người
-// dùng bên đó sao chép sau đó.
-bool AHostReceivesOnlyTextItDoesNotHold() {
-  const std::optional<size_t> host_b = ClipboardTextHash("older text");
+// B đã nhận lần sao chép 42; một lần sao chép mới (43, từ A hoặc trên máy điều
+// khiển, kể cả ra đúng văn bản cũ) vẫn phải tới B. Lần B đã nhận thì không gửi
+// lại, để không ghi đè thứ người dùng bên đó sao chép sau đó.
+bool AHostReceivesEachCopyOnce() {
   bool ok = true;
-  ok &= Expect(RelayTextToViewer(43, 7, 0, host_b, ClipboardTextHash("newer text")),
-               "a host that holds older text receives the new text");
-  ok &= Expect(!RelayTextToViewer(43, 7, 0, host_b, ClipboardTextHash("older text")),
-               "a host that already holds the text does not receive it again");
+  ok &= Expect(RelayTextToViewer(43, 7, 42),
+               "a host that holds an older copy receives the new copy");
+  ok &= Expect(!RelayTextToViewer(42, 7, 42),
+               "a host that already holds the copy does not receive it again");
   return ok;
 }
 
 // Nội dung có từ trước lúc khởi động không bao giờ được gửi tiếp, và nền tảng
 // không có số đếm thay đổi (Linux) không phân biệt được nội dung đó.
 bool ContentFromBeforeStartupIsNotRelayed() {
-  const auto text = ClipboardTextHash("copied before CrossDesk started");
   bool ok = true;
-  ok &= Expect(!RelayTextToViewer(7, 7, 0, std::nullopt, text),
+  ok &= Expect(!RelayTextToViewer(7, 7, 0),
                "clipboard content from before startup is not relayed");
-  ok &= Expect(!RelayTextToViewer(0, 0, 0, std::nullopt, text),
+  ok &= Expect(!RelayTextToViewer(0, 0, 0),
                "a platform without a change count does not relay");
   return ok;
 }
 
 // B tự sao chép (bị bỏ vì cửa sổ stream của B không có focus) khi clipboard của
-// máy điều khiển ở số đếm 42. Lúc B nhận focus, bản của B mới hơn nên không bị
-// ghi đè, kể cả khi văn bản B nhận trước đó đã cũ. Một bản sao chép mới hơn trên
-// máy điều khiển (43) thì tới B, kể cả khi đó là văn bản B từng nhận.
+// máy điều khiển ở số đếm 42, nên 42 được ghi cho B. Lúc B nhận focus, bản của B
+// mới hơn nên không bị ghi đè. Một lần sao chép mới hơn trên máy điều khiển (43)
+// thì tới B.
 bool AHostsOwnNewerCopyIsKept() {
-  const auto text = ClipboardTextHash("text the controller holds");
-  const std::optional<size_t> host_b = ClipboardTextHash("text sent to B earlier");
   bool ok = true;
-  ok &= Expect(!RelayTextToViewer(42, 7, 42, host_b, text),
-               "a copy the host made after the controller's current text is kept");
-  ok &= Expect(!RelayTextToViewer(42, 7, 42, std::nullopt, text),
-               "a host that never received text still keeps its own newer copy");
-  ok &= Expect(RelayTextToViewer(43, 7, 42, text, text),
-               "a newer copy on the controller reaches the host even if it held that text");
-  ok &= Expect(!RelayTextToViewer(7, 7, 6, std::nullopt, text),
-               "content from before startup is still not relayed");
+  ok &= Expect(!RelayTextToViewer(42, 7, 42),
+               "a copy the host made after the controller's current copy is kept");
+  ok &= Expect(RelayTextToViewer(43, 7, 42),
+               "a newer copy on the controller reaches the host");
   return ok;
 }
 
-std::string FunctionBody(const std::string& source, const char* signature) {
-  const auto start = source.find(signature);
-  if (start == std::string::npos) return {};
-  const auto end = source.find("\n}", start);
-  return source.substr(start, end == std::string::npos ? std::string::npos : end - start);
+// Copy Password ghi mật khẩu truy cập của máy điều khiển vào clipboard mà không
+// đồng bộ. Văn bản đó không bao giờ được gửi tiếp tới phiên xem nào, kể cả khi số
+// đếm tăng thêm mà nội dung không đổi; văn bản khác thì vẫn được gửi.
+bool CopiedPasswordsAreNeverRelayed() {
+  const std::optional<size_t> password = ClipboardTextHash("access password");
+  bool ok = true;
+  ok &= Expect(LocalOnlyText(password, "access password"),
+               "a copied access password is never relayed");
+  ok &= Expect(!LocalOnlyText(password, "copied later"), "other text is still relayed");
+  ok &= Expect(!LocalOnlyText(std::nullopt, "access password"),
+               "nothing is held back before Copy Password is used");
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp");
+  if (!Expect(!source.empty(), "clipboard_controller.cpp must be readable")) return false;
+  const auto local = FunctionBody(source, "bool ClipboardController::SetLocalTextWithoutSync(");
+  const auto apply = FunctionBody(source, "void ClipboardController::ApplyPendingWrite(");
+  const auto relay = FunctionBody(source, "void ClipboardController::RelayTextToViewers(");
+  ok &= Expect(local.find("local_only_text_ = ") != std::string::npos,
+               "a write without sync marks its text as local only");
+  ok &= Expect(apply.find("SetLocalTextWithoutSync(") == std::string::npos &&
+                   apply.find("WriteLocalText(") != std::string::npos,
+               "text from a remote host is written without the local-only mark");
+  ok &= Expect(relay.find("LocalOnlyText(local_only_text_, last_text_)") != std::string::npos,
+               "the relay honors the local-only mark");
+  return ok;
+}
+
+// Phiên bị thay khi kết nối rớt rồi nối lại; bản ghi theo thiết bị vẫn còn, nên
+// lần sao chép B đã nhận (42) không bị gửi lại và ghi đè thứ người dùng bên B
+// sao chép trong lúc mất kết nối. Thiết bị chưa từng nhận nó (C) thì vẫn nhận.
+bool ReconnectingKeepsWhatAHostHolds() {
+  ViewerClipboardRecords records;
+  records.Hold("host-b", 42);
+  bool ok = true;
+  ok &= Expect(!RelayTextToViewer(42, 7, records.Held("host-b")),
+               "a reconnected host does not receive a copy it already holds");
+  ok &= Expect(RelayTextToViewer(42, 7, records.Held("host-c")),
+               "another host that never received the copy still receives it");
+  records.Clear();
+  ok &= Expect(records.Held("host-b") == 0, "clearing forgets every device");
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp");
+  const auto hold = FunctionBody(source, "void ClipboardController::HoldChange(");
+  ok &= Expect(hold.find("DeviceRecordId()") != std::string::npos,
+               "records are keyed by the device, not by the session");
+  return ok;
+}
+
+// B nhận văn bản ở lần sao chép 42, rồi một tệp thay clipboard của B (43). Văn
+// bản giống hệt sao chép lại trên A (44) là lần sao chép khác nên vẫn tới B.
+bool AFileOfferDoesNotHideLaterText() {
+  return Expect(RelayTextToViewer(44, 7, 42),
+                "the same text copied again after a file offer reaches the host");
+}
+
+// Bấm điều khiển trên DeskHub wall chỉ gửi bù văn bản; tệp vừa lấy mẫu vẫn là
+// mốc chưa gửi để cửa sổ stream nhận focus sau đó mời nhận nó.
+bool WallControlLeavesFilesForAStream() {
+  bool ok = true;
+  ok &= Expect(KeepFilesUnsent(false, true, true),
+               "files sampled by wall control stay unsent");
+  ok &= Expect(!KeepFilesUnsent(false, true, false),
+               "files sampled on stream focus are offered");
+  ok &= Expect(KeepFilesUnsent(true, false, false), "a baseline stays unsent");
+  ok &= Expect(!KeepFilesUnsent(false, false, true),
+               "a new copy seen during wall control goes through the normal path");
+  const auto app =
+      ReadSource("apps/desktop/src/gui/application/gui_application.cpp");
+  const auto gallery = app.find("CLIPBOARD_LOG(\"Gallery control gained\")");
+  ok &= Expect(gallery != std::string::npos &&
+                   app.find("LocalUpdate::WallControl", gallery) < app.find("\n  }", gallery),
+               "wall control resamples as WallControl");
+  const auto source =
+      ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp");
+  const auto update = FunctionBody(source, "void ClipboardController::HandleLocalUpdate(");
+  ok &= Expect(update.find("KeepFilesUnsent(") != std::string::npos,
+               "the file sample honors wall control");
+  return ok;
 }
 
 // Bản bị bỏ vì cửa sổ stream không có focus phải được ghi nhận cho phiên đó;
@@ -213,7 +285,7 @@ bool AppliedTextIsRecordedForItsSource() {
   const auto end = source.find("\n}", start);
   const auto body = source.substr(start, end == std::string::npos ? std::string::npos
                                                                   : end - start);
-  return Expect(body.find("HoldText(*source,") != std::string::npos,
+  return Expect(body.find("HoldChange(*source,") != std::string::npos,
                 "text applied from a viewer session must be recorded for that session");
 }
 
@@ -239,12 +311,16 @@ int main() {
   ok &= DeferredSendRetriesAreBounded();
   ok &= FileOffersDoNotCountAsDelivered();
   ok &= TextFromOneHostReachesAnother();
-  ok &= AHostReceivesOnlyTextItDoesNotHold();
+  ok &= AHostReceivesEachCopyOnce();
   ok &= ContentFromBeforeStartupIsNotRelayed();
   ok &= AppliedTextIsRecordedForItsSource();
   ok &= AHostsOwnNewerCopyIsKept();
   ok &= DroppedHostCopiesAreRecorded();
   ok &= FailedSendsWithoutADeferredCopyAreRetried();
+  ok &= CopiedPasswordsAreNeverRelayed();
+  ok &= ReconnectingKeepsWhatAHostHolds();
+  ok &= AFileOfferDoesNotHideLaterText();
+  ok &= WallControlLeavesFilesForAStream();
   if (ok) std::cout << "clipboard_sync_policy_test passed\n";
   return ok ? 0 : 1;
 }

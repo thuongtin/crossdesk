@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include "clipboard.h"
 #include "clipboard_file_transfer.h"
+#include "clipboard_sync_policy.h"
 
 namespace crossdesk::gui_detail {
 struct RemoteSession;
@@ -48,16 +49,20 @@ public:
                        std::function<bool()> allowed = {});
   void ApplyPendingRemoteText();
   // UI thread only. Write to the OS clipboard without broadcasting to peers.
+  // Văn bản này cũng không bao giờ được gửi tiếp tới phiên xem nào
+  // (RelayTextToViewers), vì Copy Password dùng hàm này cho mật khẩu truy cập.
   bool SetLocalTextWithoutSync(std::string text);
   bool QueueRead(std::function<void(std::optional<std::string>)> complete);
   // StreamFocus: cửa sổ stream có quyền điều khiển vừa nhận focus, nên clipboard
   // hiện tại phải tới máy kia dù chưa có mốc lấy mẫu (xem ResyncOnStreamFocus).
-  enum class LocalUpdate { Poll, Check, ExternalChange, StreamFocus };
+  // WallControl: bấm điều khiển trên DeskHub wall; giống StreamFocus với văn bản,
+  // còn tệp vẫn chờ cửa sổ stream nhận focus (xem KeepFilesUnsent).
+  enum class LocalUpdate { Poll, Check, ExternalChange, StreamFocus, WallControl };
   void HandleLocalUpdate(LocalUpdate update = LocalUpdate::Check);
   // Gọi được từ mọi luồng. Máy được điều khiển của session vừa tự đổi clipboard
   // khi phiên không có quyền clipboard, nên bản đó bị bỏ; ghi nhận để lần cửa sổ
   // stream nhận focus không ghi đè nó bằng văn bản cũ hơn của máy này.
-  void NoteViewerCopy(gui_detail::RemoteSession& session);
+  void NoteViewerCopy(const gui_detail::RemoteSession& session);
   void ReceiveWeb(const char* data, size_t size, const std::string& remote_id,
                    PeerEventHandler* source);
   void ForgetWeb(const std::string& remote_id);
@@ -83,12 +88,14 @@ private:
   void StopFiles();
   void ClearFileOffer();
   void ApplyPendingWrite();
+  bool WriteLocalText(std::string text);
   bool WebSessionActive(const std::string& remote_id,
                          const std::shared_ptr<WebSession>& session);
   int SendToController(const std::string& remote_id, const std::string& text);
   int SendToPeers(const std::string &text, bool include_controllers = true);
   void SendDeferredLocalText();
   void RelayTextToViewers(uint64_t change, bool retry);
+  void HoldChange(const gui_detail::RemoteSession& session, uint64_t change);
   void RecordViewerSync();
   bool HasLocalRecipient();
 
@@ -131,6 +138,13 @@ private:
   // Số đếm thay đổi lúc khởi động. Nội dung có từ trước đó không bao giờ được gửi
   // tiếp tới một phiên xem chưa giữ nó (xem RelayTextToViewer).
   uint64_t startup_change_ = 0;
+  // UI thread only. Dấu vết của văn bản ghi gần nhất bằng SetLocalTextWithoutSync
+  // (Copy Password); văn bản đó không bao giờ được gửi tiếp tới phiên xem (xem
+  // LocalOnlyText).
+  std::optional<size_t> local_only_text_;
+  // Lần sao chép mà từng thiết bị đang xem không cần nhận (xem RelayTextToViewer),
+  // giữ qua các lần phiên nối lại.
+  ViewerClipboardRecords viewer_changes_;
   // Lần lấy mẫu hiện tại chỉ được ghi làm mốc, chưa gửi tới ai.
   bool unsent_baseline_ = false;
   std::chrono::steady_clock::time_point next_poll_{};

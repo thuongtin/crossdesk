@@ -6830,9 +6830,10 @@ void GuiApplication::GalleryAction(const std::string& action,
     // focus, nên phải lấy mẫu lại ngay như AllowStreamClipboard. Rời wall để
     // sao chép ở app khác làm nhả quyền điều khiển; khi không còn phiên nào
     // nhận, bản sao chép đó chưa được lấy mẫu, và nếu để lần poll kế tiếp lấy
-    // thì nó bị ghi làm mốc rồi không bao giờ được gửi.
+    // thì nó bị ghi làm mốc rồi không bao giờ được gửi. Chỉ văn bản được gửi bù
+    // ở đây; tệp chờ cửa sổ stream nhận focus vì wall không nhận lời mời nhận tệp.
     CLIPBOARD_LOG("Gallery control gained");
-    clipboard_.HandleLocalUpdate(ClipboardController::LocalUpdate::StreamFocus);
+    clipboard_.HandleLocalUpdate(ClipboardController::LocalUpdate::WallControl);
   } else if (action == "remove") {
     ReleaseControl();
     auto updated = wall;
