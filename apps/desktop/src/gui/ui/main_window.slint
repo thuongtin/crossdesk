@@ -1973,10 +1973,21 @@ export component MainWindow inherits Window {
                 if !self.preview-hovered { root.recent-tooltip-visible = false; }
             }
 
+            // Tiêu đề Postcard cỡ 24px, nhưng upstream đặt thêm thanh Outgoing/Incoming và bộ lọc
+            // nhóm vào cùng hàng nên ở cửa sổ 960px chữ 24px chỉ còn chừng 186px ("Recent Devices"
+            // và "Kết nối gần đây" bị rút thành "…"). Đo chữ ở 24px rồi thu cỡ chữ theo tỉ lệ chỗ
+            // còn lại (chừa 5% cho làm tròn nét chữ); overflow: elide chỉ còn là lưới an toàn.
+            private property <length> recent-heading-room: recent-group-filter.x - history-switch.width - recent-heading.x - 24px;
+            recent-heading-metrics := Text {
+                visible: false; accessible-role: none;
+                text: UiStrings.recent-connections; font-size: 24px; font-weight: 600;
+            }
             recent-heading := Text {
                 x: 20px; y: 0px; height: 38px;
-                width: min(self.preferred-width, recent-group-filter.x - history-switch.width - self.x - 24px);
-                text: UiStrings.recent-connections; font-size: 24px; font-weight: 600;
+                width: min(self.preferred-width, recent-panel.recent-heading-room);
+                text: UiStrings.recent-connections; font-weight: 600;
+                font-size: clamp(24px * 0.95 * (recent-panel.recent-heading-room
+                    / max(1px, recent-heading-metrics.preferred-width)), 12px, 24px);
                 color: WorkbenchStyle.text; vertical-alignment: center; overflow: elide;
             }
             history-switch := ModeSwitch {
