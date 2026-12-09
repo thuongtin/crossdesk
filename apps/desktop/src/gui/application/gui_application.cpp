@@ -2293,6 +2293,9 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
   // macOS và Linux cũng đọc đăng ký thật (LaunchAgent, tệp .desktop) vì nó có thể
   // bị xoá ngoài app; nếu giữ giá trị cũ thì lần lưu sau sẽ tạo lại đăng ký.
   enable_autostart_ = config_center_->IsEnableAutostart();
+#endif
+#ifdef _WIN32
+  // VB-Cable (micrô ảo) chỉ có trên Windows; khối autostart ở trên rộng hơn vì fork đọc cả macOS và Linux.
   main->set_vb_cable_setup_visible(true);
   RefreshVbCableEndpoint();
 #endif
@@ -3612,8 +3615,8 @@ std::vector<uintptr_t> GuiApplication::ShownWindowHandles(bool on_screen_only) c
   add(ui_->main->window());
   add(ui_->wall->window());
   for (const auto& [id, view] : ui_->streams) add(view.window->window());
-  for (const auto& [id, notification] : ui_->transfer_notifications)
-    if (notification.window) add((*notification.window)->window());
+  // Upstream gộp các thông báo truyền tệp vào một cửa sổ chung (transfer_window).
+  if (ui_->transfer_window) add((*ui_->transfer_window)->window());
   if (ui_->clipboard_notification) add((*ui_->clipboard_notification)->window());
   for (const auto& [id, browser] : ui_->file_browsers)
     if (browser) add(browser->SlintWindow());
@@ -3725,8 +3728,7 @@ void GuiApplication::RedrawAfterDisplayWake() {
     }
     NotifyVideoFrameReady(*view.session);
   }
-  for (auto& [id, notification] : ui_->transfer_notifications)
-    if (notification.window) (*notification.window)->window().request_redraw();
+  if (ui_->transfer_window) (*ui_->transfer_window)->window().request_redraw();
   if (ui_->clipboard_notification) (*ui_->clipboard_notification)->window().request_redraw();
   for (auto& [id, browser] : ui_->file_browsers)
     if (browser) browser->RequestRedraw();

@@ -14,6 +14,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
   9 ssh không có -n nuốt stdin                 -> ssh-stdin, shellcheck
  10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
+ 11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
 Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
@@ -1484,6 +1485,176 @@ def gate_slint_style_members(context):
         name, local, member, original, owner = key
         report.append(f"{name}:{first_line[key]}: {local}.{member} ({count}x) is not a member of {original} in {owner}")
     return report
+
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 11: build Linux của fork (bản sao tay các bước CI chạy trong rootfs) lệch khỏi CI upstream.
+# ---------------------------------------------------------------------------------------------
+
+LINUX_CI_WORKFLOW = ".github/workflows/build.yml"
+LINUX_CI_DEPENDENCY_STEP = "Ensure Linux desktop build dependencies"
+LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
+LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
+VERIFY_BUILD_IMAGE = "docker/linux-build/verify-build-image.sh"
+SHELL_ARRAY_WORD = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\[[@*]\]\}")
+SHELL_SEPARATOR = re.compile(r"&&|\|\||[;|]")
+WORKFLOW_STEP = re.compile(r"(?m)^([ \t]*)- name:[ \t]*(.+?)[ \t]*$")
+LIB_ASSIGNMENT = re.compile(r'(?m)^([A-Z_][A-Z0-9_]*)="([^"$`\\]*)"[ \t]*$')
+SETENV_FROM_VARIABLE = re.compile(r'--setenv[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]+"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"')
+RUST_DEFAULT = re.compile(r'EXPECTED_RUST_VERSION="\$\{EXPECTED_RUST_VERSION:-([^}]+)\}"')
+
+
+def workflow_step(text, name):
+    """Phần văn bản của một bước workflow, từ dòng `- name:` tới bước kế tiếp cùng mức thụt lề."""
+    steps = list(WORKFLOW_STEP.finditer(text))
+    for index, match in enumerate(steps):
+        if match.group(2).strip("'\"") != name:
+            continue
+        end = len(text)
+        for later in steps[index + 1:]:
+            if len(later.group(1)) <= len(match.group(1)):
+                end = later.start()
+                break
+        return text[match.start():end]
+    return None
+
+
+def simple_commands(text):
+    """Các lệnh đơn của một đoạn shell (đã nối dòng `\`), mỗi lệnh là danh sách từ đã mở mảng bash.
+
+    Đủ cho các script cài phụ thuộc của CI và của fork: tách lệnh theo dòng, `;`, `&&`, `||`, `|`,
+    và mở "${MẢNG[@]}" theo định nghĩa mảng trong cùng đoạn. Trả về cả các phép gán đứng đầu lệnh.
+    """
+    joined = re.sub(r"\\\r?\n", " ", text)
+    arrays = array_definitions(joined)
+    commands = []
+    for line in joined.splitlines():
+        for part in SHELL_SEPARATOR.split(line):
+            try:
+                words = shlex.split(part, comments=True)
+            except ValueError:
+                continue
+            expanded = []
+            for word in words:
+                match = SHELL_ARRAY_WORD.fullmatch(word)
+                expanded.extend(arrays.get(match.group(1), [word]) if match else [word])
+            assignments = {}
+            while expanded and (expanded[0] in COMMAND_KEYWORDS or ASSIGNMENT.match(expanded[0])):
+                if "=" in expanded[0]:
+                    key, _, value = expanded[0].partition("=")
+                    assignments[key] = value
+                expanded = expanded[1:]
+            if expanded:
+                commands.append((assignments, expanded, part))
+    return commands
+
+
+def dependency_lists(text):
+    """Module mà các lệnh `pkg-config --exists` kiểm và gói mà các lệnh `apt-get install` cài."""
+    modules, packages = [], []
+    for _, words, _ in simple_commands(text):
+        if words[0] == "pkg-config" and "--exists" in words:
+            modules += [word for word in words[1:] if not word.startswith("-")]
+        elif words[0] == "apt-get" and "install" in words:
+            packages += [word for word in words[words.index("install") + 1:] if not word.startswith("-")]
+    return modules, packages
+
+
+def xmake_config_flags(text):
+    """Cờ `--TÊN=giá-trị` của lệnh `xmake f` đầu tiên trong đoạn; giá trị None nếu nó chứa biến."""
+    for _, words, _ in simple_commands(text):
+        if words[:2] == ["xmake", "f"]:
+            flags = {}
+            for word in words[2:]:
+                if word.startswith("--") and "=" in word:
+                    key, _, value = word.partition("=")
+                    flags[key] = None if "$" in value else value
+            return flags
+    return None
+
+
+def effective_rust_version(root, rootfs, problems):
+    """Phiên bản Rust mà verify-build-image.sh sẽ đòi khi build_in_rootfs.sh gọi nó trong rootfs."""
+    calls = [(assignments, part) for assignments, words, part in simple_commands(rootfs)
+             if any(word.endswith(VERIFY_BUILD_IMAGE) for word in words)]
+    if len(calls) != 1:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: expected one call to {VERIFY_BUILD_IMAGE}, found {len(calls)}")
+        return None
+    assignments, part = calls[0]
+    if "EXPECTED_RUST_VERSION" not in assignments:
+        default = RUST_DEFAULT.search(read_text(root, VERIFY_BUILD_IMAGE))
+        if not default:
+            problems.append(f"{VERIFY_BUILD_IMAGE}: no EXPECTED_RUST_VERSION default; update this gate")
+            return None
+        return default.group(1)
+    # Biểu thức gán lấy đúng như trong script, rồi để bash tính với các biến mà remote_build.sh truyền
+    # vào bwrap bằng --setenv (giá trị lấy từ lib.sh), giống lúc chạy thật.
+    raw = re.search(r"EXPECTED_RUST_VERSION=(\"[^\"]*\"|'[^']*'|\S+)", part).group(1)
+    library = dict(LIB_ASSIGNMENT.findall(read_text(root, LIB_SH)))
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("CROSSDESK_")}
+    for name, variable in SETENV_FROM_VARIABLE.findall(read_text(root, LINUX_REMOTE_BUILD)):
+        if variable in library:
+            environment[name] = library[variable]
+    result = run_bash(f"set -u\nprintf '%s' {raw}\n", env=environment, timeout=60)
+    if result.returncode != 0 or not result.stdout:
+        # bash 3.2 của macOS không coi ${CHƯA_ĐẶT##mẫu} là lỗi khi set -u, nên kết quả rỗng cũng là lỗi.
+        reason = result.stderr.strip() or f"exit {result.returncode}, empty value"
+        problems.append(f"{LINUX_ROOTFS_BUILD}: EXPECTED_RUST_VERSION={raw} does not expand to a version "
+                        f"({reason}); pass the variable into the rootfs from {LINUX_REMOTE_BUILD}")
+        return None
+    return result.stdout
+
+
+@gate("linux-ci-mirror", 11)
+def gate_linux_ci_mirror(context):
+    """Bản build Linux trong rootfs của fork phải theo kịp các bước tương ứng của CI upstream.
+
+    Image build ghim theo digest nên không có gói dev mà upstream thêm vào Dockerfile; CI upstream
+    cài bù trong bước "Ensure Linux desktop build dependencies". Mỗi lần sync, build_in_rootfs.sh
+    phải cài bù đủ như vậy (v1.7.8: fribidi; v1.7.9-1: systemd, wayland, xkbcommon, atspi), và Rust
+    mà verify-build-image.sh đòi phải khớp tag image ghim trong lib.sh.
+    """
+    root = context.root
+    workflow = read_text(root, LINUX_CI_WORKFLOW)
+    rootfs = read_text(root, LINUX_ROOTFS_BUILD)
+    step = workflow_step(workflow, LINUX_CI_DEPENDENCY_STEP)
+    if step is None:
+        return [f"{LINUX_CI_WORKFLOW}: no step named '{LINUX_CI_DEPENDENCY_STEP}'; update this gate to the new CI layout"]
+    ci_modules, ci_packages = dependency_lists(step)
+    if not ci_modules or not ci_packages:
+        return [f"{LINUX_CI_WORKFLOW}: found no pkg-config modules or apt packages in '{LINUX_CI_DEPENDENCY_STEP}'; "
+                "the parser in this gate is out of date"]
+    modules, packages = dependency_lists(rootfs)
+    problems = []
+    missing_modules = [module for module in dict.fromkeys(ci_modules) if module not in modules]
+    if missing_modules:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: pkg-config never checks CI desktop modules: {', '.join(missing_modules)}")
+    missing_packages = [package for package in dict.fromkeys(ci_packages) if package not in packages]
+    if missing_packages:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: apt-get never installs CI packages: {', '.join(missing_packages)}")
+
+    ci_flags = xmake_config_flags(workflow[workflow.index(step):])
+    flags = xmake_config_flags(rootfs)
+    if not ci_flags or flags is None:
+        problems.append(f"found no `xmake f` in the Linux CI job or in {LINUX_ROOTFS_BUILD}; update this gate")
+    else:
+        for key, value in ci_flags.items():
+            if key not in flags:
+                problems.append(f"{LINUX_ROOTFS_BUILD}: xmake f lacks {key} that the Linux CI job sets")
+            elif value is not None and flags[key] != value:
+                problems.append(f"{LINUX_ROOTFS_BUILD}: xmake f sets {key}={flags[key]} but the Linux CI job sets {value}")
+
+    tag = dict(LIB_ASSIGNMENT.findall(read_text(root, LIB_SH))).get("LINUX_BUILD_IMAGE_TAG", "")
+    if "-rust" not in tag:
+        problems.append(f"{LIB_SH}: LINUX_BUILD_IMAGE_TAG does not end in -rust<version>: {tag or '<missing>'}")
+        return problems
+    image_rust = tag.rpartition("-rust")[2]
+    expected = effective_rust_version(root, rootfs, problems)
+    if expected is not None and expected != image_rust:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: verify-build-image.sh expects Rust {expected or '<empty>'} "
+                        f"but the pinned image {tag} has Rust {image_rust}")
+    return problems
 
 
 def run_gate(name, context):

@@ -80,6 +80,7 @@ bwrap \
     --setenv TERM dumb \
     "${env_args[@]}" \
     --setenv CROSSDESK_RELEASE_SKIP_APT_SIMULATE "${CROSSDESK_RELEASE_SKIP_APT_SIMULATE:-0}" \
+    --setenv CROSSDESK_BUILD_IMAGE_TAG "$LINUX_BUILD_IMAGE_TAG" \
     --chdir /workspace \
     /bin/bash /tmp/crossdesk-release/build_in_rootfs.sh "$VERSION" "$FORK_UPDATE_PUBLIC_KEY" \
     "/tmp/crossdesk-release/$NOTES_NAME" </dev/null
