@@ -803,8 +803,11 @@ bool VerifyWorkbenchActions() {
   window->set_connection_password("654321");
   window->set_connection_password_required(true);
   window->set_connection_dialog_open(true);
-  click(width / 2 + 62, height / 2 + 76);
-  click(width / 2 - 62, height / 2 + 76);
+  // Hộp thoại cao 236px cộng 40px cho nút sao chép báo cáo chẩn đoán (upstream thêm ở
+  // v1.7.9-1) và nằm giữa cửa sổ; tâm hàng nút cao 36px cách đáy hộp thoại 42px, tức là
+  // dưới tâm cửa sổ 276 / 2 - 42 = 96px.
+  click(width / 2 + 62, height / 2 + 96);
+  click(width / 2 - 62, height / 2 + 96);
   if (!password_submitted || !cancelled) return false;
   window->set_connection_dialog_open(false);
 

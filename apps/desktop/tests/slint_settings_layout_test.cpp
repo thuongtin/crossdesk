@@ -184,7 +184,6 @@ struct RowProbe {
 bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string& label) {
   auto& main = fixture.main();
   auto& screen = fixture.screen();
-  main.set_ip_direct_enabled_draft(false);
   main.set_lan_listen_all_draft(false);
   main.set_force_relay_enabled(false);
   main.set_self_hosted_enabled(false);
@@ -194,6 +193,10 @@ bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string&
   main.set_pause_video_when_minimized(false);
   main.set_autostart_enabled(false);
   main.set_daemon_enabled(false);
+  // Upstream v1.7.9-1 thêm hai toggle mặc định bật (đồng bộ clipboard, con trỏ máy từ xa);
+  // còn bật thì toggle mốc không còn là toggle bật duy nhất và hàng đo bị lệch.
+  main.set_clipboard_sync_enabled(false);
+  main.set_use_remote_cursor(false);
   probe.arrange(main);
   main.set_settings_open(true);
   screen.Settle();
@@ -490,7 +493,6 @@ const std::vector<EvidencePage>& EvidencePages() {
          f.Scroll(-5000.0f);
        }},
       {"settings-all-rows-security", [](Fixture& f) {
-         f.main().set_privacy_black_screen_available(true);
          f.main().set_privacy_setting_available(true);
          f.main().set_lock_on_disconnect_available(true);
          f.main().set_mac_permission_settings_visible(true);
@@ -499,7 +501,6 @@ const std::vector<EvidencePage>& EvidencePages() {
          f.ScrollToTop(); f.Scroll(-420.0f);
        }},
       {"settings-all-rows-bottom", [](Fixture& f) {
-         f.main().set_privacy_black_screen_available(true);
          f.main().set_mac_permission_settings_visible(true);
          f.main().set_portable_service_settings_visible(true);
          f.main().set_portable_service_needs_repair(true);
