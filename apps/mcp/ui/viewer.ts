@@ -145,7 +145,6 @@ const humanInput = new HumanInput(element("screen"), element<HTMLTextAreaElement
   (args) => invoke("input", args), showError);
 function ownsInput() { return status.control_owner === "human" && status.human_view === context?.view_id; }
 const messages: Record<string, string> = {
-<<<<<<< origin/mcp
   AUDIO_INVALID: "Định dạng âm thanh từ xa không hợp lệ.",
   AUDIO_UNAVAILABLE: "Chưa nhận được âm thanh từ xa, hãy kiểm tra quyền ghi âm phía từ xa.",
   HUMAN_CONTROL_ACTIVE: "Người dùng đang thao tác máy từ xa, hãy trả quyền cho Agent trước.",
@@ -155,6 +154,7 @@ const messages: Record<string, string> = {
   NATIVE_INPUT_UNSUPPORTED: "Hãy cập nhật CLI native để bật tiếp quản thủ công.",
   VIDEO_UNSUPPORTED: "Trình duyệt hiện tại không hỗ trợ định dạng video này, hãy dùng trình duyệt hỗ trợ WebCodecs.",
   VIDEO_UNAVAILABLE: "Kênh video tạm không khả dụng. Bạn có thể tải lại hình ảnh; nếu bảng nhúng bị giới hạn, hãy xem trong trình duyệt.",
+  VIDEO_FIRST_FRAME_TIMEOUT: "Quá hạn chờ khung hình video đầu tiên. Bạn có thể tải lại hình ảnh.",
   VIDEO_POLICY_BLOCKED: "Chính sách bảo mật của host đã chặn kết nối video trực tiếp.",
   VIDEO_INVALID: "Định dạng video đã thay đổi, hãy tải lại hình ảnh.",
   VIDEO_LIMIT: "Số bảng xem đã đạt giới hạn, hãy đóng các bảng khác.",
@@ -165,6 +165,7 @@ const messages: Record<string, string> = {
   CONNECTION_LOST: "Kết nối từ xa đã bị ngắt. Hãy kiểm tra trạng thái máy từ xa và kết nối lại.",
   signaling_timeout: "Quá hạn kết nối signaling server, hãy kiểm tra mạng, proxy trên máy này và trạng thái máy chủ.",
   signaling_disconnected: "Kết nối signaling đã bị ngắt, hãy kiểm tra mạng, proxy trên máy này và trạng thái máy chủ.",
+  server_restarting: "Máy chủ đang được nâng cấp",
   signaling_login_failed: "Đăng nhập signaling server thất bại, hãy kiểm tra cấu hình máy chủ.",
   tls_certificate_error: "Xác minh chứng chỉ signaling server thất bại, hãy kiểm tra chứng chỉ và thời gian máy này.",
   cli_identity_not_supported: "Signaling server cần hỗ trợ đăng ký danh tính CLI, hãy cập nhật máy chủ.",
@@ -184,48 +185,6 @@ const messages: Record<string, string> = {
   DEVICE_BUSY: "Thiết bị này đã có kết nối hoạt động.",
   CREDENTIAL_STORE_UNAVAILABLE: "Kho xác thực hệ thống không khả dụng, mật khẩu chưa được lưu.",
   CREDENTIAL_ROLLBACK_FAILED: "Lưu thông tin xác thực bị gián đoạn, hãy cấu hình lại mật khẩu qua setup trên máy này.",
-=======
-  AUDIO_INVALID: "远端音频格式无效。",
-  AUDIO_UNAVAILABLE: "尚未收到远端声音，请检查远端音频捕获权限。",
-  HUMAN_CONTROL_ACTIVE: "远端正在由人工操作，请先交还 Agent。",
-  STALE_OBSERVATION: "画面已变化，请等待新画面后继续操作。",
-  STALE_CONTROL: "控制权已交接。",
-  INPUT_QUEUE_FULL: "输入过快，已释放按键，请稍后继续。",
-  NATIVE_INPUT_UNSUPPORTED: "请更新原生 CLI 以启用人工接管。",
-  VIDEO_UNSUPPORTED: "当前浏览器不支持此视频格式，请使用支持 WebCodecs 的浏览器。",
-  VIDEO_UNAVAILABLE: "视频通道暂不可用。可重新加载画面；内嵌面板受限时请在浏览器中观看。",
-  VIDEO_FIRST_FRAME_TIMEOUT: "等待视频首帧超时。可重新加载画面。",
-  VIDEO_POLICY_BLOCKED: "宿主的安全策略阻止了实时视频连接。",
-  VIDEO_INVALID: "视频格式发生变化，请重新加载画面。",
-  VIDEO_LIMIT: "观看面板数量已达上限，请关闭其他面板。",
-  AUTH_FAILED: "访问密码错误，请重新输入。",
-  AUTH_REQUIRED: "请输入访问密码，或在本机 setup 中配置凭据。",
-  CONNECTION_FAILED: "连接失败，请检查设备是否在线及服务器设置。",
-  CONNECTION_TIMEOUT: "等待远端画面超时，请检查远端状态后重试。",
-  CONNECTION_LOST: "远程连接已中断。请检查远端状态并重新连接。",
-  signaling_timeout: "连接信令服务器超时，请检查本机网络、代理和服务器状态。",
-  signaling_disconnected: "信令连接已中断，请检查本机网络、代理和服务器状态。",
-  server_restarting: "服务器升级中",
-  signaling_login_failed: "信令服务器登录失败，请检查服务器配置。",
-  tls_certificate_error: "信令服务器证书验证失败，请检查证书和本机时间。",
-  cli_identity_not_supported: "信令服务器需要支持 CLI 身份注册，请更新服务器。",
-  join_request_failed: "发送设备连接请求失败，请检查信令连接。",
-  incorrect_password: "访问密码错误，请重新输入。",
-  device_not_found: "设备 ID 无效或已过期，请确认设备 ID。",
-  device_offline_or_unavailable: "远端设备暂不可连接，请检查被控端的在线状态。",
-  connection_timeout: "等待远端连接超时，请检查被控端和网络状态。",
-  connection_failed: "远端连接建立失败，请检查双方网络和中继服务器状态。",
-  connection_lost: "远端连接已中断，请检查双方网络状态。",
-  remote_disconnected: "远端已断开连接。",
-  display_not_available: "所选显示器当前不可用，请检查显示器索引。",
-  media_initialization_failed: "本机媒体组件初始化失败，请检查原生 CLI 运行环境。",
-  control_event_overflow: "连接事件队列已满，请稍后重新连接。",
-  SESSION_REPLACED: "连接已恢复，请使用更新后的会话。",
-  SESSION_LIMIT: "活动连接已达到八个，请先断开一个连接。",
-  DEVICE_BUSY: "此设备已有活动连接。",
-  CREDENTIAL_STORE_UNAVAILABLE: "系统凭据库不可用，密码未保存。",
-  CREDENTIAL_ROLLBACK_FAILED: "凭据保存中断，请通过本机 setup 重新配置密码。",
->>>>>>> a427a022
   PAIRING_REQUIRED:
     "Hãy chạy lệnh ghép đôi setup --open-panel từ kết quả công cụ Agent trong terminal, rồi mở lại bảng.",
   PANEL_UNAUTHORIZED: "Quyền của bảng đã hết hiệu lực, hãy mở lại.",
@@ -584,17 +543,10 @@ function renderStatus(s: Data) {
     element("frame").hidden = true;
     element("empty").hidden = false;
   }
-<<<<<<< origin/mcp
-  if (!imageAt && !videoFailed) {
+  if (!imageAt && !videoFailed && !videoRetryCount) {
     text("empty-title", connecting || connected ? "Đang thiết lập kết nối từ xa" : lost ? "Phiên đã kết thúc" : "Chưa kết nối thiết bị");
     text("empty-description", connecting || connected ? "Đang chờ hình ảnh từ xa, vui lòng chờ." : lost ? "Hãy kết nối lại thiết bị." : "Chọn thiết bị và nhập mật khẩu truy cập.");
     text("video-state", connecting || connected ? "Đang chờ hình ảnh" : "Chờ kết nối");
-=======
-  if (!imageAt && !videoFailed && !videoRetryCount) {
-    text("empty-title", connecting || connected ? "正在建立远程连接" : lost ? "会话已结束" : "未连接设备");
-    text("empty-description", connecting || connected ? "正在等待远端画面，请稍候。" : lost ? "请重新连接设备。" : "选择设备并输入访问密码。");
-    text("video-state", connecting || connected ? "等待画面" : "待连接");
->>>>>>> a427a022
     element("video-state").dataset.state = "idle";
   }
 }
@@ -749,10 +701,10 @@ async function startPreview() {
         videoRetryAt = performance.now() + delay;
         ++videoRetryCount;
         element("video-retry").hidden = false;
-        text("video-state", "正在恢复画面");
+        text("video-state", "Đang khôi phục hình ảnh");
         element("video-state").dataset.state = "stale";
-        text("empty-title", "正在恢复远端画面");
-        text("empty-description", `等待首帧超时，正在重试（${videoRetryCount}/${firstFrameRetryDelaysMs.length}）。`);
+        text("empty-title", "Đang khôi phục hình ảnh từ xa");
+        text("empty-description", `Quá hạn chờ khung hình đầu tiên, đang thử lại (${videoRetryCount}/${firstFrameRetryDelaysMs.length}).`);
         return;
       }
     }
@@ -862,11 +814,7 @@ async function poll() {
     const stale = !!imageAt && Date.now() - imageAt > 2000;
     element("stale").hidden = !stale;
     if (stale) {
-<<<<<<< origin/mcp
-      text("video-state", "Đang chờ hình ảnh");
-=======
-      if (!videoRetryCount && !videoFailed) text("video-state", "等待画面");
->>>>>>> a427a022
+      if (!videoRetryCount && !videoFailed) text("video-state", "Đang chờ hình ảnh");
       element("video-state").dataset.state = "stale";
       text("fps", "—");
       frameRate = "";

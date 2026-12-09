@@ -4,11 +4,7 @@
 
 Khi cần tự biên dịch trong môi trường Ubuntu 20.04 / glibc 2.31, bạn có thể dùng Dockerfile trong thư mục này. Cài đặt thông thường không cần Docker, chỉ tải DEB đúng kiến trúc.
 
-<<<<<<< origin/mcp
-Ảnh cung cấp GCC 10, CMake 3.31.6, Xmake 3.1.1, Rust 1.92.0 và phụ thuộc biên dịch Linux. Lần đầu tạo ảnh cần mạng để tải và biên dịch phụ thuộc, có thể tốn nhiều thời gian và dung lượng đĩa.
-=======
-镜像提供 GCC 10、CMake 3.31.6、Xmake 3.1.1、Rust 1.95.0 及 Linux 构建依赖。首次生成镜像需要联网下载并编译依赖，耗时和磁盘占用会较大。
->>>>>>> a427a022
+Ảnh cung cấp GCC 10, CMake 3.31.6, Xmake 3.1.1, Rust 1.95.0 và phụ thuộc biên dịch Linux. Lần đầu tạo ảnh cần mạng để tải và biên dịch phụ thuộc, có thể tốn nhiều thời gian và dung lượng đĩa.
 
 ## Tạo ảnh môi trường biên dịch cục bộ
 

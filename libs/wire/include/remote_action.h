@@ -39,23 +39,20 @@ enum ControlType {
   display_resolution = 15,
   display_resolution_status = 16,
   touch_frame = 17,
-<<<<<<< origin/mcp
-  // Fork extensions start at 1000, so later upstream values cannot collide.
-  // Send them only to peers whose host information advertises the feature.
-  capture_status_request = 1000,
-  capture_status = 1001,
-=======
   microphone_request = 18,
   microphone_status = 19,
   cursor_image = 20,
   display_windows = 21,
+  // Fork extensions start at 1000, so later upstream values cannot collide.
+  // Send them only to peers whose host information advertises the feature.
+  capture_status_request = 1000,
+  capture_status = 1001,
 };
 
 enum class MicrophoneState { off, ready, busy, unavailable };
 struct MicrophoneControl {
   uint32_t request_id;
   MicrophoneState state;
->>>>>>> a427a022
 };
 
 enum MouseFlag {
@@ -224,14 +221,11 @@ struct HostInfo {
   bool supports_chunked_clipboard_text;
   bool supports_file_clipboard;
   int file_clipboard_version;
-<<<<<<< origin/mcp
-  // Optional; the peer answers capture_status_request with capture_status.
-  bool supports_capture_status;
-=======
   // A controller advertises this after its cursor receiver is ready.
   bool supports_cursor_image;
   bool wayland_share_ended;  // The host needs a new portal session to resume capture.
->>>>>>> a427a022
+  // Optional; the peer answers capture_status_request with capture_status.
+  bool supports_capture_status;
 };
 
 struct ServiceStatus {

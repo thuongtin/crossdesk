@@ -176,27 +176,17 @@ void PeerEventHandler::OnReceiveDataBuffer(
     runtime->transfers_.Receive(data, size, handler, remote_id);
     return;
   } else if (source_id == runtime->clipboard_label_) {
-<<<<<<< origin/mcp
-    if (size > 0) {
-      if (viewer && !viewer->clipboard_allowed_.load()) {
-        CLIPBOARD_LOG("Clipboard received while the stream is not focused, dropped: {} bytes",
-                      size);
-        // Máy kia vừa tự đổi clipboard của nó. Ghi nhận để lần cửa sổ stream của
-        // nó nhận focus không ghi đè bản này bằng văn bản cũ hơn của máy này.
-        runtime->clipboard_.NoteViewerCopy(*viewer);
-        return;
-      }
-
-      CLIPBOARD_LOG("Clipboard received: {} bytes, from_host={}", size, viewer != nullptr);
-      runtime->clipboard_.QueueRemoteText(
-          data, size, viewer ? remote_id : std::string{}, {},
-          viewer ? std::function<bool()>{} : [runtime, remote_id] {
-            return runtime->IsAuthorizedController(remote_id);
-          });
+    if (size > 0 && viewer && !viewer->CanSyncClipboard()) {
+      CLIPBOARD_LOG("Clipboard received while the stream is not focused, dropped: {} bytes",
+                    size);
+      // Máy kia vừa tự đổi clipboard của nó. Ghi nhận để lần cửa sổ stream của
+      // nó nhận focus không ghi đè bản này bằng văn bản cũ hơn của máy này.
+      runtime->clipboard_.NoteViewerCopy(*viewer);
+      return;
     }
-=======
+    if (size > 0)
+      CLIPBOARD_LOG("Clipboard received: {} bytes, from_host={}", size, viewer != nullptr);
     runtime->clipboard_.ReceiveNativeText(data, size, remote_id, *handler, viewer);
->>>>>>> a427a022
     return;
   } else if (source_id == runtime->file_feedback_label_) {
     runtime->transfers_.HandleAck(data, size, handler, remote_id);
@@ -612,10 +602,8 @@ void PeerEventHandler::OnReceiveDataBuffer(
       if (props && source_id == props->control_data_label_) {
         std::lock_guard lock(props->remote_version_mutex_);
         props->remote_host_info_received_ = true;
-<<<<<<< origin/mcp
         props->remote_capture_status_supported_ =
             remote_action.i.supports_capture_status;
-=======
         props->wayland_share_ended_ = remote_action.i.wayland_share_ended;
         props->display_windows_supported_ = remote_action.i.supports_display_windows;
         props->display_input_supported_ = remote_action.i.supports_display_input;
@@ -634,7 +622,6 @@ void PeerEventHandler::OnReceiveDataBuffer(
 #endif
             );
         props->microphone_supported_ = remote_action.i.supports_microphone;
->>>>>>> a427a022
         props->remote_platform_ = remote_action.i.platform;
         props->recent_platform_ = remote_action.i.platform;
         props->remote_app_version_ = IsValidAppVersion(remote_action.i.app_version)

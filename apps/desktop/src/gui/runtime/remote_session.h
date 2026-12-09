@@ -195,14 +195,7 @@ struct RemoteSession {
   }
   char remote_password_[7] = "";
   ConnectionAuthState connection_auth_;
-<<<<<<< origin/mcp
   JoinDeadline join_deadline_;
-  // Reused across frames by the decode callback thread when a CPU NV12
-  // native frame has to be materialized for a renderer that rejects it.
-  std::vector<unsigned char> native_cpu_fallback_;
-
-=======
->>>>>>> a427a022
   // Written by the decode callback thread and consumed by the UI thread.
   std::mutex video_frame_mutex_;
   std::shared_ptr<std::vector<unsigned char>> front_frame_;
@@ -241,17 +234,14 @@ struct RemoteSession {
   std::mutex remote_version_mutex_;
   MacosModifierSwap modifier_swap_;  // Protected by remote_version_mutex_.
   bool remote_host_info_received_ = false;
-<<<<<<< origin/mcp
   // Whether the host answers capture_status_request, and its latest answer.
   bool remote_capture_status_supported_ = false;
   CaptureState remote_capture_state_ = CaptureState::unknown;
-=======
   bool display_windows_reported_ = false;
   bool wayland_share_ended_ = false;
   std::atomic<bool> relative_mouse_supported_{false};
   std::atomic<bool> precise_wheel_supported_{false};
   std::atomic<bool> layout_text_supported_{false};
->>>>>>> a427a022
   std::string remote_app_version_;
   HostPlatform remote_platform_ = HostPlatform::Unknown;
   // Retain history metadata after disconnect resets the live capabilities.

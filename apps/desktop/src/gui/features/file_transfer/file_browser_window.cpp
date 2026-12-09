@@ -470,15 +470,10 @@ void FileBrowserWindow::CancelDrag() {
 bool FileBrowserWindow::QueueTransfer(bool download, const std::vector<std::string>& paths,
                                       const std::string& destination) {
   if (paths.empty() || !TransferReady() || !SessionConnected()) return false;
-<<<<<<< origin/mcp
-  transfers_.browser().Copy(remote_, paths, destination, download);
-  Notice(Tr("正在准备传输 → ") + destination, false);
-=======
   if (!transfers_.Copy(remote_, paths, destination, download)) return false;
   next_sync_ = {};
   window_->set_tasks_expanded(true);
-  Notice(Tr("正在准备传输 → ", "Preparing transfer → ") + destination, false);
->>>>>>> a427a022
+  Notice(Tr("正在准备传输 → ") + destination, false);
   panes_[download].selected.clear(); UpdatePane(download);
   return true;
 }
@@ -492,7 +487,6 @@ void FileBrowserWindow::Notice(const std::string& message, bool error) {
   window_->set_notice(S(message)); window_->set_notice_error(error);
 }
 std::string FileBrowserWindow::Error(const std::string& code) const {
-<<<<<<< origin/mcp
   if (code == "timeout") return Tr("远端未响应，请确认两端已更新至支持文件浏览的版本后重试。");
   if (code == "disconnected") return Tr("连接已断开，请重新连接后打开文件管理器。");
   if (code == "browser_not_open") return Tr("请先在控制端打开本连接的文件管理器，再浏览控制端目录。");
@@ -500,29 +494,14 @@ std::string FileBrowserWindow::Error(const std::string& code) const {
   if (code == "pagination_unsupported") return Tr("远端版本无法完整读取此目录，请更新远端后重试。");
   if (code == "invalid_listing" || code == "listing_expired") return Tr("目录列表未能完整加载，请刷新重试。");
   if (code == "directory_not_writable") return Tr("目标目录不可写，请选择其他目录。");
+  if (code == "incompatible_directory_name") return Tr("Windows 文件夹名不能包含反斜杠，请先重命名再发送。");
+  if (code == "unknown_directory_separator") return Tr("无法识别发送端的目录分隔符，请更新发送端后重试。");
   if (code == "symbolic_link") return Tr("所选内容包含符号链接，请选择实际文件或目录。");
   if (code == "too_many_files") return Tr("单次最多传输 4096 个文件与目录，请分批选择。");
   if (code == "file_unreadable") return Tr("文件无法读取，可能已移动或无访问权限。");
   if (code == "busy") return Tr("请求较多，请稍后重试。");
   if (code == "already_finished") return Tr("任务已结束，无需取消。");
   return Tr("操作失败，请检查所选路径与文件权限后重试。");
-=======
-  if (code == "timeout") return Tr("远端未响应，请确认两端已更新至支持文件浏览的版本后重试。", "Peer did not respond. Update both ends to a version that supports file browsing, then retry.");
-  if (code == "disconnected") return Tr("连接已断开，请重新连接后打开文件管理器。", "Disconnected. Reconnect and reopen the file manager.");
-  if (code == "browser_not_open") return Tr("请先在控制端打开本连接的文件管理器，再浏览控制端目录。", "Open this connection's file manager on the controller to enable browsing its folders.");
-  if (code == "directory_unavailable") return Tr("无法打开目录，请检查路径和访问权限后刷新。", "Cannot open folder. Check the path and access permissions, then refresh.");
-  if (code == "pagination_unsupported") return Tr("远端版本无法完整读取此目录，请更新远端后重试。", "Update the remote app to load every item in this folder.");
-  if (code == "invalid_listing" || code == "listing_expired") return Tr("目录列表未能完整加载，请刷新重试。", "The folder listing could not be fully loaded. Refresh to retry.");
-  if (code == "directory_not_writable") return Tr("目标目录不可写，请选择其他目录。", "Cannot write to the destination. Choose another folder.");
-  if (code == "incompatible_directory_name") return Tr("Windows 文件夹名不能包含反斜杠，请先重命名再发送。", "Windows folder names cannot contain a backslash. Rename the folder and retry.");
-  if (code == "unknown_directory_separator") return Tr("无法识别发送端的目录分隔符，请更新发送端后重试。", "Cannot identify the sender's folder separator. Update the sender and retry.");
-  if (code == "symbolic_link") return Tr("所选内容包含符号链接，请选择实际文件或目录。", "Selection contains a symbolic link. Select the original files or folders.");
-  if (code == "too_many_files") return Tr("单次最多传输 4096 个文件与目录，请分批选择。", "Select at most 4096 files and folders per transfer.");
-  if (code == "file_unreadable") return Tr("文件无法读取，可能已移动或无访问权限。", "Cannot read a file. It may have moved or access was denied.");
-  if (code == "busy") return Tr("请求较多，请稍后重试。", "Too many pending requests. Try again shortly.");
-  if (code == "already_finished") return Tr("任务已结束，无需取消。", "This transfer has already finished.");
-  return Tr("操作失败，请检查所选路径与文件权限后重试。", "Operation failed. Check the paths and file permissions, then retry.");
->>>>>>> a427a022
 }
 ui::BrowserTask FileBrowserWindow::TaskRow(const FileInfo& task) const {
   using Status = FileTransferManager::FileTransferState::FileTransferStatus;
@@ -533,29 +512,29 @@ ui::BrowserTask FileBrowserWindow::TaskRow(const FileInfo& task) const {
   row.failed = task.status == Status::Failed;
   row.can_cancel = !task.batch && (task.status == Status::Queued || task.status == Status::Sending || task.status == Status::Receiving);
   row.progress = task.status == Status::Completed ? 1.f : task.file_size ? std::clamp(float(task.sent_bytes) / task.file_size, 0.f, 1.f) : 0.f;
-  const auto detail = Tr("已传输 ", "Transferred ") + Size(task.sent_bytes) +
+  const auto detail = Tr("已传输 ") + Size(task.sent_bytes) +
       (task.rate_bps ? "  ·  " + Size(task.rate_bps / 8) + "/s" : "");
   row.detail = S(detail);
   switch (task.status) {
-    case Status::Queued: row.status = S(Tr("排队中", "Queued")); break;
-    case Status::Sending: row.status = S(Tr("发送中 ", "Sending ") + std::to_string(int(row.progress * 100)) + "%"); break;
-    case Status::Receiving: row.status = S(Tr("接收中 ", "Receiving ") + std::to_string(int(row.progress * 100)) + "%"); break;
-    case Status::Completed: row.status = S(Tr("已完成", "Completed")); break;
-    case Status::Failed: row.status = S(Tr("失败 · 请重试", "Failed · Retry")); break;
-    case Status::Cancelling: row.status = S(Tr("正在取消", "Cancelling")); break;
-    case Status::Cancelled: row.status = S(Tr("已取消", "Cancelled")); break;
+    case Status::Queued: row.status = S(Tr("排队中")); break;
+    case Status::Sending: row.status = S(Tr("发送中 ") + std::to_string(int(row.progress * 100)) + "%"); break;
+    case Status::Receiving: row.status = S(Tr("接收中 ") + std::to_string(int(row.progress * 100)) + "%"); break;
+    case Status::Completed: row.status = S(Tr("已完成")); break;
+    case Status::Failed: row.status = S(Tr("失败 · 请重试")); break;
+    case Status::Cancelling: row.status = S(Tr("正在取消")); break;
+    case Status::Cancelled: row.status = S(Tr("已取消")); break;
   }
   if (task.batch) {
     const auto& batch = *task.batch;
     row.group = true;
     row.expanded = expanded_tasks_.count(task.file_id);
     std::string counts = std::to_string(batch.completed) + " / " +
-        std::to_string(batch.files) + Tr(" 个文件", " files");
-    if (batch.failed) counts += " · " + std::to_string(batch.failed) + Tr(" 个失败", " failed");
-    if (batch.cancelled) counts += " · " + std::to_string(batch.cancelled) + Tr(" 个已取消", " cancelled");
+        std::to_string(batch.files) + Tr(" 个文件");
+    if (batch.failed) counts += " · " + std::to_string(batch.failed) + Tr(" 个失败");
+    if (batch.cancelled) counts += " · " + std::to_string(batch.cancelled) + Tr(" 个已取消");
     row.detail = S(counts + " · " + Size(task.sent_bytes) + " / " + Size(task.file_size));
     if (!batch.error.empty()) row.detail = S(std::string(row.detail) + " · " + Error(batch.error));
-    if (task.status == Status::Queued) row.status = S(Tr("正在准备", "Preparing"));
+    if (task.status == Status::Queued) row.status = S(Tr("正在准备"));
   }
   row.child = task.parent_id != 0;
   return row;
@@ -590,9 +569,9 @@ void FileBrowserWindow::UpdateTasks(std::chrono::steady_clock::time_point now) {
       for (const auto* child : children[id]) rows.push_back(TaskRow(*child));
     }
   }
-  const auto summary = std::to_string(count) + Tr(" 项", " items") +
-      (active ? " · " + std::to_string(active) + Tr(" 项进行中", " active") : "") +
-      (failed ? " · " + std::to_string(failed) + Tr(" 项失败", " failed") : "");
+  const auto summary = std::to_string(count) + Tr(" 项") +
+      (active ? " · " + std::to_string(active) + Tr(" 项进行中") : "") +
+      (failed ? " · " + std::to_string(failed) + Tr(" 项失败") : "");
   window_->set_task_summary(S(summary));
   ui::UpdateModelRows(*tasks_, std::move(rows));
 }
@@ -693,52 +672,7 @@ bool FileBrowserWindow::Tick() {
     }
     UpdatePane(request.remote); UpdateTree(request.remote);
   }
-<<<<<<< origin/mcp
-  bool new_tasks = false;
-  for (const auto& task : transfers_.BrowserTransfers(remote_)) {
-    new_tasks = new_tasks || (!task.receiving && !history_.count(task.file_id));
-    history_[task.file_id] = task;
-  }
-  if (new_tasks) window_->set_tasks_expanded(true);
-  std::vector<ui::BrowserTask> rows;
-  for (auto it = history_.rbegin(); it != history_.rend(); ++it) {
-    const auto& [id, task] = *it;
-    if (task.status == Status::Completed && completed_.insert(id).second)
-      refresh_at_ = now + std::chrono::milliseconds(500);
-    // Received files still trigger directory refresh, but only this computer's
-    // outgoing transfers appear in the task list and progress notifications.
-    if (task.receiving || dismissed_.count(id)) continue;
-    ui::BrowserTask row{};
-    row.id = static_cast<int>(id); row.name = S(task.file_name); row.receiving = task.receiving;
-    row.size = S(Size(task.file_size));
-    row.active = task.status == Status::Queued || task.status == Status::Sending || task.status == Status::Receiving || task.status == Status::Cancelling;
-    row.failed = task.status == Status::Failed;
-    row.can_cancel = task.status == Status::Queued || task.status == Status::Sending || task.status == Status::Receiving;
-    row.progress = task.status == Status::Completed ? 1.f : task.file_size ? std::clamp(float(task.sent_bytes) / task.file_size, 0.f, 1.f) : 0.f;
-    const auto detail = Tr("已传输 ") + Size(task.sent_bytes) +
-        (task.rate_bps ? "  ·  " + Size(task.rate_bps / 8) + "/s" : "");
-    row.detail = S(detail);
-    switch (task.status) {
-      case Status::Queued: row.status = S(Tr("排队中")); break;
-      case Status::Sending: row.status = S(Tr("发送中 ") + std::to_string(int(row.progress * 100)) + "%"); break;
-      case Status::Receiving: row.status = S(Tr("接收中 ") + std::to_string(int(row.progress * 100)) + "%"); break;
-      case Status::Completed: row.status = S(Tr("已完成")); break;
-      case Status::Failed: row.status = S(Tr("失败 · 请重试")); break;
-      case Status::Cancelling: row.status = S(Tr("正在取消")); break;
-      case Status::Cancelled: row.status = S(Tr("已取消")); break;
-    }
-    rows.push_back(row);
-  }
-  const auto active = std::count_if(rows.begin(), rows.end(), [](const auto& task) { return task.active; });
-  const auto failed = std::count_if(rows.begin(), rows.end(), [](const auto& task) { return task.failed; });
-  const auto summary = std::to_string(rows.size()) + Tr(" 项") +
-      (active ? " · " + std::to_string(active) + Tr(" 项进行中") : "") +
-      (failed ? " · " + std::to_string(failed) + Tr(" 项失败") : "");
-  window_->set_task_summary(S(summary));
-  ui::UpdateModelRows(*tasks_, std::move(rows));
-=======
   UpdateTasks(now);
->>>>>>> a427a022
   if (!window_->get_drag_active() && refresh_at_ != std::chrono::steady_clock::time_point{} && now >= refresh_at_) {
     refresh_at_ = {};
     for (int side = 0; side < 2; ++side)

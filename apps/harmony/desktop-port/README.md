@@ -32,11 +32,7 @@ python3 apps/harmony/tests/run.py --desktop
 
 `--device` chỉ định thiết bị HDC. `--version` đặt cùng số phiên bản với bản máy tính khác, mặc định `0.0.0`, nên gói phát triển sẽ có lời nhắc bản mới hiện có. Khi không có tệp phát hành HarmonyOS, mục cập nhật mở trang chủ, không được tải gói Linux.
 
-<<<<<<< origin/mcp
-Cần Slint compiler 1.17.1 trên máy chủ, thư viện chuẩn Rust OHOS và DevEco SDK. Định vị bộ công cụ và yêu cầu tải lần đầu xem [biên dịch HarmonyOS](../README.md), tùy chọn ký xem dưới. Nguồn Slint/httplib đều cố định phiên bản và SHA-256. Dự án sinh ở `.native/slint-poc/desktop-project`, mở được bằng DevEco Studio. HAP tại `entry/build/default/outputs/default/entry-default-unsigned.hap`; cài máy thật vẫn cần chữ ký debug riêng.
-=======
-需要本机 Slint compiler 1.19.1、Rust OHOS 标准库和 DevEco SDK。工具链定位及首次下载要求见 [鸿蒙构建说明](../README.md)，签名选项见下文。Slint 和 httplib 源码均固定版本及 SHA-256。生成的工程位于 `.native/slint-poc/desktop-project`，可用 DevEco Studio 打开。HAP 位于其 `entry/build/default/outputs/default/entry-default-unsigned.hap`；真机安装仍需自己的调试签名。
->>>>>>> a427a022
+Cần Slint compiler 1.19.1 trên máy chủ, thư viện chuẩn Rust OHOS và DevEco SDK. Định vị bộ công cụ và yêu cầu tải lần đầu xem [biên dịch HarmonyOS](../README.md), tùy chọn ký xem dưới. Nguồn Slint/httplib đều cố định phiên bản và SHA-256. Dự án sinh ở `.native/slint-poc/desktop-project`, mở được bằng DevEco Studio. HAP tại `entry/build/default/outputs/default/entry-default-unsigned.hap`; cài máy thật vẫn cần chữ ký debug riêng.
 
 ## Biên bản kiểm chứng (2026-10-15)
 
@@ -92,11 +88,7 @@ python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime \
 
 `--desktop-permissions` sinh khai báo quyền, giải thích mục đích và công tắc luồng cấp quyền. `--signing-config` sinh cấu hình ký và chọn cài `entry-default-signed.hap`. Cấu hình sinh chỉ ở đệm `.native` đã bỏ qua, quyền tệp `0600`. Không tham số ký vẫn xuất `entry-default-unsigned.hap` thường. Bạn có thể dùng riêng `--desktop-permissions` để kiểm biên dịch có khai quyền, nhưng không được vì vậy coi là đã có quyền hoặc cài máy thật được.
 
-<<<<<<< origin/mcp
-Lệnh từ xa `lock_workstation` đã nối đường Meta+L có kiểm quyền ghi/nhập: nhả phím/chuột dư trước, gửi rồi nhả theo cặp, thất bại giữ trạng thái chờ dọn. Windows `send_sas` không có API HarmonyOS công khai tương đương và trả rõ không hỗ trợ. PC/di động chỉ hiển thị nút tổ hợp hệ thống khi máy được điều khiển là Windows, ẩn nếu HarmonyOS hoặc hệ khác. Tổ hợp Ctrl/Alt/Meta thường được hook gốc chuyển đúng thứ tự; hệ thống cuối cùng cho chặn phím dành riêng nào vẫn cần kiểm máy thật sau cấp quyền.
-=======
-远程 `lock_workstation` 命令已接到经过采集/输入授权检查的 Meta+L 路径，先释放残留键鼠，发送后配对释放，失败保留待清理状态。Windows `send_sas` 没有等价的鸿蒙公开接口，明确返回不支持；移动端仅在被控端为 Windows 时显示系统组合键按钮。普通 Ctrl/Alt/Meta 组合键由原生钩子按原顺序转发，系统最终允许拦截哪些保留键仍需授权后的真机验证。
->>>>>>> a427a022
+Lệnh từ xa `lock_workstation` đã nối đường Meta+L có kiểm quyền ghi/nhập: nhả phím/chuột dư trước, gửi rồi nhả theo cặp, thất bại giữ trạng thái chờ dọn. Windows `send_sas` không có API HarmonyOS công khai tương đương và trả rõ không hỗ trợ. Di động chỉ hiển thị nút tổ hợp hệ thống khi máy được điều khiển là Windows. Tổ hợp Ctrl/Alt/Meta thường được hook gốc chuyển đúng thứ tự; hệ thống cuối cùng cho chặn phím dành riêng nào vẫn cần kiểm máy thật sau cấp quyền.
 
 Biên bản: HAP thường và HAP khai quyền biên dịch thành công. Cài gói thường trên giả lập 2in1 cục bộ, hook toàn cục thực trả `201`, không lặp hộp quyền, vẫn nhận luồng `keyboard` từ đường dự phòng cửa sổ chung. Ctrl+A/C, End, Ctrl+V thật sao `246` thành `246 246`. Hồi quy SDK mô phỏng C++/ArkTS sản xuất gồm Alt+Tab, Meta+L, phím lặp, Enter bàn số, hủy, mất tiêu điểm, rút quyền, đăng ký lặp, gỡ lỗi, thông báo nền, đệm hết hiệu lực, đổi/rút quyền khi đọc và không lặp hướng dẫn sau từ chối. Smoke Slint chung macOS thêm nhấn thật menu phím tắt, kiểm sau bỏ SAS mục đầu là khóa màn hình, vùng trúng co theo menu và đổi lại Windows vẫn đúng. Không tuyên bố hook đã cấp quyền hoặc đọc nền xuyên ứng dụng được kiểm thành công trong gói không ACL.
 
@@ -239,7 +231,6 @@ Không được đánh dấu các mục sau là hỗ trợ đầy đủ chỉ v�
 
 ## Vị trí mã
 
-<<<<<<< origin/mcp
 - `CMakeLists.txt`: tập nguồn máy tính chung và phụ thuộc gốc, chỉ biên dịch cầu nối `slint_desktop`.
 - `font-discovery.patch`: tắt tự dò Fontconfig không phù hợp runtime OHOS; backend vẫn tải font tường minh.
 - `../native/audio.*`: phát OHAudio chung cho PC/di động; PC không biên dịch renderer video di động.
@@ -248,7 +239,7 @@ Không được đánh dấu các mục sau là hỗ trợ đầy đủ chỉ v�
 - `pointer.h`: theo dõi trạng thái nhấn chuột từng cửa sổ và nhả đầy đủ khi mất tiêu điểm/hủy.
 - `desktop.cpp` / `surface.inc`: luồng Slint GUI, thích ứng cửa sổ và trình bày EGL/GLES3.
 - `DesktopHost.ets` / `Index.ets`: cửa sổ, surface và phân phối sự kiện HarmonyOS gốc.
-- `TextInputHost.ets` / `os-services.patch`: cầu nối bộ gõ/hình chuột còn thiếu trong backend C++ Slint 1.17.1; bản vá chỉ đổi đích OHOS.
+- `TextInputHost.ets` / `os-services.patch`: cầu nối bộ gõ/hình chuột còn thiếu trong backend C++ Slint 1.19.1; bản vá chỉ đổi đích OHOS.
 - `keyboard_hook.cpp` / `DesktopAccess.ets`: hook phím hệ thống, thay đổi quyền và đường bắt phím chung dự phòng.
 - `KeyboardHost.ets`: định tuyến phím tắt vật lý trước bộ gõ và nhả theo cặp, gọi xử lý phím Slint gốc.
 - `services.cpp` / `devices.cpp`: dịch vụ nền tảng cho tệp, bảng nhớ tạm, âm thanh, ghi hình và nhập liệu.
@@ -260,27 +251,5 @@ Không được đánh dấu các mục sau là hỗ trợ đầy đủ chỉ v�
 - `AutostartHost.ets` / `platform/harmony/harmony_autostart.h` trong thư mục nguồn máy tính: hỏi trạng thái tự khởi hệ thống bất đồng bộ, cung cấp trạng thái chỉ đọc và cầu refresh cho cài đặt chung.
 - `platform/harmony/gui/window_state.h` trong thư mục nguồn máy tính: trạng thái kích hoạt cửa sổ gốc cho logic âm thanh, bảng nhớ và nhả nhập chung.
 - `keyboard.h`: ánh xạ có trạng thái từ phím HarmonyOS sang phím Slint.
-=======
-- `CMakeLists.txt`：公共桌面源码和原生依赖集合，只构建 `slint_desktop` 桥接。
-- `font-discovery.patch`：关闭 OHOS 运行库不适用的 Fontconfig 自动发现；字体仍由后端显式加载。
-- `../native/audio.*`：PC 与移动端共享的 OHAudio 播放；PC 不编译移动视频渲染器。
-- `DisplayHost.ets` / `displays.h`：系统显示器与工作区、全局/屏内坐标转换、窗口所属屏幕及热插拔事件。
-- `window-properties.patch`：把原 Slint 窗口的无边框和置顶属性交给鸿蒙窗口层；补丁只影响 OHOS。
-- `pointer.h`：逐窗口跟踪鼠标按下状态，失焦/取消时完整释放。
-- `desktop.cpp` / `surface.inc`：Slint GUI 线程、窗口适配、EGL/GLES3 呈现。
-- `DesktopHost.ets` / `Index.ets`：鸿蒙原生窗口、表面及事件分发。
-- `TextInputHost.ets` / `os-services.patch`：Slint 1.19.1 C++ 后端缺少的输入法/鼠标形状桥接，补丁只改变 OHOS 目标。
-- `keyboard_hook.cpp` / `DesktopAccess.ets`：系统键盘钩子、权限变化及公共捕获回退。
-- `KeyboardHost.ets`：输入法之前的硬件快捷键路由及配对释放，调用原 Slint 按键处理。
-- `services.cpp` / `devices.cpp`：文件、剪贴板、音频、采集和输入等平台服务。
-- `../native/capture.cpp`：原生采集生命周期、异步授权状态、音视频缓冲处理。
-- `../native/capture_surface.cpp`：系统录屏 Surface 的 NativeImage/GLES 读取、方向变换及线程资源管理。
-- `../native/input.cpp` / `key_mapping.h`：被控键鼠注入、扩展扫描码映射、按键快照对账及授权/断开后的释放。
-- `FileHost.ets`：系统文件选择器、URI 读取快照、目录持久授权及进程启动时激活。未选公共目录时接收文件保存在应用 `files/desktop/Received Files`；可在共享设置中选择公开目录。
-- `TrayHost.ets` / `tray.cpp`：PC 系统托盘事件接回公共桌面的显示、设置和退出回调。
-- `AutostartHost.ets` / `platform/harmony/harmony_autostart.h`（桌面源码目录）：异步查询系统自启动状态，提供共享设置页的只读状态及刷新桥接。
-- `platform/harmony/gui/window_state.h`（桌面源码目录）：原生窗口激活状态用于公共音频、剪贴板和输入释放逻辑。
-- `keyboard.h`：鸿蒙按键到 Slint 按键的状态化映射。
->>>>>>> a427a022
 
 Nhật ký: `hdc shell hilog -T CrossDeskDesktop` cho ứng dụng máy tính chung, `hdc shell hilog -T SlintDesktop` cho surface/ghi. Không nên sao xác thực đăng nhập vào báo lỗi; mật khẩu máy này của bản máy tính chung mặc định thấy được, hãy ẩn trước khi ghi/chụp màn hình.

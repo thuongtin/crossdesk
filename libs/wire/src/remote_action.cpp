@@ -145,11 +145,8 @@ void ResetHostInfo(HostInfo& info) {
   info.supports_chunked_clipboard_text = false;
   info.supports_file_clipboard = false;
   info.file_clipboard_version = 0;
-<<<<<<< origin/mcp
   info.supports_capture_status = false;
-=======
   info.supports_cursor_image = false;
->>>>>>> a427a022
 }
 
 void CopyHostName(HostInfo& info, const std::string& host_name) {
@@ -495,13 +492,10 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_chunked_clipboard_text", action.i.supports_chunked_clipboard_text},
           {"supports_file_clipboard", action.i.supports_file_clipboard},
           {"file_clipboard_version", action.i.file_clipboard_version},
-<<<<<<< origin/mcp
+          {"supports_cursor_image", action.i.supports_cursor_image},
           {"supports_capture_status", action.i.supports_capture_status}};
-=======
-          {"supports_cursor_image", action.i.supports_cursor_image}};
       if (action.i.uses_wayland_pointer) object["host_info"]["uses_wayland_pointer"] = true;
       if (action.i.wayland_share_ended) object["host_info"]["wayland_share_ended"] = true;
->>>>>>> a427a022
       if (!action.display_resolutions.empty())
         object["host_info"]["display_resolutions"] =
             DisplayResolutionsJson(action.display_resolutions);

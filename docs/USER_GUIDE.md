@@ -10,13 +10,9 @@ Lần đầu sử dụng, hãy xem [tải xuống và cài đặt](../README.md#
 
 ## Thông tin cài đặt bổ sung và quyền hệ thống
 
-<<<<<<< origin/mcp
-Linux cung cấp hai gói có thể cài độc lập cho mỗi kiến trúc; **chọn một trong hai**:
-=======
-Windows 安装版会同时准备 Amyuni 虚拟显示驱动和标准版 VB-CABLE，已有驱动会直接复用。虚拟显示器只在无屏连接或隐私模式需要时接入。便携版在首次使用相应功能时准备驱动。
+Bộ cài Windows chuẩn bị driver màn hình ảo Amyuni và VB-CABLE bản tiêu chuẩn, dùng lại driver đã có sẵn trên máy. CrossDesk gắn thêm một màn hình ảo khi phiên không có màn hình (headless) hoặc chế độ riêng tư cần đến. Bản portable chuẩn bị các driver này ở lần dùng đầu tiên.
 
-Linux 每个架构提供两个可独立安装的包，**选择其中一个**：
->>>>>>> a427a022
+Linux cung cấp hai gói có thể cài độc lập cho mỗi kiến trúc; **chọn một trong hai**:
 
 | Gói cài đặt | Tình huống phù hợp |
 | --- | --- |
@@ -37,15 +33,13 @@ sudo apt install "./crossdesk-virtual-desktop-xfce-linux-amd64-<version>.deb"
 
 Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau và giữ cấu hình người dùng; bản thường cũng tạo được màn hình ảo sau khi bạn tự bổ sung phụ thuộc. Cài bản màn hình ảo không tự khởi động phiên hay đổi màn hình mặc định; xem cách khởi động trong [chạy Linux headless](HEADLESS.md). Nút tải xuống khi cập nhật ứng dụng chọn đúng loại gói đã cài. Nâng cấp phiên bản hiện có không tự xóa Xfce đã cài trước đó.
 
-<<<<<<< origin/mcp
-**Lần chạy đầu trên macOS:** Theo lời nhắc của ứng dụng, cấp cho CrossDesk quyền **Ghi màn hình** (hệ thống mới có thể hiển thị là “Ghi màn hình và âm thanh hệ thống”) và **Trợ năng** trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật”, rồi mở lại ứng dụng theo lời nhắc hệ thống. Quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa.
-=======
-**Linux NVIDIA 硬件加速：** amd64 预编译包的 NVIDIA 编解码路径需要兼容的显卡、驱动及其运行库（`libcuda.so.1`、`libnvidia-encode.so.1`、`libnvcuvid.so.1`），不需要安装完整的 `nvidia-cuda-toolkit` 开发工具链。请通过发行版或显卡厂商提供的方式安装匹配的驱动运行库；具体包名随发行版和驱动版本而异。新版安装包不再推荐安装 CUDA Toolkit，但不会自动移除此前已安装的组件。
+**Tăng tốc phần cứng NVIDIA trên Linux:** Đường mã hóa và giải mã NVIDIA trong gói amd64 dựng sẵn cần phần cứng tương thích, driver và thư viện thời gian chạy của driver (`libcuda.so.1`, `libnvidia-encode.so.1` và `libnvcuvid.so.1`), không cần bộ công cụ phát triển `nvidia-cuda-toolkit` đầy đủ. Hãy cài thư viện thời gian chạy khớp với driver qua bản phân phối hoặc nhà sản xuất GPU; tên gói khác nhau tùy bản phân phối và phiên bản driver. Gói mới không còn đề xuất cài CUDA Toolkit, nhưng không tự gỡ các thành phần đã cài trước đó.
 
-**macOS 首次运行：** 按应用提示，在“系统设置 → 隐私与安全性”中授予 CrossDesk **屏幕录制**（新系统可能显示为“屏幕与系统音频录制”）及 **辅助功能**权限，再按系统提示重新打开应用。前者用于捕获桌面，后者用于远程键鼠输入。
->>>>>>> a427a022
+**Lần chạy đầu trên macOS:** Theo lời nhắc của ứng dụng, cấp cho CrossDesk quyền **Ghi màn hình** (hệ thống mới có thể hiển thị là “Ghi màn hình và âm thanh hệ thống”) và **Trợ năng** trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật”, rồi mở lại ứng dụng theo lời nhắc hệ thống. Quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa.
 
 Để xem trạng thái cấp quyền ngay trong CrossDesk, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống**. Nếu sau khi nâng cấp vẫn bị màn hình đen hoặc không thao tác được bàn phím và chuột, xem [sửa quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
+
+Cùng hộp thoại này cho biết micrô ảo tích hợp đã được cài trên máy Mac được điều khiển hay chưa. [Thiết lập micrô trên macOS](#macos-virtual-microphone)
 
 **Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; chỉ hỏi một lần khi bản đang cài là v1.7.7-6 trở về trước, hoặc khi helper đã bị ứng dụng dọn dẹp như Mole gỡ; lần cài đó cài lại helper. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì mọi lần cập nhật đều hỏi mật khẩu cho tới khi bạn bật lại. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
 
@@ -53,9 +47,7 @@ Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau 
 sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall
 ```
 
-Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper cập nhật, mục tự khởi động cùng hệ thống của mọi người dùng và cuối cùng là chính trình gỡ cài; cài đặt trong thư mục người dùng được giữ lại. Nếu macOS chặn Terminal xóa ứng dụng, hãy cho phép Terminal trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Quản lý ứng dụng” (App Management), hoặc kéo CrossDesk.app vào Thùng rác, rồi chạy lại lệnh. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó trong vòng khoảng một phút (trừ khi bạn đã tắt helper trong Mục đăng nhập), còn mục tự khởi động và trình gỡ cài vẫn ở lại; chạy lệnh trên, kể cả sau khi đã kéo ứng dụng vào Thùng rác, để gỡ hết.
-
-你也可以在这个弹窗查看内置虚拟麦克风的安装状态。[查看麦克风设置步骤](#macos-virtual-microphone)
+Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper cập nhật, mục tự khởi động cùng hệ thống của mọi người dùng, micrô ảo CrossDesk Microphone và cuối cùng là chính trình gỡ cài; cài đặt trong thư mục người dùng được giữ lại. Thiết bị CrossDesk Microphone còn hiện trong danh sách âm thanh tới lần khởi động lại máy kế tiếp. Nếu macOS chặn Terminal xóa ứng dụng, hãy cho phép Terminal trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Quản lý ứng dụng” (App Management), hoặc kéo CrossDesk.app vào Thùng rác, rồi chạy lại lệnh. Nếu chỉ kéo CrossDesk.app vào Thùng rác, helper cập nhật tự gỡ chính nó trong vòng khoảng một phút (trừ khi bạn đã tắt helper trong Mục đăng nhập), còn mục tự khởi động và trình gỡ cài vẫn ở lại; chạy lệnh trên, kể cả sau khi đã kéo ứng dụng vào Thùng rác, để gỡ hết.
 
 <a id="quick-start"></a>
 
@@ -63,27 +55,20 @@ Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper
 
 ### Kết nối từ máy tính khác bằng ID thiết bị
 
-<<<<<<< origin/mcp
 1. **Chuẩn bị máy tính được điều khiển.** Cài đặt và chạy CrossDesk, chuyển sang chế độ kết nối ID, chờ phía dưới hiển thị “Đã kết nối máy chủ”. Xem **ID máy này** và **Mật khẩu** trong “Màn hình máy này” bên trái rồi cung cấp cho máy điều khiển.
 2. **Nhập ID máy từ xa.** Tại “Máy tính từ xa → ID máy từ xa” bên phải máy điều khiển, nhập **ID gồm 9 chữ số** của máy được điều khiển, nhấn **Kết nối**.
 3. **Hoàn tất xác minh mật khẩu.** Nhập mật khẩu kết nối hiện tại của máy được điều khiển theo hộp thoại, xác nhận rồi chờ hình ảnh từ xa xuất hiện. Khi cần lưu mật khẩu, chọn “Nhớ mật khẩu”.
-4. **Kết nối lại.** Thiết bị đã kết nối thành công xuất hiện trong “Kết nối gần đây”, bạn có thể kết nối lại qua thẻ. Nhấn menu “…” ở góc trên bên phải thẻ để sửa tên gợi nhớ, đổi nhóm hoặc xóa lịch sử; nút góc dưới bên phải dùng để kết nối / ngắt kết nối; bên phải tiêu đề có thể lọc thiết bị theo nhóm.
-=======
-1. **准备被控电脑。** 安装并运行 CrossDesk，切换至 ID 连接模式，等待底部显示“已连接服务器”。在左侧“本桌面”查看 **本机 ID** 和 **密码**，提供给控制端。
-2. **输入对端 ID。** 在控制端右侧“远程桌面 → 对端 ID”输入被控电脑的 **9 位 ID**，点击 **连接**。
-3. **完成密码验证。** 按弹窗输入被控电脑当前的连接密码，确认后等待远程画面出现。需要保存密码时勾选“记住密码”。
-4. **查看近期连接。** 标题旁可切换 **主控记录** 和 **被控记录**。默认打开主控记录，可重连、修改别名、管理分组或删除设备。切到被控记录可查看成功连接过本机的主控端标识和最近连接时间，IP 直连显示来源 IP。同一来源再次连接会更新这张卡片，可通过“…”菜单修改别名或删除记录。
-
-桌面控制端把记住的连接密码保存在当前系统用户的凭据库中。升级后，打开对应服务器的近期连接时，CrossDesk 会逐台迁移旧缓存中的密码。写入并回读校验成功后才清除旧密文。凭据库暂时不可用时会保留旧记录，下次加载时重试。迁移后回退到旧版本，可能需要重新输入连接密码。锁屏密码仍需在解锁弹窗中单独选择保存。
-
-在 macOS 上，首次打开主窗口时，CrossDesk 会为当前用户准备一个共享钥匙串项目 `CrossDesk Saved Passwords`。如果 macOS 请求访问，选择“始终允许”，之后保存连接密码、锁屏密码或添加设备都可复用这次授权。仅在菜单栏运行时会等到主窗口打开。签名身份变化后，系统可能再次要求授权。
-
-旧正式版缓存中的连接密码会直接迁入共享项目。使用过逐设备钥匙串开发版的用户，首次打开主窗口时会自动迁移当前服务器中可读取的旧连接密码。受独立权限保护的旧项目会保留到手动连接该设备时，再由 macOS 请求访问。
-
-在**主控记录 → 设备卡片「…」**中选择**修改连接密码**或**修改锁屏密码**，输入新密码并保存。这里更新控制端记住的密码。远端系统账号尚未绑定时，首次连接到锁屏界面需确认使用已填写的密码；勾选**下次直接登录**后，验证成功即可绑定该账号。
->>>>>>> a427a022
+4. **Xem kết nối gần đây.** Dùng các nút bên cạnh **Kết nối gần đây** để chuyển giữa kết nối đi và kết nối đến. Danh sách kết nối đi mở mặc định, cho phép kết nối lại, sửa tên thiết bị, đổi nhóm hoặc xóa lịch sử. Danh sách kết nối đến cho biết ai đã kết nối tới máy này và vào lúc nào. Mỗi thẻ hiển thị ID của máy điều khiển, hoặc địa chỉ IP nguồn với kết nối IP trực tiếp. Kết nối mới từ cùng một nguồn sẽ cập nhật thẻ của nguồn đó. Dùng **…** để sửa tên hoặc xóa bản ghi.
 
 Nút mắt bên cạnh mật khẩu máy này dùng để hiện / ẩn mật khẩu, nút làm mới tạo mật khẩu ngẫu nhiên mới, nút bút chì cho phép đổi thủ công. Mật khẩu thống nhất là **6 chữ số hoặc chữ cái tiếng Anh**. Khi đổi hoặc làm mới, cần giữ kết nối máy chủ; chờ đổi thành công và ứng dụng kết nối lại rồi mới sao chép mật khẩu hiện tại. Máy điều khiển đã lưu mật khẩu cũ cần nhập lại.
+
+Ứng dụng máy tính lưu các mật khẩu kết nối đã nhớ trong kho thông tin xác thực của hệ thống, gắn với người dùng hiện tại. Sau khi nâng cấp, lần đầu mở danh sách kết nối gần đây của một máy chủ, ứng dụng chuyển mật khẩu đã lưu sang kho mới lần lượt từng thiết bị. CrossDesk chỉ xóa bản mã hóa cũ sau khi đọc lại và xác minh mật khẩu đã lưu vào kho. Nếu kho không khả dụng, ứng dụng giữ bản ghi cũ và thử lại ở lần tải lịch sử sau. Sau khi hạ cấp, ứng dụng bản cũ có thể hỏi lại mật khẩu. Muốn lưu mật khẩu màn hình khóa, cần chọn riêng trong hộp thoại mở khóa.
+
+Trên macOS, CrossDesk chuẩn bị một mục Keychain dùng chung tên `CrossDesk Saved Passwords` ở lần đầu bạn mở cửa sổ chính. Nếu macOS xin quyền truy cập, hãy chọn **Luôn cho phép** (Always Allow) để dùng lại sự chấp thuận đó khi lưu mật khẩu kết nối, mật khẩu màn hình khóa và khi thêm thiết bị. Khi CrossDesk khởi động ở thanh menu, ứng dụng chờ tới khi bạn mở cửa sổ chính. Nếu danh tính ký của ứng dụng thay đổi, macOS có thể hỏi lại quyền truy cập.
+
+Mật khẩu kết nối do các bản phát hành cũ lưu được chuyển thẳng vào mục dùng chung. Nếu bạn từng dùng bản dựng phát triển lưu mỗi thiết bị một mục Keychain, CrossDesk cũng chuyển các mật khẩu kết nối đọc được của máy chủ hiện tại ở lần đầu mở cửa sổ. Các mục được bảo vệ riêng lẻ được giữ nguyên cho tới khi bạn kết nối thủ công tới thiết bị đó, lúc macOS có thể xin quyền truy cập.
+
+Để cập nhật mật khẩu đã nhớ trên máy điều khiển, mở **…** trên thẻ kết nối đi gần đây của thiết bị rồi chọn **Sửa mật khẩu kết nối** hoặc **Sửa mật khẩu màn hình khóa**. Nếu tài khoản hệ thống từ xa chưa được liên kết, hãy xác nhận mật khẩu ở lần kết nối tiếp theo khi máy đang khóa. Chọn **Tự đăng nhập lần sau** để liên kết tài khoản sau khi mở khóa thành công.
 
 <a id="lan-direct"></a>
 
@@ -93,17 +78,10 @@ Nút mắt bên cạnh mật khẩu máy này dùng để hiện / ẩn mật kh
 
 **Kết nối từ điện thoại hoặc máy tính bảng.** Trên máy tính, bật IP trực tiếp và sao chép địa chỉ đang hiển thị. Trên màn hình chính của ứng dụng di động, dán địa chỉ vào ô **ID thiết bị, IP hoặc tên miền**, nhấn **Kết nối**, rồi nhập **Mật khẩu kết nối IP trực tiếp** của máy tính. Lần đầu iOS hỏi quyền truy cập mạng cục bộ, hãy chọn cho phép.
 
-<<<<<<< origin/mcp
-1. **Bật và chuyển chế độ.** Trên ứng dụng máy tính, bật **kết nối IP trực tiếp** trong **Cài đặt → Chung → Kết nối mạng** rồi lưu (mặc định bật), sau đó dùng nút góc trên bên trái cửa sổ chính để chuyển sang **Chế độ kết nối IP**.
+1. **Chọn chế độ kết nối.** Trong **Cài đặt → Chung → Kết nối mạng**, chọn **Chỉ kết nối IP trực tiếp** hoặc **ID và IP trực tiếp**. Ở chế độ kép, dùng nút góc trên bên trái để mở giao diện kết nối IP trực tiếp.
 2. **Lấy địa chỉ bên kia.** Máy được điều khiển xem địa chỉ trong “IP / cổng máy này”; nút sao chép sẽ sao chép đầy đủ `IP:cổng`. Khi có nhiều địa chỉ, chọn địa chỉ mà máy điều khiển truy cập được.
 3. **Kết nối và xác minh.** Máy điều khiển nhập ví dụ `192.168.1.20:52888` hoặc `[2001:db8::20]:52888` trong “IP hoặc tên miền máy từ xa”, nhấn “Kết nối”, rồi nhập mật khẩu sáu ký tự của máy được điều khiển trong chế độ này. Nếu bỏ cổng, dùng **52888**. Cũng có thể nhập `home.example.net` hoặc `home.example.net:55001`. Tên DDNS IPv6 công cộng chỉ có bản ghi AAAA có thể nhập trực tiếp; tường lửa công cộng cần mở cổng TCP dùng để thương lượng và đường UDP thực tế được dùng. Trong cùng mạng LAN, có thể nhập tên mà máy được điều khiển công bố, ví dụ `mini.local`. Máy điều khiển Windows và Linux hỗ trợ tìm các tên này qua multicast trong mạng LAN.
 4. **Lưu và kết nối lại.** Bạn có thể chọn “Nhớ mật khẩu” trong hộp thoại mật khẩu. Trên máy tính, kết nối gần đây hiển thị riêng theo chế độ ID / IP; không chọn vẫn lưu lịch sử thiết bị, nhưng lần sau cần nhập lại mật khẩu. Bạn có thể kết nối lại, sửa tên gợi nhớ hoặc xóa lịch sử từ thẻ.
-=======
-1. **选择连接模式。** 在 **设置 → 常规 → 网络连接** 中选择 **仅 IP 直连** 或 **ID/IP 双模式** 并保存。双模式下可用主窗口左上角按钮切换到 IP 直连。
-2. **获取对方地址。** 被控端在“本机 IP / 端口”查看地址，复制按钮会复制完整的 `IP:端口`。有多个地址时，选择控制端能够访问的地址。
-3. **连接并验证。** 控制端在“远端 IP 或域名”输入例如 `192.168.1.20:52888` 或 `[2001:db8::20]:52888`，点击“连接”，再输入被控端此模式下的六位密码。省略端口时使用 **52888**。也可输入 `home.example.net` 或 `home.example.net:55001`。仅有 AAAA 记录的公网 IPv6 DDNS 名称可以直接输入，公网防火墙需放行协商 TCP 端口和实际使用的 UDP 路径。在同一局域网中，可输入被控端发布的名称，例如 `mini.local`。Windows 和 Linux 桌面控制端支持通过局域网组播查找此类名称。
-4. **保存与重连。** 密码弹窗可勾选“记住密码”。桌面端近期连接按 ID / IP 模式分别显示；不勾选也会保存设备记录，下次连接需重新输入密码。可从卡片重连、修改别名或删除记录。
->>>>>>> a427a022
 
 Khi dùng tên miền, kết nối gần đây giữ lại tên miền và cổng. Khi lưu mật khẩu, ứng dụng cũng lưu fingerprint khóa công khai TLS của máy được điều khiển. Khi tên miền phân giải sang IP mới, ứng dụng vẫn dùng cùng mục lịch sử; nếu khóa công khai thay đổi, hãy đối chiếu fingerprint trước rồi mới tự nhập mật khẩu. Trên máy được điều khiển, chạy `openssl x509 -in certificate.pem -noout -pubkey | openssl pkey -pubin -outform DER | openssl dgst -sha256` trong thư mục cấu hình kết nối trực tiếp để đối chiếu fingerprint.
 
@@ -123,17 +101,13 @@ Phạm vi UDP bao gồm cả cổng đầu và cổng cuối; mỗi cổng UDP b
 
 **Mật khẩu:** IP trực tiếp dùng mật khẩu riêng gồm **6 chữ cái tiếng Anh hoặc chữ số, phân biệt hoa thường**. Nếu chưa đặt sẽ tự tạo; nút mắt, làm mới và bút chì lần lượt dùng để hiện / ẩn, tạo ngẫu nhiên và tùy chỉnh. Đổi thành công có hiệu lực ngay, không cần khởi động lại hay kết nối máy chủ. Máy điều khiển đã lưu mật khẩu cũ cần nhập lại.
 
-<<<<<<< origin/mcp
-**Chế độ và công tắc:** Chuyển chế độ được lưu và dùng tiếp ở lần khởi động sau. Chuyển lại chế độ ID chỉ đổi giao diện kết nối và lịch sử gần đây; lắng nghe IP vẫn chạy. Khi cần dừng IP trực tiếp, bỏ chọn “Bật kết nối IP” trong cài đặt rồi lưu: chương trình ngắt các phiên IP trực tiếp hiện có, giải phóng cổng lắng nghe, về chế độ ID và ẩn nút chế độ; các phiên ID hiện có tiếp tục chạy, mật khẩu IP, cổng và lịch sử gần đây được giữ. Bật lại sẽ dùng tiếp các cài đặt này.
-=======
-**仅 ID 连接** 会断开 IP 会话并释放监听端口。切回 **ID/IP 双模式** 会沿用原有直连密码和端口。双模式下，主窗口左上角按钮用于切换连接入口。
+**Chỉ kết nối ID** đóng các phiên IP và giải phóng cổng lắng nghe của chúng. Chuyển lại **ID và IP trực tiếp** sẽ khôi phục mật khẩu IP và cổng đã lưu. Ở chế độ kép, nút góc trên bên trái chọn giao diện kết nối.
 
-**仅 IP 直连** 会断开已有的 ID 会话并停止官方和自建服务器的 ID 信令。IP 会话继续使用直连密码和已配置的可信设备规则。选择其他模式可恢复 ID 连接。
+**Chỉ kết nối IP trực tiếp** đóng các phiên ID đang chạy và dừng kết nối máy chủ tín hiệu ID, cả máy chủ công cộng lẫn máy chủ self-host. Phiên IP tiếp tục dùng mật khẩu IP trực tiếp và chính sách thiết bị đáng tin cậy đã cấu hình. Chọn chế độ khác để dùng lại kết nối ID.
 
-- **Windows** 上的纯内网电脑可在安装版中选择 **仅 IP 直连**，勾选 **开机自启** 并保存。重启后，可用局域网地址、端口和直连密码连接 Windows 登录界面。已有常驻宿主时，切换后等主窗口确认模式已生效。
-- **Linux：** 图形桌面的异常退出守护进程重启同一配置，设置仍生效。以终端无头模式运行同一启用配置时会退出而不是回退到 ID；使用独立用户或不同 XDG 目录的配置不受影响。
-- **此设置不是网络防火墙。** ID 密码变更、设备在线查询和公告依赖信令，在此模式下不可用；IP 密码和可信设备认证在本机处理。独立的应用版本检查及打开网页等操作仍可联网。
->>>>>>> a427a022
+- Trên **Windows**, để truy cập một máy không có Internet ngay từ trước khi đăng nhập, chọn **Chỉ kết nối IP trực tiếp**, bật **Tự khởi động cùng hệ thống** trong ứng dụng Release đã cài rồi lưu. Dùng địa chỉ LAN, cổng và mật khẩu IP trực tiếp của máy được điều khiển. Máy được điều khiển chạy thường trực nhận kết nối trước cả khi ứng dụng máy tính khởi động. Khi đổi chế độ của một máy đã thiết lập, chờ cửa sổ chính xác nhận chế độ mới.
+- **Linux:** Cơ chế giám sát desktop đồ họa khởi động lại đúng hồ sơ đó và giữ cài đặt. Chế độ headless trên Linux thoát cùng hồ sơ đó chứ không quay về kết nối ID. Người dùng khác hoặc hồ sơ XDG riêng có cài đặt riêng.
+- **Đây không phải tường lửa mạng.** Đổi mật khẩu ID, trạng thái online của thiết bị và thông báo đều cần máy chủ tín hiệu nên không dùng được ở chế độ chỉ IP. Mật khẩu IP và xác thực thiết bị đáng tin cậy vẫn hoạt động cục bộ. Việc kiểm tra cập nhật ứng dụng và các liên kết độc lập vẫn có thể dùng mạng.
 
 ### Kết nối từ trình duyệt
 
@@ -176,46 +150,29 @@ Mỗi kết nối từ xa có cửa sổ điều khiển riêng, bạn có thể
 
 | Mục | Công dụng |
 | --- | --- |
-<<<<<<< origin/mcp
-| Màn hình | Chuyển màn hình từ xa |
-| Bàn phím | Gửi tổ hợp phím; `Ctrl+Alt+Del` của Windows phụ thuộc dịch vụ từ xa |
-| Chuột | Điều khiển / nhả chuột từ xa |
+| Thẻ màn hình trên thanh tiêu đề | Chọn một thẻ để chuyển màn hình. Dùng nút tách của thẻ để đưa màn hình đó ra cửa sổ riêng. Cửa sổ chính luôn giữ ít nhất một màn hình. Đóng cửa sổ đã tách để trả thẻ về. Nhấn, kéo, cuộn hoặc gõ phím trong cửa sổ đã tách để điều khiển màn hình đó. Chế độ chỉ xem áp dụng cho mọi cửa sổ của phiên. |
+| Chỉ xem | Nhấn biểu tượng màn hình có hình con mắt trên thanh công cụ phiên để bật chế độ chỉ xem. Nút được làm nổi bật khi chế độ đang bật. Nhấn lần nữa để điều khiển lại. Bạn vẫn có thể nghe âm thanh, chuyển màn hình và chỉnh chất lượng hình ảnh. |
 | Loa | Phát âm thanh / tắt tiếng |
+| Micrô | Gửi micrô mặc định của máy điều khiển tới ứng dụng trên máy được điều khiển. Xem [Chuyển tiếp micrô](#microphone-forwarding). |
 | Thư mục | Mở cửa sổ duyệt tệp hai khung, duyệt thư mục máy này và máy từ xa, truyền tệp và thư mục hai chiều |
+| Chế độ chơi game | Nhấn biểu tượng tay cầm, rồi đưa chuột vào hình ảnh từ xa để xoay góc nhìn liên tục. Muốn hủy, nhấn lại tay cầm khi con trỏ đang ở trên thanh công cụ. Khi đang chơi, nhấn **Esc** hoặc chuyển cửa sổ để thoát. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
 | Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình, độ phân giải từ xa được hỗ trợ và tùy chọn hình ảnh trong phiên hiện tại |
 | Trạng thái mạng | Xem lưu lượng, tỷ lệ mất gói, tốc độ khung hình, độ phân giải, trực tiếp / relay, trạng thái mã hóa, bộ mã hóa máy được điều khiển và bộ giải mã máy điều khiển |
 | Chế độ riêng tư | Bật hoặc tắt chế độ riêng tư của máy tính được điều khiển; di chuột để xem trạng thái hiện tại và thao tác khả dụng |
-| Toàn màn hình | Vào / thoát toàn màn hình |
+| Toàn màn hình | Bật / tắt toàn màn hình cho cửa sổ phiên hiện tại bằng `Globe+F` trên macOS hoặc `Ctrl+Alt+F` trên Windows, kể cả ở chế độ chỉ xem. Khi điều khiển Windows từ xa, Ctrl và Alt vẫn được gửi đi bình thường, còn phím F được xử lý trên máy này. |
 | Ngắt kết nối | Kết thúc phiên từ xa hiện tại |
+
+**Bàn phím vật lý và phím tắt cục bộ.** Nhấn vào hình ảnh từ xa và giữ cửa sổ phiên ở phía trước. Khi đang bắt phím, Windows, macOS có quyền Trợ năng, và máy tính HarmonyOS có quyền chặn bàn phím có thể chặn và chuyển tiếp các phím F1–F12 tiêu chuẩn, phím điều hướng và các phím tắt được gửi tới ứng dụng. Nếu hàng phím trên cùng của máy Mac đang chỉnh độ sáng hoặc âm lượng, giữ Fn hoặc Globe để gửi phím chức năng tiêu chuẩn. Trên X11, CrossDesk không chiếm giữ bàn phím. Trên Wayland, ứng dụng chỉ nhận các phím được gửi tới cửa sổ. Super và Alt+Tab vẫn có thể tác động lên desktop Linux cục bộ.
+
+Trên macOS, toàn màn hình đưa phiên sang một Space riêng. Vuốt ba ngón sang trái hoặc phải trên trackpad để chuyển giữa Space đó và desktop.
+
+**Cài đặt → Chung → Giao diện → Toàn màn hình chìm đắm** được bật mặc định. Thanh menu và Dock của máy này luôn ẩn, thanh công cụ phiên bắt đầu ở cạnh dưới. Muốn chuyển màn hình hoặc mở cửa sổ màn hình riêng, hãy thoát chế độ toàn màn hình chìm đắm rồi dùng các thẻ màn hình trên thanh tiêu đề. Muốn dùng Split View cùng một ứng dụng trên máy này, hãy tắt toàn màn hình chìm đắm rồi lưu. Nếu phiên đang ở toàn màn hình, hãy thoát toàn màn hình trước, sau đó chọn Split View từ nút cửa sổ màu xanh lá. Thanh menu và Dock trở lại hành vi thông thường ở lần tiếp theo phiên vào toàn màn hình.
+
+Bật **Chỉ xem** sẽ nhả các phím và nút chuột đang giữ, dừng chuyển tiếp micrô và tạm dừng đồng bộ clipboard của kết nối này. Điều khiển lại để bật lại micrô, bắt đầu truyền tệp hoặc đổi độ phân giải màn hình từ xa.
 
 Khi có máy điều khiển kết nối, máy tính được điều khiển hiển thị **Đang được điều khiển** và số thiết bị đang kết nối ở bên trái menu **☰** góc trên bên phải cửa sổ chính. Nhấn **Đang được điều khiển** để mở danh sách thiết bị, chọn một máy điều khiển để gửi tệp hoặc ngắt kết nối. Nhấn ra ngoài bảng hoặc nhấn Esc để thu gọn danh sách.
 
-Ứng dụng máy tính có thể đồng bộ clipboard văn bản. Bạn có thể đổi nơi nhận tệp trong “Cài đặt → Chung → Đường dẫn lưu tệp”. Đóng cửa sổ chính sẽ ẩn cửa sổ và giữ chương trình chạy; để thoát hoàn toàn, dùng mục thoát trong khay hệ thống hoặc thanh menu.
-=======
-| 标题栏的显示器标签 | 点击标签切换远端显示器。点击标签右侧的分离按钮，将该屏幕移到独立窗口。主窗口保留至少一个屏幕，关闭独立窗口可恢复标签。在独立窗口内点击、拖动、滚动和输入文字即可控制对应屏幕。会话开启仅观看模式时，所有窗口均仅供观看。 |
-| 仅观看 | 点击会话控制栏中带眼睛的显示器图标开启仅观看。按钮高亮时表示已开启，再点一次即可恢复控制。观看时可继续听声音、切换显示器和调整画质 |
-| 扬声器 | 播放声音 / 静音 |
-| 麦克风 | 将控制端的默认麦克风送入被控端应用，见[麦克风透传](#microphone-forwarding) |
-| 文件夹 | 打开双栏文件浏览窗口，浏览本机和远端目录，双向传输文件与文件夹 |
-| 游戏模式 | 点击手柄图标开启，把鼠标移入远端画面即可连续转动视角。在控制栏再次点击手柄可取消，游戏中按 **Esc** 或切换窗口即可退出。被控端支持相对鼠标时显示此选项 |
-| 画面设置 | 在当前会话中调整画面质量、采集帧率、受支持的远端分辨率与画面偏好 |
-| 网络状态 | 查看流量、丢包率、帧率、分辨率、直连 / 中继、加密状态，以及被控端编码器和控制端解码器 |
-| 隐私屏 | 开启或关闭被控电脑的隐私屏；悬停查看当前状态与可用操作 |
-| 全屏 | 在当前会话窗口切换全屏。macOS 按 `Globe+F`，Windows 按 `Ctrl+Alt+F`。仅查看时也可使用。Windows 远控时 Ctrl、Alt 照常透传，F 由本地处理。 |
-| 断开连接 | 结束当前远程会话 |
-
-**实体键盘与本机快捷键。** 先点击远端画面并保持会话窗口在前台。Windows、已获辅助功能权限的 macOS，以及已获键盘拦截权限的鸿蒙 PC，可以在捕获启用时拦截并转发标准 `F1–F12`、导航键和系统交给应用的组合键。Mac 顶行处于亮度、音量等模式时，按住 `Fn` 或地球仪键再按对应键，才能发出标准功能键。Linux 的 X11 捕获不独占键盘，Wayland 只接收桌面交给窗口的事件，`Super`、`Alt+Tab` 等可能仍在本机生效。
-
-macOS 会将全屏会话移到独立的空间。用触控板三指左右滑动可切回普通桌面，再滑回来继续会话。
-
-**设置 → 常规 → 界面 → 沉浸式全屏** 默认开启。全屏远控时，本机菜单栏和 Dock 保持隐藏，会话控制栏默认位于底部。如需切换显示器或打开独立屏幕窗口，请先退出沉浸式全屏，再使用标题栏的显示器标签。如需与本机应用并排分屏，请关闭沉浸式开关并保存。已全屏的会话需先退出全屏，再通过绿色窗口按钮选择分屏。下次进入全屏时，菜单栏和 Dock 也会恢复系统原有行为。
-
-开启仅观看时，当前会话会释放已按下的键和鼠标按钮、停止麦克风透传，并暂停剪贴板同步。恢复控制后可以重新开启麦克风、发起文件传输或更改远端分辨率。
-
-远程控制端连接时，被控电脑会在主窗口右上角的 **☰** 菜单左侧显示 **被控中** 和连接设备数。点击 **被控中** 可向下展开设备列表，选择控制端发送文件或断开连接。点击面板外或按 Esc 可收起列表。
-
-桌面端默认双向同步文本和文件剪贴板。“设置 → 常规 → 隐私保护 → 剪贴板同步”是本机所有连接的总开关。总开关开启时，可在串流窗口的控制栏单独开启或关闭当前设备的同步，重连时会沿用该设备的选择。关闭某台设备的同步会撤销该设备待粘贴的文件。重新开启后，从下一次复制开始同步，无需重连。接收文件的位置可在“设置 → 常规 → 文件保存路径”调整。关闭主窗口会隐藏窗口并保持程序运行；需要完全退出时使用系统托盘或菜单栏中的退出入口。
->>>>>>> a427a022
+Theo mặc định, ứng dụng máy tính đồng bộ văn bản và tệp đã sao chép theo cả hai chiều. **Cài đặt → Chung → Bảo vệ quyền riêng tư → Đồng bộ clipboard** quyết định quyền truy cập clipboard cho mọi kết nối trên máy này. Khi tùy chọn này bật, dùng thanh công cụ phiên để bật hoặc tắt đồng bộ cho thiết bị hiện tại; CrossDesk ghi nhớ lựa chọn này khi bạn kết nối lại. Tắt đồng bộ cho một thiết bị sẽ thu hồi các tệp đang chờ thiết bị đó nhận. Bật lại để chia sẻ lần sao chép tiếp theo mà không cần kết nối lại. Bạn có thể đổi nơi nhận tệp trong “Cài đặt → Chung → Đường dẫn lưu tệp”. Đóng cửa sổ chính sẽ ẩn cửa sổ và giữ chương trình chạy; để thoát hoàn toàn, dùng mục thoát trong khay hệ thống hoặc thanh menu.
 
 Ứng dụng máy tính Windows, macOS và Linux hỗ trợ sao chép dán tệp hai chiều; cả hai bên đều cần phiên bản hỗ trợ dán theo yêu cầu. Sao chép tệp trong trình quản lý tệp hệ thống rồi chuyển về cửa sổ điều khiển từ xa hiện tại chỉ đồng bộ danh sách tệp; chỉ bắt đầu truyền khi dán ở đầu kia (menu chuột phải hoặc phím tắt: Windows/Linux dùng `Ctrl+V`, macOS Finder dùng `⌘V`). Góc dưới bên phải bên nhận hiển thị tiến độ nhận lô tệp này; khi hoàn tất, thao tác dán tự tiếp tục, không cần dán lại. Bạn cũng có thể sao chép tệp ở máy từ xa rồi về máy này để dán, không cần mở cửa sổ truyền tệp.
 
@@ -239,60 +196,54 @@ Với H.265, Windows có thể dùng Media Foundation hoặc codec NVIDIA khi b�
 
 “Bộ mã hóa máy được điều khiển” và “Bộ giải mã máy điều khiển” trong trạng thái mạng hiển thị cách xử lý video thực tế đang dùng, giúp xác định có dùng tăng tốc phần cứng hay không. Thiết bị cũ không hỗ trợ hoặc chưa nhận dữ liệu sẽ hiển thị “—”. Khi báo cáo hình ảnh giật, bạn có thể đính kèm thông tin này.
 
-<<<<<<< origin/mcp
-### Duyệt thư mục và truyền tệp
-
-Nhấn nút thư mục trên thanh công cụ phiên để xem đồng thời danh sách tệp máy này và máy từ xa. Bạn có thể nhập đường dẫn, về thư mục cha, lọc theo tên, chọn nhiều tệp hoặc thư mục rồi nhấn **Gửi đến máy từ xa** / **Gửi đến máy này**, hoặc kéo thả giữa hai khung. Thư mục đích cần tồn tại; tệp trùng tên được lưu riêng theo quy tắc đặt tên khi xung đột; duyệt thư mục từ xa cần máy được điều khiển tương thích.
-=======
-被控端使用 Windows 11 时，可在控制端打开会话工具栏的扬声器，收听应用声音，包括单独输出到 VB-CABLE 的应用。开启“仅在控制端播放音频”时，CrossDesk 采集并静音被控端的默认播放设备。要在此模式下收听 VB-CABLE，请将 `CABLE Input` 设为默认输出。
+Trên máy được điều khiển chạy Windows 11, bật loa trên thanh công cụ phiên để nghe âm thanh của các ứng dụng, kể cả ứng dụng phát ra VB-CABLE. Khi bật **Chỉ phát âm thanh trên máy điều khiển**, CrossDesk thu và tắt tiếng thiết bị phát mặc định của máy được điều khiển. Muốn nghe được âm thanh của VB-CABLE ở chế độ này, hãy đặt `CABLE Input` làm đầu ra mặc định.
 
 <a id="microphone-forwarding"></a>
 
-### 麦克风透传
+### Chuyển tiếp micrô
 
-麦克风透传可以把你的声音送进被控电脑上的会议、录音或浏览器应用。被控端需要使用支持此功能的 Windows、macOS 或 Linux 桌面版 CrossDesk。Android、iOS 和鸿蒙手机或平板可作为控制端。
+Dùng micrô của bạn trong ứng dụng gọi điện, ghi âm hoặc trình duyệt trên máy tính từ xa. Máy được điều khiển cần ứng dụng CrossDesk cho Windows, macOS hoặc Linux có hỗ trợ chuyển tiếp micrô. Bạn cũng có thể chia sẻ micrô từ điện thoại hoặc máy tính bảng Android, iOS hoặc HarmonyOS.
 
-1. **在控制端**连接被控电脑，点击会话工具栏上的麦克风图标。移动端打开悬浮菜单，选择 **共享麦克风**。首次出现权限提示时，允许 CrossDesk 访问麦克风。CrossDesk 使用控制端的系统默认输入设备。
-2. **在被控端**打开要使用的应用。Windows 在第一个控制端连接后会将默认录音和通话麦克风切到 `CABLE Output`，应用可直接选择“系统默认”。已指定其他麦克风的应用可以手动选择下表中的设备。控制端开启共享后，对着麦克风说话，确认被控端应用的输入电平随之变化。
-3. **结束共享**时，再次点击控制端的麦克风图标，或断开会话。移动端切到后台或开启仅观看也会停止共享，返回后可手动重新开启。新会话默认关闭共享，同一台被控电脑同时只接收一个控制端的麦克风。工具栏上的扬声器按钮单独控制回传给你的被控端声音。
+1. **Trên máy điều khiển**, kết nối rồi nhấn biểu tượng micrô trên thanh công cụ phiên. Trên di động, mở menu nổi của phiên và chạm **Chia sẻ micrô**. Cho phép CrossDesk dùng micrô nếu được hỏi. CrossDesk dùng đầu vào âm thanh mặc định của máy điều khiển.
+2. **Trên máy được điều khiển**, mở ứng dụng bạn muốn dùng. Khi máy điều khiển đầu tiên kết nối tới máy Windows, CrossDesk chọn `CABLE Output` làm micrô mặc định cho ghi âm và liên lạc. Ứng dụng có thể dùng micrô mặc định của hệ thống. Với ứng dụng đã cấu hình một micrô cụ thể, hãy chọn thiết bị nêu trong bảng dưới đây. Sau khi bật chia sẻ trên máy điều khiển, hãy nói vào micrô và kiểm tra thanh mức âm đầu vào của ứng dụng trên máy được điều khiển có chuyển động hay không.
+3. **Để dừng chia sẻ**, nhấn lại biểu tượng micrô hoặc ngắt kết nối. Trên di động, chuyển ứng dụng xuống nền hoặc bật chế độ chỉ xem cũng dừng chia sẻ; chạm nút micrô để chia sẻ lại. Mỗi phiên mới đều bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. Nút loa điều khiển riêng phần âm thanh bạn nghe từ máy được điều khiển.
 
-最后一个控制端断开后，Windows 被控端会恢复连接前的默认麦克风。如果你在会话中改选了其他默认麦克风，CrossDesk 会保留你的选择。
+Khi máy điều khiển cuối cùng ngắt kết nối, CrossDesk khôi phục các micrô mặc định trước đó của máy Windows được điều khiển. Nếu bạn đã chọn micrô mặc định khác trong lúc phiên chạy, CrossDesk giữ lựa chọn của bạn.
 
-| 被控电脑 | 在被控端应用中选择 | 首次准备 |
+| Máy được điều khiển | Micrô cần chọn trong ứng dụng trên máy được điều khiển | Thiết lập lần đầu |
 | --- | --- | --- |
-| macOS | `CrossDesk Microphone` | 内置虚拟麦克风随 CrossDesk 安装包一起安装。 |
-| Windows | `CABLE Output (VB-Audio Virtual Cable)` | 安装版会准备驱动，录放音设备就绪后即可共享。便携版首次共享时会安装缺少的驱动，也可在 **设置 → 常规 → 隐私保护 → 接收远端麦克风** 提前安装或重试。若刚卸载过旧驱动，请先重启 Windows 再安装。VB-CABLE 是 VB-Audio 的捐赠软件，欢迎[支持原作者或购买许可](https://vb-audio.com/Cable/)。 |
-| Linux | `CrossDesk-Microphone` | 开启共享时，CrossDesk 会在桌面用户的音频会话中自动创建设备。 |
+| macOS | `CrossDesk Microphone` | Bộ cài CrossDesk đã kèm micrô ảo. |
+| Windows | `CABLE Output (VB-Audio Virtual Cable)` | Bộ cài Windows chuẩn bị driver. Bạn có thể chia sẻ micrô ngay khi các thiết bị âm thanh của driver sẵn sàng. Bản portable cài driver còn thiếu ở lần dùng đầu tiên. Để cài trước hoặc thử lại, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Nhận micrô từ máy từ xa**. Nếu vừa gỡ VB-CABLE, hãy khởi động lại máy trước khi cài lại. VB-CABLE là phần mềm donationware của VB-Audio. [Ủng hộ tác giả hoặc mua giấy phép](https://vb-audio.com/Cable/). |
+| Linux | `CrossDesk-Microphone` | CrossDesk tạo thiết bị trong phiên âm thanh của người dùng desktop khi bắt đầu chia sẻ. |
 
 <a id="macos-virtual-microphone"></a>
 
-#### 在被控 Mac 上检查虚拟麦克风
+#### Kiểm tra micrô ảo trên máy Mac được điều khiển
 
-打开 macOS **系统设置 → 声音 → 输入**。如果列表中已经有 `CrossDesk Microphone`，直接回到会议或录音应用选用它。**本机自连测试**时，保留实体麦克风作为系统默认输入，只在录音应用中选择 `CrossDesk Microphone`。
+Mở **Cài đặt hệ thống → Âm thanh → Đầu vào** của macOS. Nếu thấy `CrossDesk Microphone` trong danh sách, hãy chọn thiết bị này trong ứng dụng họp hoặc ghi âm. **Khi kết nối vào chính máy Mac này để thử**, hãy giữ micrô vật lý làm đầu vào mặc định của hệ thống và chỉ chọn `CrossDesk Microphone` trong ứng dụng ghi âm.
 
-- **尚未安装。** CrossDesk 启动时会显示“系统权限”。在 **内置虚拟麦克风** 一栏点击 **安装**，按系统提示授权。也可以选择 **稍后**，需要时从 CrossDesk 的 **设置 → 常规 → 隐私保护 → 管理系统权限** 重新打开。
-- **显示“已安装”，但输入列表里没有设备。** 可以先重启被控 Mac 的音频服务。此操作会短暂中断整台 Mac 的声音，请先结束通话或录音，再在终端执行以下命令。
+- **Micrô chưa được cài.** Khi khởi động, CrossDesk mở hộp thoại quyền hệ thống. Nhấn **Cài đặt** bên cạnh **Micrô ảo tích hợp** và xác nhận cho trình cài đặt. Bạn có thể chọn **Để sau** rồi quay lại **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống** trong CrossDesk.
+- **CrossDesk báo “Đã cài đặt” nhưng Âm thanh → Đầu vào không có thiết bị.** Hãy thử khởi động lại dịch vụ âm thanh trên máy Mac được điều khiển. Việc này làm gián đoạn mọi âm thanh trên máy Mac đó trong chốc lát, vì vậy hãy kết thúc các cuộc gọi hoặc bản ghi âm trước khi chạy lệnh sau trong Terminal.
 
   ```sh
   sudo killall coreaudiod
   ```
 
-  等设备出现在 **声音 → 输入** 后，重新打开录音应用并选择 `CrossDesk Microphone`。如果系统仍未列出设备，再重启 Mac。
+  Khi thiết bị đã xuất hiện trong **Âm thanh → Đầu vào**, mở lại ứng dụng ghi âm và chọn `CrossDesk Microphone`. Nếu hệ thống vẫn không có thiết bị, hãy khởi động lại máy Mac.
 
-#### 在被控 Linux 电脑上选择麦克风
+#### Chọn micrô trên máy Linux được điều khiển
 
-被控端需要运行 PulseAudio 或 PipeWire-Pulse。先在控制端开启共享，再在被控端应用的输入设备列表中选择 `CrossDesk-Microphone`。如果应用已经打开，可以刷新设备列表或重新打开音频设置。
+Máy được điều khiển cần có phiên PulseAudio hoặc PipeWire-Pulse đang chạy. Bắt đầu chia sẻ trên máy điều khiển, rồi chọn `CrossDesk-Microphone` trong danh sách thiết bị đầu vào của ứng dụng trên máy được điều khiển. Nếu ứng dụng đã mở từ trước, hãy làm mới danh sách thiết bị hoặc mở lại phần cài đặt âm thanh của ứng dụng.
 
-关闭共享或断开连接后，CrossDesk 会移除本次创建的设备。如果此前按旧版指南手工创建了虚拟麦克风，CrossDesk 会复用并保留它。
+Khi dừng chia sẻ hoặc máy điều khiển ngắt kết nối, CrossDesk xóa các thiết bị mà nó đã tạo. Nếu bạn từng tự tạo micrô ảo theo hướng dẫn cũ, CrossDesk dùng lại thiết bị đó và giữ nguyên cho bạn dùng tiếp.
 
-### 浏览目录与传输文件
+### Duyệt thư mục và truyền tệp
 
-从本机文件管理器选中一个或多个文件，拖到控制窗口中的远端画面。松开在**文件夹图标**上，文件会传到该文件夹；松开在**目录内容的空白处**，文件会传到当前打开的目录。一次拖入的所有文件使用同一落点，同名文件会另存。
+Kéo một hoặc nhiều tệp trên máy này thả vào màn hình từ xa trong cửa sổ điều khiển. Thả **lên biểu tượng thư mục** để gửi vào thư mục đó, hoặc **lên chỗ trống trong một thư mục đang mở** để gửi vào thư mục hiện tại. Mọi tệp trong cùng một lần thả đều dùng chung đích. Tệp trùng tên được lưu thành bản sao riêng.
 
-控制端支持 Windows、macOS 和 Linux（X11 / XWayland）。被控端支持 Windows 文件资源管理器、macOS 访达，以及 X11 上启用辅助功能的 GNOME 文件管理器（单标签窗口）。访达需要辅助功能权限，读取窗口的当前目录时也可能需要允许 CrossDesk 自动化控制访达。如果目标无法识别，可在双栏文件管理器中指定目录。旧版被控端需要升级后才能按落点接收文件。
+Máy điều khiển hỗ trợ Windows, macOS và Linux (X11 hoặc XWayland). Đích thả được hỗ trợ gồm File Explorer của Windows, Finder của macOS, và cửa sổ GNOME Files một thẻ trên X11 khi đã bật trợ năng. Finder cần quyền Trợ năng và có thể cần thêm quyền cho CrossDesk tự động hóa Finder để đọc thư mục hiện tại của cửa sổ. Nếu CrossDesk không xác định được đích, hãy chọn đích trong cửa sổ duyệt tệp hai khung. Máy được điều khiển bản cũ cần cập nhật để nhận tệp tại vị trí thả.
 
-点击会话工具栏中的文件夹按钮，同时查看本机和远端文件列表。可输入路径、返回上级目录、按名称筛选、选择多个文件或文件夹，再点击 **发送到远端** / **发送到本机**，也可在两栏之间拖放。目标目录需已存在，同名文件按冲突命名规则另存；远端目录浏览需要兼容的被控端。
->>>>>>> a427a022
+Nhấn nút thư mục trên thanh công cụ phiên để xem đồng thời danh sách tệp máy này và máy từ xa. Bạn có thể nhập đường dẫn, về thư mục cha, lọc theo tên, chọn nhiều tệp hoặc thư mục rồi nhấn **Gửi đến máy từ xa** / **Gửi đến máy này**, hoặc kéo thả giữa hai khung. Thư mục đích cần tồn tại; tệp trùng tên được lưu riêng theo quy tắc đặt tên khi xung đột; duyệt thư mục từ xa cần máy được điều khiển tương thích.
 
 Danh sách tác vụ phía dưới hiển thị trạng thái và tiến độ truyền, hỗ trợ hủy tác vụ chưa hoàn tất và xóa lịch sử đã hoàn tất. Đường dẫn, tên tệp và trạng thái hoàn tất trong hình đều là dữ liệu minh họa.
 
@@ -304,21 +255,13 @@ Danh sách tác vụ phía dưới hiển thị trạng thái và tiến độ t
 
 Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao, tốc độ khung hình mục tiêu, cùng ưu tiên độ mượt / ưu tiên chất lượng / cân bằng. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
 
-<<<<<<< origin/mcp
-**Trạng thái mạng** của phiên hiển thị riêng tốc độ khung hình mục tiêu được máy được điều khiển xác nhận, tốc độ máy điều khiển đưa ra khung hình đã giải mã, và tốc độ cửa sổ hiển thị khung hình mới. Khi màn hình đứng yên, số đo có thể giảm xuống từ 0 đến vài khung hình mỗi giây. Khi thử tần số quét cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục. Ví dụ mục tiêu là 120, giải mã gần 120 nhưng hiển thị khoảng 60, trước tiên hãy kiểm tra tần số quét và hiệu năng hiển thị của màn hình máy điều khiển.
-=======
-会话的「网络状态」中，「显示帧率」是窗口每秒呈现的新画面数。将鼠标悬停在标签或数值上，可查看被控端确认的目标帧率和控制端的解码帧率。静止桌面的读数可以降到每秒零到几帧。测试高刷新率时，让被控画面持续变化。例如目标为 120、解码接近 120、显示约 60 时，先检查控制端显示器的刷新率和呈现性能。
->>>>>>> a427a022
+Trong **Trạng thái mạng**, “FPS hiển thị” cho biết mỗi giây cửa sổ hiển thị bao nhiêu khung hình mới. Di chuột lên nhãn hoặc giá trị của mục này để xem tốc độ khung hình mục tiêu được máy được điều khiển xác nhận và tốc độ máy điều khiển nhận khung hình đã giải mã. Khi màn hình đứng yên, số đo có thể giảm xuống từ 0 đến vài khung hình mỗi giây. Khi thử tần số quét cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục. Ví dụ mục tiêu là 120, giải mã gần 120 nhưng hiển thị khoảng 60, trước tiên hãy kiểm tra tần số quét và hiệu năng hiển thị của màn hình máy điều khiển.
 
 Điều chỉnh tốc độ cuộn ngang và dọc trong **Cài đặt hình ảnh → Độ nhạy con lăn**. Máy điều khiển ghi nhớ giá trị này cho từng máy được điều khiển và tự khôi phục ở lần kết nối sau. Khi điều khiển nhóm trong DeskHub, mỗi thiết bị dùng độ nhạy con lăn riêng của nó.
 
-<<<<<<< origin/mcp
-Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn còn có thể chọn độ phân giải màn hình nền được màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**. Điều chỉnh không cần kết nối lại; khi máy điều khiển cuối cùng ngắt kết nối, chế độ hiển thị trước lần điều chỉnh đầu tiên trong thời gian kết nối được khôi phục. Linux cần ghi hình X11 và máy chủ hiển thị hỗ trợ RandR; Wayland, XWayland và cấu hình hiển thị dùng thu phóng hoặc di chuyển khung nhìn tùy chỉnh hiện chưa được hỗ trợ. Độ phân giải khả dụng do màn hình hoặc máy chủ hiển thị ảo cung cấp; màn hình ảo chỉ có một chế độ sẽ không được tạo thêm chế độ.
-=======
-从 Windows 或 Linux 控制 macOS 时，可在**画面设置 → 互换 Ctrl 与 Command**（或主窗口 **设置 → 键盘**）中开启键位互换，将本地 `Ctrl` 映射为远端 `Command`，将 Windows 的 `Win` 键或 Linux 的 `Super` 键映射为远端 `Control`。从 macOS 控制 Windows 或 Linux 时，也可在同一位置开启，将本地 `Command` 映射为远端 `Ctrl`，将本地 `Control` 映射为远端 `Win` 或 `Super`。
+Khi điều khiển macOS từ Windows hoặc Linux, bạn có thể bật **Hoán đổi Ctrl và Command** trong **Cài đặt hình ảnh** (hoặc **Cài đặt → Bàn phím** ở cửa sổ chính) để `Ctrl` trên máy này thành `Command` trên máy từ xa, và phím `Win` của Windows hoặc `Super` của Linux thành `Control` trên máy từ xa. Khi điều khiển Windows hoặc Linux từ macOS, cùng tùy chọn này biến `Command` trên máy này thành `Ctrl` trên máy từ xa, và `Control` trên máy này thành `Win` hoặc `Super` trên máy từ xa.
 
-被控端为 Windows、macOS 或 Linux X11 时，还可在 **画面设置 → 分辨率** 中选择当前显示器支持的桌面分辨率。调整无需重连，最后一个控制端断开后会恢复连接期间首次调整前的显示模式。Linux 需要使用 X11 采集及支持 RandR 的显示服务器；Wayland、XWayland 和使用自定义缩放或平移的显示配置暂不支持。可选分辨率由显示器或虚拟显示服务器提供，仅提供一个模式的虚拟屏不会额外生成模式。
->>>>>>> a427a022
+Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn còn có thể chọn độ phân giải màn hình nền được màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**. Điều chỉnh không cần kết nối lại; khi máy điều khiển cuối cùng ngắt kết nối, chế độ hiển thị trước lần điều chỉnh đầu tiên trong thời gian kết nối được khôi phục. Linux cần ghi hình X11 và máy chủ hiển thị hỗ trợ RandR; Wayland, XWayland và cấu hình hiển thị dùng thu phóng hoặc di chuyển khung nhìn tùy chỉnh hiện chưa được hỗ trợ. Độ phân giải khả dụng do màn hình hoặc máy chủ hiển thị ảo cung cấp; màn hình ảo chỉ có một chế độ sẽ không được tạo thêm chế độ.
 
 <p align="center">
   <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên từ xa hiện tại: độ phân giải, chất lượng hình ảnh, tốc độ khung hình ghi hình và tùy chọn hình ảnh; nền là ảnh minh họa trang công khai" />
@@ -338,59 +281,38 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 
 | Cài đặt | Giải thích |
 | --- | --- |
-<<<<<<< origin/mcp
 | Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 13 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew và Tiếng Việt, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
-| Codec video | Mặc định H.264 / H.265: dùng H.265 khi cả hai bên hỗ trợ, nếu không thì dùng H.264. Cũng có thể chọn AV1. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
+| Codec video | Chọn H.264, H.265 hoặc AV1. Mặc định là H.265, tự chuyển về H.264 khi một trong hai bên không hỗ trợ. Chọn H.264 nếu chỉ muốn dùng H.264. Khi nâng cấp, tùy chọn gộp H.264 / H.265 cũ được chuyển thành H.265, còn AV1 được giữ nguyên. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
 | Mã hóa tải thấp | Mặc định bật; từ lần kết nối máy tính tiếp theo, ưu tiên dùng thiết lập tải thấp mà bộ mã hóa hỗ trợ |
 | Tạm dừng video khi thu nhỏ | Mặc định bật; thu nhỏ cửa sổ điều khiển thông thường giúp giảm tải giải mã video trên máy này. Âm thanh từ xa đang bật vẫn phát khi cửa sổ mất tiêu điểm hoặc bị thu nhỏ; muốn tắt tiếng, nhấn nút loa trên thanh công cụ của phiên |
-| Bật kết nối IP | Mặc định bật; lưu sẽ bật/tắt IP trực tiếp ngay. Tắt sẽ ngắt phiên IP, dừng lắng nghe và ẩn nút chế độ cửa sổ chính, giữ trạng thái sau khi khởi động lại |
+| Hoán đổi Ctrl và Command khi điều khiển Windows và Linux | Có trên macOS, mặc định tắt. Khi điều khiển Windows hoặc Linux, `Command` gửi `Ctrl` và `Control` gửi `Win` hoặc `Super`. Bạn cũng có thể đổi tùy chọn này trong menu Cài đặt hình ảnh trên thanh công cụ phiên. |
+| Hoán đổi Ctrl và Command khi điều khiển macOS | Có trên Windows và Linux, mặc định tắt. Khi điều khiển macOS, `Ctrl` gửi `Command` và `Win` hoặc `Super` gửi `Control`. Bạn cũng có thể đổi tùy chọn này trong menu Cài đặt hình ảnh trên thanh công cụ phiên. |
+| Chế độ kết nối | Chỉ kết nối ID, Chỉ kết nối IP trực tiếp, hoặc ID và IP trực tiếp. Bản cài đặt mới mặc định dùng ID và IP trực tiếp. |
 | Buộc kết nối qua relay | Khi tắt, tự chọn phương thức kết nối, cho phép P2P và chuyển sang TURN relay khi cần; khi bật, chỉ kết nối qua relay |
 | Lưu ảnh xem trước màn hình từ xa | Mặc định bật, lưu ảnh xem trước màn hình từ xa; khi tắt, vùng hình thu nhỏ hiển thị nền tảng máy được điều khiển và xóa ảnh xem trước hiện có, giữ lịch sử kết nối và mật khẩu |
+| Chỉ phát âm thanh trên máy điều khiển | Mặc định tắt. Bật và lưu trên máy được điều khiển. Máy được điều khiển tắt tiếng khi máy điều khiển đầu tiên bắt đầu nghe, và bật lại khi máy cuối cùng dừng nghe hoặc ngắt kết nối. Trên Windows và Linux, tùy chọn này áp dụng cho thiết bị phát mặc định; ứng dụng phát ra thiết bị khác vẫn có thể phát trên máy được điều khiển. macOS cần phiên bản 14.2 trở lên và quyền ghi âm thanh hệ thống. |
 | Bật chế độ riêng tư khi có kết nối đến | Mặc định tắt. Khi bật, chế độ riêng tư tự bật khi máy này được kết nối từ xa. Trong phiên cũng có thể chuyển qua thanh công cụ của máy điều khiển |
+| Chế độ màn hình riêng tư | Windows x64 và macOS mặc định dùng **Màn hình thông báo riêng tư** và có thêm **Màn hình đen**. Trên máy Windows x86 được điều khiển, chỉ chọn được **Tắt màn hình vật lý**; hai chế độ còn lại bị làm mờ. Chọn **Tắt màn hình vật lý** rồi lưu để dùng chế độ này ở lần bật chế độ riêng tư tiếp theo. Windows dùng driver màn hình ảo của CrossDesk, macOS 14 trở lên dùng màn hình ảo. Tắt chế độ riêng tư hoặc ngắt kết nối sẽ khôi phục các màn hình. Linux X11 luôn dùng **Màn hình đen** và không có ô chọn chế độ. Phiên Wayland hiện chưa hỗ trợ chế độ riêng tư. |
+| Cho phép mở khóa chế độ riêng tư khi đang được điều khiển | Cho phép người ngồi tại máy thoát chế độ riêng tư bằng phím tắt trên bàn phím của máy. Áp dụng cho mọi chế độ màn hình riêng tư. |
 | Khóa màn hình khi ngắt kết nối | Mặc định tắt. Khi bật, máy này yêu cầu khóa màn hình sau khi máy điều khiển cuối cùng ngắt kết nối; cần môi trường desktop hỗ trợ khóa màn hình |
+| Proxy mạng | Trong nhóm Kết nối mạng, chọn proxy hệ thống hoặc nhập thủ công địa chỉ proxy HTTP hay SOCKS5. Nhập thông tin đăng nhập riêng nếu cần. “Kiểm tra proxy” thử bản nháp với dịch vụ tín hiệu ID. “Lưu” áp dụng proxy cho các phiên ID đến và đi trên máy này. Chọn “Không dùng proxy” để quay lại chính sách kết nối trước đó. |
 | Cấu hình máy chủ self-host | Nhấn “Chỉnh sửa” để nhập địa chỉ máy chủ và cổng dịch vụ signaling, bật bằng công tắc bên phải |
 | Tự khởi động cùng hệ thống | Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
 | Bật daemon | Ở chế độ máy tính Windows / macOS / Linux, lưu sẽ bật hoặc tắt ngay tự khởi động lại sau khi thoát bất thường, không cần khởi động lại chương trình; thoát bình thường hoặc đăng xuất sẽ không khởi chạy lại, chế độ console headless không bật tiến trình giám sát tích hợp |
 | Đường dẫn lưu tệp | Chọn thư mục nhận tệp |
 
-Khi đang có bất kỳ phiên CrossDesk nào, các mục định dạng mã hóa video, buộc kết nối qua relay, cấu hình máy chủ self-host, đường dẫn lưu tệp, “Tự khởi động cùng hệ thống” và “Bật daemon” bị làm mờ và khóa, kèm một dòng giải thích ở đầu trang cài đặt. Muốn thay đổi, hãy kết thúc mọi phiên. Nếu chỉ truy cập máy này qua CrossDesk, hãy kết nối bằng một công cụ điều khiển từ xa khác: khi không có phiên CrossDesk, các công tắc hoạt động bình thường.
+Khi đang có bất kỳ phiên CrossDesk nào, các mục định dạng mã hóa video, buộc kết nối qua relay, cấu hình máy chủ self-host, proxy mạng, đường dẫn lưu tệp, “Tự khởi động cùng hệ thống” và “Bật daemon” bị làm mờ và khóa, kèm một dòng giải thích ở đầu trang cài đặt. Muốn thay đổi, hãy kết thúc mọi phiên. Nếu chỉ truy cập máy này qua CrossDesk, hãy kết nối bằng một công cụ điều khiển từ xa khác: khi không có phiên CrossDesk, các công tắc hoạt động bình thường.
 
-Công tắc IP trực tiếp trong nhóm kết nối mạng độc lập với cài đặt relay dùng cho kết nối ID:
+Khi bật proxy mạng, máy tính kết nối tới cả máy chủ tín hiệu lẫn relay TURN/TCP hoặc TURN/TLS qua proxy đó, nên proxy phải cho phép truy cập cả hai đích. Kiểm tra thành công nghĩa là kết nối tới máy chủ tín hiệu ID hoạt động; kết nối relay được xác minh khi phiên bắt đầu. HTTP 403 nghĩa là proxy từ chối đích đang hiển thị. HTTP 407 nghĩa là proxy yêu cầu xác thực. Cổng tín hiệu công cộng mặc định là TCP 9099; kết nối self-host dùng cổng đã cấu hình.
 
-<p align="center">
-  <img src="images/desktop-settings-network-zh.png" width="720" alt="Nhóm kết nối mạng trong cài đặt chung: công tắc bật IP trực tiếp và giải thích hành vi sau khi tắt" />
-=======
-| 语言 | 默认跟随系统，也可手动选择简体中文、繁体中文、英语、俄语、日语、韩语、德语、法语、西班牙语、巴西葡萄牙语、土耳其语或希伯来语，见 [本地化说明](../localization/README.md) |
-| 视频编码格式 | 可选 H.264、H.265 或 AV1。默认选择 H.265，两端支持时使用 H.265，否则回退到 H.264。选择 H.264 可固定使用该格式。升级后，原 H.264/H.265 选项变为 H.265，原 AV1 选项保持不变。Windows 和启用 CUDA 的 Linux x86-64 可在兼容硬件上使用 AV1 硬编和硬解。macOS 使用 SVT-AV1 编码，支持的机型可硬解。桌面端缺少 AV1 硬编或硬解时，分别使用 SVT-AV1 或 dav1d |
-| 低负载编码 | 默认开启，从下一次桌面连接起优先使用编码器支持的低负载设置 |
-| 最小化时暂停视频 | 默认开启，最小化普通控制窗口可减少本机视频解码开销。已开启的远端声音在窗口失焦或最小化时仍会播放，需要静音时点击会话工具栏的扬声器 |
-| 控制 Windows 或 Linux 时互换 Ctrl 与 Command | macOS 客户端可用，默认关闭。控制 Windows 或 Linux 时，`Command` 对应 `Ctrl`，`Control` 对应 `Win` 或 `Super`。也可在会话工具栏的画面设置中即时切换 |
-| 控制 macOS 时互换 Ctrl 与 Command | Windows 和 Linux 客户端可用，默认关闭。控制 macOS 时，`Ctrl` 对应 `Command`，`Win` 或 `Super` 对应 `Control`。也可在会话工具栏的画面设置中即时切换 |
-| 连接模式 | 可选仅 ID 连接、仅 IP 直连、ID/IP 双模式。新安装默认使用 ID/IP 双模式。 |
-| 强制中继连接 | 关闭时自动选择连接方式，允许 P2P 和 TURN 中继回退；开启时仅通过中继连接 |
-| 保存远程画面预览 | 默认开启，保存远程画面预览；关闭后缩略图区域显示被控端平台，并清除已有预览，保留连接记录和密码 |
-| 仅在控制端播放音频 | 在被控端开启并保存，默认关闭。第一个控制端收听时生效，最后一个停止收听或断开时恢复。Windows 和 Linux 处理默认输出，单独指定其他输出的应用仍可能在本机播放。macOS 需 14.2 或更高版本，并允许录制系统音频。 |
-| 被连接时开启隐私屏 | 默认关闭。开启后，本机被远程连接时会自动启用隐私屏。会话中也可从控制端工具栏切换 |
-| 隐私屏模式 | Windows x64 和 macOS 默认显示「隐私提示画面」，也可以选择「纯黑画面」。Windows x86 被控端仅可选择「关闭实体显示器」，其他两项显示为灰色。选择「关闭实体显示器」并保存后，下次开启隐私屏时，Windows 使用 CrossDesk 虚拟显示驱动，macOS 14 及以上使用虚拟显示器。退出隐私屏或断开连接会恢复显示。Linux X11 固定使用「纯黑画面」，设置中没有模式选项。Wayland 暂不支持隐私屏。 |
-| 允许被控时解锁隐私屏 | 开启后，本机用户可以用快捷键退出隐私屏。此设置适用于所有隐私屏模式。 |
-| 连接断开后锁屏 | 默认关闭。开启后，最后一个控制端断开连接时会请求锁定本机，需要桌面支持锁屏 |
-| 网络代理 | 在网络连接设置中选择「系统代理」或「手动设置」。手动填写 HTTP 或 SOCKS5 地址，可单独填写账号和密码。「检测」使用草稿连接 ID 信令服务，「保存」后对本机发起和接受的 ID 会话生效。选择「不使用代理」恢复原来的连接策略。 |
-| 自托管配置 | 点击“编辑”填写服务器地址和信令服务端口，使用右侧开关启用 |
-| 开机自启 | Windows 安装版 Release：使用现有 ID、密码在登录前提供远控；用户登录后 GUI 自动启动并接入后台服务，恢复完整功能。Windows 便携版和 Debug 不支持此开关。开启后，登录桌面时 CrossDesk 自动启动到系统托盘，可从托盘打开主窗口。 |
-| 启用守护进程 | Windows / macOS / Linux 桌面模式保存后立即启用或停用异常退出后的自动重启，无需重启程序；正常退出或注销不会重新拉起，无头控制台模式不启用内置守护 |
-| 文件保存路径 | 选择接收文件的目录 |
+Proxy HTTP đã lưu từ bản cũ vẫn chỉ dùng cho tín hiệu sau khi nâng cấp. Muốn video, âm thanh, thao tác nhập và tệp cũng đi qua proxy, hãy chọn **Thiết lập thủ công** rồi lưu. Chế độ proxy hệ thống đọc một địa chỉ proxy cố định; mạng yêu cầu PAC/WPAD hoặc ngoại lệ theo từng đích cần một địa chỉ nhập thủ công dùng được cho cả hai dịch vụ. Máy Windows được điều khiển chạy trước khi đăng nhập cần truy cập được địa chỉ proxy đã lưu. Tên người dùng và mật khẩu của HTTP Basic và SOCKS5 được gửi qua kết nối TCP từ ứng dụng tới proxy, vì vậy chỉ dùng các chế độ này trên mạng tin cậy.
 
-选择网络代理后，信令和远控中继都经本机指定的代理。远控使用 TURN/TCP 或 TURN/TLS，代理需允许访问信令和中继两个目标。检测成功只表示 ID 信令可达，中继在实际会话中验证。检测显示 HTTP 403 表示代理拒绝连接所示目标，407 表示代理要求认证。官方代理信令入口默认使用 TCP 9099，自托管使用所填端口。
+Trên điện thoại và máy tính bảng Android, iOS / iPadOS và HarmonyOS, mở **Cài đặt → Máy chủ → Proxy mạng**. Địa chỉ HTTP đã có ban đầu chỉ áp dụng cho tín hiệu. Muốn phiên điều khiển từ xa đi qua proxy, bật **Dùng proxy cho phiên điều khiển từ xa**, nhập một proxy HTTP hoặc SOCKS5 cho phép truy cập không cần xác thực, rồi chạm **Hoàn tất**. Xóa địa chỉ để quay lại kết nối trực tiếp.
 
-旧版已保存的 HTTP 代理仍以「仅信令」工作。要让音视频、输入和文件也经代理，请选择「手动设置」并保存。系统模式读取固定代理地址，要求 PAC/WPAD 或按目标匹配例外的环境应手动选择适用于两个服务的代理。Windows 登录前的后台需要能访问保存的代理地址。HTTP Basic 和 SOCKS5 用户名密码认证均通过客户端到代理的 TCP 连接发送，请在可信网络上使用。
-
-在 Android、iOS / iPadOS 和鸿蒙手机或平板上，打开 **设置 → 服务器 → 网络代理**。原有 HTTP 地址默认仅用于信令。要通过代理远控，请打开「远控数据也使用代理」，填写免认证的 HTTP 或 SOCKS5 代理地址并点「完成」。清空地址可恢复直连。
-
-网络连接分组可以选择连接模式，也可以单独配置 ID 连接的中继设置。
+Chế độ kết nối trong nhóm kết nối mạng độc lập với cài đặt relay dùng cho kết nối ID:
 
 <p align="center">
-  <img src="images/desktop-settings-network-zh.png" width="720" alt="常规设置中的网络连接分组" />
->>>>>>> a427a022
+  <img src="images/desktop-settings-network-zh.png" width="720" alt="Cài đặt kết nối mạng" />
 </p>
 
 <details>
@@ -407,11 +329,7 @@ relay_start_bitrate_bps = 1500000
 disable_receiver_padding_probing = true
 ```
 
-<<<<<<< origin/mcp
-Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Giá trị mặc định trên máy tính là 2.5 Mbps và 1.5 Mbps, phạm vi cho phép là 300000–20000000; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
-=======
-两个值的单位均为 bps，分别控制本机原生媒体发送端在 P2P / IP 直连和 TURN 中继路径上的拥塞控制起始估计。桌面端默认值为 2.5 Mbps 和 1.5 Mbps，允许范围为 300000–20000000；缺失或非法值使用对应默认值，启动时补写到配置文件。如果填写的值无效，主窗口底部会显示受影响的配置项和采用的默认值。提示可随时关闭，显示期间仍可连接设备。连接后仍按网络反馈动态调整，桌面墙带宽预算继续生效。观看远程画面时，应修改发送画面的被控端配置。浏览器连接使用独立的带宽控制，不受这两个选项影响。
->>>>>>> a427a022
+Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Giá trị mặc định trên máy tính là 2.5 Mbps và 1.5 Mbps, phạm vi cho phép là 300000–20000000; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Nếu một giá trị đã nhập không hợp lệ, cuối cửa sổ chính hiện một thông báo có thể đóng, nêu tùy chọn bị ảnh hưởng và giá trị mặc định của nó; bạn vẫn kết nối tới thiết bị được khi thông báo đang hiển thị. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
 
 Trên macOS / Linux, tệp này mặc định ở `~/.cache/CrossDesk/` (khi đặt `XDG_CACHE_HOME`, dùng `CrossDesk/` trong thư mục đó); bản Release đã cài đặt trên Windows ở `%LOCALAPPDATA%\CrossDesk\cache\`, Windows Debug dùng `cache/` trong thư mục làm việc, bản portable dùng `data/` bên cạnh tệp thực thi.
 
@@ -449,13 +367,9 @@ Thiết bị hỗ trợ đăng ký xem trước có thể tạm dừng truyền 
 
 ### Phản hồi và nhật ký chẩn đoán
 
-<<<<<<< origin/mcp
-Mở **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán** trong cửa sổ chính, rồi tìm tệp ZIP theo đường dẫn hiển thị trên giao diện. `environment.txt` liệt kê phiên bản, commit mã nguồn và khoảng thời gian mà từng nhật ký bao phủ. Khi xử lý sự cố kết nối trước lúc đăng nhập Windows, xem phần cuối nhật ký của máy chủ nền trong `host/`, mỗi tệp tối đa 2 MiB. Nếu thiếu nhật ký, trước tiên hãy xem trạng thái xuất trong `environment.txt`.
-=======
-打开主窗口 **☰ → 反馈与建议 → 导出诊断日志**，按界面显示的路径找到 ZIP。排查 Windows 屏幕采集问题时，先看 `crossdesk-wgc.log`。服务和会话助手的日志分别在 `service/` 和 `session_helper/` 下。后台主机使用独立目录时，其日志归入 `host/`。如果主机在本次前台运行期间断开，仍会尝试读取它上次报告的目录，并在清单中注明。便携版会话助手回退到用户目录时，其日志归入 `profile/session_helper/`。
+Mở **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán** trong cửa sổ chính, rồi tìm tệp ZIP theo đường dẫn hiển thị trên giao diện. Với sự cố ghi hình trên Windows, bắt đầu từ `crossdesk-wgc.log`. Nhật ký của dịch vụ và tiến trình hỗ trợ phiên nằm trong `service/` và `session_helper/`. Nhật ký của máy chủ nền có thư mục nhật ký riêng nằm trong `host/`. Nếu máy chủ nền ngắt kết nối trong phiên giao diện hiện tại, công cụ xuất sẽ kiểm tra các thư mục mà nó báo cáo lần cuối và ghi chú điều này trong manifest. Nếu tiến trình hỗ trợ phiên của bản portable dùng hồ sơ tài khoản của nó, xem trong `profile/session_helper/`.
 
-诊断包收集当前日志及最多三份轮转备份，`.1.log` 是最新的备份。日志内容合计最多 24 MiB，超出预算时优先保留当前日志和较新备份的末尾。`environment.txt` 列出版本、源码提交、每份已导出日志的时间范围，以及截取或读取失败的情况。
->>>>>>> a427a022
+Gói nén gồm nhật ký hiện tại và tối đa ba tệp đã xoay vòng cho mỗi nhật ký. Bản sao lưu mới nhất có đuôi `.1.log`. Tổng dung lượng nội dung nhật ký giới hạn ở 24 MiB. Khi vượt giới hạn, gói giữ phần cuối của từng tệp, dành nhiều chỗ hơn cho nhật ký hiện tại và bản sao lưu mới hơn. `environment.txt` liệt kê phiên bản, commit mã nguồn, khoảng thời gian của từng nhật ký đã xuất, cùng mọi trường hợp bị cắt bớt hoặc đọc lỗi.
 
 Nhật ký được xuất nguyên văn. Trước khi gửi gói nhật ký cho quản trị viên CrossDesk, hãy kiểm tra nhật ký có chứa thông tin cá nhân hay không, và ghi rõ thời điểm xảy ra sự cố, hệ điều hành và phiên bản hai bên, phương thức kết nối và các bước tái hiện. Bản CrossDesk Postcard không có nút gửi phản hồi trên GitHub, nên ảnh minh họa bên dưới (chụp từ bản upstream) còn nút đó.
 
@@ -479,25 +393,18 @@ Trước khi bật giới hạn, xác nhận máy điều khiển định dùng 
 
 | Muốn làm gì | Thao tác |
 | --- | --- |
-<<<<<<< origin/mcp
-| Di chuyển chuột hoặc nhấp vào vị trí cụ thể | Trước tiên thu gọn chuột ảo trong menu nổi. Chọn **Bàn di chuột** để di chuyển con trỏ như trên touchpad, chọn **Chạm trực tiếp** để nhấp thẳng vào vị trí trên hình ảnh |
-| Nhấp chính xác vào mục tiêu nhỏ | Hiện **Chuột ảo**, kéo cạnh trên của thanh chuột để đưa đầu mũi tên ở góc trên bên trái vào mục tiêu. Khi đó chạm vào hình ảnh hoặc nhấn nút trái ảo đều nhấp tại đầu mũi tên |
-| Dùng hai ngón tay thu phóng nội dung trong ứng dụng từ xa | Thoát chế độ chơi game, bật **Cảm ứng gốc** trong menu nổi. Các điểm chạm trên hình ảnh được chuyển cho ứng dụng từ xa xử lý. Nhấn lại nút này để quay về cử chỉ chuột |
-| Chơi game bằng cần điều hướng và nút thao tác | Mở **Chế độ chơi game**. Cần điều hướng mặc định ứng với WASD. Nhấn biểu tượng bánh răng để di chuyển, đổi cỡ hoặc đổi phím cho các điều khiển, và lưu nhiều bố cục trong **Bộ bố cục** |
-=======
-| 只看画面，避免误操作 | 在悬浮菜单开启 **仅观看**。菜单收起后，双指捏合可缩放本机画面，放大后可用双指拖动查看细节。当前连接会释放已按下的键和按钮，暂停向远端发送键鼠、触控和游戏输入。再次开启菜单，点 **仅观看** 即可恢复控制 |
-| 移动鼠标或点击指定位置 | 选 **相对鼠标** 可像用触控板一样移动指针。选 **绝对鼠标** 可直接点击目标位置，显示虚拟鼠标时也可这样操作 |
-| 精确点击小目标 | 显示 **虚拟鼠标**。在相对鼠标模式下，滑动画面将箭头尖端对准目标，再按虚拟左键 |
-| 让鼠标按键跟随指针 | 按键面板初始位于右下角，拖动顶边可单独摆放面板。在 **会话设置 → 鼠标控制** 中开启 **虚拟鼠标按键跟随指针** 后，拖动顶边会同时移动指针和面板 |
-| 用手写笔在远端书写或绘图 | 退出游戏模式，用笔尖直接在远端画面上书写。支持原生笔输入的 Windows 被控端可接收压感和倾斜角，其他被控端按鼠标左键拖动处理。无需开启「原生触控」 |
-| 用双指缩放远端应用的内容 | 在悬浮菜单开启 **原生触控**，画面上的触点交给远端应用处理。在普通模式下，关闭 **原生触控** 可恢复鼠标手势 |
-| 在游戏模式下点选地图 | 被控端支持触摸输入时，打开 **游戏模式**，轻点控件外的传送点即可选中。按住摇杆时也能点选，滑动空白区域仍可转向。如需拖动地图或双指缩放，同时开启 **原生触控** |
-| 用摇杆和动作键玩游戏 | 打开 **游戏模式**。默认摇杆对应 WASD。在悬浮菜单中点 **编辑游戏按键** 可移动控件、调整大小或改键，并在 **布局方案** 中保存多套布局。点 **✓** 返回游戏 |
+| Chỉ xem, không gửi thao tác | Bật **Chỉ xem** trong menu nổi, menu sẽ đóng lại. Chụm hai ngón để thu phóng hình ảnh trên máy này và kéo bằng hai ngón để di chuyển khi đang phóng to. CrossDesk nhả các phím và nút đang giữ, đồng thời tạm dừng bàn phím, con trỏ, cảm ứng và điều khiển game từ xa của kết nối này. Mở menu và nhấn lại **Chỉ xem** để điều khiển tiếp. |
+| Di chuyển chuột hoặc nhấp vào vị trí cụ thể | Chọn **Bàn di chuột** để di chuyển con trỏ như trên touchpad. Chọn **Chạm trực tiếp** để nhấp đúng chỗ bạn chạm, kể cả khi thanh chuột đang hiển thị. |
+| Nhấp chính xác vào mục tiêu nhỏ | Hiện **Chuột ảo**. Ở chế độ bàn di chuột, trượt một ngón tay trên hình ảnh để đưa mũi tên tới mục tiêu, rồi nhấn nút trái ảo. |
+| Di chuyển nút chuột theo con trỏ | Bảng nút chuột ban đầu nằm ở góc dưới bên phải. Kéo cạnh trên của nó để đổi vị trí. Bật **Nút chuột ảo đi theo con trỏ** trong **Cài đặt phiên → Điều khiển chuột** để con trỏ và bảng nút cùng di chuyển. |
+| Viết hoặc vẽ trên máy từ xa bằng bút cảm ứng | Thoát chế độ chơi game rồi viết trực tiếp lên hình ảnh từ xa bằng đầu bút. Máy Windows được điều khiển có hỗ trợ nhập bằng bút gốc sẽ nhận lực nhấn và góc nghiêng; các máy khác xử lý như kéo bằng chuột trái. Không cần bật **Cảm ứng gốc**. |
+| Dùng hai ngón tay thu phóng nội dung trong ứng dụng từ xa | Bật **Cảm ứng gốc**. Các điểm chạm được chuyển cho ứng dụng từ xa xử lý cử chỉ. Khi không ở chế độ chơi game, tắt nó để quay về cử chỉ chuột. |
+| Chọn một điểm trên bản đồ trong chế độ chơi game | Trên máy được điều khiển có hỗ trợ nhập cảm ứng, mở **Chế độ chơi game** rồi chạm vào điểm đến nằm ngoài các nút điều khiển. Bạn có thể chạm trong lúc đang giữ cần điều hướng và vuốt vào vùng trống để xoay hướng. Bật thêm **Cảm ứng gốc** để kéo hoặc chụm bản đồ. |
+| Chơi game bằng cần điều hướng và nút thao tác | Mở **Chế độ chơi game**. Cần điều hướng mặc định ứng với WASD. Trong menu nổi, nhấn **Chỉnh sửa phím chơi game** để di chuyển, đổi cỡ hoặc đổi phím cho các điều khiển. Dùng **Bộ bố cục** để lưu nhiều bố cục. Nhấn dấu tích để chơi tiếp. |
 
-在 iOS、Android 和鸿蒙手机或平板的 **设置 → 会话设置** 中，可选择一个最近连接的设备并开启 **使用设备专属设置**。它从当前全局默认值开始，之后单独保存该设备的输入和画面设置。关闭此开关会清除专属设置并恢复使用全局默认值。会话中修改的画质、帧率和偏好模式在被控端确认后保存。
+Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh, tốc độ khung hình và ưu tiên thích ứng trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
 
-**设置 → 切换应用时进入画中画** 默认开启，适用于所有远端设备。如果希望离开 CrossDesk 时隐藏远端画面，可以关闭此开关。
->>>>>>> a427a022
+**Cài đặt → Vào chế độ hình trong hình khi chuyển ứng dụng** được bật mặc định cho mọi thiết bị từ xa. Tắt nó để ẩn màn hình từ xa khi bạn rời CrossDesk.
 
 **Cảm ứng gốc** chỉ xuất hiện khi máy được điều khiển báo có hỗ trợ. Trên Windows, cần dùng trên desktop người dùng thông thường có hỗ trợ chèn sự kiện cảm ứng. Trên Linux X11, CrossDesk cần quyền ghi `/dev/uinput` và Xorg phải nhận ra màn hình cảm ứng ảo; trên Wayland, desktop portal cần cấp quyền cảm ứng cho phiên chia sẻ hiện tại. HarmonyOS PC cần quyền chèn sự kiện nhập. Khi kết nối tới macOS, hãy dùng **Bàn di chuột** hoặc **Chạm trực tiếp**.
 
@@ -507,25 +414,14 @@ Trước khi bật giới hạn, xác nhận máy điều khiển định dùng 
 
 Ứng dụng iPhone và iPad dùng để điều khiển máy tính từ xa, hiện không thể chia sẻ điện thoại hay máy tính bảng làm màn hình được điều khiển.
 
-<<<<<<< origin/mcp
 1. Cài từ [App Store](https://apps.apple.com/app/id6828859211), yêu cầu hệ thống cụ thể theo trang cửa hàng; bạn cũng có thể dùng Xcode biên dịch và ký theo [hướng dẫn sử dụng và biên dịch iOS](../apps/ios/README.md), mã nguồn hiện nhắm tới iOS 16+.
 2. Nhập ID máy từ xa ở trang chủ, nhấn kết nối và nhập mật khẩu; sau khi kết nối thành công có thể kết nối lại từ “Kết nối gần đây”.
-3. Khi hình ảnh xuất hiện, có thể kéo chuột ảo để ngắm rồi nhấp, hoặc thu gọn nó để dùng cử chỉ **Bàn di chuột** hoặc **Chạm trực tiếp**. Xem [điều khiển cảm ứng](#mobile-input).
+3. Khi hình ảnh xuất hiện, dùng chuột ảo để ngắm rồi nhấp, hoặc dùng chế độ **Chạm trực tiếp** để chạm thẳng vào mục tiêu. Xem [điều khiển cảm ứng](#mobile-input).
 4. Nhấn biểu tượng nổi để mở menu; có thể chuyển màn hình, hiện bàn phím, điều khiển âm thanh hoặc gửi tệp. Tệp nhận nằm trong `Documents/Received` của ứng dụng, có thể xuất bằng nút chia sẻ cạnh trạng thái truyền.
-=======
-1. 从 [App Store](https://apps.apple.com/app/id6828859211) 安装，具体系统要求以商店页面为准；也可按 [iOS 使用与构建说明](../apps/ios/README.md) 使用 Xcode 构建并签名，当前源码目标为 iOS 16+。
-2. 在首页输入对端 ID，点击连接并填写密码；成功连接后可从“最近连接”中重连。
-3. 画面出现后，可用相对鼠标移动指针，再按虚拟左键点击，也可选择绝对鼠标直接点击目标。见 [触控方式](#mobile-input)。
-4. 点击悬浮图标展开菜单，可切换显示器、显示键盘、控制声音或发送文件。收到的文件位于应用的 `Documents/Received`，可通过传输状态旁的分享按钮导出。
->>>>>>> a427a022
 
 Hỗ trợ nhận văn bản từ xa vào clipboard iOS; nhấn **Clipboard** trong menu nổi để gửi văn bản máy này đến máy từ xa. Giới hạn văn bản mỗi lần là **128 KiB**; khi văn bản rỗng hoặc quá giới hạn sẽ hiển thị thông báo.
 
-<<<<<<< origin/mcp
-Ở chế độ chuột, có thể chụm ngón tay để thu phóng hình ảnh trên máy này, rồi dùng hai ngón tay di chuyển khung nhìn sau khi phóng to. Khi thiết bị hỗ trợ hình trong hình và hệ thống cho phép, sau khi nhận khung hình đầu tiên, chuyển sang ứng dụng khác vẫn có thể tiếp tục xem màn hình từ xa trong cửa sổ nhỏ; nhấn cửa sổ nhỏ để quay lại phiên hiện tại. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
-=======
-使用鼠标模式时，双指滑动可滚动远端内容，捏合可缩放本机画面，三指拖动可平移已放大的画面。支持画中画且系统允许时，收到首帧后切换应用可在小窗中继续查看远端画面，点小窗可返回当前会话。应用跟随系统或单独设置的应用语言，支持范围见 [语言说明](../localization/README.md)。
->>>>>>> a427a022
+Ở chế độ chuột trên iOS, chụm ngón tay để thu phóng và kéo bằng ba ngón để di chuyển khung nhìn khi đang phóng to. Vuốt hai ngón tay để cuộn trong ứng dụng từ xa. Khi thiết bị hỗ trợ hình trong hình và hệ thống cho phép, sau khi nhận khung hình đầu tiên, chuyển sang ứng dụng khác vẫn có thể tiếp tục xem màn hình từ xa trong cửa sổ nhỏ; nhấn cửa sổ nhỏ để quay lại phiên hiện tại. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
 
 <a id="android"></a>
 
@@ -533,17 +429,10 @@ Hỗ trợ nhận văn bản từ xa vào clipboard iOS; nhấn **Clipboard** tr
 
 Ứng dụng Android hỗ trợ điện thoại và máy tính bảng arm64 dùng Android 8.0+; có thể tải APK đã ký từ [trang web chính thức](https://www.crossdesk.cn/) hoặc [GitHub Releases](https://github.com/kunkundi/crossdesk/releases) để cài. Để tự biên dịch, xem [hướng dẫn sử dụng và biên dịch Android](../apps/android/README.md).
 
-<<<<<<< origin/mcp
 1. Chạy CrossDesk trên máy tính, nhập ID thiết bị của máy tính ở trang chủ điện thoại, nhập mật khẩu sau khi kết nối.
-2. Chọn chế độ bàn di chuột (touchpad) hoặc chạm trực tiếp trong cài đặt. Hỗ trợ nhấn giữ để nhấp chuột phải, cuộn hai ngón tay, chụm để thu phóng, bàn phím và chuột ngoài.
+2. Chọn chế độ bàn di chuột (touchpad) hoặc chạm trực tiếp trong cài đặt. Vuốt hai ngón tay cùng hướng để cuộn nội dung từ xa, kể cả khi đang phóng to vẫn cuộn được lên xuống hoặc sang ngang; chụm để thu phóng hình ảnh trên máy này, rồi dùng ba ngón tay di chuyển hình ảnh đã phóng to. Hỗ trợ nhấn giữ để nhấp chuột phải, bàn phím và chuột ngoài.
 3. Mở menu nổi để chuyển màn hình, điều chỉnh chất lượng hình ảnh và tốc độ khung hình, dùng chuột ảo, gửi nhận tệp, xem trạng thái mạng và gửi văn bản clipboard. Tệp nhận có thể xuất qua mục lưu.
 4. Khi chuyển ứng dụng, phiên hiện có ưu tiên duy trì qua hình trong hình của hệ thống; nếu không khả dụng, thử dùng dịch vụ foreground có thông báo. Đóng cửa sổ hình trong hình hoặc không khởi động được cơ chế duy trì nền sẽ kết thúc phiên.
-=======
-1. 在电脑上运行 CrossDesk，在手机首页输入电脑端的设备 ID，连接后填写密码。
-2. 在设置中选择相对鼠标（触控板）或绝对位置模式。双指同向滑动滚动远端内容，放大后仍可上下或左右滚动；捏合缩放本机画面，放大后的画面可用三指平移。支持长按右键和外接键鼠。
-3. 展开悬浮菜单，可切换显示器、调节画质与帧率、使用虚拟鼠标、收发文件、查看网络状态，以及发送剪贴板文本。接收的文件可通过保存入口导出。
-4. 切换应用时，已有会话优先通过系统画中画保持；画中画不可用时尝试使用带通知的前台服务。关闭画中画窗口或后台保活未能启动会结束会话。
->>>>>>> a427a022
 
 Android nhận được hình ảnh H.264 và AV1; thiết bị có giải mã HEVC phần cứng còn có thể thương lượng H.265. Ứng dụng Android chỉ dùng làm máy điều khiển. Bạn có thể bật/tắt chế độ riêng tư của máy tính ngay trong menu nổi; nút hiển thị trạng thái được máy tính xác nhận; khi bật sẽ chặn bàn phím và chuột cục bộ của máy tính.
 
@@ -562,11 +451,11 @@ HarmonyOS PC, điện thoại và máy tính bảng đều có bản phát tri�
 
 Hiện là bản phát triển, cần dùng DevEco biên dịch và ký theo [hướng dẫn biên dịch HarmonyOS](../apps/harmony/README.md) rồi mới cài. Ghi màn hình và điều khiển nhập liệu PC cần quyền hệ thống tương ứng; việc nghiệm thu trên thiết bị thật và phiên dài hạn vẫn đang tiến hành; xem quyền cụ thể, khác biệt nền tảng và phạm vi kiểm chứng trong [tài liệu PC](../apps/harmony/desktop-port/README.md) và [tài liệu tính năng di động](../apps/harmony/MOBILE_PARITY.md).
 
-## 连接时自动解锁 Linux
+## Mở khóa Linux khi kết nối
 
-两端使用支持此功能的桌面版，Linux 被控端使用 GDM 登录 GNOME 桌面。控制端勾选 **保存密码** 后，连接到已锁定的本机图形会话时才会提示输入 Linux 账号密码。勾选 **下次直接登录** 后，GDM 验证通过且桌面解锁时，控制端才会把密码存入本机系统凭据库，供下次连接同一设备、同一账号时使用。
+Cập nhật cả hai ứng dụng máy tính. Máy Linux được điều khiển phải có sẵn một phiên GNOME cục bộ do GDM quản lý. Chọn **Nhớ mật khẩu** trên máy điều khiển. Kết nối điều khiển ở chế độ thường tới desktop đang khóa sẽ hỏi mật khẩu tài khoản Linux. Chọn **Tự đăng nhập lần sau** để lưu mật khẩu vào kho thông tin xác thực của hệ thống trên máy điều khiển, sau khi GDM xác thực tài khoản và desktop được mở khóa. Mật khẩu đã lưu chỉ áp dụng cho thiết bị và tài khoản đó.
 
-仅查看和后台桌面墙连接不会触发解锁。需要验证码或其他交互时，请在系统登录界面完成验证。开机首次登录、虚拟桌面和其他桌面环境暂不支持。
+Kết nối chỉ xem và bản xem trước chạy nền trong DeskHub không kích hoạt mở khóa. Bước xác thực bổ sung, chẳng hạn mã dùng một lần, cần hoàn tất trên màn hình đăng nhập của hệ thống. Lần đăng nhập đầu tiên sau khi khởi động, desktop ảo và các môi trường desktop khác hiện chưa nằm trong phạm vi hỗ trợ.
 
 <a id="windows-service"></a>
 
@@ -578,39 +467,25 @@ Windows tự chọn cách ghi hình màn hình khả dụng, không cần đặt
 
 Bản cài đặt mặc định đăng ký dịch vụ khởi động theo yêu cầu; ứng dụng thử khởi động dịch vụ khi chạy; nếu chưa bật chế độ không giám sát, dịch vụ tự thoát khi máy này không còn tiến trình ứng dụng CrossDesk. Bản portable có thể cài dịch vụ trong hộp thoại nhắc hoặc “Cài đặt → Dịch vụ điều khiển khi khóa màn hình”, cần quyền quản trị viên.
 
-<<<<<<< origin/mcp
-Sau khi bật **Tự khởi động cùng hệ thống** trong bản cài đặt Windows, bạn có thể kết nối trước đăng nhập bằng cùng ID và mật khẩu; sau đăng nhập, ứng dụng tự khởi động vào khay hệ thống, kết nối hiện có được giữ. Lần đầu bật công tắc này, ứng dụng chưa gắn vào dịch vụ nền sẽ chuyển ID sang dịch vụ và kết thúc phiên CrossDesk hiện tại, nên khi đang có phiên, dòng dưới nhóm khởi động nói rõ không bật được lúc này. Tắt công tắc này sẽ tắt khởi động không giám sát. **Bật daemon** dùng để khôi phục sau khi giao diện thoát bất thường, là một tùy chọn khác. Bản portable và bản Debug không cung cấp công tắc tự khởi động không giám sát.
-=======
-Windows 安装版开启 **开机自启** 后，可在登录前通过已启用的连接方式远控本机；登录后客户端自动启动到系统托盘，已有连接继续保留。关闭该开关会停用无人值守启动。**启用守护进程** 用于界面异常退出后的恢复，是另一个选项。便携版和 Debug 构建不提供无人值守自启开关。
->>>>>>> a427a022
+Sau khi bật **Tự khởi động cùng hệ thống** trong bản cài đặt Windows, bạn có thể kết nối trước đăng nhập theo chế độ kết nối đang chọn; sau đăng nhập, ứng dụng tự khởi động vào khay hệ thống, kết nối hiện có được giữ. Lần đầu bật công tắc này, ứng dụng chưa gắn vào dịch vụ nền sẽ chuyển ID của nó sang dịch vụ và kết thúc phiên CrossDesk hiện tại, nên khi đang có phiên kết nối bằng ID, dòng dưới nhóm “Khởi động và chạy nền” nói rõ không bật được lúc này. Tắt công tắc này sẽ tắt khởi động không giám sát. **Bật daemon** dùng để khôi phục sau khi giao diện thoát bất thường, là một tùy chọn khác. Bản portable và bản Debug không cung cấp công tắc tự khởi động không giám sát.
 
 Nếu bản cũ đã bật “Tự khởi động cùng hệ thống”, khi nâng cấp ứng dụng giữ nguyên ID thiết bị, mật khẩu và lịch sử ghép đôi, đồng thời tự bật chế độ không giám sát trước đăng nhập. Nếu thông tin xác thực cũ cần chuyển đổi, ứng dụng sẽ hoàn tất ở lần chạy tiếp theo. Thiết lập đã tắt rõ ràng chế độ không giám sát trong bản mới được ưu tiên.
 
-<<<<<<< origin/mcp
-Trước lần bật đầu tiên, chạy ứng dụng và kết nối mạng để lấy ID máy này. Bật sẽ giữ ID, mật khẩu và lịch sử ghép đôi hiện tại; sau đó có thể dùng thông tin kết nối cũ truy cập màn hình đăng nhập.
-=======
-首次启用仅 IP 直连的无人值守时，无需获取设备 ID。使用 ID 连接时须先取得有效的本机 ID。
+Lần đầu bật chế độ không giám sát chỉ dùng IP trực tiếp thì không cần lấy ID thiết bị. Khi kết nối bằng ID, cần có ID hợp lệ của máy này trước.
 
-### 连接时自动解锁 Windows
+### Mở khóa Windows khi kết nối
 
-控制端和 Windows 被控端都需要更新到支持该功能的桌面版。被控端使用与系统架构匹配的 Windows 安装包。在控制端连接设备时勾选 **保存密码**。连接到已锁定的 Windows 桌面时，控制窗口会提示输入远端 Windows 账号密码。可以取消弹窗，继续使用远端登录界面。
+Cập nhật cả hai ứng dụng máy tính và dùng bộ cài khớp với kiến trúc hệ thống của máy Windows được điều khiển. Chọn **Nhớ mật khẩu** khi kết nối từ máy điều khiển. Nếu desktop Windows đang khóa, cửa sổ điều khiển sẽ hỏi mật khẩu tài khoản Windows từ xa. Nhấn Hủy để dùng màn hình đăng nhập của máy từ xa.
 
-勾选 **下次直接登录** 后，Windows 验证成功才会将密码保存到控制端的系统凭据库，并绑定到该设备和 Windows 账号。以后连接该设备时，只要这个 Windows 账号已登录且屏幕已锁定，就能自动解锁。仅保存连接密码不会保存 Windows 密码。设备已解锁、仅查看或后台设备墙连接时不会提示。此功能沿用已有连接权限；只有被控端启用了「仅允许可信设备」时才需要配对。
->>>>>>> a427a022
+Chọn **Tự đăng nhập lần sau** để lưu mật khẩu vào kho thông tin xác thực của hệ thống trên máy điều khiển sau khi Windows chấp nhận mật khẩu. Các lần kết nối ở chế độ thường sau đó có thể tự mở khóa cùng thiết bị và cùng tài khoản Windows. Chỉ lưu mật khẩu kết nối CrossDesk thì không lưu mật khẩu Windows. Desktop đã mở khóa, phiên chỉ xem và kết nối chạy nền của DeskHub không hiện lời nhắc này. Chỉ cần ghép đôi khi máy được điều khiển đã bật chính sách chỉ cho phép thiết bị đáng tin cậy kết nối.
 
 <a id="windows-service-development-update"></a>
 
 ### Cập nhật dịch vụ Windows khi tự triển khai
 
-<<<<<<< origin/mcp
-Chạy trực tiếp ứng dụng vừa biên dịch chỉ thử khởi động dịch vụ đã đăng ký, không sửa đường dẫn chương trình của dịch vụ và không khởi động lại dịch vụ cũ đang chạy. Nếu bàn phím máy tính dùng được nhưng bộ gõ hệ thống không dùng được cả trong Notepad và màn hình khóa, đồng thời nhật ký hiển thị `Secure desktop text injection failed: error=unknown_command`, hãy cập nhật chương trình dịch vụ và đường dẫn đăng ký trước.
+Sau khi di chuyển toàn bộ thư mục ứng dụng, hãy mở `CrossDesk.exe` từ vị trí mới. Nếu bản cài đặt dùng ID thiết bị dùng chung và dịch vụ vẫn trỏ tới thư mục cũ, ứng dụng sẽ hiển thị đường dẫn dịch vụ mới. Xác nhận sửa để tiếp tục dùng ID và lịch sử ghép đôi cũ. Với bản portable, di chuyển thư mục `data` cùng các tệp chương trình. Nếu đã dùng dịch vụ điều khiển khi khóa màn hình, chọn **Sửa chữa (Repair)** khi được hỏi.
 
-Mở **PowerShell với quyền quản trị viên** trong thư mục biên dịch đầy đủ chứa bản mới của `CrossDesk.exe`, `crossdesk_service.exe` và `crossdesk_session_helper.exe`, thực hiện:
-=======
-移动整个程序目录后，请从新目录手动打开 `CrossDesk.exe`。如果安装版使用共享设备 ID，且服务仍指向旧目录，客户端会显示新服务路径。确认修复后即可继续使用原设备 ID 和配对记录。便携版请一起移动 `data` 目录；使用过锁屏控制服务时，可在提示窗口中点“修复”。
-
-如果日志显示 `Secure desktop text injection failed: error=unknown_command`，也可手动更新服务，恢复锁屏输入。在包含新版 `CrossDesk.exe`、`crossdesk_service.exe` 和 `crossdesk_session_helper.exe` 的完整构建目录中打开**管理员 PowerShell**，执行：
->>>>>>> a427a022
+Bạn cũng có thể cập nhật dịch vụ thủ công nếu nhập liệu trên màn hình khóa không hoạt động và nhật ký hiển thị `Secure desktop text injection failed: error=unknown_command`. Mở **PowerShell với quyền quản trị viên** trong thư mục biên dịch đầy đủ chứa bản mới của `CrossDesk.exe`, `crossdesk_service.exe` và `crossdesk_session_helper.exe`, thực hiện:
 
 ```powershell
 $repair = Start-Process .\CrossDesk.exe -ArgumentList '--service-repair' -Wait -PassThru
@@ -621,19 +496,11 @@ if ($repair.ExitCode -ne 0) {
 
 Trong thời gian khởi động lại dịch vụ, điều khiển từ xa có thể gián đoạn ngắn. Sau khi xong, kết nối lại và kiểm tra riêng nhập liệu trên màn hình thông thường và màn hình khóa. Dịch vụ sẽ dùng chương trình trong thư mục biên dịch này, hãy giữ thư mục đó; khi quay lại bản cài đặt, cài lại gói đầy đủ để khôi phục đăng ký dịch vụ tương ứng.
 
-<<<<<<< origin/mcp
-Nếu đã bật “Tự khởi động cùng hệ thống”, sau khi đổi thư mục biên dịch còn cần dùng ứng dụng mới lưu lại cài đặt này một lần, hoặc chạy `--unattended-enable` của bản mới sau khi ứng dụng thông thường thoát để cập nhật tác vụ khởi động GUI sau đăng nhập. Chỉ sửa dịch vụ không cập nhật đường dẫn chương trình của tác vụ này.
-=======
-若已启用“开机自启”，修复服务后从新目录打开一次安装版客户端，以更新当前用户已有的登录启动任务。
->>>>>>> a427a022
+Nếu đã bật “Tự khởi động cùng hệ thống”, sau khi sửa dịch vụ hãy mở bản cài đặt từ thư mục mới một lần để cập nhật tác vụ khởi động khi đăng nhập hiện có của người dùng hiện tại.
 
 ### Điều khiển từ xa sau khi khởi động nhưng chưa đăng nhập
 
-<<<<<<< origin/mcp
-Bật trong “Cài đặt → Tự khởi động cùng hệ thống” rồi lưu; ID máy này và mật khẩu trên giao diện chính dùng chung trước và sau đăng nhập, không cần nhớ bộ thông tin kết nối khác. Bạn cũng có thể mở **PowerShell với quyền quản trị viên** trong thư mục cài đặt đầy đủ để bật cùng tính năng; trước khi bật bằng CLI lần đầu, đóng ứng dụng thông thường, hoặc dùng ngay công tắc cài đặt trong ứng dụng đang chạy:
-=======
-在“设置 → 开机自启”中开启并保存，登录前后可使用已配置的连接方式及其密码。也可以在完整安装目录中打开**管理员 PowerShell**启用同一功能；首次使用 CLI 启用前，先关闭普通客户端，或直接使用运行中客户端的设置开关：
->>>>>>> a427a022
+Bật trong “Cài đặt → Tự khởi động cùng hệ thống” rồi lưu; chế độ kết nối đang chọn được dùng cả trước và sau đăng nhập, không cần nhớ bộ thông tin kết nối khác. Bạn cũng có thể mở **PowerShell với quyền quản trị viên** trong thư mục cài đặt đầy đủ để bật cùng tính năng; trước khi bật bằng CLI lần đầu, đóng ứng dụng thông thường, hoặc dùng ngay công tắc cài đặt trong ứng dụng đang chạy:
 
 ```powershell
 .\CrossDesk.exe --unattended-enable
@@ -641,21 +508,13 @@ Bật trong “Cài đặt → Tự khởi động cùng hệ thống” rồi l
 .\CrossDesk.exe --unattended-status
 ```
 
-<<<<<<< origin/mcp
-Dùng `device_id` và `password` trả về để kết nối. Bật lại giữ danh tính dùng chung; chứng chỉ gốc của máy chủ tự triển khai cần được cài vào kho tin cậy của máy tính cục bộ.
-=======
-ID 连接使用返回的 `device_id` 和 `password`。IP 直连使用客户端显示的 IP、端口和直连密码。再次启用会保留共享身份；自建服务器的根证书需安装到本地计算机的信任存储。
->>>>>>> a427a022
+Khi kết nối bằng ID, dùng `device_id` và `password` trả về. Khi kết nối IP trực tiếp, dùng địa chỉ IP, cổng và mật khẩu kết nối IP trực tiếp hiển thị trong ứng dụng. Bật lại giữ danh tính dùng chung; chứng chỉ gốc của máy chủ tự triển khai cần được cài vào kho tin cậy của máy tính cục bộ.
 
 Sau khi bật, dịch vụ khởi động cùng Windows, không cần đặt Windows tự đăng nhập hay lưu mật khẩu đăng nhập hệ thống. Thoát giao diện CrossDesk không dừng điều khiển từ xa nền; đăng xuất, chuyển người dùng, khởi động lại dịch vụ hoặc gián đoạn mạng vẫn có thể gây ngắt kết nối.
 
-<<<<<<< origin/mcp
-Trước đăng nhập có thể dùng hình ảnh, bàn phím, chuột, nhiều màn hình và điều khiển màn hình bảo mật. Âm thanh, tệp, clipboard và chế độ riêng tư cần người dùng đăng nhập và chạy giao diện CrossDesk; sau khi thoát giao diện, các tính năng này tạm không khả dụng. Dữ liệu dùng chung nằm ở `%ProgramData%\CrossDeskUnattended`, chỉ quản trị viên và SYSTEM truy cập được; nhật ký của tiến trình chủ không giám sát nằm ở `CrossDesk\logs\unattended` trong thư mục AppData cục bộ của tài khoản SYSTEM.
-=======
-被控记录保存在当前 Windows 用户的近期连接中。登录前建立的连接如果在桌面客户端启动时仍然在线，也会按实际建立时间记录。
+Các kết nối đến được lưu trong lịch sử kết nối gần đây của người dùng Windows hiện tại. Kết nối được thiết lập trước khi đăng nhập, nếu vẫn còn khi ứng dụng máy tính khởi động, sẽ được ghi theo thời điểm bắt đầu thực tế.
 
-登录前可使用画面、键鼠、多屏及安全桌面控制。声音、文件、剪贴板和隐私屏需要用户登录并运行 CrossDesk 界面，退出界面后这些功能暂时不可用。共享资料位于 `%ProgramData%\CrossDeskUnattended`，仅管理员和 SYSTEM 可访问，无人值守宿主的日志位于 SYSTEM 账户本地 AppData 下的 `CrossDesk\logs\unattended`。
->>>>>>> a427a022
+Trước đăng nhập có thể dùng hình ảnh, bàn phím, chuột, nhiều màn hình và điều khiển màn hình bảo mật. Âm thanh, tệp, clipboard và chế độ riêng tư cần người dùng đăng nhập và chạy giao diện CrossDesk; sau khi thoát giao diện, các tính năng này tạm không khả dụng. Dữ liệu dùng chung nằm ở `%ProgramData%\CrossDeskUnattended`, chỉ quản trị viên và SYSTEM truy cập được; nhật ký của tiến trình chủ không giám sát nằm ở `CrossDesk\logs\unattended` trong thư mục AppData cục bộ của tài khoản SYSTEM.
 
 Khi không có màn hình vật lý, ứng dụng thử tạo màn hình ảo, ưu tiên độ phân giải đã ghi nhận, nếu chưa có thì dùng 1920×1080. Kết quả thực tế phụ thuộc trình điều khiển có khả dụng hay không; sau khi kết nối màn hình vật lý ổn định, ứng dụng thử chuyển lại.
 
@@ -664,11 +523,7 @@ Khi không có màn hình vật lý, ứng dụng thử tạo màn hình ảo, �
 .\CrossDesk.exe --unattended-disable
 ```
 
-<<<<<<< origin/mcp
-Tắt “Tự khởi động cùng hệ thống” trong cài đặt tương đương tắt chế độ không giám sát; kết quả bật/tắt bằng CLI cũng phản ánh trên công tắc này. Chỉ tắt hoặc gỡ dịch vụ thì vẫn giữ danh tính của máy. Khi gỡ toàn bộ ứng dụng, có thể chọn xóa ID thiết bị của máy, mật khẩu đã lưu và danh sách thiết bị đáng tin cậy để đăng ký lại sau khi cài lại. Gỡ cài đặt im lặng mặc định giữ danh tính của máy.
-=======
-关闭设置中的“开机自启”等同于禁用无人值守模式；CLI 的启停结果也会反映在该开关中。单独禁用或卸载服务会保留机器身份。卸载客户端时，勾选“同时删除 CrossDesk 本地数据”会清除机器设备 ID 和本机访问密码、可信设备、当前用户的设置和连接记录，以及应用和 Windows 服务日志。保存在 Windows 凭据管理器中的远端连接密码和锁屏密码可能仍会保留。清理后，重新安装并成功注册会获得新的设备 ID 和密码。默认不勾选，静默卸载也会保留这些数据。
->>>>>>> a427a022
+Tắt “Tự khởi động cùng hệ thống” trong cài đặt tương đương tắt chế độ không giám sát; kết quả bật/tắt bằng CLI cũng phản ánh trên công tắc này. Chỉ tắt hoặc gỡ dịch vụ thì vẫn giữ danh tính của máy. Khi gỡ ứng dụng, nếu chọn “Xóa luôn dữ liệu cục bộ của CrossDesk” trong trình gỡ cài đặt Windows, trình gỡ sẽ xóa ID thiết bị của máy và mật khẩu truy cập của máy này, danh sách thiết bị đáng tin cậy, cài đặt và lịch sử kết nối của người dùng hiện tại, cùng nhật ký của ứng dụng và dịch vụ Windows. Mật khẩu kết nối từ xa và mật khẩu màn hình khóa lưu trong Windows Credential Manager có thể vẫn còn. Sau khi xóa sạch, cài lại và đăng ký thành công sẽ nhận ID thiết bị và mật khẩu mới. Hộp chọn này mặc định không được chọn, và gỡ cài đặt im lặng cũng giữ lại các dữ liệu này.
 
 Khi máy chủ self-host từ chối ID của máy này, nhấn **Kết nối lại** trên thanh trạng thái để thử lại ID cũ hoặc chọn **Đăng ký ID thiết bị mới**. Sau khi đăng ký thành công, ứng dụng lưu ID và mật khẩu mới do máy chủ đó cấp; máy điều khiển cần dùng chúng để kết nối lại. Khi máy chủ nền đang giữ kết nối signaling, máy chủ nền sẽ thực hiện kết nối lại và đăng ký.
 

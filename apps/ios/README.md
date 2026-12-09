@@ -289,21 +289,11 @@ portrait home screen and two-column recent-connection grid.
 On iPhone, connecting hides the status bar and lets the Home indicator fade.
 Leaving the session restores the system bars.
 
-<<<<<<< origin/mcp
-On iPhone, Settings → Screen orientation (Hướng màn hình) → Lock landscape after connecting
-(Khóa hướng ngang sau khi kết nối) is disabled by default and saved locally. When enabled, the session
-enters and stays in landscape; when disabled, it follows the device orientation.
-Leaving the session restores portrait, and returning to a background session keeps
-that session's orientation setting. The physical-device monitoring that released
-the initial landscape hold has been removed. iPad orientation and multitasking
-are unaffected.
-=======
 On iPhone, **Auto-rotate screen** follows the phone’s orientation by default.
 Turn it off to keep the session in landscape. Change it from the session control
 menu or from Settings → Session settings → Screen orientation. Both use the
 selected device’s preferences when enabled and the global defaults otherwise.
 Leaving a session restores portrait. iPad keeps its system orientation.
->>>>>>> a427a022
 
 ## External keyboard and mouse
 
@@ -593,15 +583,6 @@ restores the centered view.
 
 ## Touch controls and device validation
 
-<<<<<<< origin/mcp
-The 140 × 68 pt virtual mouse appears in the lower-right corner when the first
-remote frame arrives. Drag its top strip to aim the arrow at its upper-left
-corner. Tapping the remote view or pressing the left button clicks at the arrow
-tip. The right button right-clicks there. At the screen edges the video pans
-to keep the buttons within reach.
-Use **Ẩn chuột** in the floating menu to hide the bar. Opening it again in the
-same session restores its position. The bar overlays
-=======
 By default, the 140 × 68 pt virtual mouse appears in the lower-right corner when the first
 remote frame arrives. Drag its top strip to reposition the panel. Enable **Virtual mouse buttons follow the pointer**
 in Mouse control to move the pointer and panel together when dragging the strip. In relative mode, tapping the remote view clicks at the arrow tip.
@@ -612,7 +593,6 @@ the zoomed-in desktop pans at the screen edges to keep the buttons within reach.
 Settings and the floating menu share the virtual mouse visibility preference.
 The app remembers your choice across connections and restarts. Showing the bar
 again in the same session restores its position. The bar overlays
->>>>>>> a427a022
 the video without resizing it and avoids the computer keyboard. Hold either mouse
 button and drag the same finger, including beyond the key bounds, to drag at the
 remote cursor; lifting the finger releases that button. Moving another finger on

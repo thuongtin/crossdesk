@@ -66,13 +66,9 @@ crossdesk-cli 123456789 --quality balanced --fps 8
 crossdesk-cli 123456789 --display 1
 ```
 
-<<<<<<< origin/mcp
-Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080) và ưu tiên độ rõ nét; chỉ số `--display` bắt đầu từ `0`. CLI tương tác mặc định nhắm đầu ra cục bộ 30 FPS, nguồn khung từ xa thích ứng theo thời gian xuất; `--fps` tường minh cố định mục tiêu và yêu cầu xem trước tương ứng. Ở mọi tốc độ khung hình đều ưu tiên giữ độ phân giải; chất lượng và tốc độ thực tế vẫn tùy thiết bị, terminal và đường truyền. Xem thêm tham số trong [README chính](../../README.md#cli) và [hướng dẫn terminal](docs/terminal-client.md).
-=======
-在只能通过代理出网的终端上，可使用 `crossdesk-cli 123456789 --proxy http://proxy.example:8080`。也可以通过环境变量 `CROSSDESK_NETWORK_PROXY` 提供 HTTP 或 SOCKS5 地址。需要认证时，分别使用 `CROSSDESK_PROXY_USERNAME` 和 `CROSSDESK_PROXY_PASSWORD`，避免把密码放在地址或命令行中。MCP 会将这些变量传给原生客户端。代理需允许 ID 信令服务和 TURN 中继。
+Trên terminal chỉ ra Internet được qua proxy, có thể dùng `crossdesk-cli 123456789 --proxy http://proxy.example:8080`. Cũng có thể đặt địa chỉ HTTP hoặc SOCKS5 qua biến môi trường `CROSSDESK_NETWORK_PROXY`. Khi proxy cần xác thực, dùng riêng `CROSSDESK_PROXY_USERNAME` và `CROSSDESK_PROXY_PASSWORD` để không đặt mật khẩu trong địa chỉ hay dòng lệnh. MCP chuyển các biến này cho client gốc. Proxy cần cho phép dịch vụ tín hiệu ID và relay TURN.
 
-默认请求 `high` 画质（最高 1920 × 1080）和清晰度优先策略，`--display` 的索引从 `0` 开始。交互 CLI 默认本地输出目标为 30 FPS，远端供帧会随输出耗时自适应；显式 `--fps` 固定目标和相应预览请求，各帧率下均优先保持分辨率，实际画质与帧率仍取决于设备、终端与链路。更多参数见 [主 README](../../README_ZH.md#cli) 和 [终端使用指南](docs/terminal-client.md)。
->>>>>>> a427a022
+Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080) và ưu tiên độ rõ nét; chỉ số `--display` bắt đầu từ `0`. CLI tương tác mặc định nhắm đầu ra cục bộ 30 FPS, nguồn khung từ xa thích ứng theo thời gian xuất; `--fps` tường minh cố định mục tiêu và yêu cầu xem trước tương ứng. Ở mọi tốc độ khung hình đều ưu tiên giữ độ phân giải; chất lượng và tốc độ thực tế vẫn tùy thiết bị, terminal và đường truyền. Xem thêm tham số trong [README chính](../../README.md#cli) và [hướng dẫn terminal](docs/terminal-client.md).
 
 ## Xem, điều khiển và thoát
 

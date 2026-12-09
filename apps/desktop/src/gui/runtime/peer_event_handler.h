@@ -23,13 +23,10 @@
 namespace crossdesk {
 
 class GuiRuntime;
-<<<<<<< origin/mcp
 namespace gui_detail {
 struct RemoteSession;
 }
-=======
 class Thumbnail;
->>>>>>> a427a022
 namespace lan {
 struct Session;
 }

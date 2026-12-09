@@ -77,12 +77,9 @@
 #include "platform/windows/gui/folder_dialog.h"
 #include "platform/windows/gui/slint_backend.h"
 #include "platform/windows/gui/session_end_observer.h"
-<<<<<<< origin/mcp
 #include "platform/windows/gui/session_return_observer.h"
-=======
 #include "platform/windows/gui/stream_fullscreen.h"
 #include "platform/windows/gui/stream_titlebar.h"
->>>>>>> a427a022
 #include "platform/windows/gui/tray/win_tray.h"
 #include "platform/windows/gui/window_fullscreen_shortcut.h"
 #include "platform/windows/gui/window_icons.h"
@@ -1988,14 +1985,10 @@ void GuiApplication::InitializeUi() {
                           ConfigCenter::CONNECTION_MODE::DIRECT_IP);
 #if _WIN32
   ui_->session_end.Start();
-<<<<<<< origin/mcp
   ui_->session_return.Start();
   // Trình cập nhật có thể khởi động lại CrossDesk khi phiên đang khoá; mọi cửa sổ
   // hiện ra trước khi người dùng quay lại đều tính là hiện lúc vắng mặt.
   if (!IsCurrentSessionUserDesktopActive()) ui_->away_windows.Leave({});
-#elif defined(__APPLE__)
-  ui_->display_wake.Start();
-=======
   ui_->window_shortcut.SetDeskHubCapsLockHandler(
       [this](HWND target, bool down, bool repeat) {
         if (!ui_ || exit_ || ui_->gallery_control_id.empty() ||
@@ -2016,7 +2009,8 @@ void GuiApplication::InitializeUi() {
       }, [this](const MSG& release) { devices_.ObserveWindowKeyRelease(release); })) {
     LOG_WARN("Could not install the window keyboard message hook");
   }
->>>>>>> a427a022
+#elif defined(__APPLE__)
+  ui_->display_wake.Start();
 #endif
   const auto last_presented = config_center_->GetLastPresentedRelease();
   // Fork-owned: only builds carrying the fork's notes for this version present
@@ -2927,29 +2921,18 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     const std::string link(url);
     if (link.starts_with("https://")) OpenUrl(link);
   });
-<<<<<<< origin/mcp
   main->on_open_update_channel([this] { OpenUrl(updater::kReleasePage); });
-=======
-  main->on_open_website([this] { OpenUrl("https://crossdesk.cn"); });
   main->on_prepare_vb_cable([this] {
 #ifdef _WIN32
     std::lock_guard lock(incoming_microphone_mutex_);
     StartVbCableSetupLocked();
 #endif
   });
-  main->on_open_feedback_github([this, main] {
-    if (!OpenUrl("https://github.com/kunkundi/crossdesk/issues/new/choose")) {
-      main->set_feedback_succeeded(false);
-      main->set_feedback_status(UiText(localization::Literal(
-          "无法打开浏览器，请访问 GitHub 项目页面。", localization_language_index_)));
-    }
-  });
   main->on_copy_diagnostics([this](bool failure) {
     const auto text = DiagnosticReport(failure);
     if (text.empty()) return false;
     return SDL_SetClipboardText(text.c_str());
   });
->>>>>>> a427a022
   main->on_export_diagnostic_logs([this] { ExportDiagnosticLogs(); });
   main->on_dismiss_release_welcome([this] {
     ui_->main->set_release_welcome_open(false);
@@ -3734,6 +3717,12 @@ void GuiApplication::RedrawAfterDisplayWake() {
   for (auto& [id, view] : ui_->streams) {
     view.window->window().request_redraw();
     view.presenter.InvalidateSurface();
+    // Cửa sổ xem màn hình phụ cũng dùng bề mặt Metal riêng, cần vẽ lại khung hình đã lưu.
+    for (auto& [slot, display] : view.display_windows) {
+      display.window->window().request_redraw();
+      display.presenter.InvalidateSurface();
+      display.frame->MarkDirty();
+    }
     NotifyVideoFrameReady(*view.session);
   }
   for (auto& [id, notification] : ui_->transfer_notifications)
@@ -5319,22 +5308,17 @@ void GuiApplication::SetStreamKeyboardFocus(StreamView& view, bool focused, int 
     }
     return;
   }
-<<<<<<< origin/mcp
-  if (focus_on_stream_window_ && controlled_remote_id_ == id &&
-      start_keyboard_capturer_ == props->control_mouse_) {
+  if (focus_on_stream_window_ && owns_input) {
     // Kết nối rớt rồi nối lại giữa hai tick (Disconnected rồi Connected) làm
-    // peer_event_handler xoá clipboard_allowed_ mà không nhả quyền điều khiển.
+    // peer_event_handler xoá clipboard_focused_ mà không nhả quyền điều khiển.
     // Khi đó phím vẫn tới máy kia còn clipboard bị hoãn cho tới lần đổi focus
     // kế tiếp, nên dán ra nội dung cũ. Đặt lại cờ ngay khi cửa sổ vẫn giữ focus.
-    if (props->control_mouse_ && !props->clipboard_allowed_.load()) {
+    if (props->control_mouse_ && !props->clipboard_focused_.load()) {
       CLIPBOARD_LOG("Clipboard sync restored for the focused stream after a reconnect");
       AllowStreamClipboard(props);
     }
     return;
   }
-=======
-  if (focus_on_stream_window_ && owns_input) return;
->>>>>>> a427a022
   if (!controlled_remote_id_.empty()) ReleaseControl();
   if (!props->display_input_supported_ && props->peer_ &&
       (display || props->legacy_display_input_.Target() >= 0) &&
@@ -5343,14 +5327,6 @@ void GuiApplication::SetStreamKeyboardFocus(StreamView& view, bool focused, int 
   controlled_remote_id_ = id;
   ui_->input_display = slot;
   focus_on_stream_window_ = true;
-<<<<<<< origin/mcp
-  start_keyboard_capturer_ = props->control_mouse_;
-  CLIPBOARD_LOG("Stream focus gained: control={}", props->control_mouse_);
-  AllowStreamClipboard(props);
-}
-
-void GuiApplication::AllowStreamClipboard(const std::shared_ptr<RemoteSession>& props) {
-=======
 #if defined(_WIN32) || defined(__APPLE__)
   // The hook may see the next shortcut before Slint dispatches a pointer leave.
   const auto target = StreamKeyboardTarget(window);
@@ -5370,7 +5346,11 @@ void GuiApplication::AllowStreamClipboard(const std::shared_ptr<RemoteSession>& 
     }
   }
 #endif
->>>>>>> a427a022
+  CLIPBOARD_LOG("Stream focus gained: control={}", props->control_mouse_);
+  AllowStreamClipboard(props);
+}
+
+void GuiApplication::AllowStreamClipboard(const std::shared_ptr<RemoteSession>& props) {
   {
     std::unique_lock lock(remote_sessions_mutex_);
     for (const auto& [_, session] : remote_sessions_)
@@ -6107,12 +6087,9 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   if (status == MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
     std::lock_guard lock(props->remote_version_mutex_);
     remote_platform = props->remote_platform_;
-<<<<<<< origin/mcp
     capture_status_supported = props->remote_capture_status_supported_;
     remote_capture_state = props->remote_capture_state_;
-=======
     wayland_share_ended = props->wayland_share_ended_;
->>>>>>> a427a022
     // Wait for host_info: a version still in transit is not a legacy peer.
     if (props->remote_host_info_received_ && !props->remote_update_dismissed_) {
       remote_update_available = props->remote_app_version_.empty() ||
@@ -6163,8 +6140,7 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
                      : std::string{}));
   const bool waiting_for_frame =
       status == MiniRtcConnectionStatus::MiniRtcConnectionConnected &&
-<<<<<<< origin/mcp
-      !stream->get_has_frame();
+      !hevc_timeout && !wayland_share_ended && !stream->get_has_frame();
   const uint64_t now_ticks = SDL_GetTicks();
   if (!waiting_for_frame) {
     view.frame_wait_since.reset();
@@ -6181,9 +6157,6 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
     MiniRtcSendReliableDataFrame(props->peer_, message.data(), message.size(),
                                  props->control_data_label_.c_str());
   }
-=======
-      !hevc_timeout && !wayland_share_ended && !stream->get_has_frame();
->>>>>>> a427a022
   // Once the peer is connected, the frame-waiting hint replaces the
   // connection status. Keeping these states mutually exclusive also avoids a
   // transient overlap when both properties are synchronized in one tick.

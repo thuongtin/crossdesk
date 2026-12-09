@@ -151,18 +151,13 @@ private:
   void RequestVideoPresent();
   void UpdateVideoFrameScheduler();
   void SyncStreamKeyboardFocus();
-<<<<<<< origin/mcp
-  void SetStreamKeyboardFocus(StreamView& view, bool focused);
-  bool AcceptStreamInput(StreamView& view);
-  // Giao clipboard cho phiên đang giữ focus và gửi bản sao chép còn hoãn.
-  void AllowStreamClipboard(const std::shared_ptr<RemoteSession>& props);
-=======
   bool RequestWindowFullscreen(StreamView& view);
   bool WindowFullscreenKeyDown();
   void SetStreamKeyboardFocus(StreamView& view, bool focused, int slot = -1);
   bool UpdateStreamKeyboardCapture(StreamView& view);
   bool AcceptStreamInput(StreamView& view, int slot = -1);
->>>>>>> a427a022
+  // Giao clipboard cho phiên đang giữ focus và gửi bản sao chép còn hoãn.
+  void AllowStreamClipboard(const std::shared_ptr<RemoteSession>& props);
   void SyncIncomingControllers();
   void SyncTrustedDevices();
   void SyncFileTransferNotifications();

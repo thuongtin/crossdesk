@@ -851,65 +851,16 @@ int PlatformMouseController::SendWaylandMouseCommand(const Mouse& mouse, int dis
         if (sent && outside) {
           sent = NotifyWaylandPointerMotion((pixel_x - anchor_x) / scale,
                                             (pixel_y - anchor_y) / scale);
-        } else if (!sent && !require_absolute && known && moved) {
-          sent = NotifyWaylandPointerMotion(dx, dy);
+        } else if (!sent && known) {
+          // require_absolute (gói nút chuột) chỉ bỏ lối tắt "đã ở đúng chỗ" ở trên để
+          // gửi lại vị trí absolute trước. Nếu portal từ chối absolute thì vẫn dùng vị
+          // trí đã đạt trước đó hoặc bước relative như hover, để không mất lần nhấn.
+          sent = !moved || NotifyWaylandPointerMotion(dx, dy);
         }
       }
-<<<<<<< origin/mcp
-
-      const uint32_t stream = wayland_absolute_stream_id_;
-      const int portal_width =
-          wayland_portal_space_width_ > 0 ? wayland_portal_space_width_ : width;
-      const int portal_height = wayland_portal_space_height_ > 0
-                                    ? wayland_portal_space_height_
-                                    : height;
-      const double abs_x = norm_x * static_cast<double>(width);
-      const double abs_y = norm_y * static_cast<double>(height);
-      const double max_x = std::nextafter(static_cast<double>(width), 0.0);
-      const double max_y = std::nextafter(static_cast<double>(height), 0.0);
-      const double send_x = std::clamp(abs_x, 0.0, std::max(max_x, 0.0));
-      const double send_y = std::clamp(abs_y, 0.0, std::max(max_y, 0.0));
-      const bool can_use_relative = last_display_index_ == display_index &&
-                                    last_norm_x_ >= 0.0 && last_norm_y_ >= 0.0;
-      const double rel_dx =
-          (norm_x - last_norm_x_) * static_cast<double>(portal_width);
-      const double rel_dy =
-          (norm_y - last_norm_y_) * static_cast<double>(portal_height);
-
-      auto accept_motion = [&]() {
-        last_display_index_ = display_index;
-        last_norm_x_ = norm_x;
-        last_norm_y_ = norm_y;
-        wayland_absolute_disabled_logged_ = false;
-        return 0;
-      };
-
-      // require_absolute (gói nút chuột) chỉ bỏ lối tắt "đã ở đúng chỗ" ở trên để
-      // gửi lại vị trí absolute trước. Nếu portal từ chối absolute thì vẫn dùng vị
-      // trí đã đạt trước đó hoặc bước relative như hover, để không mất lần nhấn.
-      auto try_relative_fallback = [&]() -> bool {
-        if (!can_use_relative) {
-          return false;
-        }
-        if (std::abs(rel_dx) < 1e-6 && std::abs(rel_dy) < 1e-6) {
-          // Con trỏ đã nằm đúng vị trí đích từ lần di chuyển được chấp nhận trước.
-          return true;
-        }
-        if (NotifyWaylandPointerMotion(rel_dx, rel_dy)) {
-          return true;
-        }
-        return false;
-      };
-
-      if (wayland_absolute_mode_ == WaylandAbsoluteMode::kDisabled) {
-        if (try_relative_fallback()) {
-          return accept_motion();
-        }
-=======
       if (!sent) {
         // The absolute step can succeed even when the relative step fails.
         last_display_index_ = -1;
->>>>>>> a427a022
         if (!wayland_absolute_disabled_logged_) {
           wayland_absolute_disabled_logged_ = true;
           LOG_ERROR("Wayland portal pointer positioning failed");

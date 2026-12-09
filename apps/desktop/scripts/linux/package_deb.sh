@@ -232,12 +232,8 @@ Depends: libc6 (>= 2.31), libstdc++6 (>= 10), libx11-6, libxext6,
  libxrender1, libxft2, libfribidi0, libxrandr2, libxfixes3, libxcursor1, libxi6, libxcb1, libxcb-randr0,
  libxcb-xtest0, libxcb-xinerama0, libxcb-shape0, libxcb-xkb1,
  libxcb-xfixes0, libxv1, libxtst6, $ALSA_RUNTIME_DEP, libsndio7.0,
-<<<<<<< origin/mcp
- libxcb-shm0, libpulse0, libdrm2, libdbus-1-3, libgl1,
- $GUI_RUNTIME_DEPS,
-=======
  libxcb-shm0, libpulse0, libdrm2, libdbus-1-3, libsystemd0 (>= 245), libgl1,
->>>>>>> a427a022
+ $GUI_RUNTIME_DEPS,
  fuse3 (>= 3.2) | fuse (>= 2.9)$extra_depends
 Recommends: $RECOMMENDS
 Conflicts: $other_package

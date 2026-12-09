@@ -95,15 +95,10 @@ inline int ApplyMainWindowStrings(
   trust.set_close(Text(localization::message_close[language]));
   auto& feedback = window->global<ui::FeedbackStrings>();
   feedback.set_title(Text(localization::Literal("反馈与建议", language)));
-<<<<<<< origin/mcp
-=======
   feedback.set_copy_current(Text(localization::Literal("复制诊断 ID", language)));
   feedback.set_copy_failure(Text(localization::Literal("复制最近故障信息", language)));
   feedback.set_copied(Text(localization::Literal("已复制到剪贴板", language)));
   feedback.set_copy_failed(Text(localization::Literal("复制失败，请重试", language)));
-  feedback.set_github(Text(localization::Literal("前往 GitHub 反馈", language)));
-  feedback.set_github_hint(Text(localization::Literal("报告问题或提出功能建议。", language)));
->>>>>>> a427a022
   feedback.set_export(Text(localization::Literal("导出诊断日志", language)));
   feedback.set_export_hint(Text(localization::Literal("将 CrossDesk、MiniRTC 日志和基本版本信息保存为 ZIP 文件。", language)));
   feedback.set_exporting(Text(localization::Literal("正在导出…", language)));

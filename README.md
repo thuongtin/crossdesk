@@ -1,13 +1,7 @@
 <div align="center">
-<<<<<<< origin/mcp
   <img src="docs/images/crossdesk-banner.svg" width="420" alt="Logo CrossDesk: biểu tượng bên trái, chữ hai màu bên phải" />
   <p>Ứng dụng điều khiển máy tính từ xa nhẹ, đa nền tảng, hỗ trợ kết nối từ máy tính, trình duyệt, thiết bị di động và terminal; xem và điều khiển tập trung nhiều thiết bị bằng DeskHub.</p>
-  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
-=======
-  <img src="docs/images/crossdesk-banner.svg" width="420" alt="CrossDesk logo with the icon on the left and a two-tone wordmark on the right" />
-  <p>A lightweight, cross-platform remote desktop for computers, browsers, mobile devices, and terminals, with DeskHub for viewing and controlling multiple desktops.</p>
-  <p><a href="https://www.crossdesk.cn/">Website</a> · <a href="https://github.com/kunkundi/crossdesk/releases">Download</a> · <a href="#quick-start">Quick start</a> · <a href="#build">Build guide</a> · <a href="https://web.crossdesk.cn/">Open Web Client</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
->>>>>>> a427a022
+  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#quick-start">Kết nối nhanh</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 <div align="center">
@@ -75,27 +69,15 @@ CrossDesk cho phép bạn kết nối đến máy tính từ xa từ máy tính,
 
 ## Tính năng chính
 
-<<<<<<< origin/mcp
 - **Điều khiển từ xa đa nền tảng:** Máy tính Windows, macOS, Linux điều khiển lẫn nhau; truy cập máy tính từ trình duyệt và ứng dụng iOS / Android native; bản HarmonyOS cho PC và thiết bị di động đang trong giai đoạn phát triển.
 - **Kết nối IP trực tiếp trong mạng LAN:** Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS có thể kết nối đến máy tính bằng IP, cổng và mật khẩu sáu ký tự, không cần dịch vụ signaling đám mây; hỗ trợ cổng riêng, nhớ mật khẩu và hiển thị thiết bị gần đây theo chế độ.
 - **Điều khiển từ terminal:** Xem và điều khiển máy tính từ xa bằng ID thiết bị trong terminal, hỗ trợ hình ảnh ANSI / Kitty / Sixel, thu phóng và di chuyển từng vùng, chế độ lệnh cục bộ liên tục và phần mở rộng Pi; có thể biên dịch riêng.
 - **DeskHub:** Xem trước nhiều thiết bị theo thời gian thực, phân nhóm, phóng to để điều khiển, điều khiển nhóm và gửi tệp hàng loạt.
-- **Hình ảnh và âm thanh:** Mặc định, ứng dụng máy tính ưu tiên H.265 khi cả hai bên đều hỗ trợ và quay về H.264 khi không hỗ trợ; cũng có thể chọn AV1. Máy Windows tương thích và máy Linux x86-64 có CUDA có thể mã hóa và giải mã AV1 bằng phần cứng; máy Mac được hỗ trợ có thể giải mã AV1 bằng phần cứng. Ứng dụng di động gốc có giải mã phần cứng HEVC có thể nhận H.265. Máy điều khiển trên web nhận được H.265 hoặc AV1 khi trình duyệt hỗ trợ codec mà máy được điều khiển đã chọn, nếu không thì dùng H.264. Trong phiên có thể dùng âm thanh từ xa, điều chỉnh chất lượng hình ảnh, tốc độ ghi hình tới 144 FPS trên máy được điều khiển hỗ trợ và độ phân giải màn hình từ xa.
+- **Hình ảnh và âm thanh:** Mặc định, ứng dụng máy tính ưu tiên H.265 khi cả hai bên đều hỗ trợ và quay về H.264 khi không hỗ trợ; cũng có thể chọn H.264 hoặc AV1. Máy Windows tương thích và máy Linux x86-64 có CUDA có thể mã hóa và giải mã AV1 bằng phần cứng; máy Mac được hỗ trợ có thể giải mã AV1 bằng phần cứng. Ứng dụng di động gốc có giải mã phần cứng HEVC có thể nhận H.265. Máy điều khiển trên web nhận được H.265 hoặc AV1 khi trình duyệt hỗ trợ codec mà máy được điều khiển đã chọn, nếu không thì dùng H.264. Trong phiên có thể dùng âm thanh từ xa, điều chỉnh chất lượng hình ảnh, tốc độ ghi hình tới 144 FPS trên máy được điều khiển hỗ trợ và độ phân giải màn hình từ xa.
 - **Cộng tác hằng ngày:** Chuyển nhiều màn hình, bàn phím, chuột và tổ hợp phím, clipboard văn bản; trình duyệt tệp hai khung hỗ trợ duyệt thư mục, truyền tệp và thư mục hai chiều, kéo thả và quản lý tác vụ.
 - **Agent / MCP:** Cấp quyền cho Agent quan sát và thao tác máy tính từ xa qua dịch vụ MCP trên máy này, cung cấp giám sát thời gian thực, tiếp quản thủ công, nhiều phiên, công cụ clipboard và tệp; có thể cài gói MCP tương ứng với nền tảng.
 - **Thiết bị đáng tin cậy:** Ứng dụng máy tính có thể bật giới hạn thiết bị đáng tin cậy để xác minh danh tính thiết bị ngoài mật khẩu kết nối; hỗ trợ sao chép và dán thông tin ghép đôi, thêm trước các thiết bị được phép truy cập máy này.
 - **Triển khai và vận hành:** Kết nối trực tiếp P2P, TURN relay, mã hóa nội dung đa phương tiện SRTP, self-host, điều khiển Windows từ xa trước khi đăng nhập và chạy Linux headless.
-=======
-- **Cross-platform access:** control Windows, macOS, and Linux desktops from computers, browsers, or native iOS / Android clients. HarmonyOS PC and mobile clients are in development.
-- **Direct IP over LAN:** connect to a desktop from Android, iOS, HarmonyOS, or another desktop using an IP address, port, and six-character password without a cloud signaling service. You can change the port, remember passwords, and view recent devices separately by mode.
-- **Terminal controller:** view and control remote desktops by device ID, with ANSI / Kitty / Sixel rendering, zoom and pan, persistent local command mode, a Pi extension, and a build independent of the desktop GUI.
-- **DeskHub:** live multi-device previews, groups, enlarged control, group input, and batch file distribution.
-- **Video and audio:** The default desktop setting prefers H.265 when both peers support it and falls back to H.264. You can also select H.264 or AV1. Compatible Windows and CUDA-enabled Linux x86-64 systems can encode and decode AV1 in hardware. Supported Macs can decode it in hardware. Native mobile clients with hardware HEVC decoding can receive H.265. Web controllers can receive H.265 or AV1 when the browser supports the host’s selected codec, with H.264 as the fallback. Session controls include remote audio, quality, capture rates up to 144 FPS on supported hosts, and remote display resolution.
-- **Everyday controls:** monitor switching, keyboard and mouse input, shortcuts, and text clipboard. A dual-pane file browser supports directory navigation, bidirectional file and folder transfers, drag and drop, and transfer management.
-- **Agent / MCP:** authorize an Agent through a local MCP service to observe and operate remote computers, with live monitoring, manual takeover, multiple sessions, clipboard, and file tools. Install the package for your local platform.
-- **Trusted devices:** optionally restrict desktop access to trusted device identities in addition to the connection password. Copy and paste pairing information to approve devices before they connect.
-- **Deployment:** direct P2P connections, TURN relay, SRTP media encryption, self-hosting, Windows access before sign-in, and Linux headless operation.
->>>>>>> a427a022
 
 <a id="download"></a>
 
@@ -105,8 +87,7 @@ Bản máy tính CrossDesk Postcard (macOS, Windows, Linux) tải từ [Releases
 
 | Nền tảng | Phạm vi hỗ trợ và yêu cầu cài đặt |
 | --- | --- |
-<<<<<<< origin/mcp
-| Windows | **Điều khiển / được điều khiển**; Windows 10+, x64; gói cài đặt `.exe`, cũng hỗ trợ bản portable không cần cài đặt |
+| Windows | **Điều khiển / được điều khiển**; Windows 10+, x64 và x86; bản phát hành của fork có gói cài đặt x64, gói x86 và bản portable có thể tự biên dịch, xem [hướng dẫn biên dịch](docs/BUILD.md#windows) |
 | macOS | **Điều khiển / được điều khiển**; macOS 14.0+; chọn `.pkg` x64 / arm64 theo Intel / Apple Silicon |
 | Linux | **Điều khiển / được điều khiển**; Ubuntu 20.04+, mức cơ sở glibc 2.31; `.deb` amd64 / arm64 |
 | iOS / iPadOS | **Chỉ điều khiển**; cài từ [App Store](https://apps.apple.com/app/id6828859211), xem yêu cầu hệ thống của bản trên cửa hàng tại trang ứng dụng; mã nguồn hiện nhắm tới iOS 16.0+, bạn cũng có thể tự biên dịch và ký |
@@ -117,21 +98,7 @@ Bản máy tính CrossDesk Postcard (macOS, Windows, Linux) tải từ [Releases
 | CLI terminal (bản phát triển) | **Chỉ điều khiển**; nhắm tới phân phối cho macOS / Linux (x64, arm64) và Windows (x64); [cài qua npm](#cli-npm) hoặc biên dịch từ mã nguồn, xem yêu cầu sử dụng trong [tài liệu CLI](apps/cli/README.md) |
 | MCP (bản phát triển) | **Chỉ điều khiển**; thao tác máy từ xa và giám sát hình ảnh trong Codex hoặc DSH; DSH cài một gói plugin, Codex cần Node.js 22+, xem [cài đặt và sử dụng](apps/mcp/README.md) |
 
-Bạn hãy chọn gói cài đặt khớp hệ điều hành và chip của mình theo trang tải xuống. Các tính năng bản phát triển có thể chưa nằm trong gói đã phát hành; xem ghi chú của Release tương ứng để biết chi tiết.
-=======
-| Windows | **Control + host**. Windows 10+, x64 and x86. Installer and portable packages for both architectures. [Build instructions](docs/BUILD_EN.md#windows). |
-| macOS | **Control + host**. macOS 14.0+; x64 / arm64 `.pkg` for Intel / Apple Silicon |
-| Linux | **Control + host**. Ubuntu 20.04+, glibc 2.31 baseline; amd64 / arm64 `.deb` |
-| iOS / iPadOS | **Control only**. Install from the [App Store](https://apps.apple.com/app/id6828859211); check the listing for its OS requirements. Current source targets iOS 16.0+ and can also be built and signed locally |
-| Android | **Control only**. Android 8.0+, arm64; install the signed APK or build from source |
-| HarmonyOS PC (development) | **Control + host**. API 26, arm64; build and sign a HAP with DevEco; physical-device validation is ongoing |
-| HarmonyOS phones / tablets (development) | **Control only**. API 20+, arm64; build and sign a HAP with DevEco; physical-device validation is ongoing |
-| Web | **Control only**. A WebRTC-capable browser; no client installation on the controlling device |
-| Terminal CLI (development) | **Control only**. Distribution targets: macOS / Linux (x64, arm64) and Windows (x64). [Install from npm](#cli-npm) or build from source; see the [CLI guide](apps/cli/README.md) (Chinese) for system requirements and compatibility |
-| MCP (development) | **Control only**. Operate and watch a remote computer in Codex or DSH. DSH needs one plugin package; Codex also needs Node.js 22+. See [installation and usage](apps/mcp/README.md) (Chinese) |
-
-This README describes the current development branch. Check the release notes for the features included in your download.
->>>>>>> a427a022
+README này mô tả nhánh phát triển hiện tại. Hãy xem ghi chú của Release tương ứng để biết những tính năng có trong bản bạn tải về.
 
 - **Linux:** Máy đã có môi trường desktop chọn bản thường `crossdesk-linux-…deb`; máy chủ cần màn hình Xfce độc lập chọn `crossdesk-virtual-desktop-xfce-…deb`. Chọn một trong hai; xem cách cài đặt và khởi động trong [hướng dẫn sử dụng](docs/USER_GUIDE.md#installation) và [chạy headless](docs/HEADLESS.md).
 - **macOS:** Lần chạy đầu, cấp quyền ghi màn hình và trợ năng theo lời nhắc; quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa. [Giải thích về quyền](docs/USER_GUIDE.md#installation)
@@ -164,27 +131,17 @@ cd crossdesk
 
 Khi dùng máy chủ tự triển khai, hai bên cần kết nối cùng dịch vụ; hãy cập nhật máy chủ trước khi nâng cấp ứng dụng. Xem thêm thao tác kết nối và mật khẩu trong [hướng dẫn sử dụng](docs/USER_GUIDE.md#quick-start); khi kết nối thất bại, màn hình đen hoặc không thao tác được bàn phím và chuột, xem [câu hỏi thường gặp](docs/FAQ.md).
 
-**If your network requires a proxy**, open **Settings → General → Network** on the desktop and select the system proxy or enter an HTTP or SOCKS5 proxy. On phones and tablets, enter a proxy that allows unauthenticated access under **Settings → Server → Network proxy** and enable **Use proxy for remote sessions**. The proxy must allow access to both the signaling service and the TURN relay. [Proxy setup and checks](docs/USER_GUIDE_EN.md#settings)
+**Nếu mạng của bạn cần proxy**, trên máy tính mở **Cài đặt → Chung → Kết nối mạng** rồi chọn proxy của hệ thống hoặc nhập proxy HTTP hay SOCKS5. Trên điện thoại và máy tính bảng, nhập một proxy không yêu cầu xác thực trong **Cài đặt → Máy chủ → Proxy mạng** và bật **Dùng proxy cho phiên điều khiển từ xa**. Proxy phải cho phép truy cập cả dịch vụ signaling lẫn TURN relay. [Thiết lập và kiểm tra proxy](docs/USER_GUIDE.md#settings)
 
 <a id="lan-direct"></a>
 
 ### Kết nối IP trực tiếp qua mạng LAN
 
-<<<<<<< origin/mcp
-Trên điện thoại hoặc máy tính bảng, dán địa chỉ hiển thị trên máy tính được điều khiển vào ô **ID thiết bị, IP hoặc tên miền** ở màn hình chính, rồi nhập **Mật khẩu kết nối IP trực tiếp** của máy tính đó. Trên ứng dụng máy tính, làm như sau.
+1. **Tìm địa chỉ trên máy được điều khiển.** Với thiết lập mặc định **ID và IP trực tiếp**, nhấn nút chế độ ở góc trên bên trái để xem địa chỉ và cổng. Nếu máy được điều khiển đang đặt **Chỉ kết nối ID**, hãy chọn chế độ kép trong **Cài đặt → Chung → Kết nối mạng** rồi lưu. Nếu chỉ dùng trong mạng LAN, bạn có thể chọn **Chỉ kết nối IP trực tiếp** tại đó. Lưu thiết lập này sẽ đóng các phiên ID đang mở và dừng signaling ID.
+2. **Nhập địa chỉ trên máy điều khiển.** Trên máy tính, mở giao diện IP trực tiếp. Trên điện thoại hoặc máy tính bảng, dùng ô **ID thiết bị, IP hoặc tên miền** ở màn hình chính. Nhập địa chỉ của máy được điều khiển rồi chọn **Kết nối**. Bạn có thể dùng IPv4, IPv6 hoặc tên miền, ví dụ `192.168.1.20:52888`, `[2001:db8::20]:52888` hoặc `home.example.net`. Cổng mặc định là `52888`.
+3. **Nhập mật khẩu kết nối IP trực tiếp.** Dùng mật khẩu sáu ký tự hiển thị trong giao diện IP trực tiếp của máy được điều khiển. Chữ cái phân biệt hoa thường. Chọn **Nhớ mật khẩu** để kết nối lại từ lịch sử IP trực tiếp.
 
-1. **Chuyển chế độ.** Khi dùng ứng dụng máy tính, nhấn nút chế độ ở góc trên bên trái để chuyển sang **Chế độ kết nối IP**. Nếu không thấy nút, chọn **Bật kết nối IP** trong **Cài đặt → Chung → Kết nối mạng** rồi lưu.
-2. **Nhập địa chỉ.** Trên máy điều khiển, nhập `IP:cổng` hiển thị trên máy được điều khiển, ví dụ `192.168.1.20:52888` hoặc `[2001:db8::20]:52888`, rồi nhấn “Kết nối”. Khi chỉ nhập IP, cổng mặc định là **52888**; hãy căn cứ vào cổng thực tế hiển thị trên giao diện bên kia.
-3. **Nhập mật khẩu.** Nhập **mật khẩu gồm 6 chữ cái tiếng Anh hoặc chữ số** hiển thị trên máy được điều khiển ở chế độ kết nối IP trực tiếp; bạn có thể chọn “Nhớ mật khẩu”. Khi chuyển chế độ, “Kết nối gần đây” cũng chuyển sang lịch sử thiết bị của chế độ tương ứng.
-
-Máy điều khiển và máy tính được điều khiển cần truy cập được nhau trong mạng LAN hoặc VPN; mạng có thể có hoặc không có Internet, phiên kết nối trực tiếp không phụ thuộc dịch vụ signaling đám mây. Trong cửa sổ chính, bạn có thể trực tiếp đổi IP máy này, cổng và mật khẩu. Mặc định bật lắng nghe trên tất cả interface mạng, hỗ trợ IPv4 và IPv6, cho phép kết nối qua giao diện như VPN; có thể điều chỉnh trong “Kết nối mạng” của cài đặt. Tắt “Bật kết nối IP” trong cài đặt sẽ dừng lắng nghe, ngắt các phiên IP trực tiếp và ẩn nút chế độ. Xem [hướng dẫn kết nối IP trực tiếp](docs/USER_GUIDE.md#lan-direct).
-=======
-1. **Find the address on the host.** With the default **ID and direct IP** setting, click the top-left mode button to see the address and port. If the host is set to **ID connections only**, select the dual mode under **Settings → General → Network** and save. For a LAN-only setup, you can select **IP direct only** there. Saving that setting closes active ID sessions and stops ID signaling.
-2. **Enter the address on the controller.** On a desktop, open the Direct IP view. On a phone or tablet, use **Device ID, IP or hostname** on the home screen. Enter the host’s address and select **Connect**. You can use IPv4, IPv6 or a hostname, such as `192.168.1.20:52888`, `[2001:db8::20]:52888` or `home.example.net`. The default port is `52888`.
-3. **Enter the direct IP password.** Use the six-character password shown in the host’s Direct IP view. Letters are case-sensitive. Select **Remember password** to reconnect from the Direct IP history.
-
-The LAN or VPN must allow TCP and UDP traffic between the devices. By default the host listens on the same port across all local interfaces. Selecting **ID connections only** and saving disconnects active IP sessions and stops listening for new ones. [Addresses, ports and firewall settings](docs/USER_GUIDE_EN.md#lan-direct)
->>>>>>> a427a022
+Mạng LAN hoặc VPN phải cho phép lưu lượng TCP và UDP giữa các thiết bị. Mặc định, máy được điều khiển lắng nghe trên cùng một cổng ở mọi interface mạng cục bộ. Chọn **Chỉ kết nối ID** rồi lưu sẽ ngắt các phiên IP đang mở và dừng nhận kết nối mới. [Địa chỉ, cổng và cài đặt tường lửa](docs/USER_GUIDE.md#lan-direct)
 
 <a id="trusted-devices"></a>
 
@@ -249,13 +206,9 @@ Mở truyền tệp trên thanh công cụ phiên để duyệt đồng thời t
 
 ## Thao tác phiên và cài đặt
 
-<<<<<<< origin/mcp
-Phiên từ xa hỗ trợ chuyển màn hình, điều chỉnh chất lượng hình ảnh và tốc độ khung hình, âm thanh, đồng bộ clipboard văn bản và truyền tệp hai chiều. Thanh công cụ cũng cho phép xem trạng thái mạng và điều khiển chế độ riêng tư; trong cài đặt máy tính có thể cấu hình bật/tắt IP trực tiếp, giới hạn thiết bị đáng tin cậy, mã hóa, relay, self-host, tạm dừng video khi thu nhỏ và ngân sách hình ảnh của DeskHub.
-=======
-On a desktop controller, select a monitor tab in the title bar to switch remote screens. Use the tab’s detach button to view and control that monitor in a separate window. Closing the window returns the tab to the main window. The session toolbar also shows network statistics and lets you toggle the privacy screen.
+Trên máy điều khiển là máy tính, chọn thẻ màn hình trên thanh tiêu đề để chuyển màn hình từ xa. Dùng nút tách của thẻ để xem và điều khiển màn hình đó trong một cửa sổ riêng; đóng cửa sổ thì thẻ quay về cửa sổ chính. Thanh công cụ của phiên cũng hiển thị thống kê mạng và cho phép bật/tắt chế độ riêng tư.
 
-To use your microphone in a meeting or recording app on the host, click the microphone button in the desktop session toolbar or select **Share microphone** from the floating menu on iOS, Android or HarmonyOS. Sharing starts off in each session. One controller at a time can share its microphone with a host. [Microphone setup for Windows, macOS and Linux hosts](docs/USER_GUIDE_EN.md#microphone-forwarding)
->>>>>>> a427a022
+Để dùng micrô của bạn trong ứng dụng họp hoặc ghi âm trên máy được điều khiển, nhấn nút micrô trên thanh công cụ phiên của ứng dụng máy tính, hoặc chọn **Chia sẻ micrô** trong menu nổi trên iOS, Android hay HarmonyOS. Mỗi phiên bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. [Thiết lập micrô cho máy được điều khiển Windows, macOS và Linux](docs/USER_GUIDE.md#microphone-forwarding)
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn có thể chọn chế độ mà màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**, không cần kết nối lại. Ứng dụng máy tính và di động native ghi nhớ lựa chọn đã được máy từ xa xác nhận thành công, rồi áp dụng lại khi kết nối lại nếu vẫn được hỗ trợ; khi máy điều khiển cuối cùng ngắt kết nối, máy được điều khiển khôi phục chế độ hiển thị trước lần điều chỉnh đầu tiên của đợt kết nối này. Linux cần ghi hình X11 và RandR; Wayland / XWayland hiện chưa hỗ trợ điều chỉnh này.
 
@@ -370,11 +323,7 @@ Bạn có thể cài ứng dụng điều khiển native từ [App Store](https:
 
 ### Android
 
-<<<<<<< origin/mcp
-Ứng dụng điều khiển native hỗ trợ cảm ứng và bàn phím, chuột ngoài, chuyển nhiều màn hình, gửi nhận tệp, clipboard văn bản và cài đặt hình ảnh. Khi chuyển ứng dụng, ưu tiên duy trì phiên bằng hình trong hình; nếu không hỗ trợ hình trong hình, thử giữ kết nối bằng thông báo nền. Menu nổi cho phép bật/tắt chế độ riêng tư của máy tính. Điện thoại và máy tính bảng Android hiện không thể làm máy được điều khiển.
-=======
-The native controller supports touch, external keyboards and mice, monitor switching, file transfers, text clipboard, and video settings. By default, switching apps opens Picture in Picture when available. You can turn this off in Settings. When Picture in Picture is inactive, the client tries to keep the session connected with a foreground service and notification. Use the floating menu to toggle the computer’s privacy screen. Android phones and tablets cannot currently act as hosts.
->>>>>>> a427a022
+Ứng dụng điều khiển native hỗ trợ cảm ứng và bàn phím, chuột ngoài, chuyển nhiều màn hình, gửi nhận tệp, clipboard văn bản và cài đặt hình ảnh. Mặc định, khi chuyển ứng dụng, phiên vào chế độ hình trong hình nếu thiết bị hỗ trợ; bạn có thể tắt tính năng này trong Cài đặt. Khi không ở chế độ hình trong hình, ứng dụng cố giữ kết nối bằng foreground service kèm thông báo. Menu nổi cho phép bật/tắt chế độ riêng tư của máy tính. Điện thoại và máy tính bảng Android hiện không thể làm máy được điều khiển.
 
 [Hướng dẫn sử dụng](docs/USER_GUIDE.md#android) · [Biên dịch từ mã nguồn](apps/android/README.md)
 
@@ -390,15 +339,9 @@ Bản PC có thể điều khiển và được điều khiển, tái sử dụn
 
 ## Truy cập không giám sát và chạy headless
 
-<<<<<<< origin/mcp
-- **Windows:** CrossDesk Service hỗ trợ điều khiển màn hình khóa, đăng nhập và màn hình bảo mật. Sau khi bật “Tự khởi động cùng hệ thống” trong bản Release đã cài đặt, máy dùng cùng ID và mật khẩu trước và sau đăng nhập; sau khi người dùng đăng nhập, ứng dụng tự khởi động vào khay hệ thống, các kết nối từ xa hiện có vẫn được giữ. Bản portable và Debug không cung cấp công tắc này. Khi không có màn hình, ứng dụng sẽ thử chuẩn bị màn hình ảo và ưu tiên khôi phục độ phân giải đã ghi nhận. Xem giới hạn tính năng và lệnh bật/tắt trong [hướng dẫn Windows không giám sát](docs/USER_GUIDE.md#windows-service).
+- **Windows:** CrossDesk Service hỗ trợ điều khiển màn hình khóa, đăng nhập và màn hình bảo mật. Bật **Tự khởi động cùng hệ thống** trong bản Release đã cài đặt để kết nối được trước khi đăng nhập. Ở chế độ ID, máy dùng cùng ID và mật khẩu trước và sau đăng nhập. Ở chế độ **Chỉ kết nối IP trực tiếp**, dùng địa chỉ LAN, cổng và mật khẩu kết nối IP trực tiếp của máy được điều khiển, kể cả khi máy đó chưa từng nhận ID thiết bị. Sau khi người dùng đăng nhập, ứng dụng tự khởi động vào khay hệ thống, kết nối từ xa hiện có vẫn được giữ. Bản portable và Debug không cung cấp công tắc này. Khi không có màn hình, ứng dụng sẽ thử chuẩn bị màn hình ảo và ưu tiên khôi phục độ phân giải đã ghi nhận. Xem giới hạn tính năng và lệnh bật/tắt trong [hướng dẫn Windows không giám sát](docs/USER_GUIDE.md#windows-service).
 - **macOS:** Trên máy Mac đã đăng nhập nhưng không cắm màn hình, CrossDesk có thể tự tạo màn hình ảo mà không cần cài Snug riêng. Tính năng này có sẵn trong CrossDesk, phần màn hình ảo được chuyển thể từ mã nguồn [Snug 2.8.0](https://github.com/zephyr4123/snug/tree/v2.8.0).
-- **Linux:** Bạn có thể tái sử dụng màn hình hiện có hoặc tạo phiên Xvfb / Xfce độc lập; xem cách thực hiện trong [chạy Linux headless](docs/HEADLESS.md).
-=======
-- **Windows:** CrossDesk Service supports lock screens, sign-in, and secure desktops. Enable **Auto Start** in an installed Release build to connect before sign-in. In ID mode the same ID and password work before and after sign-in. In **IP direct only** mode, use the host’s LAN address, port and direct IP password, even if it has never obtained a device ID. After sign-in, the client starts in the system tray, and the existing remote connection continues. Portable and Debug builds do not offer this switch. Without a monitor, the host attempts to prepare a virtual display and restore a previously recorded resolution. See the [Windows unattended guide](docs/USER_GUIDE_EN.md#windows-service) for capabilities, limits, and commands.
-- On **macOS**, CrossDesk can automatically create a virtual display on a signed-in Mac with no monitor attached. This feature is built into CrossDesk and uses code adapted from [Snug 2.8.0](https://github.com/zephyr4123/snug/tree/v2.8.0).
-- **Linux** headless console hosts accept connections by device ID and can share an existing desktop or start a separate Xvfb / Xfce session. Starting the console with an IP-only configuration causes it to exit. [Linux headless operation](docs/HEADLESS_EN.md)
->>>>>>> a427a022
+- **Linux:** Máy chạy console headless nhận kết nối bằng ID thiết bị, có thể dùng chung màn hình hiện có hoặc tạo phiên Xvfb / Xfce riêng. Console khởi động với cấu hình chỉ kết nối IP sẽ thoát. Xem cách thực hiện trong [chạy Linux headless](docs/HEADLESS.md).
 
 <a id="self-hosting"></a>
 
@@ -420,11 +363,7 @@ Bạn có thể tự triển khai dịch vụ signaling và TURN relay, rồi b�
 - [Kiến trúc và tích hợp](docs/README.md#biên-dịch-và-tích-hợp): kiến trúc GUI và kết nối, giao diện CLI / MCP, hỗ trợ từng nền tảng.
 - [Phiên bản và phát hành](docs/VERSIONING.md): đồng bộ phiên bản thành phần, số bản phát hành và manifest cập nhật.
 
-<<<<<<< origin/mcp
-Khi gặp sự cố, bạn có thể mở **Phản hồi và góp ý** trong menu chính của ứng dụng máy tính, xuất nhật ký chẩn đoán rồi gửi gói ZIP cho quản trị viên CrossDesk. Hãy kèm hệ điều hành hai bên, phiên bản ứng dụng, phương thức kết nối, thông báo lỗi và các bước tái hiện; kiểm tra thông tin riêng tư trong nhật ký và ảnh chụp trước khi chia sẻ. Không gửi nhật ký hay ảnh chụp của bản CrossDesk Postcard lên trang issue của dự án gốc. Xem [phản hồi và nhật ký chẩn đoán](docs/USER_GUIDE.md#feedback).
-=======
-On a desktop, open **Main menu → Feedback & suggestions → Export diagnostic logs**. For ID connection issues on iOS, Android or HarmonyOS mobile, open **Settings → About** to copy the diagnostic ID or the last error details. Include the time of the failure, both operating systems and client versions, the connection mode, and steps to reproduce. Review logs and screenshots for private information before sharing. [Report an issue](https://github.com/kunkundi/crossdesk/issues) · [Desktop diagnostic logs](docs/USER_GUIDE_EN.md#feedback)
->>>>>>> a427a022
+Trên máy tính, mở **Menu chính → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, rồi gửi gói ZIP cho quản trị viên CrossDesk. Khi gặp sự cố kết nối ID trên iOS, Android hoặc HarmonyOS, mở **Cài đặt → Giới thiệu** để sao chép ID chẩn đoán hoặc thông tin lỗi gần nhất. Hãy kèm thời điểm xảy ra lỗi, hệ điều hành và phiên bản ứng dụng ở hai bên, phương thức kết nối và các bước tái hiện; kiểm tra thông tin riêng tư trong nhật ký và ảnh chụp trước khi chia sẻ. Không gửi nhật ký hay ảnh chụp của bản CrossDesk Postcard lên trang issue của dự án gốc. Xem [phản hồi và nhật ký chẩn đoán](docs/USER_GUIDE.md#feedback).
 
 <a id="sponsor"></a>
 

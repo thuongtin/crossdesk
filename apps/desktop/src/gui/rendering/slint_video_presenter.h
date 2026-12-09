@@ -67,13 +67,10 @@ public:
   // this call, allowing the caller to seed it from a cached frame once.
   bool EnsureAttached();
   bool NeedsRedraw() const;
-<<<<<<< origin/mcp
   // Makes the next Present() draw the cached frame on the native macOS video
   // surface again even when no new frame arrived. No-op on other platforms.
   void InvalidateSurface();
-=======
   void Invalidate();
->>>>>>> a427a022
 
   PresentResult Present(const Frame& frame);
   void Detach();

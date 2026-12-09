@@ -174,7 +174,6 @@ Cơ sở chính thức: [tài liệu tiện ích](https://github.com/badlogic/pi
 
 ## Khắc phục sự cố và giới hạn
 
-<<<<<<< origin/mcp
 - `incorrect_password`: khởi động lại, nhập đúng mật khẩu, không tự thử lặp.
 - `device_not_found` / `device_offline_or_unavailable`: kiểm tra ID, máy chủ, trực tuyến máy được điều khiển.
 - `signaling_login_failed` / `signaling_disconnected`: kiểm tra máy chủ, mạng, proxy, tường lửa; xác nhận máy chủ hỗ trợ đăng ký `cli`.
@@ -187,26 +186,10 @@ Cơ sở chính thức: [tài liệu tiện ích](https://github.com/badlogic/pi
 - Nhật ký ở thư mục tạm riêng tiến trình tạo (POSIX `/tmp/crossdesk-cli-*`, Windows `%TEMP%\crossdesk-cli-*`). Tóm tắt tương tác trong client.log: số báo cáo chuột terminal `mouse_reports`, số truyền thống `mouse_legacy_reports`, sự kiện chuột giao truyền tải thành công `mouse_forwarded`, gửi thất bại `mouse_send_failures`. Một báo cáo nhấn có thể sinh định vị và nút nên số gửi có thể lớn hơn số báo cáo; gửi xong không nghĩa máy từ xa đã thực thi. transport.log chỉ ghi trạng thái ICE/DTLS trong danh sách cho phép và công tắc điều khiển cục bộ, không mật khẩu, SDP, tín hiệu thô. Có thể xóa sau dùng. Lỗi thoát hiện sau khôi phục terminal, kèm thư mục nhật ký lần này.
 - `connection_failed` là thiết lập kết nối thất bại; `connection_lost` là truyền tải hỏng sau kết nối thành công. `execv ... failed(1)` của xmake sau đó nghĩa chương trình thoát mã 1, tự nó không nghĩa sập tiến trình. Khi điều khiển lỗi, so công tắc và trạng thái trong transport.log; `mouse_reports` 0 là terminal chưa cấp sự kiện chuột nhận diện được. Báo cáo tăng mà `mouse_forwarded` 0 thì kiểm tra còn chỉ đọc／lệnh cục bộ không, đã có ảnh chưa, nhấn trong vùng video không; `mouse_send_failures` tăng thì kiểm tra kết nối.
 - Nếu cả cửa sổ macOS Terminal thoát và CLI ghi `output closed`, nên xem báo cáo Terminal trong DiagnosticReports hệ thống. Đã thấy Terminal 2.15 vượt bộ đệm dòng `TTLogicalScreen expandUnicharOffsetCacheToLine:` khi tạo thẻ/đổi cỡ; khác `connection_failed` CLI. Tạm chạy cửa sổ riêng, tránh thao tác thẻ đó; không vì vậy coi lỗi Terminal đã sửa.
+- `crossdesk-cli diagnostics` in ID chẩn đoán CLI ứng với dịch vụ tín hiệu mặc định. Người tự triển khai máy chủ dùng cùng `--server` và `--port` như khi kết nối. Các kết nối `view`, `bridge` và `agent` của cùng người dùng trên cùng dịch vụ dùng chung ID này.
+- `crossdesk-cli diagnostics --last-failure` in JSON của lỗi tín hiệu hoặc lỗi mạng gần nhất, gồm dịch vụ, thời điểm, mã lỗi lúc đó, và mã sự kiện phía máy chủ `diagnostic_ref` nếu có. Sau khi đổi máy chủ vẫn tra được lỗi lần trước. Khi không có bản ghi lỗi đọc được, lệnh trả mã thoát khác 0.
 - `doctor --json` là báo cáo môi trường, không đăng nhập mạng, chủ động dò Kitty / Sixel hay chứng minh máy từ xa kết nối được. `input_shortcuts=local_commands_v2` chỉ hỗ trợ lệnh cục bộ liên tục ở đây; nhật ký khởi động còn ghi đường thực thi thật để phân biệt sản phẩm các dự án.
 - Tỷ lệ ảnh lỗi thì xem `terminal_geometry` trong tóm tắt `client.log`: `cell_aspect` là tỷ lệ ký tự thực dùng, `reported` chỉ có phản hồi kích thước hợp lệ, `manual_aspect` chỉ ghi đè thủ công. Tỷ lệ/pixel trong `doctor` chỉ phản ánh TTY hệ thống, không truy vấn terminal, có thể khác giá trị tự dò khi tương tác.
-=======
-- `incorrect_password`：重新启动并输入正确密码，不自动重复尝试。
-- `device_not_found` / `device_offline_or_unavailable`：核对 ID、服务端和被控端在线状态。
-- `signaling_login_failed` / `signaling_disconnected`：检查服务器、网络、代理、防火墙；确认服务端已支持 `cli` 注册。
-- `cli_identity_not_supported`：服务端未返回有效的 `cli-` 加 9 位数字的身份，需升级或检查服务端。
-- `tls_certificate_error`：检查证书链、主机名、机器时钟和系统 CA，不关闭验证。
-- `connection_timeout` / `connection_failed`：检查 NAT/TURN 与被控端。TURN 凭据只取服务端下发值。
-- `display_not_available`：换成远端声明的索引；单会话一次只显示一个屏幕。
-- `media_initialization_failed`：检查编译依赖和本地媒体运行环境。
-- 只读下按键不会发送到远端；远端未声明文本协议时文本输入不可用。
-- 日志在进程创建的私有临时目录（POSIX `/tmp/crossdesk-cli-*`、Windows `%TEMP%\crossdesk-cli-*`）。交互连接的摘要在 client.log，包含收到的终端鼠标报告数 `mouse_reports`、其中的传统报告数 `mouse_legacy_reports`、成功交给传输层的鼠标事件数 `mouse_forwarded`、发送失败数 `mouse_send_failures`。一次点击报告可能生成定位和按键两条事件，所以发送数可能大于报告数；发送成功不表示被控端已执行。transport.log 只记录白名单中的 ICE/DTLS 状态及本地控制开关，不记录密码、SDP 或原始信令。使用完可删除。错误退出信息在恢复终端后显示，并给出本次日志目录。
-- `connection_failed` 表示连接建立失败；`connection_lost` 表示连接成功后传输失效。xmake 随后的 `execv ... failed(1)` 表示程序以错误码 1 退出，本身不代表进程崩溃。遇到控制失效时，对照 transport.log 中的控制开关和连接状态；`mouse_reports` 为 0 表示终端没有向 CLI 提供可识别的鼠标事件。报告数增长但 `mouse_forwarded` 为 0 时，检查是否仍为只读／本地命令模式、是否已有画面，以及点击是否落在视频区域；`mouse_send_failures` 增长时检查连接状态。
-- 如果整个 macOS Terminal 窗口退出且 CLI 记录 `output closed`，还应检查系统 DiagnosticReports 中的 Terminal 报告。已观察到 Terminal 2.15 在创建标签页并调整窗口尺寸时发生 `TTLogicalScreen expandUnicharOffsetCacheToLine:` 行缓存越界；这与 CLI 的 `connection_failed` 不同。临时可在独立窗口运行，避开该标签页操作，不能据此认为 Terminal 缺陷已修复。
-- `crossdesk-cli diagnostics` 输出默认信令服务对应的 CLI 诊断 ID。自托管用户使用与连接时相同的 `--server` 和 `--port`。同一用户在同一服务上的 `view`、`bridge` 和 `agent` 连接共用此 ID。
-- `crossdesk-cli diagnostics --last-failure` 输出最近一次信令或网络故障的 JSON，包含当时的服务、时间、错误码，以及可用的服务端事件编号 `diagnostic_ref`。切换服务器后仍可查到上一次故障。没有可读的故障记录时，命令返回非零退出码。
-- `doctor --json` 是环境报告，不会联网登录、主动探测 Kitty / Sixel 或证明远端可连接。 `input_shortcuts=local_commands_v2` 表示支持本文的持续本地命令模式；启动日志同时记录实际执行路径，以便区分不同工程的构建产物。
-- 画面比例异常时查看 `client.log` 摘要的 `terminal_geometry`：`cell_aspect` 为实际采用的字符宽高比，`reported` 表示收到有效的终端尺寸报告，`manual_aspect` 表示使用了手动覆盖。`doctor` 中的比例和像素尺寸只反映系统 TTY 信息，不主动查询终端，可能与交互连接自动检测后的值不同。
->>>>>>> a427a022
 
 Chế độ terminal không có phát âm thanh hay API đăng ký âm thanh; tiếng máy chủ SSH không truyền về cục bộ. Không daemon nền, Broker đa phương tiện chung hay IP trực tiếp. Ứng dụng tích hợp terminal dùng [cầu nối riêng](bridge-protocol.md), không có UI tùy chỉnh đáng tin thì mở terminal riêng. PNG chụp màn hình và thao tác có cấu trúc cho Agent do [chế độ tự động hóa](automation-protocol.md) và [dịch vụ MCP](../../mcp/README.md) riêng cung cấp.
 

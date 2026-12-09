@@ -43,17 +43,13 @@ tccutil reset Accessibility cn.crossdesk.app
 
 Sau khi thực hiện, chạy lại CrossDesk và cấp quyền trong cài đặt hệ thống theo lời nhắc. Nếu còn mục đường dẫn hoặc phiên bản cũ, bạn có thể xóa mục cũ trong danh sách quyền tương ứng rồi thêm lại ứng dụng hiện tại.
 
-<<<<<<< origin/mcp
+## Thanh công cụ phiên không có micrô, hoặc máy được điều khiển không thu được tiếng
+
+- **Không có biểu tượng micrô.** Mở thanh công cụ phiên trên máy điều khiển hoặc menu nổi trên di động, bảo đảm đã tắt chế độ chỉ xem, và CrossDesk ở cả máy được điều khiển lẫn máy điều khiển đều hỗ trợ chuyển tiếp micrô.
+- **Có biểu tượng nhưng không thu được tiếng.** Bật chia sẻ micrô trên máy điều khiển, kiểm tra micrô mặc định của hệ thống có tín hiệu vào và đã cho phép CrossDesk truy cập. Sau đó chọn micrô ảo tương ứng trong ứng dụng họp hoặc ghi âm trên máy được điều khiển. [Tên thiết bị đầu vào trên từng hệ điều hành](USER_GUIDE.md#microphone-forwarding)
+- **Máy Mac được điều khiển báo micrô ảo không khả dụng.** Trước tiên tìm `CrossDesk Microphone` trong **System Settings → Sound → Input** (Cài đặt hệ thống → Âm thanh → Đầu vào) của macOS. Nếu không có thiết bị này, xử lý theo trạng thái cài đặt. [Kiểm tra micrô ảo trên máy Mac được điều khiển](USER_GUIDE.md#macos-virtual-microphone)
+
 ## Linux Wayland không ghi hình được màn hình
-=======
-## 会话工具栏里没有麦克风，或被控电脑录不到声音
-
-- **没有麦克风图标。** 在控制端打开会话工具栏或移动端悬浮菜单，确认已关闭仅观看，且被控电脑和控制端的 CrossDesk 都支持麦克风透传。
-- **有图标，但录不到声音。** 在控制端开启麦克风共享，确认系统默认麦克风有输入，并允许 CrossDesk 访问它。然后在被控端的会议或录音应用中选对应的虚拟麦克风。[各系统的输入设备名称](USER_GUIDE.md#microphone-forwarding)
-- **被控 Mac 提示虚拟麦克风不可用。** 先到 macOS **系统设置 → 声音 → 输入** 查找 `CrossDesk Microphone`。如果缺少设备，按安装状态处理。[检查被控 Mac 的虚拟麦克风](USER_GUIDE.md#macos-virtual-microphone)
-
-## Linux Wayland 无法捕获画面
->>>>>>> a427a022
 
 Ghi hình Wayland phụ thuộc vào bản biên dịch đã bật hỗ trợ Wayland, PipeWire 0.3 trên hệ thống chủ và quyền cổng thông tin màn hình; nếu không ghi hình được, bạn cũng có thể đối chiếu trong phiên X11. Xem tùy chọn biên dịch trong [hướng dẫn biên dịch Linux](BUILD.md#linux).
 
@@ -71,17 +67,13 @@ Nếu bàn phím máy tính dùng được nhưng bộ gõ hệ thống điện 
 
 Nếu nhật ký có `Secure desktop text injection failed: error=unknown_command`, thường là phiên bản dịch vụ và chương trình chính không khớp. Với bản cài đặt, dùng gói đầy đủ để sửa chữa; nếu tự triển khai bản biên dịch, cập nhật dịch vụ theo [các bước cập nhật dịch vụ Windows](USER_GUIDE.md#windows-service-development-update) rồi kết nối lại.
 
-<<<<<<< origin/mcp
+## Máy Windows được điều khiển dùng bộ gõ Baidu, không gõ được dấu ngoặc kép tiếng Trung
+
+Trước tiên xem màn hình riêng tư trên thanh công cụ phiên có đang bật không. Bộ gõ Baidu 6.1.13.13 ở chế độ dấu câu tiếng Trung sẽ tự thêm một cặp `“”` rồi đưa con trỏ vào giữa. Lớp chặn nhập liệu cục bộ của màn hình riêng tư sẽ chặn các phím do bộ gõ tự sinh này, nên có thể xảy ra trường hợp dấu phẩy tiếng Trung vẫn gõ được nhưng dấu ngoặc kép không xuất hiện.
+
+Khi cần giữ màn hình riêng tư, có thể chuyển sang Microsoft Pinyin trên máy được điều khiển. Nếu phiên máy tính đã bật đồng bộ bảng nhớ tạm, cũng có thể sao chép `“”` trên máy điều khiển rồi dán sang máy từ xa. Nếu màn hình riêng tư vốn không bật, khi phản hồi hãy ghi rõ bộ gõ được chuyển ở máy nào, ứng dụng đang gõ chữ và phiên bản CrossDesk ở cả hai máy.
+
 ## Kết nối từ thiết bị di động nhưng chế độ riêng tư không bật
-=======
-## Windows 被控端用百度输入法时，中文双引号打不出来
-
-先看会话工具栏中的隐私屏是否开启。百度输入法 6.1.13.13 在中文标点模式下会自动补齐一对 `“”`，再把光标移到中间。隐私屏的本地输入屏蔽会拦下输入法生成的这些按键，因此可能出现中文逗号正常、双引号没有上屏的情况。
-
-需要保持隐私屏时，可在被控端切换到微软拼音。桌面会话若已启用剪贴板同步，也可在控制端复制 `“”` 后粘贴到远端。如果隐私屏原本就没有开启，请在反馈中注明在哪一端切换了输入法、输入文字的应用和两端 CrossDesk 版本。
-
-## 移动端连接后没有进入隐私屏
->>>>>>> a427a022
 
 Ứng dụng di động native Android, iOS và HarmonyOS có thể bật/tắt “Chế độ riêng tư” ngay trong menu nổi; nút hiển thị trạng thái được máy tính xác nhận. Khi bật, hình ảnh máy tính bị che và bàn phím, chuột cục bộ bị chặn. Để tự bật, máy tính còn cần chọn “Bật chế độ riêng tư khi có kết nối đến” và ở màn hình hỗ trợ lớp che; màn hình khóa, giao diện đăng nhập và chế độ không giám sát chưa gắn giao diện người dùng không cung cấp lớp che.
 

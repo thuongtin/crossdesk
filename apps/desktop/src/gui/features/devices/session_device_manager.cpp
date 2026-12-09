@@ -780,7 +780,6 @@ void SessionDeviceManager::RefreshIdleDisplays() {
   if (recreate_peer) owner_.CloseConnectionPeer();
 }
 
-<<<<<<< origin/mcp
 void SessionDeviceManager::UpdateCaptureState(bool capture_needed) {
   using namespace std::chrono_literals;
   const auto now = std::chrono::steady_clock::now();
@@ -821,14 +820,11 @@ void SessionDeviceManager::UpdateCaptureState(bool capture_needed) {
   }
 }
 
-void SessionDeviceManager::UpdateInteractions() {
-=======
 void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) {
 #if defined(__linux__) && !defined(__OHOS__)
   uint64_t newest_epoch;
   auto controllers = owner_.ConnectedControllers(&newest_epoch);
 #else
->>>>>>> a427a022
   auto controllers = owner_.ConnectedControllers();
 #endif
 #ifdef __APPLE__

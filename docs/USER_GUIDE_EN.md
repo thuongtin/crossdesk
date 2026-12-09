@@ -39,17 +39,15 @@ Both contain the same complete application, replace each other and preserve user
 
 To check permission status in CrossDesk, open **Settings → General → Privacy → Manage system permissions**. If the screen stays black or remote input stops working after an upgrade, see [macOS permission repair](FAQ.md#repair-macos-permissions).
 
-<<<<<<< origin/mcp
+The same dialog shows whether the built-in virtual microphone is installed on the host Mac. [Set up the microphone on macOS](#macos-virtual-microphone)
+
 **Updating and uninstalling on macOS:** starting with v1.7.7-7, the PKG installer also installs a background update helper, so in-app updates no longer ask for an administrator password. An update asks once only when the installed version is v1.7.7-6 or earlier, or when a cleaner app such as Mole removed the helper; that install puts the helper back. macOS shows a **Background Items Added** notification, and the helper is listed as CrossDesk under **System Settings → General → Login Items → Allow in the Background**. While it is turned off there, every update asks for the password until you turn it back on. To remove CrossDesk completely, run in Terminal:
 
 ```bash
 sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall
 ```
 
-This quits CrossDesk if it is running, then removes the app, the update helper, every user's start-at-login item and the uninstaller itself; settings in each user's home folder are kept. If macOS blocks Terminal from deleting the app, allow Terminal under **System Settings → Privacy & Security → App Management**, or drag CrossDesk.app to the Trash, then run the command again. If you only drag CrossDesk.app to the Trash, the update helper removes itself within about a minute (unless you turned it off in Login Items), but the start-at-login item and the uninstaller stay; run the command above, even after moving the app to the Trash, to remove everything.
-=======
-The same dialog shows whether the built-in virtual microphone is installed on the host Mac. [Set up the microphone on macOS](#macos-virtual-microphone)
->>>>>>> a427a022
+This quits CrossDesk if it is running, then removes the app, the update helper, every user's start-at-login item, the CrossDesk Microphone virtual device and the uninstaller itself; settings in each user's home folder are kept. The CrossDesk Microphone device stays in the sound device list until the next restart. If macOS blocks Terminal from deleting the app, allow Terminal under **System Settings → Privacy & Security → App Management**, or drag CrossDesk.app to the Trash, then run the command again. If you only drag CrossDesk.app to the Trash, the update helper removes itself within about a minute (unless you turned it off in Login Items), but the start-at-login item and the uninstaller stay; run the command above, even after moving the app to the Trash, to remove everything.
 
 <a id="quick-start"></a>
 
@@ -283,13 +281,8 @@ Open **☰ → Settings** in the top-right corner, choose **General / DeskHub**,
 
 | Setting | Purpose |
 | --- | --- |
-<<<<<<< origin/mcp
 | Language | New installs use English. You can select Simplified / Traditional Chinese, English, Russian, Japanese, Korean, German, French, Spanish, Brazilian Portuguese, Turkish, Hebrew or Vietnamese, or follow the system; a language already saved in the settings is kept; see [localization](../localization/README.md) (Vietnamese) |
-| Video Encode Format | The default H.264 / H.265 setting prefers H.265 when both peers support it and otherwise uses H.264. You can also select AV1. Windows and CUDA-enabled Linux x86-64 builds support hardware AV1 encoding and decoding on compatible GPUs. Macs encode AV1 with SVT-AV1 and can decode it in hardware on supported models. Desktop software fallbacks are SVT-AV1 for encoding and dav1d for decoding. |
-=======
-| Language | Follow the system by default, or select Simplified / Traditional Chinese, English, Russian, Japanese, Korean, German, French, Spanish, Brazilian Portuguese, Turkish, or Hebrew. See [localization](../localization/README.md) (Chinese) |
 | Video Encode Format | Choose H.264, H.265, or AV1. The default, H.265, falls back to H.264 when either peer lacks support. Select H.264 to use it exclusively. Upgrading maps the combined H.264/H.265 setting to H.265 and preserves AV1. Windows and CUDA-enabled Linux x86-64 builds support hardware AV1 encoding and decoding on compatible GPUs. Macs encode AV1 with SVT-AV1 and can decode it in hardware on supported models. Desktop software fallbacks are SVT-AV1 for encoding and dav1d for decoding. |
->>>>>>> a427a022
 | Low-load encoding | On by default. New desktop connections prefer the encoder’s low-load settings when available. |
 | Pause video when minimized | On by default. Minimizing a regular control window reduces local video decoding work. Remote audio stays on when the window loses focus or is minimized. Use the speaker button in the session toolbar to mute it. |
 | Swap Ctrl and Command on Windows and Linux | Available on macOS, off by default. When controlling Windows or Linux, `Command` sends `Ctrl` and `Control` sends `Win` or `Super`. You can also change this in the session toolbar’s Video settings menu. |
@@ -308,11 +301,8 @@ Open **☰ → Settings** in the top-right corner, choose **General / DeskHub**,
 | Enable Daemon | On Windows / macOS / Linux desktops, saving immediately enables or disables restart after an abnormal exit. Normal exit or logoff does not relaunch the app; headless console mode does not use the built-in daemon |
 | File Save Path | Choose where received files are saved |
 
-<<<<<<< origin/mcp
-While any CrossDesk session is active, Video Encode Format, Force Relay, Self-Hosted Config, File Save Path, Auto Start and Enable Daemon are dimmed and locked, and a line at the top of Settings explains why. To change them, end all sessions. If you reach this computer only through CrossDesk, connect with another remote access tool instead: without a CrossDesk session the switches work as usual.
+While any CrossDesk session is active, Video Encode Format, Force Relay, Self-Hosted Config, Network Proxy, File Save Path, Auto Start and Enable Daemon are dimmed and locked, and a line at the top of Settings explains why. To change them, end all sessions. If you reach this computer only through CrossDesk, connect with another remote access tool instead: without a CrossDesk session the switches work as usual.
 
-The direct IP switch in the Network group is independent of the relay settings used for ID connections:
-=======
 With a network proxy enabled, the computer connects to both signaling and the TURN/TCP or TURN/TLS relay through that proxy. The proxy must permit both destinations. A successful check confirms ID signaling connectivity. Relay connectivity is verified when a session starts. HTTP 403 means the proxy refused the displayed target. HTTP 407 means it requires authentication. The default public signaling port is TCP 9099. Self-hosted connections use the configured port.
 
 An existing HTTP proxy keeps its signaling-only behavior after upgrading. To route video, audio, input and files through the proxy, select manual mode and save. System mode reads a fixed proxy endpoint. Networks that require PAC/WPAD or per-destination exceptions need a manual endpoint suitable for both services. A Windows host running before sign-in needs access to the saved endpoint. HTTP Basic and SOCKS5 username/password credentials travel over the client-to-proxy TCP connection. Use these modes over a trusted network.
@@ -320,7 +310,6 @@ An existing HTTP proxy keeps its signaling-only behavior after upgrading. To rou
 On Android, iOS / iPadOS, and HarmonyOS phones and tablets, open **Settings → Server → Network proxy**. Existing HTTP addresses initially apply only to signaling. To route a remote session, enable **Use proxy for remote sessions**, enter an HTTP or SOCKS5 proxy that permits unauthenticated access, and tap **Done**. Clear the address to restore direct access.
 
 The connection mode in the Network group is independent of the relay settings used for ID connections:
->>>>>>> a427a022
 
 <p align="center">
   <img src="images/desktop-settings-network-en.png" width="720" alt="Network connection settings" />
@@ -473,11 +462,7 @@ Windows selects the screen capture method automatically. When no monitor is atta
 
 The installer registers an on-demand service by default. CrossDesk tries to start it on launch. Unless unattended mode is enabled, the service exits when no local CrossDesk client is running. Portable builds offer service installation in the prompt or **Settings → Lock Screen Service**, with administrator privileges.
 
-<<<<<<< origin/mcp
-In installed Windows Release builds, **Auto Start** enables remote access before sign-in with the same ID and password. After sign-in, the client starts in the system tray. Existing connections stay active. The first time Auto Start is turned on, a client that is not yet attached to the background service hands the ID over to it and ends the current CrossDesk session, so during a session the line under the Startup group says Auto Start can't be turned on. Turning this off disables unattended startup. **Enable Daemon** separately controls recovery after an interface crash. Portable and Debug builds do not offer unattended Auto Start.
-=======
-In installed Windows Release builds, **Auto Start** enables remote access before sign-in using the selected connection mode. After sign-in, the client starts in the system tray. Existing connections stay active. Turning this off disables unattended startup. **Enable Daemon** separately controls recovery after an interface crash. Portable and Debug builds do not offer unattended Auto Start.
->>>>>>> a427a022
+In installed Windows Release builds, **Auto Start** enables remote access before sign-in using the selected connection mode. After sign-in, the client starts in the system tray. Existing connections stay active. The first time Auto Start is turned on, a client that is not yet attached to the background service hands its ID over to the service and ends the current CrossDesk session, so during a session connected by ID the line under the Startup group says Auto Start can't be turned on. Turning this off disables unattended startup. **Enable Daemon** separately controls recovery after an interface crash. Portable and Debug builds do not offer unattended Auto Start.
 
 If Auto Start was enabled in the old version, the upgrade configures unattended access with the existing device ID, password, and paired devices. If the old credentials need conversion, the client finishes setup the next time it runs. A newer setting that explicitly disabled unattended startup takes precedence.
 

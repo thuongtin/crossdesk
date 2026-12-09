@@ -361,13 +361,11 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
 }
 
 int main(int argc, char* argv[]) {
-<<<<<<< origin/mcp
   // Release gate chạy bước này trên app vừa build, trước mọi khởi tạo GUI,
   // daemon hay single instance, nên không đụng tới app đang chạy trên máy.
   if (argc == 3 && std::strcmp(argv[1], crossdesk::kSignalingCheckArgument) == 0) {
     return crossdesk::RunSignalingCheck(argv[2]);
   }
-=======
 #ifdef _WIN32
   if (argc > 1 && std::strcmp(argv[1], "--windows-privacy-display-guard") == 0) {
     crossdesk::PathManager paths("CrossDesk");
@@ -382,7 +380,6 @@ int main(int argc, char* argv[]) {
     return crossdesk::RunMacPrivacyDisplayGuard();
   }
 #endif
->>>>>>> a427a022
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   if (argc == 2 && std::strcmp(argv[1], "--autostart-migrate") == 0) {
     crossdesk::PathManager paths("CrossDesk");

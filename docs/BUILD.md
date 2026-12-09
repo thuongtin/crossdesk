@@ -10,13 +10,8 @@ Sau khi clone kho mã, thực hiện lệnh biên dịch và đóng gói tại t
 
 Mặc định chỉ biên dịch ứng dụng máy tính. Có thể biên dịch riêng ứng dụng điều khiển terminal qua `--CROSSDESK_BUILD_DESKTOP=n --CROSSDESK_BUILD_CLI=y`; bật cả hai tùy chọn để biên dịch cả hai ứng dụng. Xem chuẩn bị phụ thuộc, chạy và cài CLI trong [ứng dụng terminal](../apps/cli/README.md).
 
-<<<<<<< origin/mcp
 - Git, [Xmake](https://xmake.io/guide/quick-start.html) (cả máy tính và di động đều cần 3.1.1 hoặc mới hơn) và chuỗi công cụ biên dịch tương ứng từng nền tảng bên dưới.
-- Script biên dịch quản lý phụ thuộc như **CMake 3.x (≥ 3.21, < 4.0)**, **Rust 1.92.0** qua Xmake; lần đầu cần tải công cụ và mã nguồn. Xem ràng buộc cụ thể trong [cấu hình gói Slint](../deps/thirdparty/slint/xmake.lua).
-=======
-- Git、[Xmake](https://xmake.io/guide/quick-start.html)（桌面端和移动端均要求 3.1.1 或更新版本）及下文对应平台的编译工具链。
-- 构建脚本通过 Xmake 管理 **CMake 3.x（≥ 3.21、< 4.0）**、**Rust 1.95.0** 等依赖；首次构建需要下载工具与源码。具体约束见 [Slint 包配置](../deps/thirdparty/slint/xmake.lua)。
->>>>>>> a427a022
+- Script biên dịch quản lý phụ thuộc như **CMake 3.x (≥ 3.21, < 4.0)**, **Rust 1.95.0** qua Xmake; lần đầu cần tải công cụ và mã nguồn. Xem ràng buộc cụ thể trong [cấu hình gói Slint](../deps/thirdparty/slint/xmake.lua).
 
 Bản chuyển Slint cho HarmonyOS PC biên dịch trực tiếp giao diện và mã nghiệp vụ chung của máy tính, xem [cài đặt và quyền HarmonyOS PC](../apps/harmony/desktop-port/README.md) (API 26). Dự án ArkUI điện thoại / máy tính bảng riêng nằm trong [biên dịch và cài HarmonyOS](../apps/harmony/README.md). Hãy dùng script trong tài liệu từng bản, không đổi cấu hình HarmonyOS qua dự án gốc máy tính.
 
@@ -34,11 +29,7 @@ xmake r crossdesk
 
 Nên dùng `release` khi đo lại hiệu năng; `debug` giữ thông tin gỡ lỗi và tắt tối ưu hóa biên dịch chương trình chính.
 
-<<<<<<< origin/mcp
-Gói cài đặt còn dùng NSIS; cần đặt [nsProcess.dll](../apps/desktop/scripts/windows/nsProcess.dll) của kho mã vào thư mục `Plugins/x86-unicode` của NSIS và bảo đảm `makensis` trong `PATH`. Sau khi biên dịch Release, chạy:
-=======
-在 x64 构建机上生成适用于 32 位 Windows 10 的 x86 便携版：
->>>>>>> a427a022
+Trên máy biên dịch x64, tạo bản portable x86 dùng cho Windows 10 32-bit:
 
 ```powershell
 xmake f -c -p windows -a x86 -m release --CROSSDESK_PORTABLE=true --USE_CUDA=false -y
@@ -46,12 +37,9 @@ xmake b crossdesk
 .\build\windows\x86\release\crossdesk.exe
 ```
 
-<<<<<<< origin/mcp
-Xem quy trình đầy đủ trong [script Windows](../apps/desktop/scripts/windows/pkg_x64.ps1) và [quy trình CI](../.github/workflows/build.yml). Triển khai thủ công cần giữ thư viện thời gian chạy, hai trình trợ giúp dịch vụ và thư mục trình điều khiển `usbmmidd_v2` (xmake sao chép vào thư mục đầu ra sau biên dịch), xem [tài liệu dịch vụ Windows](../README.md#windows-service).
-=======
-分发时从同一输出目录复制 EXE、DLL 和 `usbmmidd_v2` 文件夹。x86 进程不支持高层级隐私遮罩。
+Khi phân phối, sao chép cùng lúc các tệp EXE, DLL và thư mục `usbmmidd_v2` từ cùng thư mục đầu ra. Che riêng tư ở lớp cửa sổ cao (high band) cần tiến trình x64, tiến trình x86 không hỗ trợ.
 
-制作安装版需要 NSIS，确保 `makensis` 在 `PATH` 中。以下命令将 x86 非便携版本编译到单独的目录，生成包含更新程序和 Windows 服务的安装包：
+Đóng gói bản cài đặt cần NSIS, bảo đảm `makensis` có trong `PATH`. Các lệnh dưới đây biên dịch bản x86 không portable vào một thư mục riêng, rồi tạo gói cài đặt có trình cập nhật và dịch vụ Windows:
 
 ```powershell
 xmake f -c -p windows -a x86 -m release -o build/installer --CROSSDESK_VERSION=1.7.8 --CROSSDESK_PORTABLE=false --USE_CUDA=false -y
@@ -59,12 +47,11 @@ xmake b crossdesk
 .\apps\desktop\scripts\windows\pkg.ps1 -Arch x86 -Version v1.7.8 -BuildRoot build/installer
 ```
 
-产物为 `apps/desktop/scripts/windows/crossdesk-win-x86-v1.7.8.exe`。构建 x64 安装版时，将上述两处 `x86` 改为 `x64`。完整流程见 [Windows 打包脚本](../apps/desktop/scripts/windows/pkg.ps1) 和 [CI 工作流](../.github/workflows/build.yml)。手动部署时需保留运行库、两个服务辅助程序以及 `usbmmidd_v2` 驱动文件夹（构建后由 xmake 复制到输出目录），见 [Windows 服务说明](../README_ZH.md#windows-service)。
+Sản phẩm là `apps/desktop/scripts/windows/crossdesk-win-x86-v1.7.8.exe`. Khi biên dịch bản cài đặt x64, đổi cả hai chỗ `x86` ở trên thành `x64`. Xem quy trình đầy đủ trong [script đóng gói Windows](../apps/desktop/scripts/windows/pkg.ps1) và [quy trình CI](../.github/workflows/build.yml). Triển khai thủ công cần giữ thư viện thời gian chạy, hai trình trợ giúp dịch vụ và thư mục trình điều khiển `usbmmidd_v2` (xmake sao chép vào thư mục đầu ra sau biên dịch), xem [tài liệu dịch vụ Windows](../README.md#windows-service).
 
-便携构建完成后，使用 `pkg.ps1 -Arch x86 -Version v1.7.8 -Portable` 生成 ZIP。构建工作流分别上传 x86 和 x64 的安装包与便携包，只有 x64 启用 CUDA。桌面版本标签会将四个文件一并发布到 GitHub Release 和下载服务器，并更新 `version.json`。
+Sau khi biên dịch bản portable, dùng `pkg.ps1 -Arch x86 -Version v1.7.8 -Portable` để tạo tệp ZIP. Quy trình biên dịch của upstream tải lên gói cài đặt và gói portable cho cả x86 lẫn x64, chỉ x64 bật CUDA. Thẻ phiên bản máy tính phát hành cả bốn tệp lên GitHub Release và máy chủ tải xuống, đồng thời cập nhật `version.json`. Bản phát hành của fork này chỉ có gói cài đặt x64, được tạo trên máy cục bộ theo [quy trình phát hành](RELEASE.md).
 
-手动勾选 `sign_windows_test` 会分别提交两个安装程序进行测试签名。首次使用双架构签名时，将 SignPath 项目的制品配置同步为[仓库中的 XML](../apps/desktop/scripts/windows/signpath-installer.xml)，以接受 `arch` 和 `version` 参数。
->>>>>>> a427a022
+Chọn thủ công `sign_windows_test` sẽ gửi riêng từng gói cài đặt để ký thử. Lần đầu ký cho cả hai kiến trúc, cần đồng bộ cấu hình sản phẩm của dự án SignPath với [tệp XML trong kho](../apps/desktop/scripts/windows/signpath-installer.xml) để chấp nhận tham số `arch` và `version`.
 
 ## macOS
 
@@ -91,11 +78,7 @@ Script đóng gói tạo `.app` và `.pkg` chứa thư viện thời gian chạy
 
 Gói cài Developer ID kiểm tra ứng dụng cũ trước khi ghi đè qua `preinstall`. Khi phát hiện CrossDesk chưa ký hoặc ký ad-hoc, lưu nguyên tử dấu chuyển đổi vào `/Library/Application Support/CrossDesk/permission-migration.json` trên ổ đích. Sau khi cài, thoát bản cũ rồi chạy bản mới; bản mới ký chính thức chuyển đổi riêng quyền trợ năng và ghi màn hình cho người dùng hiện tại trong nền. Dấu chuyển đổi hỗ trợ cài trên ổ ngoại tuyến và người dùng khác đăng nhập sau.
 
-<<<<<<< origin/mcp
-Tiến độ xử lý từng quyền lưu trong `~/Library/Application Support/CrossDesk/PermissionMigration/progress.json` của người dùng hiện tại. Mục đã xử lý hoặc đã có quyền hợp lệ được bỏ qua; khi thất bại hoặc gián đoạn, có thể nhấn “Thử chuyển đổi quyền lại” trong “Cài đặt → Quyền hệ thống”. Khi đang chuyển đổi hoặc thất bại đều có thể chọn “Để sau”; tính năng được điều khiển bị ảnh hưởng khả dụng sau khi cấp quyền. Nếu trình cài không ghi được trạng thái chuyển đổi, lỗi được ghi vào nhật ký cài đặt và việc cài vẫn tiếp tục. Với quyền bất thường còn lại sau cài hoặc thay danh tính chứng chỉ ký, xem [khắc phục quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
-=======
-每项权限的处理进度保存在当前用户的 `~/Library/Application Support/cn.crossdesk.app/PermissionMigration/progress.json`。首次使用新路径时会读取旧目录中的已有进度。已处理或已有效授权的项目会跳过，失败或中断的项目可在“设置 → 系统权限”中点击“重试权限迁移”。迁移处理中及失败时均可选择“稍后”，受影响的被控功能在获得授权后启用。安装器记录迁移状态失败时会写入安装日志并继续安装。已完成安装后遗留的异常授权、更换证书签名身份等情况，参照 [macOS 权限排查](FAQ.md#macos-有连接但黑屏或无法操作键鼠)。
->>>>>>> a427a022
+Tiến độ xử lý từng quyền lưu trong `~/Library/Application Support/cn.crossdesk.app/PermissionMigration/progress.json` của người dùng hiện tại. Lần đầu dùng đường dẫn mới, ứng dụng đọc tiến độ đã có từ thư mục cũ. Mục đã xử lý hoặc đã có quyền hợp lệ được bỏ qua; khi thất bại hoặc gián đoạn, có thể nhấn “Thử chuyển đổi quyền lại” trong “Cài đặt → Quyền hệ thống”. Khi đang chuyển đổi hoặc thất bại đều có thể chọn “Để sau”; tính năng được điều khiển bị ảnh hưởng khả dụng sau khi cấp quyền. Nếu trình cài không ghi được trạng thái chuyển đổi, lỗi được ghi vào nhật ký cài đặt và việc cài vẫn tiếp tục. Với quyền bất thường còn lại sau cài hoặc thay danh tính chứng chỉ ký, xem [khắc phục quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
 
 ### Ký Developer ID và công chứng
 

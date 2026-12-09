@@ -95,10 +95,6 @@ int main() {
                           "MiniRtcConnectionStatus::MiniRtcConnectionDeviceOffline");
   ok &= ExpectContains("main_window.slint", main_window,
                        "in property <bool> connection-dialog-open: false;");
-<<<<<<< origin/mcp
-  ok &= ExpectContains("main_window.slint", main_window,
-                       "? root.lan-prompt-endpoint + \"\\n\" + root.prompt-status-text : root.prompt-status-text;");
-=======
   const std::regex connection_prompt_text(
       R"(connection-prompt-text\s*:=\s*Text\s*\{[^{}]*\btext\s*:\s*)"
       R"(root\.gallery-mode\s*&&\s*root\.lan-open\s*\?\s*)"
@@ -109,7 +105,6 @@ int main() {
                  "endpoint for DeskHub IP connections\n";
     ok = false;
   }
->>>>>>> a427a022
   ok &= ExpectContains("gui_application.cpp", gui_application,
                        "case MiniRtcConnectionStatus::MiniRtcConnectionRemoteUnavailable:");
   ok &= ExpectContains("gui_application.cpp", gui_application,

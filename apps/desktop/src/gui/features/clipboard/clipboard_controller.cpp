@@ -25,18 +25,18 @@ bool ConnectedViewer(const gui_detail::RemoteSession& session) {
          session.connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
 }
 
-<<<<<<< origin/mcp
-// Gửi tới đúng máy được điều khiển của phiên xem. MiniRtcSendReliableDataFrame
+// Gửi một gói tới đúng máy được điều khiển của phiên xem. MiniRtcSendReliableDataFrame
 // phát cho mọi kết nối của peer và luôn trả 0, nên lỗi gửi clipboard trước đây
 // không bao giờ hiện ra; truyền tệp và xác thực thiết bị đã gửi theo cách này.
-int SendToViewer(const gui_detail::RemoteSession& session, const std::string& text) {
+int SendViewerPacket(const gui_detail::RemoteSession& session, std::string_view packet) {
   const auto wire = session.peer_events_
                         ? session.peer_events_->WireId(session.remote_id_)
                         : session.remote_id_;
-  return PeerSendReliableDataFrameToPeer(session.peer_, text.data(), text.size(),
+  return PeerSendReliableDataFrameToPeer(session.peer_, packet.data(), packet.size(),
                                          session.clipboard_label_.c_str(),
                                          wire.data(), wire.size());
-=======
+}
+
 ClipboardController::LocalUpdate PendingLocalUpdate() {
 #if defined(__linux__) && !defined(__OHOS__)
   // Consume X11 notifications before enabling a recipient. Other active
@@ -50,7 +50,6 @@ ClipboardController::LocalUpdate PendingLocalUpdate() {
   if (changed) return ClipboardController::LocalUpdate::ExternalChange;
 #endif
   return ClipboardController::LocalUpdate::Check;
->>>>>>> a427a022
 }
 
 } // namespace
@@ -97,13 +96,23 @@ void ClipboardController::Initialize(bool sync_enabled) {
 void ClipboardController::SetSyncEnabled(bool enabled) {
   if (enabled == (sync_generation_.load() != 0)) return;
   sampled_change_.reset();
+  unsent_baseline_ = false;
   last_text_.clear();
   last_files_.clear();
   local_files_ = false;
   deferred_local_session_.reset();
+  deferred_send_failures_ = 0;
+  relay_pending_ = false;
+  relay_failures_ = 0;
   deferred_file_session_.reset();
   if (enabled) {
     const auto update = PendingLocalUpdate();
+#ifndef __OHOS__
+    // Bật lại thì tiếp tục từ clipboard hiện tại mà không gửi nó: bản sao chép
+    // làm trong lúc tắt đồng bộ không được gửi bù khi cửa sổ stream nhận focus
+    // (ResyncOnStreamFocus) hay gửi tiếp tới phiên xem (RelayTextToViewer).
+    known_change_ = startup_change_ = Clipboard::ChangeCount();
+#endif
     sync_generation_.store(++next_sync_generation_);
     HandleLocalUpdate(update);
     return;
@@ -145,12 +154,19 @@ void ClipboardController::SetSyncEnabled(bool enabled) {
 
 void ClipboardController::SetDeviceSyncEnabled(const std::string& device, bool enabled) {
   if (enabled) HandleLocalUpdate(PendingLocalUpdate());
+  uint64_t current_change = 0;
+#ifndef __OHOS__
+  if (enabled) current_change = known_change_ = Clipboard::ChangeCount();
+#endif
   std::vector<std::string> revoke;
   {
     std::unique_lock lock(owner_.remote_sessions_mutex_);
     for (const auto& [id, session] : owner_.remote_sessions_) {
       if (session->device_preference_key_ != device) continue;
       session->clipboard_sync_enabled_ = enabled;
+      // Thiết bị vừa bật lại không nhận bản sao chép làm trong lúc nó tắt đồng bộ,
+      // kể cả khi cửa sổ stream của nó nhận focus sau đó (xem RelayTextToViewer).
+      if (enabled) HoldChange(*session, current_change);
       if (!enabled) {
         ++session->input_generation_;
         if (deferred_local_session_.lock() == session) deferred_local_session_.reset();
@@ -311,32 +327,16 @@ int ClipboardController::SendToController(const std::string& remote_id,
       }) ? 0 : -1;
 }
 
-<<<<<<< origin/mcp
-void ClipboardController::QueueRemoteText(const char* data, size_t size,
-                                          const std::string& remote_id,
-                                          std::function<void(bool)> complete,
-                                          std::function<bool()> allowed) {
-  if (!events_enabled_.load(std::memory_order_acquire)) {
-    CLIPBOARD_LOG("Clipboard write dropped: clipboard events are disabled, {} bytes", size);
-    return;
-  }
-  if (!data || (size == 0 && !complete)) {
-    return;
-  }
-  if (size > kMaxClipboardTextBytes) {
-    LOG_WARN("Ignore oversized remote clipboard text: {} bytes", size);
-    return;
-  }
-  if (std::memchr(data, '\0', size) != nullptr) {
-    LOG_WARN("Ignore remote clipboard text containing an embedded NUL byte");
-    return;
-  }
-=======
 void ClipboardController::ReceiveNativeText(const char* data, size_t size, const std::string& remote,
     PeerEventHandler& source, const std::shared_ptr<gui_detail::RemoteSession>& viewer) {
   const auto generation = sync_generation_.load();
-  if (!generation || !data || (viewer && !viewer->CanSyncClipboard()) ||
-      (!viewer && !owner_.IsAuthorizedController(remote))) return;
+  const bool admitted =
+      viewer ? viewer->CanSyncClipboard() : owner_.IsAuthorizedController(remote);
+  if (!generation || !data || !admitted) {
+    CLIPBOARD_LOG("Clipboard write dropped: sync={} viewer={} allowed={}, {} bytes",
+                  generation != 0, viewer != nullptr, admitted, size);
+    return;
+  }
   const auto input = viewer ? viewer->input_generation_.load() : 0;
   auto value = source.ClipboardText().Receive(remote, {data, size}, generation, input);
   if (value.text.empty()) return;
@@ -347,7 +347,6 @@ void ClipboardController::ReceiveNativeText(const char* data, size_t size, const
   TryQueueRemoteText(generation, std::move(value.text), viewer ? remote : std::string{},
                      {}, std::move(allowed));
 }
->>>>>>> a427a022
 
 bool ClipboardController::TryQueueRemoteText(uint64_t generation, std::string text,
                                              const std::string& remote_id,
@@ -356,22 +355,17 @@ bool ClipboardController::TryQueueRemoteText(uint64_t generation, std::string te
   if (!generation || !events_enabled_.load() || (text.empty() && !complete)) return false;
   const auto session =
       remote_id.empty() ? nullptr : owner_.FindRemoteSession(remote_id);
-<<<<<<< origin/mcp
-  if (!remote_id.empty() && (!session || !session->clipboard_allowed_.load())) {
-    CLIPBOARD_LOG("Clipboard write dropped: viewer session={} allowed={}, {} bytes",
-                  session != nullptr, session && session->clipboard_allowed_.load(), size);
-    return;
-  }
-  const auto generation = session ? session->input_generation_.load() : 0;
-=======
   const auto input_generation = session ? session->input_generation_.load() : 0;
->>>>>>> a427a022
   std::function<void(bool)> superseded;
   {
     std::lock_guard<std::mutex> lock(pending_mutex_);
     if (generation != sync_generation_.load() || !events_enabled_.load() ||
         (!remote_id.empty() && (!session || !session->CanSyncClipboard() ||
                                 input_generation != session->input_generation_.load()))) {
+      CLIPBOARD_LOG("Clipboard write dropped: sync_changed={} viewer session={} allowed={}, "
+                    "{} bytes",
+                    generation != sync_generation_.load(), session != nullptr,
+                    session && session->CanSyncClipboard(), text.size());
       return false;
     }
     // Only the newest clipboard value matters. Replacing it also bounds the
@@ -455,7 +449,7 @@ void ClipboardController::ApplyPendingWrite() {
             "Clipboard write rejected: viewer session changed, current={} allowed={} "
             "generation_changed={}, {} bytes",
             props && props == source_session.lock(),
-            props && props->clipboard_allowed_.load(),
+            props && props->CanSyncClipboard(),
             props && props->input_generation_.load() != generation, pending_text->size());
       }
       if (complete) complete(false);
@@ -665,14 +659,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   const size_t bytes = std::strlen(clipboard_text);
   const bool new_copy = change ? change != sampled_change_ : update == LocalUpdate::ExternalChange;
   sampled_change_ = change;
-<<<<<<< origin/mcp
   unsent_baseline_ = baseline;
-  if (text == last_text_) {
-    if (log_sample) {
-      CLIPBOARD_LOG("Clipboard change matches the last synchronized text: {} bytes, baseline={}",
-                    text.size(), baseline);
-    }
-=======
   if (bytes > ClipboardTextChannels::kMaxTextBytes) {
     SDL_free(clipboard_text);
     if (!baseline && (new_copy || bytes != oversized_text_bytes_)) {
@@ -689,7 +676,10 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   SDL_free(clipboard_text);
   const bool retry = new_copy && text_notice_revision_ == clipboard_revision_.load();
   if (text == last_text_ && !retry) {
->>>>>>> a427a022
+    if (log_sample) {
+      CLIPBOARD_LOG("Clipboard change matches the last synchronized text: {} bytes, baseline={}",
+                    text.size(), baseline);
+    }
     SendDeferredLocalText();
     // Một lần sao chép mới ra đúng văn bản đã đồng bộ (hoặc cửa sổ stream vừa
     // nhận focus) vẫn phải tới phiên xem đang có quyền clipboard mà chưa giữ nó;
@@ -717,11 +707,6 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   }
   ++clipboard_revision_;
   if (last_text_.empty()) return;
-<<<<<<< origin/mcp
-  if (last_text_.size() > kMaxClipboardTextBytes) {
-    LOG_WARN("Ignore oversized local clipboard text: {} bytes", last_text_.size());
-    return;
-  }
   // Mật khẩu của Copy Password không rời máy này, kể cả khi lần lấy mẫu này trông
   // như một lần sao chép mới: số đếm tăng thêm mà nội dung không đổi, sau khi văn
   // bản đã đồng bộ bị xoá lúc không còn người nhận.
@@ -729,8 +714,6 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     CLIPBOARD_LOG("Clipboard holds local-only text, not sent: {} bytes", last_text_.size());
     return;
   }
-=======
->>>>>>> a427a022
 
   // Lần gửi bù khi nhận focus chỉ dành cho phiên xem đang giữ focus; máy đang
   // điều khiển máy này vẫn chỉ nhận những thay đổi sau mốc của nó.
@@ -746,34 +729,30 @@ void ClipboardController::SendDeferredLocalText() {
 
   std::shared_lock lock(owner_.remote_sessions_mutex_);
   const auto current = owner_.remote_sessions_.find(session->remote_id_);
-<<<<<<< origin/mcp
   const bool same = current != owner_.remote_sessions_.end() && current->second == session;
-  if (!same || !ConnectedViewer(*session) ||
-=======
-  if (current == owner_.remote_sessions_.end() || current->second != session ||
-      !ConnectedViewer(*session) || !session->clipboard_sync_enabled_ ||
->>>>>>> a427a022
+  if (!same || !ConnectedViewer(*session) || !session->clipboard_sync_enabled_ ||
       !session->stream_window_open_ || !session->last_focused_stream_ ||
       !session->control_mouse_) {
     CLIPBOARD_LOG("Clipboard deferred send dropped: {} bytes, current={} connected={} "
-                  "window_open={} focused={} control={}",
+                  "sync={} window_open={} focused={} control={}",
                   last_text_.size(), same, ConnectedViewer(*session),
+                  session->clipboard_sync_enabled_.load(),
                   session->stream_window_open_.load(), session->last_focused_stream_.load(),
                   session->control_mouse_);
     deferred_local_session_.reset();
     return;
   }
-<<<<<<< origin/mcp
   // Hàm này chạy mỗi 250ms khi cửa sổ stream chưa có focus, nên nhánh chờ này
   // không ghi log.
-  if (!session->clipboard_allowed_.load()) {
+  if (!session->clipboard_focused_) {
     return;
   }
 
   // Lỗi gửi có thể chỉ là tạm thời (kênh dữ liệu chưa sẵn sàng ngay sau khi nối
   // lại), nên giữ bản hoãn để lần kiểm tra kế tiếp gửi lại. Số lần thử có giới
   // hạn để một kết nối đã hỏng không bị gửi mãi mỗi 250ms; chỉ cảnh báo ở lần
-  // lỗi đầu và lần bỏ cuộc, các lần giữa đi qua bộ giới hạn log clipboard.
+  // lỗi đầu và lần bỏ cuộc, các lần giữa đi qua bộ giới hạn log clipboard. Thông
+  // báo lỗi cho người dùng chỉ hiện khi đã bỏ cuộc.
   const int ret = SendToViewer(*session, last_text_);
   if (ret != 0) {
     ++deferred_send_failures_;
@@ -784,18 +763,10 @@ void ClipboardController::SendDeferredLocalText() {
     CLIPBOARD_LOG("Clipboard deferred send failed: {} bytes, ret={} attempt={} retry={}",
                   last_text_.size(), ret, deferred_send_failures_, retry);
     if (!retry) {
+      ReportTextError(session->remote_id_, last_text_.size(), 0);
       deferred_local_session_.reset();
       deferred_send_failures_ = 0;
     }
-=======
-  if (!session->clipboard_focused_) {
-    return;
-  }
-
-  const int ret = SendToViewer(*session, last_text_);
-  if (ret != 0) {
-    ReportTextError(session->remote_id_, last_text_.size(), 0);
->>>>>>> a427a022
     return;
   }
   CLIPBOARD_LOG("Clipboard deferred send: {} bytes, attempts={}", last_text_.size(),
@@ -806,7 +777,6 @@ void ClipboardController::SendDeferredLocalText() {
   RecordViewerSync();
 }
 
-<<<<<<< origin/mcp
 void ClipboardController::RelayTextToViewers(uint64_t change, bool retry) {
   // Một lần gửi tiếp mới (nhận focus hoặc sao chép mới) đếm lại số lần thử từ đầu.
   if (!retry) relay_failures_ = 0;
@@ -814,7 +784,7 @@ void ClipboardController::RelayTextToViewers(uint64_t change, bool retry) {
   // Tệp và lời mời nhận tệp đi đường riêng (SendLocalFiles); ở đây chỉ gửi văn bản.
   // change == 0 (Linux) thì RelayTextToViewer không bao giờ cho gửi. Văn bản ghi
   // cục bộ không đồng bộ (mật khẩu của Copy Password) không bao giờ được gửi tiếp.
-  if (change == 0 || last_text_.empty() || last_text_.size() > kMaxClipboardTextBytes ||
+  if (change == 0 || last_text_.empty() || last_text_.size() > ClipboardTextChannels::kMaxTextBytes ||
       local_files_ || !last_files_.empty() || file_offer_ ||
       LocalOnlyText(local_only_text_, last_text_)) {
     relay_failures_ = 0;
@@ -823,12 +793,13 @@ void ClipboardController::RelayTextToViewers(uint64_t change, bool retry) {
   const auto deferred = deferred_local_session_.lock();
   size_t sent = 0, failed = 0;
   int result = 0;
+  std::string failed_remote;
   {
     std::shared_lock lock(owner_.remote_sessions_mutex_);
     for (const auto& [_, session] : owner_.remote_sessions_) {
       // Chỉ phiên đang có quyền clipboard (cửa sổ stream giữ focus, hoặc đang điều
       // khiển trên DeskHub wall); phiên nền nhận khi tới lượt nó được focus.
-      if (!session || !ConnectedViewer(*session) || !session->clipboard_allowed_.load())
+      if (!session || !ConnectedViewer(*session) || !session->CanSyncClipboard())
         continue;
       if (!RelayTextToViewer(change, startup_change_,
                              viewer_changes_.Held(session->DeviceRecordId())))
@@ -842,6 +813,7 @@ void ClipboardController::RelayTextToViewers(uint64_t change, bool retry) {
         continue;
       }
       result = ret;
+      failed_remote = session->remote_id_;
       ++failed;
     }
   }
@@ -859,6 +831,7 @@ void ClipboardController::RelayTextToViewers(uint64_t change, bool retry) {
     relay_pending_ = RetryDeferredSend(relay_failures_);
     if (relay_failures_ == 1 || !relay_pending_)
       LOG_WARN("Failed to relay clipboard data, ret={}, attempt={}", result, relay_failures_);
+    if (!relay_pending_) ReportTextError(failed_remote, last_text_.size(), 0);
   } else {
     RecordViewerSync();
   }
@@ -899,12 +872,6 @@ void ClipboardController::RecordViewerSync() {
   if (sampled_change_ && *sampled_change_) known_change_ = *sampled_change_;
 }
 
-int ClipboardController::SendToPeers(const std::string &text, bool include_controllers) {
-  size_t viewers = 0, deferred = 0, skipped = 0, failed = 0, controllers = 0;
-  int result = 0;
-  // Văn bản gửi ở đây là của lần lấy mẫu hiện tại (HandleLocalUpdate).
-  const uint64_t change = sampled_change_.value_or(0);
-=======
 int ClipboardController::SendNativeText(const std::string& remote, PeerEventHandler* events,
     const std::string& text, const std::function<int(std::string_view)>& send) {
   if (!events) return -1;
@@ -919,14 +886,14 @@ int ClipboardController::SendNativeText(const std::string& remote, PeerEventHand
 int ClipboardController::SendToViewer(const gui_detail::RemoteSession& viewer,
                                      const std::string& text) {
   return SendNativeText(viewer.remote_id_, viewer.peer_events_.get(), text,
-      [&](std::string_view packet) {
-        return MiniRtcSendReliableDataFrame(viewer.peer_, packet.data(), packet.size(),
-                                            viewer.clipboard_label_.c_str());
-      });
+      [&](std::string_view packet) { return SendViewerPacket(viewer, packet); });
 }
 
-void ClipboardController::SendToPeers(const std::string& text) {
->>>>>>> a427a022
+int ClipboardController::SendToPeers(const std::string &text, bool include_controllers) {
+  size_t viewers = 0, deferred = 0, skipped = 0, failed = 0, controllers = 0;
+  int result = 0;
+  // Văn bản gửi ở đây là của lần lấy mẫu hiện tại (HandleLocalUpdate).
+  const uint64_t change = sampled_change_.value_or(0);
   std::shared_lock lock(owner_.remote_sessions_mutex_);
   for (const auto &[remote_id, props] : owner_.remote_sessions_) {
     if (!props || !props->clipboard_sync_enabled_ || !ConnectedViewer(*props)) {
@@ -946,7 +913,6 @@ void ClipboardController::SendToPeers(const std::string& text) {
       continue;
     }
 
-<<<<<<< origin/mcp
     const int ret = SendToViewer(*props, text);
     ++viewers;
     if (ret == 0) HoldChange(*props, change);
@@ -959,7 +925,8 @@ void ClipboardController::SendToPeers(const std::string& text) {
       // vừa nhận focus), mà các lần poll sau thấy clipboard không đổi nên sẽ
       // không gửi lại. Vì vậy phiên xem đang giữ focus và quyền điều khiển được
       // giữ làm bản hoãn, để SendDeferredLocalText thử lại với cùng giới hạn số
-      // lần như bản hoãn thường; lần lỗi này đã tính là lần thứ nhất.
+      // lần như bản hoãn thường; lần lỗi này đã tính là lần thứ nhất. Thông báo
+      // lỗi cho người dùng chỉ hiện khi lần thử lại đã bỏ cuộc.
       if (props->stream_window_open_ && props->last_focused_stream_ && props->control_mouse_) {
         deferred_local_session_ = props;
         deferred_send_failures_ = 1;
@@ -979,29 +946,21 @@ void ClipboardController::SendToPeers(const std::string& text) {
   if (failed == 0 && viewers > 0) RecordViewerSync();
   if (include_controllers) {
     for (const auto& id : owner_.ConnectedControllers()) {
+      if (!owner_.IsAuthorizedController(id)) continue;
       ++controllers;
       const int ret = SendToController(id, text);
-      if (ret != 0) result = ret;
-    }
-=======
-    if (SendToViewer(*props, text) != 0)
-      ReportTextError(remote_id, text.size(), 0);
-  }
-
-  lock.unlock();
-  for (const auto& id : owner_.ConnectedControllers()) {
-    if (owner_.IsAuthorizedController(id) && SendToController(id, text) != 0)
+      if (ret == 0) continue;
+      result = ret;
       ReportTextError(id, text.size(), 0);
->>>>>>> a427a022
+    }
   }
-}
 
-<<<<<<< origin/mcp
   CLIPBOARD_LOG("Clipboard sent: {} bytes, viewers={} failed={} deferred={} skipped={} "
                 "controllers={} ret={}",
                 text.size(), viewers, failed, deferred, skipped, controllers, result);
   return result;
-=======
+}
+
 void ClipboardController::ReportTextError(const std::string& remote, size_t bytes, size_t limit) {
   const auto revision = clipboard_revision_.load();
   std::lock_guard lock(file_progress_mutex_);
@@ -1031,7 +990,6 @@ void ClipboardController::DismissNotification(uint64_t id) {
   if (!file_progress_ || file_progress_->id != id) return;
   dismissed_file_progress_id_ = id;
   file_progress_.reset(); file_progress_session_.reset();
->>>>>>> a427a022
 }
 
 } // namespace crossdesk

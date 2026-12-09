@@ -96,6 +96,25 @@ class LocalizationTest(unittest.TestCase):
                 self.assertEqual(self.data['strings'][key]['vi'], vietnamese)
                 self.assertIn(json.dumps(vietnamese, ensure_ascii=False), header)
 
+    def test_desktop_source_literals_are_catalogued(self):
+        # Bản fork tra chuỗi giao diện desktop qua catalog. Upstream thêm chuỗi mới dưới dạng
+        # Tr("中文", "English"); khi đồng bộ, chuỗi chưa có trong catalog sẽ hiện thành rỗng.
+        import re
+        pattern = re.compile(r'\b(?:Literal|Tr)\(\s*"((?:[^"\\]|\\.)*)"\s*[,)]')
+        han = re.compile(r'[一-鿿]')
+        desktop = set(self.data['platforms']['desktop'])
+        missing = []
+        source_root = generate.ROOT / 'apps/desktop/src'
+        for path in sorted(source_root.rglob('*')):
+            if path.suffix not in ('.cpp', '.cc', '.h', '.mm'):
+                continue
+            text = path.read_text(encoding='utf-8', errors='ignore')
+            for match in pattern.finditer(text):
+                key = json.loads('"' + match.group(1) + '"')
+                if han.search(key) and key not in desktop:
+                    missing.append(f'{path.relative_to(generate.ROOT)}: {key}')
+        self.assertEqual(missing, [], 'desktop literals missing from catalog platforms.desktop')
+
     def test_ios_fallback_and_bundle_registration(self):
         app = generate.ROOT / 'apps/ios'
         with (app / 'CrossDeskMobile/Info.plist').open('rb') as handle:

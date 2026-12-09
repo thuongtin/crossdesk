@@ -10,36 +10,28 @@ Bạn có thể tải APK đã ký từ [trang chủ](https://www.crossdesk.cn/)
 
 Khi điện thoại và máy tính thấy nhau trong mạng, bạn cũng có thể dán `IP:cổng` mà máy tính hiển thị vào trang chủ, rồi nhập **Mật khẩu kết nối IP trực tiếp** của máy tính. Trong phiên, mục **Cảm ứng gốc** của menu nổi chuyển cử chỉ nhiều ngón cho máy tính có hỗ trợ nhập liệu cảm ứng. Xem [kết nối IP trực tiếp](../../docs/USER_GUIDE.md#lan-direct) và [các cách điều khiển cảm ứng](../../docs/USER_GUIDE.md#mobile-input).
 
-<<<<<<< origin/mcp
+## Bàn phím vật lý và ánh xạ lại phím
+
+Khi bàn phím ngoài điều khiển máy Windows, Android 16 QPR2 (API 36.1) trở lên có thể bắt trực tiếp phím Win và các tổ hợp phím mà hệ thống cho phép chuyển tiếp ngay trong cửa sổ điều khiển từ xa. Nhấn giữ Esc để thoát chế độ bắt phím hệ thống. Khi chuyển sang ứng dụng khác, chế độ chỉ xem hoặc hình trong hình, máy này lại tự xử lý phím tắt. Trên hệ thống cũ hơn, hoặc với phím tắt do nhà sản xuất giữ lại, hãy gửi qua bàn phím máy tính của CrossDesk.
+
+Khi phiên điều khiển đã kết nối, phím quay lại hoặc cử chỉ quay lại của hệ thống sẽ thu gọn menu nổi hoặc bàn phím đang mở. Khi không có bảng nào mở, kết nối vẫn được giữ. Muốn ngắt, chọn “Ngắt kết nối” trong menu nổi rồi xác nhận. Trước khi kết nối được thiết lập, bạn vẫn có thể dùng quay lại để hủy.
+
+Phím Esc vật lý và nút phải chuột được gửi tới máy từ xa. Một số thiết bị báo chúng là phím quay lại của hệ thống; ứng dụng nhận ra phím gốc dựa trên mã quét (scan code) được giữ lại. Nếu thiết bị chỉ báo phím quay lại và không phân biệt được phím gốc, phiên vẫn giữ kết nối; bạn có thể gửi Esc bằng bàn phím nổi hoặc nhấp phải bằng chuột ảo.
+
+Trong **Cài đặt → Ánh xạ lại phím vật lý** có hai tùy chọn bật riêng, lưu trên máy này, mặc định đều tắt:
+
+- **Ctrl phải → Win trên máy từ xa**: giữ Ctrl phải rồi nhấn `R`, `V`... tương đương `Win+R`, `Win+V` trên máy từ xa. Ctrl trái không đổi; khi cần chức năng gốc của Ctrl phải, hãy tắt tùy chọn này.
+- **Alt+Caps Lock → Alt+Tab trên máy từ xa**: giữ Alt trái hoặc phải trên cùng bàn phím, rồi nhấn Caps Lock. Trong khi giữ Alt, nhấn Caps Lock nhiều lần để chọn vòng; giữ Caps Lock không gửi lặp lệnh thay thế. Nhả Alt để hoàn tất chuyển. Khi không giữ Alt, Caps Lock giữ đường nhập gốc.
+
+Tính năng này chỉ thay các sự kiện phím vật lý mà ứng dụng thực sự nhận được trong phiên từ xa đang có focus ở foreground, không cần quyền trợ năng và không thể cho các tổ hợp phím gốc mà Android hoặc firmware của nhà sản xuất giữ lại đi thẳng qua. Nếu hệ thống không chuyển chính phím thay thế tới ứng dụng, ánh xạ cũng không kích hoạt. Hệ thống có thể đảo trạng thái Caps Lock hoặc đèn báo bàn phím trên máy này trước khi sự kiện tới ứng dụng; ứng dụng không khôi phục trạng thái đó. Hình trong hình, chạy nền và trang chủ không bật ánh xạ; văn bản từ bộ gõ hệ thống và phím tắt trên màn hình vẫn dùng được.
+
 ## Chế độ chơi game trên màn hình cảm ứng
-=======
-## 实体键盘与按键替代
-
-外接键盘连接 Windows 时，Android 16 QPR2（API 36.1）及以上可在远控窗口内直接捕获 Win 和系统允许转发的组合键。长按 Esc 可以退出系统键盘捕获。切到其他应用、仅观看或画中画时，本机恢复处理快捷键。旧版系统或厂商保留的快捷键可通过 CrossDesk 的电脑键盘发送。
-
-远控已连接时，系统返回键或返回手势收起当前打开的悬浮菜单或键盘。没有面板时保持连接。需要断开时，在悬浮菜单中选择「断开连接」并确认。连接建立前仍可用返回取消。
-
-实体 Esc 和鼠标右键会发送到远端。部分设备将它们上报为系统返回键，应用会根据保留的扫描码识别原键。如果设备只上报返回且无法区分原键，会话保持连接，也可用悬浮键盘发送 Esc 或用虚拟鼠标发送右键。
-
-在 **设置 → 实体按键替代** 可独立开启两项，本机保存，默认均关闭：
-
-- **右 Ctrl → 远端 Win**：按住右 Ctrl，再按 `R`、`V` 等相当于远端 `Win+R`、`Win+V`。左 Ctrl 不变；需要使用右 Ctrl 原本的功能时，请关闭该项。
-- **Alt+Caps Lock → 远端 Alt+Tab**：先按住同一键盘的左或右 Alt，再点按 Caps Lock。按住 Alt 时可反复点按 Caps Lock 循环选择；长按 Caps Lock 不会连发替代指令。松开 Alt 完成切换。未按 Alt 时，Caps Lock 保留原有输入路径。
-
-这只替换应用在有焦点的前台远程会话中实际收到的实体键事件，不要求无障碍权限，也不能让 Android 或厂商固件保留的原组合键直通。如果系统没有交付替代键本身，映射也不会触发。系统可能在事件到达应用之前就翻转本机 Caps Lock 状态或键盘指示灯，应用不恢复本机状态。画中画、后台和首页不启用替代；系统输入法文字和屏幕快捷键仍可使用。
-
-## 触屏游戏模式
->>>>>>> a427a022
 
 Sau khi kết nối máy được điều khiển, mở “Chế độ chơi game” trong menu nổi của phiên. Cần điều hướng bên trái mặc định ứng với WASD và hỗ trợ di chuyển chéo. Nút thao tác có thể gán phím bàn phím hoặc nút chuột, mặc định là chuột trái, chuột phải, Space và R. Khi kết nối máy Windows, macOS hoặc Linux hỗ trợ nhập chuột tương đối, vuốt vùng trống để xoay hướng liên tục; giữ LMB hoặc RMB rồi kéo để vừa bắn hoặc ngắm vừa xoay. Với máy được điều khiển đời cũ hoặc máy tính HarmonyOS, cần điều hướng và nút thao tác vẫn dùng được; nút chuột nhấp tại vị trí con trỏ hiện tại của ứng dụng.
 
-<<<<<<< origin/mcp
-Nhấn biểu tượng bánh răng để vào chế độ sửa, chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; mỗi bộ có tối đa 12 nút thao tác, máy này lưu được tối đa 12 bộ.
-=======
-被控端支持触摸输入时，游戏模式下轻点控件外的画面即可选中地图传送点，也可以按住摇杆同时点选。滑动空白区域仍可转向。需要拖动地图或双指缩放时，可同时开启「原生触控」，让游戏直接处理控件外的手势。此时可按住 LMB 或 RMB 拖动转向。
+Khi máy được điều khiển hỗ trợ nhập cảm ứng, ở chế độ chơi game bạn có thể chạm vào vùng ảnh ngoài các điều khiển để chọn điểm dịch chuyển trên bản đồ, kể cả trong lúc đang giữ cần điều hướng. Vuốt vùng trống vẫn xoay hướng nhìn. Khi cần kéo bản đồ hoặc thu phóng bằng hai ngón, có thể bật đồng thời “Cảm ứng gốc” để trò chơi tự xử lý cử chỉ ngoài các điều khiển; lúc đó giữ LMB hoặc RMB rồi kéo để xoay hướng.
 
-在悬浮菜单中点「退出游戏模式」旁的「编辑游戏按键」，即可在当前画面调整布局。轻点按键或摇杆即可选中。黄色描边和百分比标出当前控件。单指拖动可移动位置，双指捏合或张开可在 50% 至 300% 之间缩放，抬起一指即保存。再点一次选中的控件，可以改键、指定大小或删除动作键。点「+」添加动作键，点「✓」完成编辑并返回游戏。在「布局方案」菜单中可以复制、命名和切换方案，每套最多 12 个动作键，本机可保存 12 套布局。
->>>>>>> a427a022
+Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát chế độ chơi game” để chỉnh bố cục ngay trên màn hình hiện tại. Chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác, nhấn “✓” để hoàn tất và quay lại trò chơi. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; mỗi bộ có tối đa 12 nút thao tác, máy này lưu được tối đa 12 bộ.
 
 ## Xác thực thiết bị đáng tin cậy
 
@@ -49,23 +41,23 @@ Nhấn biểu tượng bánh răng để vào chế độ sửa, chạm vào nú
 
 ## Tính năng hiện tại
 
-<<<<<<< origin/mcp
 - Hỗ trợ signaling server WSS chính thức hoặc tự triển khai. Sau khi được cấp quyền, ứng dụng tự đăng ký/đăng nhập danh tính máy này khi trở lại màn hình; trang chủ hiển thị trực tiếp trạng thái kết nối, kết nối lại hoặc lỗi. Khi kết nối máy tính, ứng dụng dùng lại danh tính đó; đổi máy chủ sẽ đăng nhập lại, rút quyền sẽ đóng kết nối. Phiên từ xa đã có ưu tiên duy trì qua PiP hệ thống; khi không có PiP, dịch vụ foreground kèm thông báo kết nối được dùng làm dự phòng. Kết nối signaling rảnh của trang chủ sẽ đóng khi vào nền.
-- Hỗ trợ giải mã phần cứng H.265 Main (8 bit 4:2:0) qua MediaCodec; thiết bị có khả năng giải mã phần cứng HEVC sẽ tham gia thương lượng H.265. H.264 và AV1 cũng ưu tiên giải mã phần cứng; khi không dùng được phần cứng, ứng dụng chuyển lần lượt về OpenH264 và dav1d. Đệm giải mã phần cứng được gửi thẳng tới Surface. Luồng hiển thị riêng chuyển đầu ra NV12 phần mềm sang RGBA và chỉ giữ khung chờ mới nhất. Hàng đợi giải mã khung nén chung trước đây của MiniRTC không thay đổi.
+- Hỗ trợ giải mã phần cứng H.265 Main (8 bit 4:2:0) qua MediaCodec; thiết bị có khả năng giải mã phần cứng HEVC sẽ tham gia thương lượng H.265. H.264 và AV1 cũng ưu tiên giải mã phần cứng; khi không dùng được phần cứng, ứng dụng chuyển lần lượt về OpenH264 và dav1d. Đệm giải mã phần cứng được gửi thẳng tới Surface. Khi giải mã phần mềm, luồng hiển thị chỉ giữ khung chờ mới nhất. Surface hỗ trợ YV12 và thiết lập không gian màu nhận trực tiếp dữ liệu YUV, các thiết bị còn lại dùng RGBA. Hàng đợi giải mã khung nén chung trước đây của MiniRTC không thay đổi.
 - Phát PCM đơn kênh 48 kHz, hỗ trợ tắt tiếng và giới hạn dung lượng hàng đợi âm thanh.
-- Hỗ trợ bàn di chuột (touchpad), chế độ chạm trực tiếp và bàn phím/chuột ngoài. Bàn phím ngoài hỗ trợ tổ hợp phím và bàn phím số. Chuột thật có thể giữ nút trái, giữa hoặc phải để kéo và dùng được con lăn ngang lẫn dọc. Chụm hai ngón trên toàn vùng chạm (kể cả viền đen) để thu phóng 1–10 lần quanh điểm chạm. Sau khi phóng, kéo hai ngón để di chuyển ảnh; ở tỷ lệ gốc, vuốt dọc hai ngón điều khiển con lăn. Nhấn một ngón để nhấp, nhấn giữ để nhấp phải, ở chế độ chạm trực tiếp thì nhấn giữ để kéo.
-- Sau khi phóng, khi bàn di chuột đưa con trỏ tới gần bốn cạnh màn hình, ảnh sẽ di chuyển theo; di theo đường chéo thì ảnh đi theo cả hai hướng cùng lúc. Giữ nút chuột ảo để kéo cũng được hỗ trợ. Ở tỷ lệ gốc, bàn di chuột vẫn có thể đẩy ảnh ở mép trên và mép dưới. Nhấc tay thì giữ nguyên vị trí hiện tại; chụm về 1 lần hoặc chuyển màn hình sẽ căn giữa lại. Khi di chuyển dọc, phần ảnh còn thấy chiếm ít nhất 20% chiều cao vùng hiển thị; ảnh thấp hơn mức đó thì giữ toàn bộ ảnh.
-- Khi bàn phím đang mở, đưa con trỏ tới mép trên của thanh công cụ bàn phím, ảnh từ xa sẽ dịch lên để lộ phần bị che. Tính năng dùng được ở tỷ lệ gốc lẫn khi phóng, và vẫn đi theo khi giữ nút chuột ảo để kéo.
+- Hỗ trợ bàn di chuột (touchpad), chế độ chạm trực tiếp và bàn phím/chuột ngoài. Bàn phím ngoài hỗ trợ tổ hợp phím và bàn phím số. Chuột thật có thể giữ nút trái, giữa hoặc phải để kéo và dùng được con lăn ngang lẫn dọc. Ở chế độ chuột, vuốt hai ngón cùng hướng để điều khiển con lăn dọc hoặc ngang trên máy từ xa, dùng được cả ở tỷ lệ gốc lẫn khi phóng; chụm chỉ thu phóng ảnh trên máy này (1–10 lần, có thể bắt đầu từ viền đen), sau khi phóng thì kéo ba ngón để di chuyển ảnh trên máy này. Nhấn một ngón để nhấp; nhấn giữ hoặc chạm hai ngón để nhấp phải. Chạm hai ngón ở chế độ chạm trực tiếp sẽ nhấp vào điểm giữa hai ngón, còn ở chế độ bàn di chuột thì nhấp tại vị trí con trỏ hiện tại. Ở chế độ chạm trực tiếp, nhấn giữ để kéo.
+- Con trỏ cảm ứng, chuột ảo và chuột ngoài hiển thị con trỏ văn bản, bàn tay hoặc mũi tên đổi kích thước theo hình dạng mà máy được điều khiển báo về. Khi con trỏ đã nằm trong video thì không vẽ thêm con trỏ cục bộ. Con trỏ cục bộ giữ cỡ cố định trên màn hình, mũi tên thường cao khoảng 15 dp khi nhìn thấy. Con trỏ tùy chỉnh được thu phóng theo phần nhìn thấy, điểm nhấp căn theo ảnh bitmap. Khi bitmap chưa tới hoặc không giải mã được thì dùng hình dạng chuẩn.
+- Ở tỷ lệ ban đầu, ảnh đứng yên khi di chuyển con trỏ. Sau khi phóng, khi bàn di chuột đưa con trỏ tới gần bốn cạnh màn hình, ảnh sẽ di chuyển theo; di theo đường chéo thì ảnh đi theo cả hai hướng cùng lúc. Giữ nút chuột ảo để kéo cũng được hỗ trợ. Nhấc tay thì giữ nguyên vị trí hiện tại; chụm về 1 lần hoặc chuyển màn hình sẽ căn giữa lại. Chiều ngang và chiều dọc được xét riêng: khi ảnh còn bị che ở một hướng, con trỏ có thể kéo ảnh theo hướng đó cho tới khi mép ảnh chạm mép màn hình.
+- Ở chế độ “Tự động di chuyển khung hình”, mở bàn phím sẽ đưa vị trí vừa nhấp trên máy từ xa lên phía trên thanh công cụ; nếu vị trí đó đã nhìn thấy thì giữ nguyên. Sau khi chụm xong, ứng dụng tránh bàn phím lại theo tỷ lệ mới; thu bàn phím sẽ hoàn tác lần dịch lên tạm thời, còn nếu bạn đã tự di chuyển ảnh thì giữ vị trí đã chọn. Khi ảnh đã phóng, bạn cũng có thể đưa con trỏ tới mép trên thanh công cụ để xem phần bị che; giữ nút chuột ảo để kéo cũng có tác dụng.
 - Sau khi kết nối thành công, phiên tự ẩn thanh trạng thái và thanh điều hướng Android. Vuốt từ mép màn hình để tạm hiện thanh hệ thống; ngắt kết nối sẽ khôi phục. Chia màn hình và PiP dùng bố cục cửa sổ của hệ thống.
 - Hiển thị giữ đúng tỷ lệ ngang/dọc và hỗ trợ chuyển giữa nhiều màn hình từ xa. Chất lượng (thấp/trung bình/cao), tốc độ ghi hình (30/60/120/144 fps) và tùy chọn hình ảnh giống iOS: có dò khả năng, xác nhận từ máy tính, quay lại khi lỗi hoặc quá hạn 5 giây và xử lý thứ tự phản hồi khi thao tác liên tiếp.
-- “Cài đặt → Hướng màn hình → Khóa hướng ngang sau khi kết nối” mặc định tắt và được lưu trên máy. Khi bật, điện thoại chuyển sang và giữ hướng ngang sau khi kết nối; khi tắt, ứng dụng theo hướng thiết bị. Máy tính bảng và chế độ đa cửa sổ không chịu ảnh hưởng. Thoát phiên sẽ khôi phục hướng trang chủ; quay lại phiên nền sẽ dùng hướng của phiên đó. Logic phát hiện tư thế điện thoại rồi bỏ khóa ngang ban đầu đã được loại bỏ.
+- Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, xoay theo hướng điện thoại; khi tắt thì giữ hướng ngang. Có thể đổi ngay trên thanh điều khiển phiên, hoặc trong “Cài đặt → Cài đặt phiên → Hướng màn hình”. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ dùng hướng của hệ thống.
 - Tham số ban đầu dựa trên khả năng giải mã và kích thước màn hình thường gặp của thiết bị di động: cạnh dài màn hình không quá 1280 pixel mặc định dùng chất lượng thấp (tối đa 720p)/30 fps; các trường hợp khác dùng chất lượng trung bình (tối đa 1080p)/30 fps. Tùy chọn hình ảnh người dùng đã lưu không thay đổi; bạn vẫn có thể chọn thủ công chất lượng cao hoặc tốc độ khung hình cao hơn.
 - Trạng thái mạng hiển thị tốc độ gửi/nhận và tỷ lệ mất gói riêng cho video, âm thanh, dữ liệu và tổng, cùng tốc độ khung hình thực được gửi để hiển thị, độ phân giải, độ trễ hình ảnh, RTT đã làm mượt, P2P/TURN và trạng thái SRTP thực tế. Dữ liệu làm mới mỗi giây; phép đo hết hạn hoặc không hợp lệ hiển thị “—”.
 - Bóng điều khiển nổi có thể kéo được và menu điều khiển có ba cột. Mặc định ứng dụng dùng bộ gõ hệ thống, giữ gợi ý từ, tự sửa và đọc chính tả; văn bản đã xác nhận được nhập trực tiếp vào máy từ xa. Bàn phím máy tính cố định ở dưới, gồm hai trang “Chữ cái và chữ số / Ký hiệu và phím chức năng”, dùng chung bố cục hai dòng cuối và thích ứng ngang/dọc theo chiều cao bàn phím hệ thống. Nút chuyển, thu gọn và phản hồi xúc giác bàn phím Android được thống nhất.
-- Khi ảnh từ xa xuất hiện, chuột ảo 140 × 68 dp mặc định hiện ở góc dưới bên phải. Kéo mép trên của thanh chuột để di chuyển mũi tên ở góc trên bên trái. Chạm vào ảnh từ xa hoặc nhấn nút trái ảo đều nhấp trái tại đầu mũi tên; nhấn nút phải ảo để nhấp phải tại cùng vị trí. Khi con trỏ tới mép màn hình, ảnh sẽ dịch để các nút chuột luôn nhìn thấy được. Có thể “Ẩn chuột” trong menu nổi, mở lại trong cùng phiên sẽ giữ vị trí. Giữ nút trái hoặc phải rồi kéo cùng ngón tay để kéo thả; ra ngoài phạm vi nút vẫn tiếp tục, nhả tay thì kết thúc. Bạn cũng có thể dùng ngón khác di chuyển con trỏ trên ảnh. Các nút tách rời, phẳng và không chữ; con lăn giữa có hình thức 18 × 30 dp, cả ba nút vẫn giữ vùng chạm 44 × 44 dp và được ngăn bằng khoảng trống. Không có bóng, hiệu ứng nổi/lõm hoặc dịch chuyển khi nhấn; chỉ màu sắc thay đổi. Vạch ngang đồng màu chuyển động lặp theo ngón tay lên/xuống và dừng khi nhả. Bạn có thể vuốt dọc vượt phạm vi nút và vẫn điều khiển cuộn từ xa sau khi phóng ảnh. Đổi chế độ, đổi màn hình, vào nền hoặc hủy chạm đều nhả nút. Menu trạng thái bung đủ chiều cao nội dung, chỉ cuộn khi vùng an toàn không đủ chỗ.
+- Khi ảnh từ xa xuất hiện, chuột ảo 140 × 68 dp mặc định hiện ở góc dưới bên phải. Kéo mép trên để đặt riêng bảng nút. Sau khi bật “Nút chuột ảo đi theo con trỏ” trong “Điều khiển chuột”, kéo mép trên sẽ di chuyển cả con trỏ lẫn bảng nút. Ở chế độ bàn di chuột, chạm vào ảnh hoặc nhấn nút trái ảo sẽ nhấp trái tại đầu mũi tên. Ở chế độ chạm trực tiếp, chạm vào ảnh sẽ nhấp tại vị trí ngón tay. Nhấn nút phải ảo để nhấp phải tại cùng vị trí. Khi bật nút đi theo con trỏ và tự động di chuyển khung hình, lúc đang phóng mà đưa con trỏ tới mép màn hình thì ảnh có thể dịch tới mép tương ứng, các nút chuột vẫn nằm trong màn hình. Có thể ẩn hoặc hiện chuột trong menu nổi; sau khi nhả tay, mở lại trong cùng phiên sẽ giữ vị trí. Ẩn/hiện là tùy chọn độc lập với chế độ bàn di chuột hay chạm trực tiếp: nút bật trong phiên và “Chuột ảo” trong “Điều khiển chuột” của trang cài đặt dùng chung một giá trị lưu, nên ngắt rồi kết nối lại hoặc khởi động lại ứng dụng đều giữ lựa chọn lần trước; chế độ chơi game, cảm ứng gốc, hình trong hình và lúc chờ khung hình đầu tiên chỉ tạm ẩn, không đổi tùy chọn này, sau khi nâng cấp mặc định vẫn hiện. Giữ nút trái hoặc phải rồi kéo cùng ngón tay để kéo thả; ra ngoài phạm vi nút vẫn tiếp tục, nhả tay thì kết thúc. Bạn cũng có thể dùng ngón khác di chuyển con trỏ trên ảnh. Các nút tách rời, phẳng và không chữ; con lăn giữa có hình thức 18 × 30 dp, cả ba nút vẫn giữ vùng chạm 44 × 44 dp và được ngăn bằng khoảng trống. Không có bóng, hiệu ứng nổi/lõm hoặc dịch chuyển khi nhấn; chỉ màu sắc thay đổi. Vạch ngang đồng màu chuyển động lặp theo ngón tay lên/xuống và dừng khi nhả. Bạn có thể vuốt dọc vượt phạm vi nút và vẫn điều khiển cuộn từ xa sau khi phóng ảnh. Đổi chế độ, đổi màn hình, vào nền hoặc hủy chạm đều nhả nút. Menu trạng thái bung đủ chiều cao nội dung, chỉ cuộn khi vùng an toàn không đủ chỗ.
 - Menu nổi có công tắc “Chế độ riêng tư” trực tiếp, không cần mở trang chi tiết. Nút hiển thị “Đã bật chế độ riêng tư” hoặc “Đã tắt chế độ riêng tư” theo trạng thái máy tính xác nhận, dùng cùng màu cho bật và tắt. Chuyển đổi bình thường không thêm thông báo chữ, chỉ báo khi có bất thường. Khi bật, chuột/phím cục bộ trên máy tính bị chặn như ở bản máy tính. Sau khi khai báo khả năng điều khiển, ứng dụng có thể dùng thiết lập tự bật khi kết nối của máy tính. Quá 5 giây không cập nhật thì không còn hiển thị thành công; lệnh chưa được xác nhận sau 15 giây sẽ báo quá hạn. Duy trì nền và phục hồi PiP dùng cùng trạng thái phiên.
 - Khi chưa xác nhận được chế độ riêng tư, ảnh từ xa sẽ cảnh báo rằng người ngồi trước máy có thể thấy thao tác của bạn. Sau khi máy tính báo lỗi và xác nhận lớp che đã tắt, cảnh báo hiển thị “Màn hình chưa được bảo vệ”. Thu gọn cảnh báo rồi vẫn xem được nguyên nhân lỗi trong menu nổi; nhấn nút Chế độ riêng tư để thử lại.
-- Thanh điều khiển nổi hỗ trợ chọn/gửi tệp, nhận tệp từ máy tính, xem tiến độ đã xác nhận và lưu tệp nhận được. Ctrl+Alt+Del dùng dịch vụ hệ thống Windows từ xa; nếu dịch vụ chưa bật, ứng dụng sẽ hiển thị gợi ý.
+- Thanh điều khiển nổi hỗ trợ chọn/gửi tệp, nhận tệp từ máy tính, xem tiến độ đã xác nhận và lưu tệp nhận được.
 - Danh tính thiết bị và mật khẩu kết nối được chọn lưu đều mã hóa bằng Android Keystore / AES-GCM; lần đầu truy cập mạng cần có sự đồng ý. Khi đổi ứng dụng trong phiên từ xa, ứng dụng tự dùng PiP hệ thống; nếu không khả dụng thì tự duy trì kết nối bằng thông báo.
 - Thẻ trang chủ, các mục trạng thái/thông báo/cài đặt ở trên, bảng mật khẩu và trang cài đặt theo nhóm giống iOS. Kết nối gần đây được tách theo máy chủ; nhấn giữ để xóa bản ghi và mật khẩu.
 - Trang chủ máy tính bảng hỗ trợ ngang/dọc và chia màn hình, tự thích ứng chiều rộng khả dụng: từ 900 dp, phần kết nối và gần đây nằm cạnh nhau; cửa sổ hẹp hơn thì xếp dọc. Danh sách gần đây có 1–4 cột theo chiều rộng, còn điện thoại ở chiều rộng thông thường vẫn hai cột. Trang chủ rộng tối đa 1200 dp; cài đặt, thông báo và trang đọc tối đa 720 dp. Trong cửa sổ rộng, hộp mật khẩu và quyền riêng tư được căn giữa, giới hạn chiều rộng. Xoay hoặc chỉnh chia màn hình chỉ bố trí lại trang hiện có, giữ nội dung nhập, phần cài đặt đang sửa và phiên hiện tại; trang chủ điện thoại toàn màn hình vẫn giữ hướng dọc.
@@ -75,34 +67,6 @@ Nhấn biểu tượng bánh răng để vào chế độ sửa, chạm vào nú
 - Sau khi kết nối và nhận thông tin máy từ xa, ứng dụng kiểm phiên bản máy tính theo cùng quy tắc phiên bản/bản vá của iOS. Bản cũ hiện “Khuyến nghị cập nhật”; nhấn “Đã hiểu” để tiếp tục điều khiển. Mỗi kết nối chỉ kiểm/nhắc tối đa một lần; phiên bản thiếu hoặc không hợp lệ được nhắc như bản cũ, lỗi kiểm tra không làm gián đoạn kết nối. Chỉ lấy siêu dữ liệu phiên bản HTTPS công khai, không tải lên danh tính hay phiên bản máy từ xa. Chưa cấp quyền thì không yêu cầu; ngắt hoặc vào nền thì hủy kiểm tra và bỏ phản hồi hết hạn.
 - Có tùy chọn lưu ảnh xem trước từ xa, mặc định tắt. Sau khi xác nhận bật, từ kết nối tiếp theo ứng dụng lưu một ảnh 640×360 cho thẻ kết nối gần đây. Bạn có thể xóa ảnh xem trước; tắt tùy chọn hoặc rút quyền sẽ xóa ảnh đã có.
 - “Giới thiệu CrossDesk” đồng nhất với iOS về trang phiên bản, giấy phép phần mềm, thành phần nguồn mở và nguồn/hướng dẫn biên dịch, gồm thông báo OpenFEC, chi tiết thành phần và toàn văn giấy phép có thể chọn/sao chép ngoại tuyến. Số phiên bản đọc từ APK hiện tại; quá trình biên dịch ghi phiên bản nền của ứng dụng và MiniRTC.
-=======
-- 官方或自托管 WSS 信令服务器；授权后进入前台即自动注册或登录本机身份，首页实时显示连接、重连及失败状态。发起桌面连接时复用该身份；切换服务器会重新登录，撤回授权会关闭连接。已有远程会话优先通过系统画中画保持连接，画中画不可用时由带连接通知的前台服务兜底；首页空闲信令在后台关闭。
-- 支持通过 MediaCodec 硬件解码 H.265 Main（8 位 4:2:0），设备具备 HEVC 硬解能力时参与 H.265 协商。H.264 和 AV1 也优先使用硬解，硬解不可用时分别回退到 OpenH264 和 dav1d。硬件解码缓冲区直接提交 Surface。软件解码时，显示线程只保留最新待显示帧。支持 YV12 和色彩空间设置的 Surface 直接接收 YUV 数据，其余设备使用 RGBA。MiniRTC 原有的通用压缩帧解码队列保持不变。
-- 48 kHz 单声道 PCM 播放，支持静音，音频队列有容量限制。
-- 支持相对鼠标（触控板）、绝对位置模式和外接键鼠。外接键盘支持组合键和数字小键盘。实体鼠标可按住左、中、右键拖动，并可使用横向和纵向滚轮。在鼠标模式下，两指同向滑动控制远端纵向或横向滚轮，原始比例和放大后均可用；捏合只缩放本机画面（1–10 倍，可从黑边开始），放大后用三指拖动平移本机画面。单指轻触点击，长按或双指轻点可右击。双指轻点在绝对模式下点击两指中点，在相对模式下点击当前指针位置。绝对模式下按住可拖动。
-- 触控指针、虚拟鼠标和外接鼠标会按被控端上报的形态显示文本光标、手形或调整大小箭头。光标已嵌入视频时不再叠加本地指针。本地光标在屏幕上保持固定大小，普通箭头可见高度约为 15 dp。自定义光标按可见部分等比缩放，点击热点随位图对齐。位图尚未到达或无法解码时使用标准形态。
-- 初始倍率下，移动光标时画面保持原位。放大后，相对鼠标靠近屏幕四边时画面会跟随平移，沿对角线移动时两个方向可同时跟随。按住虚拟鼠标键拖动也支持跟随。松手保留当前位置，捏合缩回 1 倍或切换显示器时恢复居中。横向和纵向分别判断：该方向有画面被遮住时，光标可以带动画面，直到画面边缘与屏幕边缘贴齐。
-- 在「自动平移」模式下，打开键盘会将最近点击的远端位置移到工具栏上方，已经可见时保持原位。捏合结束后按新倍率重新避让，收起键盘会撤销临时上移；手动平移过则保留所选位置。画面放大后，也可以把光标移到工具栏上沿来浏览被遮住的内容，按住虚拟鼠标键拖拽时同样有效。
-- 连接成功后，会话自动隐藏 Android 状态栏和导航栏。从屏幕边缘滑动可临时唤出系统栏，断开连接后恢复。分屏和画中画使用系统窗口布局。
-- 横竖屏等比例显示、远端多显示器切换。与 iOS 一致的画面质量（低/中/高）、采集帧率（30/60/120/144 fps）、画面偏好；支持能力检测、电脑端确认、失败/5 秒超时回退及连续操作的应答排序。
-- 手机全屏会话默认开启“自动旋转屏幕”，随手机方向旋转；关闭后保持横屏。可在会话控制栏即时切换，也可在“设置 → 会话设置 → 屏幕方向”修改。开启设备专属设置后，选择随被控设备保存，否则使用全局默认值。平板和多窗口沿用系统方向。
-- 根据常见移动设备解码能力和屏幕尺寸设置起始参数：显示长边不超过 1280 像素时默认低画质（最高 720p）/30 fps，其余默认中画质（最高 1080p）/30 fps。用户保存的画面偏好不变，仍可手动选择高画质或更高帧率。
-- 网络状态按视频、音频、数据、合计展示收发速率和丢包率，并显示实际提交帧率、分辨率、画面延时、平滑 RTT、P2P/TURN 和实际 SRTP 状态。每秒刷新，过期或无效测量显示“—”。
-- 可拖动的悬浮控制球、三列控制菜单；默认使用系统输入法，保留候选词、纠错和听写，确认文字后直接输入远端。电脑键盘固定底部，分“字母数字 / 符号功能”两页，共用末两行布局，按系统键盘高度适配横竖屏；统一切换、收起按钮和 Android 键盘触感反馈。
-- 远端画面出现时，右下角默认显示 140 × 68 dp 的虚拟鼠标。拖动顶边可单独摆放按键面板。在「鼠标控制」中开启「虚拟鼠标按键跟随指针」后，拖动顶边会同时移动指针和面板。相对模式下轻点画面或按虚拟左键，会在箭头尖端左击。绝对模式下轻点画面会点击手指所在位置。按虚拟右键可在同一位置右击。开启按键跟随和画面自动平移后，在放大状态下将指针移到屏幕边缘时，画面可平移到对应边缘，鼠标按键保持在屏幕内。在悬浮菜单中可收起或展开鼠标，松开后同一会话内再展开会保留位置。显隐是独立于相对/绝对鼠标的偏好：会话中的切换与设置页「鼠标控制」里的「虚拟鼠标」使用同一项保存值，断开后重新连接或重启应用都会沿用上次的选择；游戏模式、原生触控、画中画和等待首帧只是临时隐藏，不改变该偏好，升级后默认仍为显示。按住左键或右键后，同一根手指拖动即可拖拽，滑出按键范围仍继续，松开结束；也支持另一指在画面上移动光标。采用无文字的扁平分体按键，中间滚轮外观为 18 × 30 dp，三键均保留 44 × 44 dp 触控范围，通过留白分隔。无阴影、凹凸或按压位移，按压仅变色。等色横条随手指上下循环移动，松手停止；上下滑动可超出按键范围，在画面放大后仍控制远端滚动。切换模式、显示器、进入后台或取消触摸会释放按键。状态菜单按内容高度完整展开，只有安全区域空间不足时才滚动。
-- 悬浮菜单提供“隐私屏”直接开关，无需进入详情页；按钮按电脑确认的状态显示“隐私屏已开启”或“隐私屏已关闭”，开启与关闭使用相同配色，正常切换不显示额外文字，仅在异常时显示提示。开启时与桌面端一致屏蔽电脑本地键鼠；声明控制能力后可使用电脑的连接时自动开启设置。状态超过 5 秒未更新时停止显示成功，指令 15 秒未确认时提示超时；后台保活与画中画恢复沿用同一会话状态。
-- 隐私保护无法确认时，远控画面会提示现场可能看到你的操作。电脑报告异常并确认遮罩已退出后，提示显示“当前屏幕未受保护”。收起提示后仍可在悬浮菜单查看失败原因，点击隐私屏按钮即可重试。
-- 悬浮控制栏支持选择并发送文件、接收电脑端文件、查看确认进度及保存收到的文件。
-- 设备身份与选择保存的连接密码使用 Android Keystore / AES-GCM 加密；首次联网需同意。远程会话在切换应用时自动使用系统画中画，不可用时自动使用通知保活。
-- 与 iOS 一致的首页卡片、顶部状态/公告/设置入口、密码弹层及分组设置页；最近连接按服务器隔离，长按可删除记录及密码。
-- 平板首页支持横竖屏和分屏，按当前可用宽度自动适配：900 dp 起连接与最近连接并排，较窄窗口纵向排列；最近连接随宽度显示 1–4 列，手机常规宽度仍为两列。首页最大宽度为 1200 dp，设置、公告及阅读页最大宽度为 720 dp，宽窗口中的密码和隐私弹窗居中限宽。旋转或调整分屏直接重排现有页面，保留输入、设置编辑和当前会话；手机全屏首页保持竖屏。
-- 页面转场沿用 iOS 的交互方式：设置、隐私、关于及公告页面进入时从右滑入，返回时反向滑出，背景页面轻微跟随；进入和退出远程会话使用 0.2 秒淡入淡出。遵循 Android 系统动画开关及速度设置。
-- 设置页的鼠标控制、画面偏好，以及悬浮控制栏的画质、帧率和画面偏好使用 0.2 秒的选中底块滑动动画；连续点击从当前位置转向，电脑端拒绝或超时后平滑回退，系统关闭动画时直接切换。
-- 通知公告与 iOS 共用信令协议，支持未读角标、分页、下拉刷新、更新推送、详情和网页链接；已读及删除状态按服务器、本机身份和公告版本保存在本机。
-- 连接建立并收到对端信息后，按 iOS 相同的版本号及补丁规则检查桌面端版本；旧版本弹出“升级提示”，点击“知道了”继续控制。每次连接最多检查、提醒一次；缺失或无效版本按旧版提醒，检查失败不打断连接。仅获取公共 HTTPS 版本元数据，不上传对端身份或版本；未授权不请求，断开及进入后台取消检查并忽略过期回复。
-- 可选保存远程画面预览：默认关闭，经确认开启后，从下一次连接起保存一张 640×360 预览，用于最近连接卡片。支持清除预览，关闭选项或撤回授权会清除已有图片。
-- “关于 CrossDesk”对齐 iOS 的版本、软件许可、开源组件及源码与构建说明页面，包含 OpenFEC 告知、组件详情和可离线选择复制的完整许可；版本号读取当前 APK，构建时记录应用与 MiniRTC 的基础版本。
->>>>>>> a427a022
 
 Hiện chưa có chức năng Android được điều khiển hoặc toàn bộ tính năng bổ sung của iOS. Khả năng phần cứng tùy thiết bị và định dạng mã hóa; khi chuyển về phần mềm, độ phân giải hoặc tốc độ khung hình cao có thể tăng điện năng. Bạn có thể giảm chất lượng hoặc tốc độ ghi hình trong menu nổi. Hiện chỉ biên dịch `arm64-v8a`, không hỗ trợ giả lập x86 hoặc thiết bị 32 bit.
 
@@ -116,17 +80,10 @@ Máy này chỉ đọc `downloads.android-arm64`, dùng lại quy tắc so sánh
 
 Cài trên macOS hoặc Linux:
 
-<<<<<<< origin/mcp
 - JDK 17 trở lên (có thể dùng JBR kèm Android Studio).
-- Android SDK Platform 36, Build Tools 36.0.0, NDK `28.2.13676358`.
+- Android SDK Platform 36.1, Build Tools 36.0.0, NDK `28.2.13676358`.
 - Xmake **3.1.1 trở lên**, Python 3.9+, Git, CMake và công cụ biên dịch máy chủ.
 - setuptools, wheel Python để biên dịch công cụ máy chủ của phụ thuộc.
-=======
-- JDK 17 或更新版本（可使用 Android Studio 自带 JBR）。
-- Android SDK Platform 36.1、Build Tools 36.0.0、NDK `28.2.13676358`。
-- Xmake **3.1.1 或更新版本**、Python 3.9+、Git、CMake 和主机编译工具。
-- Python 的 setuptools、wheel，用于构建依赖的宿主工具。
->>>>>>> a427a022
 
 Khởi tạo submodule tại gốc kho trước:
 
@@ -183,21 +140,13 @@ Phát hành di động riêng giữ nguyên nhãn `latest` máy tính và lựa 
 
 Nếu Release đã có cần tải bổ sung lên máy chủ hoặc làm mới thông tin tải, bạn có thể chạy `Update version.json from Release` thủ công và điền `source_tag` đã có, không cần biên dịch lại.
 
-<<<<<<< origin/mcp
-Quy trình dùng Ubuntu 24.04, JDK 17, Python 3.13, SDK 36, Build Tools 36.0.0, NDK r28c và kiểm biên dịch bằng Xmake tối thiểu 3.1.1; cục bộ cho phép Xmake mới hơn. Gradle dùng Wrapper trong dự án; trình biên dịch native chọn kho Xmake như PC. SDK/NDK dùng đệm riêng theo hệ thống máy chủ, kiến trúc và phiên bản bộ công cụ. Trúng đệm thì bỏ cài SDK; không trúng thì lưu đệm ngay sau khi cài, để lần sau dùng lại dù bước biên dịch APK sau đó thất bại. Môi trường thực thi Xmake và tải pip cũng có đệm riêng; công cụ hệ thống Ubuntu chỉ cài những mục còn thiếu.
-=======
-工作流使用 Ubuntu 24.04、JDK 17、Python 3.13、SDK 36.1、Build Tools 36.0.0、NDK r28c，并使用最低支持的 Xmake 3.1.1 验证构建；本地允许使用更新的 Xmake。Gradle 使用工程内的 Wrapper，原生构建器沿用 PC 端的 Xmake 仓库选择方式。SDK/NDK 使用独立目录缓存，按宿主系统、架构和工具链版本区分；命中缓存时跳过 SDK 安装，未命中时在安装完成后立即保存，即使后续 APK 构建失败，下次也可复用。Xmake 可执行环境和 pip 下载也有各自的缓存；Ubuntu 系统工具只安装缺失项。
->>>>>>> a427a022
+Quy trình dùng Ubuntu 24.04, JDK 17, Python 3.13, SDK 36.1, Build Tools 36.0.0, NDK r28c và kiểm biên dịch bằng Xmake tối thiểu 3.1.1; cục bộ cho phép Xmake mới hơn. Gradle dùng Wrapper trong dự án; trình biên dịch native chọn kho Xmake như PC. SDK/NDK dùng đệm riêng theo hệ thống máy chủ, kiến trúc và phiên bản bộ công cụ. Trúng đệm thì bỏ cài SDK; không trúng thì lưu đệm ngay sau khi cài, để lần sau dùng lại dù bước biên dịch APK sau đó thất bại. Môi trường thực thi Xmake và tải pip cũng có đệm riêng; công cụ hệ thống Ubuntu chỉ cài những mục còn thiếu.
 
 Đệm Gradle và đệm phụ thuộc native Android được quản lý riêng. Đệm native tách theo kiến trúc máy chủ, script biên dịch và công thức MiniRTC, không dùng lại cấu hình hay object của máy tính/iOS. Runner GitHub vẫn là môi trường mới mỗi lần khởi chạy, nên lần đầu hoặc khi đệm mất hiệu lực vẫn cần cài đặt. Nhánh và nhãn khác có thể đọc đệm nhánh mặc định; vì vậy nên chạy `Build Android` một lần trên nhánh mặc định để làm nóng đệm trước khi tạo nhãn phát hành.
 
 CI biên dịch/đóng gói Debug và Release APK, kiểm tên gói, `versionName` / `versionCode`, arm64 ABI, căn chỉnh ELF / ZIP 16 KB, chính sách quyền riêng tư, thông tin mã nguồn, hướng dẫn biên dịch kèm gói và chữ ký Debug. Unit test, kiểm giao thức C++/hàng đợi khung cục bộ, Lint và kiểm thử thiết bị chạy cục bộ theo nhu cầu; kiểm thử thiết bị chạy trên điện thoại hoặc giả lập arm64 theo quy trình bên dưới.
 
-<<<<<<< origin/mcp
-Phát hành chung `v*` trích phiên bản số từ nhãn và ghi vào `versionName` APK qua thuộc tính Gradle; phiên bản trong ứng dụng đọc cùng thông tin gói. Phiên bản sản phẩm, ngày và số hotfix tùy chọn khớp bản máy tính, ví dụ `v1.6.1-20261010` hoặc `v1.6.1-2-20261010`. Biên dịch nhánh và phát hành riêng `android-v*` dùng phiên bản trong `gradle.properties`; phát hành riêng kiểm nhãn khớp cấu hình. Ngày biên dịch theo múi giờ Thượng Hải; nhãn có ngày giữ ngày trên nhãn như iOS. Actions cung cấp:
-=======
-统一 `v*` 发布将版本和可选热修复编号写入 APK 的 `versionName`，供应用展示版本和检查更新。产物文件名另含构建日期。例如，`v1.6.1-20261010` 对应包内版本 `1.6.1`，`v1.6.1-2-20261010` 对应 `1.6.1-2`。分支构建和独立 `android-v*` 发布使用 `gradle.properties` 中的版本，独立发布会检查标签与配置一致。构建日期采用上海时区；带日期的版本标签沿用标签中的日期，与 iOS 一致。Actions 提供：
->>>>>>> a427a022
+Phát hành chung `v*` ghi phiên bản và số hotfix tùy chọn vào `versionName` của APK, để ứng dụng hiển thị phiên bản và kiểm tra cập nhật. Tên tệp sản phẩm có thêm ngày biên dịch. Ví dụ, `v1.6.1-20261010` ứng với phiên bản trong gói `1.6.1`, còn `v1.6.1-2-20261010` ứng với `1.6.1-2`. Biên dịch nhánh và phát hành riêng `android-v*` dùng phiên bản trong `gradle.properties`; phát hành riêng kiểm nhãn khớp cấu hình. Ngày biên dịch theo múi giờ Thượng Hải; nhãn có ngày giữ ngày trên nhãn như iOS. Actions cung cấp:
 
 - `crossdesk-android-arm64-<phiên-bản>.apk`: Release APK đã ký, phát hành Android riêng/nhãn toàn nền tảng lấy APK này, cài thẳng được.
 - `crossdesk-android-arm64-unsigned-<phiên-bản>.apk`: sản phẩm trung gian quy trình, dùng tự ký/kiểm bản sửa được.
@@ -246,11 +195,7 @@ Tin cậy chứng chỉ lấy từ các chứng chỉ gốc do TrustManager mặ
 
 Danh tính lưu riêng theo hostname và cổng; sao lưu và chuyển thiết bị không chứa dữ liệu ứng dụng. Mật khẩu không ghi vào bản ghi kết nối, chỉ ghi vào kho mã hóa riêng khi bật rõ “Lưu mật khẩu”; nếu không bật thì chỉ dùng cho phiên hiện tại. Thông báo kết nối thành công chỉ xử lý một lần, callback truyền tải sẵn sàng lặp không lưu lại mật khẩu hay dựng lại trang phiên; kho mật khẩu từ chối giá trị rỗng ghi đè. Mật khẩu bản cũ đã bị giá trị rỗng ghi đè không thể khôi phục. Gặp bản ghi đó, ứng dụng nhắc nhập lại một lần và giữ “Lưu mật khẩu” bật. Vì nhật ký chẩn đoán MiniRTC chứa danh tính đăng nhập, lớp cầu nối Android tắt nhật ký phiên của nó. Kho danh tính hỏng sẽ báo lỗi, không âm thầm đăng ký lại.
 
-<<<<<<< origin/mcp
-Sau khi sao chép văn bản trên điện thoại, mở “Clipboard” trong menu phiên để xem trước hoặc chỉnh sửa. Nhấn “Gửi văn bản” rồi dán trên máy tính hoặc trong bàn phím từ xa là dùng được. Bạn cũng có thể nhập văn bản trực tiếp vào ô nhập. Mỗi lần gửi tối đa 128 KiB (tính theo số byte UTF-8). Văn bản từ xa nhận được trước hết giữ trong phiên; chỉ khi nhấn “Sao chép văn bản từ xa” mới ghi vào clipboard điện thoại. Thoát phiên sẽ xóa nội dung phiên. Phím bổ trợ của bàn phím máy tính được chọn cục bộ, chỉ áp dụng cho phím tiếp theo và tự đặt lại sau khi gửi; tên hiển thị theo máy từ xa là Win / Super / Cmd và Alt / Option. Bàn phím hệ thống dò khả năng qua `supports_text_input`; máy Windows/macOS hỗ trợ UTF-8 có thể nhận trực tiếp tiếng Trung, emoji và văn bản đọc chính tả. Máy khác hoặc bản cũ chuyển về phím ASCII; văn bản không hỗ trợ sẽ gợi dùng clipboard, không xóa nội dung từ xa trước. Chữ đang ghép chưa xác nhận không được gửi; tự sửa chỉ thay hậu tố đã thay đổi của văn bản đã gửi. Nhấn vào máy từ xa, thu gọn, đổi bàn phím hoặc vào nền đều xóa ngữ cảnh nhập cục bộ.
-=======
-在手机上复制文本后，打开会话菜单中的“剪贴板”即可预览或编辑。点击“发送文本”后，在电脑上或远程键盘中粘贴即可使用。也可以直接在输入框中输入文本。单次发送上限为 128 KiB（按 UTF-8 字节数计算）。收到的远端文本先留在会话内，点击“复制远端文本”才写入手机剪贴板。退出会话后清除会话内容。电脑键盘的修饰键在本地选中，仅应用于下一个按键，发送后自动复位；连接 Windows 时，点 Win 打开或收起远端开始菜单，点 Win+ 再点字母可发送组合键，例如 Win+R。其他远端保留 Cmd / Super 修饰键。系统键盘通过 `supports_text_input` 检测远端能力，支持 UTF-8 的 Windows 和 macOS 被控端可直接输入中文、表情和听写文本；其他端或旧版使用 ASCII 按键回退，不支持的文本会提示使用剪贴板，不会先删除远端内容。输入法尚未确认的组字不会发送，自动纠错仅替换已发送文本的变化后缀；点击远端、收起、切换键盘或进入后台会清除本地输入上下文。
->>>>>>> a427a022
+Sau khi sao chép văn bản trên điện thoại, mở “Clipboard” trong menu phiên để xem trước hoặc chỉnh sửa. Nhấn “Gửi văn bản” rồi dán trên máy tính hoặc trong bàn phím từ xa là dùng được. Bạn cũng có thể nhập văn bản trực tiếp vào ô nhập. Mỗi lần gửi tối đa 128 KiB (tính theo số byte UTF-8). Văn bản từ xa nhận được trước hết giữ trong phiên; chỉ khi nhấn “Sao chép văn bản từ xa” mới ghi vào clipboard điện thoại. Thoát phiên sẽ xóa nội dung phiên. Phím bổ trợ của bàn phím máy tính được chọn cục bộ, chỉ áp dụng cho phím tiếp theo và tự đặt lại sau khi gửi; khi kết nối Windows, nhấn Win để mở hoặc đóng menu Start trên máy từ xa, nhấn Win+ rồi nhấn một chữ cái để gửi tổ hợp phím, ví dụ Win+R. Máy từ xa khác giữ phím bổ trợ Cmd / Super. Bàn phím hệ thống dò khả năng qua `supports_text_input`; máy Windows/macOS hỗ trợ UTF-8 có thể nhận trực tiếp tiếng Trung, emoji và văn bản đọc chính tả. Máy khác hoặc bản cũ chuyển về phím ASCII; văn bản không hỗ trợ sẽ gợi dùng clipboard, không xóa nội dung từ xa trước. Chữ đang ghép chưa xác nhận không được gửi; tự sửa chỉ thay hậu tố đã thay đổi của văn bản đã gửi. Nhấn vào máy từ xa, thu gọn, đổi bàn phím hoặc vào nền đều xóa ngữ cảnh nhập cục bộ.
 
 Nhập văn bản Windows dùng sự kiện bàn phím Unicode, không cần đổi bộ gõ trên máy tính hay ghi đè clipboard. Bản Windows hỗ trợ chuyển tiếp văn bản sẽ gửi đầy đủ UTF-8 qua dịch vụ Windows tới màn hình khóa, đăng nhập và desktop an toàn UAC, giữ nguyên số, chữ hoa/thường, ký hiệu, dấu cách và chữ Trung, không đổi mật khẩu thành phím số hoặc ASCII. Kênh này cần cập nhật đồng thời ứng dụng Windows, CrossDesk Service và chương trình trợ giúp phiên. Chỉ cập nhật Android hoặc chỉ xác nhận dịch vụ cũ đang chạy đều không bật bản sửa. Bản cũ có thể đã khai `supports_text_input` nhưng chỉ hỗ trợ nhập ở desktop thông thường, nên vẫn có thể gặp “bàn phím máy tính nhập được, bộ gõ hệ thống như Sogou không nhập được”. Hiệu quả nhập trên màn hình khóa cần kiểm chứng trong môi trường Windows đã cập nhật.
 
@@ -272,13 +217,9 @@ Chế độ dự phòng giữ kết nối RTC/signaling native qua dịch vụ f
 
 Dịch vụ chỉ dùng cho phiên từ xa do người dùng chủ động tạo và đã kết nối thành công, không dùng để chờ ở trang chủ. Android 14 trở lên dùng loại dịch vụ foreground `specialUse` và khai mục đích kết nối điều khiển từ xa. Android 13 trở lên xin quyền thông báo khi lần đầu bật dự phòng; nếu từ chối, hệ thống chỉ hiển thị dịch vụ trong trình quản lý ứng dụng đang hoạt động. CPU wake lock một phần chỉ giữ khi phiên dự phòng ở nền, nhả khi trở lại màn hình, ngắt, xóa tác vụ hoặc hủy dịch vụ. Ngắt từ thông báo, ngắt từ xa, xóa tác vụ, rút quyền và buộc dừng đều kết thúc phiên/dịch vụ, không tự kết nối lại. Bộ chọn tệp vẫn có giới hạn năm phút nói trên; hệ thống buộc kết thúc hoặc mất mạng vẫn có thể làm hết kết nối.
 
-<<<<<<< origin/mcp
-“Tùy chọn hình ảnh” trong cài đặt trang chủ lưu cục bộ làm mặc định cho kết nối sau; thiết lập trong phiên chỉ ảnh hưởng kết nối hiện tại như iOS. Chất lượng ban đầu là thấp nếu cạnh dài không quá 1280 pixel, hoặc trung bình nếu lớn hơn, với tốc độ ghi 30 fps. Máy tính báo hỗ trợ rồi ứng dụng tự gửi thiết lập; bản cũ chưa báo thì các điều khiển bị vô hiệu. FPS trên trang mạng đếm khung thực gửi tới Android Surface; độ trễ hình ảnh ước từ thời điểm ghi đã hiệu chỉnh của MiniRTC tới lúc gửi hiển thị, chưa hiệu chỉnh thì hiện “—”. RTT làm mượt với trọng số 0.25; dữ liệu 3 giây không cập nhật sẽ hết hạn. Chuyển màn hình xóa FPS, độ phân giải và trễ hình cũ, giữ thống kê mạng.
-=======
-首页设置和会话共用当前配置。默认使用全局设置，也可在“会话设置”中为最近连接的设备开启专属设置。鼠标模式、虚拟鼠标显隐、原生触控和游戏模式会沿用上次选择。画质、采集帧率和画面偏好在电脑确认后保存。首次使用时按屏幕长边推荐低或中画质，默认 30 fps。若保存了 120 或 144 fps，连接仅支持 30/60 fps 的电脑时会使用 60 fps，保留已保存的高帧率供兼容设备使用。
+Cài đặt ở trang chủ và trong phiên dùng chung cấu hình hiện tại. Mặc định dùng cài đặt chung; bạn cũng có thể bật cài đặt riêng cho thiết bị kết nối gần đây trong “Cài đặt phiên”. Chế độ chuột, ẩn/hiện chuột ảo, cảm ứng gốc và chế độ chơi game giữ lựa chọn lần trước. Chất lượng, tốc độ ghi hình và tùy chọn hình ảnh được lưu sau khi máy tính xác nhận. Lần đầu dùng, ứng dụng đề xuất chất lượng thấp hoặc trung bình theo cạnh dài màn hình, mặc định 30 fps. Nếu đã lưu 120 hoặc 144 fps, khi kết nối tới máy tính chỉ hỗ trợ 30/60 fps thì ứng dụng dùng 60 fps và vẫn giữ tốc độ cao đã lưu cho thiết bị tương thích.
 
-网络页的 FPS 统计实际提交给 Android Surface 的帧，画面延时使用 MiniRTC 校准后的采集时间至提交时刻的估计值，未完成校准时显示“—”；RTT 使用 0.25 权重平滑，3 秒未更新的数据会过期。切换屏幕清除旧画面的帧率、分辨率和画面延时，保留网络统计。
->>>>>>> a427a022
+FPS trên trang mạng đếm khung thực gửi tới Android Surface; độ trễ hình ảnh ước từ thời điểm ghi đã hiệu chỉnh của MiniRTC tới lúc gửi hiển thị, chưa hiệu chỉnh thì hiện “—”. RTT làm mượt với trọng số 0.25; dữ liệu 3 giây không cập nhật sẽ hết hạn. Chuyển màn hình xóa FPS, độ phân giải và trễ hình cũ, giữ thống kê mạng.
 
 Tính hợp lệ của thời điểm ghi được kiểm lúc nhận; thời gian giải mã và chờ hiển thị cục bộ được tính vào trễ hình ảnh. Trễ thực quá 5 giây vẫn tiếp tục hiển thị, không bị lọc như timestamp không hợp lệ. Luồng hiển thị tái dùng đệm CPU NV12 của bộ giải mã, chỉ giữ một khung chờ; đổi màn hình hoặc Surface sẽ xóa khung cũ. Khi kết thúc phiên, luồng hiển thị dừng trước khi hủy kết nối native.
 
@@ -316,13 +257,9 @@ python3 test/run_native.py
 
 Quy trình trên cài ứng dụng và chỉ gỡ gói kiểm thử, giữ dữ liệu ứng dụng hiện có. Nếu có nhiều thiết bị, thêm `-s <so-se-ri-thiet-bi>` vào mỗi lệnh `adb`. `connectedDebugAndroidTest` có thể gỡ ứng dụng được kiểm thử và dữ liệu của nó; không dùng trên thiết bị có kết nối hoặc mật khẩu đã lưu.
 
-<<<<<<< origin/mcp
-Nguồn, tài nguyên, điểm kiểm thử tập trung `test/`:
-=======
-实体按键替代的 Android 系统派发和 Windows 快捷键行为可按 [#495 的真机验证矩阵](https://github.com/Altairpaca/crossdesk/blob/3764ba9a9fefe2d97a89f840c53aaa5a1866bb91/apps/android/test/HARDWARE_KEYBOARD.md)复测。
+Có thể kiểm lại cách Android phân phối phím và hành vi phím tắt Windows của tính năng ánh xạ lại phím vật lý theo [ma trận kiểm thử trên thiết bị thật của PR 495 upstream](https://github.com/Altairpaca/crossdesk/blob/3764ba9a9fefe2d97a89f840c53aaa5a1866bb91/apps/android/test/HARDWARE_KEYBOARD.md).
 
-测试源码、资源和检查入口统一位于 `test/`：
->>>>>>> a427a022
+Nguồn, tài nguyên, điểm kiểm thử tập trung `test/`:
 
 - `test/native/`: hồi quy giao thức C++, hàng khung/trễ hình cục bộ, `test/run_native.py` biên dịch/chạy.
 - `test/android/java/`: hồi quy chức năng Android không UI, logic cần Android API/JNI, gồm làm mới/hết hạn trực tuyến, kết nối lại signaling. Source set `androidTest` Gradle trỏ tường minh vào đây.
@@ -331,19 +268,11 @@ Nguồn, tài nguyên, điểm kiểm thử tập trung `test/`:
 
 Hồi quy thiết bị chỉ giữ các kiểm tra chứng chỉ TLS, mã hóa xác thực/cách ly máy chủ, vòng đời kết nối native, ánh xạ phím, trạng thái hình ảnh, hình học thu phóng/tọa độ, mẫu thống kê mạng, lưu thông báo/xem trước và tương thích phiên bản. Kiểm kho ảnh dùng bitmap màu thuần được sinh ra, không ghi màn hình hay video.
 
-<<<<<<< origin/mcp
-Cử chỉ cần kiểm thủ công trong phiên từ xa: ở cả hai chế độ chuột, kiểm chụm phóng tới 10 lần, thu về 1 lần, di hai ngón sau khi phóng và giới hạn biên. Ở tỷ lệ gốc, vuốt hai ngón vẫn điều khiển con lăn; chụm và di ảnh không nên tạo nhấp hoặc kéo từ xa. Sau khi phóng, kiểm vị trí nhấp khớp con trỏ, tọa độ đúng sau khi đổi ngang/dọc và chuyển màn hình/kết nối lại đặt về 1 lần. Hồi quy tự động chỉ bao phủ hình học, không chèn cử chỉ UI.
-=======
-画面手势仍需在实机远程会话中验证：两种鼠标模式均检查原始比例和放大后的四向滚轮、捏合缩放和三指平移，以及滚轮落点是否和预期一致。捏合及平移不应产生远端点击或滚轮；缩回 1 倍、切换显示器或重新连接后画面应恢复居中。自动化用例向 Android 视图注入合成触点并检查对会话发出的事件，不连接远端。
->>>>>>> a427a022
+Cử chỉ trên ảnh vẫn cần kiểm trong phiên từ xa trên thiết bị thật: ở cả hai chế độ chuột, kiểm con lăn bốn hướng ở tỷ lệ gốc và khi phóng, chụm thu phóng và di ảnh bằng ba ngón, cũng như vị trí con lăn có đúng như mong đợi. Chụm và di ảnh không được tạo nhấp hoặc cuộn trên máy từ xa; sau khi thu về 1 lần, chuyển màn hình hoặc kết nối lại, ảnh phải căn giữa lại. Ca tự động chèn điểm chạm tổng hợp vào view Android và kiểm các sự kiện gửi tới phiên, không kết nối máy từ xa.
 
 Kiểm chứng UI đều thực hiện thủ công, không duy trì ca tự động cho điều hướng trang, bố trí, hoạt ảnh, cửa sổ nổi hay chụp ảnh màn hình. `test/verify_apk.py` kiểm tính đầy đủ của giấy phép và tài liệu biên dịch.
 
-<<<<<<< origin/mcp
-Tích hợp thanh điều khiển cần kiểm trong phiên thật: chọn/hủy chọn tệp, nội dung tệp gửi/nhận khớp, xuất sau khi nhận và mất kết nối giữa lúc truyền. Với Windows từ xa, kiểm riêng Ctrl+Alt+Del khi dịch vụ hệ thống bật và tắt.
-=======
-控制栏联调需在真实远程会话中验证文件选择及取消、收发文件内容一致性、接收后导出和传输中断线。连接 Windows 时，从远程键盘的“更多 → 系统 → 安全选项”验证系统服务开启与关闭时的 Ctrl+Alt+Del 行为。
->>>>>>> a427a022
+Tích hợp thanh điều khiển cần kiểm trong phiên thật: chọn/hủy chọn tệp, nội dung tệp gửi/nhận khớp, xuất sau khi nhận và mất kết nối giữa lúc truyền. Khi kết nối Windows, kiểm Ctrl+Alt+Del từ “Thêm → Hệ thống → Tùy chọn bảo mật” của bàn phím từ xa, khi dịch vụ hệ thống bật và tắt.
 
 PiP cần kiểm trong phiên thật: tự vào khi đổi ứng dụng, hình tiếp tục cập nhật khi ứng dụng khác ở foreground, trở lại toàn màn hình, đóng cửa sổ nhỏ, tắt tiếng, ảnh quá rộng hoặc dọc, hủy bộ chọn tệp, hệ thống tắt PiP và khóa màn hình.
 

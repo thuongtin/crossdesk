@@ -1,6 +1,6 @@
 {
-  "apps/desktop/scripts/macos/pkg_arm64.sh": {"SC1111": 6, "SC2034": 1},
-  "apps/desktop/scripts/macos/pkg_x64.sh": {"SC1111": 6, "SC2034": 1},
+  "apps/desktop/scripts/macos/pkg_arm64.sh": {"SC1111": 8, "SC2034": 1},
+  "apps/desktop/scripts/macos/pkg_x64.sh": {"SC1111": 8, "SC2034": 1},
   "apps/ios/ci_scripts/ci_post_clone.sh": {"SC1007": 1},
   "apps/ios/ci_scripts/ci_pre_xcodebuild.sh": {"SC1007": 1}
 }

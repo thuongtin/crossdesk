@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -253,7 +254,8 @@ int main(int argc, char** argv) {
   }
   if (argc == 3 && std::string(argv[1]) == "--live") {
     try {
-      const auto info = crossdesk::CheckUpdate();
+      const auto result = crossdesk::CheckUpdate();
+      const auto* info = std::get_if<crossdesk::VersionInfo>(&result);
       if (!info) throw std::runtime_error("Live fork manifest unavailable or invalid");
       const auto platform = PlatformKey(argv[0]);
       const auto artifact = VerifyReleaseEnvelope(info->update_envelope, PublicKey(), platform);

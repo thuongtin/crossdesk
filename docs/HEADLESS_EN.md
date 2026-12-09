@@ -66,13 +66,8 @@ Choose `h264`, `h265`, or `av1`. The default, `h265`, prefers H.265 when both pe
 
 | Key | Values / format | When applied |
 | --- | --- | --- |
-<<<<<<< origin/mcp
 | `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `vi` / `tr` / `he` | Applies immediately to the console and GUI and persists after restart |
-| `codec` | `h264/h265` / `av1` | Reconnect after saving |
-=======
-| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `tr` / `he` | Applies immediately to the console and GUI and persists after restart |
 | `codec` | `h264` / `h265` / `av1` | Reconnect after saving |
->>>>>>> a427a022
 | `turn` | `off` / `auto` / `udp` / `tcp` | Reconnect; UDP/TCP force relay use |
 | `network_proxy` | `http://proxy:8080`, `socks5://proxy:1080`, `system`, or `off` | Routes ID signaling and the TCP relay for remote sessions through the selected proxy |
 | `signaling_proxy` | An HTTP proxy such as `proxy.example:8080`, or `off` for direct access | Reconnects to the ID server through the selected route |

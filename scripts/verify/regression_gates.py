@@ -13,6 +13,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
   9 ssh không có -n nuốt stdin                 -> ssh-stdin, shellcheck
+ 10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
 Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
@@ -642,6 +643,56 @@ def gate_installer_language(context):
             problems.append(f"{NSIS_STRINGS}: the English text of {name} contains CJK characters")
     if not entries:
         problems.append(f"{NSIS_STRINGS}: no LangString entries found")
+    problems += check_installer_translations(text, languages, entries)
+    return problems
+
+
+# Lệnh NSIS hiện chữ cho người dùng; chữ của chúng phải đến từ $(CD_*) hoặc chuỗi có sẵn của NSIS.
+NSIS_TEXT_COMMAND = re.compile(
+    r"^(MessageBox|DetailPrint|Caption|SubCaption|BrandingText|MiscButtonText|"
+    r"!define\s+MUI_\w*(?:TEXT|TITLE|INFO)\w*|!insertmacro\s+MUI_HEADER_TEXT|"
+    r"\$\{NSD_Create\w+\}|\$\{NSD_SetText\}|SendMessage\s+.*WM_SETTEXT)\b")
+NSIS_QUOTED = re.compile(r'"((?:[^"$]|\$.)*?)"')
+# Những phần không phải chữ hiển thị: $(LangString), ${define}, $\r, $0, $R1, $VAR, tiền tố STR:.
+NSIS_NON_TEXT = re.compile(r"\$\([^)]*\)|\$\{[^}]*\}|\$\\.|\$\$|\$[A-Za-z_]\w*|\$[0-9]|^STR:")
+
+
+def check_installer_translations(script, mui_languages, entries):
+    """Mọi chuỗi bộ cài hiện ra phải là LangString có đủ bản dịch cho mọi ngôn ngữ MUI.
+
+    Upstream thêm MessageBox, DetailPrint hay trang mới bằng chữ cứng tiếng Anh hoặc tiếng Trung,
+    nên bản merge nào quên chuyển chúng sang installer_strings.nsh sẽ hiện chữ không dịch (hoặc
+    tiếng Trung) cho người dùng Việt.
+    """
+    problems = []
+    defined = {}
+    for name, language, _ in entries:
+        defined.setdefault(name, set()).add(language)
+    expected = {language.upper() for language in mui_languages}
+    for name in sorted(defined):
+        missing = sorted(expected - defined[name])
+        if missing:
+            problems.append(f"{NSIS_STRINGS}: {name} has no text for {', '.join(missing)}")
+        extra = sorted(defined[name] - expected)
+        if extra:
+            problems.append(f"{NSIS_STRINGS}: {name} has text for {', '.join(extra)}, "
+                            f"which has no MUI_LANGUAGE in {NSIS_SCRIPT}")
+    used = set()
+    for number, raw in enumerate(script.split("\n"), 1):
+        line = strip_nsis_comment(raw).strip()
+        for name in re.findall(r"\$\((CD_\w+)\)", line):
+            used.add(name)
+            if name not in defined:
+                problems.append(f"{NSIS_SCRIPT}:{number}: $({name}) is not defined in {NSIS_STRINGS}")
+        if not NSIS_TEXT_COMMAND.match(line):
+            continue
+        for literal in NSIS_QUOTED.findall(line):
+            leftover = NSIS_NON_TEXT.sub("", literal)
+            if re.search(r"[^\W\d_]", leftover):
+                problems.append(f"{NSIS_SCRIPT}:{number}: hard-coded text {literal!r}; "
+                                f"add a LangString to {NSIS_STRINGS} and use $(CD_...)")
+    for name in sorted(set(defined) - used):
+        problems.append(f"{NSIS_STRINGS}: {name} is not used by {NSIS_SCRIPT}")
     return problems
 
 
@@ -1353,6 +1404,86 @@ def compile_cxx(compiler, sources, output, includes=(), timeout=600):
     if result.returncode != 0:
         return "\n".join((result.stderr or result.stdout).strip().splitlines()[:25])
     return None
+
+
+SLINT_UI_DIR = "apps/desktop/src/gui/ui"
+# Chú thích bị thay bằng khoảng trắng cùng độ dài để số dòng trong báo cáo vẫn đúng; chuỗi được giữ
+# nguyên để "//" trong URL không bị coi là chú thích.
+SLINT_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
+SLINT_GLOBAL = re.compile(r"(?<![\w-])global\s+([A-Za-z_][\w-]*)\s*\{")
+SLINT_MEMBER = re.compile(
+    r"(?<![\w-])(?:(?:in|out|in-out|private)\s+)?"
+    r"(?:property\s*(?:<[^>;]*>)?|callback|(?:(?:public|pure|protected)\s+)*function)\s+([A-Za-z_][\w-]*)")
+SLINT_IMPORT = re.compile(r"(?<![\w-])import\s*\{([^}]*)\}\s*from\s*\"([^\"]+)\"")
+SLINT_ACCESS = re.compile(r"(?<![\w.-])([A-Za-z_][\w-]*)\.([A-Za-z_][\w-]*)")
+
+
+def strip_slint_comments(text):
+    def blank(match):
+        token = match.group(0)
+        return token if token.startswith('"') else re.sub(r"[^\n]", " ", token)
+
+    return SLINT_TOKEN.sub(blank, text)
+
+
+def slint_globals(text):
+    """Trả về {tên global: tập thành viên} cho mọi khối `global X { ... }` trong một tệp Slint."""
+    found = {}
+    for match in SLINT_GLOBAL.finditer(text):
+        depth, end = 1, match.end()
+        while end < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+        found[match.group(1)] = set(SLINT_MEMBER.findall(text[match.end():end]))
+    return found
+
+
+@gate("slint-style-members", 10)
+def gate_slint_style_members(context):
+    """Mọi `Global.thành-viên` trong giao diện Slint phải có trong global mà tên đó trỏ tới.
+
+    main_window.slint nhập `PostcardStyle as WorkbenchStyle`, nên mỗi thuộc tính upstream thêm vào
+    WorkbenchStyle mà PostcardStyle chưa có chỉ lộ ra khi biên dịch Slint trong bản build release.
+    """
+    root = context.root
+    directory = root / SLINT_UI_DIR
+    sources = {path.resolve(): strip_slint_comments(path.read_text(encoding="utf-8"))
+               for path in sorted(directory.rglob("*.slint"))}
+    if not sources:
+        return [f"{SLINT_UI_DIR}: no .slint files found"]
+    defined = {path: slint_globals(text) for path, text in sources.items()}
+    if not any(defined.values()):
+        return [f"{SLINT_UI_DIR}: no Slint globals found; the parser in this gate is out of date"]
+    problems, checked, aliased = Counter(), 0, False
+    first_line = {}
+    for path, text in sources.items():
+        # Tên cục bộ -> (tệp định nghĩa, tên global gốc).
+        scope = {name: (path, name) for name in defined[path]}
+        for names, source in SLINT_IMPORT.findall(text):
+            target = (path.parent / source).resolve()
+            for item in filter(None, (part.strip() for part in names.split(","))):
+                original, _, local = (part.strip() for part in item.partition(" as "))
+                if original in defined.get(target, {}):
+                    scope[local or original] = (target, original)
+                    aliased |= bool(local) and local != original
+        for match in SLINT_ACCESS.finditer(text):
+            local, member = match.group(1), match.group(2).rstrip("-")
+            if local not in scope:
+                continue
+            checked += 1
+            owner, original = scope[local]
+            if member in defined[owner][original]:
+                continue
+            key = (relative(root, path), local, member, original, relative(root, owner))
+            problems[key] += 1
+            first_line.setdefault(key, text.count("\n", 0, match.start()) + 1)
+    if not checked or not aliased:
+        return [f"{SLINT_UI_DIR}: found no aliased style global references; the parser in this gate is out of date"]
+    report = []
+    for key, count in sorted(problems.items()):
+        name, local, member, original, owner = key
+        report.append(f"{name}:{first_line[key]}: {local}.{member} ({count}x) is not a member of {original} in {owner}")
+    return report
 
 
 def run_gate(name, context):

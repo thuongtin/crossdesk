@@ -42,12 +42,11 @@ struct ConfigCenter::IniStorage : CSimpleIniA {
 
 namespace {
 
-<<<<<<< origin/mcp
 // Host signaling mặc định của bản CrossDesk Postcard. Con trỏ volatile buộc trình biên dịch giữ
 // nguyên chuỗi liền mạch trong binary: GCC dựng std::string 20 byte từ literal bằng nhiều lệnh ghi
 // tức thời, khi đó scripts/release/check_conformance.py không thấy host trong bản Linux.
 const char* const volatile kDefaultSignalServerHost = "crossdesk.ecom.io.vn";
-=======
+
 ProxySettings ReadProxy(const CSimpleIniA& ini, const char* section) {
   ProxySettings p;
   const std::string legacy = ini.GetValue(section, "signaling_proxy", "");
@@ -70,7 +69,6 @@ void WriteProxy(CSimpleIniA& ini, const char* section, const ProxySettings& p) {
   ini.SetValue(section, "network_proxy_user", p.username.c_str());
   ini.SetValue(section, "network_proxy_credential", p.credential.c_str());
 }
->>>>>>> a427a022
 
 std::optional<ConfigCenter::VIDEO_ENCODE_FORMAT> VideoFormatFromSetting(long value) {
   using Format = ConfigCenter::VIDEO_ENCODE_FORMAT;

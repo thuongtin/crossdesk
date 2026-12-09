@@ -366,8 +366,8 @@ bool SlintVideoPresenter<Window>::NeedsRedraw() const {
 #endif
 }
 
-<<<<<<< origin/mcp
-void SlintVideoPresenter::InvalidateSurface() {
+template <typename Window>
+void SlintVideoPresenter<Window>::InvalidateSurface() {
 #if defined(__APPLE__)
   if (auto* metal_renderer =
           dynamic_cast<MacMetalVideoRenderer*>(impl_->renderer.get())) {
@@ -376,8 +376,6 @@ void SlintVideoPresenter::InvalidateSurface() {
 #endif
 }
 
-SlintVideoPresenter::PresentResult SlintVideoPresenter::Present(
-=======
 template <typename Window>
 void SlintVideoPresenter<Window>::Invalidate() {
 #if !defined(__APPLE__) && !defined(__OHOS__)
@@ -391,7 +389,6 @@ void SlintVideoPresenter<Window>::Invalidate() {
 
 template <typename Window>
 typename SlintVideoPresenter<Window>::PresentResult SlintVideoPresenter<Window>::Present(
->>>>>>> a427a022
     const Frame& incoming_frame) {
 #if !defined(__APPLE__) && !defined(__OHOS__)
   Frame frame = incoming_frame;

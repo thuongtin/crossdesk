@@ -123,11 +123,6 @@ cat > "${CONTENTS_DIR}/Info.plist" <<EOF
     <string>${MACOS_MIN_VERSION}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
-<<<<<<< origin/mcp
-    <key>NSAppleEventsUsageDescription</key>
-    <string>Ứng dụng cần gửi sự kiện Apple</string>
-=======
->>>>>>> a427a022
     <key>NSScreenCaptureUsageDescription</key>
     <string>Ứng dụng cần quyền ghi màn hình để thu nội dung màn hình</string>
 </dict>
@@ -185,20 +180,12 @@ cat > build_pkg_resources/welcome.html <<EOF
     </style>
 </head>
 <body>
-<<<<<<< origin/mcp
     <h1>Chào mừng bạn cài đặt ${INSTALLER_TITLE}</h1>
     <p>CrossDesk yêu cầu macOS ${MACOS_MIN_VERSION} trở lên và sẽ được cài vào thư mục “Ứng dụng”.</p>
+    <p>Gói cài đặt có kèm micrô ảo. Để dùng micrô của máy điều khiển trên máy Mac này, hãy chọn CrossDesk Microphone trong ứng dụng họp hoặc ghi âm.</p>
     <p>Khi khởi động lần đầu, CrossDesk sẽ hướng dẫn bạn cấp các quyền cần thiết trong cài đặt hệ thống, gồm trợ năng, ghi màn hình và ghi âm thanh hệ thống.</p>
-    <p>Nâng cấp bình thường từ bản đã ký chính thức sẽ giữ quyền hiện có. Khi nâng cấp từ bản cũ chưa ký hoặc ký ad-hoc, hãy thoát bản cũ rồi mở bản mới. Bản mới sẽ di chuyển quyền ghi màn hình và trợ năng của người dùng hiện tại, đồng thời hướng dẫn bạn cấp lại quyền. Nếu gặp bất thường, bạn có thể thử lại trong “Cài đặt → Quyền hệ thống” hoặc xử lý sau.</p>
+    <p>Nâng cấp bình thường từ bản đã ký chính thức sẽ giữ quyền hiện có. Khi nâng cấp từ bản cũ chưa ký hoặc ký ad-hoc, hãy thoát bản cũ rồi mở bản mới. Bản mới sẽ di chuyển quyền ghi màn hình và trợ năng của người dùng hiện tại, đồng thời hướng dẫn bạn cấp lại quyền. Nếu cần thử lại, trong CrossDesk hãy vào “Cài đặt → Chung → Bảo vệ quyền riêng tư” rồi nhấn “Quản lý quyền hệ thống”.</p>
     <p>Sau khi cài xong, hãy mở CrossDesk từ thư mục “Ứng dụng”.</p>
-=======
-    <h1>欢迎安装 ${INSTALLER_TITLE}</h1>
-    <p>CrossDesk 需要 macOS ${MACOS_MIN_VERSION} 或更高版本，将安装到“应用程序”文件夹。</p>
-    <p>安装包自带虚拟麦克风。要在这台 Mac 上使用控制端的麦克风，请在会议或录音应用中选择 CrossDesk Microphone。</p>
-    <p>首次启动时，CrossDesk 会引导你在系统设置中授予必要权限，包括辅助功能、录屏与系统录音等。</p>
-    <p>正式签名版本正常升级时会保留已有权限。从未签名或 ad-hoc 旧版升级后，请退出旧版并启动新版。新版会迁移当前用户的录屏与辅助功能授权，并引导你重新授权。如需重试，可在 CrossDesk 的“设置 → 常规 → 隐私保护”中点击“管理系统权限”。</p>
-    <p>安装完成后，请从“应用程序”文件夹启动 CrossDesk。</p>
->>>>>>> a427a022
 </body>
 </html>
 EOF

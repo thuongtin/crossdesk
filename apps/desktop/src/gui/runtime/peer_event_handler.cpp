@@ -439,10 +439,6 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
                             status == MiniRtcConnectionStatus::MiniRtcConnectionConnected)))
       return;
     runtime->is_client_mode_ = true;
-<<<<<<< origin/mcp
-    props->connection_status_.store(status);
-    if (!negotiating) props->connection_auth_.Complete();
-=======
     if (status != MiniRtcConnectionConnected) {
       auto& state = props->unlock_;
       std::lock_guard lock(state.mutex);
@@ -454,9 +450,7 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
       state.step = unlock::Step::idle;
     }
     const auto previous_status = props->connection_status_.exchange(status);
-    if (status != MiniRtcConnectionStatus::MiniRtcConnectionConnecting && status != MiniRtcConnectionStatus::MiniRtcConnectionGathering)
-      props->connection_auth_.Complete();
->>>>>>> a427a022
+    if (!negotiating) props->connection_auth_.Complete();
 
     switch (status) {
       case MiniRtcConnectionStatus::MiniRtcConnectionConnected: {
@@ -492,17 +486,14 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
         {
           std::lock_guard lock(props->remote_version_mutex_);
           props->remote_host_info_received_ = false;
-<<<<<<< origin/mcp
           props->remote_capture_status_supported_ = false;
           props->remote_capture_state_ = CaptureState::unknown;
-=======
           props->display_windows_reported_ = false;
           props->display_info_list_.clear();
           props->wayland_share_ended_ = false;
           props->relative_mouse_supported_ = false;
           props->precise_wheel_supported_ = false;
           props->layout_text_supported_ = false;
->>>>>>> a427a022
           props->remote_app_version_.clear();
           props->remote_platform_ = HostPlatform::Unknown;
           props->modifier_swap_ = {};
@@ -794,12 +785,9 @@ std::string GuiRuntime::BuildHostInformation(bool advertise_trust,
 #endif
   action.i.supports_high_frame_rate = ScreenCapturer::kSupportsHighFrameRate;
   action.i.supports_video_codec_status = true;
-<<<<<<< origin/mcp
   action.i.supports_capture_status = true;
-=======
   // Controller HostInfo is sent after the receive side has entered Connected.
   action.i.supports_cursor_image = advertise_trust;
->>>>>>> a427a022
   action.i.supports_text_input = devices_.SupportsTextInput();
   action.i.supports_native_touch = devices_.SupportsNativeTouch();
   action.i.supports_native_pen = devices_.SupportsNativePen();

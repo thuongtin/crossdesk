@@ -1,11 +1,7 @@
 <div align="center">
   <img src="docs/images/crossdesk-banner.svg" width="420" alt="左にアイコン、右に 2 色のワードマークを配した CrossDesk のロゴ" />
   <p>コンピューター、ブラウザ、モバイルデバイス、ターミナルから使える軽量なクロスプラットフォームのリモートデスクトップです。DeskHub で複数のデスクトップをまとめて表示・操作できます。</p>
-<<<<<<< origin/mcp
-  <p><a href="https://www.crossdesk.cn/">Web サイト</a> · <a href="https://github.com/thuongtin/crossdesk/releases">ダウンロード</a> · <a href="#build">ビルドガイド</a> · <a href="https://web.crossdesk.cn/">Web クライアントを開く</a> · <a href="README.md">Tiếng Việt</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a></p>
-=======
-  <p><a href="https://www.crossdesk.cn/">Web サイト</a> · <a href="https://github.com/kunkundi/crossdesk/releases">ダウンロード</a> · <a href="#quick-start">クイックスタート</a> · <a href="#build">ビルドガイド</a> · <a href="https://web.crossdesk.cn/">Web クライアントを開く</a> · <a href="README.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a></p>
->>>>>>> a427a022
+  <p><a href="https://www.crossdesk.cn/">Web サイト</a> · <a href="https://github.com/thuongtin/crossdesk/releases">ダウンロード</a> · <a href="#quick-start">クイックスタート</a> · <a href="#build">ビルドガイド</a> · <a href="https://web.crossdesk.cn/">Web クライアントを開く</a> · <a href="README.md">Tiếng Việt</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a></p>
 </div>
 
 <div align="center">
@@ -368,11 +364,7 @@ PC 版クライアントは操作側とホストの両方として動作し、�
 - [アーキテクチャと連携](docs/README.md#biên-dịch-và-tích-hợp)（ベトナム語）: GUI と接続のアーキテクチャ、CLI / MCP のインターフェイス、対応プラットフォーム。
 - [バージョンとリリース](docs/VERSIONING.md)（ベトナム語）: コンポーネントのバージョン同期、リリース番号、更新マニフェスト。
 
-<<<<<<< origin/mcp
-デスクトップのメインメニューから **フィードバック・ご提案** を開くと、診断ログをエクスポートし、ZIP ファイルを CrossDesk の管理者に送ってください。両方のオペレーティングシステム、クライアントのバージョン、接続モード、エラーメッセージ、再現手順を記載してください。共有する前に、ログやスクリーンショットに個人情報が含まれていないか確認してください。CrossDesk Postcard のログやスクリーンショットを上流プロジェクトの Issue トラッカーに投稿しないでください。[フィードバックと診断ログ](docs/USER_GUIDE_EN.md#feedback) を参照してください。
-=======
-デスクトップでは **メインメニュー → フィードバック・ご提案 → 診断ログをエクスポート** を開きます。iOS、Android、HarmonyOS のモバイル端末で ID 接続に問題がある場合は、**設定 → 概要** で診断 ID や直近のエラー情報をコピーできます。報告には発生時刻、両端の OS とクライアントのバージョン、接続モード、再現手順を添えてください。共有前にログとスクリーンショットに個人情報が含まれていないか確認してください。[問題を報告](https://github.com/kunkundi/crossdesk/issues) · [デスクトップの診断ログ](docs/USER_GUIDE_EN.md#feedback)
->>>>>>> a427a022
+デスクトップでは **メインメニュー → フィードバック・ご提案 → 診断ログをエクスポート** を開き、ZIP ファイルを CrossDesk の管理者に送ってください。iOS、Android、HarmonyOS のモバイル端末で ID 接続に問題がある場合は、**設定 → 概要** で診断 ID や直近のエラー情報をコピーできます。報告には発生時刻、両端の OS とクライアントのバージョン、接続モード、再現手順を添えてください。共有前にログとスクリーンショットに個人情報が含まれていないか確認してください。CrossDesk Postcard のログやスクリーンショットを上流プロジェクトの Issue トラッカーに投稿しないでください。[デスクトップの診断ログ](docs/USER_GUIDE_EN.md#feedback)
 
 <a id="sponsor"></a>
 

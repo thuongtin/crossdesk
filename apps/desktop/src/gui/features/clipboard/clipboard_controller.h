@@ -55,16 +55,11 @@ public:
   // Văn bản này cũng không bao giờ được gửi tiếp tới phiên xem nào
   // (RelayTextToViewers), vì Copy Password dùng hàm này cho mật khẩu truy cập.
   bool SetLocalTextWithoutSync(std::string text);
-<<<<<<< origin/mcp
-  bool QueueRead(std::function<void(std::optional<std::string>)> complete);
   // StreamFocus: cửa sổ stream có quyền điều khiển vừa nhận focus, nên clipboard
   // hiện tại phải tới máy kia dù chưa có mốc lấy mẫu (xem ResyncOnStreamFocus).
   // WallControl: bấm điều khiển trên DeskHub wall; giống StreamFocus với văn bản,
   // còn tệp vẫn chờ cửa sổ stream nhận focus (xem KeepFilesUnsent).
   enum class LocalUpdate { Poll, Check, ExternalChange, StreamFocus, WallControl };
-=======
-  enum class LocalUpdate { Poll, Check, ExternalChange };
->>>>>>> a427a022
   void HandleLocalUpdate(LocalUpdate update = LocalUpdate::Check);
   // Gọi được từ mọi luồng. Máy được điều khiển của session vừa tự đổi clipboard
   // khi phiên không có quyền clipboard, nên bản đó bị bỏ; ghi nhận để lần cửa sổ
@@ -102,13 +97,7 @@ private:
   void ClearFileOffer();
   void RevokeFileOffers();
   void ApplyPendingWrite();
-<<<<<<< origin/mcp
   bool WriteLocalText(std::string text);
-  bool WebSessionActive(const std::string& remote_id,
-                         const std::shared_ptr<WebSession>& session);
-  int SendToController(const std::string& remote_id, const std::string& text);
-  int SendToPeers(const std::string &text, bool include_controllers = true);
-=======
   bool TryQueueRemoteText(uint64_t generation, std::string text,
                           const std::string& remote_id, std::function<void(bool)> complete,
                           std::function<bool()> allowed);
@@ -120,8 +109,7 @@ private:
                      const std::function<int(std::string_view)>& send);
   int SendToViewer(const gui_detail::RemoteSession& viewer, const std::string& text);
   void ReportTextError(const std::string& remote, size_t bytes, size_t limit);
-  void SendToPeers(const std::string& text);
->>>>>>> a427a022
+  int SendToPeers(const std::string &text, bool include_controllers = true);
   void SendDeferredLocalText();
   void RelayTextToViewers(uint64_t change, bool retry);
   void HoldChange(const gui_detail::RemoteSession& session, uint64_t change);

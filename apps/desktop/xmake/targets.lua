@@ -370,8 +370,7 @@ function setup_targets()
                 "apps/desktop/src/device_controller", "apps/desktop/src/common",
                 "apps/desktop/src/log", "libs/wire/include")
             add_files("apps/desktop/tests/macos_keyboard_tap_state_test.cpp")
-<<<<<<< origin/mcp
-            add_frameworks("ApplicationServices")
+            add_frameworks("ApplicationServices", "Carbon", "IOKit")
 
         target("display_wake_observer_test")
             set_kind("binary")
@@ -381,9 +380,6 @@ function setup_targets()
             add_files("apps/desktop/src/platform/macos/gui/display_wake_observer.mm",
                 "apps/desktop/tests/display_wake_observer_test.mm", {mxxflags = "-fobjc-arc"})
             add_frameworks("AppKit")
-=======
-            add_frameworks("ApplicationServices", "Carbon", "IOKit")
->>>>>>> a427a022
     end
 
     target("windows_sas_guard_test")
@@ -982,14 +978,10 @@ function setup_targets()
                 "apps/desktop/src/platform/macos/gui/metal_video_renderer.mm",
                 "apps/desktop/src/platform/macos/gui/video_frame_scheduler.mm",
                 "apps/desktop/src/platform/macos/gui/video_renderer_factory_metal.mm")
-<<<<<<< origin/mcp
             add_files("apps/desktop/src/platform/macos/gui/display_wake_observer.mm",
-                {mxxflags = "-fobjc-arc"})
-=======
-            add_files("apps/desktop/src/platform/macos/gui/window_drag_mac.mm",
+                "apps/desktop/src/platform/macos/gui/window_drag_mac.mm",
                 "apps/desktop/src/platform/macos/gui/native_cursor_mac.mm")
             add_mxxflags("-fobjc-arc")
->>>>>>> a427a022
             add_frameworks("Security", "UniformTypeIdentifiers", {public = true})
             add_includedirs("apps/desktop/src/platform/macos/gui",
                 "apps/desktop/src/platform/macos/gui/tray")

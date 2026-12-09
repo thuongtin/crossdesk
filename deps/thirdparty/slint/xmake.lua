@@ -53,41 +53,21 @@ package("slint")
         -- override through deferred native creation and hide/show on both
         -- X11 and Wayland. Include the extension in the package cache key.
         add_configs("per_window_xdg_app_id", {description = "Support per-window XDG application IDs", default = true, type = "boolean", readonly = true})
-<<<<<<< origin/mcp
-        add_patches("1.17.1", path.join(os.scriptdir(), "patches/1.17.1-per-window-xdg-app-id.patch"),
-            "86aedd42960c6e1b0f9d2a37ee5681bff177f166ee7aa77fee4b18c72fbff3d3")
+        add_patches("1.19.1", path.join(os.scriptdir(), "patches/1.19.1-per-window-xdg-app-id.patch"),
+            "f1b41faf65cc59c8c45be798e80540096c137577e61b12d9da372d34958ae941")
         -- The private fontconfig below reads fonts.conf from its build prefix,
         -- which user machines lack, so sans-serif fell back to a serif font.
         -- The runtime dlopens the system libfontconfig.so.1 instead; the
         -- private copy still serves slint-compiler at build time.
         add_configs("system_fontconfig", {description = "Load the system fontconfig at runtime", default = true, type = "boolean", readonly = true})
-        add_patches("1.17.1", path.join(os.scriptdir(), "patches/1.17.1-fontconfig-dlopen.patch"),
-            "c4b8302c1ade6e6ded002e3c0bdc2a10fadf87c22d47331821f883211f77b480")
-    elseif is_plat("macosx") then
-        -- AccessKit/accesskit#835 preserves AppKit's KVO subclass when an
-        -- observed Slint window closes. Keep the fixed runtime in its own cache.
-        add_configs("accesskit_macos_kvo", {description = "Preserve AppKit observers on window teardown", default = true, type = "boolean", readonly = true})
-        add_patches("1.17.1", path.join(os.scriptdir(), "patches/1.17.1-macos-accesskit-kvo.patch"),
-            "ed51c3125bad6a69fe5dcf212c5c8a0c360ab97c6e1095afe7e10bd5ec3b1b96")
-        -- While the screen is locked a window that was visible gets no Metal
-        -- drawable. Skip frames of an occluded window and retry a missing
-        -- drawable instead of pausing the display link, which left the window
-        -- stale after unlock. Keep the fixed runtime in its own cache.
-        add_configs("macos_metal_occluded", {description = "Retry Metal frames of occluded windows", default = true, type = "boolean", readonly = true})
-        add_patches("1.17.1", path.join(os.scriptdir(), "patches/1.17.1-macos-metal-occluded-drawable.patch"),
-            "91a0249d60fb00ab6c51ae5db174f305cb7ae2d8fb8fccdc755cafb239b72b46")
+        add_patches("1.19.1", path.join(os.scriptdir(), "patches/1.19.1-fontconfig-dlopen.patch"),
+            "ebb49bc2403b6122a44828a33ac4185bbd0f742da24ce9f82b27370028632b54")
     end
 
     add_configs("shared", {description = "Build the Slint runtime as a shared library", default = true, type = "boolean", readonly = true})
     -- Set by apps/desktop/xmake/build_paths.lua for releases. No default, so the
     -- package hash of ordinary builds stays unchanged.
     add_configs("remap_build_paths", {description = "Map the build machine's home directory to ~ in the Rust runtime", type = "boolean"})
-=======
-        add_patches("1.19.1", path.join(os.scriptdir(), "patches/1.19.1-per-window-xdg-app-id.patch"),
-            "f1b41faf65cc59c8c45be798e80540096c137577e61b12d9da372d34958ae941")
-    end
-
-    add_configs("shared", {description = "Build the Slint runtime as a shared library", default = true, type = "boolean", readonly = true})
     if is_plat("linux", "windows") then
         add_resources("1.19.1", "winit", "https://static.crates.io/crates/winit/winit-0.30.13.crate#/winit-0.30.13.tar.gz",
             "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d")
@@ -97,7 +77,6 @@ package("slint")
     if is_plat("linux") then
         add_configs("wayland_keyboard_observer", {description = "Observe focused Wayland keyboard events in dispatch order", default = true, type = "boolean", readonly = true})
     end
->>>>>>> a427a022
     if is_plat("windows") then
         add_configs("redraw_on_show", {description = "Present the dirty window after a Win32 tray restore", default = true, type = "boolean", readonly = true})
         add_patches("1.19.1", path.join(os.scriptdir(), "patches/1.19.1-windows-show-redraw.patch"),
@@ -159,9 +138,7 @@ package("slint")
         }
         local cmake = import("package.tools.cmake")
         local envs
-<<<<<<< origin/mcp
         local rustflags_extra = {}
-=======
         if package:is_plat("windows", "linux") then
             if not os.isfile("crossdesk-winit/Cargo.toml") then
                 os.cp(path.join(package:resourcedir("winit"), "winit-0.30.13"), "crossdesk-winit")
@@ -170,7 +147,6 @@ package("slint")
         if package:is_plat("linux") and not os.isfile("crossdesk-winit/src/platform_impl/linux/wayland/event_loop/keyboard_observer.rs") then
             os.vrunv("git", {"apply", "--directory=crossdesk-winit", wayland_keyboard_patch})
         end
->>>>>>> a427a022
         if package:is_plat("windows") then
             -- Winit 0.30.13 tests the zero-valued MOUSE_MOVE_RELATIVE flag. Absolute
             -- tablet / virtual-desktop coordinates would become large camera deltas.
