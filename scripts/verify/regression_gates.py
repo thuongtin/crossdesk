@@ -15,6 +15,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   9 ssh không có -n nuốt stdin                 -> ssh-stdin, shellcheck
  10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
  11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
+ 12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
 Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
@@ -1654,6 +1655,128 @@ def gate_linux_ci_mirror(context):
     if expected is not None and expected != image_rust:
         problems.append(f"{LINUX_ROOTFS_BUILD}: verify-build-image.sh expects Rust {expected or '<empty>'} "
                         f"but the pinned image {tag} has Rust {image_rust}")
+    return problems
+
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 12: trình gỡ cài đặt macOS báo xong và tự xoá dù một bước xoá thất bại.
+# ---------------------------------------------------------------------------------------------
+
+UNINSTALL_SCRIPT = f"{MACOS_SCRIPTS}/uninstall.sh"
+UNINSTALL_PATH_LINE = "export PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"
+UNINSTALL_ROOT_CHECK = '[[ "$EUID" -ne 0 ]]'
+UNINSTALL_SYSTEM_PATH = re.compile(r"(?<![\w$}./-])/(Library|Applications)/")
+UNINSTALL_BUNDLE = "Applications/CrossDesk.app"
+UNINSTALL_MICROPHONE = "Library/Audio/Plug-Ins/HAL/CrossDeskMicrophone.driver"
+UNINSTALL_SELF = "Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall"
+UNINSTALL_FIXTURE = {
+    f"{UNINSTALL_BUNDLE}/Contents/MacOS/crossdesk": "app",
+    f"{UNINSTALL_MICROPHONE}/Contents/Info.plist": "driver",
+    UNINSTALL_SELF: "uninstaller",
+    f"Library/PrivilegedHelperTools/{HELPER_LABEL}": "helper",
+    f"Library/LaunchDaemons/{HELPER_LABEL}.plist": "plist",
+}
+# Lệnh hệ thống thay bằng stub: không có tiến trình hay tài khoản nào, launchctl/pkgutil/sudo chỉ ghi
+# nhật ký; rm từ chối đúng đường dẫn UNINSTALL_REFUSE như macOS từ chối (App Management, SIP...).
+UNINSTALL_STUBS = {
+    "ps": "exit 0\n",
+    "dscl": "exit 0\n",
+    "launchctl": 'echo "launchctl $*" >>"$UNINSTALL_LOG"\n',
+    "pkgutil": 'echo "pkgutil $*" >>"$UNINSTALL_LOG"\n',
+    "sudo": 'echo "sudo $*" >>"$UNINSTALL_LOG"\n',
+    "rm": ('for argument in "$@"; do\n'
+           '    if [ -n "$UNINSTALL_REFUSE" ] && [ "$argument" = "$UNINSTALL_REFUSE" ]; then\n'
+           '        echo "rm: $argument: Operation not permitted" >&2\n'
+           '        exit 1\n'
+           '    fi\n'
+           'done\n'
+           'exec /bin/rm "$@"\n'),
+}
+
+
+def sandboxed_uninstaller(text, sandbox, stubs):
+    """Bản sao uninstall.sh chỉ chạm vào thư mục tạm; ValueError nếu còn sót đường dẫn hệ thống."""
+    if UNINSTALL_PATH_LINE not in text or UNINSTALL_ROOT_CHECK not in text:
+        raise ValueError("the PATH line or the root check changed")
+    text = text.replace(UNINSTALL_PATH_LINE, f"export PATH={shlex.quote(str(stubs))}:/usr/bin:/bin\n")
+    text = text.replace(UNINSTALL_ROOT_CHECK, "[[ 0 -ne 0 ]]")
+    text = UNINSTALL_SYSTEM_PATH.sub(lambda match: f"{sandbox}/{match.group(1)}/", text)
+    # Chạy nhầm trên máy thật có thể xoá CrossDesk đang cài, nên chặn mọi dạng đường dẫn còn sót.
+    leftover = text.replace(f"{sandbox}/", "").replace("$HOME/Library", "")
+    if "/Applications" in leftover or "/Library" in leftover:
+        raise ValueError("a system path is not under the sandbox")
+    return text
+
+
+def run_uninstaller(script, sandbox, refuse):
+    log = sandbox / "commands.log"
+    environment = dict(os.environ, UNINSTALL_LOG=str(log), UNINSTALL_REFUSE=str(sandbox / refuse) if refuse else "")
+    result = subprocess.run([bash_executable(), str(script)], env=environment, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=60)
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    return result, set(lines)
+
+
+@gate("macos-uninstall-failure", 12)
+def gate_macos_uninstall_failure(context):
+    """Khi macOS không cho xoá ứng dụng hay driver micrô, trình gỡ phải dừng với mã lỗi và giữ lại
+    chính nó cùng biên nhận gói, để người dùng chạy lại được; lần chạy lại phải gỡ nốt phần còn lại.
+
+    Chạy uninstall.sh thật trong thư mục tạm với stub cho launchctl, pkgutil, dscl, sudo, ps và rm.
+    """
+    if os.name == "nt":
+        raise Skip("runs the macOS uninstaller with POSIX stubs, which Git Bash on Windows does not provide")
+    source = read_text(context.root, UNINSTALL_SCRIPT)
+    problems = []
+    cases = [
+        # (tên, đường dẫn rm từ chối, biên nhận không được quên khi trượt)
+        ("nothing refused", None, None),
+        ("application refused", UNINSTALL_BUNDLE, "pkgutil --forget cn.crossdesk.app"),
+        ("microphone refused", UNINSTALL_MICROPHONE, "pkgutil --forget cn.crossdesk.microphone.driver"),
+    ]
+    for name, refuse, receipt in cases:
+        with tempfile.TemporaryDirectory(prefix="crossdesk-verify-uninstall-") as directory:
+            work = Path(directory).resolve()
+            sandbox, stubs = work / "root", work / "stubs"
+            stubs.mkdir()
+            for command, body in UNINSTALL_STUBS.items():
+                stub = stubs / command
+                stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+                stub.chmod(0o755)
+            for relative_path, content in UNINSTALL_FIXTURE.items():
+                target = sandbox / relative_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+            try:
+                script_text = sandboxed_uninstaller(source, sandbox, stubs)
+            except ValueError as error:
+                return [f"{UNINSTALL_SCRIPT}: cannot run it in a sandbox ({error}); update this gate"]
+            script = work / "uninstall.sh"
+            script.write_text(script_text, encoding="utf-8")
+            result, commands = run_uninstaller(script, sandbox, refuse)
+            label = f"{UNINSTALL_SCRIPT} ({name})"
+            if refuse is None:
+                left = [path for path in (UNINSTALL_BUNDLE, UNINSTALL_MICROPHONE, UNINSTALL_SELF)
+                        if (sandbox / path).exists()]
+                if result.returncode != 0 or left:
+                    problems.append(f"{label}: exit {result.returncode}, left {left or 'nothing'}: "
+                                    f"{(result.stderr or result.stdout).strip()[-300:]}")
+                continue
+            if result.returncode == 0:
+                problems.append(f"{label}: exits 0 although rm refused {refuse}")
+            if "has been removed" in result.stdout:
+                problems.append(f"{label}: reports that CrossDesk has been removed")
+            if not (sandbox / UNINSTALL_SELF).exists():
+                problems.append(f"{label}: deleted itself, so the user cannot run it again")
+            if receipt in commands:
+                problems.append(f"{label}: ran `{receipt}` although the files are still installed")
+            # Chạy lại sau khi người dùng gỡ được nguyên nhân phải gỡ nốt mọi thứ.
+            result, _ = run_uninstaller(script, sandbox, None)
+            left = [path for path in (UNINSTALL_BUNDLE, UNINSTALL_MICROPHONE, UNINSTALL_SELF)
+                    if (sandbox / path).exists()]
+            if result.returncode != 0 or left:
+                problems.append(f"{label}: running it again exits {result.returncode} and leaves {left or 'nothing'}")
     return problems
 
 

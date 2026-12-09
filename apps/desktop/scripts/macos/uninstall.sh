@@ -80,8 +80,17 @@ main() {
     # Gói micrô ảo là một component riêng (cn.crossdesk.microphone.driver) cài vào thư mục HAL cố
     # định. coreaudiod giữ driver đã nạp tới khi khởi động lại, nên chỉ xoá tệp và báo cho người
     # dùng, không tự khởi động lại coreaudiod (làm vậy cắt âm thanh của mọi ứng dụng đang phát).
+    # Xoá không được thì cũng dừng như với ứng dụng ở trên: giữ biên nhận driver và script này để
+    # người dùng chạy lại, vì ứng dụng đã bị xoá nên lần chạy sau chỉ còn bước này. rm trượt thì
+    # driver vẫn còn đó, nên chỉ cần kiểm tra lại đường dẫn.
     if [[ -e "$microphone" || -L "$microphone" ]]; then
-        rm -rf "$microphone" && microphone_removed=1
+        rm -rf "$microphone"
+        if [[ -e "$microphone" || -L "$microphone" ]]; then
+            echo "CrossDesk Microphone could not be removed from $microphone." \
+                "Resolve the error above, then run this script again." >&2
+            return 1
+        fi
+        microphone_removed=1
     fi
     pkgutil --forget cn.crossdesk.microphone.driver >/dev/null 2>&1 || true
     rm -f "$uninstaller"

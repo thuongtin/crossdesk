@@ -60,6 +60,7 @@ SKIP được phép:
 | --- | --- | --- |
 | `shellcheck` | windows, wsl, linux | Chưa cài `shellcheck`; Mac vẫn bắt buộc. |
 | `macos-helper-layout` | windows | Cần bit quyền POSIX mà NTFS không giữ. |
+| `macos-uninstall-failure` | windows | Chạy `uninstall.sh` với stub là script `#!/bin/sh` có bit thực thi, thứ mà Git Bash trên NTFS không cung cấp. |
 | `version-order-cpp` | linux | Máy Linux ngoài bộ ba máy có thể thiếu trình biên dịch C++ hoặc header nlohmann; `verify_local.sh` gửi kèm header cho WSL. |
 
 ## Lớp lỗi và kiểm tra
@@ -77,6 +78,7 @@ SKIP được phép:
 | 9 | `ssh` không có `-n` nuốt stdin | `ssh-stdin` (mọi lệnh `ssh` trong script shell phải có `-n`, chuyển hướng stdin, hoặc ghi chú `# ssh-stdin: intentional`), `shellcheck` (so với `scripts/verify/shellcheck_baseline.json`). | `build_windows.sh` và `build_linux.sh` ở `3ca15698`; gỡ `-n`; bỏ ngoặc kép quanh mảng tuỳ chọn ssh. |
 | 10 | Build release trượt vì `PostcardStyle` thiếu thuộc tính mà upstream thêm vào `WorkbenchStyle`. Mới xảy ra một lần (sync v1.7.9-1, `muted-text`), nhưng có thể lặp lại ở mỗi lần sync và chỉ lộ ra khi biên dịch Slint trong bản build release. | `slint-style-members` (mọi `Global.thành-viên` trong `apps/desktop/src/gui/ui` phải có trong global mà tên đó trỏ tới, tính cả tên nhập kèm `as` như `PostcardStyle as WorkbenchStyle` trong `main_window.slint`). | `postcard_controls.slint` ở `2c8f6935` (trước khi thêm `muted-text`); gỡ `accent` khỏi `PostcardStyle`. |
 | 11 | Build Linux trong release trượt vì `build_in_rootfs.sh` (bản sao tay các bước CI chạy trong rootfs của image ghim) không theo kịp CI upstream: v1.7.8 thiếu `libfribidi-dev`, v1.7.9-1 thiếu `libsystemd-dev`, `libwayland-dev`, `libxkbcommon-dev`, `libatspi2.0-dev` và `verify-build-image.sh` đòi Rust 1.95.0 trong khi image ghim có Rust 1.92.0. | `linux-ci-mirror` (mọi module `pkg-config` và gói `apt-get install` trong bước "Ensure Linux desktop build dependencies" của `.github/workflows/build.yml` phải có trong `build_in_rootfs.sh`; mọi cờ `xmake f` của job Linux phải có cùng giá trị; Rust mà `verify-build-image.sh` đòi, tính với biến `remote_build.sh` truyền vào, phải khớp đuôi `-rust` của `LINUX_BUILD_IMAGE_TAG` trong `lib.sh`). | `build_in_rootfs.sh` ở `df3471ba` và ở `d2e8f3a9~1`; bỏ `--setenv CROSSDESK_BUILD_IMAGE_TAG` khỏi `remote_build.sh`. |
+| 12 | Trình gỡ cài đặt macOS báo đã gỡ xong, quên biên nhận gói và tự xoá dù macOS không cho xoá một phần (lần đầu: ứng dụng bị quyền App Management chặn, sửa ở `28444089`; lần hai: driver micrô ảo ở sync v1.7.9-1), nên người dùng không chạy lại được. | `macos-uninstall-failure` (chạy `uninstall.sh` thật trong thư mục tạm với stub cho `launchctl`, `pkgutil`, `dscl`, `sudo`, `ps` và một `rm` từ chối đúng một đường dẫn: khi ứng dụng hoặc driver micrô không xoá được, script phải thoát khác 0, giữ lại chính nó và biên nhận gói tương ứng; chạy lại phải gỡ nốt). SKIP trên Windows. | `uninstall.sh` ở `2c8f6935`; bỏ `return 1` sau thông báo App Management. |
 
 Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵn (`scripts/release`, `.github/scripts`, `localization`, `scripts`, `scripts/verify`).
 
