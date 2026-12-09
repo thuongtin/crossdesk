@@ -1,0 +1,1365 @@
+#!/usr/bin/env python3
+"""Các cổng kiểm tra hồi quy của fork, mỗi cổng chặn một lớp lỗi đã xảy ra ít nhất hai lần.
+
+Mỗi cổng nhận một Context (gốc cây mã cần kiểm) và trả về danh sách vấn đề; danh sách rỗng nghĩa
+là đạt. Cổng ném Skip khi máy đang chạy thiếu công cụ mà cổng được phép bỏ qua (run_checks.py chỉ
+chấp nhận các SKIP đã khai báo cho từng nền tảng). Mọi cổng chỉ đọc cây mã và chỉ ghi vào thư mục
+tạm, nên chạy được trên bản sao tạm mà prove_regressions.py dựng từ mã cũ.
+
+Các lớp lỗi (đánh số như trong docs/VERIFY.md):
+  1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout
+  2 Cửa sổ trắng trên Windows sau khi mở khoá  -> session-return-wiring (nối dây tĩnh)
+  6 Định dạng tag v<M.m.p>-<n>-<YYYYMMDD>      -> version-format, version-order-cpp
+  7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
+  8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
+  9 ssh không có -n nuốt stdin                 -> ssh-stdin, shellcheck
+Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
+"""
+
+from __future__ import annotations
+
+import datetime
+import importlib.util
+import itertools
+import json
+import os
+import random
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+
+class Skip(Exception):
+    """Cổng không chạy được trên máy này vì thiếu công cụ; run_checks.py ghi SKIP kèm lý do."""
+
+
+class Context:
+    """Đầu vào chung của các cổng: gốc cây mã và các artefact tuỳ chọn cần quét."""
+
+    def __init__(self, root, artefacts=()):
+        self.root = Path(root).resolve()
+        self.artefacts = [Path(item) for item in artefacts]
+        # Ghi chú về phần mà cổng không kiểm được trên máy này; run_checks.py in ra, không làm fail.
+        self.notes = []
+
+    def note(self, text):
+        self.notes.append(text)
+
+
+GATES = {}
+
+
+def gate(name, bug_class):
+    """Đăng ký một cổng theo tên dùng trong dòng VERIFY-RESULT."""
+
+    def register(function):
+        GATES[name] = (function, bug_class)
+        return function
+
+    return register
+
+
+# Thư mục không bao giờ quét khi cây mã không phải kho git (bản sao tạm, bản giải nén trên máy xa).
+EXCLUDED_DIRS = frozenset({".git", ".xmake", "build", "node_modules", "dist", "__pycache__", ".venv", ".verify-deps"})
+EXCLUDED_PREFIXES = ("deps/submodules/",)
+
+_FILE_CACHE = {}
+
+
+def repo_files(root):
+    """Danh sách tệp của cây mã: theo git khi có kho git, không thì duyệt thư mục trừ các thư mục build."""
+    root = Path(root)
+    cached = _FILE_CACHE.get(root)
+    if cached is not None:
+        return cached
+    files = None
+    if (root / ".git").exists() and shutil.which("git"):
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            capture_output=True)
+        if result.returncode == 0:
+            names = sorted({name for name in result.stdout.decode("utf-8").split("\0") if name})
+            files = [root / name for name in names]
+    if files is None:
+        files = []
+        for directory, subdirs, names in os.walk(root):
+            relative = Path(directory).relative_to(root).as_posix()
+            prefix = "" if relative == "." else relative + "/"
+            subdirs[:] = sorted(name for name in subdirs
+                                if name not in EXCLUDED_DIRS
+                                and not (prefix + name + "/").startswith(EXCLUDED_PREFIXES))
+            files.extend(Path(directory) / name for name in sorted(names))
+    files = [path for path in files if path.is_file() and not path.is_symlink()]
+    _FILE_CACHE[root] = files
+    return files
+
+
+def relative(root, path):
+    return Path(path).relative_to(root).as_posix()
+
+
+def read_text(root, name):
+    return (Path(root) / name).read_text(encoding="utf-8")
+
+
+def shell_path(path):
+    """Đường dẫn dạng mà bash hiểu trên mọi máy (Git Bash nhận C:/...)."""
+    return Path(path).as_posix()
+
+
+def bash_executable():
+    """Bash dùng để chạy các đoạn trích từ script release.
+
+    Trên Windows, "bash" trong PATH có thể là bash của WSL, nên run_checks.sh đặt
+    CROSSDESK_VERIFY_BASH trỏ tới bash của Git for Windows.
+    """
+    configured = os.environ.get("CROSSDESK_VERIFY_BASH")
+    if configured:
+        return configured
+    if os.name == "nt":
+        raise RuntimeError("CROSSDESK_VERIFY_BASH must point at Git Bash on Windows; run scripts/verify/run_checks.sh")
+    found = shutil.which("bash")
+    if not found:
+        raise RuntimeError("bash is required")
+    return found
+
+
+def run_bash(script, cwd=None, env=None, timeout=300):
+    """Chạy một script bash viết ra tệp tạm (chỉ LF) và trả về CompletedProcess."""
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-sh-") as directory:
+        path = Path(directory) / "script.sh"
+        with path.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(script)
+        return subprocess.run([bash_executable(), shell_path(path)], cwd=cwd, env=env,
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
+
+
+def load_module(path, unique_name):
+    """Nạp một script Python của repo dưới tên riêng, để hai cây mã không dùng chung module."""
+    spec = importlib.util.spec_from_file_location(unique_name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_MODULE_COUNTER = itertools.count()
+
+
+def load_repo_module(root, name):
+    return load_module(Path(root) / name, f"crossdesk_verify_{next(_MODULE_COUNTER)}")
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 9: ssh không có -n đọc mất stdin của script gọi nó.
+# ---------------------------------------------------------------------------------------------
+
+SSH_ARG_OPTIONS = frozenset("BbcDEeFIiJLlmOoPpQRSWw")
+SSH_STDIN_MARKER = "ssh-stdin: intentional"
+COMMAND_KEYWORDS = frozenset({"if", "then", "do", "else", "elif", "while", "until", "!", "time",
+                              "exec", "command", "builtin", "nohup", "env"})
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=")
+HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+ARRAY_DEFINITION = re.compile(
+    r"(?m)^[ \t]*(?:local[ \t]+|declare[ \t]+-a[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)\+?=\((.*?)\)", re.S)
+ARRAY_WORD = re.compile(r'"?\$\{([A-Za-z_][A-Za-z0-9_]*)\[[@*]\]\}"?')
+GUARDED_ARRAY_WORD = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\+"\$\{\1\[@\]\}"\}')
+OPAQUE = object()
+
+
+def mask_shell(text):
+    """Che nội dung trong nháy, chú thích và thân heredoc của một script bash.
+
+    Kết quả dài đúng bằng đầu vào, nên vị trí trong bản che trỏ đúng vào bản gốc. Ký tự còn lộ ra
+    chỉ là phần lệnh thật: dấu phân cách, chuyển hướng và các từ ngoài nháy. Phần thay thế lệnh
+    "$(...)" và `...` vẫn lộ ra kể cả khi nằm trong nháy kép, vì bên trong nó lại là lệnh.
+    """
+    out = list(text)
+    size = len(text)
+    stack = ["cmd"]
+    pending = []
+    index = 0
+
+    def hide(start, end, char="x"):
+        for position in range(start, min(end, size)):
+            if out[position] != "\n" or char != "x":
+                out[position] = char
+            else:
+                out[position] = "x"
+
+    while index < size:
+        char = text[index]
+        context = stack[-1]
+        if context == "sq":
+            if char == "'":
+                stack.pop()
+            hide(index, index + 1)
+            index += 1
+            continue
+        if context in ("dq", "param"):
+            if char == "\\":
+                hide(index, index + 2)
+                index += 2
+                continue
+            if context == "dq" and char == '"':
+                stack.pop()
+                hide(index, index + 1)
+                index += 1
+                continue
+            if context == "param":
+                if char == "}":
+                    stack.pop()
+                    hide(index, index + 1)
+                    index += 1
+                    continue
+                if char in "'\"":
+                    stack.append("sq" if char == "'" else "dq")
+                    hide(index, index + 1)
+                    index += 1
+                    continue
+            if text.startswith("${", index):
+                stack.append("param")
+                hide(index, index + 2)
+                index += 2
+                continue
+            if text.startswith("$(", index):
+                stack.append("cmd_sub")
+                index += 2
+                continue
+            if char == "`":
+                stack.append("backtick")
+                index += 1
+                continue
+            hide(index, index + 1)
+            index += 1
+            continue
+        # Ngữ cảnh lệnh: mức ngoài cùng, trong $(...), trong (...) của $(...), trong `...`.
+        if char == "\\":
+            if index + 1 < size and text[index + 1] == "\n":
+                out[index] = out[index + 1] = " "
+            else:
+                hide(index, index + 2)
+            index += 2
+            continue
+        if char == "#" and (index == 0 or text[index - 1] in " \t\n;&|()"):
+            end = text.find("\n", index)
+            end = size if end < 0 else end
+            hide(index, end, " ")
+            index = end
+            continue
+        if char in "'\"":
+            stack.append("sq" if char == "'" else "dq")
+            hide(index, index + 1)
+            index += 1
+            continue
+        if text.startswith("${", index):
+            stack.append("param")
+            hide(index, index + 2)
+            index += 2
+            continue
+        if text.startswith("$(", index):
+            stack.append("cmd_sub")
+            index += 2
+            continue
+        if char == "$" and index + 1 < size and text[index + 1] in "#?$!@*-0123456789":
+            hide(index, index + 2)
+            index += 2
+            continue
+        if char == "`":
+            if context == "backtick":
+                stack.pop()
+            else:
+                stack.append("backtick")
+            index += 1
+            continue
+        if char == "(" and context in ("cmd_sub", "paren"):
+            stack.append("paren")
+            index += 1
+            continue
+        if char == ")" and context in ("cmd_sub", "paren"):
+            stack.pop()
+            index += 1
+            continue
+        if text.startswith("<<<", index):
+            index += 3
+            continue
+        if text.startswith("<<", index):
+            match = HEREDOC.match(text, index)
+            if match:
+                pending.append((match.group(3), match.group(1) == "-"))
+                hide(index + 2, match.end())
+                index = match.end()
+                continue
+        if char == "\n" and pending:
+            index += 1
+            for delimiter, strip_tabs in pending:
+                while index < size:
+                    end = text.find("\n", index)
+                    line_end = size if end < 0 else end
+                    line = text[index:line_end]
+                    hide(index, line_end, " ")
+                    index = size if end < 0 else end + 1
+                    if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                        break
+            pending = []
+            continue
+        index += 1
+    return "".join(out)
+
+
+def shell_segments(text):
+    """Tách script thành các lệnh đơn: (vị trí bắt đầu, vị trí kết thúc, có ống dẫn vào stdin)."""
+    masked = mask_shell(text)
+    segments = []
+    start = 0
+    piped = False
+    index = 0
+    size = len(masked)
+    while index < size:
+        char = masked[index]
+        width = 0
+        next_piped = False
+        if masked.startswith("&&", index) or masked.startswith("||", index):
+            width = 2
+        elif masked.startswith("|&", index):
+            width, next_piped = 2, True
+        elif char == "|":
+            width, next_piped = 1, True
+        elif masked.startswith("$(", index) or masked.startswith("<(", index) or masked.startswith(">(", index):
+            # "<(" là process substitution, không phải chuyển hướng stdin: cắt cả "<" khỏi lệnh trước.
+            width = 2
+        elif char == "&":
+            previous = masked[index - 1] if index else ""
+            following = masked[index + 1] if index + 1 < size else ""
+            if previous not in "<>" and following != ">":
+                width = 1
+        elif char in "\n;()`{}":
+            width = 1
+        if width:
+            segments.append((start, index, piped))
+            start = index + width
+            piped = next_piped
+            index += width
+            continue
+        index += 1
+    segments.append((start, size, piped))
+    return masked, segments
+
+
+def unquote(word):
+    try:
+        parts = shlex.split(word)
+    except ValueError:
+        return word
+    return parts[0] if len(parts) == 1 else word
+
+
+def strip_command_prefix(words):
+    """Bỏ từ khoá, phép gán biến và các lệnh bọc (sudo, timeout, nice) đứng trước lệnh thật."""
+    index = 0
+    while index < len(words):
+        word = unquote(words[index])
+        if word in COMMAND_KEYWORDS or ASSIGNMENT.match(words[index]):
+            index += 1
+            continue
+        if word == "sudo":
+            index += 1
+            while index < len(words) and words[index].startswith("-"):
+                takes_argument = words[index][-1] in "CDghprtUu" and not words[index].startswith("--")
+                index += 2 if takes_argument else 1
+            continue
+        if word == "timeout":
+            index += 1
+            while index < len(words) and words[index].startswith("-"):
+                index += 2 if words[index] in ("-k", "-s") else 1
+            index += 1
+            continue
+        if word == "nice":
+            index += 1
+            if index < len(words) and words[index] == "-n":
+                index += 2
+            elif index < len(words) and words[index].startswith("-"):
+                index += 1
+            continue
+        break
+    return words[index:]
+
+
+def array_definitions(text):
+    """Giá trị của các mảng bash định nghĩa trong cùng tệp, để mở "${SSH_OPTS[@]}"."""
+    arrays = {}
+    masked = mask_shell(text)
+    for match in ARRAY_DEFINITION.finditer(text):
+        if masked[match.start(1)] == "x" or masked[match.start(1)] == " ":
+            continue
+        try:
+            values = shlex.split(match.group(2), comments=True)
+        except ValueError:
+            values = match.group(2).split()
+        arrays.setdefault(match.group(1), []).extend(values)
+    return arrays
+
+
+def expand_words(words, arrays):
+    expanded = []
+    for word in words:
+        match = ARRAY_WORD.fullmatch(word) or GUARDED_ARRAY_WORD.fullmatch(word)
+        if match:
+            if match.group(1) in arrays:
+                expanded.extend(arrays[match.group(1)])
+            else:
+                expanded.append(OPAQUE)
+            continue
+        expanded.append(unquote(word))
+    return expanded
+
+
+def ssh_has_no_stdin_option(arguments):
+    """True khi các tuỳ chọn của ssh có -n, kể cả tuỳ chọn đặt sau tên máy như OpenSSH cho phép."""
+    host_seen = False
+    index = 0
+    while index < len(arguments):
+        word = arguments[index]
+        if word is OPAQUE:
+            index += 1
+            continue
+        if word == "--":
+            return False
+        if word.startswith("-") and len(word) > 1:
+            letters = word[1:]
+            for position, letter in enumerate(letters):
+                if letter == "n":
+                    return True
+                if letter in SSH_ARG_OPTIONS:
+                    if position == len(letters) - 1:
+                        index += 1
+                    break
+            index += 1
+            continue
+        if host_seen:
+            return False
+        host_seen = True
+        index += 1
+    return False
+
+
+def reads_stdin_on_purpose(words):
+    """Chuyển hướng stdin (<, 0<, <&, heredoc, herestring) trong chính lệnh ssh."""
+    return any(re.match(r"0?<(?!\()", word) for word in words)
+
+
+def ssh_stdin_problems(text, label):
+    """Các lời gọi ssh trong một script bash có thể đọc mất stdin của script."""
+    masked, segments = shell_segments(text)
+    arrays = array_definitions(text)
+    lines = text.split("\n")
+    problems = []
+    for start, end, piped in segments:
+        spans = [(match.start() + start, match.end() + start)
+                 for match in re.finditer(r"\S+", masked[start:end])]
+        if not spans:
+            continue
+        words = [text[first:last] for first, last in spans]
+        command = strip_command_prefix(words)
+        if not command:
+            continue
+        name = unquote(command[0])
+        if name != "ssh" and not name.endswith("/ssh"):
+            continue
+        line_number = text.count("\n", 0, spans[0][0]) + 1
+        nearby = lines[max(0, line_number - 2):line_number]
+        if piped or reads_stdin_on_purpose(command[1:]) or any(SSH_STDIN_MARKER in line for line in nearby):
+            continue
+        if ssh_has_no_stdin_option(expand_words(command[1:], arrays)):
+            continue
+        snippet = " ".join(text[spans[0][0]:spans[-1][1]].replace("\\\n", " ").split())
+        if len(snippet) > 100:
+            snippet = snippet[:97] + "..."
+        problems.append(f"{label}:{line_number}: ssh reads the caller's stdin; add -n, redirect stdin, "
+                        f"or mark it '# {SSH_STDIN_MARKER}': {snippet}")
+    return problems
+
+
+def shell_files(root):
+    return [path for path in repo_files(root) if path.suffix in (".sh", ".bash")]
+
+
+@gate("ssh-stdin", 9)
+def gate_ssh_stdin(context):
+    problems = []
+    for path in shell_files(context.root):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "ssh" in text:
+            problems += ssh_stdin_problems(text, relative(context.root, path))
+    return problems
+
+
+SHELLCHECK_BASELINE = "scripts/verify/shellcheck_baseline.json"
+
+
+def is_zsh_script(path):
+    with path.open("rb") as handle:
+        return b"zsh" in handle.readline()
+
+
+@gate("shellcheck", 9)
+def gate_shellcheck(context):
+    executable = shutil.which("shellcheck")
+    if not executable:
+        if sys.platform == "darwin":
+            return ["shellcheck is required on macOS (brew install shellcheck)"]
+        raise Skip("shellcheck is not installed on this host")
+    root = context.root
+    files = [relative(root, path) for path in shell_files(root) if not is_zsh_script(path)]
+    result = subprocess.run([executable, "-S", "warning", "-f", "json1", "--", *files], cwd=root,
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode not in (0, 1):
+        return [f"shellcheck failed with exit code {result.returncode}: {result.stderr.strip()[:300]}"]
+    try:
+        comments = json.loads(result.stdout)["comments"]
+    except (ValueError, KeyError) as error:
+        return [f"shellcheck output is not json1: {error}"]
+    found = Counter((item["file"], f"SC{item['code']}") for item in comments)
+    baseline = json.loads(read_text(root, SHELLCHECK_BASELINE))
+    allowed = {(name, code): count for name, codes in baseline.items() for code, count in codes.items()}
+    problems = []
+    for key in sorted(set(found) | set(allowed)):
+        have, limit = found.get(key, 0), allowed.get(key, 0)
+        if have > limit:
+            examples = [f"line {item['line']}: {item['message']}" for item in comments
+                        if (item["file"], f"SC{item['code']}") == key][:3]
+            problems.append(f"{key[0]}: {key[1]} x{have} (baseline {limit}): " + "; ".join(examples))
+        elif have < limit:
+            problems.append(f"{key[0]}: {key[1]} x{have} is below the baseline {limit}; "
+                            f"lower it in {SHELLCHECK_BASELINE}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 7: bộ cài Windows và ứng dụng phải mặc định English, không hiện tiếng Trung.
+# ---------------------------------------------------------------------------------------------
+
+NSIS_SCRIPT = "apps/desktop/scripts/windows/nsis_script.nsi"
+NSIS_STRINGS = "apps/desktop/scripts/windows/installer_strings.nsh"
+CJK = re.compile("[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff"
+                 "\uac00-\ud7af\uf900-\ufaff\uff66-\uff9f]")
+FORCE_LANGUAGE = "CROSSDESK_FORCE_LANGUAGE"
+
+
+def strip_nsis_comment(line):
+    quote = None
+    for position, char in enumerate(line):
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "\"'`":
+            quote = char
+        elif char in ";#":
+            return line[:position]
+    return line
+
+
+@gate("installer-language", 7)
+def gate_installer_language(context):
+    root = context.root
+    problems = []
+    try:
+        text = (root / NSIS_SCRIPT).read_bytes().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"{NSIS_SCRIPT}: cannot read as UTF-8: {error}"]
+    languages = re.findall(r'(?m)^\s*!insertmacro\s+MUI_LANGUAGE\s+"([^"]+)"', text)
+    if not languages or languages[0] != "English":
+        problems.append(f"{NSIS_SCRIPT}: the first MUI_LANGUAGE must be English (NSIS falls back to it), "
+                        f"found {languages[:1] or 'none'}")
+    for number, line in enumerate(text.split("\n"), 1):
+        if CJK.search(line):
+            problems.append(f"{NSIS_SCRIPT}:{number}: contains CJK text; keep translations in {NSIS_STRINGS}")
+    if "GetUserDefaultUILanguage() i .r0" not in text or "IntOp $1 $0 & 0x3FF" not in text:
+        problems.append(f"{NSIS_SCRIPT}: the Chinese mapping must test the primary language of "
+                        f"GetUserDefaultUILanguage() in $1")
+    stack = []
+    assignments = 0
+    for number, raw in enumerate(text.split("\n"), 1):
+        line = strip_nsis_comment(raw).strip()
+        words = line.split()
+        if not words:
+            continue
+        head = words[0]
+        if head in ("${If}", "${IfNot}", "${Unless}"):
+            stack.append(("if", " ".join(words[1:])))
+        elif head in ("${Else}", "${ElseIf}") and stack:
+            stack[-1] = ("else", stack[-1][1])
+        elif head in ("${EndIf}", "${EndUnless}") and stack:
+            stack.pop()
+        elif head in ("!ifdef", "!ifndef", "!if", "!ifmacrodef", "!ifmacrondef"):
+            stack.append((head, " ".join(words[1:])))
+        elif head == "!else" and stack:
+            stack[-1] = ("!else", stack[-1][1])
+        elif head == "!endif" and stack:
+            stack.pop()
+        elif head == "!define" and len(words) > 1 and words[1] == FORCE_LANGUAGE:
+            problems.append(f"{NSIS_SCRIPT}:{number}: {FORCE_LANGUAGE} must only come from makensis /D "
+                            f"for translation review builds")
+        match = re.match(r"StrCpy\s+\$LANGUAGE\s+(\S+)", line)
+        if not match:
+            continue
+        assignments += 1
+        value = match.group(1)
+        if value in ("${LANG_SIMPCHINESE}", "${LANG_TRADCHINESE}"):
+            if ("if", "$1 = 0x04") not in stack:
+                problems.append(f"{NSIS_SCRIPT}:{number}: Chinese is selected outside "
+                                f"'${{If}} $1 = 0x04' (Chinese display language)")
+        elif value == "${" + FORCE_LANGUAGE + "}":
+            if ("!ifdef", FORCE_LANGUAGE) not in stack:
+                problems.append(f"{NSIS_SCRIPT}:{number}: {FORCE_LANGUAGE} is used outside "
+                                f"'!ifdef {FORCE_LANGUAGE}'")
+        else:
+            problems.append(f"{NSIS_SCRIPT}:{number}: unexpected default language {value}")
+    if assignments == 0:
+        problems.append(f"{NSIS_SCRIPT}: the CROSSDESK_SELECT_LANGUAGE mapping is missing")
+    for path in repo_files(root):
+        name = relative(root, path)
+        if (path.suffix not in (".ps1", ".sh", ".py", ".lua", ".bat", ".cmd", ".nsh", ".nsi")
+                or name == NSIS_SCRIPT or name.startswith("scripts/verify/")):
+            continue
+        if FORCE_LANGUAGE in path.read_text(encoding="utf-8", errors="replace"):
+            problems.append(f"{name}: release scripts must not set {FORCE_LANGUAGE}")
+    strings_path = root / NSIS_STRINGS
+    if not strings_path.is_file():
+        return problems + [f"{NSIS_STRINGS} is missing"]
+    entries = re.findall(r'(?m)^\s*LangString\s+(\w+)\s+\$\{LANG_(\w+)\}\s+"(.*)"\s*$',
+                         strings_path.read_text(encoding="utf-8-sig"))
+    english = {name: value for name, language, value in entries if language == "ENGLISH"}
+    for name in sorted({name for name, _, _ in entries}):
+        if name not in english:
+            problems.append(f"{NSIS_STRINGS}: {name} has no English text")
+        elif CJK.search(english[name]):
+            problems.append(f"{NSIS_STRINGS}: the English text of {name} contains CJK characters")
+    if not entries:
+        problems.append(f"{NSIS_STRINGS}: no LangString entries found")
+    return problems
+
+
+CONFIG_HEADER = "apps/desktop/src/config_center/config_center.h"
+CONFIG_SOURCE = "apps/desktop/src/config_center/config_center.cpp"
+RUNTIME_STATE = "apps/desktop/src/gui/runtime/runtime_state.h"
+MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+APP_MAIN = "apps/desktop/src/app/main.cpp"
+LOCALIZATION = "apps/desktop/src/gui/assets/localization/localization.h"
+
+
+def function_body(text, signature):
+    start = text.find(signature)
+    if start < 0:
+        return None
+    end = text.find("\n}", start)
+    return text[start:end if end >= 0 else len(text)]
+
+
+@gate("app-default-language", 7)
+def gate_app_default_language(context):
+    root = context.root
+    problems = []
+    header = read_text(root, CONFIG_HEADER)
+    match = re.search(r"enum class LANGUAGE\s*\{(.*?)\}", header, re.S)
+    values = dict(re.findall(r"(\w+)\s*=\s*(\d+)", match.group(1))) if match else {}
+    if "ENGLISH" not in values:
+        return [f"{CONFIG_HEADER}: enum class LANGUAGE has no ENGLISH value"]
+    english = int(values["ENGLISH"])
+    source = read_text(root, CONFIG_SOURCE)
+    member_defaults = 0
+    for name, text in ((CONFIG_HEADER, header), (CONFIG_SOURCE, source)):
+        for found in re.finditer(r"\blanguage_\s*=\s*LANGUAGE::(\w+)", text):
+            member_defaults += name == CONFIG_HEADER
+            if found.group(1) != "ENGLISH":
+                line = text.count("\n", 0, found.start()) + 1
+                problems.append(f"{name}:{line}: language_ defaults to {found.group(1)}, expected ENGLISH")
+    if member_defaults == 0:
+        problems.append(f"{CONFIG_HEADER}: language_ has no LANGUAGE::ENGLISH default")
+    body = function_body(source, "ConfigCenter::LanguageFromSetting(long value)")
+    if body is not None:
+        for line in body.split("\n"):
+            found = re.search(r"return LANGUAGE::(\w+)", line)
+            if found and not line.strip().startswith("case") and found.group(1) != "ENGLISH":
+                problems.append(f"{CONFIG_SOURCE}: LanguageFromSetting falls back to {found.group(1)}, "
+                                f"expected ENGLISH")
+    state = read_text(root, RUNTIME_STATE)
+    for field in ("localization_language_", "language_button_value_", "language_button_value_last_"):
+        found = re.search(rf"\b{field}\s*=\s*([^;]+);", state)
+        if not found or "LANGUAGE::ENGLISH" not in found.group(1):
+            problems.append(f"{RUNTIME_STATE}: {field} must default to LANGUAGE::ENGLISH, found "
+                            f"{' '.join(found.group(1).split()) if found else 'nothing'}")
+    found = re.search(r"property\s*<int>\s*language-index\s*:\s*(\d+)\s*;", read_text(root, MAIN_WINDOW))
+    if not found or int(found.group(1)) != english:
+        problems.append(f"{MAIN_WINDOW}: language-index must default to {english} (English), found "
+                        f"{found.group(1) if found else 'nothing'}")
+    found = re.search(r'GetLongValue\(\s*"Settings",\s*"language",\s*(.*?)\)\s*\)?;',
+                      read_text(root, APP_MAIN), re.S)
+    if not found or "LANGUAGE::ENGLISH" not in found.group(1):
+        problems.append(f"{APP_MAIN}: the headless help must fall back to LANGUAGE::ENGLISH")
+    codes = re.findall(r'\{"([A-Za-z-]+)",\s*"', read_text(root, LOCALIZATION))
+    if len(codes) <= english or codes[english] != "en-US":
+        problems.append(f"{LOCALIZATION}: supported language {english} must be en-US so the enum and "
+                        f"the language list agree")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 1: cập nhật macOS hỏi mật khẩu admin vì helper không được cài hoặc bị trình dọn dẹp xoá.
+# ---------------------------------------------------------------------------------------------
+
+MACOS_SCRIPTS = "apps/desktop/scripts/macos"
+HELPER_LABEL = "cn.crossdesk.app.update-helper"
+HELPER_INSTALLER = f"{MACOS_SCRIPTS}/update_helper_postinstall.sh"
+
+
+def extract_lines(text, start_pattern, stop_pattern, include_stop):
+    """Các dòng từ dòng khớp start_pattern tới dòng khớp stop_pattern (có hoặc không gồm dòng đó)."""
+    lines = text.split("\n")
+    start = next((index for index, line in enumerate(lines) if re.match(start_pattern, line)), None)
+    if start is None:
+        raise ValueError(f"cannot find /{start_pattern}/")
+    for index in range(start + 1, len(lines)):
+        if re.match(stop_pattern, lines[index]):
+            return "\n".join(lines[start:index + 1 if include_stop else index]) + "\n"
+    raise ValueError(f"cannot find /{stop_pattern}/ after /{start_pattern}/")
+
+
+def package_layout_script(pkg_text, root, work):
+    variables = extract_lines(pkg_text, r"APP_BUNDLE=", r"(PKG_NAME|DMG_NAME|VOL_NAME|echo )", False)
+    copy = extract_lines(pkg_text, r"mkdir -p build_pkg_temp", r'chmod \+x "\$\{MACOS_DIR\}/\$\{APP_NAME_UPPER\}"', True)
+    scripts = extract_lines(pkg_text, r"mkdir -p build_pkg_scripts", r"mkdir -p build_pkg_resources", False)
+    binaries = work / "bin"
+    return "\n".join([
+        "set -euo pipefail",
+        "unset CROSSDESK_MACOS_SIGN_IDENTITY",
+        "command -v shasum >/dev/null 2>&1 || shasum() { sha256sum; }",
+        f"SCRIPT_DIR={shlex.quote(shell_path(root / MACOS_SCRIPTS))}",
+        f"PROJECT_ROOT={shlex.quote(shell_path(root))}",
+        "APP_NAME=crossdesk",
+        "APP_NAME_UPPER=CrossDesk",
+        "APP_VERSION=v1.2.3-4-20260101",
+        "PLATFORM=macos",
+        "ARCH=arm64",
+        f"EXECUTABLE_PATH={shlex.quote(shell_path(binaries / 'crossdesk'))}",
+        f"cd {shlex.quote(shell_path(work))}",
+        variables, copy, scripts,
+    ])
+
+
+@gate("macos-helper-layout", 1)
+def gate_macos_helper_layout(context):
+    if os.name == "nt":
+        raise Skip("needs POSIX file modes, which Git Bash on NTFS does not keep")
+    root = context.root
+    conformance = load_repo_module(root, "scripts/release/check_conformance.py")
+    problems = []
+    for script in ("pkg_arm64.sh", "pkg_x64.sh"):
+        label = f"{MACOS_SCRIPTS}/{script}"
+        pkg_text = read_text(root, label)
+        if "MacOS/crossdesk_update_helper" in pkg_text:
+            problems.append(f"{label}: still places the helper in Contents/MacOS")
+        with tempfile.TemporaryDirectory(prefix="crossdesk-verify-pkg-") as directory:
+            work = Path(directory)
+            (work / "bin").mkdir()
+            for name in ("crossdesk", "crossdesk_updater", "crossdesk_update_helper"):
+                (work / "bin" / name).write_bytes(f"fixture {name}\n".encode("ascii"))
+            try:
+                script_text = package_layout_script(pkg_text, root, work)
+            except ValueError as error:
+                problems.append(f"{label}: cannot find the packaging steps: {error}")
+                continue
+            result = run_bash(script_text)
+            if result.returncode != 0:
+                problems.append(f"{label}: packaging steps failed: {(result.stderr or result.stdout).strip()[-400:]}")
+                continue
+            app = work / "CrossDesk.app"
+            scripts_dir = work / "build_pkg_scripts"
+            files = {
+                HELPER_LABEL: app / "Contents" / "Library" / "LaunchServices" / HELPER_LABEL,
+                f"{HELPER_LABEL}.plist": app / "Contents" / "Resources" / f"{HELPER_LABEL}.plist",
+            }
+            problems += conformance.check_helper_manifest(label, scripts_dir, files)
+            problems += conformance.check_helper_owner(label, app)
+            problems += conformance.check_package_scripts(label, scripts_dir)
+            helper = files[HELPER_LABEL]
+            if helper.is_file() and helper.read_bytes() != b"fixture crossdesk_update_helper\n":
+                problems.append(f"{label}: Contents/Library/LaunchServices/{HELPER_LABEL} is not the update helper")
+    installer = read_text(root, HELPER_INSTALLER)
+    required = {
+        'HELPER_SOURCE="$APP/Contents/Library/LaunchServices/$LABEL"': "reads the helper from LaunchServices",
+        "HELPER_DIR=/Library/PrivilegedHelperTools": "installs into /Library/PrivilegedHelperTools",
+        "DAEMON_DIR=/Library/LaunchDaemons": "installs the plist into /Library/LaunchDaemons",
+        'chown root:wheel "$temporary"': "makes installed files root:wheel",
+    }
+    for needle, meaning in required.items():
+        if needle not in installer:
+            problems.append(f"{HELPER_INSTALLER}: no longer {meaning} ({needle})")
+    if not re.search(r'copy_checked "\$HELPER_SOURCE" "\$\w+" 755 ', installer):
+        problems.append(f"{HELPER_INSTALLER}: the helper must be installed with mode 755")
+    if not re.search(r'copy_checked "\$PLIST_SOURCE" "\$\w+" 644 ', installer):
+        problems.append(f"{HELPER_INSTALLER}: the launchd plist must be installed with mode 644")
+    if "MacOS/crossdesk_update_helper" in installer:
+        problems.append(f"{HELPER_INSTALLER}: still reads the helper from Contents/MacOS")
+    for name in (f"{MACOS_SCRIPTS}/sign_app.sh", f"{MACOS_SCRIPTS}/verify_app.sh",
+                 "scripts/release/make_release_feed.py", f"{MACOS_SCRIPTS}/make_fork_update_manifest.py"):
+        if "Library/LaunchServices/" not in read_text(root, name):
+            problems.append(f"{name}: does not look for the helper in Contents/Library/LaunchServices")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 8: đường dẫn máy build (thư mục home, tên tài khoản) lọt vào binary phát hành.
+# ---------------------------------------------------------------------------------------------
+
+LEAKS_SCRIPT = "scripts/release/build_path_leaks.py"
+FIXTURE_HOME = "/Users/verifyfixture"
+FIXTURE_WINDOWS_HOME = "C:\\Users\\VerifyFixture"
+
+
+def run_leak_scanner(root, work, identities, target):
+    command = [sys.executable, "-I", str(root / LEAKS_SCRIPT)]
+    for identity in identities:
+        command += ["--identity", str(identity)]
+    result = subprocess.run(command + [str(target)], cwd=work, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    return result.returncode
+
+
+@gate("build-path-wiring", 8)
+def gate_build_path_wiring(context):
+    root = context.root
+    problems = []
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-leaks-") as directory:
+        work = Path(directory)
+        mac_identity = work / "macos.txt"
+        mac_identity.write_text(f"home={FIXTURE_HOME}\naccount=verifyfixture\n", encoding="utf-8")
+        windows_identity = work / "windows.txt"
+        windows_identity.write_text(f"home={FIXTURE_WINDOWS_HOME}\naccount=VerifyFixture\n", encoding="utf-8")
+        identities = [mac_identity, windows_identity]
+        samples = {
+            "utf8-posix": f"prefix {FIXTURE_HOME}/.xmake/packages/x.h suffix".encode("utf-8"),
+            "utf8-windows": f"prefix {FIXTURE_WINDOWS_HOME}\\AppData\\Local\\.xmake\\a.h".encode("utf-8"),
+            "utf16-windows": f"{FIXTURE_WINDOWS_HOME}\\source\\b.cpp".encode("utf-16-le"),
+            "utf16-posix": f"{FIXTURE_HOME}/src/c.cpp".encode("utf-16-le"),
+            "mixed-slash": "c:/users/verifyfixture/.cargo/registry/d.rs".encode("utf-8"),
+        }
+        for name, data in samples.items():
+            target = work / f"{name}.bin"
+            target.write_bytes(b"\x00binary\x00" + data + b"\x00tail")
+            code = run_leak_scanner(root, work, identities, target)
+            if code != 1:
+                problems.append(f"{LEAKS_SCRIPT}: a {name} build path leak exits {code}, expected 1")
+        clean = work / "clean.bin"
+        clean.write_bytes(b"\x00binary ~/.xmake/packages/x.h /usr/lib/libc.so\x00")
+        code = run_leak_scanner(root, work, identities, clean)
+        if code != 0:
+            problems.append(f"{LEAKS_SCRIPT}: a clean file exits {code}, expected 0")
+    build_macos = read_text(root, "scripts/release/build_macos.sh")
+    if "REMAP_ARGS=(--CROSSDESK_REMAP_BUILD_PATHS=y)" not in build_macos or '"${REMAP_ARGS[@]}"' not in build_macos:
+        problems.append("scripts/release/build_macos.sh: xmake is not configured with --CROSSDESK_REMAP_BUILD_PATHS=y")
+    if not re.search(r'build_path_leaks\.py" "\$APP_PATH"', build_macos):
+        problems.append("scripts/release/build_macos.sh: CrossDesk.app is not scanned by build_path_leaks.py")
+    build_windows = read_text(root, "scripts/release/build_windows.sh")
+    if not re.search(r'build_path_leaks\.py" --identity "\$WINDOWS_IDENTITY"', build_windows):
+        problems.append("scripts/release/build_windows.sh: Windows artefacts are not scanned with the Windows identity")
+    if '$configureArgs += "--CROSSDESK_REMAP_BUILD_PATHS=y"' not in read_text(root, "scripts/release/windows/build.ps1"):
+        problems.append("scripts/release/windows/build.ps1: xmake is not configured with --CROSSDESK_REMAP_BUILD_PATHS=y")
+    conformance = read_text(root, "scripts/release/check_conformance.py")
+    if '"build_path_leaks.py"' not in conformance or "LEAKS.scan_items(" not in conformance:
+        problems.append("scripts/release/check_conformance.py: the release gate no longer scans for build paths")
+    if 'includes(path.join(source_dir, "apps/desktop/xmake/build_paths.lua"))' not in read_text(root, "xmake.lua"):
+        problems.append("xmake.lua: apps/desktop/xmake/build_paths.lua is not included")
+    build_paths = read_text(root, BUILD_PATHS_LUA)
+    if 'option("CROSSDESK_REMAP_BUILD_PATHS")' not in build_paths:
+        problems.append(f"{BUILD_PATHS_LUA}: the CROSSDESK_REMAP_BUILD_PATHS option is missing")
+    return problems + remap_compile_problems(context, build_paths)
+
+
+BUILD_PATHS_LUA = "apps/desktop/xmake/build_paths.lua"
+REMAP_FLAG = re.compile(r'return\s+"(-f[a-z-]+=)"\s*\.\.\s*home\s*\.\.\s*"([^"]*)"')
+USER_PATH_PATTERNS = [
+    re.compile(r"/Users/(?!Shared/)[A-Za-z0-9._-]+/"),
+    re.compile(r"[A-Za-z]:\\Users\\(?!Public\\|Default\\|All Users\\)[A-Za-z0-9._ -]+\\", re.I),
+]
+
+
+def user_path_counts(data):
+    """Số lần gặp /Users/<tên>/ và X:\\Users\\<tên>\\ dạng ASCII và UTF-16LE, như `strings` rồi grep.
+
+    Chỉ trả về số đếm: giá trị khớp là tên tài khoản của ai đó và không được in ra log.
+    """
+    counts = Counter()
+    views = {"ascii": data.decode("latin-1")}
+    for offset in (0, 1):
+        usable = len(data) - offset - (len(data) - offset) % 2
+        views[f"utf-16le+{offset}"] = data[offset:offset + usable].decode("utf-16-le", errors="replace")
+    for label, view in views.items():
+        for pattern in USER_PATH_PATTERNS:
+            found = len(pattern.findall(view))
+            if found:
+                counts["ascii" if label == "ascii" else "utf-16le"] += found
+    return counts
+
+
+def remap_compile_problems(context, build_paths):
+    """Biên dịch một tệp nhỏ trong thư mục home giả với đúng cờ remap của build_paths.lua.
+
+    Bản không cờ phải lộ đường dẫn (chứng minh phép quét bắt được), bản có cờ thì không được lộ, kể cả
+    trong thông tin debug. Windows phát hành bằng MSVC với /d1trimfile, máy kiểm không có cl, nên phần
+    này chỉ chạy trên macOS và Linux.
+    """
+    match = REMAP_FLAG.search(build_paths)
+    if not match:
+        return [f"{BUILD_PATHS_LUA}: cannot find the -ffile-prefix-map flag returned by _remap_flag"]
+    if os.name == "nt":
+        context.note("remap compile check not run: Windows releases use MSVC /d1trimfile and this host has no cl")
+        return []
+    compiler = find_cxx()
+    if not compiler:
+        if sys.platform == "darwin":
+            return ["no C++ compiler found for the remap compile check"]
+        context.note("remap compile check not run: no C++ compiler")
+        return []
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-remap-") as directory:
+        home = Path(directory).resolve() / "Users" / "verifyfixture"
+        project = home / "project"
+        (project / "src").mkdir(parents=True)
+        source = project / "src" / "leak.cpp"
+        source.write_text('const char* WhereAmI() { return __FILE__; }\n'
+                          'int Twice(int value) { return value * 2; }\n', encoding="utf-8")
+        flag = match.group(1) + shell_path(home) + match.group(2)
+        results = {}
+        for label, extra in (("without", []), ("with", [flag])):
+            output = project / f"{label}.o"
+            result = subprocess.run([compiler, "-g", "-c", *extra, shell_path(source), "-o", shell_path(output)],
+                                    cwd=project, capture_output=True, text=True, errors="replace")
+            if result.returncode != 0:
+                return [f"remap compile check: {Path(compiler).name} failed: {result.stderr.strip()[:300]}"]
+            results[label] = user_path_counts(output.read_bytes())
+    problems = []
+    if not results["without"]:
+        problems.append("remap compile check: the user path scan found nothing in an unmapped object file, "
+                        "so it cannot detect a leak")
+    if results["with"]:
+        problems.append(f"remap compile check: {flag.split('=')[0]}=<home>/... from {BUILD_PATHS_LUA} still "
+                        f"leaves the build home in the object file ({dict(results['with'])})")
+    return problems
+
+
+
+
+@gate("build-path-artefacts", 8)
+def gate_build_path_artefacts(context):
+    """Quét artefact đã build (dist của release) như `strings | grep`, chỉ khi có --artefacts."""
+    if not context.artefacts:
+        raise Skip("no --artefacts given")
+    root = context.root
+    leaks = load_repo_module(root, LEAKS_SCRIPT)
+    patterns, _ = leaks.build_patterns([leaks.local_identity()])
+    problems = []
+    for artefact in context.artefacts:
+        if artefact.is_file():
+            paths = [artefact]
+        elif artefact.is_dir():
+            paths = sorted(path for path in artefact.rglob("*") if path.is_file() and not path.is_symlink())
+        else:
+            problems.append(f"{artefact.name}: does not exist")
+            continue
+        if not paths:
+            problems.append(f"{artefact.name}: no files to scan")
+            continue
+        items = [(f"{artefact.name}/{path.relative_to(artefact).as_posix()}" if artefact.is_dir() else artefact.name,
+                  path.read_bytes()) for path in paths]
+        _, leaked, _ = leaks.scan_items(items, patterns)
+        problems += [f"{entry} (home or account of this host)" for entry in leaked]
+        for label, data in items:
+            counts = user_path_counts(data)
+            if counts:
+                problems.append(f"{label}: user home paths {dict(counts)} (values not shown)")
+        context.note(f"{artefact.name}: scanned {len(items)} files")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 2: cửa sổ Windows trắng sau khi mở khoá. Chỉ kiểm nối dây tĩnh; logic nằm trong
+# session_return_policy_test (cpp-unit-tests). Kiểm trực quan cần chạy app và giành focus.
+# ---------------------------------------------------------------------------------------------
+
+GUI_APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
+TARGETS_LUA = "apps/desktop/xmake/targets.lua"
+
+
+@gate("session-return-wiring", 2)
+def gate_session_return_wiring(context):
+    root = context.root
+    text = read_text(root, GUI_APPLICATION)
+    problems = []
+
+    def require(haystack, needle, meaning):
+        if needle not in haystack:
+            problems.append(f"{GUI_APPLICATION}: {meaning} ({needle!r} is missing)")
+
+    require(text, '#include "platform/windows/gui/session_return_observer.h"', "the session observer is not included")
+    require(text, "ui_->main_window_deferred = true;", "the main window is no longer deferred while the desktop is locked")
+    body = function_body(text, "void GuiApplication::TickSessionReturn()")
+    if body is None:
+        return problems + [f"{GUI_APPLICATION}: GuiApplication::TickSessionReturn() is missing"]
+    tick = function_body(text, "void GuiApplication::Tick()")
+    if tick is None or "TickSessionReturn();" not in tick:
+        problems.append(f"{GUI_APPLICATION}: Tick() no longer calls TickSessionReturn()")
+    require(body, "ui_->session_return.Start();", "TickSessionReturn() no longer retries the session notification")
+    require(body, "away_windows.Leave(ShownWindowHandles(true))", "windows shown while away are not recorded")
+    require(body, "const bool return_due = ui_->session_return.ConsumeReturn();",
+            "the return is not consumed before probing (02830781)")
+    require(body, "return_due || now >= ui_->next_user_desktop_probe",
+            "the tick where the return settles does not force a probe (02830781)")
+    probe = body.find("away_windows.Probe(")
+    present = body.find("PresentInitialMainWindow()")
+    if probe < 0:
+        problems.append(f"{GUI_APPLICATION}: windows shown just before the unlock are not probed (02830781)")
+    elif present >= 0 and present < probe:
+        problems.append(f"{GUI_APPLICATION}: the deferred main window is shown before the probe records the windows")
+    require(body, "away_windows.Return(ShownWindowHandles(true))", "the windows to refresh are not picked")
+    require(body, "SWP_HIDEWINDOW", "stale windows are no longer hidden and shown again to repaint")
+    require(body, "ui_->refreshing_hidden_tick = GetTickCount();", "the hide time is not recorded (a564f4c1)")
+    require(body, "GetLastInputInfo(&input)", "user input after the hide is not checked (a564f4c1)")
+    if not re.search(r"if \(foreground && !user_input &&", body):
+        problems.append(f"{GUI_APPLICATION}: the foreground is given back even after the user switched apps (a564f4c1)")
+    targets = read_text(root, TARGETS_LUA)
+    if "apps/desktop/src/platform/windows/gui/session_return_observer.cpp" not in targets:
+        problems.append(f"{TARGETS_LUA}: session_return_observer.cpp is not built into the Windows app")
+    if 'target("session_return_policy_test")' not in targets:
+        problems.append(f"{TARGETS_LUA}: the session_return_policy_test target is missing")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 6: tag v<M.m.p>-<n>-<YYYYMMDD>; mọi nơi đọc tag phải hiểu giống nhau và chỉ một số build.
+# ---------------------------------------------------------------------------------------------
+
+LIB_SH = "scripts/release/lib.sh"
+PKG_ARM64 = f"{MACOS_SCRIPTS}/pkg_arm64.sh"
+BUILD_MACOS = "scripts/release/build_macos.sh"
+FEED_SCRIPT = "scripts/release/make_release_feed.py"
+MANIFEST_SCRIPT = f"{MACOS_SCRIPTS}/make_fork_update_manifest.py"
+SIGNER_SCRIPT = ".github/scripts/update_version_manifest.py"
+TAG_SHAPE = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]+)-([0-9]{8})")
+DRY_SHAPE = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]+)-[0-9A-Za-z]+")
+VERSION_SEED = 20261209
+FIXED_TAGS = ["v1.7.7-3-20261126", "v1.7.8-5-20261203", "v1.7.7-999-20261126", "v1.7.7-0-20261126",
+              "v0.0.0-0-20250101", "v10.20.30-7-20300101", "v1.7.7-003-20261126", "v1.7.7-03-20261126",
+              "v2.0.0-1-20270101"]
+DRY_TAGS = ["v1.7.7-3-dryrun", "v1.7.8-12-rc1", "v1.7.7-0-x", "v1.7.7-3-20261126x"]
+BAD_TAGS = ["v1.7.7-3-4-20261126", "v1.7.7-1000-20261126", "v1.7.7-20261126-3", "v1.7.7-20261126",
+            "v1.7.7.1-3-20261126", "1.7.7-3-20261126", "v1.7.7-3-2026112", "v1.7-3-20261126",
+            "vv1.7.7-3-20261126", "v1.7.7--20261126", "v1.7.7-3-", ""]
+
+
+def spec_publish(tag):
+    match = TAG_SHAPE.fullmatch(tag)
+    return bool(match) and int(match.group(4)) <= 999
+
+
+def spec_dry(tag):
+    match = DRY_SHAPE.fullmatch(tag)
+    return bool(match) and int(match.group(4)) <= 999
+
+
+def spec_bundle(tag):
+    """(CFBundleVersion, CFBundleShortVersionString) mà một tag hợp lệ phải cho ra."""
+    major, minor, patch, build = DRY_SHAPE.fullmatch(tag).groups()
+    return f"{int(major)}.{int(minor)}.{int(patch) * 1000 + int(build)}", f"{major}.{minor}.{patch}"
+
+
+def bundle_key(tag):
+    return tuple(int(part) for part in spec_bundle(tag)[0].split("."))
+
+
+FIRST_DAY = datetime.date(2025, 1, 1).toordinal()
+LAST_DAY = datetime.date(2030, 12, 31).toordinal()
+
+
+def random_tag(rng):
+    build = rng.randrange(1000)
+    date = datetime.date.fromordinal(rng.randint(FIRST_DAY, LAST_DAY)).strftime("%Y%m%d")
+    text = f"{build:03d}" if rng.random() < 0.15 else str(build)
+    return f"v{rng.randrange(100)}.{rng.randrange(100)}.{rng.randrange(100)}-{text}-{date}"
+
+
+def publish_tags(rng, count):
+    return FIXED_TAGS + [random_tag(rng) for _ in range(count)]
+
+
+def ordering_pairs(rng, tags, count):
+    """Cặp tag để so thứ tự: ngẫu nhiên và các biến thể sát biên (đổi ngày, build+1, sang patch kế)."""
+    pairs = [(rng.choice(tags), rng.choice(tags)) for _ in range(count)]
+    for tag in tags[:60]:
+        major, minor, patch, build, date = TAG_SHAPE.fullmatch(tag).groups()
+        other_date = "20991231" if date != "20991231" else "20250101"
+        pairs.append((tag, f"v{major}.{minor}.{patch}-{build}-{other_date}"))
+        if int(build) < 999:
+            pairs.append((tag, f"v{major}.{minor}.{patch}-{int(build) + 1}-{date}"))
+        pairs.append((f"v{major}.{minor}.{patch}-999-{date}", f"v{major}.{minor}.{int(patch) + 1}-0-{date}"))
+    return pairs
+
+
+def extract_block(text, start_pattern, end_pattern):
+    return extract_lines(text, start_pattern, end_pattern, True)
+
+
+def expected_bundle_block(build_macos):
+    """Khối tính EXPECTED_BUNDLE_VERSION của build_macos.sh: dòng if [[ ]] và các phép gán EXPECTED_*."""
+    lines = build_macos.split("\n")
+    target = next((index for index, line in enumerate(lines) if "EXPECTED_BUNDLE_VERSION=" in line), None)
+    if target is None:
+        raise ValueError("cannot find EXPECTED_BUNDLE_VERSION=")
+    start = next((index for index in range(target, -1, -1) if lines[index].lstrip().startswith("if [[")), None)
+    if start is None:
+        raise ValueError("cannot find the if [[ ]] before EXPECTED_BUNDLE_VERSION=")
+    body = [line for line in lines[start + 1:target + 3] if re.match(r"\s+EXPECTED_\w+=", line)]
+    return "\n".join([lines[start]] + body + ["fi"]) + "\n"
+
+
+def run_shell_versions(root, tags):
+    """Chạy validate_version, normalize_app_version, khối bundle của pkg_arm64.sh và build_macos.sh."""
+    pkg = read_text(root, PKG_ARM64)
+    normalize = extract_block(pkg, r"normalize_app_version\(\) \{", r"\}$")
+    bundle = extract_block(pkg, r"APP_VERSION_BODY=", r"fi$")
+    expected = expected_bundle_block(read_text(root, BUILD_MACOS))
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-tags-") as directory:
+        tag_file = Path(directory) / "tags.txt"
+        with tag_file.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write("".join(tag + "\n" for tag in tags))
+        script = "\n".join([
+            "set -u",
+            f"source {shlex.quote(shell_path(root / LIB_SH))}",
+            "die() { VERIFY_DIED=1; return 1; }",
+            "log() { :; }",
+            normalize,
+            "check_tag() {",
+            '    local TAG="$1" publish dry',
+            '    VERIFY_DIED=0; validate_version "$TAG" publish || true; publish=$((1 - VERIFY_DIED))',
+            '    VERIFY_DIED=0; validate_version "$TAG" dry-run || true; dry=$((1 - VERIFY_DIED))',
+            '    APP_VERSION="$(normalize_app_version "$TAG")"',
+            '    BUNDLE_VERSION=-; BUNDLE_SHORT_VERSION=-',
+            bundle,
+            '    VERSION="$TAG"; EXPECTED_BUNDLE_VERSION=-; EXPECTED_SHORT_VERSION=-',
+            expected,
+            "    printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"$TAG\" \"$publish\" \"$dry\" \"$BUNDLE_VERSION\" "
+            "\"$BUNDLE_SHORT_VERSION\" \"$EXPECTED_BUNDLE_VERSION\" \"$EXPECTED_SHORT_VERSION\"",
+            "}",
+            f"while IFS= read -r TAG; do check_tag \"$TAG\"; done < {shlex.quote(shell_path(tag_file))}",
+            "",
+        ])
+        result = run_bash(script)
+    if result.returncode != 0:
+        raise RuntimeError(f"shell version run failed ({result.returncode}): {result.stderr.strip()[-400:]}")
+    rows = [line.split("\t") for line in result.stdout.split("\n") if line]
+    if len(rows) != len(tags) or any(len(row) != 7 for row in rows):
+        raise RuntimeError(f"shell version run printed {len(rows)} rows for {len(tags)} tags")
+    return rows
+
+
+def sign(value):
+    return (value > 0) - (value < 0)
+
+
+def compare(first, second):
+    return sign((first > second) - (first < second))
+
+
+class ProblemLog:
+    """Gom vấn đề theo từng thuộc tính, chỉ giữ vài ví dụ để log ngắn mà vẫn đủ để sửa."""
+
+    def __init__(self, limit=5):
+        self.limit = limit
+        self.counts = Counter()
+        self.examples = {}
+
+    def add(self, key, example):
+        self.counts[key] += 1
+        if self.counts[key] <= self.limit:
+            self.examples.setdefault(key, []).append(example)
+
+    def render(self):
+        return [f"{key}: {self.counts[key]} case(s), e.g. " + "; ".join(self.examples[key])
+                for key in sorted(self.counts)]
+
+
+@gate("version-format", 6)
+def gate_version_format(context):
+    root = context.root
+    rng = random.Random(VERSION_SEED)
+    good = publish_tags(rng, 150)
+    over = [f"v1.7.7-{build}-20261126" for build in (1000, 1001, 4096, 99999)]
+    tags = good + DRY_TAGS + BAD_TAGS + over
+    log = ProblemLog()
+    try:
+        rows = run_shell_versions(root, tags)
+    except (RuntimeError, ValueError) as error:
+        return [f"{PKG_ARM64}/{BUILD_MACOS}: {error}"]
+    feed = load_repo_module(root, FEED_SCRIPT)
+    manifest = load_repo_module(root, MANIFEST_SCRIPT)
+    signer = load_repo_module(root, SIGNER_SCRIPT)
+    for tag, row in zip(tags, rows):
+        _, publish, dry, bundle, short, expected, expected_short = row
+        if (publish == "1") != spec_publish(tag):
+            log.add(f"P1a {LIB_SH} publish validation", f"{tag!r} -> {publish}")
+        if bool(feed.TAG_PATTERN.fullmatch(tag)) != bool(TAG_SHAPE.fullmatch(tag)):
+            log.add(f"P1b {FEED_SCRIPT} TAG_PATTERN", repr(tag))
+        if (dry == "1") != spec_dry(tag):
+            log.add(f"P1c {LIB_SH} dry-run validation", f"{tag!r} -> {dry}")
+        if spec_dry(tag):
+            want = spec_bundle(tag)
+            if (bundle, short) != want:
+                log.add(f"P2 {PKG_ARM64} CFBundleVersion", f"{tag} -> {bundle}/{short}, want {want[0]}/{want[1]}")
+            if (expected, expected_short) != want:
+                log.add(f"P2 {BUILD_MACOS} expected bundle", f"{tag} -> {expected}/{expected_short}, want {want[0]}/{want[1]}")
+        if spec_publish(tag):
+            for label, module in ((FEED_SCRIPT, feed), (MANIFEST_SCRIPT, manifest)):
+                try:
+                    got = module.macos_bundle_version(tag)
+                except ValueError as error:
+                    got = f"ValueError({error})"
+                if got != spec_bundle(tag)[0]:
+                    log.add(f"P2 {label} macos_bundle_version", f"{tag} -> {got}")
+        elif TAG_SHAPE.fullmatch(tag):
+            for label, module in ((FEED_SCRIPT, feed), (MANIFEST_SCRIPT, manifest)):
+                try:
+                    got = module.macos_bundle_version(tag)
+                except ValueError:
+                    continue
+                log.add(f"P5 {label} accepts BUILD > 999", f"{tag} -> {got}")
+    for current, latest in ordering_pairs(rng, good, 400):
+        want = compare(bundle_key(latest), bundle_key(current))
+        got = compare(signer.release_order({"latest_version": latest}),
+                      signer.release_order({"latest_version": current}))
+        if got != want:
+            # Cặp chỉ khác ngày có want = 0, nên đây cũng là P4: ngày không bao giờ quyết định thứ tự.
+            log.add(f"P3 {SIGNER_SCRIPT} release_order", f"{current} vs {latest}: {got}, want {want}")
+    return log.render()
+
+
+PROBE_SOURCE = "libs/wire/tests/app_version_order_probe.cpp"
+APP_VERSION_SOURCE = "libs/wire/src/app_version.cpp"
+
+
+@gate("version-order-cpp", 6)
+def gate_version_order_cpp(context):
+    root = context.root
+    compiler = find_cxx()
+    include = find_nlohmann_include()
+    if not compiler or not include:
+        missing = "a C++ compiler" if not compiler else "nlohmann_json headers (CROSSDESK_NLOHMANN_INCLUDE)"
+        if sys.platform.startswith("linux"):
+            raise Skip(f"needs {missing}")
+        return [f"needs {missing}"]
+    rng = random.Random(VERSION_SEED + 1)
+    tags = publish_tags(rng, 150)
+    pairs = ordering_pairs(rng, tags, 600)
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-probe-") as directory:
+        binary = Path(directory) / ("probe.exe" if os.name == "nt" else "probe")
+        error = compile_cxx(compiler, [root / PROBE_SOURCE, root / APP_VERSION_SOURCE], binary,
+                            [root / "libs/wire/include", include])
+        if error:
+            return [f"cannot build {PROBE_SOURCE}: {error}"]
+        lines = []
+        for index, (current, latest) in enumerate(pairs):
+            # Ứng dụng đã cài có thể mang phiên bản có hoặc không có "v"; thử cả hai dạng.
+            if index % 2:
+                current, latest = current[1:], latest[1:]
+            lines.append(f"{current} {latest}")
+        result = subprocess.run([str(binary)], input="\n".join(lines) + "\n", capture_output=True,
+                                text=True, timeout=120)
+    outputs = result.stdout.split()
+    if result.returncode != 0 or len(outputs) != len(pairs):
+        return [f"{PROBE_SOURCE} exited {result.returncode} with {len(outputs)} answers for {len(pairs)} pairs: "
+                f"{result.stderr.strip()[:300]}"]
+    log = ProblemLog()
+    for (current, latest), answer in zip(pairs, outputs):
+        want = bundle_key(latest) > bundle_key(current)
+        if (answer == "1") != want:
+            log.add("IsNewerVersion disagrees with the release order (version, then BUILD, never date)",
+                    f"current {current} latest {latest} -> {answer}")
+    return log.render()
+
+
+# ---------------------------------------------------------------------------------------------
+# Trình biên dịch C++ và header phụ thuộc dùng chung cho cổng và cpp-unit-tests.
+# ---------------------------------------------------------------------------------------------
+
+def find_cxx():
+    """Trình biên dịch C++ của máy: CXX, rồi g++ của MinGW trên Windows, rồi c++/clang++/g++."""
+    configured = os.environ.get("CXX")
+    if configured:
+        return shutil.which(configured) or configured
+    if os.name == "nt":
+        names = ["g++", "clang++"]
+        local = os.environ.get("LOCALAPPDATA", "")
+        extra = sorted(Path(local, "Microsoft", "WinGet", "Packages").glob("BrechtSanders.WinLibs*/mingw64/bin/g++.exe")) if local else []
+        extra.append(Path("C:/Program Files/LLVM/bin/clang++.exe"))
+    else:
+        names = ["c++", "clang++", "g++"]
+        extra = []
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    for path in extra:
+        if path.is_file():
+            return str(path)
+    return None
+
+
+def find_nlohmann_include():
+    """Thư mục include chứa nlohmann/json.hpp: biến môi trường, package của xmake, rồi hệ thống."""
+    configured = os.environ.get("CROSSDESK_NLOHMANN_INCLUDE")
+    if configured:
+        return Path(configured) if (Path(configured) / "nlohmann" / "json.hpp").is_file() else None
+    roots = [Path.home() / ".xmake"]
+    if os.environ.get("XMAKE_GLOBALDIR"):
+        roots.insert(0, Path(os.environ["XMAKE_GLOBALDIR"]) / ".xmake")
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / ".xmake")
+    for base in roots:
+        found = sorted((base / "packages" / "n" / "nlohmann_json").glob("*/*/include/nlohmann/json.hpp"))
+        if found:
+            return found[-1].parent.parent
+    for base in (Path("/opt/homebrew/include"), Path("/usr/local/include"), Path("/usr/include")):
+        if (base / "nlohmann" / "json.hpp").is_file():
+            return base
+    return None
+
+
+def compile_cxx(compiler, sources, output, includes=(), timeout=600):
+    """Biên dịch một chương trình C++20 nhỏ; trả về None khi thành công, không thì các dòng lỗi đầu tiên.
+
+    Cắt theo dòng chứ không theo ký tự: cắt giữa một đường dẫn sẽ làm bộ che đường dẫn không nhận ra nó.
+    """
+    command = [compiler, "-std=c++20", "-O1", "-w"]
+    command += [f"-I{shell_path(path)}" for path in includes]
+    command += [shell_path(path) for path in sources] + ["-o", shell_path(output)]
+    if os.name == "nt" and Path(compiler).name.lower().startswith("g++"):
+        command.append("-static")
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout)
+    if result.returncode != 0:
+        return "\n".join((result.stderr or result.stdout).strip().splitlines()[:25])
+    return None
+
+
+def run_gate(name, context):
+    """Chạy một cổng; trả về ("PASS"|"FAIL"|"SKIP", danh sách dòng chi tiết)."""
+    function, _ = GATES[name]
+    try:
+        problems = function(context)
+    except Skip as reason:
+        return "SKIP", [str(reason)]
+    except Exception as error:  # Cổng hỏng phải hiện thành FAIL, không được im lặng thành PASS.
+        return "FAIL", [f"gate crashed: {type(error).__name__}: {error}"]
+    return ("FAIL" if problems else "PASS"), list(problems)

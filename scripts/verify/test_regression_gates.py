@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Test cho chính các cổng: bộ quét ssh, bộ đếm đường dẫn, đặc tả tag và bộ kiểm transcript.
+
+Cổng chỉ có giá trị khi nó bắt được lỗi; các ca ở đây giữ cho bộ quét không lặng lẽ trở nên
+dễ dãi (bỏ sót ssh thiếu -n) hay khó tính (báo nhầm ssh đã an toàn).
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import prove_regressions  # noqa: E402
+import regression_gates as gates  # noqa: E402
+import run_checks  # noqa: E402
+
+
+def flagged(script):
+    return len(gates.ssh_stdin_problems(script, "fixture.sh"))
+
+
+class SshStdinScannerTest(unittest.TestCase):
+    # Mỗi ca: (mô tả, script, số lời gọi ssh bị báo).
+    CASES = [
+        ("plain call", "ssh host uptime\n", 1),
+        ("-n", "ssh -n host uptime\n", 0),
+        ("-n inside a flag group", "ssh -qn host uptime\n", 0),
+        ("-n after other options", "ssh -o BatchMode=yes -p 22 -n host uptime\n", 0),
+        ("-n after the host, as OpenSSH allows", "ssh host -n uptime\n", 0),
+        ("-n belongs to the remote command", "ssh host uptime -n\n", 1),
+        ("-n hidden in an option argument", "ssh -o 'X=-n' host uptime\n", 1),
+        ("-p takes the next word", "ssh -p -n host uptime\n", 1),
+        ("stdin redirected from /dev/null", "ssh host uptime </dev/null\n", 0),
+        ("stdin from a file", "ssh host 'cat > x' < local.txt\n", 0),
+        ("here-doc", "ssh host bash <<'EOF'\necho hi\nEOF\n", 0),
+        ("here-string", "ssh host bash <<< 'echo hi'\n", 0),
+        ("piped input", "tar c . | ssh host 'tar x'\n", 0),
+        ("process substitution is not stdin", "ssh host diff - <(cat a)\n", 1),
+        ("stdin from process substitution", "ssh host 'cat > x' < <(cat a)\n", 0),
+        ("array with -n", 'SSH_OPTS=(-o BatchMode=yes -n)\nssh "${SSH_OPTS[@]}" host uptime\n', 0),
+        ("array without -n", 'SSH_OPTS=(-o BatchMode=yes)\nssh "${SSH_OPTS[@]}" host uptime\n', 1),
+        ("unknown array", 'ssh "${OTHER[@]}" host uptime\n', 1),
+        ("after if", "if ssh host true; then echo ok; fi\n", 1),
+        ("inside command substitution", 'out=$(ssh host uptime)\n', 1),
+        ("after &&", "true && ssh host uptime\n", 1),
+        ("wrapped by nice -n", "nice -n 19 ssh host uptime\n", 1),
+        ("wrapped by timeout", "timeout 10 ssh -n host uptime\n", 0),
+        ("absolute path", "/usr/bin/ssh host uptime\n", 1),
+        ("marker on the same line", "ssh host 'cat > x'  # ssh-stdin: intentional\n", 0),
+        ("marker on the previous line", "# ssh-stdin: intentional\nssh host 'cat > x'\n", 0),
+        ("comment only", "# ssh host uptime\n", 0),
+        ("inside a string", 'echo "run ssh host uptime later"\n', 0),
+        ("not ssh", "sshpass -p x scp a host:b\n", 0),
+        ("line continuation", "ssh \\\n  -n host uptime\n", 0),
+    ]
+
+    def test_cases(self):
+        for description, script, expected in self.CASES:
+            with self.subTest(description):
+                self.assertEqual(flagged(script), expected, script)
+
+    def test_problem_names_the_line(self):
+        problems = gates.ssh_stdin_problems("echo a\n\nssh host uptime\n", "x.sh")
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("x.sh:3: "), problems[0])
+
+
+class NsisCommentTest(unittest.TestCase):
+    def test_strip(self):
+        self.assertEqual(gates.strip_nsis_comment("StrCpy $0 1 ; note"), "StrCpy $0 1 ")
+        self.assertEqual(gates.strip_nsis_comment("# whole line"), "")
+        self.assertEqual(gates.strip_nsis_comment('StrCpy $0 "a;b" # c'), 'StrCpy $0 "a;b" ')
+
+
+class UserPathCountsTest(unittest.TestCase):
+    def test_ascii_and_utf16(self):
+        self.assertEqual(gates.user_path_counts(b"x/Users/alice/src/a.cpp\0")["ascii"], 1)
+        wide = "C:\\Users\\Bob\\src\\a.cpp".encode("utf-16-le")
+        self.assertEqual(gates.user_path_counts(wide)["utf-16le"], 1)
+        self.assertEqual(gates.user_path_counts(b"\0" + wide)["utf-16le"], 1)
+
+    def test_shared_locations_are_not_leaks(self):
+        data = b"/Users/Shared/x C:\\Users\\Public\\y /usr/lib/z ~/src"
+        self.assertEqual(sum(gates.user_path_counts(data).values()), 0)
+
+
+class VersionSpecTest(unittest.TestCase):
+    def test_publish_shape(self):
+        for tag in gates.FIXED_TAGS:
+            self.assertTrue(gates.spec_publish(tag), tag)
+        for tag in gates.BAD_TAGS + gates.DRY_TAGS:
+            self.assertFalse(gates.spec_publish(tag), tag)
+
+    def test_dry_shape(self):
+        for tag in gates.DRY_TAGS:
+            self.assertTrue(gates.spec_dry(tag), tag)
+        for tag in ("v1.7.7-1000-dry", "v1.7.7-3-4-20261126x", "1.7.7-3-dry"):
+            self.assertFalse(gates.spec_dry(tag), tag)
+
+    def test_bundle_version(self):
+        self.assertEqual(gates.spec_bundle("v1.7.7-3-20261126"), ("1.7.7003", "1.7.7"))
+        self.assertEqual(gates.spec_bundle("v1.7.8-012-20261203"), ("1.7.8012", "1.7.8"))
+
+    def test_bundle_order_ignores_date(self):
+        self.assertLess(gates.bundle_key("v1.7.7-999-20991231"), gates.bundle_key("v1.7.8-0-20250101"))
+        self.assertEqual(gates.bundle_key("v1.7.7-3-20261126"), gates.bundle_key("v1.7.7-3-20270101"))
+
+
+class TranscriptValidatorTest(unittest.TestCase):
+    PLATFORM = "windows"
+    TOKEN = "abc123"
+
+    def transcript(self, statuses=None, token=None, end=True, plan=None, summary=None):
+        names = run_checks.plan_names(False) if plan is None else plan
+        statuses = statuses or {}
+        lines = [f"VERIFY-BEGIN platform={self.PLATFORM} token={self.TOKEN} commit=deadbeef",
+                 "VERIFY-INFO python=3.12 cxx=g++ nlohmann=found",
+                 "VERIFY-PLAN " + " ".join(names)]
+        counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
+        for name in names:
+            status = statuses.get(name, "PASS")
+            counts[status] += 1
+            lines.append("  | detail")
+            lines.append(f"VERIFY-RESULT {name} {status} 0.1s ok")
+        if summary is None:
+            summary = f"VERIFY-SUMMARY pass={counts['PASS']} fail={counts['FAIL']} skip={counts['SKIP']}"
+        lines.append(summary)
+        if end:
+            lines.append(f"VERIFY-END {token or self.TOKEN}")
+        return "\r\n".join(lines) + "\r\n"
+
+    def check(self, text):
+        return run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, False)[0]
+
+    def test_good_transcript(self):
+        self.assertEqual(self.check(self.transcript({"shellcheck": "SKIP", "macos-helper-layout": "SKIP"})), [])
+
+    def test_noise_around_the_protocol_is_ignored(self):
+        text = "Warning: Permanently added host\n" + self.transcript() + "logout\n"
+        self.assertEqual(self.check(text), [])
+
+    def test_failure(self):
+        self.assertTrue(self.check(self.transcript({"ssh-stdin": "FAIL"})))
+
+    def test_disallowed_skip(self):
+        self.assertTrue(self.check(self.transcript({"version-format": "SKIP"})))
+
+    def test_cut_short(self):
+        self.assertTrue(self.check(self.transcript(end=False)))
+
+    def test_stale_token(self):
+        self.assertTrue(self.check(self.transcript(token="other")))
+
+    def test_missing_check(self):
+        self.assertTrue(self.check(self.transcript(plan=run_checks.plan_names(False)[:-1])))
+
+    def test_summary_mismatch(self):
+        self.assertTrue(self.check(self.transcript(summary="VERIFY-SUMMARY pass=1 fail=0 skip=0")))
+
+    def test_empty(self):
+        self.assertTrue(self.check(""))
+
+    def test_wrong_platform(self):
+        text = self.transcript().replace("platform=windows", "platform=wsl")
+        self.assertTrue(self.check(text))
+
+    def test_artefact_plan(self):
+        names = run_checks.plan_names(True)
+        text = self.transcript(plan=names)
+        self.assertEqual(run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, True)[0], [])
+        self.assertTrue(run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, False)[0])
+
+
+class ProveScenariosTest(unittest.TestCase):
+    """Giữ các kịch bản của prove_regressions.py khớp với cây mã mà không phải biên dịch gì.
+
+    Chạy được cả trên máy xa, nơi cây mã là bản giải nén không có .git: chỉ kiểm phần đột biến.
+    """
+
+    def test_every_scenario_targets_a_planned_check(self):
+        planned = set(run_checks.plan_names(artefacts=True))
+        for check, bug_class, _, _, _ in prove_regressions.SCENARIOS:
+            self.assertIn(check, planned)
+            self.assertEqual(run_checks.bug_class(check), str(bug_class), check)
+
+    def test_every_bug_class_has_a_scenario(self):
+        covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS}
+        self.assertEqual(covered, set(range(1, 10)))
+
+    def test_every_mutation_matches_exactly_once(self):
+        root = prove_regressions.ROOT
+        for check, _, description, operations, _ in prove_regressions.SCENARIOS:
+            for operation in operations:
+                if operation[0] != "replace":
+                    continue
+                _, path, old, _ = operation
+                text = (root / path).read_text(encoding="utf-8")
+                with self.subTest(check=check, scenario=description, path=path):
+                    self.assertEqual(text.count(old), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
