@@ -48,5 +48,6 @@ int main() {
   ok &= Expect(FitScale(0, 0, kFrameWidth, kFrameHeight, kDesignWidth,
                         kDesignHeight) == 1.0f,
                "invalid work area must keep the design size");
+  if (ok) std::cout << "window_fit_scale_test passed\n";
   return ok ? 0 : 1;
 }

@@ -1,0 +1,103 @@
+# Kiểm tra hồi quy cục bộ
+
+Fork không dùng GitHub Actions (tốn phí cho chủ dự án), nên `scripts/verify_local.sh` đóng vai CI: chạy cùng một bộ kiểm tra trên Mac, trên Windows (Git Bash qua ssh) và trên WSL (qua ssh). Mỗi kiểm tra chặn một lớp lỗi đã xảy ra ít nhất hai lần, và `scripts/verify/prove_regressions.py` chứng minh kiểm tra đó báo đỏ trên mã cũ.
+
+[Danh mục tài liệu](README.md) · [Phát hành](RELEASE.md) · [Đồng bộ upstream](UPSTREAM_SYNC.md)
+
+## Cách chạy
+
+```bash
+scripts/verify_local.sh                 # cả ba máy: mac, windows, wsl
+scripts/verify_local.sh mac             # chỉ Mac này
+scripts/verify_local.sh windows wsl     # chỉ hai máy xa
+scripts/verify_local.sh mac --artefacts build/macosx/arm64/release/CrossDesk.app
+
+scripts/verify/run_checks.sh            # một máy, ngay tại chỗ (Mac, Linux hoặc Git Bash)
+scripts/verify/run_checks.sh --list     # danh sách kiểm tra và lớp lỗi
+scripts/verify/run_checks.sh --only version-format --only cpp/clipboard_property_test
+
+python3 scripts/verify/prove_regressions.py          # chứng minh từng kiểm tra đỏ trên mã cũ
+python3 scripts/verify/prove_regressions.py --list
+```
+
+Kết quả: dòng cuối `verify_local: ALL OK (...)` và exit 0, hoặc `verify_local: FAILED on: ...` và exit 1. Log đầy đủ của từng máy nằm ở `build/verify/<thời điểm>-<pid>/` (thư mục `build/` không vào git).
+
+`--artefacts` chỉ được quét trên Mac này, nên phải đi cùng máy `mac`; `verify_local.sh windows --artefacts ...` bị từ chối thay vì báo ALL OK mà chưa quét gì.
+
+Máy cần có:
+
+| Máy | Cần | Ghi chú |
+| --- | --- | --- |
+| Mac | Python 3.9 trở lên, `c++` (Xcode Command Line Tools), header nlohmann/json, `shellcheck` | Header nlohmann lấy từ cache xmake hoặc Homebrew; thiếu `shellcheck` trên Mac là FAIL. |
+| Windows | Git Bash, `py -3`, `g++` (WinLibs hoặc MSYS2) | Chạy trong `C:\build\crossdesk-verify\run-<token>`, không đụng `C:\build\crossdesk`. |
+| WSL | Python 3.9 trở lên, `g++` | Chạy trong `~/crossdesk-verify/run-<token>` với `nice -n 19` và `XMAKE_GLOBALDIR` riêng. Không vào thẳng được cổng 2222 thì tự đi vòng qua máy Windows, dùng đúng cổng ssh của máy Windows. |
+
+Địa chỉ máy xa lấy từ các khoá `CROSSDESK_RELEASE_{WINDOWS,LINUX}_SSH[_PORT]` trong `~/.config/crossdesk/release.env`. Script chỉ đọc đúng các khoá đó, không `source` cả tệp. Biến môi trường `CROSSDESK_VERIFY_WINDOWS_SSH`, `CROSSDESK_VERIFY_WSL_SSH`, `CROSSDESK_VERIFY_WSL_JUMP` và các biến khác ở đầu `scripts/verify_local.sh` ghi đè được giá trị đó.
+
+Máy xa nhận một bản `git ls-files` của cây mã hiện tại (kể cả thay đổi chưa commit) cùng header nlohmann. Mỗi lượt chạy giải nén vào thư mục `run-<token>` riêng, nên hai lượt chạy song song trên cùng máy không kiểm nhầm cây mã của nhau. Cây mã bị xoá khi chạy xong, còn thư mục `run-*` sót lại từ lượt bị ngắt được dọn sau 12 giờ. Không máy nào cần clone repo hay mạng ra ngoài. Kiểm tra không chạy CrossDesk, không đụng bản CrossDesk đang chạy, không mở hộp thoại hỏi mật khẩu.
+
+## Không tin exit 0
+
+Mỗi máy in một transcript có sentinel:
+
+```text
+VERIFY-BEGIN platform=windows token=<ngẫu nhiên> commit=<commit>
+VERIFY-INFO python=3.12.10 cxx=g++ nlohmann=found
+VERIFY-PLAN py/scripts/release cpp/join_deadline_test ... version-order-cpp
+VERIFY-RESULT version-format PASS 0.4s ok
+  | dòng chi tiết khi FAIL hoặc SKIP
+VERIFY-SUMMARY pass=20 fail=0 skip=2
+VERIFY-END <token>
+```
+
+`run_checks.py --validate` đọc lại transcript và chỉ cho qua khi: có đúng một `VERIFY-BEGIN` với nền tảng và token của lượt này; `VERIFY-PLAN` đúng danh sách kiểm tra mong đợi; mọi kiểm tra có `VERIFY-RESULT` theo đúng thứ tự; không có FAIL; SKIP chỉ nằm trong danh sách được phép; `VERIFY-SUMMARY` khớp số đếm; `VERIFY-END <token>` là dòng cuối. `verify_local.sh` đòi cả transcript hợp lệ lẫn exit 0. Khi chạy thẳng `run_checks.sh` không qua `--validate`, SKIP ngoài danh sách được phép cũng tự thành FAIL và exit khác 0. Phiên ssh đứt giữa chừng, transcript cũ, kiểm tra biến mất hay bộ test chạy 0 test đều thành FAIL.
+
+Mỗi kiểm tra cũng tự đòi dấu hiệu thành công: bộ test Python phải in `Ran N` với N > 0 và `OK`, mỗi test C++ phải in đúng dòng `... passed` của nó. Đường dẫn home, thư mục tạm và tên tài khoản bị che (`<root>`, `<tmp>`, `~`, `<user>`) trước khi in.
+
+SKIP được phép:
+
+| Kiểm tra | Nền tảng được SKIP | Lý do |
+| --- | --- | --- |
+| `shellcheck` | windows, wsl, linux | Chưa cài `shellcheck`; Mac vẫn bắt buộc. |
+| `macos-helper-layout` | windows | Cần bit quyền POSIX mà NTFS không giữ. |
+| `version-order-cpp` | linux | Máy Linux ngoài bộ ba máy có thể thiếu trình biên dịch C++ hoặc header nlohmann; `verify_local.sh` gửi kèm header cho WSL. |
+
+## Lớp lỗi và kiểm tra
+
+| Lớp | Lỗi | Kiểm tra | Chứng minh đỏ trên mã cũ |
+| --- | --- | --- | --- |
+| 1 | Cập nhật macOS hỏi mật khẩu admin | `macos-helper-layout`: chạy thật các bước đóng gói của `pkg_arm64.sh` và `pkg_x64.sh` với binary giả trong thư mục tạm, kiểm helper nằm trong `Contents/Library/LaunchServices` và thuộc bundle, `postinstall` gọi `update_helper_install`; kiểm `update_helper_postinstall.sh` cài vào `/Library/PrivilegedHelperTools` và `/Library/LaunchDaemons` với `root:wheel`, quyền 755 và 644. | `pkg_arm64.sh` ở `eda71795^`; gỡ dòng gọi `update_helper_install` khỏi `autostart_postinstall.sh`. |
+| 2 | Cửa sổ Windows trắng sau khi mở khoá | `session-return-wiring` (nối dây tĩnh trong `gui_application.cpp`), `cpp/session_return_policy_test`. | `gui_application.cpp` ở `557c683c^`, `02830781^`, `a564f4c1^`; đột biến xử lý mở khoá trước khi các sự kiện phiên lắng xuống, so mốc `GetTickCount` sai khi bộ đếm quay vòng. |
+| 3 | Clipboard giữa các máy sai | `cpp/clipboard_property_test` (URI tệp, giao thức clipboard web, relay giữa nhiều máy theo seed ngẫu nhiên), `cpp/clipboard_sync_policy_test`, `cpp/clipboard_log_limiter_test`. | `clipboard_file_uri.h` ở `5aec9926^`; đột biến bản ghi relay dùng chung, relay ngược về máy nguồn, chunk bỏ qua header, thử lại vô hạn; `clipboard_controller.cpp` bỏ dấu "chỉ trên máy này" của mật khẩu đã sao chép, hoặc lại ghi bản ghi relay theo phiên thay vì theo thiết bị. |
+| 4 | Giao diện tràn | `cpp/window_fit_scale_test` (hệ số thu nhỏ cửa sổ chính theo màn hình và DPI). | Đột biến bỏ qua khung cửa sổ, cho hệ số vượt 1 trên màn hình lớn. Bố cục Slint chưa phủ, xem [Chưa phủ](#chưa-phủ). |
+| 5 | Kết nối treo ở "Receiving screen" / "P2P Connecting" | `cpp/join_deadline_property_test` (400 seed x 2000 bước so với mô hình tham chiếu), `cpp/join_deadline_test`, `cpp/frame_wait_hint_test`. | Đột biến: nhận câu trả lời sau khi đã đóng, tính hạn từ lần thử đầu thay vì từ Join đã gửi, hạn chót không bao giờ nổ. |
+| 6 | Tag `v<M.m.p>-<n>-<YYYYMMDD>` đọc sai | `version-format` (sinh tag ngẫu nhiên, chạy thật `lib.sh`, `make_release_feed.py`, `make_fork_update_manifest.py`, khối `CFBundleVersion` của `pkg_arm64.sh` và `build_macos.sh`), `version-order-cpp` (biên dịch `IsNewerVersion` thật trong `libs/wire`). | `pkg_arm64.sh` và `build_macos.sh` ở `5b9fa5ea^`; `TAG_PATTERN` nhận nhiều số build; bỏ giới hạn BUILD tối đa 999; `IsNewerVersion` coi cùng build là mới hơn hoặc bỏ qua số build. |
+| 7 | Bộ cài Windows không mặc định English, còn tiếng Trung | `installer-language` (`nsis_script.nsi`: English là `MUI_LANGUAGE` đầu tiên, tiếng Trung chỉ khi ngôn ngữ giao diện chính là 0x04), `app-default-language` (giá trị mặc định trong `config_center`, `runtime_state.h`, `main_window.slint`, `main.cpp`). | `nsis_script.nsi` ở `5748b8a3^`; ánh xạ mọi ngôn ngữ khác 0 sang tiếng Trung; năm tệp ở `ae643a35^`. |
+| 8 | Đường dẫn máy build lọt vào binary | `build-path-wiring` (`build_macos.sh`, `build_windows.sh`, `build_linux.sh` bật remap và quét artefact; biên dịch thử với cờ trong `build_paths.lua` rồi quét file object), `build-path-artefacts` (quét artefact thật như `strings`, ASCII và UTF-16, chỉ khi có `--artefacts`). | `build_macos.sh` ở `91756bd4^`; đổi cờ thành `-fmacro-prefix-map`; artefact mẫu có `/Users/<tên>/` và `C:\Users\<tên>\`; artefact mẫu chỉ có `/home/<tên>/` của một tài khoản Linux khác. |
+| 9 | `ssh` không có `-n` nuốt stdin | `ssh-stdin` (mọi lệnh `ssh` trong script shell phải có `-n`, chuyển hướng stdin, hoặc ghi chú `# ssh-stdin: intentional`), `shellcheck` (so với `scripts/verify/shellcheck_baseline.json`). | `build_windows.sh` và `build_linux.sh` ở `3ca15698`; gỡ `-n`; bỏ ngoặc kép quanh mảng tuỳ chọn ssh. |
+
+Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵn (`scripts/release`, `.github/scripts`, `localization`, `scripts`, `scripts/verify`).
+
+`prove_regressions.py` chép cây mã vào thư mục tạm, chạy từng kiểm tra trên bản sạch (phải PASS), rồi áp mã cũ hoặc đột biến và đòi kiểm tra đó FAIL. Mã cũ lấy bằng `git show <commit sửa lỗi>^:<tệp>`. Đột biến phải khớp đúng một chỗ, nên khi mã đổi thì kịch bản báo lỗi thay vì lặng lẽ thành no-op. Test C++ chạy với thư mục làm việc là cây đang kiểm, vì vài test đọc mã nguồn bằng cách đi ngược từ thư mục làm việc lên gốc repo. Với test C++, mã cũ thường không còn biên dịch được với test hiện tại vì API đã đổi, mà lỗi biên dịch không chứng minh được hành vi, nên các kịch bản C++ dùng đột biến hành vi.
+
+## Chưa phủ
+
+| Phần | Lý do |
+| --- | --- |
+| Chụp màn hình cửa sổ Windows sau khi mở khoá | Cần chạy CrossDesk, khoá và mở khoá phiên, giành foreground. Thay bằng `session-return-wiring` và `cpp/session_return_policy_test`. |
+| `connection_status_protocol_test` | Binary treo khi chạy một mình, nên không đưa vào cổng. |
+| `macos_update_helper_test`, cài gói macOS thật | Cần xmake, OpenSSL, `xar`, quyền root và có thể hiện hộp thoại mật khẩu. |
+| Test bố cục Slint (`slint_ui_smoke_test`, `slint_popup_render_test`) | Cần build Slint qua xmake; lớp 4 chỉ có `window_fit_scale_test`. |
+| Thứ tự bản sao chép trong `clipboard_controller.cpp` (`d9735090`, `f5ac200d`) | Logic nằm trong controller phụ thuộc SDL; cần tách ra một policy thuần mới test được. |
+| Artefact Windows (NSIS) | Quét cần giải nén bộ cài bằng 7z; truyền thư mục đã giải nén qua `--artefacts` thì quét được. |
+| Lệnh `ssh` gọi từ Python (`subprocess`) | `ssh-stdin` chỉ đọc script shell. |
+| Biên dịch thử cờ remap trên Windows | Release Windows dùng MSVC (`/d1trimfile`), máy kiểm tra không có `cl`. |
+| `shellcheck` trên Windows và WSL | Chưa cài; được phép SKIP. |
+| Test conformance cần bit thực thi POSIX | NTFS không giữ bit thực thi, nên các test này SKIP trên Windows. |
+
+## Thêm kiểm tra mới
+
+1. Cổng tĩnh: thêm hàm `@gate("<tên>", <lớp>)` trong `scripts/verify/regression_gates.py`, trả về danh sách vấn đề (rỗng là đạt), ném `Skip` khi thiếu công cụ. Test C++: thêm vào `CPP_TESTS` trong `scripts/verify/run_checks.py`, test phải in một dòng thành công riêng.
+2. Nếu được phép SKIP trên nền tảng nào thì khai báo trong `ALLOWED_SKIPS`.
+3. Thêm ít nhất một kịch bản vào `SCENARIOS` trong `scripts/verify/prove_regressions.py`, ưu tiên mã cũ của chính commit sửa lỗi.
+4. Chạy `python3 scripts/verify/prove_regressions.py --only <tên>` rồi `scripts/verify_local.sh`.

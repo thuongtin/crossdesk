@@ -106,6 +106,14 @@ if os.isdir(path.join(wire_dir, "tests")) then
         add_files(path.join(wire_dir,
             "tests/keyboard_state_wire_test.cpp"))
     target_end()
+
+    target("app_version_order_probe")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_files(path.join(wire_dir, "tests/app_version_order_probe.cpp"))
+    target_end()
 end
 
 if build_desktop then

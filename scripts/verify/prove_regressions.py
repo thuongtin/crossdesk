@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Chứng minh mỗi kiểm tra bắt được lớp lỗi của nó: đưa mã cũ (hoặc một đột biến) vào bản sao tạm
+của cây mã, chạy đúng kiểm tra đó và đòi kết quả FAIL; cây mã hiện tại thì phải PASS.
+
+Mã cũ lấy bằng `git show <commit>^:<tệp>` của chính commit đã sửa lỗi, nên kịch bản nói đúng câu
+"cổng này đỏ trên mã trước khi sửa". Đột biến chỉ dùng khi lỗi chưa từng có bản mã riêng (ví dụ
+gỡ đúng dòng sửa) và luôn phải khớp đúng một chỗ, để không lặng lẽ thành no-op khi mã đổi.
+
+Chạy: python3 scripts/verify/prove_regressions.py [--only <kiểm tra>] [--list]
+Cần kho git đầy đủ (dùng các commit cũ) và trình biên dịch C++; chỉ chạy trên macOS.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+RUN_CHECKS = HERE / "run_checks.py"
+
+
+def overlay(revision, path):
+    """Thay tệp bằng nội dung của nó tại một commit cũ."""
+    return ("overlay", revision, path)
+
+
+def replace(path, old, new):
+    """Đột biến: thay đúng một chỗ khớp chính xác."""
+    return ("replace", path, old, new)
+
+
+def write(path, content):
+    """Tạo tệp mẫu (ví dụ artefact giả có đường dẫn máy build)."""
+    return ("write", path, content)
+
+
+BUILD_LINUX = "scripts/release/build_linux.sh"
+BUILD_WINDOWS = "scripts/release/build_windows.sh"
+BUILD_MACOS = "scripts/release/build_macos.sh"
+NSIS = "apps/desktop/scripts/windows/nsis_script.nsi"
+PKG_ARM64 = "apps/desktop/scripts/macos/pkg_arm64.sh"
+AUTOSTART = "apps/desktop/scripts/macos/autostart_postinstall.sh"
+BUILD_PATHS = "apps/desktop/xmake/build_paths.lua"
+GUI_APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
+LIB_SH = "scripts/release/lib.sh"
+FEED = "scripts/release/make_release_feed.py"
+APP_VERSION = "libs/wire/src/app_version.cpp"
+JOIN_DEADLINE = "apps/desktop/src/gui/runtime/join_deadline.h"
+CLIPBOARD_POLICY = "apps/desktop/src/gui/features/clipboard/clipboard_sync_policy.h"
+CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
+CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
+WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
+WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
+SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
+LANGUAGE_FILES = [
+    "apps/desktop/src/config_center/config_center.h",
+    "apps/desktop/src/config_center/config_center.cpp",
+    "apps/desktop/src/gui/runtime/runtime_state.h",
+    "apps/desktop/src/gui/ui/main_window.slint",
+    "apps/desktop/src/app/main.cpp",
+]
+LEAKY_ARTEFACT = "build/prove/CrossDesk.leaky"
+
+# Mỗi kịch bản: (kiểm tra, lớp lỗi, mô tả, các thao tác, artefact truyền qua --artefacts hoặc None).
+SCENARIOS = [
+    ("ssh-stdin", 9, "build scripts before ssh got -n (3ca15698)",
+     [overlay("3ca15698", BUILD_WINDOWS), overlay("3ca15698", BUILD_LINUX)], None),
+    ("ssh-stdin", 9, "-n removed from the remote mkdir in build_linux.sh",
+     [replace(BUILD_LINUX, 'ssh -n "${SSH_OPTS[@]}" -p "$PORT" "$HOST" "mkdir',
+              'ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" "mkdir')], None),
+    ("shellcheck", 9, "unquoted ssh option array in build_linux.sh",
+     [replace(BUILD_LINUX, 'ssh -n "${SSH_OPTS[@]}" -p "$PORT" "$HOST" "mkdir',
+              'ssh -n ${SSH_OPTS[@]} -p "$PORT" "$HOST" "mkdir')], None),
+    ("installer-language", 7, "installer before the English default (5748b8a3^)",
+     [overlay("5748b8a3^", NSIS)], None),
+    ("installer-language", 7, "every non-zero UI language mapped to Chinese",
+     [replace(NSIS, "    ${If} $1 = 0x04", "    ${If} $1 <> 0")], None),
+    ("app-default-language", 7, "app language defaults before ae643a35",
+     [overlay("ae643a35^", path) for path in LANGUAGE_FILES], None),
+    ("macos-helper-layout", 1, "pkg_arm64.sh before the helper moved into the bundle (eda71795^)",
+     [overlay("eda71795^", PKG_ARM64)], None),
+    ("macos-helper-layout", 1, "postinstall no longer installs the root-owned update helper",
+     [replace(AUTOSTART, '/bin/bash "$(/usr/bin/dirname "$0")/update_helper_install" "$@" || true\n', "")], None),
+    ("build-path-wiring", 8, "build_macos.sh before the build-path scan (91756bd4^)",
+     [overlay("91756bd4^", BUILD_MACOS)], None),
+    ("build-path-wiring", 8, "remap flag that keeps debug info paths (-fmacro-prefix-map)",
+     [replace(BUILD_PATHS, 'return "-ffile-prefix-map=" .. home .. "/=~/"',
+              'return "-fmacro-prefix-map=" .. home .. "/=~/"')], None),
+    ("build-path-artefacts", 8, "artefact that carries /Users/<name>/ in UTF-8 and C:\\Users\\<name>\\ in UTF-16",
+     [write(LEAKY_ARTEFACT, b"\x7fELF.../Users/someone/src/a.cpp\0" + "C:\\Users\\Someone\\x".encode("utf-16-le"))],
+     LEAKY_ARTEFACT),
+    ("build-path-artefacts", 8, "artefact built on another Linux account (/home/<name>/ only)",
+     [write(LEAKY_ARTEFACT, b"\x7fELF.../home/wslbuilder/build/crossdesk/main.cpp\0")], LEAKY_ARTEFACT),
+    ("session-return-wiring", 2, "gui_application.cpp before the blank-window fix (557c683c^)",
+     [overlay("557c683c^", GUI_APPLICATION)], None),
+    ("session-return-wiring", 2, "gui_application.cpp before the shown-window refresh (02830781^)",
+     [overlay("02830781^", GUI_APPLICATION)], None),
+    ("session-return-wiring", 2, "gui_application.cpp before the foreground fix (a564f4c1^)",
+     [overlay("a564f4c1^", GUI_APPLICATION)], None),
+    ("version-format", 6, "pkg_arm64.sh with the four-part CFBundleVersion (5b9fa5ea^)",
+     [overlay("5b9fa5ea^", PKG_ARM64)], None),
+    ("version-format", 6, "build_macos.sh expecting the old bundle version (5b9fa5ea^)",
+     [overlay("5b9fa5ea^", BUILD_MACOS)], None),
+    ("version-format", 6, "release feed accepting several build numbers",
+     [replace(FEED, r'TAG_PATTERN = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-[0-9]{8}")',
+              r'TAG_PATTERN = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+)+-[0-9]{8}")')], None),
+    ("version-format", 6, "lib.sh without the BUILD <= 999 limit",
+     [replace(LIB_SH, '    [[ "$version" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+-0*[0-9]{1,3}- ]] ||\n'
+              '        die "BUILD must be at most 999 to fit the macOS CFBundleVersion, got: $version"\n', "")], None),
+    ("version-order-cpp", 6, "updater treating the same build as newer",
+     [replace(APP_VERSION, "    return resolved_latest_patch > resolved_current_patch;",
+              "    return resolved_latest_patch >= resolved_current_patch;")], None),
+    ("version-order-cpp", 6, "updater ignoring the build number",
+     [replace(APP_VERSION, "    return resolved_latest_patch > resolved_current_patch;", "    return false;")], None),
+    ("cpp/join_deadline_property_test", 5, "an answer after close still extends the join (no closing check)",
+     [replace(JOIN_DEADLINE, "    if (closing_) return false;\n    if (!armed_) {", "    if (!armed_) {")], None),
+    ("cpp/join_deadline_property_test", 5, "the answer timeout counted from the first attempt, not the sent Join",
+     [replace(JOIN_DEADLINE, "    if (connected && armed_ && !submitted_) {\n      submitted_ = true;\n      started_ = now;",
+              "    if (connected && armed_ && !submitted_) {\n      submitted_ = true;")], None),
+    ("cpp/join_deadline_property_test", 5, "an expired deadline that never fires (stuck at P2P Connecting)",
+     [replace(JOIN_DEADLINE, "    if (!armed_) return Expiry::none;\n    const auto",
+              "    return Expiry::none;\n    const auto")], None),
+    ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
+     [overlay("5aec9926^", CLIPBOARD_URI)], None),
+    ("cpp/clipboard_property_test", 3, "relay records shared by every device (479d5ca7 regression)",
+     [replace(CLIPBOARD_POLICY, "changes_[device]", "changes_[std::string()]"),
+      replace(CLIPBOARD_POLICY, "changes_.find(device)", "changes_.find(std::string())")], None),
+    ("cpp/clipboard_property_test", 3, "a host's copy relayed back to it (echo)",
+     [replace(CLIPBOARD_POLICY, "change != startup_change && change != viewer_change", "change != startup_change")], None),
+    ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",
+     [replace(WEB_CLIPBOARD, "std::min(kChunkBytes, message_limit - kHeaderBytes)",
+              "std::min(kChunkBytes, message_limit)")], None),
+    ("cpp/clipboard_sync_policy_test", 3, "failed relays retried forever",
+     [replace(CLIPBOARD_POLICY, "return failed_attempts < kMaxDeferredSendAttempts;", "return true;")], None),
+    ("cpp/clipboard_sync_policy_test", 3, "a copied access password no longer marked local only (controller)",
+     [replace(CLIPBOARD_CONTROLLER, "  local_only_text_ = hash;\n", "  (void)hash;\n")], None),
+    ("cpp/clipboard_sync_policy_test", 3, "controller keys relay records by the session again (479d5ca7)",
+     [replace(CLIPBOARD_CONTROLLER, "viewer_changes_.Hold(session.DeviceRecordId(), change);",
+              "viewer_changes_.Hold(session.Id(), change);")], None),
+    ("cpp/window_fit_scale_test", 4, "fit scale that ignores the window frame (window overflows the screen)",
+     [replace(WINDOW_GEOMETRY, "std::min((usable_width - frame_width) / design_width,\n"
+              "               (usable_height - frame_height) / design_height)",
+              "std::min(usable_width / design_width,\n               usable_height / design_height)")], None),
+    ("cpp/window_fit_scale_test", 4, "fit scale allowed above 1 on large screens",
+     [replace(WINDOW_GEOMETRY, "return std::clamp(fit, min_scale, 1.0f);", "return std::max(fit, min_scale);")], None),
+    ("cpp/session_return_policy_test", 2, "unlock handled before the session events settle",
+     [replace(SESSION_RETURN_POLICY, "    pending_ = true;\n    last_event_ms_ = now_ms;\n", "    pending_ = true;\n")], None),
+    ("cpp/session_return_policy_test", 2, "tick comparison that breaks when GetTickCount wraps",
+     [replace(SESSION_RETURN_POLICY, "return static_cast<uint32_t>(tick - since) < 0x80000000u;",
+              "return tick >= since;")], None),
+]
+
+
+class ScenarioError(Exception):
+    pass
+
+
+def git_show(revision, path):
+    result = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
+    if result.returncode != 0:
+        raise ScenarioError(f"git show {revision}:{path} failed: {result.stderr.decode(errors='replace').strip()}")
+    return result.stdout
+
+
+def copy_tree(target):
+    listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                             capture_output=True, check=True).stdout.decode("utf-8")
+    count = 0
+    for name in filter(None, listing.split("\0")):
+        source = ROOT / name
+        if not source.is_file() or source.is_symlink():
+            continue
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+        count += 1
+    return count
+
+
+def apply(tree, operations):
+    """Áp các thao tác; trả về bản lưu để khôi phục (tệp -> nội dung cũ, None nếu tệp chưa có)."""
+    saved = {}
+
+    def remember(path):
+        target = tree / path
+        if path not in saved:
+            saved[path] = target.read_bytes() if target.exists() else None
+        return target
+
+    for operation in operations:
+        kind = operation[0]
+        if kind == "overlay":
+            _, revision, path = operation
+            remember(path).write_bytes(git_show(revision, path))
+        elif kind == "replace":
+            _, path, old, new = operation
+            target = remember(path)
+            text = target.read_text(encoding="utf-8")
+            if text.count(old) != 1:
+                raise ScenarioError(f"{path}: expected exactly one match for the mutation, found {text.count(old)}")
+            target.write_text(text.replace(old, new), encoding="utf-8")
+        elif kind == "write":
+            _, path, content = operation
+            target = remember(path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+    return saved
+
+
+def restore(tree, saved):
+    for path, content in saved.items():
+        target = tree / path
+        if content is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.write_bytes(content)
+
+
+RESULT = re.compile(r"^VERIFY-RESULT (\S+) (PASS|FAIL|SKIP) \S+ (.*)$")
+
+
+def run_check(tree, check, artefact):
+    """Chạy một kiểm tra trên cây tạm; trả về (trạng thái, lý do, các dòng chi tiết)."""
+    token = secrets.token_hex(6)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CROSSDESK_VERIFY_COMMIT="prove")
+    command = [sys.executable, "-B", str(RUN_CHECKS), "--root", str(tree), "--only", check, "--token", token]
+    if artefact:
+        command += ["--artefacts", str(tree / artefact)]
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace", env=env, timeout=1200)
+    details = []
+    for line in result.stdout.splitlines():
+        match = RESULT.match(line)
+        if match and match.group(1) == check:
+            return match.group(2), match.group(3), details
+        if line.startswith("  | "):
+            details.append(line[4:])
+    tail = (result.stdout + result.stderr).strip().splitlines()[-5:]
+    return "ERROR", f"no result line (exit {result.returncode})", tail
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--only", action="append", help="only scenarios for this check (repeatable)")
+    parser.add_argument("--list", action="store_true", help="list the scenarios")
+    args = parser.parse_args(argv)
+    scenarios = [item for item in SCENARIOS if not args.only or item[0] in args.only]
+    if args.list:
+        for check, bug_class, description, _, _ in scenarios:
+            print(f"{bug_class}  {check:34} {description}")
+        return 0
+    if not scenarios:
+        print("no scenario matches --only", file=sys.stderr)
+        return 2
+
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="crossdesk-prove-") as temp:
+        tree = Path(temp) / "tree"
+        files = copy_tree(tree)
+        print(f"PROVE-BEGIN commit={commit()} files={files} scenarios={len(scenarios)}", flush=True)
+        baseline = {}
+        for check, _, _, _, artefact in scenarios:
+            key = (check, artefact)
+            if key in baseline:
+                continue
+            if artefact:
+                # Kiểm tra cần artefact thì bản sạch là một artefact không có đường dẫn máy build.
+                clean = apply(tree, [write(artefact, b"\x7fELF clean binary ~/src/a.cpp")])
+                try:
+                    status, reason, _ = run_check(tree, check, artefact)
+                finally:
+                    restore(tree, clean)
+            else:
+                status, reason, _ = run_check(tree, check, None)
+            baseline[key] = status
+            verdict = "ok" if status == "PASS" else "BROKEN"
+            failures += status != "PASS"
+            print(f"PROVE-BASELINE {check} {status} {verdict}: {reason}", flush=True)
+        for check, bug_class, description, operations, artefact in scenarios:
+            started = time.monotonic()
+            try:
+                saved = apply(tree, operations)
+            except ScenarioError as error:
+                failures += 1
+                print(f"PROVE-SCENARIO {check} SETUP-ERROR class={bug_class} {description}: {error}", flush=True)
+                continue
+            try:
+                status, reason, details = run_check(tree, check, artefact)
+            finally:
+                restore(tree, saved)
+            caught = status == "FAIL"
+            failures += not caught
+            label = "CAUGHT" if caught else "MISSED"
+            print(f"PROVE-SCENARIO {check} {label} class={bug_class} {time.monotonic() - started:.1f}s "
+                  f"{description} -> {status}: {reason}", flush=True)
+            for line in details[:3]:
+                print(f"  | {line}", flush=True)
+    print(f"PROVE-END scenarios={len(scenarios)} problems={failures}", flush=True)
+    return 1 if failures else 0
+
+
+def commit():
+    result = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True)
+    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True)
+    return result.stdout.strip() + ("+dirty" if dirty.stdout.strip() else "")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

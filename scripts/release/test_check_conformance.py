@@ -6,6 +6,7 @@ Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conform
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -29,8 +30,11 @@ SOURCES = {
     "update_helper_install": "update_helper_postinstall.sh",
     "uninstall": "uninstall.sh",
 }
+# Gói macOS chỉ được kiểm trên macOS; NTFS dưới Git Bash không giữ bit thực thi mà các ca này cần.
+POSIX_MODES = unittest.skipIf(os.name == "nt", "needs POSIX execute bits, which NTFS does not keep")
 
 
+@POSIX_MODES
 class PackageScriptsTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -187,6 +191,7 @@ class SignalingReportTest(unittest.TestCase):
 
 
 
+@POSIX_MODES
 class HelperOwnerTest(unittest.TestCase):
     """Trình dọn dẹp chỉ giữ LaunchDaemon helper khi bundle có Contents/Library/LaunchServices/<label>."""
 

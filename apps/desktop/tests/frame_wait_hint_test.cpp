@@ -38,5 +38,6 @@ int main() {
                "a legacy host must get the generic hint, not an endless wait");
   ok &= Expect(Select(10000, CaptureState::starting) == Hint::no_picture,
                "a host stuck starting must get the generic hint");
+  if (ok) std::cout << "frame_wait_hint_test passed\n";
   return ok ? 0 : 1;
 }
