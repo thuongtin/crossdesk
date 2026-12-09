@@ -57,6 +57,7 @@ CPP_TEST_TIMEOUT = 120
 ALLOWED_SKIPS = {
     "shellcheck": {"windows", "wsl", "linux"},
     "macos-helper-layout": {"windows"},
+    "macos-uninstall-failure": {"windows"},
     "version-order-cpp": {"linux"},
 }
 

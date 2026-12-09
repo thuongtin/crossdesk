@@ -61,6 +61,7 @@ CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_contro
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
 LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
 LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
+UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
@@ -144,6 +145,11 @@ SCENARIOS = [
      [overlay("d2e8f3a9~1", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "remote_build.sh no longer passes the pinned image tag into the rootfs",
      [replace(LINUX_REMOTE_BUILD, '    --setenv CROSSDESK_BUILD_IMAGE_TAG "$LINUX_BUILD_IMAGE_TAG" \\\n', "")], None),
+    ("macos-uninstall-failure", 12, "uninstall.sh that ignored a refused microphone removal (2c8f6935)",
+     [overlay("2c8f6935", UNINSTALL)], None),
+    ("macos-uninstall-failure", 12, "uninstall.sh that carries on after macOS refuses to remove the app",
+     [replace(UNINSTALL, '"Trash, then run this script again." >&2\n        return 1\n',
+              '"Trash, then run this script again." >&2\n')], None),
     ("cpp/join_deadline_property_test", 5, "an answer after close still extends the join (no closing check)",
      [replace(JOIN_DEADLINE, "    if (closing_) return false;\n    if (!armed_) {", "    if (!armed_) {")], None),
     ("cpp/join_deadline_property_test", 5, "the answer timeout counted from the first attempt, not the sent Join",
