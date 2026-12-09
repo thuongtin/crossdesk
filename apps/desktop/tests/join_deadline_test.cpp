@@ -321,9 +321,13 @@ int main() {
                             : events.find("props->join_deadline_.Settled(", dispatch);
     const auto drop = report == std::string::npos ? std::string::npos
                                                   : events.find(")))return;", report);
-    const auto store = dispatch == std::string::npos
-                           ? std::string::npos
-                           : events.find("props->connection_status_.store(status);", dispatch);
+    // Upstream đổi store() thành exchange() để giữ trạng thái trước; cả hai
+    // đều là chỗ lưu trạng thái mà lệnh bỏ phải đứng trước.
+    auto store = dispatch == std::string::npos
+                     ? std::string::npos
+                     : events.find("props->connection_status_.store(status);", dispatch);
+    if (store == std::string::npos && dispatch != std::string::npos)
+      store = events.find("props->connection_status_.exchange(status);", dispatch);
     ok &= Expect(report != std::string::npos && drop != std::string::npos &&
                      store != std::string::npos && drop < store,
                  "the status callback must be dropped once the timeout committed to closing");
@@ -356,7 +360,10 @@ int main() {
     const std::string runtime =
         ReadSource("apps/desktop/src/gui/runtime/connection_runtime.cpp");
     const auto bind = runtime.find("peer_events_->BindSession(props)");
-    const auto create = runtime.find("MiniRtcCreatePeerWithVideoCodec(");
+    // Peer theo ID được tạo qua ConfigCenter::CreateIdPeer (gói proxy của
+    // upstream); bản cũ gọi thẳng MiniRtcCreatePeerWithVideoCodec.
+    auto create = runtime.find("CreateIdPeer(");
+    if (create == std::string::npos) create = runtime.find("MiniRtcCreatePeerWithVideoCodec(");
     ok &= Expect(bind != std::string::npos && create != std::string::npos && bind < create,
                  "ConnectTo must bind the session before its peer can report status");
   }

@@ -47,6 +47,7 @@ BUILD_LINUX = "scripts/release/build_linux.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 NSIS = "apps/desktop/scripts/windows/nsis_script.nsi"
+NSIS_STRINGS = "apps/desktop/scripts/windows/installer_strings.nsh"
 PKG_ARM64 = "apps/desktop/scripts/macos/pkg_arm64.sh"
 AUTOSTART = "apps/desktop/scripts/macos/autostart_postinstall.sh"
 BUILD_PATHS = "apps/desktop/xmake/build_paths.lua"
@@ -84,6 +85,15 @@ SCENARIOS = [
      [overlay("5748b8a3^", NSIS)], None),
     ("installer-language", 7, "every non-zero UI language mapped to Chinese",
      [replace(NSIS, "    ${If} $1 = 0x04", "    ${If} $1 <> 0")], None),
+    ("installer-language", 7, "upstream v1.7.9-1 installer with hard-coded strings (a427a022)",
+     [overlay("a427a022", NSIS)], None),
+    ("installer-language", 7, "MessageBox text hard-coded instead of $(CD_RequiresWindows10)",
+     [replace(NSIS, '"$(CD_RequiresWindows10)"', '"CrossDesk requires Windows 10 or later."')], None),
+    ("installer-language", 7, "installer uses a LangString that installer_strings.nsh lacks",
+     [replace(NSIS, "$(CD_UseX86Installer)", "$(CD_UseX86Setup)")], None),
+    ("installer-language", 7, "LangString without its Vietnamese text",
+     [replace(NSIS_STRINGS, 'LangString CD_PurgeLocalData ${LANG_VIETNAMESE} '
+              '"Xóa luôn dữ liệu cục bộ của CrossDesk"\n', "")], None),
     ("app-default-language", 7, "app language defaults before ae643a35",
      [overlay("ae643a35^", path) for path in LANGUAGE_FILES], None),
     ("macos-helper-layout", 1, "pkg_arm64.sh before the helper moved into the bundle (eda71795^)",

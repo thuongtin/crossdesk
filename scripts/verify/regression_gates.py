@@ -642,6 +642,56 @@ def gate_installer_language(context):
             problems.append(f"{NSIS_STRINGS}: the English text of {name} contains CJK characters")
     if not entries:
         problems.append(f"{NSIS_STRINGS}: no LangString entries found")
+    problems += check_installer_translations(text, languages, entries)
+    return problems
+
+
+# Lệnh NSIS hiện chữ cho người dùng; chữ của chúng phải đến từ $(CD_*) hoặc chuỗi có sẵn của NSIS.
+NSIS_TEXT_COMMAND = re.compile(
+    r"^(MessageBox|DetailPrint|Caption|SubCaption|BrandingText|MiscButtonText|"
+    r"!define\s+MUI_\w*(?:TEXT|TITLE|INFO)\w*|!insertmacro\s+MUI_HEADER_TEXT|"
+    r"\$\{NSD_Create\w+\}|\$\{NSD_SetText\}|SendMessage\s+.*WM_SETTEXT)\b")
+NSIS_QUOTED = re.compile(r'"((?:[^"$]|\$.)*?)"')
+# Những phần không phải chữ hiển thị: $(LangString), ${define}, $\r, $0, $R1, $VAR, tiền tố STR:.
+NSIS_NON_TEXT = re.compile(r"\$\([^)]*\)|\$\{[^}]*\}|\$\\.|\$\$|\$[A-Za-z_]\w*|\$[0-9]|^STR:")
+
+
+def check_installer_translations(script, mui_languages, entries):
+    """Mọi chuỗi bộ cài hiện ra phải là LangString có đủ bản dịch cho mọi ngôn ngữ MUI.
+
+    Upstream thêm MessageBox, DetailPrint hay trang mới bằng chữ cứng tiếng Anh hoặc tiếng Trung,
+    nên bản merge nào quên chuyển chúng sang installer_strings.nsh sẽ hiện chữ không dịch (hoặc
+    tiếng Trung) cho người dùng Việt.
+    """
+    problems = []
+    defined = {}
+    for name, language, _ in entries:
+        defined.setdefault(name, set()).add(language)
+    expected = {language.upper() for language in mui_languages}
+    for name in sorted(defined):
+        missing = sorted(expected - defined[name])
+        if missing:
+            problems.append(f"{NSIS_STRINGS}: {name} has no text for {', '.join(missing)}")
+        extra = sorted(defined[name] - expected)
+        if extra:
+            problems.append(f"{NSIS_STRINGS}: {name} has text for {', '.join(extra)}, "
+                            f"which has no MUI_LANGUAGE in {NSIS_SCRIPT}")
+    used = set()
+    for number, raw in enumerate(script.split("\n"), 1):
+        line = strip_nsis_comment(raw).strip()
+        for name in re.findall(r"\$\((CD_\w+)\)", line):
+            used.add(name)
+            if name not in defined:
+                problems.append(f"{NSIS_SCRIPT}:{number}: $({name}) is not defined in {NSIS_STRINGS}")
+        if not NSIS_TEXT_COMMAND.match(line):
+            continue
+        for literal in NSIS_QUOTED.findall(line):
+            leftover = NSIS_NON_TEXT.sub("", literal)
+            if re.search(r"[^\W\d_]", leftover):
+                problems.append(f"{NSIS_SCRIPT}:{number}: hard-coded text {literal!r}; "
+                                f"add a LangString to {NSIS_STRINGS} and use $(CD_...)")
+    for name in sorted(set(defined) - used):
+        problems.append(f"{NSIS_STRINGS}: {name} is not used by {NSIS_SCRIPT}")
     return problems
 
 

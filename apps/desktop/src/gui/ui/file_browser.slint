@@ -16,6 +16,7 @@ export struct BrowserTreeEntry {
 export struct BrowserTask {
     id: int, name: string, size: string, detail: string, status: string,
     progress: float, active: bool, failed: bool, can-cancel: bool, receiving: bool,
+    group: bool, expanded: bool, child: bool,
 }
 
 component BrowserButton inherits WorkbenchButton {
@@ -31,7 +32,7 @@ component BrowserScrollView inherits Rectangle {
     clip: true;
     ScrollView {
         x: 0px; y: 0px; width: root.width; height: root.height;
-        viewport-width: self.visible-width;
+        content-width: self.visible-width;
         horizontal-scrollbar-policy: always-off;
         @children
     }
@@ -115,7 +116,8 @@ component BrowserSortHeader inherits FlatSurface {
     in property <bool> right-aligned;
     in property <bool> enabled: true;
     private property <bool> keyboard-focus: false;
-    private property <bool> next-descending: root.active ? !root.descending : root.default-descending;
+    private property <bool> next-descending: (root.active && !root.descending)
+        || (!root.active && root.default-descending);
     callback clicked;
     height: 28px;
     border-radius: UiRadius.control;
@@ -126,8 +128,8 @@ component BrowserSortHeader inherits FlatSurface {
     forward-focus: focus;
     accessible-role: button;
     accessible-enabled: root.enabled;
-    accessible-label: root.text + (root.active ? (root.descending ? (GalleryStrings.texts[242]) : (GalleryStrings.texts[243])) : "")
-        + (root.next-descending ? (GalleryStrings.texts[244]) : (GalleryStrings.texts[245]));
+    accessible-label: root.text + (root.active ? (root.descending ? (GalleryStrings.texts[260]) : (GalleryStrings.texts[261])) : "")
+        + (root.next-descending ? (GalleryStrings.texts[262]) : (GalleryStrings.texts[263]));
     accessible-action-default => { if root.enabled { root.clicked(); } }
     label := Text {
         x: root.right-aligned ? parent.width - self.width - (root.active ? 14px : 0px) : 0px;
@@ -225,15 +227,15 @@ component BrowserPane inherits WorkbenchCard {
             Text { text: root.heading; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.prominent; font-weight: 600; vertical-alignment: center; }
             Text {
                 horizontal-stretch: 1;
-                text: root.destination ? (GalleryStrings.texts[246])
-                    : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[289]) : root.subtitle;
+                text: root.destination ? (GalleryStrings.texts[264])
+                    : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[307]) : root.subtitle;
                 color: root.destination ? WorkbenchStyle.accent : WorkbenchStyle.muted;
                 font-size: ImGuiFontStyle.body; horizontal-alignment: right; vertical-alignment: center; overflow: elide;
             }
             RoundedLineEdit {
                 width: min(164px, root.width * 0.4); height: 24px;
                 text <=> root.filter-text; tint-opacity: 0.15;
-                placeholder-text: GalleryStrings.texts[247];
+                placeholder-text: GalleryStrings.texts[265];
                 enabled: root.enabled && !root.busy && !root.dragging;
                 edited => { root.filter(self.text); }
                 accepted => { self.clear-focus(); }
@@ -243,7 +245,7 @@ component BrowserPane inherits WorkbenchCard {
             height: 32px; spacing: 6px;
             BrowserButton {
                 width: 32px; height: 32px; quiet: true; icon: FontAwesomeIcons.arrow-up;
-                tooltip: GalleryStrings.texts[248];
+                tooltip: GalleryStrings.texts[266];
                 tooltip-above: true; tooltip-align-left: true;
                 accessible-label: self.tooltip;
                 enabled: root.can-up && !root.busy && root.enabled && !root.dragging;
@@ -264,14 +266,14 @@ component BrowserPane inherits WorkbenchCard {
                     width: parent.width; height: parent.height; text <=> root.path;
                     tint-opacity: 0.2;
                     enabled: root.enabled && !root.dragging;
-                    placeholder-text: GalleryStrings.texts[249];
+                    placeholder-text: GalleryStrings.texts[267];
                     accepted => { root.navigate(self.text); self.clear-focus(); }
                 }
             }
             tree-trigger := BrowserButton {
                 width: 28px; height: 32px; quiet: true; icon: FontAwesomeIcons.folder-open;
                 enabled: root.enabled && !root.dragging;
-                accessible-label: GalleryStrings.texts[250];
+                accessible-label: GalleryStrings.texts[268];
                 clicked => { if directory-popup.is-open { directory-popup.close(); } else { directory-popup.show(); } }
             }
         }
@@ -288,25 +290,25 @@ component BrowserPane inherits WorkbenchCard {
                             BrowserCheckBox {
                                 width: 24px; height: 28px; checked: root.all-selected;
                                 indeterminate: root.selected-count > 0 && !root.all-selected;
-                                label: (GalleryStrings.texts[251])
-                                    + (self.indeterminate ? (GalleryStrings.texts[252]) : "");
+                                label: (GalleryStrings.texts[269])
+                                    + (self.indeterminate ? (GalleryStrings.texts[270]) : "");
                                 enabled: root.enabled && root.entries.length > 0 && !root.busy && root.error == "" && !root.dragging;
                                 toggled => { root.select-all(); }
                             }
                             BrowserSortHeader {
-                                horizontal-stretch: 1; text: GalleryStrings.texts[253]; chinese: root.chinese;
+                                horizontal-stretch: 1; text: GalleryStrings.texts[271]; chinese: root.chinese;
                                 active: root.sort-column == 0; descending: root.sort-descending;
                                 enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
                                 clicked => { root.sort(0); }
                             }
                             BrowserSortHeader {
-                                width: root.modified-column-width; text: GalleryStrings.texts[254]; chinese: root.chinese;
+                                width: root.modified-column-width; text: GalleryStrings.texts[272]; chinese: root.chinese;
                                 active: root.sort-column == 1; descending: root.sort-descending; default-descending: true; right-aligned: true;
                                 enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
                                 clicked => { root.sort(1); }
                             }
                             BrowserSortHeader {
-                                width: root.size-column-width; text: GalleryStrings.texts[255]; chinese: root.chinese;
+                                width: root.size-column-width; text: GalleryStrings.texts[273]; chinese: root.chinese;
                                 active: root.sort-column == 2; descending: root.sort-descending; default-descending: true; right-aligned: true;
                                 enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
                                 clicked => { root.sort(2); }
@@ -315,12 +317,12 @@ component BrowserPane inherits WorkbenchCard {
                     }
                     file-list := Rectangle {
                         out property <length> content-gutter: 18px;
-                        public function reset-scroll() { visible-files.viewport-y = 0px; }
+                        public function reset-scroll() { visible-files.content-y = 0px; }
                         vertical-stretch: 1;
                         clip: true;
                         visible-files := ListView {
                             width: parent.width; height: parent.height;
-                            viewport-width: self.visible-width;
+                            content-width: self.visible-width;
                             horizontal-scrollbar-policy: always-off;
                             for entry[index] in root.entries: Rectangle {
                                 x: 0px; width: file-list.width - file-list.content-gutter;
@@ -387,7 +389,7 @@ component BrowserPane inherits WorkbenchCard {
                                         clicked => { if !self.drag-started { root.select-entry(index); } }
                                         double-clicked => { if !self.drag-started { root.open-entry(index); } }
                                     }
-                                    BrowserCheckBox { x: 6px; y: (parent.height - self.height) / 2; width: 24px; checked: entry.selected; label: (GalleryStrings.texts[256]) + entry.name; enabled: !entry.link && root.enabled && !root.busy && root.error == "" && !root.dragging; toggled => { root.select-entry(index); } }
+                                    BrowserCheckBox { x: 6px; y: (parent.height - self.height) / 2; width: 24px; checked: entry.selected; label: (GalleryStrings.texts[274]) + entry.name; enabled: !entry.link && root.enabled && !root.busy && root.error == "" && !root.dragging; toggled => { root.select-entry(index); } }
                                 }
                             }
                         }
@@ -398,13 +400,13 @@ component BrowserPane inherits WorkbenchCard {
                 x: 12px; y: 34px; width: parent.width - 24px; height: parent.height - 40px;
                 alignment: center; spacing: 10px;
                 Text {
-                    text: root.filter-text != "" ? (GalleryStrings.texts[257])
-                        : (GalleryStrings.texts[258]);
+                    text: root.filter-text != "" ? (GalleryStrings.texts[275])
+                        : (GalleryStrings.texts[276]);
                     color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.base; horizontal-alignment: center;
                 }
                 if root.filter-text != "": HorizontalLayout {
                     alignment: center;
-                    BrowserButton { width: 112px; height: 28px; text-size: ImGuiFontStyle.base; text: GalleryStrings.texts[259]; clicked => { root.filter-text = ""; root.filter(""); } }
+                    BrowserButton { width: 112px; height: 28px; text-size: ImGuiFontStyle.base; text: GalleryStrings.texts[277]; clicked => { root.filter-text = ""; root.filter(""); } }
                 }
             }
             if root.error != "" && !root.busy: Rectangle {
@@ -412,11 +414,11 @@ component BrowserPane inherits WorkbenchCard {
                 TouchArea {}
                 VerticalLayout {
                     padding: 16px; spacing: 10px; alignment: center;
-                    Text { text: GalleryStrings.texts[260]; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.base; font-weight: 600; horizontal-alignment: center; }
+                    Text { text: GalleryStrings.texts[278]; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.base; font-weight: 600; horizontal-alignment: center; }
                     Text { text: root.error; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; wrap: word-wrap; horizontal-alignment: center; }
                     HorizontalLayout {
                         alignment: center;
-                        BrowserButton { width: 128px; height: 28px; text-size: ImGuiFontStyle.base; text: GalleryStrings.texts[261]; clicked => { root.navigate(""); } }
+                        BrowserButton { width: 128px; height: 28px; text-size: ImGuiFontStyle.base; text: GalleryStrings.texts[279]; clicked => { root.navigate(""); } }
                     }
                 }
             }
@@ -432,7 +434,7 @@ component BrowserPane inherits WorkbenchCard {
                     background: ControlStyle.surface; border-radius: UiRadius.control;
                     VerticalLayout {
                         padding: 9px; spacing: 4px;
-                        Text { text: GalleryStrings.texts[319] + root.drag-count + GalleryStrings.texts[320]; color: WorkbenchStyle.accent; font-size: ImGuiFontStyle.base; font-weight: 600; horizontal-alignment: center; }
+                        Text { text: GalleryStrings.texts[337] + root.drag-count + GalleryStrings.texts[338]; color: WorkbenchStyle.accent; font-size: ImGuiFontStyle.base; font-weight: 600; horizontal-alignment: center; }
                         Text { text: root.path; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.body; overflow: elide; horizontal-alignment: center; }
                     }
                 }
@@ -441,9 +443,9 @@ component BrowserPane inherits WorkbenchCard {
         Text {
             height: 16px;
             text: root.busy ? root.status
-                : root.path != root.current-path ? (GalleryStrings.texts[262])
-                : root.error != "" ? (GalleryStrings.texts[263])
-                : root.filter-text != "" ? (GalleryStrings.texts[264]) + root.status : root.status;
+                : root.path != root.current-path ? (GalleryStrings.texts[280])
+                : root.error != "" ? (GalleryStrings.texts[281])
+                : root.filter-text != "" ? (GalleryStrings.texts[282]) + root.status : root.status;
             color: root.path != root.current-path ? WorkbenchStyle.accent : WorkbenchStyle.muted;
             font-size: ImGuiFontStyle.body; overflow: elide;
         }
@@ -457,8 +459,8 @@ component BrowserPane inherits WorkbenchCard {
                 padding: 12px; spacing: 10px;
                 HorizontalLayout {
                     height: 28px; spacing: 8px;
-                    BrowserButton { text: GalleryStrings.texts[265]; quiet: true; height: 28px; clicked => { root.navigate(""); directory-popup.close(); } }
-                    BrowserButton { text: GalleryStrings.texts[266]; quiet: true; height: 28px; clicked => { root.navigate("@roots"); directory-popup.close(); } }
+                    BrowserButton { text: GalleryStrings.texts[283]; quiet: true; height: 28px; clicked => { root.navigate(""); directory-popup.close(); } }
+                    BrowserButton { text: GalleryStrings.texts[284]; quiet: true; height: 28px; clicked => { root.navigate("@roots"); directory-popup.close(); } }
                 }
                 tree-list := Rectangle {
                     out property <length> content-gutter: 18px;
@@ -466,7 +468,7 @@ component BrowserPane inherits WorkbenchCard {
                     clip: true;
                     ListView {
                         width: parent.width; height: parent.height;
-                        viewport-width: self.visible-width;
+                        content-width: self.visible-width;
                         horizontal-scrollbar-policy: always-off;
                         for node[index] in root.tree: Rectangle {
                             x: 0px; width: tree-list.width - tree-list.content-gutter;
@@ -478,24 +480,24 @@ component BrowserPane inherits WorkbenchCard {
                         }
                     }
                 }
-                BrowserCheckBox { width: parent.width; show-label: true; label: GalleryStrings.texts[267]; checked: root.show-hidden; toggled => { root.toggle-hidden(); } }
+                BrowserCheckBox { width: parent.width; show-label: true; label: GalleryStrings.texts[285]; checked: root.show-hidden; toggled => { root.toggle-hidden(); } }
             }
         }
     }
 }
 
 export component FileBrowserWindow inherits Window {
-    title: GalleryStrings.texts[268];
+    title: GalleryStrings.texts[286];
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
     preferred-width: 900px; preferred-height: 620px;
     min-width: 760px; min-height: 500px;
     background: WorkbenchStyle.canvas;
     default-font-size: ImGuiFontStyle.base;
     in property <bool> chinese: true;
-    in property <string> send-local-text: GalleryStrings.texts[269];
-    in property <string> send-remote-text: GalleryStrings.texts[270];
-    in property <string> clear-completed-text: GalleryStrings.texts[271];
-    in property <string> open-directory-text: GalleryStrings.texts[272];
+    in property <string> send-local-text: GalleryStrings.texts[287];
+    in property <string> send-remote-text: GalleryStrings.texts[288];
+    in property <string> clear-completed-text: GalleryStrings.texts[289];
+    in property <string> open-directory-text: GalleryStrings.texts[290];
     in property <bool> connected: true;
     in property <string> peer-name;
     in property <string> local-role;
@@ -571,6 +573,7 @@ export component FileBrowserWindow inherits Window {
     callback sort(bool, int);
     callback transfer(bool);
     callback cancel-task(int);
+    callback toggle-task(int);
     callback clear-finished;
     pure callback drag-data(bool, string, int) -> data-transfer;
     callback drag-state(data-transfer, bool);
@@ -614,16 +617,16 @@ export component FileBrowserWindow inherits Window {
             spacing: 12px; padding: 16px;
             HorizontalLayout {
                 height: 32px; spacing: 12px;
-                Text { text: GalleryStrings.texts[268]; font-size: ImGuiFontStyle.section-title; font-weight: 600; color: WorkbenchStyle.text; vertical-alignment: center; horizontal-stretch: 1; }
+                Text { text: GalleryStrings.texts[286]; font-size: ImGuiFontStyle.section-title; font-weight: 600; color: WorkbenchStyle.text; vertical-alignment: center; horizontal-stretch: 1; }
                 Text { text: root.peer-name; color: WorkbenchStyle.muted; vertical-alignment: center; font-size: ImGuiFontStyle.base; overflow: elide; }
                 Rectangle {
                     width: root.chinese ? 104px : 144px;
                     BrowserButton {
                         y: (parent.height - self.height) / 2;
                         width: parent.width; height: 28px; icon: FontAwesomeIcons.rotate;
-                        text: GalleryStrings.texts[273];
+                        text: GalleryStrings.texts[291];
                         text-size: ImGuiFontStyle.base;
-                        accessible-label: GalleryStrings.texts[274];
+                        accessible-label: GalleryStrings.texts[292];
                         enabled: root.connected && !root.drag-active && !root.local-busy && !root.remote-busy;
                         clicked => { root.refresh(false); root.refresh(true); }
                     }
@@ -633,7 +636,7 @@ export component FileBrowserWindow inherits Window {
                 vertical-stretch: 1; spacing: 12px;
                 local-pane := BrowserPane {
                     width: (parent.width - 12px) / 2;
-                    horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[275]; subtitle: root.local-role;
+                    horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[293]; subtitle: root.local-role;
                     path <=> root.local-path; status: root.local-status; error: root.local-error; busy: root.local-busy;
                     open-directory-text: root.open-directory-text;
                     open-directory(path) => { root.open-directory(false, path); }
@@ -657,7 +660,7 @@ export component FileBrowserWindow inherits Window {
                 }
                 remote-pane := BrowserPane {
                     width: (parent.width - 12px) / 2;
-                    horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[276]; subtitle: root.remote-role; enabled: root.connected;
+                    horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[294]; subtitle: root.remote-role; enabled: root.connected;
                     path <=> root.remote-path; status: root.remote-status; error: root.remote-error; busy: root.remote-busy;
                     open-directory-text: root.open-directory-text;
                     open-directory(path) => { root.open-directory(true, path); }
@@ -689,18 +692,18 @@ export component FileBrowserWindow inherits Window {
                         VerticalLayout {
                             alignment: center; spacing: 3px; horizontal-stretch: 1;
                             Text {
-                                text: root.path-pending ? (GalleryStrings.texts[277])
-                                    : root.drag-active ? (GalleryStrings.texts[278])
+                                text: root.path-pending ? (GalleryStrings.texts[295])
+                                    : root.drag-active ? (GalleryStrings.texts[296])
                                     : root.notice-error ? root.notice
-                                    : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[318] + (root.source-remote ? GalleryStrings.texts[321] : GalleryStrings.texts[322]))
+                                    : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[336] + (root.source-remote ? GalleryStrings.texts[339] : GalleryStrings.texts[340]))
                                     : root.notice-visible ? root.notice
-                                    : (GalleryStrings.texts[279]);
+                                    : (GalleryStrings.texts[297]);
                                 color: root.notice-error && !root.drag-active && !root.path-pending ? UiSurface.error
                                     : root.selected-count > 0 ? WorkbenchStyle.text : WorkbenchStyle.muted;
                                 font-size: ImGuiFontStyle.base; font-weight: 400; overflow: elide;
                             }
                             if root.selected-count > 0 && !root.path-pending && !root.drag-active && !root.notice-error: Text {
-                                text: (GalleryStrings.texts[280]) + (root.source-remote ? root.local-current-path : root.remote-current-path);
+                                text: (GalleryStrings.texts[298]) + (root.source-remote ? root.local-current-path : root.remote-current-path);
                                 color: WorkbenchStyle.muted;
                                 font-size: ImGuiFontStyle.body; overflow: elide;
                             }
@@ -709,7 +712,7 @@ export component FileBrowserWindow inherits Window {
                             width: root.chinese ? 76px : 100px;
                             BrowserButton {
                                 y: (parent.height - self.height) / 2; width: parent.width; height: 28px; quiet: true;
-                                text-size: ImGuiFontStyle.base; text: GalleryStrings.texts[281];
+                                text-size: ImGuiFontStyle.base; text: GalleryStrings.texts[299];
                                 enabled: !root.drag-active; clicked => { root.clear-selection(); }
                             }
                         }
@@ -738,7 +741,7 @@ export component FileBrowserWindow inherits Window {
                                 horizontal-stretch: 1;
                                 BrowserButton { x: 0px; width: min(parent.width, task-label.preferred-width + 46px); height: 32px; quiet: true; accessible-label: task-label.text; clicked => { root.tasks-expanded = !root.tasks-expanded; } }
                                 Text { x: 8px; width: 14px; height: parent.height; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: ImGuiFontStyle.base; color: ControlStyle.icon; vertical-alignment: center; text: root.tasks-expanded ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right; }
-                                task-label := Text { x: 30px; width: parent.width - 40px; height: parent.height; font-size: ImGuiFontStyle.base; color: WorkbenchStyle.muted; vertical-alignment: center; overflow: elide; text: (GalleryStrings.texts[282]) + " · " + (root.tasks.length == 0 ? (GalleryStrings.texts[283]) : root.task-summary != "" ? root.task-summary : root.tasks.length); }
+                                task-label := Text { x: 30px; width: parent.width - 40px; height: parent.height; font-size: ImGuiFontStyle.base; color: WorkbenchStyle.muted; vertical-alignment: center; overflow: elide; text: (GalleryStrings.texts[300]) + " · " + (root.tasks.length == 0 ? (GalleryStrings.texts[301]) : root.task-summary != "" ? root.task-summary : root.tasks.length); }
                             }
                             if root.tasks-expanded: Rectangle {
                                 width: max(100px, clear-label-measure.preferred-width + 24px);
@@ -755,16 +758,23 @@ export component FileBrowserWindow inherits Window {
                         visible: root.tasks-expanded;
                         clip: true;
                         SurfaceSeparator { x: 12px; y: 0px; width: parent.width - 24px; }
-                        if root.tasks.length == 0: Text { text: GalleryStrings.texts[284]; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.base; horizontal-alignment: center; vertical-alignment: center; }
+                        if root.tasks.length == 0: Text { text: GalleryStrings.texts[302]; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.base; horizontal-alignment: center; vertical-alignment: center; }
                         task-list := BrowserScrollView {
                             x: 16px; width: parent.width - 32px; height: parent.height;
                             visible: root.tasks.length > 0;
                             task-rows := VerticalLayout {
                                 spacing: 2px; padding-top: 4px; padding-bottom: 4px; padding-right: task-list.content-gutter;
                                 for task in root.tasks: Rectangle {
-                                    height: task.active ? 46px : 32px;
+                                    height: task.group || task.active ? 46px : 32px;
                                     HorizontalLayout {
                                         spacing: 12px;
+                                        padding-left: task.child ? 32px : 0px;
+                                        if task.group: BrowserButton {
+                                            width: 26px; height: 26px; quiet: true;
+                                            text: task.expanded ? "▾" : "▸";
+                                            accessible-label: task.name;
+                                            clicked => { root.toggle-task(task.id); }
+                                        }
                                         Text { width: 18px; text: task.receiving ? "↓" : "↑"; color: WorkbenchStyle.accent; font-size: 16px; vertical-alignment: center; }
                                         VerticalLayout {
                                             padding-top: 5px; padding-bottom: 5px; spacing: 3px; alignment: center; horizontal-stretch: 1;
@@ -782,7 +792,7 @@ export component FileBrowserWindow inherits Window {
                                                     font-size: ImGuiFontStyle.body; vertical-alignment: center;
                                                 }
                                             }
-                                            if task.active: Text { text: task.detail; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; overflow: elide; }
+                                            if task.active || task.group: Text { text: task.detail; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; overflow: elide; }
                                         }
                                         Rectangle { width: root.width < 820px ? 80px : 110px; Rectangle { x: 0px; y: (parent.height - 4px) / 2; width: parent.width; height: 4px; background: WorkbenchStyle.separator; border-radius: 2px; Rectangle { x: 0px; y: 0px; width: parent.width * task.progress; height: 4px; border-radius: 2px; background: task.failed ? UiSurface.error : WorkbenchStyle.accent; } } }
                                         Text { width: root.width < 820px ? 92px : 110px; text: task.status; color: task.failed ? UiSurface.error : WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; vertical-alignment: center; horizontal-alignment: right; }

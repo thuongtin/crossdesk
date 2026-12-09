@@ -92,8 +92,9 @@ LEGACY_HELPER_BUNDLE_PATH = Path("Contents") / "MacOS" / "crossdesk_update_helpe
 ALLOWED_LIBSYSTEM_WEAK_IMPORTS = frozenset({"__availability_version_check"})
 LIBSYSTEM_WEAK_IMPORT = re.compile(r"\(undefined\) weak external (\S+) \(from libSystem[^)]*\)")
 # Runtime Slint 1.17.1 chưa vá trả lỗi này khi CAMetalLayer không cấp drawable (màn hình khoá, cửa sổ bị
-# che), và lỗi đó làm display link dừng nên cửa sổ đứng ở khung hình cũ sau khi mở khoá. Bản vá
-# 1.17.1-macos-metal-occluded-drawable.patch bỏ chuỗi này; còn thấy nó nghĩa là gói mang runtime chưa vá.
+# che), và lỗi đó làm display link dừng nên cửa sổ đứng ở khung hình cũ sau khi mở khoá. Từ Slint 1.19,
+# Skia trên macOS vẽ Metal qua wgpu-hal (bỏ qua khung hình khi bị che, nil thì báo Timeout) nên chuỗi
+# này không còn; còn thấy nó nghĩa là gói mang runtime Metal cũ chưa vá.
 UNPATCHED_SLINT_METAL_ERROR = b"Skia Metal Renderer: Failed to retrieve next drawable for rendering"
 # Marker mà about_resources.lua đặt ngay trước notes nhúng trong file thực thi chính; hai nơi phải đổi cùng nhau.
 NOTES_MARKER = b"crossdesk-installed-release-notes\n"

@@ -134,6 +134,8 @@ let usePreview = false;
 let videoStarting = false, videoFailed = false, videoEpoch = 0;
 let videoSession: string | undefined;
 let videoGeneration: number | undefined;
+const firstFrameRetryDelaysMs = [1000, 2000];
+let videoRetryCount = 0, videoRetryAt = 0;
 let imageAt = 0;
 let busy = false,
   polling = false,
@@ -152,6 +154,7 @@ const messages: Record<string, string> = {
   NATIVE_INPUT_UNSUPPORTED: "Hãy cập nhật CLI native để bật tiếp quản thủ công.",
   VIDEO_UNSUPPORTED: "Trình duyệt hiện tại không hỗ trợ định dạng video này, hãy dùng trình duyệt hỗ trợ WebCodecs.",
   VIDEO_UNAVAILABLE: "Kênh video tạm không khả dụng. Bạn có thể tải lại hình ảnh; nếu bảng nhúng bị giới hạn, hãy xem trong trình duyệt.",
+  VIDEO_FIRST_FRAME_TIMEOUT: "Quá hạn chờ khung hình video đầu tiên. Bạn có thể tải lại hình ảnh.",
   VIDEO_POLICY_BLOCKED: "Chính sách bảo mật của host đã chặn kết nối video trực tiếp.",
   VIDEO_INVALID: "Định dạng video đã thay đổi, hãy tải lại hình ảnh.",
   VIDEO_LIMIT: "Số bảng xem đã đạt giới hạn, hãy đóng các bảng khác.",
@@ -162,6 +165,7 @@ const messages: Record<string, string> = {
   CONNECTION_LOST: "Kết nối từ xa đã bị ngắt. Hãy kiểm tra trạng thái máy từ xa và kết nối lại.",
   signaling_timeout: "Quá hạn kết nối signaling server, hãy kiểm tra mạng, proxy trên máy này và trạng thái máy chủ.",
   signaling_disconnected: "Kết nối signaling đã bị ngắt, hãy kiểm tra mạng, proxy trên máy này và trạng thái máy chủ.",
+  server_restarting: "Máy chủ đang được nâng cấp",
   signaling_login_failed: "Đăng nhập signaling server thất bại, hãy kiểm tra cấu hình máy chủ.",
   tls_certificate_error: "Xác minh chứng chỉ signaling server thất bại, hãy kiểm tra chứng chỉ và thời gian máy này.",
   cli_identity_not_supported: "Signaling server cần hỗ trợ đăng ký danh tính CLI, hãy cập nhật máy chủ.",
@@ -539,7 +543,7 @@ function renderStatus(s: Data) {
     element("frame").hidden = true;
     element("empty").hidden = false;
   }
-  if (!imageAt && !videoFailed) {
+  if (!imageAt && !videoFailed && !videoRetryCount) {
     text("empty-title", connecting || connected ? "Đang thiết lập kết nối từ xa" : lost ? "Phiên đã kết thúc" : "Chưa kết nối thiết bị");
     text("empty-description", connecting || connected ? "Đang chờ hình ảnh từ xa, vui lòng chờ." : lost ? "Hãy kết nối lại thiết bị." : "Chọn thiết bị và nhập mật khẩu truy cập.");
     text("video-state", connecting || connected ? "Đang chờ hình ảnh" : "Chờ kết nối");
@@ -673,20 +677,39 @@ async function closePreview() {
   videoSession = undefined;
   videoGeneration = undefined;
   videoStarting = videoFailed = false;
+  videoRetryCount = videoRetryAt = 0;
   element("video-retry").hidden = true;
   element("video-browser").hidden = true;
   element("panel-status").hidden = true;
 }
 async function startPreview() {
-  if (player || videoStarting || videoFailed || document.hidden) return;
+  if (player || videoStarting || videoFailed || document.hidden ||
+      status.state !== "ready" || performance.now() < videoRetryAt) return;
   const epoch = ++videoEpoch;
   videoSession = status.session_id;
   videoGeneration = status.generation;
   videoStarting = true;
   const failed = (error: Error) => {
     if (epoch !== videoEpoch) return;
+    if (!CROSSDESK_APPS && error.message === "VIDEO_FIRST_FRAME_TIMEOUT") {
+      const delay = firstFrameRetryDelaysMs[videoRetryCount];
+      if (delay !== undefined) {
+        // The timed-out player has stopped. The next eligible status poll
+        // obtains a fresh grant after checking the session and generation.
+        player = undefined;
+        audioPlayer.flush();
+        videoRetryAt = performance.now() + delay;
+        ++videoRetryCount;
+        element("video-retry").hidden = false;
+        text("video-state", "Đang khôi phục hình ảnh");
+        element("video-state").dataset.state = "stale";
+        text("empty-title", "Đang khôi phục hình ảnh từ xa");
+        text("empty-description", `Quá hạn chờ khung hình đầu tiên, đang thử lại (${videoRetryCount}/${firstFrameRetryDelaysMs.length}).`);
+        return;
+      }
+    }
     if (CROSSDESK_APPS && !usePreview &&
-        ["VIDEO_POLICY_BLOCKED", "VIDEO_UNAVAILABLE", "VIDEO_UNSUPPORTED"].includes(error.message)) {
+        ["VIDEO_POLICY_BLOCKED", "VIDEO_UNAVAILABLE", "VIDEO_FIRST_FRAME_TIMEOUT", "VIDEO_UNSUPPORTED"].includes(error.message)) {
       player?.stop();
       player = undefined;
       usePreview = true;
@@ -708,6 +731,10 @@ async function startPreview() {
   };
   const presented = (info: FrameInfo) => {
     if (epoch !== videoEpoch) return;
+    if (videoRetryCount) {
+      videoRetryCount = videoRetryAt = 0;
+      element("video-retry").hidden = true;
+    }
     humanInput.setFrame({ ...info, ...(info.sourceSize ?? {}) });
     imageAt = Date.now();
     element("frame").hidden = false;
@@ -770,7 +797,10 @@ async function poll() {
   if (polling || !invoke || !started || document.hidden || busy || controlBusy) return;
   polling = true;
   try {
-    renderStatus(await invoke("status"));
+    const epoch = videoEpoch;
+    const next = await invoke("status");
+    if (epoch !== videoEpoch) return;
+    renderStatus(next);
     if (videoSession && (videoSession !== status.session_id ||
         videoGeneration !== status.generation)) {
       if (videoFailed) element("error").hidden = true;
@@ -784,7 +814,7 @@ async function poll() {
     const stale = !!imageAt && Date.now() - imageAt > 2000;
     element("stale").hidden = !stale;
     if (stale) {
-      text("video-state", "Đang chờ hình ảnh");
+      if (!videoRetryCount && !videoFailed) text("video-state", "Đang chờ hình ảnh");
       element("video-state").dataset.state = "stale";
       text("fps", "—");
       frameRate = "";

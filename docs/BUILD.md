@@ -11,7 +11,7 @@ Sau khi clone kho mã, thực hiện lệnh biên dịch và đóng gói tại t
 Mặc định chỉ biên dịch ứng dụng máy tính. Có thể biên dịch riêng ứng dụng điều khiển terminal qua `--CROSSDESK_BUILD_DESKTOP=n --CROSSDESK_BUILD_CLI=y`; bật cả hai tùy chọn để biên dịch cả hai ứng dụng. Xem chuẩn bị phụ thuộc, chạy và cài CLI trong [ứng dụng terminal](../apps/cli/README.md).
 
 - Git, [Xmake](https://xmake.io/guide/quick-start.html) (cả máy tính và di động đều cần 3.1.1 hoặc mới hơn) và chuỗi công cụ biên dịch tương ứng từng nền tảng bên dưới.
-- Script biên dịch quản lý phụ thuộc như **CMake 3.x (≥ 3.21, < 4.0)**, **Rust 1.92.0** qua Xmake; lần đầu cần tải công cụ và mã nguồn. Xem ràng buộc cụ thể trong [cấu hình gói Slint](../deps/thirdparty/slint/xmake.lua).
+- Script biên dịch quản lý phụ thuộc như **CMake 3.x (≥ 3.21, < 4.0)**, **Rust 1.95.0** qua Xmake; lần đầu cần tải công cụ và mã nguồn. Xem ràng buộc cụ thể trong [cấu hình gói Slint](../deps/thirdparty/slint/xmake.lua).
 
 Bản chuyển Slint cho HarmonyOS PC biên dịch trực tiếp giao diện và mã nghiệp vụ chung của máy tính, xem [cài đặt và quyền HarmonyOS PC](../apps/harmony/desktop-port/README.md) (API 26). Dự án ArkUI điện thoại / máy tính bảng riêng nằm trong [biên dịch và cài HarmonyOS](../apps/harmony/README.md). Hãy dùng script trong tài liệu từng bản, không đổi cấu hình HarmonyOS qua dự án gốc máy tính.
 
@@ -29,13 +29,29 @@ xmake r crossdesk
 
 Nên dùng `release` khi đo lại hiệu năng; `debug` giữ thông tin gỡ lỗi và tắt tối ưu hóa biên dịch chương trình chính.
 
-Gói cài đặt còn dùng NSIS; cần đặt [nsProcess.dll](../apps/desktop/scripts/windows/nsProcess.dll) của kho mã vào thư mục `Plugins/x86-unicode` của NSIS và bảo đảm `makensis` trong `PATH`. Sau khi biên dịch Release, chạy:
+Trên máy biên dịch x64, tạo bản portable x86 dùng cho Windows 10 32-bit:
 
 ```powershell
-.\apps\desktop\scripts\windows\pkg_x64.ps1 1.4.3
+xmake f -c -p windows -a x86 -m release --CROSSDESK_PORTABLE=true --USE_CUDA=false -y
+xmake b crossdesk
+.\build\windows\x86\release\crossdesk.exe
 ```
 
-Xem quy trình đầy đủ trong [script Windows](../apps/desktop/scripts/windows/pkg_x64.ps1) và [quy trình CI](../.github/workflows/build.yml). Triển khai thủ công cần giữ thư viện thời gian chạy, hai trình trợ giúp dịch vụ và thư mục trình điều khiển `usbmmidd_v2` (xmake sao chép vào thư mục đầu ra sau biên dịch), xem [tài liệu dịch vụ Windows](../README.md#windows-service).
+Khi phân phối, sao chép cùng lúc các tệp EXE, DLL và thư mục `usbmmidd_v2` từ cùng thư mục đầu ra. Che riêng tư ở lớp cửa sổ cao (high band) cần tiến trình x64, tiến trình x86 không hỗ trợ.
+
+Đóng gói bản cài đặt cần NSIS, bảo đảm `makensis` có trong `PATH`. Các lệnh dưới đây biên dịch bản x86 không portable vào một thư mục riêng, rồi tạo gói cài đặt có trình cập nhật và dịch vụ Windows:
+
+```powershell
+xmake f -c -p windows -a x86 -m release -o build/installer --CROSSDESK_VERSION=1.7.8 --CROSSDESK_PORTABLE=false --USE_CUDA=false -y
+xmake b crossdesk
+.\apps\desktop\scripts\windows\pkg.ps1 -Arch x86 -Version v1.7.8 -BuildRoot build/installer
+```
+
+Sản phẩm là `apps/desktop/scripts/windows/crossdesk-win-x86-v1.7.8.exe`. Khi biên dịch bản cài đặt x64, đổi cả hai chỗ `x86` ở trên thành `x64`. Xem quy trình đầy đủ trong [script đóng gói Windows](../apps/desktop/scripts/windows/pkg.ps1) và [quy trình CI](../.github/workflows/build.yml). Triển khai thủ công cần giữ thư viện thời gian chạy, hai trình trợ giúp dịch vụ và thư mục trình điều khiển `usbmmidd_v2` (xmake sao chép vào thư mục đầu ra sau biên dịch), xem [tài liệu dịch vụ Windows](../README.md#windows-service).
+
+Sau khi biên dịch bản portable, dùng `pkg.ps1 -Arch x86 -Version v1.7.8 -Portable` để tạo tệp ZIP. Quy trình biên dịch của upstream tải lên gói cài đặt và gói portable cho cả x86 lẫn x64, chỉ x64 bật CUDA. Thẻ phiên bản máy tính phát hành cả bốn tệp lên GitHub Release và máy chủ tải xuống, đồng thời cập nhật `version.json`. Bản phát hành của fork này chỉ có gói cài đặt x64, được tạo trên máy cục bộ theo [quy trình phát hành](RELEASE.md).
+
+Chọn thủ công `sign_windows_test` sẽ gửi riêng từng gói cài đặt để ký thử. Lần đầu ký cho cả hai kiến trúc, cần đồng bộ cấu hình sản phẩm của dự án SignPath với [tệp XML trong kho](../apps/desktop/scripts/windows/signpath-installer.xml) để chấp nhận tham số `arch` và `version`.
 
 ## macOS
 
@@ -62,7 +78,7 @@ Script đóng gói tạo `.app` và `.pkg` chứa thư viện thời gian chạy
 
 Gói cài Developer ID kiểm tra ứng dụng cũ trước khi ghi đè qua `preinstall`. Khi phát hiện CrossDesk chưa ký hoặc ký ad-hoc, lưu nguyên tử dấu chuyển đổi vào `/Library/Application Support/CrossDesk/permission-migration.json` trên ổ đích. Sau khi cài, thoát bản cũ rồi chạy bản mới; bản mới ký chính thức chuyển đổi riêng quyền trợ năng và ghi màn hình cho người dùng hiện tại trong nền. Dấu chuyển đổi hỗ trợ cài trên ổ ngoại tuyến và người dùng khác đăng nhập sau.
 
-Tiến độ xử lý từng quyền lưu trong `~/Library/Application Support/CrossDesk/PermissionMigration/progress.json` của người dùng hiện tại. Mục đã xử lý hoặc đã có quyền hợp lệ được bỏ qua; khi thất bại hoặc gián đoạn, có thể nhấn “Thử chuyển đổi quyền lại” trong “Cài đặt → Quyền hệ thống”. Khi đang chuyển đổi hoặc thất bại đều có thể chọn “Để sau”; tính năng được điều khiển bị ảnh hưởng khả dụng sau khi cấp quyền. Nếu trình cài không ghi được trạng thái chuyển đổi, lỗi được ghi vào nhật ký cài đặt và việc cài vẫn tiếp tục. Với quyền bất thường còn lại sau cài hoặc thay danh tính chứng chỉ ký, xem [khắc phục quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
+Tiến độ xử lý từng quyền lưu trong `~/Library/Application Support/cn.crossdesk.app/PermissionMigration/progress.json` của người dùng hiện tại. Lần đầu dùng đường dẫn mới, ứng dụng đọc tiến độ đã có từ thư mục cũ. Mục đã xử lý hoặc đã có quyền hợp lệ được bỏ qua; khi thất bại hoặc gián đoạn, có thể nhấn “Thử chuyển đổi quyền lại” trong “Cài đặt → Quyền hệ thống”. Khi đang chuyển đổi hoặc thất bại đều có thể chọn “Để sau”; tính năng được điều khiển bị ảnh hưởng khả dụng sau khi cấp quyền. Nếu trình cài không ghi được trạng thái chuyển đổi, lỗi được ghi vào nhật ký cài đặt và việc cài vẫn tiếp tục. Với quyền bất thường còn lại sau cài hoặc thay danh tính chứng chỉ ký, xem [khắc phục quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
 
 ### Ký Developer ID và công chứng
 
@@ -134,10 +150,10 @@ Ubuntu 20.04/glibc 2.31 làm mức tương thích cơ sở. Các lệnh phụ th
 sudo apt-get update
 sudo apt-get install -y \
   git curl unzip build-essential gcc-10 g++-10 python3-pip \
-  pkg-config binutils dpkg-dev libdbus-1-dev \
+  pkg-config binutils dpkg-dev libdbus-1-dev libsystemd-dev \
   libx11-dev libxext-dev libxrender-dev libxft-dev libfribidi-dev libxrandr-dev \
   libxinerama-dev libxcursor-dev libxi-dev libxfixes-dev libxv-dev \
-  libxtst-dev libxcb-randr0-dev libxcb-xtest0-dev libxcb-xinerama0-dev \
+  libxtst-dev libxkbcommon-dev libwayland-dev libxcb-randr0-dev libxcb-xtest0-dev libxcb-xinerama0-dev \
   libxcb-shape0-dev libxcb-xkb-dev libxcb-xfixes0-dev libxcb-shm0-dev \
   libasound2-dev libsndio-dev libpulse-dev libfuse-dev libfuse3-dev \
   libgl1-mesa-dev

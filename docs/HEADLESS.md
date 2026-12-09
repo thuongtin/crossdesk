@@ -63,13 +63,15 @@ Sau khi chương trình chạy, nhập lệnh trong cùng terminal rồi nhấn 
 
 Menu cài đặt dùng chung `config.ini` với GUI; mỗi thay đổi được lưu ngay sau khi xác minh hợp lệ, không cần lệnh lưu riêng. Nhập `cancel` để bỏ giá trị đang sửa. Trạng thái console, menu, lời nhắc mật khẩu và trợ giúp dùng ngôn ngữ giao diện đã chọn, gồm cả tiếng Việt; mọi ngôn ngữ dùng chung tên lệnh.
 
-Chế độ mặc định `h264/h265` ưu tiên H.265 khi cả hai bên hỗ trợ HEVC phần cứng, nếu không thì dùng H.264. Giá trị `h264` và `h265` trong lệnh cũ đều chọn chế độ này. H.264 ưu tiên mã hóa và giải mã phần cứng, quay về phần mềm nếu không khả dụng hoặc khởi tạo thất bại. Trong bản biên dịch Linux x86-64 bật CUDA, AV1 dò riêng khả năng mã hóa NVENC và giải mã NVDEC; thiếu phần cứng tương ứng thì dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
+Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ưu tiên H.265 khi cả hai bên hỗ trợ HEVC phần cứng, nếu không thì dùng H.264. Chọn `h264` để chỉ dùng H.264. Khi nâng cấp, thiết lập H.264/H.265 cũ được chuyển thành `h265`, AV1 giữ nguyên. Giá trị `h264/h265` trong lệnh cũ vẫn là bí danh của `h265`. H.264 ưu tiên mã hóa và giải mã phần cứng, quay về phần mềm nếu không khả dụng hoặc khởi tạo thất bại. Trong bản biên dịch Linux x86-64 bật CUDA, AV1 dò riêng khả năng mã hóa NVENC và giải mã NVDEC; thiếu phần cứng tương ứng thì dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
 
 | Tên cài đặt | Giá trị / định dạng | Cách có hiệu lực |
 | --- | --- | --- |
 | `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `vi` / `tr` / `he` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
-| `codec` | `h264/h265` / `av1` | Kết nối lại sau khi lưu |
+| `codec` | `h264` / `h265` / `av1` | Kết nối lại sau khi lưu |
 | `turn` | `off` / `auto` / `udp` / `tcp` | Kết nối lại sau khi lưu; `udp` / `tcp` nghĩa là buộc dùng relay |
+| `network_proxy` | `http://proxy:8080`, `socks5://proxy:1080`, `system` hoặc `off` | Kết nối dịch vụ ID qua proxy cố định, và truyền dữ liệu phiên điều khiển từ xa qua relay TCP đi qua proxy |
+| `signaling_proxy` | Proxy HTTP, ví dụ `proxy.example:8080`, hoặc `off` để kết nối trực tiếp | Sau khi lưu, kết nối lại máy chủ ID theo đường đã chọn |
 | `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Nếu chưa bật self-host thì lưu dự phòng, nếu đã bật thì kết nối lại |
 | `server_port` | `1`–`65535` | Như trên |
 | `self_hosted` | `on` / `off` | Cấu hình địa chỉ, cổng trước rồi bật; kết nối lại sau khi lưu |

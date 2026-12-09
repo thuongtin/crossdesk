@@ -239,8 +239,8 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     drawable for rendering` của runtime Slint 1.17.1 chưa vá (vùng release notes nhúng được bỏ qua,
     nên notes có thể trích chuỗi này). Lỗi này làm display link dừng khi màn
     hình khoá, nên cửa sổ đứng ở khung hình cũ (có khi trắng hẳn) sau khi mở khoá; bản tới
-    `v1.7.7-10-20261201` bị lỗi này. Patch `1.17.1-macos-metal-occluded-drawable.patch` của recipe
-    `deps/thirdparty/slint` bỏ chuỗi đó;
+    `v1.7.7-10-20261201` bị lỗi này. Từ Slint 1.19, Skia trên macOS vẽ Metal qua wgpu-hal, vốn bỏ
+    qua khung hình khi cửa sổ bị che và báo Timeout khi thiếu drawable, nên chuỗi đó không còn;
   - `usr/lib/crossdesk/libslint_cpp.so` trong mỗi gói `.deb` chứa `libfontconfig.so.1` (runtime
     Slint dlopen fontconfig của hệ thống) và không chứa `/packages/f/fontconfig/`. Fontconfig tĩnh
     do xmake build đọc `fonts.conf` dưới thư mục cài trên máy build, máy người dùng không có tệp đó

@@ -4,7 +4,7 @@
 
 Khi cần tự biên dịch trong môi trường Ubuntu 20.04 / glibc 2.31, bạn có thể dùng Dockerfile trong thư mục này. Cài đặt thông thường không cần Docker, chỉ tải DEB đúng kiến trúc.
 
-Ảnh cung cấp GCC 10, CMake 3.31.6, Xmake 3.1.1, Rust 1.92.0 và phụ thuộc biên dịch Linux. Lần đầu tạo ảnh cần mạng để tải và biên dịch phụ thuộc, có thể tốn nhiều thời gian và dung lượng đĩa.
+Ảnh cung cấp GCC 10, CMake 3.31.6, Xmake 3.1.1, Rust 1.95.0 và phụ thuộc biên dịch Linux. Lần đầu tạo ảnh cần mạng để tải và biên dịch phụ thuộc, có thể tốn nhiều thời gian và dung lượng đĩa.
 
 ## Tạo ảnh môi trường biên dịch cục bộ
 
@@ -64,7 +64,7 @@ Khi push các tệp ảnh hưởng ảnh lên nhánh `ci/linux-build-image`,
 sau khi tất cả thành công mới hợp nhất thành cùng một ảnh multi-arch:
 
 ```text
-crossdesk/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.1.1-rust1.92.0
+crossdesk/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.1.1-rust1.95.0
 ```
 
 Docker tự chọn kiến trúc đúng theo máy đang chạy. Biến thể amd64 dựa trên

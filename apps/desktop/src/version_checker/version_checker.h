@@ -9,12 +9,23 @@
 
 #include <nlohmann/json_fwd.hpp>
 #include <app_version.h>
+#include <variant>
+#include "network/https_proxy.h"
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "updater/update_source.h"
+
 namespace crossdesk {
+
+// Máy chủ manifest cập nhật của fork, hiện cạnh thông báo lỗi chứng chỉ khi kiểm tra cập nhật.
+inline constexpr char kUpdateServerHost[] = "raw.githubusercontent.com";
+static_assert(std::string_view(updater::kManifestOrigin).substr(8) == kUpdateServerHost);
+enum class UpdateCheckError { Failed, CertificateVerification };
+using UpdateCheckResult = std::variant<UpdateCheckError, VersionInfo>;
 
 // Khoá nền tảng của gói HarmonyOS trong `downloads`, giống đường kiểm phiên bản của bản di động.
 inline constexpr char kHarmonyUpdatePlatform[] = "harmony-arm64";
@@ -34,7 +45,9 @@ std::optional<VersionInfo> ParsePlatformUpdateManifest(
 std::optional<VersionInfo> ParseDesktopUpdateManifest(
     const nlohmann::json& manifest, const std::string& platform,
     const std::string& public_key, const std::string& manual_platform = {});
-std::optional<VersionInfo> CheckUpdate();
+UpdateCheckResult CheckUpdate();
+// Kiểm tra qua proxy mạng đầy đủ khi người dùng bật; `proxy.url` rỗng thì kết nối trực tiếp.
+UpdateCheckResult CheckUpdateViaProxy(const HttpProxyRoute& proxy);
 
 }  // namespace crossdesk
 

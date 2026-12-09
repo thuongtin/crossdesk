@@ -10,6 +10,8 @@ Lần đầu sử dụng, hãy xem [tải xuống và cài đặt](../README.md#
 
 ## Thông tin cài đặt bổ sung và quyền hệ thống
 
+Bộ cài Windows chuẩn bị driver màn hình ảo Amyuni và VB-CABLE bản tiêu chuẩn, dùng lại driver đã có sẵn trên máy. CrossDesk gắn thêm một màn hình ảo khi phiên không có màn hình (headless) hoặc chế độ riêng tư cần đến. Bản portable chuẩn bị các driver này ở lần dùng đầu tiên.
+
 Linux cung cấp hai gói có thể cài độc lập cho mỗi kiến trúc; **chọn một trong hai**:
 
 | Gói cài đặt | Tình huống phù hợp |
@@ -31,9 +33,13 @@ sudo apt install "./crossdesk-virtual-desktop-xfce-linux-amd64-<version>.deb"
 
 Hai gói chứa cùng một chương trình đầy đủ, thay thế lẫn nhau và giữ cấu hình người dùng; bản thường cũng tạo được màn hình ảo sau khi bạn tự bổ sung phụ thuộc. Cài bản màn hình ảo không tự khởi động phiên hay đổi màn hình mặc định; xem cách khởi động trong [chạy Linux headless](HEADLESS.md). Nút tải xuống khi cập nhật ứng dụng chọn đúng loại gói đã cài. Nâng cấp phiên bản hiện có không tự xóa Xfce đã cài trước đó.
 
+**Tăng tốc phần cứng NVIDIA trên Linux:** Đường mã hóa và giải mã NVIDIA trong gói amd64 dựng sẵn cần phần cứng tương thích, driver và thư viện thời gian chạy của driver (`libcuda.so.1`, `libnvidia-encode.so.1` và `libnvcuvid.so.1`), không cần bộ công cụ phát triển `nvidia-cuda-toolkit` đầy đủ. Hãy cài thư viện thời gian chạy khớp với driver qua bản phân phối hoặc nhà sản xuất GPU; tên gói khác nhau tùy bản phân phối và phiên bản driver. Gói mới không còn đề xuất cài CUDA Toolkit, nhưng không tự gỡ các thành phần đã cài trước đó.
+
 **Lần chạy đầu trên macOS:** Theo lời nhắc của ứng dụng, cấp cho CrossDesk quyền **Ghi màn hình** (hệ thống mới có thể hiển thị là “Ghi màn hình và âm thanh hệ thống”) và **Trợ năng** trong “Cài đặt hệ thống → Quyền riêng tư & Bảo mật”, rồi mở lại ứng dụng theo lời nhắc hệ thống. Quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa.
 
 Để xem trạng thái cấp quyền ngay trong CrossDesk, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống**. Nếu sau khi nâng cấp vẫn bị màn hình đen hoặc không thao tác được bàn phím và chuột, xem [sửa quyền macOS](FAQ.md#macos-đã-kết-nối-nhưng-màn-hình-đen-hoặc-không-thao-tác-được-bàn-phím-và-chuột).
+
+Cùng hộp thoại này cho biết micrô ảo tích hợp đã được cài trên máy Mac được điều khiển hay chưa. [Thiết lập micrô trên macOS](#macos-virtual-microphone)
 
 **Cập nhật và gỡ cài trên macOS:** Từ v1.7.7-7, bộ cài PKG cài thêm một helper cập nhật chạy nền, nhờ đó các lần cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên nữa; chỉ hỏi một lần khi bản đang cài là v1.7.7-6 trở về trước, hoặc khi helper đã bị ứng dụng dọn dẹp như Mole gỡ; lần cài đó cài lại helper. macOS hiện thông báo “Background Items Added”, và helper nằm trong “Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập” (Login Items), phần **Cho phép trong nền** (Allow in the Background), dưới tên CrossDesk. Tắt mục này thì mọi lần cập nhật đều hỏi mật khẩu cho tới khi bạn bật lại. Để gỡ CrossDesk hoàn toàn, chạy trong Terminal:
 
@@ -52,9 +58,17 @@ Lệnh này thoát CrossDesk nếu đang chạy, rồi gỡ ứng dụng, helper
 1. **Chuẩn bị máy tính được điều khiển.** Cài đặt và chạy CrossDesk, chuyển sang chế độ kết nối ID, chờ phía dưới hiển thị “Đã kết nối máy chủ”. Xem **ID máy này** và **Mật khẩu** trong “Màn hình máy này” bên trái rồi cung cấp cho máy điều khiển.
 2. **Nhập ID máy từ xa.** Tại “Máy tính từ xa → ID máy từ xa” bên phải máy điều khiển, nhập **ID gồm 9 chữ số** của máy được điều khiển, nhấn **Kết nối**.
 3. **Hoàn tất xác minh mật khẩu.** Nhập mật khẩu kết nối hiện tại của máy được điều khiển theo hộp thoại, xác nhận rồi chờ hình ảnh từ xa xuất hiện. Khi cần lưu mật khẩu, chọn “Nhớ mật khẩu”.
-4. **Kết nối lại.** Thiết bị đã kết nối thành công xuất hiện trong “Kết nối gần đây”, bạn có thể kết nối lại qua thẻ. Nhấn menu “…” ở góc trên bên phải thẻ để sửa tên gợi nhớ, đổi nhóm hoặc xóa lịch sử; nút góc dưới bên phải dùng để kết nối / ngắt kết nối; bên phải tiêu đề có thể lọc thiết bị theo nhóm.
+4. **Xem kết nối gần đây.** Dùng các nút bên cạnh **Kết nối gần đây** để chuyển giữa kết nối đi và kết nối đến. Danh sách kết nối đi mở mặc định, cho phép kết nối lại, sửa tên thiết bị, đổi nhóm hoặc xóa lịch sử. Danh sách kết nối đến cho biết ai đã kết nối tới máy này và vào lúc nào. Mỗi thẻ hiển thị ID của máy điều khiển, hoặc địa chỉ IP nguồn với kết nối IP trực tiếp. Kết nối mới từ cùng một nguồn sẽ cập nhật thẻ của nguồn đó. Dùng **…** để sửa tên hoặc xóa bản ghi.
 
 Nút mắt bên cạnh mật khẩu máy này dùng để hiện / ẩn mật khẩu, nút làm mới tạo mật khẩu ngẫu nhiên mới, nút bút chì cho phép đổi thủ công. Mật khẩu thống nhất là **6 chữ số hoặc chữ cái tiếng Anh**. Khi đổi hoặc làm mới, cần giữ kết nối máy chủ; chờ đổi thành công và ứng dụng kết nối lại rồi mới sao chép mật khẩu hiện tại. Máy điều khiển đã lưu mật khẩu cũ cần nhập lại.
+
+Ứng dụng máy tính lưu các mật khẩu kết nối đã nhớ trong kho thông tin xác thực của hệ thống, gắn với người dùng hiện tại. Sau khi nâng cấp, lần đầu mở danh sách kết nối gần đây của một máy chủ, ứng dụng chuyển mật khẩu đã lưu sang kho mới lần lượt từng thiết bị. CrossDesk chỉ xóa bản mã hóa cũ sau khi đọc lại và xác minh mật khẩu đã lưu vào kho. Nếu kho không khả dụng, ứng dụng giữ bản ghi cũ và thử lại ở lần tải lịch sử sau. Sau khi hạ cấp, ứng dụng bản cũ có thể hỏi lại mật khẩu. Muốn lưu mật khẩu màn hình khóa, cần chọn riêng trong hộp thoại mở khóa.
+
+Trên macOS, CrossDesk chuẩn bị một mục Keychain dùng chung tên `CrossDesk Saved Passwords` ở lần đầu bạn mở cửa sổ chính. Nếu macOS xin quyền truy cập, hãy chọn **Luôn cho phép** (Always Allow) để dùng lại sự chấp thuận đó khi lưu mật khẩu kết nối, mật khẩu màn hình khóa và khi thêm thiết bị. Khi CrossDesk khởi động ở thanh menu, ứng dụng chờ tới khi bạn mở cửa sổ chính. Nếu danh tính ký của ứng dụng thay đổi, macOS có thể hỏi lại quyền truy cập.
+
+Mật khẩu kết nối do các bản phát hành cũ lưu được chuyển thẳng vào mục dùng chung. Nếu bạn từng dùng bản dựng phát triển lưu mỗi thiết bị một mục Keychain, CrossDesk cũng chuyển các mật khẩu kết nối đọc được của máy chủ hiện tại ở lần đầu mở cửa sổ. Các mục được bảo vệ riêng lẻ được giữ nguyên cho tới khi bạn kết nối thủ công tới thiết bị đó, lúc macOS có thể xin quyền truy cập.
+
+Để cập nhật mật khẩu đã nhớ trên máy điều khiển, mở **…** trên thẻ kết nối đi gần đây của thiết bị rồi chọn **Sửa mật khẩu kết nối** hoặc **Sửa mật khẩu màn hình khóa**. Nếu tài khoản hệ thống từ xa chưa được liên kết, hãy xác nhận mật khẩu ở lần kết nối tiếp theo khi máy đang khóa. Chọn **Tự đăng nhập lần sau** để liên kết tài khoản sau khi mở khóa thành công.
 
 <a id="lan-direct"></a>
 
@@ -64,7 +78,7 @@ Nút mắt bên cạnh mật khẩu máy này dùng để hiện / ẩn mật kh
 
 **Kết nối từ điện thoại hoặc máy tính bảng.** Trên máy tính, bật IP trực tiếp và sao chép địa chỉ đang hiển thị. Trên màn hình chính của ứng dụng di động, dán địa chỉ vào ô **ID thiết bị, IP hoặc tên miền**, nhấn **Kết nối**, rồi nhập **Mật khẩu kết nối IP trực tiếp** của máy tính. Lần đầu iOS hỏi quyền truy cập mạng cục bộ, hãy chọn cho phép.
 
-1. **Bật và chuyển chế độ.** Trên ứng dụng máy tính, bật **kết nối IP trực tiếp** trong **Cài đặt → Chung → Kết nối mạng** rồi lưu (mặc định bật), sau đó dùng nút góc trên bên trái cửa sổ chính để chuyển sang **Chế độ kết nối IP**.
+1. **Chọn chế độ kết nối.** Trong **Cài đặt → Chung → Kết nối mạng**, chọn **Chỉ kết nối IP trực tiếp** hoặc **ID và IP trực tiếp**. Ở chế độ kép, dùng nút góc trên bên trái để mở giao diện kết nối IP trực tiếp.
 2. **Lấy địa chỉ bên kia.** Máy được điều khiển xem địa chỉ trong “IP / cổng máy này”; nút sao chép sẽ sao chép đầy đủ `IP:cổng`. Khi có nhiều địa chỉ, chọn địa chỉ mà máy điều khiển truy cập được.
 3. **Kết nối và xác minh.** Máy điều khiển nhập ví dụ `192.168.1.20:52888` hoặc `[2001:db8::20]:52888` trong “IP hoặc tên miền máy từ xa”, nhấn “Kết nối”, rồi nhập mật khẩu sáu ký tự của máy được điều khiển trong chế độ này. Nếu bỏ cổng, dùng **52888**. Cũng có thể nhập `home.example.net` hoặc `home.example.net:55001`. Tên DDNS IPv6 công cộng chỉ có bản ghi AAAA có thể nhập trực tiếp; tường lửa công cộng cần mở cổng TCP dùng để thương lượng và đường UDP thực tế được dùng. Trong cùng mạng LAN, có thể nhập tên mà máy được điều khiển công bố, ví dụ `mini.local`. Máy điều khiển Windows và Linux hỗ trợ tìm các tên này qua multicast trong mạng LAN.
 4. **Lưu và kết nối lại.** Bạn có thể chọn “Nhớ mật khẩu” trong hộp thoại mật khẩu. Trên máy tính, kết nối gần đây hiển thị riêng theo chế độ ID / IP; không chọn vẫn lưu lịch sử thiết bị, nhưng lần sau cần nhập lại mật khẩu. Bạn có thể kết nối lại, sửa tên gợi nhớ hoặc xóa lịch sử từ thẻ.
@@ -87,7 +101,13 @@ Phạm vi UDP bao gồm cả cổng đầu và cổng cuối; mỗi cổng UDP b
 
 **Mật khẩu:** IP trực tiếp dùng mật khẩu riêng gồm **6 chữ cái tiếng Anh hoặc chữ số, phân biệt hoa thường**. Nếu chưa đặt sẽ tự tạo; nút mắt, làm mới và bút chì lần lượt dùng để hiện / ẩn, tạo ngẫu nhiên và tùy chỉnh. Đổi thành công có hiệu lực ngay, không cần khởi động lại hay kết nối máy chủ. Máy điều khiển đã lưu mật khẩu cũ cần nhập lại.
 
-**Chế độ và công tắc:** Chuyển chế độ được lưu và dùng tiếp ở lần khởi động sau. Chuyển lại chế độ ID chỉ đổi giao diện kết nối và lịch sử gần đây; lắng nghe IP vẫn chạy. Khi cần dừng IP trực tiếp, bỏ chọn “Bật kết nối IP” trong cài đặt rồi lưu: chương trình ngắt các phiên IP trực tiếp hiện có, giải phóng cổng lắng nghe, về chế độ ID và ẩn nút chế độ; các phiên ID hiện có tiếp tục chạy, mật khẩu IP, cổng và lịch sử gần đây được giữ. Bật lại sẽ dùng tiếp các cài đặt này.
+**Chỉ kết nối ID** đóng các phiên IP và giải phóng cổng lắng nghe của chúng. Chuyển lại **ID và IP trực tiếp** sẽ khôi phục mật khẩu IP và cổng đã lưu. Ở chế độ kép, nút góc trên bên trái chọn giao diện kết nối.
+
+**Chỉ kết nối IP trực tiếp** đóng các phiên ID đang chạy và dừng kết nối máy chủ tín hiệu ID, cả máy chủ công cộng lẫn máy chủ self-host. Phiên IP tiếp tục dùng mật khẩu IP trực tiếp và chính sách thiết bị đáng tin cậy đã cấu hình. Chọn chế độ khác để dùng lại kết nối ID.
+
+- Trên **Windows**, để truy cập một máy không có Internet ngay từ trước khi đăng nhập, chọn **Chỉ kết nối IP trực tiếp**, bật **Tự khởi động cùng hệ thống** trong ứng dụng Release đã cài rồi lưu. Dùng địa chỉ LAN, cổng và mật khẩu IP trực tiếp của máy được điều khiển. Máy được điều khiển chạy thường trực nhận kết nối trước cả khi ứng dụng máy tính khởi động. Khi đổi chế độ của một máy đã thiết lập, chờ cửa sổ chính xác nhận chế độ mới.
+- **Linux:** Cơ chế giám sát desktop đồ họa khởi động lại đúng hồ sơ đó và giữ cài đặt. Chế độ headless trên Linux thoát cùng hồ sơ đó chứ không quay về kết nối ID. Người dùng khác hoặc hồ sơ XDG riêng có cài đặt riêng.
+- **Đây không phải tường lửa mạng.** Đổi mật khẩu ID, trạng thái online của thiết bị và thông báo đều cần máy chủ tín hiệu nên không dùng được ở chế độ chỉ IP. Mật khẩu IP và xác thực thiết bị đáng tin cậy vẫn hoạt động cục bộ. Việc kiểm tra cập nhật ứng dụng và các liên kết độc lập vẫn có thể dùng mạng.
 
 ### Kết nối từ trình duyệt
 
@@ -130,20 +150,29 @@ Mỗi kết nối từ xa có cửa sổ điều khiển riêng, bạn có thể
 
 | Mục | Công dụng |
 | --- | --- |
-| Màn hình | Chuyển màn hình từ xa |
-| Bàn phím | Gửi tổ hợp phím; `Ctrl+Alt+Del` của Windows phụ thuộc dịch vụ từ xa |
-| Chuột | Điều khiển / nhả chuột từ xa |
+| Thẻ màn hình trên thanh tiêu đề | Chọn một thẻ để chuyển màn hình. Dùng nút tách của thẻ để đưa màn hình đó ra cửa sổ riêng. Cửa sổ chính luôn giữ ít nhất một màn hình. Đóng cửa sổ đã tách để trả thẻ về. Nhấn, kéo, cuộn hoặc gõ phím trong cửa sổ đã tách để điều khiển màn hình đó. Chế độ chỉ xem áp dụng cho mọi cửa sổ của phiên. |
+| Chỉ xem | Nhấn biểu tượng màn hình có hình con mắt trên thanh công cụ phiên để bật chế độ chỉ xem. Nút được làm nổi bật khi chế độ đang bật. Nhấn lần nữa để điều khiển lại. Bạn vẫn có thể nghe âm thanh, chuyển màn hình và chỉnh chất lượng hình ảnh. |
 | Loa | Phát âm thanh / tắt tiếng |
+| Micrô | Gửi micrô mặc định của máy điều khiển tới ứng dụng trên máy được điều khiển. Xem [Chuyển tiếp micrô](#microphone-forwarding). |
 | Thư mục | Mở cửa sổ duyệt tệp hai khung, duyệt thư mục máy này và máy từ xa, truyền tệp và thư mục hai chiều |
+| Chế độ chơi game | Nhấn biểu tượng tay cầm, rồi đưa chuột vào hình ảnh từ xa để xoay góc nhìn liên tục. Muốn hủy, nhấn lại tay cầm khi con trỏ đang ở trên thanh công cụ. Khi đang chơi, nhấn **Esc** hoặc chuyển cửa sổ để thoát. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
 | Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình, độ phân giải từ xa được hỗ trợ và tùy chọn hình ảnh trong phiên hiện tại |
 | Trạng thái mạng | Xem lưu lượng, tỷ lệ mất gói, tốc độ khung hình, độ phân giải, trực tiếp / relay, trạng thái mã hóa, bộ mã hóa máy được điều khiển và bộ giải mã máy điều khiển |
 | Chế độ riêng tư | Bật hoặc tắt chế độ riêng tư của máy tính được điều khiển; di chuột để xem trạng thái hiện tại và thao tác khả dụng |
-| Toàn màn hình | Vào / thoát toàn màn hình |
+| Toàn màn hình | Bật / tắt toàn màn hình cho cửa sổ phiên hiện tại bằng `Globe+F` trên macOS hoặc `Ctrl+Alt+F` trên Windows, kể cả ở chế độ chỉ xem. Khi điều khiển Windows từ xa, Ctrl và Alt vẫn được gửi đi bình thường, còn phím F được xử lý trên máy này. |
 | Ngắt kết nối | Kết thúc phiên từ xa hiện tại |
+
+**Bàn phím vật lý và phím tắt cục bộ.** Nhấn vào hình ảnh từ xa và giữ cửa sổ phiên ở phía trước. Khi đang bắt phím, Windows, macOS có quyền Trợ năng, và máy tính HarmonyOS có quyền chặn bàn phím có thể chặn và chuyển tiếp các phím F1–F12 tiêu chuẩn, phím điều hướng và các phím tắt được gửi tới ứng dụng. Nếu hàng phím trên cùng của máy Mac đang chỉnh độ sáng hoặc âm lượng, giữ Fn hoặc Globe để gửi phím chức năng tiêu chuẩn. Trên X11, CrossDesk không chiếm giữ bàn phím. Trên Wayland, ứng dụng chỉ nhận các phím được gửi tới cửa sổ. Super và Alt+Tab vẫn có thể tác động lên desktop Linux cục bộ.
+
+Trên macOS, toàn màn hình đưa phiên sang một Space riêng. Vuốt ba ngón sang trái hoặc phải trên trackpad để chuyển giữa Space đó và desktop.
+
+**Cài đặt → Chung → Giao diện → Toàn màn hình chìm đắm** được bật mặc định. Thanh menu và Dock của máy này luôn ẩn, thanh công cụ phiên bắt đầu ở cạnh dưới. Muốn chuyển màn hình hoặc mở cửa sổ màn hình riêng, hãy thoát chế độ toàn màn hình chìm đắm rồi dùng các thẻ màn hình trên thanh tiêu đề. Muốn dùng Split View cùng một ứng dụng trên máy này, hãy tắt toàn màn hình chìm đắm rồi lưu. Nếu phiên đang ở toàn màn hình, hãy thoát toàn màn hình trước, sau đó chọn Split View từ nút cửa sổ màu xanh lá. Thanh menu và Dock trở lại hành vi thông thường ở lần tiếp theo phiên vào toàn màn hình.
+
+Bật **Chỉ xem** sẽ nhả các phím và nút chuột đang giữ, dừng chuyển tiếp micrô và tạm dừng đồng bộ clipboard của kết nối này. Điều khiển lại để bật lại micrô, bắt đầu truyền tệp hoặc đổi độ phân giải màn hình từ xa.
 
 Khi có máy điều khiển kết nối, máy tính được điều khiển hiển thị **Đang được điều khiển** và số thiết bị đang kết nối ở bên trái menu **☰** góc trên bên phải cửa sổ chính. Nhấn **Đang được điều khiển** để mở danh sách thiết bị, chọn một máy điều khiển để gửi tệp hoặc ngắt kết nối. Nhấn ra ngoài bảng hoặc nhấn Esc để thu gọn danh sách.
 
-Ứng dụng máy tính có thể đồng bộ clipboard văn bản. Bạn có thể đổi nơi nhận tệp trong “Cài đặt → Chung → Đường dẫn lưu tệp”. Đóng cửa sổ chính sẽ ẩn cửa sổ và giữ chương trình chạy; để thoát hoàn toàn, dùng mục thoát trong khay hệ thống hoặc thanh menu.
+Theo mặc định, ứng dụng máy tính đồng bộ văn bản và tệp đã sao chép theo cả hai chiều. **Cài đặt → Chung → Bảo vệ quyền riêng tư → Đồng bộ clipboard** quyết định quyền truy cập clipboard cho mọi kết nối trên máy này. Khi tùy chọn này bật, dùng thanh công cụ phiên để bật hoặc tắt đồng bộ cho thiết bị hiện tại; CrossDesk ghi nhớ lựa chọn này khi bạn kết nối lại. Tắt đồng bộ cho một thiết bị sẽ thu hồi các tệp đang chờ thiết bị đó nhận. Bật lại để chia sẻ lần sao chép tiếp theo mà không cần kết nối lại. Bạn có thể đổi nơi nhận tệp trong “Cài đặt → Chung → Đường dẫn lưu tệp”. Đóng cửa sổ chính sẽ ẩn cửa sổ và giữ chương trình chạy; để thoát hoàn toàn, dùng mục thoát trong khay hệ thống hoặc thanh menu.
 
 Ứng dụng máy tính Windows, macOS và Linux hỗ trợ sao chép dán tệp hai chiều; cả hai bên đều cần phiên bản hỗ trợ dán theo yêu cầu. Sao chép tệp trong trình quản lý tệp hệ thống rồi chuyển về cửa sổ điều khiển từ xa hiện tại chỉ đồng bộ danh sách tệp; chỉ bắt đầu truyền khi dán ở đầu kia (menu chuột phải hoặc phím tắt: Windows/Linux dùng `Ctrl+V`, macOS Finder dùng `⌘V`). Góc dưới bên phải bên nhận hiển thị tiến độ nhận lô tệp này; khi hoàn tất, thao tác dán tự tiếp tục, không cần dán lại. Bạn cũng có thể sao chép tệp ở máy từ xa rồi về máy này để dán, không cần mở cửa sổ truyền tệp.
 
@@ -167,7 +196,52 @@ Với H.265, Windows có thể dùng Media Foundation hoặc codec NVIDIA khi b�
 
 “Bộ mã hóa máy được điều khiển” và “Bộ giải mã máy điều khiển” trong trạng thái mạng hiển thị cách xử lý video thực tế đang dùng, giúp xác định có dùng tăng tốc phần cứng hay không. Thiết bị cũ không hỗ trợ hoặc chưa nhận dữ liệu sẽ hiển thị “—”. Khi báo cáo hình ảnh giật, bạn có thể đính kèm thông tin này.
 
+Trên máy được điều khiển chạy Windows 11, bật loa trên thanh công cụ phiên để nghe âm thanh của các ứng dụng, kể cả ứng dụng phát ra VB-CABLE. Khi bật **Chỉ phát âm thanh trên máy điều khiển**, CrossDesk thu và tắt tiếng thiết bị phát mặc định của máy được điều khiển. Muốn nghe được âm thanh của VB-CABLE ở chế độ này, hãy đặt `CABLE Input` làm đầu ra mặc định.
+
+<a id="microphone-forwarding"></a>
+
+### Chuyển tiếp micrô
+
+Dùng micrô của bạn trong ứng dụng gọi điện, ghi âm hoặc trình duyệt trên máy tính từ xa. Máy được điều khiển cần ứng dụng CrossDesk cho Windows, macOS hoặc Linux có hỗ trợ chuyển tiếp micrô. Bạn cũng có thể chia sẻ micrô từ điện thoại hoặc máy tính bảng Android, iOS hoặc HarmonyOS.
+
+1. **Trên máy điều khiển**, kết nối rồi nhấn biểu tượng micrô trên thanh công cụ phiên. Trên di động, mở menu nổi của phiên và chạm **Chia sẻ micrô**. Cho phép CrossDesk dùng micrô nếu được hỏi. CrossDesk dùng đầu vào âm thanh mặc định của máy điều khiển.
+2. **Trên máy được điều khiển**, mở ứng dụng bạn muốn dùng. Khi máy điều khiển đầu tiên kết nối tới máy Windows, CrossDesk chọn `CABLE Output` làm micrô mặc định cho ghi âm và liên lạc. Ứng dụng có thể dùng micrô mặc định của hệ thống. Với ứng dụng đã cấu hình một micrô cụ thể, hãy chọn thiết bị nêu trong bảng dưới đây. Sau khi bật chia sẻ trên máy điều khiển, hãy nói vào micrô và kiểm tra thanh mức âm đầu vào của ứng dụng trên máy được điều khiển có chuyển động hay không.
+3. **Để dừng chia sẻ**, nhấn lại biểu tượng micrô hoặc ngắt kết nối. Trên di động, chuyển ứng dụng xuống nền hoặc bật chế độ chỉ xem cũng dừng chia sẻ; chạm nút micrô để chia sẻ lại. Mỗi phiên mới đều bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. Nút loa điều khiển riêng phần âm thanh bạn nghe từ máy được điều khiển.
+
+Khi máy điều khiển cuối cùng ngắt kết nối, CrossDesk khôi phục các micrô mặc định trước đó của máy Windows được điều khiển. Nếu bạn đã chọn micrô mặc định khác trong lúc phiên chạy, CrossDesk giữ lựa chọn của bạn.
+
+| Máy được điều khiển | Micrô cần chọn trong ứng dụng trên máy được điều khiển | Thiết lập lần đầu |
+| --- | --- | --- |
+| macOS | `CrossDesk Microphone` | Bộ cài CrossDesk đã kèm micrô ảo. |
+| Windows | `CABLE Output (VB-Audio Virtual Cable)` | Bộ cài Windows chuẩn bị driver. Bạn có thể chia sẻ micrô ngay khi các thiết bị âm thanh của driver sẵn sàng. Bản portable cài driver còn thiếu ở lần dùng đầu tiên. Để cài trước hoặc thử lại, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Nhận micrô từ máy từ xa**. Nếu vừa gỡ VB-CABLE, hãy khởi động lại máy trước khi cài lại. VB-CABLE là phần mềm donationware của VB-Audio. [Ủng hộ tác giả hoặc mua giấy phép](https://vb-audio.com/Cable/). |
+| Linux | `CrossDesk-Microphone` | CrossDesk tạo thiết bị trong phiên âm thanh của người dùng desktop khi bắt đầu chia sẻ. |
+
+<a id="macos-virtual-microphone"></a>
+
+#### Kiểm tra micrô ảo trên máy Mac được điều khiển
+
+Mở **Cài đặt hệ thống → Âm thanh → Đầu vào** của macOS. Nếu thấy `CrossDesk Microphone` trong danh sách, hãy chọn thiết bị này trong ứng dụng họp hoặc ghi âm. **Khi kết nối vào chính máy Mac này để thử**, hãy giữ micrô vật lý làm đầu vào mặc định của hệ thống và chỉ chọn `CrossDesk Microphone` trong ứng dụng ghi âm.
+
+- **Micrô chưa được cài.** Khi khởi động, CrossDesk mở hộp thoại quyền hệ thống. Nhấn **Cài đặt** bên cạnh **Micrô ảo tích hợp** và xác nhận cho trình cài đặt. Bạn có thể chọn **Để sau** rồi quay lại **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống** trong CrossDesk.
+- **CrossDesk báo “Đã cài đặt” nhưng Âm thanh → Đầu vào không có thiết bị.** Hãy thử khởi động lại dịch vụ âm thanh trên máy Mac được điều khiển. Việc này làm gián đoạn mọi âm thanh trên máy Mac đó trong chốc lát, vì vậy hãy kết thúc các cuộc gọi hoặc bản ghi âm trước khi chạy lệnh sau trong Terminal.
+
+  ```sh
+  sudo killall coreaudiod
+  ```
+
+  Khi thiết bị đã xuất hiện trong **Âm thanh → Đầu vào**, mở lại ứng dụng ghi âm và chọn `CrossDesk Microphone`. Nếu hệ thống vẫn không có thiết bị, hãy khởi động lại máy Mac.
+
+#### Chọn micrô trên máy Linux được điều khiển
+
+Máy được điều khiển cần có phiên PulseAudio hoặc PipeWire-Pulse đang chạy. Bắt đầu chia sẻ trên máy điều khiển, rồi chọn `CrossDesk-Microphone` trong danh sách thiết bị đầu vào của ứng dụng trên máy được điều khiển. Nếu ứng dụng đã mở từ trước, hãy làm mới danh sách thiết bị hoặc mở lại phần cài đặt âm thanh của ứng dụng.
+
+Khi dừng chia sẻ hoặc máy điều khiển ngắt kết nối, CrossDesk xóa các thiết bị mà nó đã tạo. Nếu bạn từng tự tạo micrô ảo theo hướng dẫn cũ, CrossDesk dùng lại thiết bị đó và giữ nguyên cho bạn dùng tiếp.
+
 ### Duyệt thư mục và truyền tệp
+
+Kéo một hoặc nhiều tệp trên máy này thả vào màn hình từ xa trong cửa sổ điều khiển. Thả **lên biểu tượng thư mục** để gửi vào thư mục đó, hoặc **lên chỗ trống trong một thư mục đang mở** để gửi vào thư mục hiện tại. Mọi tệp trong cùng một lần thả đều dùng chung đích. Tệp trùng tên được lưu thành bản sao riêng.
+
+Máy điều khiển hỗ trợ Windows, macOS và Linux (X11 hoặc XWayland). Đích thả được hỗ trợ gồm File Explorer của Windows, Finder của macOS, và cửa sổ GNOME Files một thẻ trên X11 khi đã bật trợ năng. Finder cần quyền Trợ năng và có thể cần thêm quyền cho CrossDesk tự động hóa Finder để đọc thư mục hiện tại của cửa sổ. Nếu CrossDesk không xác định được đích, hãy chọn đích trong cửa sổ duyệt tệp hai khung. Máy được điều khiển bản cũ cần cập nhật để nhận tệp tại vị trí thả.
 
 Nhấn nút thư mục trên thanh công cụ phiên để xem đồng thời danh sách tệp máy này và máy từ xa. Bạn có thể nhập đường dẫn, về thư mục cha, lọc theo tên, chọn nhiều tệp hoặc thư mục rồi nhấn **Gửi đến máy từ xa** / **Gửi đến máy này**, hoặc kéo thả giữa hai khung. Thư mục đích cần tồn tại; tệp trùng tên được lưu riêng theo quy tắc đặt tên khi xung đột; duyệt thư mục từ xa cần máy được điều khiển tương thích.
 
@@ -181,9 +255,11 @@ Danh sách tác vụ phía dưới hiển thị trạng thái và tiến độ t
 
 Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao, tốc độ khung hình mục tiêu, cùng ưu tiên độ mượt / ưu tiên chất lượng / cân bằng. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
 
-**Trạng thái mạng** của phiên hiển thị riêng tốc độ khung hình mục tiêu được máy được điều khiển xác nhận, tốc độ máy điều khiển đưa ra khung hình đã giải mã, và tốc độ cửa sổ hiển thị khung hình mới. Khi màn hình đứng yên, số đo có thể giảm xuống từ 0 đến vài khung hình mỗi giây. Khi thử tần số quét cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục. Ví dụ mục tiêu là 120, giải mã gần 120 nhưng hiển thị khoảng 60, trước tiên hãy kiểm tra tần số quét và hiệu năng hiển thị của màn hình máy điều khiển.
+Trong **Trạng thái mạng**, “FPS hiển thị” cho biết mỗi giây cửa sổ hiển thị bao nhiêu khung hình mới. Di chuột lên nhãn hoặc giá trị của mục này để xem tốc độ khung hình mục tiêu được máy được điều khiển xác nhận và tốc độ máy điều khiển nhận khung hình đã giải mã. Khi màn hình đứng yên, số đo có thể giảm xuống từ 0 đến vài khung hình mỗi giây. Khi thử tần số quét cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục. Ví dụ mục tiêu là 120, giải mã gần 120 nhưng hiển thị khoảng 60, trước tiên hãy kiểm tra tần số quét và hiệu năng hiển thị của màn hình máy điều khiển.
 
 Điều chỉnh tốc độ cuộn ngang và dọc trong **Cài đặt hình ảnh → Độ nhạy con lăn**. Máy điều khiển ghi nhớ giá trị này cho từng máy được điều khiển và tự khôi phục ở lần kết nối sau. Khi điều khiển nhóm trong DeskHub, mỗi thiết bị dùng độ nhạy con lăn riêng của nó.
+
+Khi điều khiển macOS từ Windows hoặc Linux, bạn có thể bật **Hoán đổi Ctrl và Command** trong **Cài đặt hình ảnh** (hoặc **Cài đặt → Bàn phím** ở cửa sổ chính) để `Ctrl` trên máy này thành `Command` trên máy từ xa, và phím `Win` của Windows hoặc `Super` của Linux thành `Control` trên máy từ xa. Khi điều khiển Windows hoặc Linux từ macOS, cùng tùy chọn này biến `Command` trên máy này thành `Ctrl` trên máy từ xa, và `Control` trên máy này thành `Win` hoặc `Super` trên máy từ xa.
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn còn có thể chọn độ phân giải màn hình nền được màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**. Điều chỉnh không cần kết nối lại; khi máy điều khiển cuối cùng ngắt kết nối, chế độ hiển thị trước lần điều chỉnh đầu tiên trong thời gian kết nối được khôi phục. Linux cần ghi hình X11 và máy chủ hiển thị hỗ trợ RandR; Wayland, XWayland và cấu hình hiển thị dùng thu phóng hoặc di chuyển khung nhìn tùy chỉnh hiện chưa được hỗ trợ. Độ phân giải khả dụng do màn hình hoặc máy chủ hiển thị ảo cung cấp; màn hình ảo chỉ có một chế độ sẽ không được tạo thêm chế độ.
 
@@ -206,25 +282,37 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 | Cài đặt | Giải thích |
 | --- | --- |
 | Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 13 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew và Tiếng Việt, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
-| Codec video | Mặc định H.264 / H.265: dùng H.265 khi cả hai bên hỗ trợ, nếu không thì dùng H.264. Cũng có thể chọn AV1. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
+| Codec video | Chọn H.264, H.265 hoặc AV1. Mặc định là H.265, tự chuyển về H.264 khi một trong hai bên không hỗ trợ. Chọn H.264 nếu chỉ muốn dùng H.264. Khi nâng cấp, tùy chọn gộp H.264 / H.265 cũ được chuyển thành H.265, còn AV1 được giữ nguyên. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
 | Mã hóa tải thấp | Mặc định bật; từ lần kết nối máy tính tiếp theo, ưu tiên dùng thiết lập tải thấp mà bộ mã hóa hỗ trợ |
 | Tạm dừng video khi thu nhỏ | Mặc định bật; thu nhỏ cửa sổ điều khiển thông thường giúp giảm tải giải mã video trên máy này. Âm thanh từ xa đang bật vẫn phát khi cửa sổ mất tiêu điểm hoặc bị thu nhỏ; muốn tắt tiếng, nhấn nút loa trên thanh công cụ của phiên |
-| Bật kết nối IP | Mặc định bật; lưu sẽ bật/tắt IP trực tiếp ngay. Tắt sẽ ngắt phiên IP, dừng lắng nghe và ẩn nút chế độ cửa sổ chính, giữ trạng thái sau khi khởi động lại |
+| Hoán đổi Ctrl và Command khi điều khiển Windows và Linux | Có trên macOS, mặc định tắt. Khi điều khiển Windows hoặc Linux, `Command` gửi `Ctrl` và `Control` gửi `Win` hoặc `Super`. Bạn cũng có thể đổi tùy chọn này trong menu Cài đặt hình ảnh trên thanh công cụ phiên. |
+| Hoán đổi Ctrl và Command khi điều khiển macOS | Có trên Windows và Linux, mặc định tắt. Khi điều khiển macOS, `Ctrl` gửi `Command` và `Win` hoặc `Super` gửi `Control`. Bạn cũng có thể đổi tùy chọn này trong menu Cài đặt hình ảnh trên thanh công cụ phiên. |
+| Chế độ kết nối | Chỉ kết nối ID, Chỉ kết nối IP trực tiếp, hoặc ID và IP trực tiếp. Bản cài đặt mới mặc định dùng ID và IP trực tiếp. |
 | Buộc kết nối qua relay | Khi tắt, tự chọn phương thức kết nối, cho phép P2P và chuyển sang TURN relay khi cần; khi bật, chỉ kết nối qua relay |
 | Lưu ảnh xem trước màn hình từ xa | Mặc định bật, lưu ảnh xem trước màn hình từ xa; khi tắt, vùng hình thu nhỏ hiển thị nền tảng máy được điều khiển và xóa ảnh xem trước hiện có, giữ lịch sử kết nối và mật khẩu |
+| Chỉ phát âm thanh trên máy điều khiển | Mặc định tắt. Bật và lưu trên máy được điều khiển. Máy được điều khiển tắt tiếng khi máy điều khiển đầu tiên bắt đầu nghe, và bật lại khi máy cuối cùng dừng nghe hoặc ngắt kết nối. Trên Windows và Linux, tùy chọn này áp dụng cho thiết bị phát mặc định; ứng dụng phát ra thiết bị khác vẫn có thể phát trên máy được điều khiển. macOS cần phiên bản 14.2 trở lên và quyền ghi âm thanh hệ thống. |
 | Bật chế độ riêng tư khi có kết nối đến | Mặc định tắt. Khi bật, chế độ riêng tư tự bật khi máy này được kết nối từ xa. Trong phiên cũng có thể chuyển qua thanh công cụ của máy điều khiển |
+| Chế độ màn hình riêng tư | Windows x64 và macOS mặc định dùng **Màn hình thông báo riêng tư** và có thêm **Màn hình đen**. Trên máy Windows x86 được điều khiển, chỉ chọn được **Tắt màn hình vật lý**; hai chế độ còn lại bị làm mờ. Chọn **Tắt màn hình vật lý** rồi lưu để dùng chế độ này ở lần bật chế độ riêng tư tiếp theo. Windows dùng driver màn hình ảo của CrossDesk, macOS 14 trở lên dùng màn hình ảo. Tắt chế độ riêng tư hoặc ngắt kết nối sẽ khôi phục các màn hình. Linux X11 luôn dùng **Màn hình đen** và không có ô chọn chế độ. Phiên Wayland hiện chưa hỗ trợ chế độ riêng tư. |
+| Cho phép mở khóa chế độ riêng tư khi đang được điều khiển | Cho phép người ngồi tại máy thoát chế độ riêng tư bằng phím tắt trên bàn phím của máy. Áp dụng cho mọi chế độ màn hình riêng tư. |
 | Khóa màn hình khi ngắt kết nối | Mặc định tắt. Khi bật, máy này yêu cầu khóa màn hình sau khi máy điều khiển cuối cùng ngắt kết nối; cần môi trường desktop hỗ trợ khóa màn hình |
+| Proxy mạng | Trong nhóm Kết nối mạng, chọn proxy hệ thống hoặc nhập thủ công địa chỉ proxy HTTP hay SOCKS5. Nhập thông tin đăng nhập riêng nếu cần. “Kiểm tra proxy” thử bản nháp với dịch vụ tín hiệu ID. “Lưu” áp dụng proxy cho các phiên ID đến và đi trên máy này. Chọn “Không dùng proxy” để quay lại chính sách kết nối trước đó. |
 | Cấu hình máy chủ self-host | Nhấn “Chỉnh sửa” để nhập địa chỉ máy chủ và cổng dịch vụ signaling, bật bằng công tắc bên phải |
 | Tự khởi động cùng hệ thống | Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
 | Bật daemon | Ở chế độ máy tính Windows / macOS / Linux, lưu sẽ bật hoặc tắt ngay tự khởi động lại sau khi thoát bất thường, không cần khởi động lại chương trình; thoát bình thường hoặc đăng xuất sẽ không khởi chạy lại, chế độ console headless không bật tiến trình giám sát tích hợp |
 | Đường dẫn lưu tệp | Chọn thư mục nhận tệp |
 
-Khi đang có bất kỳ phiên CrossDesk nào, các mục định dạng mã hóa video, buộc kết nối qua relay, cấu hình máy chủ self-host, đường dẫn lưu tệp, “Tự khởi động cùng hệ thống” và “Bật daemon” bị làm mờ và khóa, kèm một dòng giải thích ở đầu trang cài đặt. Muốn thay đổi, hãy kết thúc mọi phiên. Nếu chỉ truy cập máy này qua CrossDesk, hãy kết nối bằng một công cụ điều khiển từ xa khác: khi không có phiên CrossDesk, các công tắc hoạt động bình thường.
+Khi đang có bất kỳ phiên CrossDesk nào, các mục định dạng mã hóa video, buộc kết nối qua relay, cấu hình máy chủ self-host, proxy mạng, đường dẫn lưu tệp, “Tự khởi động cùng hệ thống” và “Bật daemon” bị làm mờ và khóa, kèm một dòng giải thích ở đầu trang cài đặt. Muốn thay đổi, hãy kết thúc mọi phiên. Nếu chỉ truy cập máy này qua CrossDesk, hãy kết nối bằng một công cụ điều khiển từ xa khác: khi không có phiên CrossDesk, các công tắc hoạt động bình thường.
 
-Công tắc IP trực tiếp trong nhóm kết nối mạng độc lập với cài đặt relay dùng cho kết nối ID:
+Khi bật proxy mạng, máy tính kết nối tới cả máy chủ tín hiệu lẫn relay TURN/TCP hoặc TURN/TLS qua proxy đó, nên proxy phải cho phép truy cập cả hai đích. Kiểm tra thành công nghĩa là kết nối tới máy chủ tín hiệu ID hoạt động; kết nối relay được xác minh khi phiên bắt đầu. HTTP 403 nghĩa là proxy từ chối đích đang hiển thị. HTTP 407 nghĩa là proxy yêu cầu xác thực. Cổng tín hiệu công cộng mặc định là TCP 9099; kết nối self-host dùng cổng đã cấu hình.
+
+Proxy HTTP đã lưu từ bản cũ vẫn chỉ dùng cho tín hiệu sau khi nâng cấp. Muốn video, âm thanh, thao tác nhập và tệp cũng đi qua proxy, hãy chọn **Thiết lập thủ công** rồi lưu. Chế độ proxy hệ thống đọc một địa chỉ proxy cố định; mạng yêu cầu PAC/WPAD hoặc ngoại lệ theo từng đích cần một địa chỉ nhập thủ công dùng được cho cả hai dịch vụ. Máy Windows được điều khiển chạy trước khi đăng nhập cần truy cập được địa chỉ proxy đã lưu. Tên người dùng và mật khẩu của HTTP Basic và SOCKS5 được gửi qua kết nối TCP từ ứng dụng tới proxy, vì vậy chỉ dùng các chế độ này trên mạng tin cậy.
+
+Trên điện thoại và máy tính bảng Android, iOS / iPadOS và HarmonyOS, mở **Cài đặt → Máy chủ → Proxy mạng**. Địa chỉ HTTP đã có ban đầu chỉ áp dụng cho tín hiệu. Muốn phiên điều khiển từ xa đi qua proxy, bật **Dùng proxy cho phiên điều khiển từ xa**, nhập một proxy HTTP hoặc SOCKS5 cho phép truy cập không cần xác thực, rồi chạm **Hoàn tất**. Xóa địa chỉ để quay lại kết nối trực tiếp.
+
+Chế độ kết nối trong nhóm kết nối mạng độc lập với cài đặt relay dùng cho kết nối ID:
 
 <p align="center">
-  <img src="images/desktop-settings-network-zh.png" width="720" alt="Nhóm kết nối mạng trong cài đặt chung: công tắc bật IP trực tiếp và giải thích hành vi sau khi tắt" />
+  <img src="images/desktop-settings-network-zh.png" width="720" alt="Cài đặt kết nối mạng" />
 </p>
 
 <details>
@@ -241,7 +329,7 @@ relay_start_bitrate_bps = 1500000
 disable_receiver_padding_probing = true
 ```
 
-Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Giá trị mặc định trên máy tính là 2.5 Mbps và 1.5 Mbps, phạm vi cho phép là 300000–20000000; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
+Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Giá trị mặc định trên máy tính là 2.5 Mbps và 1.5 Mbps, phạm vi cho phép là 300000–20000000; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Nếu một giá trị đã nhập không hợp lệ, cuối cửa sổ chính hiện một thông báo có thể đóng, nêu tùy chọn bị ảnh hưởng và giá trị mặc định của nó; bạn vẫn kết nối tới thiết bị được khi thông báo đang hiển thị. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
 
 Trên macOS / Linux, tệp này mặc định ở `~/.cache/CrossDesk/` (khi đặt `XDG_CACHE_HOME`, dùng `CrossDesk/` trong thư mục đó); bản Release đã cài đặt trên Windows ở `%LOCALAPPDATA%\CrossDesk\cache\`, Windows Debug dùng `cache/` trong thư mục làm việc, bản portable dùng `data/` bên cạnh tệp thực thi.
 
@@ -279,7 +367,9 @@ Thiết bị hỗ trợ đăng ký xem trước có thể tạm dừng truyền 
 
 ### Phản hồi và nhật ký chẩn đoán
 
-Mở **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán** trong cửa sổ chính, rồi tìm tệp ZIP theo đường dẫn hiển thị trên giao diện. `environment.txt` liệt kê phiên bản, commit mã nguồn và khoảng thời gian mà từng nhật ký bao phủ. Khi xử lý sự cố kết nối trước lúc đăng nhập Windows, xem phần cuối nhật ký của máy chủ nền trong `host/`, mỗi tệp tối đa 2 MiB. Nếu thiếu nhật ký, trước tiên hãy xem trạng thái xuất trong `environment.txt`.
+Mở **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán** trong cửa sổ chính, rồi tìm tệp ZIP theo đường dẫn hiển thị trên giao diện. Với sự cố ghi hình trên Windows, bắt đầu từ `crossdesk-wgc.log`. Nhật ký của dịch vụ và tiến trình hỗ trợ phiên nằm trong `service/` và `session_helper/`. Nhật ký của máy chủ nền có thư mục nhật ký riêng nằm trong `host/`. Nếu máy chủ nền ngắt kết nối trong phiên giao diện hiện tại, công cụ xuất sẽ kiểm tra các thư mục mà nó báo cáo lần cuối và ghi chú điều này trong manifest. Nếu tiến trình hỗ trợ phiên của bản portable dùng hồ sơ tài khoản của nó, xem trong `profile/session_helper/`.
+
+Gói nén gồm nhật ký hiện tại và tối đa ba tệp đã xoay vòng cho mỗi nhật ký. Bản sao lưu mới nhất có đuôi `.1.log`. Tổng dung lượng nội dung nhật ký giới hạn ở 24 MiB. Khi vượt giới hạn, gói giữ phần cuối của từng tệp, dành nhiều chỗ hơn cho nhật ký hiện tại và bản sao lưu mới hơn. `environment.txt` liệt kê phiên bản, commit mã nguồn, khoảng thời gian của từng nhật ký đã xuất, cùng mọi trường hợp bị cắt bớt hoặc đọc lỗi.
 
 Nhật ký được xuất nguyên văn. Trước khi gửi gói nhật ký cho quản trị viên CrossDesk, hãy kiểm tra nhật ký có chứa thông tin cá nhân hay không, và ghi rõ thời điểm xảy ra sự cố, hệ điều hành và phiên bản hai bên, phương thức kết nối và các bước tái hiện. Bản CrossDesk Postcard không có nút gửi phản hồi trên GitHub, nên ảnh minh họa bên dưới (chụp từ bản upstream) còn nút đó.
 
@@ -303,10 +393,18 @@ Trước khi bật giới hạn, xác nhận máy điều khiển định dùng 
 
 | Muốn làm gì | Thao tác |
 | --- | --- |
-| Di chuyển chuột hoặc nhấp vào vị trí cụ thể | Trước tiên thu gọn chuột ảo trong menu nổi. Chọn **Bàn di chuột** để di chuyển con trỏ như trên touchpad, chọn **Chạm trực tiếp** để nhấp thẳng vào vị trí trên hình ảnh |
-| Nhấp chính xác vào mục tiêu nhỏ | Hiện **Chuột ảo**, kéo cạnh trên của thanh chuột để đưa đầu mũi tên ở góc trên bên trái vào mục tiêu. Khi đó chạm vào hình ảnh hoặc nhấn nút trái ảo đều nhấp tại đầu mũi tên |
-| Dùng hai ngón tay thu phóng nội dung trong ứng dụng từ xa | Thoát chế độ chơi game, bật **Cảm ứng gốc** trong menu nổi. Các điểm chạm trên hình ảnh được chuyển cho ứng dụng từ xa xử lý. Nhấn lại nút này để quay về cử chỉ chuột |
-| Chơi game bằng cần điều hướng và nút thao tác | Mở **Chế độ chơi game**. Cần điều hướng mặc định ứng với WASD. Nhấn biểu tượng bánh răng để di chuyển, đổi cỡ hoặc đổi phím cho các điều khiển, và lưu nhiều bố cục trong **Bộ bố cục** |
+| Chỉ xem, không gửi thao tác | Bật **Chỉ xem** trong menu nổi, menu sẽ đóng lại. Chụm hai ngón để thu phóng hình ảnh trên máy này và kéo bằng hai ngón để di chuyển khi đang phóng to. CrossDesk nhả các phím và nút đang giữ, đồng thời tạm dừng bàn phím, con trỏ, cảm ứng và điều khiển game từ xa của kết nối này. Mở menu và nhấn lại **Chỉ xem** để điều khiển tiếp. |
+| Di chuyển chuột hoặc nhấp vào vị trí cụ thể | Chọn **Bàn di chuột** để di chuyển con trỏ như trên touchpad. Chọn **Chạm trực tiếp** để nhấp đúng chỗ bạn chạm, kể cả khi thanh chuột đang hiển thị. |
+| Nhấp chính xác vào mục tiêu nhỏ | Hiện **Chuột ảo**. Ở chế độ bàn di chuột, trượt một ngón tay trên hình ảnh để đưa mũi tên tới mục tiêu, rồi nhấn nút trái ảo. |
+| Di chuyển nút chuột theo con trỏ | Bảng nút chuột ban đầu nằm ở góc dưới bên phải. Kéo cạnh trên của nó để đổi vị trí. Bật **Nút chuột ảo đi theo con trỏ** trong **Cài đặt phiên → Điều khiển chuột** để con trỏ và bảng nút cùng di chuyển. |
+| Viết hoặc vẽ trên máy từ xa bằng bút cảm ứng | Thoát chế độ chơi game rồi viết trực tiếp lên hình ảnh từ xa bằng đầu bút. Máy Windows được điều khiển có hỗ trợ nhập bằng bút gốc sẽ nhận lực nhấn và góc nghiêng; các máy khác xử lý như kéo bằng chuột trái. Không cần bật **Cảm ứng gốc**. |
+| Dùng hai ngón tay thu phóng nội dung trong ứng dụng từ xa | Bật **Cảm ứng gốc**. Các điểm chạm được chuyển cho ứng dụng từ xa xử lý cử chỉ. Khi không ở chế độ chơi game, tắt nó để quay về cử chỉ chuột. |
+| Chọn một điểm trên bản đồ trong chế độ chơi game | Trên máy được điều khiển có hỗ trợ nhập cảm ứng, mở **Chế độ chơi game** rồi chạm vào điểm đến nằm ngoài các nút điều khiển. Bạn có thể chạm trong lúc đang giữ cần điều hướng và vuốt vào vùng trống để xoay hướng. Bật thêm **Cảm ứng gốc** để kéo hoặc chụm bản đồ. |
+| Chơi game bằng cần điều hướng và nút thao tác | Mở **Chế độ chơi game**. Cần điều hướng mặc định ứng với WASD. Trong menu nổi, nhấn **Chỉnh sửa phím chơi game** để di chuyển, đổi cỡ hoặc đổi phím cho các điều khiển. Dùng **Bộ bố cục** để lưu nhiều bố cục. Nhấn dấu tích để chơi tiếp. |
+
+Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh, tốc độ khung hình và ưu tiên thích ứng trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
+
+**Cài đặt → Vào chế độ hình trong hình khi chuyển ứng dụng** được bật mặc định cho mọi thiết bị từ xa. Tắt nó để ẩn màn hình từ xa khi bạn rời CrossDesk.
 
 **Cảm ứng gốc** chỉ xuất hiện khi máy được điều khiển báo có hỗ trợ. Trên Windows, cần dùng trên desktop người dùng thông thường có hỗ trợ chèn sự kiện cảm ứng. Trên Linux X11, CrossDesk cần quyền ghi `/dev/uinput` và Xorg phải nhận ra màn hình cảm ứng ảo; trên Wayland, desktop portal cần cấp quyền cảm ứng cho phiên chia sẻ hiện tại. HarmonyOS PC cần quyền chèn sự kiện nhập. Khi kết nối tới macOS, hãy dùng **Bàn di chuột** hoặc **Chạm trực tiếp**.
 
@@ -318,12 +416,12 @@ Trước khi bật giới hạn, xác nhận máy điều khiển định dùng 
 
 1. Cài từ [App Store](https://apps.apple.com/app/id6828859211), yêu cầu hệ thống cụ thể theo trang cửa hàng; bạn cũng có thể dùng Xcode biên dịch và ký theo [hướng dẫn sử dụng và biên dịch iOS](../apps/ios/README.md), mã nguồn hiện nhắm tới iOS 16+.
 2. Nhập ID máy từ xa ở trang chủ, nhấn kết nối và nhập mật khẩu; sau khi kết nối thành công có thể kết nối lại từ “Kết nối gần đây”.
-3. Khi hình ảnh xuất hiện, có thể kéo chuột ảo để ngắm rồi nhấp, hoặc thu gọn nó để dùng cử chỉ **Bàn di chuột** hoặc **Chạm trực tiếp**. Xem [điều khiển cảm ứng](#mobile-input).
+3. Khi hình ảnh xuất hiện, dùng chuột ảo để ngắm rồi nhấp, hoặc dùng chế độ **Chạm trực tiếp** để chạm thẳng vào mục tiêu. Xem [điều khiển cảm ứng](#mobile-input).
 4. Nhấn biểu tượng nổi để mở menu; có thể chuyển màn hình, hiện bàn phím, điều khiển âm thanh hoặc gửi tệp. Tệp nhận nằm trong `Documents/Received` của ứng dụng, có thể xuất bằng nút chia sẻ cạnh trạng thái truyền.
 
 Hỗ trợ nhận văn bản từ xa vào clipboard iOS; nhấn **Clipboard** trong menu nổi để gửi văn bản máy này đến máy từ xa. Giới hạn văn bản mỗi lần là **128 KiB**; khi văn bản rỗng hoặc quá giới hạn sẽ hiển thị thông báo.
 
-Ở chế độ chuột, có thể chụm ngón tay để thu phóng hình ảnh trên máy này, rồi dùng hai ngón tay di chuyển khung nhìn sau khi phóng to. Khi thiết bị hỗ trợ hình trong hình và hệ thống cho phép, sau khi nhận khung hình đầu tiên, chuyển sang ứng dụng khác vẫn có thể tiếp tục xem màn hình từ xa trong cửa sổ nhỏ; nhấn cửa sổ nhỏ để quay lại phiên hiện tại. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
+Ở chế độ chuột trên iOS, chụm ngón tay để thu phóng và kéo bằng ba ngón để di chuyển khung nhìn khi đang phóng to. Vuốt hai ngón tay để cuộn trong ứng dụng từ xa. Khi thiết bị hỗ trợ hình trong hình và hệ thống cho phép, sau khi nhận khung hình đầu tiên, chuyển sang ứng dụng khác vẫn có thể tiếp tục xem màn hình từ xa trong cửa sổ nhỏ; nhấn cửa sổ nhỏ để quay lại phiên hiện tại. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
 
 <a id="android"></a>
 
@@ -332,7 +430,7 @@ Hỗ trợ nhận văn bản từ xa vào clipboard iOS; nhấn **Clipboard** tr
 Ứng dụng Android hỗ trợ điện thoại và máy tính bảng arm64 dùng Android 8.0+; có thể tải APK đã ký từ [trang web chính thức](https://www.crossdesk.cn/) hoặc [GitHub Releases](https://github.com/kunkundi/crossdesk/releases) để cài. Để tự biên dịch, xem [hướng dẫn sử dụng và biên dịch Android](../apps/android/README.md).
 
 1. Chạy CrossDesk trên máy tính, nhập ID thiết bị của máy tính ở trang chủ điện thoại, nhập mật khẩu sau khi kết nối.
-2. Chọn chế độ bàn di chuột (touchpad) hoặc chạm trực tiếp trong cài đặt. Hỗ trợ nhấn giữ để nhấp chuột phải, cuộn hai ngón tay, chụm để thu phóng, bàn phím và chuột ngoài.
+2. Chọn chế độ bàn di chuột (touchpad) hoặc chạm trực tiếp trong cài đặt. Vuốt hai ngón tay cùng hướng để cuộn nội dung từ xa, kể cả khi đang phóng to vẫn cuộn được lên xuống hoặc sang ngang; chụm để thu phóng hình ảnh trên máy này, rồi dùng ba ngón tay di chuyển hình ảnh đã phóng to. Hỗ trợ nhấn giữ để nhấp chuột phải, bàn phím và chuột ngoài.
 3. Mở menu nổi để chuyển màn hình, điều chỉnh chất lượng hình ảnh và tốc độ khung hình, dùng chuột ảo, gửi nhận tệp, xem trạng thái mạng và gửi văn bản clipboard. Tệp nhận có thể xuất qua mục lưu.
 4. Khi chuyển ứng dụng, phiên hiện có ưu tiên duy trì qua hình trong hình của hệ thống; nếu không khả dụng, thử dùng dịch vụ foreground có thông báo. Đóng cửa sổ hình trong hình hoặc không khởi động được cơ chế duy trì nền sẽ kết thúc phiên.
 
@@ -353,6 +451,12 @@ HarmonyOS PC, điện thoại và máy tính bảng đều có bản phát tri�
 
 Hiện là bản phát triển, cần dùng DevEco biên dịch và ký theo [hướng dẫn biên dịch HarmonyOS](../apps/harmony/README.md) rồi mới cài. Ghi màn hình và điều khiển nhập liệu PC cần quyền hệ thống tương ứng; việc nghiệm thu trên thiết bị thật và phiên dài hạn vẫn đang tiến hành; xem quyền cụ thể, khác biệt nền tảng và phạm vi kiểm chứng trong [tài liệu PC](../apps/harmony/desktop-port/README.md) và [tài liệu tính năng di động](../apps/harmony/MOBILE_PARITY.md).
 
+## Mở khóa Linux khi kết nối
+
+Cập nhật cả hai ứng dụng máy tính. Máy Linux được điều khiển phải có sẵn một phiên GNOME cục bộ do GDM quản lý. Chọn **Nhớ mật khẩu** trên máy điều khiển. Kết nối điều khiển ở chế độ thường tới desktop đang khóa sẽ hỏi mật khẩu tài khoản Linux. Chọn **Tự đăng nhập lần sau** để lưu mật khẩu vào kho thông tin xác thực của hệ thống trên máy điều khiển, sau khi GDM xác thực tài khoản và desktop được mở khóa. Mật khẩu đã lưu chỉ áp dụng cho thiết bị và tài khoản đó.
+
+Kết nối chỉ xem và bản xem trước chạy nền trong DeskHub không kích hoạt mở khóa. Bước xác thực bổ sung, chẳng hạn mã dùng một lần, cần hoàn tất trên màn hình đăng nhập của hệ thống. Lần đăng nhập đầu tiên sau khi khởi động, desktop ảo và các môi trường desktop khác hiện chưa nằm trong phạm vi hỗ trợ.
+
 <a id="windows-service"></a>
 
 ## Màn hình khóa và đăng nhập Windows
@@ -363,37 +467,40 @@ Windows tự chọn cách ghi hình màn hình khả dụng, không cần đặt
 
 Bản cài đặt mặc định đăng ký dịch vụ khởi động theo yêu cầu; ứng dụng thử khởi động dịch vụ khi chạy; nếu chưa bật chế độ không giám sát, dịch vụ tự thoát khi máy này không còn tiến trình ứng dụng CrossDesk. Bản portable có thể cài dịch vụ trong hộp thoại nhắc hoặc “Cài đặt → Dịch vụ điều khiển khi khóa màn hình”, cần quyền quản trị viên.
 
-Sau khi bật **Tự khởi động cùng hệ thống** trong bản cài đặt Windows, bạn có thể kết nối trước đăng nhập bằng cùng ID và mật khẩu; sau đăng nhập, ứng dụng tự khởi động vào khay hệ thống, kết nối hiện có được giữ. Lần đầu bật công tắc này, ứng dụng chưa gắn vào dịch vụ nền sẽ chuyển ID sang dịch vụ và kết thúc phiên CrossDesk hiện tại, nên khi đang có phiên, dòng dưới nhóm khởi động nói rõ không bật được lúc này. Tắt công tắc này sẽ tắt khởi động không giám sát. **Bật daemon** dùng để khôi phục sau khi giao diện thoát bất thường, là một tùy chọn khác. Bản portable và bản Debug không cung cấp công tắc tự khởi động không giám sát.
+Sau khi bật **Tự khởi động cùng hệ thống** trong bản cài đặt Windows, bạn có thể kết nối trước đăng nhập theo chế độ kết nối đang chọn; sau đăng nhập, ứng dụng tự khởi động vào khay hệ thống, kết nối hiện có được giữ. Lần đầu bật công tắc này, ứng dụng chưa gắn vào dịch vụ nền sẽ chuyển ID của nó sang dịch vụ và kết thúc phiên CrossDesk hiện tại, nên khi đang có phiên kết nối bằng ID, dòng dưới nhóm “Khởi động và chạy nền” nói rõ không bật được lúc này. Tắt công tắc này sẽ tắt khởi động không giám sát. **Bật daemon** dùng để khôi phục sau khi giao diện thoát bất thường, là một tùy chọn khác. Bản portable và bản Debug không cung cấp công tắc tự khởi động không giám sát.
 
 Nếu bản cũ đã bật “Tự khởi động cùng hệ thống”, khi nâng cấp ứng dụng giữ nguyên ID thiết bị, mật khẩu và lịch sử ghép đôi, đồng thời tự bật chế độ không giám sát trước đăng nhập. Nếu thông tin xác thực cũ cần chuyển đổi, ứng dụng sẽ hoàn tất ở lần chạy tiếp theo. Thiết lập đã tắt rõ ràng chế độ không giám sát trong bản mới được ưu tiên.
 
-Trước lần bật đầu tiên, chạy ứng dụng và kết nối mạng để lấy ID máy này. Bật sẽ giữ ID, mật khẩu và lịch sử ghép đôi hiện tại; sau đó có thể dùng thông tin kết nối cũ truy cập màn hình đăng nhập.
+Lần đầu bật chế độ không giám sát chỉ dùng IP trực tiếp thì không cần lấy ID thiết bị. Khi kết nối bằng ID, cần có ID hợp lệ của máy này trước.
+
+### Mở khóa Windows khi kết nối
+
+Cập nhật cả hai ứng dụng máy tính và dùng bộ cài khớp với kiến trúc hệ thống của máy Windows được điều khiển. Chọn **Nhớ mật khẩu** khi kết nối từ máy điều khiển. Nếu desktop Windows đang khóa, cửa sổ điều khiển sẽ hỏi mật khẩu tài khoản Windows từ xa. Nhấn Hủy để dùng màn hình đăng nhập của máy từ xa.
+
+Chọn **Tự đăng nhập lần sau** để lưu mật khẩu vào kho thông tin xác thực của hệ thống trên máy điều khiển sau khi Windows chấp nhận mật khẩu. Các lần kết nối ở chế độ thường sau đó có thể tự mở khóa cùng thiết bị và cùng tài khoản Windows. Chỉ lưu mật khẩu kết nối CrossDesk thì không lưu mật khẩu Windows. Desktop đã mở khóa, phiên chỉ xem và kết nối chạy nền của DeskHub không hiện lời nhắc này. Chỉ cần ghép đôi khi máy được điều khiển đã bật chính sách chỉ cho phép thiết bị đáng tin cậy kết nối.
 
 <a id="windows-service-development-update"></a>
 
 ### Cập nhật dịch vụ Windows khi tự triển khai
 
-Chạy trực tiếp ứng dụng vừa biên dịch chỉ thử khởi động dịch vụ đã đăng ký, không sửa đường dẫn chương trình của dịch vụ và không khởi động lại dịch vụ cũ đang chạy. Nếu bàn phím máy tính dùng được nhưng bộ gõ hệ thống không dùng được cả trong Notepad và màn hình khóa, đồng thời nhật ký hiển thị `Secure desktop text injection failed: error=unknown_command`, hãy cập nhật chương trình dịch vụ và đường dẫn đăng ký trước.
+Sau khi di chuyển toàn bộ thư mục ứng dụng, hãy mở `CrossDesk.exe` từ vị trí mới. Nếu bản cài đặt dùng ID thiết bị dùng chung và dịch vụ vẫn trỏ tới thư mục cũ, ứng dụng sẽ hiển thị đường dẫn dịch vụ mới. Xác nhận sửa để tiếp tục dùng ID và lịch sử ghép đôi cũ. Với bản portable, di chuyển thư mục `data` cùng các tệp chương trình. Nếu đã dùng dịch vụ điều khiển khi khóa màn hình, chọn **Sửa chữa (Repair)** khi được hỏi.
 
-Mở **PowerShell với quyền quản trị viên** trong thư mục biên dịch đầy đủ chứa bản mới của `CrossDesk.exe`, `crossdesk_service.exe` và `crossdesk_session_helper.exe`, thực hiện:
+Bạn cũng có thể cập nhật dịch vụ thủ công nếu nhập liệu trên màn hình khóa không hoạt động và nhật ký hiển thị `Secure desktop text injection failed: error=unknown_command`. Mở **PowerShell với quyền quản trị viên** trong thư mục biên dịch đầy đủ chứa bản mới của `CrossDesk.exe`, `crossdesk_service.exe` và `crossdesk_session_helper.exe`, thực hiện:
 
 ```powershell
-$crossdeskExe = (Resolve-Path .\CrossDesk.exe).Path;
-foreach ($serviceAction in '--service-stop', '--service-install', '--service-start') {
-    $serviceProcess = Start-Process -FilePath $crossdeskExe -ArgumentList $serviceAction -Wait -PassThru;
-    if ($serviceProcess.ExitCode -ne 0) {
-        throw "$serviceAction failed: $($serviceProcess.ExitCode)"
-    }
+$repair = Start-Process .\CrossDesk.exe -ArgumentList '--service-repair' -Wait -PassThru
+if ($repair.ExitCode -ne 0) {
+    throw "CrossDesk service repair failed ($($repair.ExitCode))"
 }
 ```
 
 Trong thời gian khởi động lại dịch vụ, điều khiển từ xa có thể gián đoạn ngắn. Sau khi xong, kết nối lại và kiểm tra riêng nhập liệu trên màn hình thông thường và màn hình khóa. Dịch vụ sẽ dùng chương trình trong thư mục biên dịch này, hãy giữ thư mục đó; khi quay lại bản cài đặt, cài lại gói đầy đủ để khôi phục đăng ký dịch vụ tương ứng.
 
-Nếu đã bật “Tự khởi động cùng hệ thống”, sau khi đổi thư mục biên dịch còn cần dùng ứng dụng mới lưu lại cài đặt này một lần, hoặc chạy `--unattended-enable` của bản mới sau khi ứng dụng thông thường thoát để cập nhật tác vụ khởi động GUI sau đăng nhập. Chỉ sửa dịch vụ không cập nhật đường dẫn chương trình của tác vụ này.
+Nếu đã bật “Tự khởi động cùng hệ thống”, sau khi sửa dịch vụ hãy mở bản cài đặt từ thư mục mới một lần để cập nhật tác vụ khởi động khi đăng nhập hiện có của người dùng hiện tại.
 
 ### Điều khiển từ xa sau khi khởi động nhưng chưa đăng nhập
 
-Bật trong “Cài đặt → Tự khởi động cùng hệ thống” rồi lưu; ID máy này và mật khẩu trên giao diện chính dùng chung trước và sau đăng nhập, không cần nhớ bộ thông tin kết nối khác. Bạn cũng có thể mở **PowerShell với quyền quản trị viên** trong thư mục cài đặt đầy đủ để bật cùng tính năng; trước khi bật bằng CLI lần đầu, đóng ứng dụng thông thường, hoặc dùng ngay công tắc cài đặt trong ứng dụng đang chạy:
+Bật trong “Cài đặt → Tự khởi động cùng hệ thống” rồi lưu; chế độ kết nối đang chọn được dùng cả trước và sau đăng nhập, không cần nhớ bộ thông tin kết nối khác. Bạn cũng có thể mở **PowerShell với quyền quản trị viên** trong thư mục cài đặt đầy đủ để bật cùng tính năng; trước khi bật bằng CLI lần đầu, đóng ứng dụng thông thường, hoặc dùng ngay công tắc cài đặt trong ứng dụng đang chạy:
 
 ```powershell
 .\CrossDesk.exe --unattended-enable
@@ -401,9 +508,11 @@ Bật trong “Cài đặt → Tự khởi động cùng hệ thống” rồi l
 .\CrossDesk.exe --unattended-status
 ```
 
-Dùng `device_id` và `password` trả về để kết nối. Bật lại giữ danh tính dùng chung; chứng chỉ gốc của máy chủ tự triển khai cần được cài vào kho tin cậy của máy tính cục bộ.
+Khi kết nối bằng ID, dùng `device_id` và `password` trả về. Khi kết nối IP trực tiếp, dùng địa chỉ IP, cổng và mật khẩu kết nối IP trực tiếp hiển thị trong ứng dụng. Bật lại giữ danh tính dùng chung; chứng chỉ gốc của máy chủ tự triển khai cần được cài vào kho tin cậy của máy tính cục bộ.
 
 Sau khi bật, dịch vụ khởi động cùng Windows, không cần đặt Windows tự đăng nhập hay lưu mật khẩu đăng nhập hệ thống. Thoát giao diện CrossDesk không dừng điều khiển từ xa nền; đăng xuất, chuyển người dùng, khởi động lại dịch vụ hoặc gián đoạn mạng vẫn có thể gây ngắt kết nối.
+
+Các kết nối đến được lưu trong lịch sử kết nối gần đây của người dùng Windows hiện tại. Kết nối được thiết lập trước khi đăng nhập, nếu vẫn còn khi ứng dụng máy tính khởi động, sẽ được ghi theo thời điểm bắt đầu thực tế.
 
 Trước đăng nhập có thể dùng hình ảnh, bàn phím, chuột, nhiều màn hình và điều khiển màn hình bảo mật. Âm thanh, tệp, clipboard và chế độ riêng tư cần người dùng đăng nhập và chạy giao diện CrossDesk; sau khi thoát giao diện, các tính năng này tạm không khả dụng. Dữ liệu dùng chung nằm ở `%ProgramData%\CrossDeskUnattended`, chỉ quản trị viên và SYSTEM truy cập được; nhật ký của tiến trình chủ không giám sát nằm ở `CrossDesk\logs\unattended` trong thư mục AppData cục bộ của tài khoản SYSTEM.
 
@@ -414,7 +523,7 @@ Khi không có màn hình vật lý, ứng dụng thử tạo màn hình ảo, �
 .\CrossDesk.exe --unattended-disable
 ```
 
-Tắt “Tự khởi động cùng hệ thống” trong cài đặt tương đương tắt chế độ không giám sát; kết quả bật/tắt bằng CLI cũng phản ánh trên công tắc này. Chỉ tắt hoặc gỡ dịch vụ thì vẫn giữ danh tính của máy. Khi gỡ toàn bộ ứng dụng, có thể chọn xóa ID thiết bị của máy, mật khẩu đã lưu và danh sách thiết bị đáng tin cậy để đăng ký lại sau khi cài lại. Gỡ cài đặt im lặng mặc định giữ danh tính của máy.
+Tắt “Tự khởi động cùng hệ thống” trong cài đặt tương đương tắt chế độ không giám sát; kết quả bật/tắt bằng CLI cũng phản ánh trên công tắc này. Chỉ tắt hoặc gỡ dịch vụ thì vẫn giữ danh tính của máy. Khi gỡ ứng dụng, nếu chọn “Xóa luôn dữ liệu cục bộ của CrossDesk” trong trình gỡ cài đặt Windows, trình gỡ sẽ xóa ID thiết bị của máy và mật khẩu truy cập của máy này, danh sách thiết bị đáng tin cậy, cài đặt và lịch sử kết nối của người dùng hiện tại, cùng nhật ký của ứng dụng và dịch vụ Windows. Mật khẩu kết nối từ xa và mật khẩu màn hình khóa lưu trong Windows Credential Manager có thể vẫn còn. Sau khi xóa sạch, cài lại và đăng ký thành công sẽ nhận ID thiết bị và mật khẩu mới. Hộp chọn này mặc định không được chọn, và gỡ cài đặt im lặng cũng giữ lại các dữ liệu này.
 
 Khi máy chủ self-host từ chối ID của máy này, nhấn **Kết nối lại** trên thanh trạng thái để thử lại ID cũ hoặc chọn **Đăng ký ID thiết bị mới**. Sau khi đăng ký thành công, ứng dụng lưu ID và mật khẩu mới do máy chủ đó cấp; máy điều khiển cần dùng chúng để kết nối lại. Khi máy chủ nền đang giữ kết nối signaling, máy chủ nền sẽ thực hiện kết nối lại và đăng ký.
 

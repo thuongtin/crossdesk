@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/crossdesk-banner.svg" width="420" alt="Logo CrossDesk: biểu tượng bên trái, chữ hai màu bên phải" />
   <p>Ứng dụng điều khiển máy tính từ xa nhẹ, đa nền tảng, hỗ trợ kết nối từ máy tính, trình duyệt, thiết bị di động và terminal; xem và điều khiển tập trung nhiều thiết bị bằng DeskHub.</p>
-  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#quick-start">Kết nối nhanh</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 <div align="center">
@@ -73,7 +73,7 @@ CrossDesk cho phép bạn kết nối đến máy tính từ xa từ máy tính,
 - **Kết nối IP trực tiếp trong mạng LAN:** Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS có thể kết nối đến máy tính bằng IP, cổng và mật khẩu sáu ký tự, không cần dịch vụ signaling đám mây; hỗ trợ cổng riêng, nhớ mật khẩu và hiển thị thiết bị gần đây theo chế độ.
 - **Điều khiển từ terminal:** Xem và điều khiển máy tính từ xa bằng ID thiết bị trong terminal, hỗ trợ hình ảnh ANSI / Kitty / Sixel, thu phóng và di chuyển từng vùng, chế độ lệnh cục bộ liên tục và phần mở rộng Pi; có thể biên dịch riêng.
 - **DeskHub:** Xem trước nhiều thiết bị theo thời gian thực, phân nhóm, phóng to để điều khiển, điều khiển nhóm và gửi tệp hàng loạt.
-- **Hình ảnh và âm thanh:** Mặc định, ứng dụng máy tính ưu tiên H.265 khi cả hai bên đều hỗ trợ và quay về H.264 khi không hỗ trợ; cũng có thể chọn AV1. Máy Windows tương thích và máy Linux x86-64 có CUDA có thể mã hóa và giải mã AV1 bằng phần cứng; máy Mac được hỗ trợ có thể giải mã AV1 bằng phần cứng. Ứng dụng di động gốc có giải mã phần cứng HEVC có thể nhận H.265. Máy điều khiển trên web nhận được H.265 hoặc AV1 khi trình duyệt hỗ trợ codec mà máy được điều khiển đã chọn, nếu không thì dùng H.264. Trong phiên có thể dùng âm thanh từ xa, điều chỉnh chất lượng hình ảnh, tốc độ ghi hình tới 144 FPS trên máy được điều khiển hỗ trợ và độ phân giải màn hình từ xa.
+- **Hình ảnh và âm thanh:** Mặc định, ứng dụng máy tính ưu tiên H.265 khi cả hai bên đều hỗ trợ và quay về H.264 khi không hỗ trợ; cũng có thể chọn H.264 hoặc AV1. Máy Windows tương thích và máy Linux x86-64 có CUDA có thể mã hóa và giải mã AV1 bằng phần cứng; máy Mac được hỗ trợ có thể giải mã AV1 bằng phần cứng. Ứng dụng di động gốc có giải mã phần cứng HEVC có thể nhận H.265. Máy điều khiển trên web nhận được H.265 hoặc AV1 khi trình duyệt hỗ trợ codec mà máy được điều khiển đã chọn, nếu không thì dùng H.264. Trong phiên có thể dùng âm thanh từ xa, điều chỉnh chất lượng hình ảnh, tốc độ ghi hình tới 144 FPS trên máy được điều khiển hỗ trợ và độ phân giải màn hình từ xa.
 - **Cộng tác hằng ngày:** Chuyển nhiều màn hình, bàn phím, chuột và tổ hợp phím, clipboard văn bản; trình duyệt tệp hai khung hỗ trợ duyệt thư mục, truyền tệp và thư mục hai chiều, kéo thả và quản lý tác vụ.
 - **Agent / MCP:** Cấp quyền cho Agent quan sát và thao tác máy tính từ xa qua dịch vụ MCP trên máy này, cung cấp giám sát thời gian thực, tiếp quản thủ công, nhiều phiên, công cụ clipboard và tệp; có thể cài gói MCP tương ứng với nền tảng.
 - **Thiết bị đáng tin cậy:** Ứng dụng máy tính có thể bật giới hạn thiết bị đáng tin cậy để xác minh danh tính thiết bị ngoài mật khẩu kết nối; hỗ trợ sao chép và dán thông tin ghép đôi, thêm trước các thiết bị được phép truy cập máy này.
@@ -87,7 +87,7 @@ Bản máy tính CrossDesk Postcard (macOS, Windows, Linux) tải từ [Releases
 
 | Nền tảng | Phạm vi hỗ trợ và yêu cầu cài đặt |
 | --- | --- |
-| Windows | **Điều khiển / được điều khiển**; Windows 10+, x64; gói cài đặt `.exe`, cũng hỗ trợ bản portable không cần cài đặt |
+| Windows | **Điều khiển / được điều khiển**; Windows 10+, x64 và x86; bản phát hành của fork có gói cài đặt x64, gói x86 và bản portable có thể tự biên dịch, xem [hướng dẫn biên dịch](docs/BUILD.md#windows) |
 | macOS | **Điều khiển / được điều khiển**; macOS 14.0+; chọn `.pkg` x64 / arm64 theo Intel / Apple Silicon |
 | Linux | **Điều khiển / được điều khiển**; Ubuntu 20.04+, mức cơ sở glibc 2.31; `.deb` amd64 / arm64 |
 | iOS / iPadOS | **Chỉ điều khiển**; cài từ [App Store](https://apps.apple.com/app/id6828859211), xem yêu cầu hệ thống của bản trên cửa hàng tại trang ứng dụng; mã nguồn hiện nhắm tới iOS 16.0+, bạn cũng có thể tự biên dịch và ký |
@@ -98,7 +98,7 @@ Bản máy tính CrossDesk Postcard (macOS, Windows, Linux) tải từ [Releases
 | CLI terminal (bản phát triển) | **Chỉ điều khiển**; nhắm tới phân phối cho macOS / Linux (x64, arm64) và Windows (x64); [cài qua npm](#cli-npm) hoặc biên dịch từ mã nguồn, xem yêu cầu sử dụng trong [tài liệu CLI](apps/cli/README.md) |
 | MCP (bản phát triển) | **Chỉ điều khiển**; thao tác máy từ xa và giám sát hình ảnh trong Codex hoặc DSH; DSH cài một gói plugin, Codex cần Node.js 22+, xem [cài đặt và sử dụng](apps/mcp/README.md) |
 
-Bạn hãy chọn gói cài đặt khớp hệ điều hành và chip của mình theo trang tải xuống. Các tính năng bản phát triển có thể chưa nằm trong gói đã phát hành; xem ghi chú của Release tương ứng để biết chi tiết.
+README này mô tả nhánh phát triển hiện tại. Hãy xem ghi chú của Release tương ứng để biết những tính năng có trong bản bạn tải về.
 
 - **Linux:** Máy đã có môi trường desktop chọn bản thường `crossdesk-linux-…deb`; máy chủ cần màn hình Xfce độc lập chọn `crossdesk-virtual-desktop-xfce-…deb`. Chọn một trong hai; xem cách cài đặt và khởi động trong [hướng dẫn sử dụng](docs/USER_GUIDE.md#installation) và [chạy headless](docs/HEADLESS.md).
 - **macOS:** Lần chạy đầu, cấp quyền ghi màn hình và trợ năng theo lời nhắc; quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa. [Giải thích về quyền](docs/USER_GUIDE.md#installation)
@@ -131,17 +131,17 @@ cd crossdesk
 
 Khi dùng máy chủ tự triển khai, hai bên cần kết nối cùng dịch vụ; hãy cập nhật máy chủ trước khi nâng cấp ứng dụng. Xem thêm thao tác kết nối và mật khẩu trong [hướng dẫn sử dụng](docs/USER_GUIDE.md#quick-start); khi kết nối thất bại, màn hình đen hoặc không thao tác được bàn phím và chuột, xem [câu hỏi thường gặp](docs/FAQ.md).
 
+**Nếu mạng của bạn cần proxy**, trên máy tính mở **Cài đặt → Chung → Kết nối mạng** rồi chọn proxy của hệ thống hoặc nhập proxy HTTP hay SOCKS5. Trên điện thoại và máy tính bảng, nhập một proxy không yêu cầu xác thực trong **Cài đặt → Máy chủ → Proxy mạng** và bật **Dùng proxy cho phiên điều khiển từ xa**. Proxy phải cho phép truy cập cả dịch vụ signaling lẫn TURN relay. [Thiết lập và kiểm tra proxy](docs/USER_GUIDE.md#settings)
+
 <a id="lan-direct"></a>
 
 ### Kết nối IP trực tiếp qua mạng LAN
 
-Trên điện thoại hoặc máy tính bảng, dán địa chỉ hiển thị trên máy tính được điều khiển vào ô **ID thiết bị, IP hoặc tên miền** ở màn hình chính, rồi nhập **Mật khẩu kết nối IP trực tiếp** của máy tính đó. Trên ứng dụng máy tính, làm như sau.
+1. **Tìm địa chỉ trên máy được điều khiển.** Với thiết lập mặc định **ID và IP trực tiếp**, nhấn nút chế độ ở góc trên bên trái để xem địa chỉ và cổng. Nếu máy được điều khiển đang đặt **Chỉ kết nối ID**, hãy chọn chế độ kép trong **Cài đặt → Chung → Kết nối mạng** rồi lưu. Nếu chỉ dùng trong mạng LAN, bạn có thể chọn **Chỉ kết nối IP trực tiếp** tại đó. Lưu thiết lập này sẽ đóng các phiên ID đang mở và dừng signaling ID.
+2. **Nhập địa chỉ trên máy điều khiển.** Trên máy tính, mở giao diện IP trực tiếp. Trên điện thoại hoặc máy tính bảng, dùng ô **ID thiết bị, IP hoặc tên miền** ở màn hình chính. Nhập địa chỉ của máy được điều khiển rồi chọn **Kết nối**. Bạn có thể dùng IPv4, IPv6 hoặc tên miền, ví dụ `192.168.1.20:52888`, `[2001:db8::20]:52888` hoặc `home.example.net`. Cổng mặc định là `52888`.
+3. **Nhập mật khẩu kết nối IP trực tiếp.** Dùng mật khẩu sáu ký tự hiển thị trong giao diện IP trực tiếp của máy được điều khiển. Chữ cái phân biệt hoa thường. Chọn **Nhớ mật khẩu** để kết nối lại từ lịch sử IP trực tiếp.
 
-1. **Chuyển chế độ.** Khi dùng ứng dụng máy tính, nhấn nút chế độ ở góc trên bên trái để chuyển sang **Chế độ kết nối IP**. Nếu không thấy nút, chọn **Bật kết nối IP** trong **Cài đặt → Chung → Kết nối mạng** rồi lưu.
-2. **Nhập địa chỉ.** Trên máy điều khiển, nhập `IP:cổng` hiển thị trên máy được điều khiển, ví dụ `192.168.1.20:52888` hoặc `[2001:db8::20]:52888`, rồi nhấn “Kết nối”. Khi chỉ nhập IP, cổng mặc định là **52888**; hãy căn cứ vào cổng thực tế hiển thị trên giao diện bên kia.
-3. **Nhập mật khẩu.** Nhập **mật khẩu gồm 6 chữ cái tiếng Anh hoặc chữ số** hiển thị trên máy được điều khiển ở chế độ kết nối IP trực tiếp; bạn có thể chọn “Nhớ mật khẩu”. Khi chuyển chế độ, “Kết nối gần đây” cũng chuyển sang lịch sử thiết bị của chế độ tương ứng.
-
-Máy điều khiển và máy tính được điều khiển cần truy cập được nhau trong mạng LAN hoặc VPN; mạng có thể có hoặc không có Internet, phiên kết nối trực tiếp không phụ thuộc dịch vụ signaling đám mây. Trong cửa sổ chính, bạn có thể trực tiếp đổi IP máy này, cổng và mật khẩu. Mặc định bật lắng nghe trên tất cả interface mạng, hỗ trợ IPv4 và IPv6, cho phép kết nối qua giao diện như VPN; có thể điều chỉnh trong “Kết nối mạng” của cài đặt. Tắt “Bật kết nối IP” trong cài đặt sẽ dừng lắng nghe, ngắt các phiên IP trực tiếp và ẩn nút chế độ. Xem [hướng dẫn kết nối IP trực tiếp](docs/USER_GUIDE.md#lan-direct).
+Mạng LAN hoặc VPN phải cho phép lưu lượng TCP và UDP giữa các thiết bị. Mặc định, máy được điều khiển lắng nghe trên cùng một cổng ở mọi interface mạng cục bộ. Chọn **Chỉ kết nối ID** rồi lưu sẽ ngắt các phiên IP đang mở và dừng nhận kết nối mới. [Địa chỉ, cổng và cài đặt tường lửa](docs/USER_GUIDE.md#lan-direct)
 
 <a id="trusted-devices"></a>
 
@@ -206,7 +206,9 @@ Mở truyền tệp trên thanh công cụ phiên để duyệt đồng thời t
 
 ## Thao tác phiên và cài đặt
 
-Phiên từ xa hỗ trợ chuyển màn hình, điều chỉnh chất lượng hình ảnh và tốc độ khung hình, âm thanh, đồng bộ clipboard văn bản và truyền tệp hai chiều. Thanh công cụ cũng cho phép xem trạng thái mạng và điều khiển chế độ riêng tư; trong cài đặt máy tính có thể cấu hình bật/tắt IP trực tiếp, giới hạn thiết bị đáng tin cậy, mã hóa, relay, self-host, tạm dừng video khi thu nhỏ và ngân sách hình ảnh của DeskHub.
+Trên máy điều khiển là máy tính, chọn thẻ màn hình trên thanh tiêu đề để chuyển màn hình từ xa. Dùng nút tách của thẻ để xem và điều khiển màn hình đó trong một cửa sổ riêng; đóng cửa sổ thì thẻ quay về cửa sổ chính. Thanh công cụ của phiên cũng hiển thị thống kê mạng và cho phép bật/tắt chế độ riêng tư.
+
+Để dùng micrô của bạn trong ứng dụng họp hoặc ghi âm trên máy được điều khiển, nhấn nút micrô trên thanh công cụ phiên của ứng dụng máy tính, hoặc chọn **Chia sẻ micrô** trong menu nổi trên iOS, Android hay HarmonyOS. Mỗi phiên bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. [Thiết lập micrô cho máy được điều khiển Windows, macOS và Linux](docs/USER_GUIDE.md#microphone-forwarding)
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn có thể chọn chế độ mà màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**, không cần kết nối lại. Ứng dụng máy tính và di động native ghi nhớ lựa chọn đã được máy từ xa xác nhận thành công, rồi áp dụng lại khi kết nối lại nếu vẫn được hỗ trợ; khi máy điều khiển cuối cùng ngắt kết nối, máy được điều khiển khôi phục chế độ hiển thị trước lần điều chỉnh đầu tiên của đợt kết nối này. Linux cần ghi hình X11 và RandR; Wayland / XWayland hiện chưa hỗ trợ điều chỉnh này.
 
@@ -321,7 +323,7 @@ Bạn có thể cài ứng dụng điều khiển native từ [App Store](https:
 
 ### Android
 
-Ứng dụng điều khiển native hỗ trợ cảm ứng và bàn phím, chuột ngoài, chuyển nhiều màn hình, gửi nhận tệp, clipboard văn bản và cài đặt hình ảnh. Khi chuyển ứng dụng, ưu tiên duy trì phiên bằng hình trong hình; nếu không hỗ trợ hình trong hình, thử giữ kết nối bằng thông báo nền. Menu nổi cho phép bật/tắt chế độ riêng tư của máy tính. Điện thoại và máy tính bảng Android hiện không thể làm máy được điều khiển.
+Ứng dụng điều khiển native hỗ trợ cảm ứng và bàn phím, chuột ngoài, chuyển nhiều màn hình, gửi nhận tệp, clipboard văn bản và cài đặt hình ảnh. Mặc định, khi chuyển ứng dụng, phiên vào chế độ hình trong hình nếu thiết bị hỗ trợ; bạn có thể tắt tính năng này trong Cài đặt. Khi không ở chế độ hình trong hình, ứng dụng cố giữ kết nối bằng foreground service kèm thông báo. Menu nổi cho phép bật/tắt chế độ riêng tư của máy tính. Điện thoại và máy tính bảng Android hiện không thể làm máy được điều khiển.
 
 [Hướng dẫn sử dụng](docs/USER_GUIDE.md#android) · [Biên dịch từ mã nguồn](apps/android/README.md)
 
@@ -337,9 +339,9 @@ Bản PC có thể điều khiển và được điều khiển, tái sử dụn
 
 ## Truy cập không giám sát và chạy headless
 
-- **Windows:** CrossDesk Service hỗ trợ điều khiển màn hình khóa, đăng nhập và màn hình bảo mật. Sau khi bật “Tự khởi động cùng hệ thống” trong bản Release đã cài đặt, máy dùng cùng ID và mật khẩu trước và sau đăng nhập; sau khi người dùng đăng nhập, ứng dụng tự khởi động vào khay hệ thống, các kết nối từ xa hiện có vẫn được giữ. Bản portable và Debug không cung cấp công tắc này. Khi không có màn hình, ứng dụng sẽ thử chuẩn bị màn hình ảo và ưu tiên khôi phục độ phân giải đã ghi nhận. Xem giới hạn tính năng và lệnh bật/tắt trong [hướng dẫn Windows không giám sát](docs/USER_GUIDE.md#windows-service).
+- **Windows:** CrossDesk Service hỗ trợ điều khiển màn hình khóa, đăng nhập và màn hình bảo mật. Bật **Tự khởi động cùng hệ thống** trong bản Release đã cài đặt để kết nối được trước khi đăng nhập. Ở chế độ ID, máy dùng cùng ID và mật khẩu trước và sau đăng nhập. Ở chế độ **Chỉ kết nối IP trực tiếp**, dùng địa chỉ LAN, cổng và mật khẩu kết nối IP trực tiếp của máy được điều khiển, kể cả khi máy đó chưa từng nhận ID thiết bị. Sau khi người dùng đăng nhập, ứng dụng tự khởi động vào khay hệ thống, kết nối từ xa hiện có vẫn được giữ. Bản portable và Debug không cung cấp công tắc này. Khi không có màn hình, ứng dụng sẽ thử chuẩn bị màn hình ảo và ưu tiên khôi phục độ phân giải đã ghi nhận. Xem giới hạn tính năng và lệnh bật/tắt trong [hướng dẫn Windows không giám sát](docs/USER_GUIDE.md#windows-service).
 - **macOS:** Trên máy Mac đã đăng nhập nhưng không cắm màn hình, CrossDesk có thể tự tạo màn hình ảo mà không cần cài Snug riêng. Tính năng này có sẵn trong CrossDesk, phần màn hình ảo được chuyển thể từ mã nguồn [Snug 2.8.0](https://github.com/zephyr4123/snug/tree/v2.8.0).
-- **Linux:** Bạn có thể tái sử dụng màn hình hiện có hoặc tạo phiên Xvfb / Xfce độc lập; xem cách thực hiện trong [chạy Linux headless](docs/HEADLESS.md).
+- **Linux:** Máy chạy console headless nhận kết nối bằng ID thiết bị, có thể dùng chung màn hình hiện có hoặc tạo phiên Xvfb / Xfce riêng. Console khởi động với cấu hình chỉ kết nối IP sẽ thoát. Xem cách thực hiện trong [chạy Linux headless](docs/HEADLESS.md).
 
 <a id="self-hosting"></a>
 
@@ -361,7 +363,7 @@ Bạn có thể tự triển khai dịch vụ signaling và TURN relay, rồi b�
 - [Kiến trúc và tích hợp](docs/README.md#biên-dịch-và-tích-hợp): kiến trúc GUI và kết nối, giao diện CLI / MCP, hỗ trợ từng nền tảng.
 - [Phiên bản và phát hành](docs/VERSIONING.md): đồng bộ phiên bản thành phần, số bản phát hành và manifest cập nhật.
 
-Khi gặp sự cố, bạn có thể mở **Phản hồi và góp ý** trong menu chính của ứng dụng máy tính, xuất nhật ký chẩn đoán rồi gửi gói ZIP cho quản trị viên CrossDesk. Hãy kèm hệ điều hành hai bên, phiên bản ứng dụng, phương thức kết nối, thông báo lỗi và các bước tái hiện; kiểm tra thông tin riêng tư trong nhật ký và ảnh chụp trước khi chia sẻ. Không gửi nhật ký hay ảnh chụp của bản CrossDesk Postcard lên trang issue của dự án gốc. Xem [phản hồi và nhật ký chẩn đoán](docs/USER_GUIDE.md#feedback).
+Trên máy tính, mở **Menu chính → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, rồi gửi gói ZIP cho quản trị viên CrossDesk. Khi gặp sự cố kết nối ID trên iOS, Android hoặc HarmonyOS, mở **Cài đặt → Giới thiệu** để sao chép ID chẩn đoán hoặc thông tin lỗi gần nhất. Hãy kèm thời điểm xảy ra lỗi, hệ điều hành và phiên bản ứng dụng ở hai bên, phương thức kết nối và các bước tái hiện; kiểm tra thông tin riêng tư trong nhật ký và ảnh chụp trước khi chia sẻ. Không gửi nhật ký hay ảnh chụp của bản CrossDesk Postcard lên trang issue của dự án gốc. Xem [phản hồi và nhật ký chẩn đoán](docs/USER_GUIDE.md#feedback).
 
 <a id="sponsor"></a>
 
@@ -387,6 +389,20 @@ Khi gặp sự cố, bạn có thể mở **Phản hồi và góp ý** trong men
   <a href="https://afdian.com/u/7ce8a018ebcb11f1ad9352540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_7ce8a" /></a>
   <a href="https://afdian.com/u/c01fb29cc9c011efa6c052540025c377"><img src="docs/images/backers/trixie.png" width="48" height="48" alt="Trixie" /></a>
   <a href="https://afdian.com/u/42db1258ebed11f18cfa5254001e7c00"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_42db1" /></a>
+  <a href="https://afdian.com/u/6120c182ed4011f1ae825254001e7c00"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_6120c" /></a>
+  <a href="https://afdian.com/u/e5a5e57aedf611f1b87652540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_e5a5e" /></a>
+  <a href="https://afdian.com/u/844f0920ee2111f19d6352540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_844f0" /></a>
+  <a href="https://afdian.com/u/f35b8612ee2711f1ba1b52540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_dSmB" /></a>
+  <a href="https://afdian.com/u/861c9382997911f1912252540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="SuMoSanks" /></a>
+  <a href="https://afdian.com/u/dcfb2540eec111f18d5252540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_dcfb2" /></a>
+  <a href="https://afdian.com/u/ddc95510eed411f19c055254001e7c00"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_ddc95" /></a>
+  <a href="https://afdian.com/u/2be8617aeef111f1a43452540083324c"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_2be86" /></a>
+  <a href="https://afdian.com/u/3a824faeff2811ee887a52540025c377"><img src="docs/images/backers/afdian-avatar-blue.png" width="48" height="48" alt="爱发电用户_hwHR" /></a>
+  <a href="https://afdian.com/u/16a108aa270b11eea9bf5254001e7c00"><img src="docs/images/backers/nanluozijiang.png" width="48" height="48" alt="南锣子酱" /></a>
+  <a href="https://afdian.com/u/4bfbec86f04811f1a858525400c8052f"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_4bfbe" /></a>
+  <a href="https://afdian.com/u/0e229e00f21411f1bc7e525400c8052f"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_0e229" /></a>
+  <a href="https://afdian.com/u/916da47893b711f1b3795254001e7c00"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_Wmfc" /></a>
+  <a href="https://afdian.com/u/b59cc536f32011f1bf00525400c8052f"><img src="docs/images/backers/afdian-avatar-blue.png" width="48" height="48" alt="爱发电用户_pwUN" /></a>
 </p>
 
 ### Tham gia tài trợ
