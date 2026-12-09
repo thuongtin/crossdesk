@@ -885,12 +885,14 @@ BUILD_PATHS_LUA = "apps/desktop/xmake/build_paths.lua"
 REMAP_FLAG = re.compile(r'return\s+"(-f[a-z-]+=)"\s*\.\.\s*home\s*\.\.\s*"([^"]*)"')
 USER_PATH_PATTERNS = [
     re.compile(r"/Users/(?!Shared/)[A-Za-z0-9._-]+/"),
+    # Home Linux/WSL của máy build khác: tài khoản build Linux không trùng tài khoản của máy đang quét.
+    re.compile(r"/home/[A-Za-z0-9._-]+/"),
     re.compile(r"[A-Za-z]:\\Users\\(?!Public\\|Default\\|All Users\\)[A-Za-z0-9._ -]+\\", re.I),
 ]
 
 
 def user_path_counts(data):
-    """Số lần gặp /Users/<tên>/ và X:\\Users\\<tên>\\ dạng ASCII và UTF-16LE, như `strings` rồi grep.
+    """Số lần gặp /Users/<tên>/, /home/<tên>/ và X:\\Users\\<tên>\\ dạng ASCII và UTF-16LE, như `strings` rồi grep.
 
     Chỉ trả về số đếm: giá trị khớp là tên tài khoản của ai đó và không được in ra log.
     """

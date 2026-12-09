@@ -7,7 +7,13 @@ dễ dãi (bỏ sót ssh thiếu -n) hay khó tính (báo nhầm ssh đã an to�
 
 from __future__ import annotations
 
+import io
+import os
+import subprocess
 import sys
+import tarfile
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -81,6 +87,12 @@ class UserPathCountsTest(unittest.TestCase):
         wide = "C:\\Users\\Bob\\src\\a.cpp".encode("utf-16-le")
         self.assertEqual(gates.user_path_counts(wide)["utf-16le"], 1)
         self.assertEqual(gates.user_path_counts(b"\0" + wide)["utf-16le"], 1)
+
+    def test_linux_home_of_another_account(self):
+        # Artefact build trên WSL bằng tài khoản khác với máy đang quét vẫn phải bị bắt.
+        self.assertEqual(gates.user_path_counts(b"\x7fELF/home/wslbuilder/build/main.cpp\0")["ascii"], 1)
+        wide = "/home/wslbuilder/build/main.cpp".encode("utf-16-le")
+        self.assertEqual(gates.user_path_counts(wide)["utf-16le"], 1)
 
     def test_shared_locations_are_not_leaks(self):
         data = b"/Users/Shared/x C:\\Users\\Public\\y /usr/lib/z ~/src"
@@ -172,6 +184,67 @@ class TranscriptValidatorTest(unittest.TestCase):
         text = self.transcript(plan=names)
         self.assertEqual(run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, True)[0], [])
         self.assertTrue(run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, False)[0])
+
+
+class SkipPolicyTest(unittest.TestCase):
+    """Lượt chạy trực tiếp (không qua --validate) cũng phải đỏ khi SKIP không được phép."""
+
+    def test_allowed_skip_stays_skip(self):
+        self.assertEqual(run_checks.enforce_skip_policy("shellcheck", "wsl", "SKIP", "no shellcheck"),
+                         ("SKIP", "no shellcheck"))
+
+    def test_disallowed_skip_fails(self):
+        status, reason = run_checks.enforce_skip_policy("version-order-cpp", "wsl", "SKIP", "no nlohmann")
+        self.assertEqual(status, "FAIL")
+        self.assertIn("no nlohmann", reason)
+        self.assertEqual(run_checks.enforce_skip_policy("shellcheck", "macos", "SKIP", "x")[0], "FAIL")
+
+    def test_other_statuses_are_untouched(self):
+        self.assertEqual(run_checks.enforce_skip_policy("version-format", "wsl", "PASS", "ok"), ("PASS", "ok"))
+        self.assertEqual(run_checks.enforce_skip_policy("version-format", "wsl", "FAIL", "x"), ("FAIL", "x"))
+
+
+@unittest.skipIf(os.name == "nt", "remote_run.sh runs on POSIX paths; Windows passes it /c/... paths from Git Bash")
+class RemoteRunTest(unittest.TestCase):
+    """remote_run.sh chỉ làm việc trong .../crossdesk-verify/run-<token> của đúng lượt chạy."""
+
+    SCRIPT = Path(__file__).resolve().parent / "remote_run.sh"
+    STUB = "#!/usr/bin/env bash\necho \"stub $*\"\nexit 3\n"
+
+    def run_script(self, run_dir, token):
+        return subprocess.run([gates.bash_executable(), str(self.SCRIPT), str(run_dir), token, "abc", "wsl"],
+                              capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+
+    def test_refuses_foreign_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            for run_dir, token in ((base / "build" / "run-ab12", "ab12"),
+                                   (base / "crossdesk-verify" / "run-ab12", "cd34"),
+                                   (base / "crossdesk-verify", "ab12"),
+                                   (base / "crossdesk-verify" / "run-AB12", "AB12")):
+                with self.subTest(run_dir=run_dir.name, token=token):
+                    self.assertEqual(self.run_script(run_dir, token).returncode, 2)
+
+    def test_runs_in_its_own_directory_and_cleans_up(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "crossdesk-verify"
+            run_dir, stale, fresh = base / "run-ab12", base / "run-0ld", base / "run-ffff"
+            for item in (run_dir, stale, fresh):
+                item.mkdir(parents=True)
+            old = time.time() - 13 * 3600
+            os.utime(stale, (old, old))
+            stub = self.STUB.encode()
+            with tarfile.open(run_dir / "tree.tgz", "w:gz") as archive:
+                info = tarfile.TarInfo("scripts/verify/run_checks.sh")
+                info.size, info.mode = len(stub), 0o755
+                archive.addfile(info, io.BytesIO(stub))
+            result = self.run_script(run_dir, "ab12")
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("stub --platform wsl --token ab12", result.stdout)
+            self.assertFalse((run_dir / "tree").exists())
+            self.assertFalse((run_dir / "tree.tgz").exists())
+            self.assertFalse(stale.exists())
+            self.assertTrue(fresh.exists())
 
 
 class ProveScenariosTest(unittest.TestCase):

@@ -50,6 +50,10 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 [[ ${#TARGETS[@]} -gt 0 ]] || TARGETS=(mac windows wsl)
+if [[ ${#ARTEFACTS[@]} -gt 0 && " ${TARGETS[*]} " != *" mac "* ]]; then
+  # Artefact chỉ được quét trên Mac này; bỏ qua lặng lẽ sẽ cho ALL OK mà chưa quét gì.
+  die "--artefacts is scanned on this Mac only: add the mac target (scripts/verify_local.sh mac --artefacts <path>)"
+fi
 
 # Đọc một khoá trong release.env mà không chạy tệp đó; bỏ một cặp nháy bao ngoài nếu có.
 env_value() {
@@ -71,9 +75,11 @@ COMMIT="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
 if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
   COMMIT="$COMMIT+dirty"
 fi
-STAMP="$(date +%Y%m%d-%H%M%S)"
+# Kèm PID để hai lượt chạy cùng một giây không ghi đè log của nhau.
+STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 LOG_DIR="$ROOT/build/verify/$STAMP"
-mkdir -p "$LOG_DIR"
+mkdir -p "$ROOT/build/verify"
+mkdir "$LOG_DIR"
 
 PYTHON="$(command -v python3 || true)"
 [[ -n "$PYTHON" ]] || die "python3 is required on this Mac"
@@ -82,6 +88,8 @@ export PYTHONDONTWRITEBYTECODE=1
 SSH_COMMON=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=10)
 
 # Gói cây mã đang làm (tệp đã track và tệp mới chưa bị ignore) kèm header nlohmann cho máy thiếu nó.
+# Trên máy xa, mỗi lượt chạy dùng thư mục riêng <thư mục làm việc>/run-<token>, để hai lượt chạy
+# song song không giải nén hay kiểm nhầm cây mã của nhau.
 TREE_ARCHIVE="$LOG_DIR/tree.tgz"
 build_tree_archive() {
   local list="$LOG_DIR/tree.list" deps="$LOG_DIR/deps" include
@@ -156,16 +164,18 @@ run_windows() {
   [[ -n "$host" ]] || die "no Windows host: set CROSSDESK_VERIFY_WINDOWS_SSH or CROSSDESK_RELEASE_WINDOWS_SSH"
   [[ "$work" == [A-Za-z]:/*crossdesk-verify && "$work" != *[\ \"]* ]] ||
     die "Windows work dir must look like C:/.../crossdesk-verify (no spaces)"
-  local drive="${work:0:1}" win_work="${work//\//\\}"
-  posix="/$(printf '%s' "$drive" | tr '[:upper:]' '[:lower:]')${work:2}"
   token="$(random_token)"
+  local drive="${work:0:1}" run="$work/run-$token" win_run
+  win_run="${run//\//\\}"
+  posix="/$(printf '%s' "$drive" | tr '[:upper:]' '[:lower:]')${run:2}"
   log="$LOG_DIR/windows.log"
   echo "== windows ($posix via Git Bash)"
   set +e
   {
     # Shell mặc định của OpenSSH trên Windows là cmd.exe; lệnh chỉ được có đúng một cặp nháy kép.
-    ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" "if not exist $win_work\\ mkdir $win_work" &&
-      scp -q "${SSH_COMMON[@]}" -P "$port" "$TREE_ARCHIVE" "$ROOT/scripts/verify/remote_run.sh" "$host:$work/" </dev/null &&
+    # mkdir của cmd tạo luôn thư mục cha và báo lỗi nếu run-<token> đã có.
+    ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" "mkdir $win_run" &&
+      scp -q "${SSH_COMMON[@]}" -P "$port" "$TREE_ARCHIVE" "$ROOT/scripts/verify/remote_run.sh" "$host:$run/" </dev/null &&
       ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" \
         "\"$bash_path\" -l $posix/remote_run.sh $posix $token $COMMIT windows"
   } 2>&1 | tee "$log"
@@ -175,7 +185,7 @@ run_windows() {
 }
 
 run_wsl() {
-  local target port jump user host token log code ssh_args=()
+  local target port jump jump_port user host token log code run ssh_args=()
   target="${CROSSDESK_VERIFY_WSL_SSH:-$(env_value CROSSDESK_RELEASE_LINUX_SSH)}"
   port="${CROSSDESK_VERIFY_WSL_PORT:-$(env_value CROSSDESK_RELEASE_LINUX_SSH_PORT)}"
   port="${port:-22}"
@@ -185,6 +195,11 @@ run_wsl() {
     # Cổng của WSL thường chỉ mở trên chính máy Windows: đi vòng qua máy Windows tới 127.0.0.1.
     jump="${CROSSDESK_VERIFY_WINDOWS_SSH:-$(env_value CROSSDESK_RELEASE_WINDOWS_SSH)}"
     [[ -n "$jump" ]] || die "WSL is unreachable and no jump host is configured"
+    # -p bên dưới là cổng của WSL; cổng ssh của máy Windows phải đi cùng địa chỉ máy trung gian.
+    jump_port="${CROSSDESK_VERIFY_WINDOWS_PORT:-$(env_value CROSSDESK_RELEASE_WINDOWS_SSH_PORT)}"
+    if [[ -n "$jump_port" ]]; then
+      jump="$jump:$jump_port"
+    fi
   fi
   if [[ -n "$jump" ]]; then
     user="${target%@*}"
@@ -195,16 +210,16 @@ run_wsl() {
     ssh_args=(-p "$port" "$target")
   fi
   token="$(random_token)"
+  run="\$HOME/crossdesk-verify/run-$token"
   log="$LOG_DIR/wsl.log"
   echo "== wsl (nice -n 19${jump:+, via jump host})"
   set +e
   {
     ssh "${SSH_COMMON[@]}" "${ssh_args[@]}" \
-      'mkdir -p "$HOME/crossdesk-verify" && cat > "$HOME/crossdesk-verify/tree.tgz"' <"$TREE_ARCHIVE" &&
-      ssh "${SSH_COMMON[@]}" "${ssh_args[@]}" \
-        'cat > "$HOME/crossdesk-verify/remote_run.sh"' <"$ROOT/scripts/verify/remote_run.sh" &&
+      "mkdir -p \"\$HOME/crossdesk-verify\" && mkdir \"$run\" && cat > \"$run/tree.tgz\"" <"$TREE_ARCHIVE" &&
+      ssh "${SSH_COMMON[@]}" "${ssh_args[@]}" "cat > \"$run/remote_run.sh\"" <"$ROOT/scripts/verify/remote_run.sh" &&
       ssh -n "${SSH_COMMON[@]}" "${ssh_args[@]}" \
-        "nice -n 19 env XMAKE_GLOBALDIR=\"\$HOME/.crossdesk-verify-xmake\" bash \"\$HOME/crossdesk-verify/remote_run.sh\" \"\$HOME/crossdesk-verify\" $token $COMMIT wsl"
+        "nice -n 19 env XMAKE_GLOBALDIR=\"\$HOME/.crossdesk-verify-xmake\" bash \"$run/remote_run.sh\" \"$run\" $token $COMMIT wsl"
   } 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}
   set -e

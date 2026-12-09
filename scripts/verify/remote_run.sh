@@ -1,34 +1,53 @@
 #!/usr/bin/env bash
 # Chạy trên máy từ xa (Windows qua Git Bash, hoặc WSL): giải nén cây mã vừa gửi lên rồi chạy kiểm tra.
-# Cách dùng: remote_run.sh <thư mục làm việc> <token> <commit> <nền tảng>
+# Cách dùng: remote_run.sh <thư mục lượt chạy> <token> <commit> <nền tảng>
+#
+# Thư mục lượt chạy là <...>/crossdesk-verify/run-<token>, riêng cho từng lượt: hai lượt chạy song
+# song trên cùng máy không giải nén hay kiểm nhầm cây mã của nhau.
 set -euo pipefail
 
 if [[ $# -ne 4 ]]; then
-  echo "usage: remote_run.sh <work-dir> <token> <commit> <platform>" >&2
+  echo "usage: remote_run.sh <run-dir> <token> <commit> <platform>" >&2
   exit 2
 fi
-WORK="$1"
+RUN="$1"
 TOKEN="$2"
 COMMIT="$3"
 PLATFORM="$4"
 
 # Chỉ xoá trong thư mục dành riêng cho việc kiểm tra, không bao giờ đụng checkout build thật.
-case "$WORK" in
-  */crossdesk-verify) ;;
-  *)
-    echo "remote_run.sh: refusing work dir that does not end in crossdesk-verify" >&2
+case "$TOKEN" in
+  "" | *[!0-9a-f]*)
+    echo "remote_run.sh: token must be lowercase hex" >&2
     exit 2
     ;;
 esac
-if [[ ! -f "$WORK/tree.tgz" ]]; then
-  echo "remote_run.sh: $WORK/tree.tgz is missing" >&2
+case "$RUN" in
+  */crossdesk-verify/run-"$TOKEN") ;;
+  *)
+    echo "remote_run.sh: refusing run dir that is not .../crossdesk-verify/run-<token>" >&2
+    exit 2
+    ;;
+esac
+BASE="${RUN%/run-"$TOKEN"}"
+if [[ ! -f "$RUN/tree.tgz" ]]; then
+  echo "remote_run.sh: $RUN/tree.tgz is missing" >&2
   exit 1
 fi
 
-rm -rf "$WORK/tree"
-mkdir -p "$WORK/tree"
-tar -xzf "$WORK/tree.tgz" -C "$WORK/tree"
-cd "$WORK/tree"
+cleanup() {
+  # Rời thư mục trước khi xoá: Windows không xoá được thư mục đang là thư mục làm việc.
+  cd "$BASE" && rm -rf "$RUN/tree" "$RUN/tree.tgz"
+}
+trap cleanup EXIT
+
+# Lượt chạy bị ngắt giữa chừng để lại run-<token>; dọn những thư mục đã cũ hơn 12 giờ.
+find "$BASE" -mindepth 1 -maxdepth 1 -type d -name 'run-*' ! -name "run-$TOKEN" -mmin +720 \
+  -exec rm -rf {} + 2>/dev/null || true
+
+mkdir "$RUN/tree"
+tar -xzf "$RUN/tree.tgz" -C "$RUN/tree"
+cd "$RUN/tree"
 
 if [[ -f .verify-deps/include/nlohmann/json.hpp ]]; then
   CROSSDESK_NLOHMANN_INCLUDE="$PWD/.verify-deps/include"
@@ -39,4 +58,8 @@ if [[ -f .verify-deps/include/nlohmann/json.hpp ]]; then
 fi
 export CROSSDESK_VERIFY_COMMIT="$COMMIT"
 
-exec bash scripts/verify/run_checks.sh --platform "$PLATFORM" --token "$TOKEN"
+set +e
+bash scripts/verify/run_checks.sh --platform "$PLATFORM" --token "$TOKEN"
+code=$?
+set -e
+exit "$code"
