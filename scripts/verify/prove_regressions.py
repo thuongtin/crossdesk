@@ -56,6 +56,7 @@ FEED = "scripts/release/make_release_feed.py"
 APP_VERSION = "libs/wire/src/app_version.cpp"
 JOIN_DEADLINE = "apps/desktop/src/gui/runtime/join_deadline.h"
 CLIPBOARD_POLICY = "apps/desktop/src/gui/features/clipboard/clipboard_sync_policy.h"
+CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
@@ -97,6 +98,8 @@ SCENARIOS = [
     ("build-path-artefacts", 8, "artefact that carries /Users/<name>/ in UTF-8 and C:\\Users\\<name>\\ in UTF-16",
      [write(LEAKY_ARTEFACT, b"\x7fELF.../Users/someone/src/a.cpp\0" + "C:\\Users\\Someone\\x".encode("utf-16-le"))],
      LEAKY_ARTEFACT),
+    ("build-path-artefacts", 8, "artefact built on another Linux account (/home/<name>/ only)",
+     [write(LEAKY_ARTEFACT, b"\x7fELF.../home/wslbuilder/build/crossdesk/main.cpp\0")], LEAKY_ARTEFACT),
     ("session-return-wiring", 2, "gui_application.cpp before the blank-window fix (557c683c^)",
      [overlay("557c683c^", GUI_APPLICATION)], None),
     ("session-return-wiring", 2, "gui_application.cpp before the shown-window refresh (02830781^)",
@@ -138,6 +141,11 @@ SCENARIOS = [
               "std::min(kChunkBytes, message_limit)")], None),
     ("cpp/clipboard_sync_policy_test", 3, "failed relays retried forever",
      [replace(CLIPBOARD_POLICY, "return failed_attempts < kMaxDeferredSendAttempts;", "return true;")], None),
+    ("cpp/clipboard_sync_policy_test", 3, "a copied access password no longer marked local only (controller)",
+     [replace(CLIPBOARD_CONTROLLER, "  local_only_text_ = hash;\n", "  (void)hash;\n")], None),
+    ("cpp/clipboard_sync_policy_test", 3, "controller keys relay records by the session again (479d5ca7)",
+     [replace(CLIPBOARD_CONTROLLER, "viewer_changes_.Hold(session.DeviceRecordId(), change);",
+              "viewer_changes_.Hold(session.Id(), change);")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale that ignores the window frame (window overflows the screen)",
      [replace(WINDOW_GEOMETRY, "std::min((usable_width - frame_width) / design_width,\n"
               "               (usable_height - frame_height) / design_height)",

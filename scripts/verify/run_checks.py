@@ -215,13 +215,18 @@ def compile_cpp_test(root, compiler, work, entry):
     return error
 
 
-def run_cpp_test(work, entry, compile_error):
+def run_cpp_test(root, work, entry, compile_error):
+    """Chạy một test C++ đã biên dịch với thư mục làm việc là cây đang kiểm.
+
+    Vài test đọc mã nguồn thật bằng cách đi ngược từ thư mục làm việc lên gốc repo, nên chạy từ
+    chỗ khác thì chúng đọc nhầm checkout của người gọi (cây tạm của prove_regressions.py bị bỏ qua).
+    """
     name, _, _, marker = entry
     if compile_error:
         return "FAIL", "compile failed", compile_error.splitlines()
     binary = work / (name + (".exe" if os.name == "nt" else ""))
     try:
-        result = subprocess.run([str(binary)], capture_output=True, text=True, errors="replace",
+        result = subprocess.run([str(binary)], cwd=root, capture_output=True, text=True, errors="replace",
                                 timeout=CPP_TEST_TIMEOUT, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return "FAIL", f"timed out after {CPP_TEST_TIMEOUT}s", []
@@ -231,6 +236,13 @@ def run_cpp_test(work, entry, compile_error):
     if marker not in result.stdout.splitlines():
         return "FAIL", "exit 0 but the success line is missing", head_and_tail(output)
     return "PASS", marker, []
+
+
+def enforce_skip_policy(name, platform_name, status, reason):
+    """SKIP ngoài ALLOWED_SKIPS thành FAIL ngay khi chạy, để lượt chạy trực tiếp cũng exit khác 0."""
+    if status == "SKIP" and platform_name not in ALLOWED_SKIPS.get(name, ()):
+        return "FAIL", f"skip not allowed on {platform_name}: {reason}"
+    return status, reason
 
 
 def run_all(args):
@@ -278,7 +290,7 @@ def run_all(args):
                             compile_errors[name] = futures[entry[0]].result()
                         except Exception as error:  # Lỗi lạ khi biên dịch vẫn phải thành FAIL.
                             compile_errors[name] = f"{type(error).__name__}: {error}"
-                        status, reason, details = run_cpp_test(work, entry, compile_errors[name])
+                        status, reason, details = run_cpp_test(root, work, entry, compile_errors[name])
                 else:
                     context = gates.Context(root, args.artefacts or ())
                     status, details = gates.run_gate(name, context)
@@ -291,6 +303,7 @@ def run_all(args):
                         details = details[1:]
                     else:
                         reason = f"{len(problems)} problem(s)"
+                status, reason = enforce_skip_policy(name, platform_name, status, reason)
                 transcript.result(name, status, time.monotonic() - started, reason, details)
         finally:
             if pool:
