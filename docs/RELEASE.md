@@ -226,7 +226,9 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     `postinstall`, `update_helper_install` và `uninstall` là script bash có quyền thực thi, với
     hai lệnh đầu tiên của `postinstall` (bỏ qua comment và dòng trống) đúng nguyên văn là dòng kiểm
     tra ổ đích và lời gọi `update_helper_install`, để không lệnh nào đứng trước bỏ qua được lời
-    gọi đó, còn bundle không được chứa
+    gọi đó, `uninstall` phải có (không bị comment) các dòng xoá driver micrô ảo
+    `/Library/Audio/Plug-Ins/HAL/CrossDeskMicrophone.driver` và quên receipt
+    `cn.crossdesk.microphone.driver`, còn bundle không được chứa
     `Contents/Resources/uninstall.sh` (trình gỡ cài chạy bằng `sudo` nên chỉ được nằm ở bản root);
   - file thực thi trong `Contents/MacOS`, helper cập nhật và dylib trong `Contents/Frameworks` của gói macOS không
     weak-import hàm nào của libSystem ngoài `__availability_version_check` (đọc bằng `nm -m`). Hàm

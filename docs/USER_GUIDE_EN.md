@@ -47,7 +47,7 @@ The same dialog shows whether the built-in virtual microphone is installed on th
 sudo /Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall
 ```
 
-This quits CrossDesk if it is running, then removes the app, the update helper, every user's start-at-login item and the uninstaller itself; settings in each user's home folder are kept. If macOS blocks Terminal from deleting the app, allow Terminal under **System Settings → Privacy & Security → App Management**, or drag CrossDesk.app to the Trash, then run the command again. If you only drag CrossDesk.app to the Trash, the update helper removes itself within about a minute (unless you turned it off in Login Items), but the start-at-login item and the uninstaller stay; run the command above, even after moving the app to the Trash, to remove everything.
+This quits CrossDesk if it is running, then removes the app, the update helper, every user's start-at-login item, the CrossDesk Microphone virtual device and the uninstaller itself; settings in each user's home folder are kept. The CrossDesk Microphone device stays in the sound device list until the next restart. If macOS blocks Terminal from deleting the app, allow Terminal under **System Settings → Privacy & Security → App Management**, or drag CrossDesk.app to the Trash, then run the command again. If you only drag CrossDesk.app to the Trash, the update helper removes itself within about a minute (unless you turned it off in Login Items), but the start-at-login item and the uninstaller stay; run the command above, even after moving the app to the Trash, to remove everything.
 
 <a id="quick-start"></a>
 

@@ -327,7 +327,9 @@ trong lúc chờ (GUI ghi tệp `cancel` vào job) thì client dừng chờ ngay
   trên macOS không thoát với SIGTERM (handler của SDL chờ `SDL_PumpEvents`, mà vòng lặp AppKit do Slint giữ
   không gọi), nên bước SIGKILL là bình thường. Nếu 5 giây sau SIGKILL vẫn còn tiến trình, script dừng mà không
   xóa gì. Sau đó nó gỡ ứng dụng, helper, plist, LaunchAgent khởi động cùng hệ thống của từng người dùng và receipt
-  `cn.crossdesk.app`, cuối cùng xóa chính nó; cài đặt trong thư mục người dùng được giữ. Quyền App Management
+  `cn.crossdesk.app`, rồi driver micrô ảo `/Library/Audio/Plug-Ins/HAL/CrossDeskMicrophone.driver` cùng receipt
+  `cn.crossdesk.microphone.driver` (coreaudiod giữ driver đã nạp tới lần khởi động lại; script không tự khởi động
+  lại coreaudiod), cuối cùng xóa chính nó; cài đặt trong thư mục người dùng được giữ. Quyền App Management
   của macOS có thể chặn Terminal xóa ứng dụng đã ký, kể cả khi chạy bằng `sudo`: khi đó script báo lỗi, giữ
   receipt cùng chính nó và hướng dẫn cấp quyền hoặc kéo ứng dụng vào Thùng rác rồi chạy lại. Uninstaller
   Windows không liên quan tới helper này và không đổi.

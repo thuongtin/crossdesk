@@ -92,6 +92,16 @@ class PackageScriptsTest(unittest.TestCase):
         self.assertEqual(self.problems(),
                          ["test.pkg: Scripts/postinstall does not run Scripts/update_helper_install"])
 
+    def test_uninstaller_that_keeps_the_microphone_is_reported(self):
+        uninstall = self.scripts / "uninstall"
+        original = uninstall.read_bytes()
+        for wanted in gate.UNINSTALL_MICROPHONE_LINES:
+            with self.subTest(line=wanted):
+                # Comment hoá dòng đó: script vẫn chạy được nhưng micrô ảo ở lại sau khi gỡ.
+                uninstall.write_bytes(original.replace(wanted, b"# " + wanted))
+                self.assertEqual(self.problems(),
+                                 ["test.pkg: Scripts/uninstall does not remove the virtual microphone driver"])
+
     def test_script_without_execute_bit_is_reported(self):
         (self.scripts / "update_helper_install").chmod(0o644)
         self.assertEqual(self.problems(),

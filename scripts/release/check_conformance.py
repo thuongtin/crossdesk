@@ -80,6 +80,14 @@ POSTINSTALL_PREFIX = [TARGET_GUARD, HELPER_INSTALL_CALL]
 # Label của LaunchDaemon helper cập nhật; đổi label thì mọi bản đã cài phải hỏi mật khẩu một lần.
 HELPER_LABEL = "cn.crossdesk.app.update-helper"
 HELPER_TOOLS_DIR = "/Library/PrivilegedHelperTools"
+# Trình gỡ cài phải xoá driver micrô ảo và quên receipt của nó: thiếu một trong hai thì sau khi gỡ,
+# thiết bị CrossDesk Microphone vẫn nằm lại trong danh sách âm thanh của macOS. Phải khớp
+# bundle_microphone.sh (install-location và identifier của pkgbuild).
+UNINSTALL_MICROPHONE_LINES = (
+    b"local microphone=/Library/Audio/Plug-Ins/HAL/CrossDeskMicrophone.driver",
+    b'rm -rf "$microphone"',
+    b"pkgutil --forget cn.crossdesk.microphone.driver",
+)
 # Vị trí SMJobBless của helper trong bundle. Trình dọn dẹp như Mole coi plist trong /Library/LaunchDaemons
 # là mồ côi rồi bootout và xóa nó khi không có ứng dụng nào chứa Contents/Library/LaunchServices/<tên
 # tệp của Program>; bản v1.7.7-7 tới v1.7.8-1 để helper trong Contents/MacOS nên bị Mole 1.43 gỡ.
@@ -219,6 +227,10 @@ def check_package_scripts(label, scripts_dir):
         # Lời gọi phải là lệnh ngay sau dòng kiểm tra ổ đích, nguyên văn và không thụt lề: không lệnh nào
         # đứng trước nó để bỏ qua nó được (một khối "if false", một "exit 0", một heredoc), và lời gọi bị
         # comment thì không được tính. Tách theo "\n" như bash, không theo splitlines() vốn tách cả "\r".
+        if name == "uninstall":
+            lines = [line.strip() for line in data.split(b"\n")]
+            if not all(any(line.startswith(wanted) for line in lines) for wanted in UNINSTALL_MICROPHONE_LINES):
+                problems.append(f"{label}: Scripts/uninstall does not remove the virtual microphone driver")
         if name != "postinstall":
             continue
         commands = [line for line in data.split(b"\n")
