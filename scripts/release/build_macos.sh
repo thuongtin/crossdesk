@@ -302,7 +302,11 @@ xmake f -y -p macosx -a arm64 -m release \
     ${NOTES_ARGS[@]+"${NOTES_ARGS[@]}"} \
     ${REMAP_ARGS[@]+"${REMAP_ARGS[@]}"} \
     --USE_CUDA=false
-xmake b -vy crossdesk
+# after_build của target crossdesk chạy bundle_microphone.sh, script này ký driver micrô ảo bằng
+# CROSSDESK_MACOS_SIGN_IDENTITY. Trong release.env giá trị đó có thể là "auto" (chưa phải tên
+# identity), nên bước build dùng chữ ký ad-hoc; bundle_app.sh dựng lại gói micrô bằng identity đã
+# tìm được khi đóng gói bên dưới.
+env -u CROSSDESK_MACOS_SIGN_IDENTITY -u CROSSDESK_MACOS_INSTALLER_IDENTITY xmake b -vy crossdesk
 
 # pkg_arm64.sh nhận tên identity đầy đủ đã tìm được. Profile notarize bị gỡ khỏi môi trường của
 # nó để chỉ script này notarize, sau khi đã kiểm Team ID.

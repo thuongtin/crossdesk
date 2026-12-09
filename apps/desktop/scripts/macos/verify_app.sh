@@ -70,6 +70,14 @@ verify_dependencies() {
     done < <(otool -L "$macho" | tail -n +2 | awk '{ print $1 }')
 }
 
+MICROPHONE_PACKAGE="$APP_BUNDLE/Contents/Resources/CrossDeskMicrophone.pkg"
+if ! pkgutil --payload-files "$MICROPHONE_PACKAGE" | awk '
+    /CrossDeskMicrophone[.]driver\/Contents\/MacOS\/CrossDeskMicrophone$/ { found = 1 }
+    END { exit(found ? 0 : 1) }'; then
+    echo "The built-in CrossDesk Microphone is missing from the application" >&2
+    exit 1
+fi
+
 verify_dependencies "$APP_EXECUTABLE"
 UPDATER="$APP_BUNDLE/Contents/MacOS/crossdesk_updater"
 if [[ ! -x "$UPDATER" ]] || ! lipo "$UPDATER" -verify_arch "$EXPECTED_ARCH" >/dev/null 2>&1; then
@@ -211,6 +219,23 @@ if [[ "${CROSSDESK_MACOS_SIGN_IDENTITY:--}" != "-" ||
     while IFS= read -r -d '' library; do
         verify_distribution_signature "$library"
     done < <(find "$FRAMEWORKS_DIR" -type f -name '*.dylib' -print0)
+
+    # Notarization rejects the product when the HAL driver nested in the
+    # microphone package is ad-hoc signed, so fail here instead of after upload.
+    MICROPHONE_EXPANDED="$(mktemp -d "${TMPDIR:-/tmp}/crossdesk-microphone.XXXXXX")"
+    trap 'rm -rf "$MICROPHONE_EXPANDED"' EXIT
+    pkgutil --expand-full "$MICROPHONE_PACKAGE" "$MICROPHONE_EXPANDED/package"
+    MICROPHONE_DRIVER="$(find "$MICROPHONE_EXPANDED/package" -type d -name 'CrossDeskMicrophone.driver' -print -quit)"
+    if [[ -z "$MICROPHONE_DRIVER" ]]; then
+        echo "The microphone package has no CrossDeskMicrophone.driver" >&2
+        exit 1
+    fi
+    verify_distribution_signature "$MICROPHONE_DRIVER"
+    if [[ -n "${CROSSDESK_MACOS_INSTALLER_IDENTITY:-}" ]] &&
+       ! pkgutil --check-signature "$MICROPHONE_PACKAGE" 2>/dev/null | grep -q 'Developer ID Installer: '; then
+        echo "The microphone package is not signed with a Developer ID Installer identity" >&2
+        exit 1
+    fi
 fi
 
 echo "Verified $APP_BUNDLE ($EXPECTED_ARCH, macOS $BINARY_MIN_VERSION+)"

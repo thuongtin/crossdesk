@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Khi bạn kéo tệp vào, CrossDesk cần hỏi Finder vị trí thư mục của cửa sổ đích.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Cho phép CrossDesk ghi âm thanh hệ thống của máy Mac này để chỉ phát ở máy điều khiển.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Khi bạn bật chia sẻ micrô trong một phiên từ xa, CrossDesk sẽ gửi âm thanh từ micrô của máy này tới máy tính được điều khiển trong phiên đó.</string>
+</dict>
+</plist>

@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -128,21 +129,33 @@ int main() {
                    invalidate < app.find("\n}\n", redraw),
                "a display wake must redraw the cached frame of every viewer window");
   const auto presenter = ReadSource("apps/desktop/src/gui/rendering/slint_video_presenter.cpp");
-  const auto forward = presenter.find("void SlintVideoPresenter::InvalidateSurface() {");
+  const auto forward = presenter.find("void SlintVideoPresenter<Window>::InvalidateSurface() {");
   ok &= Expect(forward != std::string::npos &&
                    presenter.find("metal_renderer->InvalidateSurface();", forward) <
                        presenter.find("\n}\n", forward),
                "the presenter must invalidate the native Metal video surface");
 
-  // Patch Slint phải được đăng ký cho macOS cùng một config riêng trong cache.
+  // Từ Slint 1.19, renderer Skia trên macOS vẽ Metal qua wgpu-hal 30: cửa sổ bị che thì
+  // bỏ qua khung hình (Occluded), nextDrawable trả nil thì báo Timeout, nên adapter winit
+  // hẹn vẽ lại thay vì dừng display link. Slint cũ hơn biến nil thành lỗi và cần patch Metal
+  // riêng của fork, nên recipe không được ghim phiên bản nào dưới 1.19.
   const auto recipe = ReadSource("deps/thirdparty/slint/xmake.lua");
-  const auto macos = recipe.find("elseif is_plat(\"macosx\") then");
-  const auto patch = recipe.find("patches/1.17.1-macos-metal-occluded-drawable.patch");
-  ok &= Expect(macos != std::string::npos && patch != std::string::npos && patch > macos &&
-                   patch < recipe.find("\n    end\n", macos),
-               "the Slint recipe must apply the Metal occlusion patch on macOS");
-  ok &= Expect(recipe.find("add_configs(\"macos_metal_occluded\"") != std::string::npos,
-               "the Slint recipe must keep the patched runtime in its own cache");
+  const std::string add_versions = "add_versions(\"";
+  int pinned = 0;
+  bool recent = true;
+  for (auto at = recipe.find(add_versions); at != std::string::npos;
+       at = recipe.find(add_versions, at + 1)) {
+    int major = 0;
+    int minor = 0;
+    if (std::sscanf(recipe.c_str() + at + add_versions.size(), "%d.%d", &major, &minor) != 2) {
+      recent = false;
+      continue;
+    }
+    ++pinned;
+    if (major < 1 || (major == 1 && minor < 19)) recent = false;
+  }
+  ok &= Expect(pinned > 0 && recent,
+               "the Slint recipe must pin 1.19 or newer, whose wgpu Metal surface skips occluded frames");
 
   if (!ok) return 1;
   std::cout << "display_wake_observer_test passed\n";

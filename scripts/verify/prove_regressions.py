@@ -47,6 +47,7 @@ BUILD_LINUX = "scripts/release/build_linux.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 NSIS = "apps/desktop/scripts/windows/nsis_script.nsi"
+NSIS_STRINGS = "apps/desktop/scripts/windows/installer_strings.nsh"
 PKG_ARM64 = "apps/desktop/scripts/macos/pkg_arm64.sh"
 AUTOSTART = "apps/desktop/scripts/macos/autostart_postinstall.sh"
 BUILD_PATHS = "apps/desktop/xmake/build_paths.lua"
@@ -57,6 +58,10 @@ APP_VERSION = "libs/wire/src/app_version.cpp"
 JOIN_DEADLINE = "apps/desktop/src/gui/runtime/join_deadline.h"
 CLIPBOARD_POLICY = "apps/desktop/src/gui/features/clipboard/clipboard_sync_policy.h"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
+POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
+LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
+LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
+UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
@@ -84,6 +89,15 @@ SCENARIOS = [
      [overlay("5748b8a3^", NSIS)], None),
     ("installer-language", 7, "every non-zero UI language mapped to Chinese",
      [replace(NSIS, "    ${If} $1 = 0x04", "    ${If} $1 <> 0")], None),
+    ("installer-language", 7, "upstream v1.7.9-1 installer with hard-coded strings (a427a022)",
+     [overlay("a427a022", NSIS)], None),
+    ("installer-language", 7, "MessageBox text hard-coded instead of $(CD_RequiresWindows10)",
+     [replace(NSIS, '"$(CD_RequiresWindows10)"', '"CrossDesk requires Windows 10 or later."')], None),
+    ("installer-language", 7, "installer uses a LangString that installer_strings.nsh lacks",
+     [replace(NSIS, "$(CD_UseX86Installer)", "$(CD_UseX86Setup)")], None),
+    ("installer-language", 7, "LangString without its Vietnamese text",
+     [replace(NSIS_STRINGS, 'LangString CD_PurgeLocalData ${LANG_VIETNAMESE} '
+              '"Xóa luôn dữ liệu cục bộ của CrossDesk"\n', "")], None),
     ("app-default-language", 7, "app language defaults before ae643a35",
      [overlay("ae643a35^", path) for path in LANGUAGE_FILES], None),
     ("macos-helper-layout", 1, "pkg_arm64.sh before the helper moved into the bundle (eda71795^)",
@@ -121,6 +135,21 @@ SCENARIOS = [
               "    return resolved_latest_patch >= resolved_current_patch;")], None),
     ("version-order-cpp", 6, "updater ignoring the build number",
      [replace(APP_VERSION, "    return resolved_latest_patch > resolved_current_patch;", "    return false;")], None),
+    ("slint-style-members", 10, "postcard_controls.slint before upstream muted-text (2c8f6935)",
+     [overlay("2c8f6935", POSTCARD_CONTROLS)], None),
+    ("slint-style-members", 10, "PostcardStyle missing a WorkbenchStyle color main_window.slint reads",
+     [replace(POSTCARD_CONTROLS, "    out property <color> accent: #bd4118;\n", "")], None),
+    ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
+     [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
+    ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",
+     [overlay("d2e8f3a9~1", LINUX_ROOTFS_BUILD)], None),
+    ("linux-ci-mirror", 11, "remote_build.sh no longer passes the pinned image tag into the rootfs",
+     [replace(LINUX_REMOTE_BUILD, '    --setenv CROSSDESK_BUILD_IMAGE_TAG "$LINUX_BUILD_IMAGE_TAG" \\\n', "")], None),
+    ("macos-uninstall-failure", 12, "uninstall.sh that ignored a refused microphone removal (2c8f6935)",
+     [overlay("2c8f6935", UNINSTALL)], None),
+    ("macos-uninstall-failure", 12, "uninstall.sh that carries on after macOS refuses to remove the app",
+     [replace(UNINSTALL, '"Trash, then run this script again." >&2\n        return 1\n',
+              '"Trash, then run this script again." >&2\n')], None),
     ("cpp/join_deadline_property_test", 5, "an answer after close still extends the join (no closing check)",
      [replace(JOIN_DEADLINE, "    if (closing_) return false;\n    if (!armed_) {", "    if (!armed_) {")], None),
     ("cpp/join_deadline_property_test", 5, "the answer timeout counted from the first attempt, not the sent Join",

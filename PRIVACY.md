@@ -1,12 +1,12 @@
 # CrossDesk Privacy Policy
 
-Last updated: October 15, 2026
+Last updated: December 9, 2026
 
 [Tiếng Việt](#tiếng-việt) | [English](#english)
 
 ## Tiếng Việt
 
-Cập nhật ngày: 15 tháng 10 năm 2026
+Cập nhật ngày: 9 tháng 12 năm 2026
 
 CrossDesk coi trọng việc bảo vệ thông tin cá nhân và quyền riêng tư của bạn. Chính sách này giải thích cách chúng tôi xử lý thông tin liên quan khi cung cấp dịch vụ máy tính từ xa, cũng như cách bạn quản lý quyền đã cấp, nội dung đã lưu và yêu cầu dữ liệu. Hãy đọc và tìm hiểu chính sách trước khi sử dụng. Bản tiếng Việt này là bản dịch của chính sách gốc tiếng Trung.
 
@@ -20,9 +20,13 @@ Nếu bạn tự triển khai hoặc dùng máy chủ do nhà vận hành khác 
 
 **Kết nối thiết bị và xác thực danh tính.** Để đăng ký thiết bị, xác minh quyền kết nối, truy vấn trạng thái trực tuyến và thiết lập kết nối từ xa, ứng dụng và máy chủ xử lý ID thiết bị, thông tin xác thực và trạng thái trực tuyến. Máy chủ còn lưu danh tính thiết bị và thông tin kiểm tra xác thực, thời điểm trực tuyến và ngoại tuyến, phiên bản và nền tảng ứng dụng, bản ghi liên kết thiết bị, đồng thời tạo nhật ký vận hành và bảo mật cần thiết để duy trì dịch vụ, khắc phục sự cố và ngăn lạm dụng.
 
+**Chẩn đoán sự cố.** Ứng dụng máy tính, di động và dòng lệnh lưu cục bộ một ID chẩn đoán ngẫu nhiên riêng cho từng dịch vụ signaling và gửi kèm yêu cầu khi đăng nhập. Máy chủ dùng ID này để liên kết nhật ký đăng nhập, yêu cầu điều khiển từ xa và ngắt kết nối, đồng thời cấp mã sự kiện cho yêu cầu đăng nhập và yêu cầu điều khiển từ xa. Ứng dụng giữ thông tin về lần lỗi signaling hoặc lỗi mạng gần nhất, gồm địa chỉ máy chủ, thời gian, mã lỗi và mã sự kiện nếu có, để bạn chủ động sao chép khi phản hồi. ID chẩn đoán không dùng làm thông tin xác thực truy cập.
+
 **Thông tin mạng cần thiết.** Thiết lập kết nối, xuyên NAT và relay cần xử lý thông tin mạng như địa chỉ IP, cổng. Thông tin này dùng cho liên lạc và chẩn đoán mạng, không đồng nghĩa với truy cập quyền vị trí của thiết bị. Dịch vụ kết nối, dịch vụ relay và yêu cầu mạng có thể tạo nhật ký tương ứng.
 
 **Nội dung phiên từ xa.** Sau khi bạn bắt đầu hoặc chấp nhận kết nối từ xa, phần mềm truyền hình ảnh, âm thanh, thao tác bàn phím và chuột, văn bản clipboard và tệp giữa các thiết bị tham gia phiên, tùy tính năng sử dụng. Nội dung phiên có thể chứa thông tin cá nhân hoặc công việc; hãy chỉ kết nối thiết bị bạn sở hữu hoặc được phép sử dụng, quản lý nội dung chia sẻ theo nhu cầu.
+
+Chỉ khi bạn chủ động bật chuyển tiếp micrô cho một phiên, CrossDesk mới thu micrô máy này và gửi âm thanh tới thiết bị từ xa đó; tắt chuyển tiếp hoặc ngắt phiên thì dừng thu. Ứng dụng di động Android, iOS và HarmonyOS chỉ dùng micrô trong phiên điều khiển ở foreground khi bạn cho phép; chuyển về nền hoặc chuyển sang chế độ chỉ xem thì dừng chia sẻ.
 
 **Kiểm tra phiên bản.** Ứng dụng máy tính lấy thông tin phiên bản sau khi khởi động; ứng dụng iOS và Android lấy thông tin phiên bản máy tính mới nhất sau khi kết nối thành công và nhận thông tin phiên bản từ xa để nhắc nâng cấp. Yêu cầu này không mang ID thiết bị hoặc số phiên bản từ xa, nhưng dịch vụ mạng xử lý thông tin mạng cần thiết để hoàn tất yêu cầu.
 
@@ -60,13 +64,13 @@ HarmonyOS di động dùng Asset Store hệ thống để mã hóa và lưu danh
 
 **Rút lại sự đồng ý.** Bạn có thể xem chính sách quyền riêng tư, trạng thái chấp thuận hoặc rút lại chấp thuận trong “Cài đặt → Quyền riêng tư → Quyền riêng tư và sự đồng ý”. Ứng dụng dừng phiên từ xa, kết nối signaling và kiểm tra phiên bản, tắt và xóa ảnh xem trước cục bộ. Cần đồng ý lại trước khi dùng lại tính năng kết nối; đồng ý lại không tự bật lưu ảnh xem trước. Việc rút lại không ảnh hưởng xử lý thông tin đã diễn ra trước đó, cũng không đồng nghĩa xóa dữ liệu máy chủ.
 
-**Quyền hệ thống và tính năng phiên.** Ứng dụng iOS đóng vai trò máy điều khiển nhận hình ảnh và âm thanh máy tính từ xa, không thu màn hình, camera hay micrô máy này. Quyền truy cập mạng cục bộ dùng để kết nối thiết bị trong mạng cục bộ; bạn có thể quản lý trong cài đặt hệ thống. Tệp gửi được chọn qua trình chọn tệp hệ thống, không yêu cầu mở toàn bộ thư viện tệp. Giao diện iOS hiện không đọc hay gửi văn bản clipboard máy này; văn bản clipboard do máy từ xa gửi có thể được ghi vào clipboard máy này trong phiên.
+**Quyền hệ thống và tính năng phiên.** Ứng dụng iOS đóng vai trò máy điều khiển nhận hình ảnh và âm thanh máy tính từ xa, không thu màn hình hay camera máy này. Quyền truy cập mạng cục bộ dùng để kết nối thiết bị trong mạng cục bộ; bạn có thể quản lý trong cài đặt hệ thống. Tệp gửi được chọn qua trình chọn tệp hệ thống, không yêu cầu mở toàn bộ thư viện tệp. Giao diện iOS hiện không đọc hay gửi văn bản clipboard máy này; văn bản clipboard do máy từ xa gửi có thể được ghi vào clipboard máy này trong phiên.
 
-Ứng dụng Android cũng đóng vai trò máy điều khiển nhận hình ảnh và âm thanh từ xa, không thu màn hình, camera hay micrô máy này. Gửi và lưu tệp qua trình chọn tệp hệ thống, không yêu cầu mở toàn bộ thư viện tệp. Văn bản clipboard chỉ truyền hoặc ghi vào máy này khi bạn chủ động gửi hoặc sao chép văn bản từ xa; văn bản clipboard từ xa được lưu đệm trong ứng dụng sẽ xóa khi phiên kết thúc.
+Ứng dụng Android cũng đóng vai trò máy điều khiển nhận hình ảnh và âm thanh từ xa, không thu màn hình hay camera máy này. Gửi và lưu tệp qua trình chọn tệp hệ thống, không yêu cầu mở toàn bộ thư viện tệp. Văn bản clipboard chỉ truyền hoặc ghi vào máy này khi bạn chủ động gửi hoặc sao chép văn bản từ xa; văn bản clipboard từ xa được lưu đệm trong ứng dụng sẽ xóa khi phiên kết thúc.
 
 Phiên từ xa Android ưu tiên hình trong hình hệ thống để tiếp tục hiển thị hình ảnh khi bạn chuyển ứng dụng. Khi hình trong hình không khả dụng, dịch vụ foreground và thông báo kết nối giữ kết nối từ xa bạn đã thiết lập; ở nền, tạm dừng hiển thị hình ảnh cục bộ và phát âm thanh, không yêu cầu quyền cửa sổ nổi. Thông báo cho phép quay lại phiên hoặc ngắt kết nối; CPU wake lock giữ CPU hoạt động trong thời gian phiên ở nền, được nhả khi trở lại màn hình hoặc kết thúc phiên. Bạn có thể ngắt trong ứng dụng hoặc thông báo kết nối; xóa tác vụ ứng dụng cũng kết thúc phiên và dịch vụ duy trì kết nối.
 
-Điện thoại và máy tính bảng HarmonyOS chỉ làm máy điều khiển, không yêu cầu quyền ghi màn hình, gửi sự kiện bàn phím/chuột, camera hay micrô máy này; chọn tệp và thao tác clipboard do bạn chủ động kích hoạt. Phiên đã thiết lập ưu tiên hình trong hình hệ thống khi về nền, có điều khiển tắt tiếng; nếu không khả dụng thì yêu cầu tác vụ nền truyền dữ liệu và hiện thông báo hệ thống. Nếu hệ thống không cho phép hoặc dừng tác vụ nền trong khi hình trong hình không khả dụng, phiên sẽ ngắt. Chuyển về nền nhả phím từ xa; ứng dụng rảnh ở nền không giữ kết nối signaling. Sau khi cấp quyền kết nối mạng, ứng dụng kiểm tra phiên bản HarmonyOS máy này ở foreground và kiểm tra phiên bản từ xa sau kết nối; yêu cầu phiên bản không mang danh tính thiết bị hay phiên bản từ xa.
+Điện thoại và máy tính bảng HarmonyOS chỉ làm máy điều khiển, không yêu cầu quyền ghi màn hình, gửi sự kiện bàn phím/chuột hay camera máy này; chọn tệp và thao tác clipboard do bạn chủ động kích hoạt. Phiên đã thiết lập ưu tiên hình trong hình hệ thống khi về nền, có điều khiển tắt tiếng; nếu không khả dụng thì yêu cầu tác vụ nền truyền dữ liệu và hiện thông báo hệ thống. Nếu hệ thống không cho phép hoặc dừng tác vụ nền trong khi hình trong hình không khả dụng, phiên sẽ ngắt. Chuyển về nền nhả phím từ xa; ứng dụng rảnh ở nền không giữ kết nối signaling. Sau khi cấp quyền kết nối mạng, ứng dụng kiểm tra phiên bản HarmonyOS máy này ở foreground và kiểm tra phiên bản từ xa sau kết nối; yêu cầu phiên bản không mang danh tính thiết bị hay phiên bản từ xa.
 
 Ứng dụng và thành phần liên lạc dùng siêu dữ liệu tệp cục bộ, tùy chọn ứng dụng và giao diện thời gian để truyền tệp, lưu cài đặt và đo thời gian mạng, không dùng thông tin này để tạo fingerprint thiết bị hay theo dõi quảng cáo.
 
@@ -90,7 +94,7 @@ Email: [junkun.di@hotmail.com](mailto:junkun.di@hotmail.com)
 
 ## English
 
-Updated: October 15, 2026
+Updated: December 9, 2026
 
 CrossDesk respects your privacy. This policy explains how information is processed when we provide remote desktop services and how you can manage consent, locally saved content and data requests. Please read this policy before using the software.
 
@@ -104,9 +108,13 @@ If you deploy your own server or choose a server provided by another operator, t
 
 **Device connections and authentication.** To register devices, verify connection permissions, query availability and establish remote connections, the clients and server process device IDs, authentication information and presence. The server also retains device identity and authentication verification records, online and offline times, client versions and platforms, and device associations. Necessary operational and security logs support service operation, troubleshooting and abuse prevention.
 
+**Diagnostics.** Desktop, mobile, and command-line clients store a separate random diagnostic ID for each signaling service and send it during login. The server uses the ID to correlate login, remote connection and disconnect logs. Login and remote connection requests also receive event references. The client keeps details of its latest signaling or network failure, including the server, time, error code and available event reference, for you to copy when reporting a problem. Diagnostic IDs have no authentication privileges.
+
 **Necessary network information.** Connections, network address translation traversal and relay forwarding require IP addresses, ports and other network information. This supports communication and network diagnostics and does not involve reading the device's location permission. Connection services, relay services and network requests may generate related logs.
 
 **Remote-session content.** After you initiate or accept a remote connection, the software transfers content between participating devices according to the features used. This includes screens, audio, keyboard and mouse input, clipboard text and files. Such content may contain personal or work information. Connect only to devices you own or are authorized to access, and manage shared content accordingly.
+
+The controller captures your local microphone and sends audio to the selected remote device only when you turn on microphone forwarding for that session. Capture stops when you turn forwarding off or disconnect. Android, iOS and HarmonyOS mobile controllers request microphone permission when you choose to share. Sharing stops when the app enters the background or you switch to view-only mode.
 
 **Version checks.** The desktop client retrieves release information after startup. After connecting and receiving the remote host's version, the iOS and Android clients retrieve the latest desktop release information to suggest updates. These requests do not contain device IDs or the remote host's version, but the service processes network information necessary to complete the request.
 
@@ -144,13 +152,13 @@ HarmonyOS mobile uses the system Asset Store to encrypt device identities and sa
 
 **Withdrawal.** You can review the privacy policy and your authorization status or withdraw consent in Settings → Privacy → Privacy and Authorization. The client stops remote sessions, signaling and version checks, disables preview saving and clears local previews. Consent is required again before reconnecting. Agreeing again does not automatically enable preview saving. Withdrawal does not undo processing that already occurred or delete server data.
 
-**System permissions and session features.** The iOS client receives remote computer screens and audio as a controller; it does not capture the local screen, camera or microphone. Local network access supports connections to devices on your network and can be managed in system settings. File sending uses the system document picker without requiring access to the entire file library. The current iOS interface does not read or send local clipboard text. Text sent by the remote device may be written to the local clipboard during a session.
+**System permissions and session features.** The iOS client receives remote computer screens and audio as a controller; it does not capture the local screen or camera. Local network access supports connections to devices on your network and can be managed in system settings. File sending uses the system document picker without requiring access to the entire file library. The current iOS interface does not read or send local clipboard text. Text sent by the remote device may be written to the local clipboard during a session.
 
-The Android client also receives remote screens and audio as a controller and does not capture the local screen, camera or microphone. Sending and saving files uses the system document picker without requiring access to the entire file library. Clipboard text is transmitted or written locally only when you explicitly send text or copy remote text. The app clears cached remote clipboard text when the session ends.
+The Android client also receives remote screens and audio as a controller and does not capture the local screen or camera. Sending and saving files uses the system document picker without requiring access to the entire file library. Clipboard text is transmitted or written locally only when you explicitly send text or copy remote text. The app clears cached remote clipboard text when the session ends.
 
 Android remote sessions prefer system picture-in-picture to continue displaying video when you switch apps. If picture-in-picture is unavailable, a foreground service and connection notification maintain the remote connection you have established. Local video rendering and audio playback pause in the background; no overlay permission is requested. Notification permission provides return and disconnect actions. A CPU wake lock helps maintain the connection while the session is backgrounded and is released on foreground return or session end. You can disconnect in the app or its connection notification; removing the app task also ends the session and its foreground service.
 
-HarmonyOS phones and tablets act only as controllers and do not request local screen recording, input injection, camera or microphone permissions. File selection and clipboard actions are user initiated. An established session prefers system picture-in-picture with a mute control when backgrounded. If unavailable, the app requests a data-transfer background task with a system notification. The session ends if the system disallows or stops that task while picture-in-picture is unavailable. Backgrounding releases remote keys; idle background sessions do not retain signaling. After network consent, the foreground app checks the local HarmonyOS version and checks the remote version after connection. These requests contain neither device identity nor the remote version.
+HarmonyOS phones and tablets act only as controllers and do not request local screen recording, input injection or camera permissions. File selection and clipboard actions are user initiated. An established session prefers system picture-in-picture with a mute control when backgrounded. If unavailable, the app requests a data-transfer background task with a system notification. The session ends if the system disallows or stops that task while picture-in-picture is unavailable. Backgrounding releases remote keys; idle background sessions do not retain signaling. After network consent, the foreground app checks the local HarmonyOS version and checks the remote version after connection. These requests contain neither device identity nor the remote version.
 
 The app and its communication components use local file metadata, preferences and timing APIs for file transfer, settings and network timing, not for device fingerprinting or advertising tracking.
 

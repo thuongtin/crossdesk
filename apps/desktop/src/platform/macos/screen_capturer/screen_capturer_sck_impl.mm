@@ -29,6 +29,7 @@
 #include <display_stream_id.h>
 #include "rd_log.h"
 #include "sdr_color.h"
+#include "video_resolution_limit.h"
 #include "privacy_controller.h"
 #include "../privacy/privacy_capture_state.h"
 #include <algorithm>
@@ -236,6 +237,8 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSckImpl : public ScreenCapturer {
   void SetCaptureDisplays(const std::vector<CGDirectDisplayID>& display_ids);
   bool invalid_stream_id_logged_ = false;
   bool native_output_logged_ = false;
+  // Only the primary capturer owns privacy transitions. Independent streams
+  // follow the published covers and must keep their requested physical target.
   PrivacyController* privacy_ = nullptr;
   uint64_t configuration_generation_ = 0;
   bool configuration_in_flight_ = false;
@@ -308,6 +311,7 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSckImpl : public ScreenCapturer {
   // Currently selected display, or 0 if the full desktop is selected. This capturer does not
   // support full-desktop capture, and will fall back to the first display.
   CGDirectDisplayID current_display_ = 0;
+  bool capturing_privacy_display_ = false;
   int initial_monitor_index_ = 0;
   int current_monitor_index_ = 0;
   std::string current_stream_id_;
@@ -760,44 +764,69 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       logical_index = 0;
     }
 
-    std::vector<uint32_t> listed;
-    listed.reserve(content.displays.count);
-    for (SCDisplay *display in content.displays) {
-      listed.push_back(display.displayID);
-    }
-    // The slot keeps the display it was opened for apart from the one it
-    // captures now, so a fallback ends once the requested display is listed
-    // again. The built-in panel can briefly disappear from ScreenCaptureKit
-    // on wake: wait for it while CoreGraphics reports it online, but only for
-    // a grace period, so a panel that stays missing cannot keep viewers from
-    // a display that is still available.
     const auto requested_it = display_id_map_.find(logical_index);
     const CGDirectDisplayID requested =
         requested_it == display_id_map_.end() ? kCGNullDirectDisplay
                                               : requested_it->second;
-    // WindowServer returns UINT32_MAX for queries against a retired display,
-    // so a removed placeholder must not count as an online or mirrored panel.
-    const bool requested_online =
-        requested != kCGNullDirectDisplay && CGDisplayIsOnline(requested) == 1;
-    const bool requested_builtin_online =
-        requested_online && CGDisplayIsBuiltin(requested) == 1;
-    // A display that mirrors another is not listed. Its mirror source shows
-    // the same picture, and the slot returns once mirroring ends.
-    const CGDirectDisplayID mirror_source =
-        requested_online ? CGDisplayMirrorsDisplay(requested) : kCGNullDirectDisplay;
-    const CaptureDisplayChoice choice = ChooseCaptureDisplay(
-        listed, requested, current_display_, requested_builtin_online,
-        logical_index, builtin_panel_wait_, Clock::now(), mirror_source);
-    if (choice.gave_up_on_builtin) {
-      LOG_WARN("Built-in display {} is still missing from ScreenCaptureKit; "
-               "falling back to another display",
-               requested);
-    }
-    if (choice.index >= 0) {
-      // The viewer and input still use the selected slot, even when SCK
-      // falls back to another display. Bind that slot to the new geometry
-      // once the stream captures it.
-      captured_display = content.displays[choice.index];
+    // Display-off privacy captures the isolated virtual display instead of
+    // the slot's physical one. Leaving that mode returns the slot to the
+    // display it was opened for.
+    const auto privacy_display = GetMacPrivacyCaptureState().display_off_target;
+    if (capturing_privacy_display_ && !privacy_display) current_display_ = requested;
+    capturing_privacy_display_ = privacy_display != 0;
+    if (privacy_display) {
+      // Only the primary capturer owns privacy transitions. Independent
+      // streams capture nothing while the physical displays are off.
+      if (privacy_) {
+        for (SCDisplay *display in content.displays) {
+          if (display.displayID == privacy_display) {
+            captured_display = display;
+            break;
+          }
+        }
+      }
+    } else {
+      std::vector<uint32_t> listed;
+      listed.reserve(content.displays.count);
+      for (SCDisplay *display in content.displays) {
+        listed.push_back(display.displayID);
+      }
+      // The slot keeps the display it was opened for apart from the one it
+      // captures now, so a fallback ends once the requested display is listed
+      // again. The built-in panel can briefly disappear from ScreenCaptureKit
+      // on wake: wait for it while CoreGraphics reports it online, but only for
+      // a grace period, so a panel that stays missing cannot keep viewers from
+      // a display that is still available.
+      // WindowServer returns UINT32_MAX for queries against a retired display,
+      // so a removed placeholder must not count as an online or mirrored panel.
+      const bool requested_online =
+          requested != kCGNullDirectDisplay && CGDisplayIsOnline(requested) == 1;
+      const bool requested_builtin_online =
+          requested_online && CGDisplayIsBuiltin(requested) == 1;
+      // A display that mirrors another is not listed. Its mirror source shows
+      // the same picture, and the slot returns once mirroring ends.
+      const CGDirectDisplayID mirror_source =
+          requested_online ? CGDisplayMirrorsDisplay(requested) : kCGNullDirectDisplay;
+      const CaptureDisplayChoice choice = ChooseCaptureDisplay(
+          listed, requested, current_display_, requested_builtin_online,
+          logical_index, builtin_panel_wait_, Clock::now(), mirror_source);
+      if (choice.gave_up_on_builtin && privacy_) {
+        LOG_WARN("Built-in display {} is still missing from ScreenCaptureKit; "
+                 "falling back to another display",
+                 requested);
+      }
+      if (choice.index >= 0) {
+        const CGDirectDisplayID chosen = listed[choice.index];
+        // Independent streams must keep their requested physical target: a
+        // detached display window never shows another display in its place.
+        // The viewer and input of the primary stream still use the selected
+        // slot when SCK falls back to another display. Bind that slot to the
+        // new geometry once the stream captures it.
+        if (privacy_ || requested == kCGNullDirectDisplay || chosen == requested ||
+            chosen == mirror_source) {
+          captured_display = content.displays[choice.index];
+        }
+      }
     }
 
     if (captured_display) {
@@ -816,9 +845,10 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       current_monitor_index_ = logical_index;
       current_display_ = new_display;
       current_stream_id_ = stable_stream_id;
-      if (requested == kCGNullDirectDisplay) {
+      if (requested == kCGNullDirectDisplay && !privacy_display) {
         // A slot reserved before any display was listed adopts its first
-        // capture as the display it asks for from now on.
+        // capture as the display it asks for from now on. The privacy virtual
+        // display is never adopted, so the slot returns to a physical one.
         display_id_map_[logical_index] = new_display;
       }
 
@@ -874,6 +904,12 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
            generation, privacy_capture.revision, excluded_ids.size(),
            excluded.count);
   if (!privacy_filter_complete) {
+    if (!privacy_) {
+      // A detached window can open after the local covers are already opaque.
+      // Start its stream only with a complete exclusion, even on its first frame.
+      RetryPrivacyFilter();
+      return;
+    }
     bool wait_for_windows, layout_settling;
     {
       std::lock_guard lock(lock_);
@@ -883,7 +919,7 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
     // A departing display may take its window out of SCK's list before
     // AppKit publishes the replacement covers. Keep the last complete filter.
     if (privacy_capture.applied_revision == privacy_capture.revision && !layout_settling) {
-      if (privacy_) privacy_->Fail("ScreenCaptureKit could not enumerate every privacy cover");
+      privacy_->Fail("ScreenCaptureKit could not enumerate every privacy cover");
       return; // Preserve the existing exclusion until recovery removes covers.
     }
     if (wait_for_windows) {
@@ -911,8 +947,21 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
   config.colorMatrix = kCGDisplayStreamYCbCrMatrix_ITU_R_601_4;
   config.colorSpaceName = kCGColorSpaceSRGB;
   config.showsCursor = show_cursor;
-  config.width = filter.contentRect.size.width * filter.pointPixelScale;
-  config.height = filter.contentRect.size.height * filter.pointPixelScale;
+  const CGSize points = filter.contentRect.size;
+  const CGFloat scale = filter.pointPixelScale;
+  const CGFloat physical_width = points.width * scale;
+  const CGFloat physical_height = points.height * scale;
+  constexpr int kMaxDimension = std::numeric_limits<int>::max();
+  if (!(physical_width >= 2 && physical_width <= kMaxDimension &&
+        physical_height >= 2 && physical_height <= kMaxDimension)) {
+    RecoverCapture(generation, "Invalid ScreenCaptureKit display dimensions");
+    return;
+  }
+  // Ask SCK for an even NV12 surface within the same pixel budget as the encoder.
+  const auto [width, height] = minirtc::FitVideoResolution(
+      static_cast<int>(physical_width), static_cast<int>(physical_height), 0, 0);
+  config.width = width;
+  config.height = height;
   config.captureResolution = SCCaptureResolutionAutomatic;
   std::unique_lock<std::mutex> lock(lock_);
   config.minimumFrameInterval = CMTimeMake(1, fps_);
@@ -924,6 +973,13 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
     return;
   }
   configuration_in_flight_ = true;
+
+  if ((width != physical_width || height != physical_height) &&
+      (!applied_configuration_ || config.width != applied_configuration_.width ||
+       config.height != applied_configuration_.height)) {
+    LOG_INFO("Requesting macOS capture at {}x{} for a {}x{} display",
+             width, height, physical_width, physical_height);
+  }
 
   if (stream_) {
     SckHelper* helper = helper_;
@@ -1012,7 +1068,7 @@ void ScreenCapturerSckImpl::ConfigurationFinished(SCStream* source, uint64_t gen
       applied_filter_revision_ = revision;
       if (privacy_) privacy_->CaptureChanged(true);
       if (complete && !refresh) {
-        if (AcknowledgeMacPrivacyCapture(revision))
+        if (!privacy_ || AcknowledgeMacPrivacyCapture(revision))
           awaiting_recovery_filter_ = false;
         else
           refresh = true;
@@ -1174,7 +1230,7 @@ bool ScreenCapturerSckImpl::CheckCaptureHealth(uint64_t session) {
                                               : requested_it->second;
     const bool fallback_active =
         !failure && !recovery_pending_ && !configuration_in_flight_ &&
-        DeliveringFramesLocked() &&
+        !capturing_privacy_display_ && DeliveringFramesLocked() &&
         requested != kCGNullDirectDisplay && requested != current_display_ &&
         CGDisplayIsOnline(requested) == 1;
     if (fallback_return_probe_.Due(fallback_active, now)) {
@@ -1298,6 +1354,11 @@ void ScreenCapturerSckImpl::OnNewCVPixelBuffer(SCStream* source,
     invalid_stream_id_logged_ = false;
     restarted = !received_frame_ || suspended_since_ != Clock::time_point{};
     received_frame_ = true;
+    if (capturing_privacy_display_ && privacy_) {
+      const auto state = GetMacPrivacyCaptureState();
+      if (state.display_off_target == current_display_ && current_display_ &&
+          applied_filter_revision_ == state.revision) privacy_->NoteDisplayOffFrame();
+    }
     suspended_since_ = {};
     recovery_attempt_ = 0;
     callback = _on_data;

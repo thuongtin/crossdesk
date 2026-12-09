@@ -291,11 +291,18 @@ Mã tương ứng: [kết nối LAN với runtime máy tính](../apps/desktop/sr
 | --- | --- |
 | `connection_mode = id / ip` | Chế độ đầu vào kết nối, hiển thị thông tin xác thực và danh sách gần đây của cửa sổ chính; lưu sau chuyển, khôi phục lần khởi động sau |
 | `enable_ip_direct = true / false` | Công tắc chính tính năng IP, mặc định bật; kiểm soát tồn tại trình quản lý LAN và lắng nghe |
+| `ip_direct_only = true / false` | Mặc định tắt; chính sách chỉ chạy IP, chặn tạo và kết nối lại Peer lắng nghe ID cũng như Peer phiên đi ra. Khác với chế độ của cửa sổ chính |
 | Thư mục danh tính LAN | Thư mục con `lan` của cấu hình ứng dụng, lưu ID nội bộ, chứng chỉ, mật khẩu và cổng mỗi IP |
 | Bản ghi gần đây `cloud_id` | Lưu thiết bị ID và mật khẩu tùy chọn ghi nhớ, dùng quy trình trạng thái trực tuyến và nhóm hiện có |
 | Bản ghi gần đây `lan_direct` | Lưu ID nội bộ kết nối hiện tại trả về, IP/cổng gần nhất và mật khẩu tùy chọn; hiển thị riêng bản ghi ID |
 
 Chuyển cửa sổ chính về ID không ngừng lắng nghe LAN hay tự ngắt phiên LAN hiện có. Chỉ bỏ chọn “Bật kết nối IP” rồi lưu mới ngắt phiên LAN, giải phóng cổng lắng nghe, về ID và ẩn nút chế độ; phiên ID hiện có vẫn chạy. Bật lại khôi phục mật khẩu, cổng và lịch sử gần đây cũ.
+
+Khi bật “Chỉ kết nối IP trực tiếp”, runtime trước tiên dừng tạo/thử lại phiên ID, rồi dọn Peer lắng nghe ID và Peer đi ra (kể cả phiên đang thương lượng hoặc đi qua relay TURN). LAN dùng SessionManager và Direct Peer riêng, không bị dọn; trạng thái xác thực, danh sách tin cậy và giới hạn tần suất đều không bị đặt lại. Giao diện chỉ xác nhận có hiệu lực sau khi dọn xong ID Peer; máy chủ có thể cập nhật trạng thái trực tuyến của thiết bị muộn hơn. ID, mật khẩu, bản ghi khôi phục đổi mật khẩu và cấu hình tín hiệu cũ không bị xóa, tắt chính sách thì dùng lại.
+
+Trên Windows, GUI thường lưu và thực thi chính sách trực tiếp. Khi dùng host thường trú, proxy cục bộ của GUI chỉ dùng cho IPC cùng phiên đã xác thực (bản thân nó không kết nối tín hiệu); host SYSTEM chịu trách nhiệm lưu bền snapshot của máy, đóng ID Peer, rồi báo trạng thái đã áp dụng về GUI. Đồng bộ cài đặt chung không có quyền ghi đè chính sách. Khi IPC ngắt hoặc phiên bản host không tương thích thì không được báo thành công; yêu cầu bị gián đoạn sẽ lấy báo cáo của host làm chuẩn sau khi kết nối lại. Chính sách được giữ qua các đường GUI tách khỏi host, đăng xuất, khởi động lại và thử lại. Lắng nghe LAN vẫn chỉ chạy trong GUI của người dùng thường.
+
+Tiến trình nền đồ họa trên Linux chỉ giám sát và khởi động lại GUI, không chạy RTC riêng; mặc định kế thừa cùng người dùng và cấu hình XDG. Lối vào headless trên terminal trước đây chỉ chạy ID, gặp cấu hình chỉ IP thì từ chối khởi động rõ ràng. Các phiên bản độc lập được khởi động thủ công bằng người dùng khác, volume container hoặc `XDG_CACHE_HOME` / `XDG_CONFIG_HOME` khác cần cấu hình riêng.
 
 ID thiết bị trong lịch sử LAN dùng lưu hồ sơ, không xác nhận danh tính máy từ xa. Kết nối lại dùng IP/cổng bản ghi trước; dấu `LAN` trên giao diện biểu thị loại kết nối, không đại diện kết quả truy vấn trực tuyến máy chủ. Cả hai chế độ đều có thể ghi thiết bị mà không lưu mật khẩu.
 

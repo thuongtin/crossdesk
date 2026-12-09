@@ -11,6 +11,10 @@ export global PostcardStyle {
     out property <color> separator: #8f9088;
     out property <color> text: #191a17;
     out property <color> muted: #66685f;
+    // Chữ phụ cỡ thường: cần tương phản tối thiểu 4.5:1 trên mọi nền Postcard, kể cả pressed-surface
+    // (#5f6158 đạt 4.55:1 ở đó, còn muted chỉ đạt 4.1:1). main_window.slint dùng PostcardStyle
+    // dưới tên WorkbenchStyle nên phải có đủ thuộc tính của WorkbenchStyle.
+    out property <color> muted-text: #5f6158;
     out property <color> accent: #bd4118;
     out property <color> success: #62954a;
 }

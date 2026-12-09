@@ -1,10 +1,12 @@
 // Do fork sở hữu: kiểm tra chữ trên cửa sổ chính ở mọi ngôn ngữ, nhiều mức scale
 // DPI và vùng làm việc nhỏ, render MainWindow thật bằng software renderer. Thanh
 // công cụ (thanh chuyển chế độ ID/IP, DeskHub, More) và nút Kết nối phải chừa lề
-// quanh chữ; nhãn, placeholder và lời gợi ý không được chạm mép khung (Text của
-// Slint cắt chữ ở mép khung); tiêu đề và phụ đề thẻ máy này không bị rút gọn bằng
-// dấu "…". Khi đặt CROSSDESK_MAIN_WINDOW_EVIDENCE_DIR, test xuất thêm ảnh PPM của
-// cửa sổ chính ở các trạng thái thường gặp để soát chữ tràn bằng mắt.
+// quanh chữ; placeholder và lời gợi ý không được chạm mép khung (Text của Slint cắt
+// chữ ở mép khung), nhãn địa chỉ từ xa nằm trong khung và còn xuống dòng; tiêu đề và
+// phụ đề thẻ máy này cùng tiêu đề danh sách gần đây (chung hàng với thanh
+// Outgoing/Incoming) không bị rút gọn bằng dấu "…". Khi đặt
+// CROSSDESK_MAIN_WINDOW_EVIDENCE_DIR, test xuất thêm ảnh PPM của cửa sổ chính ở các
+// trạng thái thường gặp để soát chữ tràn bằng mắt.
 #include "slint_layout_test_support.h"
 
 #include <algorithm>
@@ -37,6 +39,17 @@ constexpr float kClipMargin = 4.0f;
 // Chữ wrap: word-wrap tự xuống dòng ở ranh giới từ nên một dòng vừa khít có thể dừng rất
 // sát mép mà không mất nét nào; chỉ coi là bị cắt khi nét chạm hẳn mép khung.
 constexpr float kWrapMargin = 1.0f;
+// Nhãn địa chỉ từ xa chỉ cần nét chữ nằm trong khung, không đòi khoảng trống ở mép phải.
+// wrap: word-wrap của Slint ngắt cả từ quá dài nên chữ không thể bị cắt ngang; từ Slint
+// 1.19 một dòng vừa khít trải tới đúng mép khung, nên ở scale lẻ nét cuối rơi vào cột pixel
+// cuối (pt-BR ở 150%, vi ở vùng làm việc 1280x800), trông y hệt chữ bị cắt. Việc nhãn còn
+// xuống dòng được VerifyRemoteLabelWraps kiểm riêng bằng một chuỗi thử dài.
+constexpr float kWordWrapEdge = 0.0f;
+// Chuỗi thử dài hơn hẳn khung nhãn 150px; không có chữ có chân (g, j, p, q, y) để hai dòng
+// không dính thành một dải hàng.
+constexpr const char* kWrapProbeText = "Remote host name or address set here";
+// Chỉ số của nhãn địa chỉ từ xa ở chế độ IP trong GalleryStrings.texts.
+constexpr std::size_t kRemoteAddressText = 234;
 
 // Hàng nhập ID trong hero, tính từ mép trên vùng nội dung (khớp main_window.slint).
 constexpr float kHeroLeft = 28.0f;
@@ -73,7 +86,8 @@ constexpr float kHeadingSize = 62.0f;
 constexpr float kRecentPanelLeft = 8.0f;
 constexpr float kRecentPanelReserve = 380.0f;
 constexpr float kRecentListInset = 20.0f;
-constexpr float kEmptyCardTop = 322.0f + 50.0f + 6.0f;
+constexpr float kRecentPanelTop = 322.0f;
+constexpr float kEmptyCardTop = kRecentPanelTop + 50.0f + 6.0f;
 constexpr float kEmptyCardHeight = 124.0f;
 constexpr float kEmptyTextLeft = 84.0f;
 constexpr float kEmptyTextRightInset = 20.0f;
@@ -82,6 +96,16 @@ constexpr float kEmptyTextRightInset = 20.0f;
 constexpr float kEmptyParagraphGap = 8.0f;
 constexpr float kEmptyHeadingSize = 14.0f;
 constexpr float kEmptyHintSize = 12.0f;
+// Hàng tiêu đề danh sách gần đây cao 38px: tiêu đề cỡ tối đa 24px, rồi cách 12px là thanh
+// Outgoing/Incoming (cao 28px, canh giữa hàng) mà khối màu nhấn bắt đầu sau mép trái 2px,
+// rồi tới bộ lọc nhóm rộng 155px sát mép phải panel (lùi 20px). Khung quét tiêu đề dừng
+// thêm 2px trước mép trái thanh để viền xám của thanh (và pixel pha trộn của viền khi scale
+// lẻ) không bị tính là nét chữ.
+constexpr float kRecentHeadingHeight = 38.0f;
+constexpr float kRecentHeadingSize = 24.0f;
+constexpr float kHistoryPillInset = 2.0f;
+constexpr float kHistoryOutlineClear = 2.0f;
+constexpr float kGroupFilterWidth = 155.0f;
 
 const std::vector<DisplayCase>& DisplayCases() {
   static const std::vector<DisplayCase> cases = SelectDisplayCases(kDisplayEnv);
@@ -618,9 +642,70 @@ bool VerifyEmptyState(Fixture& fixture, bool lan_mode, int group, const std::str
   return ok;
 }
 
-// Hàng nhập ID của hero: nút Kết nối chừa lề quanh chữ, nhãn bên trái và
-// placeholder trong ô nhập không chạm mép khung. button_out nhận vị trí nút để so với
-// trạng thái đang kết nối.
+// Tiêu đề danh sách gần đây chung hàng với thanh Outgoing/Incoming mà upstream thêm ở
+// v1.7.9-1: tiêu đề phải hiện đủ, không bị rút thành "…", và dừng trước thanh đó. Thanh
+// nằm ngay sau khung tiêu đề nên vị trí của nó (mép trái khối màu nhấn trừ 2px) cho biết
+// khung tiêu đề rộng bao nhiêu.
+bool VerifyRecentHeading(Fixture& fixture, bool lan_mode, const std::string& label) {
+  auto& screen = fixture.screen();
+  fixture.main().set_lan_mode(lan_mode);
+  fixture.ParkPointer();
+  const std::string where = label + (lan_mode ? " IP mode" : " ID mode") + " recent heading";
+  const float top = fixture.ContentTop() + kRecentPanelTop;
+  const float left = kRecentPanelLeft + kRecentListInset;
+  const float filter_left = kRecentPanelLeft + fixture.DesignWidth() - kRecentPanelReserve -
+                            kRecentListInset - kGroupFilterWidth;
+  const int middle = Px(fixture, top + kRecentHeadingHeight / 2);
+  const auto pills = Runs(screen, middle, Px(fixture, left), Px(fixture, filter_left) - 1,
+                          AccentFill);
+  if (!Check(!pills.empty(), where + ": the history switch must show beside the heading")) {
+    WriteFailureFrame(screen, kEvidenceEnv, where);
+    return false;
+  }
+  const float switch_left = pills.front().begin / fixture.Physical(1.0f) - kHistoryPillInset;
+  const float heading_right = switch_left - kHistoryOutlineClear;
+  const auto background =
+      screen.At(Px(fixture, kRecentPanelLeft + 4.0f), Px(fixture, top + kRecentHeadingHeight / 2));
+  const bool ok = VerifySingleLine(fixture, where, left, heading_right, top,
+                                   top + kRecentHeadingHeight, background, kRecentHeadingSize);
+  if (!ok) WriteFailureFrame(screen, kEvidenceEnv, where);
+  return ok;
+}
+
+// Nhãn địa chỉ từ xa (chế độ IP) phải còn wrap: word-wrap: đổi tạm chuỗi của nhãn thành
+// kWrapProbeText, dài hơn hẳn khung, rồi đếm số dòng chữ trong khung. Bỏ word-wrap thì chuỗi
+// thử chỉ còn một dòng bị cắt ở mép phải, điều mà kWordWrapEdge không còn bắt được.
+bool VerifyRemoteLabelWraps(Fixture& fixture, const std::string& where,
+                            const slint::Rgb8Pixel& background) {
+  auto& screen = fixture.screen();
+  auto& strings = fixture.main().global<crossdesk::ui::GalleryStrings>();
+  const auto original = strings.get_texts();
+  std::vector<slint::SharedString> texts;
+  for (std::size_t i = 0; i < original->row_count(); ++i) texts.push_back(*original->row_data(i));
+  if (!Check(texts.size() > kRemoteAddressText,
+             where + ": the remote address string must exist"))
+    return false;
+  texts[kRemoteAddressText] = kWrapProbeText;
+  strings.set_texts(std::make_shared<slint::VectorModel<slint::SharedString>>(texts));
+  screen.Settle();
+  const float top = fixture.ContentTop() + kRemoteLabelTop;
+  const auto lines = InkRowBands(screen, Px(fixture, kRemoteLabelLeft),
+                                 Px(fixture, kRemoteLabelLeft + kRemoteLabelWidth) - 1,
+                                 Px(fixture, top), Px(fixture, top + kRemoteLabelHeight) - 1,
+                                 background, 1);
+  const bool ok = Check(lines.size() >= 2, where + ": the remote address label must wrap a long "
+                                                   "string onto a second line (lines " +
+                                               std::to_string(lines.size()) + ")");
+  // Ghi ảnh khi lỗi trước khi trả chuỗi gốc để ảnh còn chuỗi thử.
+  if (!ok) WriteFailureFrame(screen, kEvidenceEnv, where + " remote label wrap");
+  strings.set_texts(original);
+  screen.Settle();
+  return ok;
+}
+
+// Hàng nhập ID của hero: nút Kết nối chừa lề quanh chữ, nhãn bên trái nằm trong khung
+// (và xuống dòng ở chế độ IP), placeholder trong ô nhập không chạm mép khung. button_out
+// nhận vị trí nút để so với trạng thái đang kết nối.
 bool VerifyConnectRow(Fixture& fixture, bool lan_mode, const std::string& label,
                       Span* button_out = nullptr) {
   auto& screen = fixture.screen();
@@ -637,7 +722,8 @@ bool VerifyConnectRow(Fixture& fixture, bool lan_mode, const std::string& label,
   ok &= VerifyTextEndsInside(fixture, where + " remote address label", kRemoteLabelLeft,
                              kRemoteLabelLeft + kRemoteLabelWidth, top + kRemoteLabelTop,
                              top + kRemoteLabelTop + kRemoteLabelHeight, hero_background,
-                             kWrapMargin);
+                             kWordWrapEdge);
+  if (lan_mode) ok &= VerifyRemoteLabelWraps(fixture, where, hero_background);
   const float input_right = button.begin / fixture.Physical(1.0f) - kConnectGap;
   const auto field_background = screen.At(Px(fixture, kInputLeft + 4.0f),
                                           Px(fixture, top + kConnectRowTop + 6.0f));
@@ -834,6 +920,8 @@ int main() {
       ok &= VerifyConnectRow(fixture, true, label, &ip_button);
       ok &= VerifyConnecting(fixture, false, id_button, label);
       ok &= VerifyConnecting(fixture, true, ip_button, label);
+      ok &= VerifyRecentHeading(fixture, false, label);
+      ok &= VerifyRecentHeading(fixture, true, label);
       fixture.ClearRecentConnections();
       ok &= VerifyEmptyState(fixture, false, 0, label);
       ok &= VerifyEmptyState(fixture, false, 1, label);

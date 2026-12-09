@@ -13,6 +13,9 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
   9 ssh không có -n nuốt stdin                 -> ssh-stdin, shellcheck
+ 10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
+ 11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
+ 12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
 Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
@@ -642,6 +645,56 @@ def gate_installer_language(context):
             problems.append(f"{NSIS_STRINGS}: the English text of {name} contains CJK characters")
     if not entries:
         problems.append(f"{NSIS_STRINGS}: no LangString entries found")
+    problems += check_installer_translations(text, languages, entries)
+    return problems
+
+
+# Lệnh NSIS hiện chữ cho người dùng; chữ của chúng phải đến từ $(CD_*) hoặc chuỗi có sẵn của NSIS.
+NSIS_TEXT_COMMAND = re.compile(
+    r"^(MessageBox|DetailPrint|Caption|SubCaption|BrandingText|MiscButtonText|"
+    r"!define\s+MUI_\w*(?:TEXT|TITLE|INFO)\w*|!insertmacro\s+MUI_HEADER_TEXT|"
+    r"\$\{NSD_Create\w+\}|\$\{NSD_SetText\}|SendMessage\s+.*WM_SETTEXT)\b")
+NSIS_QUOTED = re.compile(r'"((?:[^"$]|\$.)*?)"')
+# Những phần không phải chữ hiển thị: $(LangString), ${define}, $\r, $0, $R1, $VAR, tiền tố STR:.
+NSIS_NON_TEXT = re.compile(r"\$\([^)]*\)|\$\{[^}]*\}|\$\\.|\$\$|\$[A-Za-z_]\w*|\$[0-9]|^STR:")
+
+
+def check_installer_translations(script, mui_languages, entries):
+    """Mọi chuỗi bộ cài hiện ra phải là LangString có đủ bản dịch cho mọi ngôn ngữ MUI.
+
+    Upstream thêm MessageBox, DetailPrint hay trang mới bằng chữ cứng tiếng Anh hoặc tiếng Trung,
+    nên bản merge nào quên chuyển chúng sang installer_strings.nsh sẽ hiện chữ không dịch (hoặc
+    tiếng Trung) cho người dùng Việt.
+    """
+    problems = []
+    defined = {}
+    for name, language, _ in entries:
+        defined.setdefault(name, set()).add(language)
+    expected = {language.upper() for language in mui_languages}
+    for name in sorted(defined):
+        missing = sorted(expected - defined[name])
+        if missing:
+            problems.append(f"{NSIS_STRINGS}: {name} has no text for {', '.join(missing)}")
+        extra = sorted(defined[name] - expected)
+        if extra:
+            problems.append(f"{NSIS_STRINGS}: {name} has text for {', '.join(extra)}, "
+                            f"which has no MUI_LANGUAGE in {NSIS_SCRIPT}")
+    used = set()
+    for number, raw in enumerate(script.split("\n"), 1):
+        line = strip_nsis_comment(raw).strip()
+        for name in re.findall(r"\$\((CD_\w+)\)", line):
+            used.add(name)
+            if name not in defined:
+                problems.append(f"{NSIS_SCRIPT}:{number}: $({name}) is not defined in {NSIS_STRINGS}")
+        if not NSIS_TEXT_COMMAND.match(line):
+            continue
+        for literal in NSIS_QUOTED.findall(line):
+            leftover = NSIS_NON_TEXT.sub("", literal)
+            if re.search(r"[^\W\d_]", leftover):
+                problems.append(f"{NSIS_SCRIPT}:{number}: hard-coded text {literal!r}; "
+                                f"add a LangString to {NSIS_STRINGS} and use $(CD_...)")
+    for name in sorted(set(defined) - used):
+        problems.append(f"{NSIS_STRINGS}: {name} is not used by {NSIS_SCRIPT}")
     return problems
 
 
@@ -1353,6 +1406,378 @@ def compile_cxx(compiler, sources, output, includes=(), timeout=600):
     if result.returncode != 0:
         return "\n".join((result.stderr or result.stdout).strip().splitlines()[:25])
     return None
+
+
+SLINT_UI_DIR = "apps/desktop/src/gui/ui"
+# Chú thích bị thay bằng khoảng trắng cùng độ dài để số dòng trong báo cáo vẫn đúng; chuỗi được giữ
+# nguyên để "//" trong URL không bị coi là chú thích.
+SLINT_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
+SLINT_GLOBAL = re.compile(r"(?<![\w-])global\s+([A-Za-z_][\w-]*)\s*\{")
+SLINT_MEMBER = re.compile(
+    r"(?<![\w-])(?:(?:in|out|in-out|private)\s+)?"
+    r"(?:property\s*(?:<[^>;]*>)?|callback|(?:(?:public|pure|protected)\s+)*function)\s+([A-Za-z_][\w-]*)")
+SLINT_IMPORT = re.compile(r"(?<![\w-])import\s*\{([^}]*)\}\s*from\s*\"([^\"]+)\"")
+SLINT_ACCESS = re.compile(r"(?<![\w.-])([A-Za-z_][\w-]*)\.([A-Za-z_][\w-]*)")
+
+
+def strip_slint_comments(text):
+    def blank(match):
+        token = match.group(0)
+        return token if token.startswith('"') else re.sub(r"[^\n]", " ", token)
+
+    return SLINT_TOKEN.sub(blank, text)
+
+
+def slint_globals(text):
+    """Trả về {tên global: tập thành viên} cho mọi khối `global X { ... }` trong một tệp Slint."""
+    found = {}
+    for match in SLINT_GLOBAL.finditer(text):
+        depth, end = 1, match.end()
+        while end < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+        found[match.group(1)] = set(SLINT_MEMBER.findall(text[match.end():end]))
+    return found
+
+
+@gate("slint-style-members", 10)
+def gate_slint_style_members(context):
+    """Mọi `Global.thành-viên` trong giao diện Slint phải có trong global mà tên đó trỏ tới.
+
+    main_window.slint nhập `PostcardStyle as WorkbenchStyle`, nên mỗi thuộc tính upstream thêm vào
+    WorkbenchStyle mà PostcardStyle chưa có chỉ lộ ra khi biên dịch Slint trong bản build release.
+    """
+    root = context.root
+    directory = root / SLINT_UI_DIR
+    sources = {path.resolve(): strip_slint_comments(path.read_text(encoding="utf-8"))
+               for path in sorted(directory.rglob("*.slint"))}
+    if not sources:
+        return [f"{SLINT_UI_DIR}: no .slint files found"]
+    defined = {path: slint_globals(text) for path, text in sources.items()}
+    if not any(defined.values()):
+        return [f"{SLINT_UI_DIR}: no Slint globals found; the parser in this gate is out of date"]
+    problems, checked, aliased = Counter(), 0, False
+    first_line = {}
+    for path, text in sources.items():
+        # Tên cục bộ -> (tệp định nghĩa, tên global gốc).
+        scope = {name: (path, name) for name in defined[path]}
+        for names, source in SLINT_IMPORT.findall(text):
+            target = (path.parent / source).resolve()
+            for item in filter(None, (part.strip() for part in names.split(","))):
+                original, _, local = (part.strip() for part in item.partition(" as "))
+                if original in defined.get(target, {}):
+                    scope[local or original] = (target, original)
+                    aliased |= bool(local) and local != original
+        for match in SLINT_ACCESS.finditer(text):
+            local, member = match.group(1), match.group(2).rstrip("-")
+            if local not in scope:
+                continue
+            checked += 1
+            owner, original = scope[local]
+            if member in defined[owner][original]:
+                continue
+            key = (relative(root, path), local, member, original, relative(root, owner))
+            problems[key] += 1
+            first_line.setdefault(key, text.count("\n", 0, match.start()) + 1)
+    if not checked or not aliased:
+        return [f"{SLINT_UI_DIR}: found no aliased style global references; the parser in this gate is out of date"]
+    report = []
+    for key, count in sorted(problems.items()):
+        name, local, member, original, owner = key
+        report.append(f"{name}:{first_line[key]}: {local}.{member} ({count}x) is not a member of {original} in {owner}")
+    return report
+
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 11: build Linux của fork (bản sao tay các bước CI chạy trong rootfs) lệch khỏi CI upstream.
+# ---------------------------------------------------------------------------------------------
+
+LINUX_CI_WORKFLOW = ".github/workflows/build.yml"
+LINUX_CI_DEPENDENCY_STEP = "Ensure Linux desktop build dependencies"
+LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
+LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
+VERIFY_BUILD_IMAGE = "docker/linux-build/verify-build-image.sh"
+SHELL_ARRAY_WORD = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\[[@*]\]\}")
+SHELL_SEPARATOR = re.compile(r"&&|\|\||[;|]")
+WORKFLOW_STEP = re.compile(r"(?m)^([ \t]*)- name:[ \t]*(.+?)[ \t]*$")
+LIB_ASSIGNMENT = re.compile(r'(?m)^([A-Z_][A-Z0-9_]*)="([^"$`\\]*)"[ \t]*$')
+SETENV_FROM_VARIABLE = re.compile(r'--setenv[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]+"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"')
+RUST_DEFAULT = re.compile(r'EXPECTED_RUST_VERSION="\$\{EXPECTED_RUST_VERSION:-([^}]+)\}"')
+
+
+def workflow_step(text, name):
+    """Phần văn bản của một bước workflow, từ dòng `- name:` tới bước kế tiếp cùng mức thụt lề."""
+    steps = list(WORKFLOW_STEP.finditer(text))
+    for index, match in enumerate(steps):
+        if match.group(2).strip("'\"") != name:
+            continue
+        end = len(text)
+        for later in steps[index + 1:]:
+            if len(later.group(1)) <= len(match.group(1)):
+                end = later.start()
+                break
+        return text[match.start():end]
+    return None
+
+
+def simple_commands(text):
+    """Các lệnh đơn của một đoạn shell (đã nối dòng `\`), mỗi lệnh là danh sách từ đã mở mảng bash.
+
+    Đủ cho các script cài phụ thuộc của CI và của fork: tách lệnh theo dòng, `;`, `&&`, `||`, `|`,
+    và mở "${MẢNG[@]}" theo định nghĩa mảng trong cùng đoạn. Trả về cả các phép gán đứng đầu lệnh.
+    """
+    joined = re.sub(r"\\\r?\n", " ", text)
+    arrays = array_definitions(joined)
+    commands = []
+    for line in joined.splitlines():
+        for part in SHELL_SEPARATOR.split(line):
+            try:
+                words = shlex.split(part, comments=True)
+            except ValueError:
+                continue
+            expanded = []
+            for word in words:
+                match = SHELL_ARRAY_WORD.fullmatch(word)
+                expanded.extend(arrays.get(match.group(1), [word]) if match else [word])
+            assignments = {}
+            while expanded and (expanded[0] in COMMAND_KEYWORDS or ASSIGNMENT.match(expanded[0])):
+                if "=" in expanded[0]:
+                    key, _, value = expanded[0].partition("=")
+                    assignments[key] = value
+                expanded = expanded[1:]
+            if expanded:
+                commands.append((assignments, expanded, part))
+    return commands
+
+
+def dependency_lists(text):
+    """Module mà các lệnh `pkg-config --exists` kiểm và gói mà các lệnh `apt-get install` cài."""
+    modules, packages = [], []
+    for _, words, _ in simple_commands(text):
+        if words[0] == "pkg-config" and "--exists" in words:
+            modules += [word for word in words[1:] if not word.startswith("-")]
+        elif words[0] == "apt-get" and "install" in words:
+            packages += [word for word in words[words.index("install") + 1:] if not word.startswith("-")]
+    return modules, packages
+
+
+def xmake_config_flags(text):
+    """Cờ `--TÊN=giá-trị` của lệnh `xmake f` đầu tiên trong đoạn; giá trị None nếu nó chứa biến."""
+    for _, words, _ in simple_commands(text):
+        if words[:2] == ["xmake", "f"]:
+            flags = {}
+            for word in words[2:]:
+                if word.startswith("--") and "=" in word:
+                    key, _, value = word.partition("=")
+                    flags[key] = None if "$" in value else value
+            return flags
+    return None
+
+
+def effective_rust_version(root, rootfs, problems):
+    """Phiên bản Rust mà verify-build-image.sh sẽ đòi khi build_in_rootfs.sh gọi nó trong rootfs."""
+    calls = [(assignments, part) for assignments, words, part in simple_commands(rootfs)
+             if any(word.endswith(VERIFY_BUILD_IMAGE) for word in words)]
+    if len(calls) != 1:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: expected one call to {VERIFY_BUILD_IMAGE}, found {len(calls)}")
+        return None
+    assignments, part = calls[0]
+    if "EXPECTED_RUST_VERSION" not in assignments:
+        default = RUST_DEFAULT.search(read_text(root, VERIFY_BUILD_IMAGE))
+        if not default:
+            problems.append(f"{VERIFY_BUILD_IMAGE}: no EXPECTED_RUST_VERSION default; update this gate")
+            return None
+        return default.group(1)
+    # Biểu thức gán lấy đúng như trong script, rồi để bash tính với các biến mà remote_build.sh truyền
+    # vào bwrap bằng --setenv (giá trị lấy từ lib.sh), giống lúc chạy thật.
+    raw = re.search(r"EXPECTED_RUST_VERSION=(\"[^\"]*\"|'[^']*'|\S+)", part).group(1)
+    library = dict(LIB_ASSIGNMENT.findall(read_text(root, LIB_SH)))
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("CROSSDESK_")}
+    for name, variable in SETENV_FROM_VARIABLE.findall(read_text(root, LINUX_REMOTE_BUILD)):
+        if variable in library:
+            environment[name] = library[variable]
+    result = run_bash(f"set -u\nprintf '%s' {raw}\n", env=environment, timeout=60)
+    if result.returncode != 0 or not result.stdout:
+        # bash 3.2 của macOS không coi ${CHƯA_ĐẶT##mẫu} là lỗi khi set -u, nên kết quả rỗng cũng là lỗi.
+        reason = result.stderr.strip() or f"exit {result.returncode}, empty value"
+        problems.append(f"{LINUX_ROOTFS_BUILD}: EXPECTED_RUST_VERSION={raw} does not expand to a version "
+                        f"({reason}); pass the variable into the rootfs from {LINUX_REMOTE_BUILD}")
+        return None
+    return result.stdout
+
+
+@gate("linux-ci-mirror", 11)
+def gate_linux_ci_mirror(context):
+    """Bản build Linux trong rootfs của fork phải theo kịp các bước tương ứng của CI upstream.
+
+    Image build ghim theo digest nên không có gói dev mà upstream thêm vào Dockerfile; CI upstream
+    cài bù trong bước "Ensure Linux desktop build dependencies". Mỗi lần sync, build_in_rootfs.sh
+    phải cài bù đủ như vậy (v1.7.8: fribidi; v1.7.9-1: systemd, wayland, xkbcommon, atspi), và Rust
+    mà verify-build-image.sh đòi phải khớp tag image ghim trong lib.sh.
+    """
+    root = context.root
+    workflow = read_text(root, LINUX_CI_WORKFLOW)
+    rootfs = read_text(root, LINUX_ROOTFS_BUILD)
+    step = workflow_step(workflow, LINUX_CI_DEPENDENCY_STEP)
+    if step is None:
+        return [f"{LINUX_CI_WORKFLOW}: no step named '{LINUX_CI_DEPENDENCY_STEP}'; update this gate to the new CI layout"]
+    ci_modules, ci_packages = dependency_lists(step)
+    if not ci_modules or not ci_packages:
+        return [f"{LINUX_CI_WORKFLOW}: found no pkg-config modules or apt packages in '{LINUX_CI_DEPENDENCY_STEP}'; "
+                "the parser in this gate is out of date"]
+    modules, packages = dependency_lists(rootfs)
+    problems = []
+    missing_modules = [module for module in dict.fromkeys(ci_modules) if module not in modules]
+    if missing_modules:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: pkg-config never checks CI desktop modules: {', '.join(missing_modules)}")
+    missing_packages = [package for package in dict.fromkeys(ci_packages) if package not in packages]
+    if missing_packages:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: apt-get never installs CI packages: {', '.join(missing_packages)}")
+
+    ci_flags = xmake_config_flags(workflow[workflow.index(step):])
+    flags = xmake_config_flags(rootfs)
+    if not ci_flags or flags is None:
+        problems.append(f"found no `xmake f` in the Linux CI job or in {LINUX_ROOTFS_BUILD}; update this gate")
+    else:
+        for key, value in ci_flags.items():
+            if key not in flags:
+                problems.append(f"{LINUX_ROOTFS_BUILD}: xmake f lacks {key} that the Linux CI job sets")
+            elif value is not None and flags[key] != value:
+                problems.append(f"{LINUX_ROOTFS_BUILD}: xmake f sets {key}={flags[key]} but the Linux CI job sets {value}")
+
+    tag = dict(LIB_ASSIGNMENT.findall(read_text(root, LIB_SH))).get("LINUX_BUILD_IMAGE_TAG", "")
+    if "-rust" not in tag:
+        problems.append(f"{LIB_SH}: LINUX_BUILD_IMAGE_TAG does not end in -rust<version>: {tag or '<missing>'}")
+        return problems
+    image_rust = tag.rpartition("-rust")[2]
+    expected = effective_rust_version(root, rootfs, problems)
+    if expected is not None and expected != image_rust:
+        problems.append(f"{LINUX_ROOTFS_BUILD}: verify-build-image.sh expects Rust {expected or '<empty>'} "
+                        f"but the pinned image {tag} has Rust {image_rust}")
+    return problems
+
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 12: trình gỡ cài đặt macOS báo xong và tự xoá dù một bước xoá thất bại.
+# ---------------------------------------------------------------------------------------------
+
+UNINSTALL_SCRIPT = f"{MACOS_SCRIPTS}/uninstall.sh"
+UNINSTALL_PATH_LINE = "export PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"
+UNINSTALL_ROOT_CHECK = '[[ "$EUID" -ne 0 ]]'
+UNINSTALL_SYSTEM_PATH = re.compile(r"(?<![\w$}./-])/(Library|Applications)/")
+UNINSTALL_BUNDLE = "Applications/CrossDesk.app"
+UNINSTALL_MICROPHONE = "Library/Audio/Plug-Ins/HAL/CrossDeskMicrophone.driver"
+UNINSTALL_SELF = "Library/PrivilegedHelperTools/cn.crossdesk.app.uninstall"
+UNINSTALL_FIXTURE = {
+    f"{UNINSTALL_BUNDLE}/Contents/MacOS/crossdesk": "app",
+    f"{UNINSTALL_MICROPHONE}/Contents/Info.plist": "driver",
+    UNINSTALL_SELF: "uninstaller",
+    f"Library/PrivilegedHelperTools/{HELPER_LABEL}": "helper",
+    f"Library/LaunchDaemons/{HELPER_LABEL}.plist": "plist",
+}
+# Lệnh hệ thống thay bằng stub: không có tiến trình hay tài khoản nào, launchctl/pkgutil/sudo chỉ ghi
+# nhật ký; rm từ chối đúng đường dẫn UNINSTALL_REFUSE như macOS từ chối (App Management, SIP...).
+UNINSTALL_STUBS = {
+    "ps": "exit 0\n",
+    "dscl": "exit 0\n",
+    "launchctl": 'echo "launchctl $*" >>"$UNINSTALL_LOG"\n',
+    "pkgutil": 'echo "pkgutil $*" >>"$UNINSTALL_LOG"\n',
+    "sudo": 'echo "sudo $*" >>"$UNINSTALL_LOG"\n',
+    "rm": ('for argument in "$@"; do\n'
+           '    if [ -n "$UNINSTALL_REFUSE" ] && [ "$argument" = "$UNINSTALL_REFUSE" ]; then\n'
+           '        echo "rm: $argument: Operation not permitted" >&2\n'
+           '        exit 1\n'
+           '    fi\n'
+           'done\n'
+           'exec /bin/rm "$@"\n'),
+}
+
+
+def sandboxed_uninstaller(text, sandbox, stubs):
+    """Bản sao uninstall.sh chỉ chạm vào thư mục tạm; ValueError nếu còn sót đường dẫn hệ thống."""
+    if UNINSTALL_PATH_LINE not in text or UNINSTALL_ROOT_CHECK not in text:
+        raise ValueError("the PATH line or the root check changed")
+    text = text.replace(UNINSTALL_PATH_LINE, f"export PATH={shlex.quote(str(stubs))}:/usr/bin:/bin\n")
+    text = text.replace(UNINSTALL_ROOT_CHECK, "[[ 0 -ne 0 ]]")
+    text = UNINSTALL_SYSTEM_PATH.sub(lambda match: f"{sandbox}/{match.group(1)}/", text)
+    # Chạy nhầm trên máy thật có thể xoá CrossDesk đang cài, nên chặn mọi dạng đường dẫn còn sót.
+    leftover = text.replace(f"{sandbox}/", "").replace("$HOME/Library", "")
+    if "/Applications" in leftover or "/Library" in leftover:
+        raise ValueError("a system path is not under the sandbox")
+    return text
+
+
+def run_uninstaller(script, sandbox, refuse):
+    log = sandbox / "commands.log"
+    environment = dict(os.environ, UNINSTALL_LOG=str(log), UNINSTALL_REFUSE=str(sandbox / refuse) if refuse else "")
+    result = subprocess.run([bash_executable(), str(script)], env=environment, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=60)
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    return result, set(lines)
+
+
+@gate("macos-uninstall-failure", 12)
+def gate_macos_uninstall_failure(context):
+    """Khi macOS không cho xoá ứng dụng hay driver micrô, trình gỡ phải dừng với mã lỗi và giữ lại
+    chính nó cùng biên nhận gói, để người dùng chạy lại được; lần chạy lại phải gỡ nốt phần còn lại.
+
+    Chạy uninstall.sh thật trong thư mục tạm với stub cho launchctl, pkgutil, dscl, sudo, ps và rm.
+    """
+    if os.name == "nt":
+        raise Skip("runs the macOS uninstaller with POSIX stubs, which Git Bash on Windows does not provide")
+    source = read_text(context.root, UNINSTALL_SCRIPT)
+    problems = []
+    cases = [
+        # (tên, đường dẫn rm từ chối, biên nhận không được quên khi trượt)
+        ("nothing refused", None, None),
+        ("application refused", UNINSTALL_BUNDLE, "pkgutil --forget cn.crossdesk.app"),
+        ("microphone refused", UNINSTALL_MICROPHONE, "pkgutil --forget cn.crossdesk.microphone.driver"),
+    ]
+    for name, refuse, receipt in cases:
+        with tempfile.TemporaryDirectory(prefix="crossdesk-verify-uninstall-") as directory:
+            work = Path(directory).resolve()
+            sandbox, stubs = work / "root", work / "stubs"
+            stubs.mkdir()
+            for command, body in UNINSTALL_STUBS.items():
+                stub = stubs / command
+                stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+                stub.chmod(0o755)
+            for relative_path, content in UNINSTALL_FIXTURE.items():
+                target = sandbox / relative_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+            try:
+                script_text = sandboxed_uninstaller(source, sandbox, stubs)
+            except ValueError as error:
+                return [f"{UNINSTALL_SCRIPT}: cannot run it in a sandbox ({error}); update this gate"]
+            script = work / "uninstall.sh"
+            script.write_text(script_text, encoding="utf-8")
+            result, commands = run_uninstaller(script, sandbox, refuse)
+            label = f"{UNINSTALL_SCRIPT} ({name})"
+            if refuse is None:
+                left = [path for path in (UNINSTALL_BUNDLE, UNINSTALL_MICROPHONE, UNINSTALL_SELF)
+                        if (sandbox / path).exists()]
+                if result.returncode != 0 or left:
+                    problems.append(f"{label}: exit {result.returncode}, left {left or 'nothing'}: "
+                                    f"{(result.stderr or result.stdout).strip()[-300:]}")
+                continue
+            if result.returncode == 0:
+                problems.append(f"{label}: exits 0 although rm refused {refuse}")
+            if "has been removed" in result.stdout:
+                problems.append(f"{label}: reports that CrossDesk has been removed")
+            if not (sandbox / UNINSTALL_SELF).exists():
+                problems.append(f"{label}: deleted itself, so the user cannot run it again")
+            if receipt in commands:
+                problems.append(f"{label}: ran `{receipt}` although the files are still installed")
+            # Chạy lại sau khi người dùng gỡ được nguyên nhân phải gỡ nốt mọi thứ.
+            result, _ = run_uninstaller(script, sandbox, None)
+            left = [path for path in (UNINSTALL_BUNDLE, UNINSTALL_MICROPHONE, UNINSTALL_SELF)
+                    if (sandbox / path).exists()]
+            if result.returncode != 0 or left:
+                problems.append(f"{label}: running it again exits {result.returncode} and leaves {left or 'nothing'}")
+    return problems
 
 
 def run_gate(name, context):

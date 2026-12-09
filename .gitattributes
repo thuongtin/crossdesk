@@ -2,6 +2,7 @@
 *.cpp linguist-language=C++
 *.lua linguist-language=Xmake
 deps/thirdparty/slint/patches/*.patch text eol=lf whitespace=-blank-at-eol
+apps/harmony/desktop-port/*.patch text eol=lf whitespace=-blank-at-eol
 
 # Kết quả của localization/generate.py: sửa localization/catalog.json rồi chạy lại script.
 # Đánh dấu generated để GitHub thu gọn diff và Devin Review không tính các tệp này vào

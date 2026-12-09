@@ -66,6 +66,8 @@ crossdesk-cli 123456789 --quality balanced --fps 8
 crossdesk-cli 123456789 --display 1
 ```
 
+Trên terminal chỉ ra Internet được qua proxy, có thể dùng `crossdesk-cli 123456789 --proxy http://proxy.example:8080`. Cũng có thể đặt địa chỉ HTTP hoặc SOCKS5 qua biến môi trường `CROSSDESK_NETWORK_PROXY`. Khi proxy cần xác thực, dùng riêng `CROSSDESK_PROXY_USERNAME` và `CROSSDESK_PROXY_PASSWORD` để không đặt mật khẩu trong địa chỉ hay dòng lệnh. MCP chuyển các biến này cho client gốc. Proxy cần cho phép dịch vụ tín hiệu ID và relay TURN.
+
 Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080) và ưu tiên độ rõ nét; chỉ số `--display` bắt đầu từ `0`. CLI tương tác mặc định nhắm đầu ra cục bộ 30 FPS, nguồn khung từ xa thích ứng theo thời gian xuất; `--fps` tường minh cố định mục tiêu và yêu cầu xem trước tương ứng. Ở mọi tốc độ khung hình đều ưu tiên giữ độ phân giải; chất lượng và tốc độ thực tế vẫn tùy thiết bị, terminal và đường truyền. Xem thêm tham số trong [README chính](../../README.md#cli) và [hướng dẫn terminal](docs/terminal-client.md).
 
 ## Xem, điều khiển và thoát

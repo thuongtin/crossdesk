@@ -32,7 +32,7 @@ python3 apps/harmony/tests/run.py --desktop
 
 `--device` chỉ định thiết bị HDC. `--version` đặt cùng số phiên bản với bản máy tính khác, mặc định `0.0.0`, nên gói phát triển sẽ có lời nhắc bản mới hiện có. Khi không có tệp phát hành HarmonyOS, mục cập nhật mở trang chủ, không được tải gói Linux.
 
-Cần Slint compiler 1.17.1 trên máy chủ, thư viện chuẩn Rust OHOS và DevEco SDK. Định vị bộ công cụ và yêu cầu tải lần đầu xem [biên dịch HarmonyOS](../README.md), tùy chọn ký xem dưới. Nguồn Slint/httplib đều cố định phiên bản và SHA-256. Dự án sinh ở `.native/slint-poc/desktop-project`, mở được bằng DevEco Studio. HAP tại `entry/build/default/outputs/default/entry-default-unsigned.hap`; cài máy thật vẫn cần chữ ký debug riêng.
+Cần Slint compiler 1.19.1 trên máy chủ, thư viện chuẩn Rust OHOS và DevEco SDK. Định vị bộ công cụ và yêu cầu tải lần đầu xem [biên dịch HarmonyOS](../README.md), tùy chọn ký xem dưới. Nguồn Slint/httplib đều cố định phiên bản và SHA-256. Dự án sinh ở `.native/slint-poc/desktop-project`, mở được bằng DevEco Studio. HAP tại `entry/build/default/outputs/default/entry-default-unsigned.hap`; cài máy thật vẫn cần chữ ký debug riêng.
 
 ## Biên bản kiểm chứng (2026-10-15)
 
@@ -88,7 +88,7 @@ python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime \
 
 `--desktop-permissions` sinh khai báo quyền, giải thích mục đích và công tắc luồng cấp quyền. `--signing-config` sinh cấu hình ký và chọn cài `entry-default-signed.hap`. Cấu hình sinh chỉ ở đệm `.native` đã bỏ qua, quyền tệp `0600`. Không tham số ký vẫn xuất `entry-default-unsigned.hap` thường. Bạn có thể dùng riêng `--desktop-permissions` để kiểm biên dịch có khai quyền, nhưng không được vì vậy coi là đã có quyền hoặc cài máy thật được.
 
-Lệnh từ xa `lock_workstation` đã nối đường Meta+L có kiểm quyền ghi/nhập: nhả phím/chuột dư trước, gửi rồi nhả theo cặp, thất bại giữ trạng thái chờ dọn. Windows `send_sas` không có API HarmonyOS công khai tương đương và trả rõ không hỗ trợ. PC/di động chỉ hiển thị nút tổ hợp hệ thống khi máy được điều khiển là Windows, ẩn nếu HarmonyOS hoặc hệ khác. Tổ hợp Ctrl/Alt/Meta thường được hook gốc chuyển đúng thứ tự; hệ thống cuối cùng cho chặn phím dành riêng nào vẫn cần kiểm máy thật sau cấp quyền.
+Lệnh từ xa `lock_workstation` đã nối đường Meta+L có kiểm quyền ghi/nhập: nhả phím/chuột dư trước, gửi rồi nhả theo cặp, thất bại giữ trạng thái chờ dọn. Windows `send_sas` không có API HarmonyOS công khai tương đương và trả rõ không hỗ trợ. Di động chỉ hiển thị nút tổ hợp hệ thống khi máy được điều khiển là Windows. Tổ hợp Ctrl/Alt/Meta thường được hook gốc chuyển đúng thứ tự; hệ thống cuối cùng cho chặn phím dành riêng nào vẫn cần kiểm máy thật sau cấp quyền.
 
 Biên bản: HAP thường và HAP khai quyền biên dịch thành công. Cài gói thường trên giả lập 2in1 cục bộ, hook toàn cục thực trả `201`, không lặp hộp quyền, vẫn nhận luồng `keyboard` từ đường dự phòng cửa sổ chung. Ctrl+A/C, End, Ctrl+V thật sao `246` thành `246 246`. Hồi quy SDK mô phỏng C++/ArkTS sản xuất gồm Alt+Tab, Meta+L, phím lặp, Enter bàn số, hủy, mất tiêu điểm, rút quyền, đăng ký lặp, gỡ lỗi, thông báo nền, đệm hết hiệu lực, đổi/rút quyền khi đọc và không lặp hướng dẫn sau từ chối. Smoke Slint chung macOS thêm nhấn thật menu phím tắt, kiểm sau bỏ SAS mục đầu là khóa màn hình, vùng trúng co theo menu và đổi lại Windows vẫn đúng. Không tuyên bố hook đã cấp quyền hoặc đọc nền xuyên ứng dụng được kiểm thành công trong gói không ACL.
 
@@ -239,7 +239,7 @@ Không được đánh dấu các mục sau là hỗ trợ đầy đủ chỉ v�
 - `pointer.h`: theo dõi trạng thái nhấn chuột từng cửa sổ và nhả đầy đủ khi mất tiêu điểm/hủy.
 - `desktop.cpp` / `surface.inc`: luồng Slint GUI, thích ứng cửa sổ và trình bày EGL/GLES3.
 - `DesktopHost.ets` / `Index.ets`: cửa sổ, surface và phân phối sự kiện HarmonyOS gốc.
-- `TextInputHost.ets` / `os-services.patch`: cầu nối bộ gõ/hình chuột còn thiếu trong backend C++ Slint 1.17.1; bản vá chỉ đổi đích OHOS.
+- `TextInputHost.ets` / `os-services.patch`: cầu nối bộ gõ/hình chuột còn thiếu trong backend C++ Slint 1.19.1; bản vá chỉ đổi đích OHOS.
 - `keyboard_hook.cpp` / `DesktopAccess.ets`: hook phím hệ thống, thay đổi quyền và đường bắt phím chung dự phòng.
 - `KeyboardHost.ets`: định tuyến phím tắt vật lý trước bộ gõ và nhả theo cặp, gọi xử lý phím Slint gốc.
 - `services.cpp` / `devices.cpp`: dịch vụ nền tảng cho tệp, bảng nhớ tạm, âm thanh, ghi hình và nhập liệu.
