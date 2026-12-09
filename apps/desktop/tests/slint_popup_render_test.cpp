@@ -371,7 +371,12 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_language_index() == 1, "Settings dropdown must apply a selected row")) return false;
   // A session starting while a codec menu is open disables the setting.
   // Existing popup rows must not remain actionable after that transition.
-  const int codec_y = int(settings_y + 224);
+  // Upstream v1.7.9-1 thêm hàng "Slint renderer" vào nhóm đầu trên mọi nền tảng desktop,
+  // cùng hàng toàn màn hình nhập vai khi có; mỗi hàng cao 36px đẩy hàng codec xuống. Bấm
+  // trượt hàng codec thì kiểm tra dropdown bị khóa bên dưới đạt mà không kiểm gì.
+  const int general_extra_rows = (main->get_slint_backend_options()->row_count() > 0 ? 1 : 0) +
+                                 (main->get_immersive_fullscreen_available() ? 1 : 0);
+  const int codec_y = int(settings_y + 224 + 36 * general_extra_rows);
   screen.Click(combo_x, codec_y);
   main->set_settings_session_active(true);
   screen.Settle();
@@ -379,11 +384,12 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_codec_index() == 0,
              "A disabled codec dropdown must close and reject its stale options")) return false;
   main->set_settings_session_active(false);
-  // Dropdown codec chỉ còn hai mục (tự động H.264/H.265 và AV1): H.265 nằm trong
-  // chế độ tự động nên không còn mục riêng; hàng thứ hai phải chọn được AV1.
+  // Từ upstream v1.7.9-1, dropdown codec có ba mục H.264, H.265, AV1 (upstream tách lại
+  // chế độ tự động H.264/H.265); mỗi hàng popup cao 23px nên hàng thứ ba (AV1) nằm dưới
+  // hàng thứ hai 23px và phải chọn được.
   screen.Click(combo_x, codec_y);
-  screen.Click(combo_x, codec_y + 48, 4);
-  if (!Check(main->get_codec_index() == 1, "The codec dropdown must offer AV1")) return false;
+  screen.Click(combo_x, codec_y + 48 + 23, 4);
+  if (!Check(main->get_codec_index() == 2, "The codec dropdown must offer AV1")) return false;
 
   const bool low_load_before = main->get_desktop_realtime_rate_control();
   const bool pause_before = main->get_pause_video_when_minimized();
@@ -1216,9 +1222,15 @@ bool VerifyUpdateLinkAtFractionalScale(RenderTestPlatform& platform) {
     if (!Check((ink.end + 1) / kWindowScale >= float(reference.end + 1) - 2.f,
                "Update link must render its whole label at a fractional scale")) return false;
     // Mép phải đứng yên vẫn che được việc mất chữ đầu, nên so cả bề rộng mực với
-    // bản tham chiếu, cùng dung sai làm tròn 2px.
-    if (!Check(ink.Width() / kWindowScale >= float(reference.Width()) - 2.f,
-               "Update link must keep its leading letters at a fractional scale")) return false;
+    // bản tham chiếu. Từ Slint 1.19 (upstream v1.7.9-1 nâng từ 1.17.1), chữ ở tỉ lệ lẻ
+    // có bước glyph hẹp hơn bản tỉ lệ 1 khoảng 1,4% (nhãn tiếng Anh 177,4 so với 180px,
+    // vẫn đủ chữ), nên dung sai là 2px làm tròn cộng 1% bề rộng; mất chữ đầu ("A",
+    // khoảng 8px) vẫn vượt xa mức đó.
+    const float leading_tolerance = 2.f + 0.01f * float(reference.Width());
+    if (!Check(ink.Width() / kWindowScale >= float(reference.Width()) - leading_tolerance,
+               ("Update link must keep its leading letters at a fractional scale (" +
+                std::to_string(ink.Width() / kWindowScale) + " of " +
+                std::to_string(reference.Width()) + "px)").c_str())) return false;
     int channel_requests = 0;
     main->on_open_update_channel([&] { ++channel_requests; });
     platform.adapter->Click((ink.end + 0.5f) / kWindowScale, row.y);

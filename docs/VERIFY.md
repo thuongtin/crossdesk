@@ -91,7 +91,7 @@ Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵ
 | Chụp màn hình cửa sổ Windows sau khi mở khoá | Cần chạy CrossDesk, khoá và mở khoá phiên, giành foreground. Thay bằng `session-return-wiring` và `cpp/session_return_policy_test`. |
 | `connection_status_protocol_test` | Binary treo khi chạy một mình, nên không đưa vào cổng. |
 | `macos_update_helper_test`, cài gói macOS thật | Cần xmake, OpenSSL, `xar`, quyền root và có thể hiện hộp thoại mật khẩu. |
-| Test bố cục Slint (`slint_ui_smoke_test`, `slint_popup_render_test`) | Cần build Slint qua xmake; lớp 4 chỉ có `window_fit_scale_test`. |
+| Test bố cục Slint (`slint_main_window_layout_test`, `slint_settings_layout_test`, `slint_popup_render_test`, `slint_ui_smoke_test`) | Cần build Slint qua xmake; lớp 4 chỉ có `window_fit_scale_test`. Danh sách kiểm tra của [Đồng bộ upstream](UPSTREAM_SYNC.md#danh-sách-kiểm-tra) chạy bốn test này trên Mac sau mỗi lần merge. |
 | Thứ tự bản sao chép trong `clipboard_controller.cpp` (`d9735090`, `f5ac200d`) | Logic nằm trong controller phụ thuộc SDL; cần tách ra một policy thuần mới test được. |
 | Artefact Windows (NSIS) | Quét cần giải nén bộ cài bằng 7z; truyền thư mục đã giải nén qua `--artefacts` thì quét được. |
 | Lệnh `ssh` gọi từ Python (`subprocess`) | `ssh-stdin` chỉ đọc script shell. |
