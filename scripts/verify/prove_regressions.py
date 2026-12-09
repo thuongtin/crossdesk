@@ -58,6 +58,7 @@ APP_VERSION = "libs/wire/src/app_version.cpp"
 JOIN_DEADLINE = "apps/desktop/src/gui/runtime/join_deadline.h"
 CLIPBOARD_POLICY = "apps/desktop/src/gui/features/clipboard/clipboard_sync_policy.h"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
+POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
@@ -131,6 +132,10 @@ SCENARIOS = [
               "    return resolved_latest_patch >= resolved_current_patch;")], None),
     ("version-order-cpp", 6, "updater ignoring the build number",
      [replace(APP_VERSION, "    return resolved_latest_patch > resolved_current_patch;", "    return false;")], None),
+    ("slint-style-members", 10, "postcard_controls.slint before upstream muted-text (2c8f6935)",
+     [overlay("2c8f6935", POSTCARD_CONTROLS)], None),
+    ("slint-style-members", 10, "PostcardStyle missing a WorkbenchStyle color main_window.slint reads",
+     [replace(POSTCARD_CONTROLS, "    out property <color> accent: #bd4118;\n", "")], None),
     ("cpp/join_deadline_property_test", 5, "an answer after close still extends the join (no closing check)",
      [replace(JOIN_DEADLINE, "    if (closing_) return false;\n    if (!armed_) {", "    if (!armed_) {")], None),
     ("cpp/join_deadline_property_test", 5, "the answer timeout counted from the first attempt, not the sent Join",
