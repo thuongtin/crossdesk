@@ -30,7 +30,7 @@ SSH_OPTS=(-o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=20)
 require_cmd ssh scp
 
 log "Uploading Linux build scripts to $HOST:$REMOTE_ROOT/tools"
-ssh "${SSH_OPTS[@]}" -p "$PORT" "$HOST" "mkdir -p '$REMOTE_ROOT/tools/linux'"
+ssh -n "${SSH_OPTS[@]}" -p "$PORT" "$HOST" "mkdir -p '$REMOTE_ROOT/tools/linux'"
 scp -q "${SSH_OPTS[@]}" -P "$PORT" "$SCRIPT_DIR/lib.sh" "$HOST:$REMOTE_ROOT/tools/lib.sh"
 scp -q "${SSH_OPTS[@]}" -P "$PORT" \
     "$SCRIPT_DIR/linux/remote_build.sh" \
