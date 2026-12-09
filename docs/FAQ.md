@@ -43,7 +43,17 @@ tccutil reset Accessibility cn.crossdesk.app
 
 Sau khi thực hiện, chạy lại CrossDesk và cấp quyền trong cài đặt hệ thống theo lời nhắc. Nếu còn mục đường dẫn hoặc phiên bản cũ, bạn có thể xóa mục cũ trong danh sách quyền tương ứng rồi thêm lại ứng dụng hiện tại.
 
+<<<<<<< origin/mcp
 ## Linux Wayland không ghi hình được màn hình
+=======
+## 会话工具栏里没有麦克风，或被控电脑录不到声音
+
+- **没有麦克风图标。** 在控制端打开会话工具栏或移动端悬浮菜单，确认已关闭仅观看，且被控电脑和控制端的 CrossDesk 都支持麦克风透传。
+- **有图标，但录不到声音。** 在控制端开启麦克风共享，确认系统默认麦克风有输入，并允许 CrossDesk 访问它。然后在被控端的会议或录音应用中选对应的虚拟麦克风。[各系统的输入设备名称](USER_GUIDE.md#microphone-forwarding)
+- **被控 Mac 提示虚拟麦克风不可用。** 先到 macOS **系统设置 → 声音 → 输入** 查找 `CrossDesk Microphone`。如果缺少设备，按安装状态处理。[检查被控 Mac 的虚拟麦克风](USER_GUIDE.md#macos-virtual-microphone)
+
+## Linux Wayland 无法捕获画面
+>>>>>>> a427a022
 
 Ghi hình Wayland phụ thuộc vào bản biên dịch đã bật hỗ trợ Wayland, PipeWire 0.3 trên hệ thống chủ và quyền cổng thông tin màn hình; nếu không ghi hình được, bạn cũng có thể đối chiếu trong phiên X11. Xem tùy chọn biên dịch trong [hướng dẫn biên dịch Linux](BUILD.md#linux).
 
@@ -61,7 +71,17 @@ Nếu bàn phím máy tính dùng được nhưng bộ gõ hệ thống điện 
 
 Nếu nhật ký có `Secure desktop text injection failed: error=unknown_command`, thường là phiên bản dịch vụ và chương trình chính không khớp. Với bản cài đặt, dùng gói đầy đủ để sửa chữa; nếu tự triển khai bản biên dịch, cập nhật dịch vụ theo [các bước cập nhật dịch vụ Windows](USER_GUIDE.md#windows-service-development-update) rồi kết nối lại.
 
+<<<<<<< origin/mcp
 ## Kết nối từ thiết bị di động nhưng chế độ riêng tư không bật
+=======
+## Windows 被控端用百度输入法时，中文双引号打不出来
+
+先看会话工具栏中的隐私屏是否开启。百度输入法 6.1.13.13 在中文标点模式下会自动补齐一对 `“”`，再把光标移到中间。隐私屏的本地输入屏蔽会拦下输入法生成的这些按键，因此可能出现中文逗号正常、双引号没有上屏的情况。
+
+需要保持隐私屏时，可在被控端切换到微软拼音。桌面会话若已启用剪贴板同步，也可在控制端复制 `“”` 后粘贴到远端。如果隐私屏原本就没有开启，请在反馈中注明在哪一端切换了输入法、输入文字的应用和两端 CrossDesk 版本。
+
+## 移动端连接后没有进入隐私屏
+>>>>>>> a427a022
 
 Ứng dụng di động native Android, iOS và HarmonyOS có thể bật/tắt “Chế độ riêng tư” ngay trong menu nổi; nút hiển thị trạng thái được máy tính xác nhận. Khi bật, hình ảnh máy tính bị che và bàn phím, chuột cục bộ bị chặn. Để tự bật, máy tính còn cần chọn “Bật chế độ riêng tư khi có kết nối đến” và ở màn hình hỗ trợ lớp che; màn hình khóa, giao diện đăng nhập và chế độ không giám sát chưa gắn giao diện người dùng không cung cấp lớp che.
 
@@ -118,10 +138,14 @@ Bản cũ hơn v1.7.7-11 có thể để cửa sổ chính, DeskHub hay cửa s�
 | P2P connection failed | The default connection policy already allows TURN relay fallback. Enable Force Relay in Settings, save, and reconnect to troubleshoot direct connections. For self-hosting, check Coturn and relay/media firewall ports. Review [release compatibility notes](https://github.com/kunkundi/crossdesk/releases). |
 | Stuck at "P2P Connecting ..." then "did not answer" | With an ID connection the remote device must answer within 30 seconds and the whole attempt must finish within 60 seconds, counted from when the request is actually sent. Before that the session must sign in to the server within 30 seconds; if it cannot, CrossDesk reports a server sign-in problem instead of a silent remote device. After that CrossDesk stops the attempt, shows the reason and closes the session, so Connect works again right away. If the remote device shows Online but does not answer, CrossDesk on it may have stopped: restart it or update it to the latest release. If it answers but the connection does not finish, check the network on both sides as for P2P failures. Connect actions from DeskHub keep their own limit and stop an attempt that has not connected after 30 seconds. |
 | Black screen / no input on macOS | Grant Screen Recording and Accessibility, then reopen the app. Release updates with compatible signing identities normally retain permissions. For migration or stale grants, see [macOS permission repair](#repair-macos-permissions). |
+| Microphone icon missing | Open the session toolbar or the mobile floating menu and turn off view-only mode. Both the controller and the desktop host need a version that supports microphone forwarding. |
+| Host app receives no microphone audio | Enable microphone sharing on the controller and check its default input and microphone permission. Select the virtual microphone in the host app. [Device names by platform](USER_GUIDE_EN.md#microphone-forwarding) |
+| Virtual microphone unavailable on a Mac host | Look for `CrossDesk Microphone` in **System Settings → Sound → Input** on that Mac. [Check the Mac host’s virtual microphone](USER_GUIDE_EN.md#macos-virtual-microphone) |
 | No capture on Linux Wayland | Check the Wayland build option, host PipeWire 0.3, and desktop portal permission. Compare with an X11 session. See [Linux build instructions](BUILD_EN.md#linux). |
 | Linux host has no monitor or graphical session | Start CrossDesk normally to automatically discover and select your existing desktop, preserving its Dock and apps; no display number is needed. A bare Xvfb shows only CrossDesk on a black background; use an existing session or install Xfce and specify `--headless-session startxfce4`. See [Linux headless operation](HEADLESS_EN.md). |
 | Cannot control a Windows lock screen | Install/start CrossDesk Service and keep the host client running. See [service commands](../README_EN.md#windows-service). |
 | Android can connect but cannot type a Windows login password | Locking on disconnect does not verify service availability. Check CrossDesk Service, then compare the phone IME with **Computer keyboard** in the remote keyboard panel. Include both client versions, installer/portable edition, and both keyboard results in the report. |
+| Chinese double quotes disappear with Baidu Pinyin on a Windows host | Check whether the privacy screen is on. Its local input guard blocks the keystrokes Baidu Pinyin 6.1.13.13 generates to complete paired quotes. To keep the screen private, switch to Microsoft Pinyin on the host or paste the quotes if clipboard sync is already enabled. If the privacy screen was off, report which computer switched input methods, the affected app, and both CrossDesk versions. |
 | Privacy screen does not activate for a mobile connection | Use **Privacy screen** in the native mobile floating menu. Update both clients if the entry is missing. Automatic activation also requires the host setting and a supported user desktop; older or Web controllers connected at the same time may prevent it. Locking on disconnect is separate. |
 | Mac host has no monitor attached | In a signed-in session with Screen Recording permission, **Create a virtual display when no monitor is connected** is on by default. When only the macOS placeholder or no output is available, CrossDesk creates a virtual display at 1920×1080. During a connection, select **Settings → Resolution** in the control bar to switch to 2560×1440 or 3840×2160 (4K). CrossDesk reuses existing displays, including Snug. The managed display remains available between connections and is released when idle after a monitor is attached or the setting is disabled. |
 | Windows host has no monitor attached | CrossDesk automatically selects a capture method and tries the bundled virtual display. Check that CrossDesk Service is installed and running. Unattended mode prefers a saved resolution, otherwise 1920×1080. If the driver is unavailable, resolution and frame rate may be limited. Reconnect after attaching a physical monitor to check recovery. |

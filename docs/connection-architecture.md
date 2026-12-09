@@ -289,15 +289,34 @@ Mã tương ứng: [kết nối LAN với runtime máy tính](../apps/desktop/sr
 
 | Trạng thái | Ý nghĩa và hành vi |
 | --- | --- |
+<<<<<<< origin/mcp
 | `connection_mode = id / ip` | Chế độ đầu vào kết nối, hiển thị thông tin xác thực và danh sách gần đây của cửa sổ chính; lưu sau chuyển, khôi phục lần khởi động sau |
 | `enable_ip_direct = true / false` | Công tắc chính tính năng IP, mặc định bật; kiểm soát tồn tại trình quản lý LAN và lắng nghe |
 | Thư mục danh tính LAN | Thư mục con `lan` của cấu hình ứng dụng, lưu ID nội bộ, chứng chỉ, mật khẩu và cổng mỗi IP |
 | Bản ghi gần đây `cloud_id` | Lưu thiết bị ID và mật khẩu tùy chọn ghi nhớ, dùng quy trình trạng thái trực tuyến và nhóm hiện có |
 | Bản ghi gần đây `lan_direct` | Lưu ID nội bộ kết nối hiện tại trả về, IP/cổng gần nhất và mật khẩu tùy chọn; hiển thị riêng bản ghi ID |
+=======
+| `connection_mode = id / ip` | 主窗口的连接入口、凭据展示和近期列表模式；切换后保存，下次启动恢复 |
+| `enable_ip_direct = true / false` | IP 功能总开关，默认开启；控制 LAN 管理器及监听是否存在 |
+| `ip_direct_only = true / false` | 默认关闭；仅 IP 运行策略，阻止 ID 监听 Peer 和出站会话 Peer 的创建和重连。与主窗口模式不同 |
+| LAN 身份目录 | 位于应用配置目录的 `lan` 子目录，保存内部设备 ID、证书、密码及每 IP 的端口 |
+| `cloud_id` 近期记录 | 保存 ID 设备及可选记住的密码，接入原有在线状态与分组流程 |
+| `lan_direct` 近期记录 | 保存当前连接返回的内部设备 ID、最近 IP/端口及可选密码；与 ID 记录分别展示 |
+>>>>>>> a427a022
 
 Chuyển cửa sổ chính về ID không ngừng lắng nghe LAN hay tự ngắt phiên LAN hiện có. Chỉ bỏ chọn “Bật kết nối IP” rồi lưu mới ngắt phiên LAN, giải phóng cổng lắng nghe, về ID và ẩn nút chế độ; phiên ID hiện có vẫn chạy. Bật lại khôi phục mật khẩu, cổng và lịch sử gần đây cũ.
 
+<<<<<<< origin/mcp
 ID thiết bị trong lịch sử LAN dùng lưu hồ sơ, không xác nhận danh tính máy từ xa. Kết nối lại dùng IP/cổng bản ghi trước; dấu `LAN` trên giao diện biểu thị loại kết nối, không đại diện kết quả truy vấn trực tuyến máy chủ. Cả hai chế độ đều có thể ghi thiết bị mà không lưu mật khẩu.
+=======
+启用“仅 IP 直连”时，运行时先停止建立/重试 ID 会话，再清理 ID 监听和出站 Peer（含正在协商或经 TURN 中继的会话）。LAN 使用独立的 SessionManager 和 Direct Peer，不参与清理；认证、可信名单及限流状态均不重置。界面在 ID Peer 清理完成后才确认生效；服务器可能稍后才更新设备的在线状态。原 ID、密码、改密恢复记录与信令配置不删除，取消策略后沿用。
+
+Windows 普通 GUI 直接保存并执行策略。使用常驻宿主时，GUI 的本地代理仅用于经过认证的同会话 IPC（它自己不连接信令）；SYSTEM 宿主负责持久化机器快照、关闭 ID Peer，再将已应用状态回报给 GUI。通用设置同步无权覆盖策略。IPC 断开或宿主版本不兼容时不能声称成功；中断的请求重新连接后以宿主报告为准。策略在宿主的 GUI 分离、注销、重启和重试路径中保持。LAN 监听仍仅在普通用户 GUI 中运行。
+
+Linux 图形守护进程只监视和重启 GUI，不运行自己的 RTC；默认继承同一个用户及 XDG 配置。终端无头入口原先只运行 ID，遇到仅 IP 配置则明确拒绝启动。手动用不同用户、容器卷或不同 `XDG_CACHE_HOME` / `XDG_CONFIG_HOME` 启动的独立实例需单独配置。
+
+LAN 近期记录的设备 ID 用于归档，不用于确认对端身份。重连先使用记录中的 IP/端口；界面上的 `LAN` 标记表示连接类型，不代表服务器在线查询的结果。两种模式均可在不保存密码的情况下记录设备。
+>>>>>>> a427a022
 
 Các IP LAN khác nhau của cùng máy được điều khiển dùng chung mật khẩu LAN, lưu riêng cổng từng địa chỉ. Cập nhật nóng mật khẩu kết thúc xác thực chưa hoàn tất dùng thông tin cũ, phiên đã cấp quyền vẫn chạy; kết nối sau cần mật khẩu mới.
 

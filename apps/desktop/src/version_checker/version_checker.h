@@ -9,6 +9,8 @@
 
 #include <nlohmann/json_fwd.hpp>
 #include <app_version.h>
+#include <variant>
+#include "network/https_proxy.h"
 
 #include <optional>
 #include <string>
@@ -16,6 +18,7 @@
 
 namespace crossdesk {
 
+<<<<<<< origin/mcp
 // Khoá nền tảng của gói HarmonyOS trong `downloads`, giống đường kiểm phiên bản của bản di động.
 inline constexpr char kHarmonyUpdatePlatform[] = "harmony-arm64";
 
@@ -35,6 +38,15 @@ std::optional<VersionInfo> ParseDesktopUpdateManifest(
     const nlohmann::json& manifest, const std::string& platform,
     const std::string& public_key, const std::string& manual_platform = {});
 std::optional<VersionInfo> CheckUpdate();
+=======
+inline constexpr char kUpdateServerHost[] = "version.crossdesk.cn";
+enum class UpdateCheckError { Failed, CertificateVerification };
+using UpdateCheckResult = std::variant<UpdateCheckError, VersionInfo>;
+
+std::optional<VersionInfo> ParseVersionInfo(const nlohmann::json& json);
+UpdateCheckResult CheckUpdate();
+UpdateCheckResult CheckUpdateViaProxy(const HttpProxyRoute& proxy);
+>>>>>>> a427a022
 
 }  // namespace crossdesk
 

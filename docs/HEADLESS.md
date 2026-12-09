@@ -63,10 +63,15 @@ Sau khi chương trình chạy, nhập lệnh trong cùng terminal rồi nhấn 
 
 Menu cài đặt dùng chung `config.ini` với GUI; mỗi thay đổi được lưu ngay sau khi xác minh hợp lệ, không cần lệnh lưu riêng. Nhập `cancel` để bỏ giá trị đang sửa. Trạng thái console, menu, lời nhắc mật khẩu và trợ giúp dùng ngôn ngữ giao diện đã chọn, gồm cả tiếng Việt; mọi ngôn ngữ dùng chung tên lệnh.
 
+<<<<<<< origin/mcp
 Chế độ mặc định `h264/h265` ưu tiên H.265 khi cả hai bên hỗ trợ HEVC phần cứng, nếu không thì dùng H.264. Giá trị `h264` và `h265` trong lệnh cũ đều chọn chế độ này. H.264 ưu tiên mã hóa và giải mã phần cứng, quay về phần mềm nếu không khả dụng hoặc khởi tạo thất bại. Trong bản biên dịch Linux x86-64 bật CUDA, AV1 dò riêng khả năng mã hóa NVENC và giải mã NVDEC; thiếu phần cứng tương ứng thì dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
+=======
+可选择 `h264`、`h265` 或 `av1`。默认的 `h265` 在双方支持硬件 HEVC 时优先使用 H.265，否则回退到 H.264。选择 `h264` 可固定使用 H.264。升级时，原有的 H.264/H.265 设置会迁移为 `h265`，AV1 保持不变。旧命令中的 `h264/h265` 仍作为 `h265` 的别名。H.264 优先使用硬件编解码，不可用或初始化失败时回退到软件。在启用 CUDA 的 Linux x86-64 构建中，AV1 分别探测 NVENC 编码和 NVDEC 解码能力，缺少对应硬件时使用 SVT-AV1 编码或 dav1d 解码。硬件加速不再提供独立开关，旧配置中的 `hardware_video_codec` 会自动清理。
+>>>>>>> a427a022
 
 | Tên cài đặt | Giá trị / định dạng | Cách có hiệu lực |
 | --- | --- | --- |
+<<<<<<< origin/mcp
 | `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `vi` / `tr` / `he` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
 | `codec` | `h264/h265` / `av1` | Kết nối lại sau khi lưu |
 | `turn` | `off` / `auto` / `udp` / `tcp` | Kết nối lại sau khi lưu; `udp` / `tcp` nghĩa là buộc dùng relay |
@@ -78,6 +83,21 @@ Chế độ mặc định `h264/h265` ưu tiên H.265 khi cả hai bên hỗ tr�
 | `file_path` | Thư mục tuyệt đối đã tồn tại và ghi được; `default` khôi phục mặc định | Tệp nhận sau đó; đường dẫn có thể có dấu cách, không cần thêm dấu ngoặc kép |
 | `autostart` | `on` / `off` | Khởi động khi đăng nhập màn hình đồ họa lần sau; không đồng nghĩa dịch vụ hệ thống khởi động cùng máy |
 | `daemon` | `on` / `off` | Có hiệu lực ở lần khởi động sau trong chế độ thường; console headless vẫn ở foreground |
+=======
+| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `tr` / `he` | 立即切换控制台和 GUI 语言，下次启动保留 |
+| `codec` | `h264` / `h265` / `av1` | 保存后重新连接 |
+| `turn` | `off` / `auto` / `udp` / `tcp` | 保存后重新连接；`udp` / `tcp` 表示强制中继 |
+| `network_proxy` | `http://proxy:8080`、`socks5://proxy:1080`、`system` 或 `off` | 通过固定代理连接 ID 服务，并使用经代理的 TCP 中继传输远控数据 |
+| `signaling_proxy` | HTTP 代理，例如 `proxy.example:8080`，或 `off` 直连 | 保存后通过所选路径重新连接 ID 服务器 |
+| `server_host` | 主机名、IP 或 HTTPS/WSS 信令地址，支持路径和显式端口 | 自托管未启用时保存备用，已启用时重连 |
+| `server_port` | `1`–`65535` | 同上 |
+| `self_hosted` | `on` / `off` | 先配置地址、端口，再开启；保存后重连 |
+| `privacy` | `on` / `off` | 默认关闭。开启后，后续远程连接会自动启用隐私屏 |
+| `lock_on_disconnect` | `on` / `off` | 默认关闭。开启后，最后一个控制端断开连接时会请求锁定本机，需要桌面支持锁屏 |
+| `file_path` | 已存在且可写的绝对目录；`default` 恢复默认 | 后续接收的文件；路径可含空格，无需额外引号 |
+| `autostart` | `on` / `off` | 下次图形桌面登录时启动；不等于系统服务开机启动 |
+| `daemon` | `on` / `off` | 普通模式下次启动生效；无头控制台仍保持前台 |
+>>>>>>> a427a022
 
 Ví dụ, nhập trong console đang chạy:
 

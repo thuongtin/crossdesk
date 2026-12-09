@@ -1,8 +1,15 @@
+<<<<<<< origin/mcp
 ; Build a Unicode installer so every bundled language renders correctly.
 Unicode true
 
 ; Set search path
+=======
+﻿; Set search path
+>>>>>>> a427a022
 !addincludedir "${__FILEDIR__}"
+!addplugindir /x86-unicode "${__FILEDIR__}"
+!define /ifndef TARGET_ARCH x64
+!define /ifndef APP_BUILD_DIR "..\..\..\..\build\windows\${TARGET_ARCH}\release"
 
 ; Installer initial constants
 !define PRODUCT_NAME "CrossDesk"
@@ -12,6 +19,9 @@ Unicode true
 !define PRODUCT_WEB_SITE "https://github.com/thuongtin/crossdesk"
 !define APP_NAME "CrossDesk"
 !define UNINSTALL_REG_KEY "CrossDesk"
+!define UNLOCK_CLSID "{FBEC31A3-7425-4EB0-9A95-C0F61B79CF3A}"
+!define UNLOCK_PROVIDER "Software\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\${UNLOCK_CLSID}"
+!define UNLOCK_COM "Software\Classes\CLSID\${UNLOCK_CLSID}"
 !define PRODUCT_SERVICE_NAME "CrossDeskService"
 ; IDs of the firewall rules AddFirewallRules creates start with this text.
 !define FIREWALL_RULE_ID_PREFIX "CrossDesk Installer "
@@ -31,7 +41,9 @@ BrandingText "${PRODUCT_NAME}"
 
 ; ------ MUI Modern UI Definition ------
 !include "MUI.nsh"
+!include "nsDialogs.nsh"
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TEXT "安装程序将安装 CrossDesk，并准备 Amyuni 虚拟显示驱动和 VB-Audio 的 VB-CABLE 虚拟声卡。已有驱动将直接复用。$\r$\n$\r$\nVB-CABLE 是捐赠软件，欢迎在 www.vb-cable.com 支持作者或购买许可。"
 !insertmacro MUI_PAGE_WELCOME
 ; Upgrades stay in the folder of the existing installation, see
 ; LocateExistingInstall.
@@ -43,8 +55,10 @@ BrandingText "${PRODUCT_NAME}"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "$(CD_RunApp)"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
+!define MUI_FINISHPAGE_NOREBOOTSUPPORT
 
 !insertmacro MUI_PAGE_FINISH
+<<<<<<< origin/mcp
 
 ; Set by the uninstall functions when CrossDesk data or the driver stays.
 Var UninstallIncomplete
@@ -65,6 +79,10 @@ Var KeepMachineProfile
 ; when the Windows display language matches none of them.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Vietnamese"
+=======
+UninstPage custom un.DataPage un.LeaveDataPage
+!insertmacro MUI_UNPAGE_INSTFILES
+>>>>>>> a427a022
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "TradChinese"
 !insertmacro MUI_LANGUAGE "Russian"
@@ -81,10 +99,13 @@ Var KeepMachineProfile
 
 ; Include LogicLib for process handling
 !include "LogicLib.nsh"
+!include "WinVer.nsh"
+!include "x64.nsh"
 !include "FileFunc.nsh"
 !include "x64.nsh"
 !include /CHARSET=UTF8 "installer_strings.nsh"
 Var UpdateMode
+<<<<<<< origin/mcp
 Var ExistingInstall
 
 ; NSIS picks the language matching the Windows display language exactly,
@@ -109,8 +130,25 @@ Var ExistingInstall
         StrCpy $LANGUAGE ${CROSSDESK_FORCE_LANGUAGE}
     !endif
 !macroend
+=======
+Var DriverSetupResult
+Var PurgeCheckbox
+Var PurgeLocalData
+>>>>>>> a427a022
 
 Function .onInit
+    ${IfNot} ${AtLeastWin10}
+        MessageBox MB_ICONSTOP|MB_OK "CrossDesk 需要 Windows 10 或更高版本。" /SD IDOK
+        SetErrorLevel 1
+        Abort
+    ${EndIf}
+    !if "${TARGET_ARCH}" == "x64"
+        ${IfNot} ${RunningX64}
+            MessageBox MB_ICONSTOP|MB_OK "For 32-bit Windows, use the CrossDesk x86 installer." /SD IDOK
+            SetErrorLevel 1
+            Abort
+        ${EndIf}
+    !endif
     ${GetParameters} $0
     ClearErrors
     ${GetOptions} $0 "/CROSSDESK_UPDATE" $1
@@ -137,8 +175,9 @@ Function un.onUninstSuccess
 FunctionEnd
 
 Name "${PRODUCT_NAME} ${PRODUCT_VERSION}"
-OutFile "crossdesk-win-x64-${PRODUCT_VERSION}.exe"
+OutFile "crossdesk-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
 VIProductVersion "${PRODUCT_VERSION_NUMERIC}"
+<<<<<<< origin/mcp
 VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "CrossDesk"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "CrossDesk Installer"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${PRODUCT_VERSION}"
@@ -149,6 +188,21 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${PRODUCT_VERSION}"
 ; CrossDesk is a 64-bit application. Existing installations, including
 ; v1.7.7-3 and older in Program Files (x86), are found by LocateExistingInstall.
 InstallDir "$PROGRAMFILES64\${PRODUCT_NAME}"
+=======
+VIAddVersionKey /LANG=2052 "CompanyName" "CrossDesk"
+VIAddVersionKey /LANG=2052 "FileDescription" "CrossDesk Installer"
+VIAddVersionKey /LANG=2052 "FileVersion" "${PRODUCT_VERSION}"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Copyright (C) CrossDesk contributors"
+VIAddVersionKey /LANG=2052 "OriginalFilename" "crossdesk-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
+VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT_NAME}"
+VIAddVersionKey /LANG=2052 "ProductVersion" "${PRODUCT_VERSION}"
+!if "${TARGET_ARCH}" == "x64"
+    InstallDir "$PROGRAMFILES64\CrossDesk"
+!else
+    InstallDir "$PROGRAMFILES\CrossDesk"
+!endif
+InstallDirRegKey HKCU "Software\${PRODUCT_NAME}" "InstallDir"
+>>>>>>> a427a022
 ShowInstDetails show
 
 Section "MainSection" SEC_MAIN
@@ -187,25 +241,52 @@ installApp:
     SetOverwrite on
 
     ; Main application executable path
-    File /oname=CrossDesk.exe "..\..\..\..\build\windows\x64\release\crossdesk.exe"
-    File "..\..\..\..\build\windows\x64\release\crossdesk_updater.exe"
+    File /oname=CrossDesk.exe "${APP_BUILD_DIR}\crossdesk.exe"
+    File "${APP_BUILD_DIR}\crossdesk_updater.exe"
     ; Bundle service-side binaries required by the Windows service flow
-    File "..\..\..\..\build\windows\x64\release\crossdesk_service.exe"
-    File "..\..\..\..\build\windows\x64\release\crossdesk_session_helper.exe"
-    File "..\..\..\..\build\windows\x64\release\crossdesk_privacy_cursor_helper.exe"
-    File "..\..\..\..\build\windows\x64\release\crossdesk_privacy_window.dll"
+    File "${APP_BUILD_DIR}\crossdesk_service.exe"
+    File "${APP_BUILD_DIR}\crossdesk_session_helper.exe"
+    File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
+    File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
     ; Require the Slint runtime so an incomplete build cannot be packaged.
-    File "..\..\..\..\build\windows\x64\release\slint_cpp.dll"
+    File "${APP_BUILD_DIR}\slint_cpp.dll"
     ; Bundle the remaining runtime DLLs from the release output directory
-    File /x crossdesk_privacy_window.dll /x slint_cpp.dll "..\..\..\..\build\windows\x64\release\*.dll"
+    File /x crossdesk_unlock.dll /x crossdesk_privacy_window.dll /x slint_cpp.dll "${APP_BUILD_DIR}\*.dll"
     ; Amyuni usbmmidd_v2 virtual display driver for headless hosts. xmake
     ; copies apps\desktop\resources\windows\usbmmidd_v2 into the release
     ; output directory after building crossdesk; its License.txt ships with it.
-    File /r "..\..\..\..\build\windows\x64\release\usbmmidd_v2"
+    File /r "${APP_BUILD_DIR}\usbmmidd_v2"
+    File "${APP_BUILD_DIR}\VBCABLE_Driver_Pack46.zip"
 
+<<<<<<< origin/mcp
     ; Before the service starts, because it starts CrossDesk.exe again when
     ; unattended access is enabled.
     Call AddFirewallRules
+=======
+
+    ; LogonUI loads this DLL as SYSTEM. Always use the native, protected
+    ; system directory even when the user chooses a custom application folder.
+    !if "${TARGET_ARCH}" == "x64"
+        SetRegView 64
+        ${DisableX64FSRedirection}
+    !else
+        ${IfNot} ${RunningX64}
+    !endif
+        SetOutPath "$SYSDIR"
+        File "${APP_BUILD_DIR}\crossdesk_unlock.dll"
+        WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "" "$SYSDIR\crossdesk_unlock.dll"
+        WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "ThreadingModel" "Apartment"
+        WriteRegStr HKLM "${UNLOCK_PROVIDER}" "" "CrossDesk"
+        SetOutPath "$INSTDIR"
+    !if "${TARGET_ARCH}" == "x64"
+        ${EnableX64FSRedirection}
+        SetRegView 32
+    !else
+        ${EndIf}
+    !endif
+
+    Call PrepareBundledDrivers
+>>>>>>> a427a022
     Call RegisterInstalledService
 
     ; Import the previous user's startup preference after installing service
@@ -276,7 +357,27 @@ uninstallApp:
     ${OrIf} $0 != 0
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRemoveFailed)"
     ${EndIf}
+
+    ; LogonUI loads this DLL as SYSTEM. Always use the native, protected
+    ; system directory even when the user chooses a custom application folder.
+    !if "${TARGET_ARCH}" == "x64"
+        SetRegView 64
+        ${DisableX64FSRedirection}
+    !else
+        ${IfNot} ${RunningX64}
+    !endif
+        DeleteRegKey HKLM "${UNLOCK_PROVIDER}"
+        DeleteRegKey HKLM "${UNLOCK_COM}"
+        Delete /REBOOTOK "$SYSDIR\crossdesk_unlock.dll"
+    !if "${TARGET_ARCH}" == "x64"
+        ${EnableX64FSRedirection}
+        SetRegView 32
+    !else
+        ${EndIf}
+    !endif
+
     Call un.UnregisterInstalledService
+<<<<<<< origin/mcp
     StrCpy $KeepMachineProfile 0
     SetShellVarContext all
     IfFileExists "$APPDATA\CrossDeskUnattended" 0 keepMachineProfile
@@ -293,6 +394,18 @@ keepMachineProfile:
     StrCpy $KeepMachineProfile 1
 machineProfileHandled:
     SetShellVarContext current
+=======
+    ${If} $PurgeLocalData == ${BST_CHECKED}
+        ClearErrors
+        ExecWait '"$INSTDIR\CrossDesk.exe" --purge-local-data' $0
+        ${If} ${Errors}
+        ${OrIf} $0 != 0
+            MessageBox MB_ICONSTOP|MB_OK "未能清除全部 CrossDesk 数据。请关闭占用这些文件的程序，然后重新运行卸载。" /SD IDOK
+            SetErrorLevel 1
+            Quit
+        ${EndIf}
+    ${EndIf}
+>>>>>>> a427a022
     Call un.RemoveUsbmmiddDriver
     Call un.RemoveMachineData
 
@@ -320,6 +433,7 @@ machineProfileHandled:
 
     ; Delete remembered install dir
     DeleteRegKey HKCU "Software\${PRODUCT_NAME}"
+<<<<<<< origin/mcp
 
     ; Recursively delete CrossDesk folder in user AppData
     RMDir /r "$APPDATA\CrossDesk"
@@ -337,9 +451,69 @@ machineProfileHandled:
         StrCpy $UninstallFinishTitle "$(MUI_UNTEXT_FINISH_TITLE)"
         StrCpy $UninstallFinishSubtitle "$(MUI_UNTEXT_FINISH_SUBTITLE)"
     ${EndIf}
+=======
+>>>>>>> a427a022
 SectionEnd
 
 ; ------ Functions ------
+!macro PrepareDriver name argument
+    DetailPrint "正在准备 ${name}"
+    ClearErrors
+    ExecWait '"$INSTDIR\CrossDesk.exe" ${argument}' $0
+    ${If} ${Errors}
+        StrCpy $0 1603
+    ${EndIf}
+    ${If} $0 = 3010
+        DetailPrint "${name} 驱动已安装，等待 Windows 完成设备初始化（3010）。"
+        ${If} $DriverSetupResult = 0
+            StrCpy $DriverSetupResult 3010
+        ${EndIf}
+    ${ElseIf} $0 = 3017
+        ${If} $DriverSetupResult != 1603
+            StrCpy $DriverSetupResult 3017
+        ${EndIf}
+        DetailPrint "${name} 旧驱动尚未完成卸载，本次已暂缓安装（3017）。"
+    ${ElseIf} $0 != 0
+        StrCpy $DriverSetupResult 1603
+        DetailPrint "${name} 驱动准备失败，错误码 $0。"
+        MessageBox MB_ICONEXCLAMATION|MB_OK "${name} 驱动准备失败（错误码 $0）。CrossDesk 将继续安装。可以重新运行安装包重试。" /SD IDOK
+    ${Else}
+        DetailPrint "${name} 驱动已安装。"
+    ${EndIf}
+!macroend
+
+Function PrepareBundledDrivers
+    StrCpy $DriverSetupResult 0
+    !insertmacro PrepareDriver "Amyuni 虚拟显示" "--install-display-driver"
+    !insertmacro PrepareDriver "VB-CABLE" "--install-audio-driver"
+FunctionEnd
+
+Function .onInstSuccess
+    ; Released CrossDesk updaters require zero after a successful app upgrade.
+    ${If} $UpdateMode = 0
+        IfSilent 0 +2
+        SetErrorLevel $DriverSetupResult
+    ${EndIf}
+FunctionEnd
+
+Function un.DataPage
+    !insertmacro MUI_HEADER_TEXT "卸载 CrossDesk" "默认保留本地数据，供重新安装时使用。"
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+        Abort
+    ${EndIf}
+    ${NSD_CreateCheckbox} 0 4u 100% 14u "同时删除 CrossDesk 本地数据"
+    Pop $PurgeCheckbox
+    ${NSD_CreateLabel} 12u 23u 94% 42u "删除本机设备 ID、保存的密码、可信设备、当前用户的设置和连接记录，以及应用和服务日志。删除后无法恢复。"
+    Pop $0
+    nsDialogs::Show
+FunctionEnd
+
+Function un.LeaveDataPage
+    ${NSD_GetState} $PurgeCheckbox $PurgeLocalData
+FunctionEnd
+
 Function LaunchApp
     ${If} $UpdateMode = 1
         Return
@@ -482,7 +656,9 @@ Function RegisterInstalledService
 
     ; Preserve an existing unattended opt-in and resume it after upgrades.
     ; A fresh install still registers the ordinary on-demand lock-screen service.
-    SetRegView 64
+    ${If} ${RunningX64}
+        SetRegView 64
+    ${EndIf}
     ReadRegDWORD $1 HKLM "Software\CrossDesk\Unattended" "Enabled"
     SetRegView 32
     ${If} $1 = 1
@@ -526,7 +702,9 @@ FunctionEnd
 
 Function un.UnregisterInstalledService
     ; Also disarm unattended startup when removal must fall back to sc.exe.
-    SetRegView 64
+    ${If} ${RunningX64}
+        SetRegView 64
+    ${EndIf}
     DeleteRegKey HKLM "Software\CrossDesk\Unattended"
     SetRegView 32
     IfFileExists "$INSTDIR\CrossDesk.exe" 0 unregister_with_sc
@@ -560,39 +738,65 @@ unregister_with_sc:
     ${EndIf}
 FunctionEnd
 
-; The session helper (or an elevated CrossDesk) installs the bundled usbmmidd
-; driver on first headless use and records HKLM\SOFTWARE\CrossDesk\
+; The installer or first headless session records HKLM\SOFTWARE\CrossDesk\
 ; UsbmmiddDriverInstalled in the 64-bit registry view. Only a driver CrossDesk
 ; installed is removed here; one set up by the user for other software stays.
-; deviceinstaller64.exe resolves usbmmIdd.dll relative to the working
+; The native driver installer resolves usbmmIdd.dll relative to the working
 ; directory, so run it from the driver folder. Failures are logged, not fatal:
 ; the driver can still be removed from Device Manager.
 Function un.RemoveUsbmmiddDriver
-    IfFileExists "$INSTDIR\usbmmidd_v2\deviceinstaller64.exe" 0 done
-
-    SetRegView 64
+    ${If} ${RunningX64}
+        StrCpy $3 "$INSTDIR\usbmmidd_v2\deviceinstaller64.exe"
+        SetRegView 64
+    ${Else}
+        StrCpy $3 "$INSTDIR\usbmmidd_v2\deviceinstaller.exe"
+    ${EndIf}
     ClearErrors
     ReadRegDWORD $0 HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled"
     ${If} ${Errors}
-    ${OrIf} $0 != 1
-        SetRegView lastused
-        Return
+        Goto done
     ${EndIf}
 
+    ; 1 = installed by CrossDesk, 2 = removal attempted or pending.
+    ; A device with the same hardware ID may have been installed since the
+    ; last uninstall. A pending marker permits only a read-only query.
+    ${If} $0 == 1
+        ; Record the attempt first so interruption cannot authorize another removal.
+        ClearErrors
+        WriteRegDWORD HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled" 2
+        ${If} ${Errors}
+            DetailPrint "Could not record pending usbmmidd removal; leaving the driver untouched"
+            Goto done
+        ${EndIf}
+    ${ElseIf} $0 != 2
+        Goto done
+    ${EndIf}
+
+    IfFileExists "$3" 0 done
+    SetOutPath "$INSTDIR\usbmmidd_v2"
+    ${If} $0 == 2
+        Goto confirm_absence
+    ${EndIf}
+
+<<<<<<< origin/mcp
     DetailPrint "$(CD_RemovingDriver)"
     SetOutPath "$INSTDIR\usbmmidd_v2"
+=======
+    DetailPrint "Removing the usbmmidd virtual display driver installed by CrossDesk"
+>>>>>>> a427a022
     ; Unplug every virtual monitor first (the driver allows up to four).
     StrCpy $1 0
 unplug_loop:
-    nsExec::ExecToLog '"$INSTDIR\usbmmidd_v2\deviceinstaller64.exe" enableidd 0'
+    nsExec::ExecToLog '"$3" enableidd 0'
     Pop $2
     IntOp $1 $1 + 1
     ${If} $2 = 0
     ${AndIf} $1 < 4
         Goto unplug_loop
     ${EndIf}
-    nsExec::ExecToLog '"$INSTDIR\usbmmidd_v2\deviceinstaller64.exe" stop usbmmidd'
+    nsExec::ExecToLog '"$3" stop usbmmidd'
     Pop $2
+<<<<<<< origin/mcp
     nsExec::ExecToStack '"$INSTDIR\usbmmidd_v2\deviceinstaller64.exe" remove usbmmidd'
     Pop $2
     Call un.PrintDriverRemoveOutput
@@ -616,9 +820,33 @@ unplug_loop:
         ${OrIf} $5 != "No matching devices found."
             StrCpy $3 "present"
         ${EndIf}
+=======
+    nsExec::ExecToLog '"$3" remove usbmmidd'
+    Pop $2
+    ${If} $2 = 1
+        DetailPrint "usbmmidd driver removal requires a restart; keeping its installation marker"
+        Goto leave_driver_dir
+    ${ElseIf} $2 != 0
+        DetailPrint "usbmmidd driver removal returned $2; keeping its installation marker. Remove 'USB Mobile Monitor Virtual Display' from Device Manager if it remains"
+        Goto leave_driver_dir
     ${EndIf}
-    SetOutPath "$TEMP"
 
+confirm_absence:
+    ; DevCon may return zero even when a per-device removal failed. Check all
+    ; devices (including non-present ones) and require the bundled tool's exact
+    ; absence message; errors, unknown or truncated output must keep ownership.
+    nsExec::ExecToStack '"$3" findall usbmmidd'
+    Pop $2
+    Pop $4
+    ${If} $2 != 0
+    ${OrIf} $4 S!= "No matching devices found.$\r$\n"
+        DetailPrint "Could not confirm usbmmidd removal (query returned $2); keeping its installation marker"
+        DetailPrint "$4"
+        Goto leave_driver_dir
+>>>>>>> a427a022
+    ${EndIf}
+
+<<<<<<< origin/mcp
     ; Windows finishes the removals it accepted at the next restart, also when
     ; another device could not be removed.
     ${If} $2 == "1"
@@ -641,8 +869,15 @@ unplug_loop:
         StrCpy $UninstallIncomplete 1
     ${EndIf}
     SetRegView lastused
+=======
+    DeleteRegValue HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled"
+    DeleteRegKey /ifempty HKLM "Software\${PRODUCT_NAME}"
+>>>>>>> a427a022
 
+leave_driver_dir:
+    SetOutPath "$TEMP"
 done:
+    SetRegView 32
 FunctionEnd
 
 ; Takes the output of "deviceinstaller64.exe remove" from the stack, prints
