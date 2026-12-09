@@ -20,11 +20,19 @@ step() {
 cd /workspace
 
 step "Verifying build image"
-EXPECTED_ARCH=amd64 bash docker/linux-build/verify-build-image.sh
+# Giống bước "Verify Linux build image" của CI: Rust phải khớp đuôi -rust<phiên bản> trong tag của image
+# ghim (remote_build.sh truyền tag vào), không theo mặc định của verify-build-image.sh, vì upstream nâng
+# mặc định đó (v1.7.9-1: 1.95.0) trước khi fork đổi sang image mới.
+[[ "${CROSSDESK_BUILD_IMAGE_TAG:-}" == *-rust?* ]] ||
+    { echo "CROSSDESK_BUILD_IMAGE_TAG does not name a Rust version: ${CROSSDESK_BUILD_IMAGE_TAG:-<unset>}" >&2; exit 1; }
+EXPECTED_ARCH=amd64 EXPECTED_RUST_VERSION="${CROSSDESK_BUILD_IMAGE_TAG##*-rust}" \
+    bash docker/linux-build/verify-build-image.sh
 
 # Giống bước "Ensure Linux desktop build dependencies" của CI: image ghim
 # digest chưa có các gói dev này nên cài bổ sung một lần vào rootfs. Trong user
 # namespace không chuyển sang user _apt được nên đặt APT::Sandbox::User=root.
+# Hai danh sách phải chứa đủ module và gói của CI; gate linux-ci-mirror kiểm điều này.
+DESKTOP_MODULES=(dbus-1 'libsystemd >= 245' fribidi libdrm fuse fuse3 wayland-client xkbcommon atspi-2)
 PIPEWIRE_HEADERS=(
     /opt/crossdesk-pipewire-sdk/include/pipewire-0.3/pipewire/pipewire.h
     /opt/crossdesk-pipewire-sdk/include/spa-0.2/spa/param/video/format-utils.h
@@ -35,20 +43,21 @@ has_pipewire_headers() {
         [[ -f "$header" ]] || return 1
     done
 }
-if ! pkg-config --exists dbus-1 fribidi libdrm fuse fuse3; then
-    step "Installing dbus, fribidi, libdrm and fuse development packages"
+if ! pkg-config --exists "${DESKTOP_MODULES[@]}"; then
+    step "Installing the desktop development packages the build image lacks"
     export DEBIAN_FRONTEND=noninteractive
     apt-get -o APT::Sandbox::User=root -qq update
     apt-get -o APT::Sandbox::User=root install -y --no-install-recommends \
-        libdbus-1-dev libfribidi-dev libdrm-dev libfuse-dev libfuse3-dev
+        libdbus-1-dev libsystemd-dev libfribidi-dev libdrm-dev libfuse-dev libfuse3-dev \
+        libwayland-dev libxkbcommon-dev libatspi2.0-dev
     rm -rf /var/lib/apt/lists/*
 fi
 if ! has_pipewire_headers; then
     step "Installing the PipeWire SDK"
     install-crossdesk-pipewire-sdk
 fi
-pkg-config --exists dbus-1 fribidi libdrm fuse fuse3 ||
-    { echo "Build image is missing dbus-1, fribidi, libdrm, fuse or fuse3 development files" >&2; exit 1; }
+pkg-config --exists "${DESKTOP_MODULES[@]}" ||
+    { echo "Build image is missing development files for: ${DESKTOP_MODULES[*]}" >&2; exit 1; }
 has_pipewire_headers || { echo "Build image is missing the PipeWire SDK headers" >&2; exit 1; }
 
 APP_VERSION="${VERSION#v}"

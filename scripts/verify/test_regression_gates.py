@@ -261,7 +261,7 @@ class ProveScenariosTest(unittest.TestCase):
 
     def test_every_bug_class_has_a_scenario(self):
         covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS}
-        self.assertEqual(covered, set(range(1, 11)))
+        self.assertEqual(covered, set(range(1, 12)))
 
     def test_every_mutation_matches_exactly_once(self):
         root = prove_regressions.ROOT

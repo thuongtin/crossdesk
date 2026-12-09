@@ -59,6 +59,8 @@ JOIN_DEADLINE = "apps/desktop/src/gui/runtime/join_deadline.h"
 CLIPBOARD_POLICY = "apps/desktop/src/gui/features/clipboard/clipboard_sync_policy.h"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
+LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
+LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
@@ -136,6 +138,12 @@ SCENARIOS = [
      [overlay("2c8f6935", POSTCARD_CONTROLS)], None),
     ("slint-style-members", 10, "PostcardStyle missing a WorkbenchStyle color main_window.slint reads",
      [replace(POSTCARD_CONTROLS, "    out property <color> accent: #bd4118;\n", "")], None),
+    ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
+     [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
+    ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",
+     [overlay("d2e8f3a9~1", LINUX_ROOTFS_BUILD)], None),
+    ("linux-ci-mirror", 11, "remote_build.sh no longer passes the pinned image tag into the rootfs",
+     [replace(LINUX_REMOTE_BUILD, '    --setenv CROSSDESK_BUILD_IMAGE_TAG "$LINUX_BUILD_IMAGE_TAG" \\\n', "")], None),
     ("cpp/join_deadline_property_test", 5, "an answer after close still extends the join (no closing check)",
      [replace(JOIN_DEADLINE, "    if (closing_) return false;\n    if (!armed_) {", "    if (!armed_) {")], None),
     ("cpp/join_deadline_property_test", 5, "the answer timeout counted from the first attempt, not the sent Join",
