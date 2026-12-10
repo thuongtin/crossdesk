@@ -59,6 +59,7 @@ ALLOWED_SKIPS = {
     "macos-helper-layout": {"windows"},
     "macos-uninstall-failure": {"windows"},
     "version-order-cpp": {"linux"},
+    "slint-layout": {"windows", "wsl", "linux"},
 }
 
 DETAIL_LIMIT = 60

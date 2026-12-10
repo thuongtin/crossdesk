@@ -66,6 +66,10 @@ CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
 SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
+CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
+PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
+MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 LANGUAGE_FILES = [
     "apps/desktop/src/config_center/config_center.h",
     "apps/desktop/src/config_center/config_center.cpp",
@@ -181,6 +185,24 @@ SCENARIOS = [
               "std::min(usable_width / design_width,\n               usable_height / design_height)")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale allowed above 1 on large screens",
      [replace(WINDOW_GEOMETRY, "return std::clamp(fit, min_scale, 1.0f);", "return std::max(fit, min_scale);")], None),
+    ("slint-layout", 4, "password dialog fixed at 360px (the Russian buttons overflow the dialog)",
+     [replace(CONNECTION_PROMPT, "min(max(360px, root.buttons-width + 48px), root.width - 40px)",
+              "min(360px, root.width - 40px)")], None),
+    ("slint-layout", 4, "remember-password checkbox off the grid of the field and the buttons",
+     [replace(CONNECTION_PROMPT, "            x: 24px; y: root.remember-y + (root.remember-height - self.height) / 2;",
+              "            x: 30px; y: root.remember-y + (root.remember-height - self.height) / 2;")], None),
+    ("slint-layout", 4, "password shown as plain text",
+     [replace(PASSWORD_INPUT, "input-type: root.masked && !root.revealed ? InputType.password : InputType.text;",
+              "input-type: InputType.text;")], None),
+    ("slint-layout", 4, "copy-error link shown before any connection error",
+     [replace(MAIN_WINDOW, 'link-text: !root.connection-has-error ? ""', 'link-text: false ? ""')], None),
+    ("slint-layout", 4, "Confirm enabled while the password is empty",
+     [replace(MAIN_WINDOW, 'can-submit: root.connection-password != "";', "can-submit: true;")], None),
+    ("slint-layout", 4, "Esc no longer cancels the password prompt",
+     [replace(CONNECTION_PROMPT, "if root.show-cancel { root.cancel(); } else if root.show-acknowledge",
+              "if root.show-acknowledge")], None),
+    ("slint-layout", 4, "localization_data.h without the join_* rows: empty dialog title (ced77f14, from 2b6a22f7)",
+     [overlay("ced77f14", LOCALIZATION_DATA)], None),
     ("cpp/session_return_policy_test", 2, "unlock handled before the session events settle",
      [replace(SESSION_RETURN_POLICY, "    pending_ = true;\n    last_event_ms_ = now_ms;\n", "    pending_ = true;\n")], None),
     ("cpp/session_return_policy_test", 2, "tick comparison that breaks when GetTickCount wraps",
