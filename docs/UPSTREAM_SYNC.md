@@ -203,13 +203,10 @@ Quy tắc liên kết:
 - Quét ký tự Han trong các tệp đã đổi: mọi dòng còn chữ Han phải là key catalog, dữ liệu locale, fixture test hoặc tên thương hiệu, không phải chuỗi giao diện hay bình luận chưa dịch.
 - Kiểm tra liên kết và anchor Markdown trong các tệp tài liệu đã đổi.
 - `scripts/verify_local.sh` báo `verify_local: ALL OK` trên cả ba máy (xem [Kiểm tra hồi quy cục bộ](VERIFY.md)).
-- Test bố cục Slint trên Mac đạt cả bốn. Các test này render cửa sổ thật ở mọi ngôn ngữ nhưng cần build Slint nên `verify_local.sh` không chạy; upstream hay thêm control vào hàng có chữ cỡ lớn của Postcard (v1.7.9-1 đặt thanh Outgoing/Incoming cạnh tiêu đề danh sách gần đây, làm tiêu đề bị rút thành "…"):
+- Test bố cục Slint trên Mac đạt cả năm. Các test này render cửa sổ thật ở mọi ngôn ngữ; upstream hay thêm control vào hàng có chữ cỡ lớn của Postcard (v1.7.9-1 đặt thanh Outgoing/Incoming cạnh tiêu đề danh sách gần đây, làm tiêu đề bị rút thành "…"). Cổng `slint-layout` của `verify_local.sh` chạy cả năm trên Mac; để chạy riêng:
 
   ```bash
-  xmake f -y -p macosx -a arm64 -m release --USE_CUDA=false
-  for test in slint_main_window_layout_test slint_settings_layout_test slint_popup_render_test slint_ui_smoke_test; do
-    xmake b -y "$test" && xmake r "$test" || echo "FAILED: $test"
-  done
+  scripts/verify/run_checks.sh --only slint-layout
   ```
 
 - Build desktop đầy đủ trên cả ba máy của dự án (macOS arm64, Windows x64, Linux x64 trong WSL), ví dụ bằng chế độ dry-run của `scripts/release/release.sh <version> --ref <commit>`, hoặc `xmake` theo [Hướng dẫn biên dịch](BUILD.md).

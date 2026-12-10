@@ -20,6 +20,8 @@ import { GallerySettings } from "gallery_settings.slint";
 import { GroupFilter } from "group_filter.slint";
 import { ScrollView } from "std-widgets.slint";
 import { RoundedLineEdit } from "rounded_line_edit.slint";
+import { PasswordInput } from "password_input.slint";
+import { ConnectionPromptDialog } from "connection_prompt_dialog.slint";
 import { AnnouncementItem, MessagePanel, MessageStrings } from "message_panel.slint";
 import { FontAwesomeIcons, IconButton, CompactComboBox, ImGuiCheckBox, CompactButton, PrimaryButton, SecondaryButton, ToggleSwitch, SectionTitle, DialogSurface, ImGuiFontStyle, ControlStyle } from "common.slint";
 import "../assets/fonts/message_spacing.ttf";
@@ -388,60 +390,6 @@ component ServicePromptDialog inherits DialogSurface {
     }
 }
 
-// Use the same plain-text field for connection and password changes.
-component PasswordInput inherits FlatSurface {
-    in-out property <string> text;
-    in property <int> max-length: 0;
-    in property <length> text-size: ImGuiFontStyle.base;
-    in property <bool> error: false;
-    private property <string> previous-text;
-    callback accepted;
-
-    width: 70px;
-    height: 23px;
-    background: editor.has-focus ? #fffdf7 : WorkbenchStyle.field-surface;
-    outline-color: root.error ? UiSurface.error : editor.has-focus ? UiSurface.focus : UiSurface.edge;
-    outline-focused: editor.has-focus || root.error;
-    border-radius: UiRadius.control;
-    clip: true;
-    forward-focus: editor;
-
-    init => { root.previous-text = root.text; }
-
-    editor := TextInput {
-        x: 12px; y: 1px; width: parent.width - 24px; height: parent.height - 2px;
-        text <=> root.text;
-        input-type: InputType.text;
-        single-line: true;
-        color: #202124;
-        font-size: root.text-size;
-        vertical-alignment: center;
-        selection-foreground-color: white;
-        selection-background-color: #2463c7;
-        edited => {
-            // Validate the resulting text so typing, paste, and replacement
-            // all obey the limit while deletion and selection still work.
-            if (root.max-length > 0 && self.text.character-count > root.max-length) {
-                self.text = root.previous-text;
-            } else {
-                root.previous-text = self.text;
-            }
-        }
-        accepted => { root.accepted(); }
-    }
-    Timer {
-        interval: 1ms;
-        running: true;
-        triggered => {
-            self.running = false;
-            editor.focus();
-            // Place the caret after any restored password, including UTF-8.
-            editor.select-all();
-            editor.clear-selection();
-        }
-    }
-}
-
 export component MainWindow inherits Window {
     title: root.window-title;
     out property <string> window-title: root.gallery-mode ? "CrossDesk " + GalleryStrings.texts[54] : "CrossDesk";
@@ -752,14 +700,13 @@ export component MainWindow inherits Window {
     callback lan-cancel-connect;
     callback lan-prepare-connect(string, bool) -> string;
     callback lan-connect(string, string, string, bool);
-    private property <bool> prompt-password-required: root.lan-open || root.connection-password-required;
-    private property <bool> prompt-validating: root.lan-open ? root.lan-connecting : root.connection-validating;
-    private property <bool> prompt-pending: root.lan-open ? root.lan-connecting : root.connection-pending;
-    private property <string> prompt-status-text: !root.lan-open ? root.connection-status-text
-        : root.lan-connecting ? GalleryStrings.texts[56]
+    // Vân tay khoá mới chỉ hiện khi cảnh báo đổi khoá là trạng thái chính của hộp thoại.
+    private property <bool> lan-prompt-key-change: !root.lan-connecting && root.lan-retry-after == 0
+        && root.lan-message != "DirectPortUnreachable" && root.lan-key-change != "";
+    private property <string> lan-prompt-title: root.lan-connecting ? GalleryStrings.texts[56]
         : root.lan-retry-after > 0 ? GalleryStrings.retry-after(root.lan-retry-after)
         : root.lan-message == "DirectPortUnreachable" ? GalleryStrings.texts[228] + " " + root.lan-remote-port
-        : root.lan-key-change != "" ? GalleryStrings.texts[222] + "\n" + root.lan-key-change
+        : root.lan-prompt-key-change ? GalleryStrings.texts[222]
         : root.lan-message == "InvalidCredentials" ? UiStrings.reinput-password
         : root.lan-message == "" || root.lan-message == "AuthenticationRateLimited" ? UiStrings.input-password
         : LanStrings.error-message(root.lan-message);
@@ -769,7 +716,9 @@ export component MainWindow inherits Window {
             if root.lan-connecting || root.lan-retry-after > 0 || root.lan-access-password.character-count != 6 { return; }
             root.lan-connect(root.lan-remote-address, root.lan-remote-port, root.lan-access-password, root.lan-remember-password);
             root.lan-access-password = "";
-        } else { root.connection-submit-password(root.connection-password, root.connection-remember-password); }
+        } else if root.connection-password-required && !root.connection-validating && root.connection-password != "" {
+            root.connection-submit-password(root.connection-password, root.connection-remember-password);
+        }
     }
     function cancel-connection-prompt() {
         if root.lan-open {
@@ -898,6 +847,10 @@ export component MainWindow inherits Window {
     in property <bool> connection-pending: false;
     in property <bool> connection-password-required: false;
     in property <bool> connection-validating: false;
+    // Thiết bị đích đã định dạng để hiện dưới tiêu đề hộp thoại kết nối.
+    in property <string> connection-target: "";
+    // Lần thử gần nhất đã thất bại, nên liên kết sao chép chi tiết lỗi mới có ý nghĩa.
+    in property <bool> connection-has-error: false;
     in-out property <string> connection-password: "";
     in-out property <bool> connection-remember-password: false;
     in property <bool> permission-dialog-open: false;
@@ -3310,86 +3263,53 @@ export component MainWindow inherits Window {
         }
     }
 
-    // Connection feedback follows the workbench spacing and action hierarchy.
-    if root.connection-dialog-open || root.lan-open: Rectangle {
-        background: #15223850;
-        z: 48;
-        TouchArea { clicked => { if !root.lan-open { focus-sink.focus(); } } }
-        // Skin Postcard ánh xạ WorkbenchCard sang thẻ trong suốt, nên hộp thoại
-        // modal phải dùng DialogSurface có nền đặc như các hộp thoại khác.
-        DialogSurface {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: 340px;
-            height: (root.prompt-password-required && !root.prompt-validating ? 236px : 168px)
-                + (!root.lan-open && !root.prompt-validating ? 40px : 0px)
-                + max(0px, connection-prompt-text.preferred-height - 46px);
-            connection-prompt-text := Text {
-                x: 24px; y: 24px; width: parent.width - 48px; height: max(46px, self.preferred-height);
-                text: root.gallery-mode && root.lan-open
-                    ? root.lan-prompt-endpoint + "\n" + root.prompt-status-text : root.prompt-status-text;
-                color: WorkbenchStyle.text; font-size: 14px;
-                wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
-            }
-            if !root.lan-open && !root.prompt-validating: WorkbenchButton {
-                x: 24px; y: parent.height - 104px; width: parent.width - 48px; height: 32px;
-                text: root.diagnostic-copy-status != "" ? root.diagnostic-copy-status : FeedbackStrings.copy-failure;
-                clicked => { root.copy-diagnostic-report(true); }
-            }
-            if !root.lan-open && root.connection-password-required && !root.connection-validating: PasswordInput {
-                x: (parent.width - self.width) / 2; y: connection-prompt-text.y + connection-prompt-text.height + 16px;
-                width: 164px; height: 36px; text-size: 16px;
-                border-radius: UiRadius.control;
-                text <=> root.connection-password;
-                accepted => { root.submit-connection-password(); }
-            }
-            if root.lan-open && !root.lan-connecting: PasswordInput {
-                x: (parent.width - self.width) / 2; y: connection-prompt-text.y + connection-prompt-text.height + 16px;
-                width: 164px; height: 36px; text-size: 16px; max-length: 6;
-                border-radius: UiRadius.control;
-                text <=> root.lan-access-password;
-                accepted => { root.submit-connection-password(); }
-            }
-            if root.prompt-password-required && !root.prompt-validating: Rectangle {
-                x: (parent.width - self.width) / 2; y: connection-prompt-text.y + connection-prompt-text.height + 64px;
-                width: remember-label.preferred-width + 29px; height: 21px;
-                if root.lan-open: ImGuiCheckBox { x: 0px; y: 0px; checked <=> root.lan-remember-password; }
-                if !root.lan-open: ImGuiCheckBox { x: 0px; y: 0px; checked <=> root.connection-remember-password; }
-                remember-label := Text {
-                    x: 29px; height: parent.height;
-                    text: UiStrings.remember-password;
-                    color: WorkbenchStyle.muted-text; font-size: 12px; vertical-alignment: center;
-                }
-                TouchArea {
-                    x: 29px; width: parent.width - 29px; height: parent.height;
-                    clicked => {
-                        if root.lan-open { root.lan-remember-password = !root.lan-remember-password; }
-                        else { root.connection-remember-password = !root.connection-remember-password; }
-                    }
-                }
-            }
-            HorizontalLayout {
-                x: 24px; y: parent.height - 60px; width: parent.width - 48px; height: 36px;
-                spacing: 12px; alignment: center;
-                if root.lan-open && root.lan-key-change != "": WorkbenchButton {
-                    text: GalleryStrings.texts[224];
-                    clicked => { root.lan-copy-text(root.lan-key-change); }
-                }
-                if root.prompt-password-required || root.prompt-pending: WorkbenchButton {
-                    text: UiStrings.cancel;
-                    clicked => { root.cancel-connection-prompt(); }
-                }
-                if root.prompt-password-required && !root.prompt-validating: WorkbenchButton {
-                    primary: true; text: root.lan-open && root.lan-key-change != "" ? GalleryStrings.texts[223] : UiStrings.ok;
-                    enabled: !root.lan-open || (root.lan-retry-after == 0 && root.lan-access-password.character-count == 6);
-                    clicked => { root.submit-connection-password(); }
-                }
-                if !root.prompt-password-required && !root.prompt-pending: WorkbenchButton {
-                    primary: true; text: UiStrings.ok;
-                    clicked => { root.connection-acknowledge(); }
-                }
-            }
-        }
+    // Hộp thoại kết nối theo ID và theo IP dùng chung một bố cục Postcard; khi cả hai
+    // cùng mở thì hộp thoại IP được ưu tiên như trước.
+    if root.connection-dialog-open && !root.lan-open: ConnectionPromptDialog {
+        width: parent.width; height: parent.height; z: 48;
+        title: root.connection-status-text;
+        subtitle: root.connection-target;
+        password-entry: root.connection-password-required && !root.connection-validating;
+        password <=> root.connection-password;
+        remember-password <=> root.connection-remember-password;
+        password-label: UiStrings.input-password;
+        remember-text: UiStrings.remember-password;
+        link-text: !root.connection-has-error ? ""
+            : root.diagnostic-copy-status != "" ? root.diagnostic-copy-status : FeedbackStrings.copy-failure;
+        link-icon: root.diagnostic-copy-status == FeedbackStrings.copied ? FontAwesomeIcons.check : FontAwesomeIcons.copy;
+        show-cancel: root.connection-password-required || root.connection-pending;
+        show-submit: root.connection-password-required && !root.connection-validating;
+        can-submit: root.connection-password != "";
+        show-acknowledge: !root.connection-password-required && !root.connection-pending;
+        cancel-text: UiStrings.cancel;
+        submit-text: UiStrings.ok;
+        acknowledge-text: UiStrings.ok;
+        submit => { root.submit-connection-password(); }
+        cancel => { root.cancel-connection-prompt(); }
+        acknowledge => { root.connection-acknowledge(); }
+        link-clicked => { root.copy-diagnostic-report(true); }
+    }
+    if root.lan-open: ConnectionPromptDialog {
+        width: parent.width; height: parent.height; z: 48;
+        title: root.lan-prompt-title;
+        subtitle: root.lan-prompt-endpoint;
+        detail: root.lan-prompt-key-change ? root.lan-key-change : "";
+        password-entry: !root.lan-connecting;
+        password <=> root.lan-access-password;
+        remember-password <=> root.lan-remember-password;
+        max-length: 6;
+        password-label: UiStrings.input-password;
+        remember-text: UiStrings.remember-password;
+        link-text: root.lan-key-change != "" ? GalleryStrings.texts[224] : "";
+        show-cancel: true;
+        show-submit: !root.lan-connecting;
+        can-submit: root.lan-retry-after == 0 && root.lan-access-password.character-count == 6;
+        show-acknowledge: false;
+        cancel-text: UiStrings.cancel;
+        submit-text: root.lan-key-change != "" ? GalleryStrings.texts[223] : UiStrings.ok;
+        submit => { root.submit-connection-password(); }
+        cancel => { root.cancel-connection-prompt(); }
+        link-clicked => { root.lan-copy-text(root.lan-key-change); }
     }
 
     // macOS permission gate. On other platforms this remains hidden.

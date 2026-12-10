@@ -803,11 +803,13 @@ bool VerifyWorkbenchActions() {
   window->set_connection_password("654321");
   window->set_connection_password_required(true);
   window->set_connection_dialog_open(true);
-  // Hộp thoại cao 236px cộng 40px cho nút sao chép báo cáo chẩn đoán (upstream thêm ở
-  // v1.7.9-1) và nằm giữa cửa sổ; tâm hàng nút cao 36px cách đáy hộp thoại 42px, tức là
-  // dưới tâm cửa sổ 276 / 2 - 42 = 96px.
-  click(width / 2 + 62, height / 2 + 96);
-  click(width / 2 - 62, height / 2 + 96);
+  // Hộp thoại rộng 360px nằm giữa cửa sổ, hàng nút căn phải trong lề 24px: OK rộng
+  // 96px có tâm cách tâm cửa sổ 180 - 24 - 48 = 108px, Huỷ ở ngay bên trái cách 12px
+  // nên tâm trùng tâm cửa sổ. Khi chưa có lỗi và chưa có thiết bị đích, hộp thoại cao
+  // 206px cộng một dòng tiêu đề T (khoảng 22px), tâm hàng nút cao 36px cách đáy 38px:
+  // (206 + T) / 2 - 38, khoảng 76px dưới tâm cửa sổ, còn dư ±18px cho chênh lệch font.
+  click(width / 2 + 108, height / 2 + 76);
+  click(width / 2, height / 2 + 76);
   if (!password_submitted || !cancelled) return false;
   window->set_connection_dialog_open(false);
 
@@ -1274,5 +1276,7 @@ int main() {
     return RunCaptureMode(capture_options, window, stream, server);
   }
 
+  // Dòng thành công cho cổng slint-layout: exit 0 một mình không chứng minh mọi assert đã chạy tới.
+  std::cout << "Slint UI smoke test passed." << std::endl;
   return 0;
 }

@@ -96,13 +96,17 @@ int main() {
   ok &= ExpectContains("main_window.slint", main_window,
                        "in property <bool> connection-dialog-open: false;");
   const std::regex connection_prompt_text(
-      R"(connection-prompt-text\s*:=\s*Text\s*\{[^{}]*\btext\s*:\s*)"
-      R"(root\.gallery-mode\s*&&\s*root\.lan-open\s*\?\s*)"
-      R"(root\.lan-prompt-endpoint\s*\+\s*"\\n"\s*\+\s*root\.prompt-status-text\s*)"
-      R"(:\s*root\.prompt-status-text\s*;)");
-  if (!std::regex_search(main_window, connection_prompt_text)) {
-    std::cerr << "Connection prompt must show the status text, prefixed by the "
-                 "endpoint for DeskHub IP connections\n";
+      R"(if\s+root\.connection-dialog-open\s*&&\s*!root\.lan-open\s*:\s*)"
+      R"(ConnectionPromptDialog\s*\{[^{}]*\btitle\s*:\s*root\.connection-status-text\s*;)"
+      R"([^{}]*\bsubtitle\s*:\s*root\.connection-target\s*;)");
+  const std::regex lan_prompt_text(
+      R"(if\s+root\.lan-open\s*:\s*ConnectionPromptDialog\s*\{[^{}]*)"
+      R"(\btitle\s*:\s*root\.lan-prompt-title\s*;)"
+      R"([^{}]*\bsubtitle\s*:\s*root\.lan-prompt-endpoint\s*;)");
+  if (!std::regex_search(main_window, connection_prompt_text) ||
+      !std::regex_search(main_window, lan_prompt_text)) {
+    std::cerr << "Connection prompts must show the status text as the title "
+                 "and the target device or endpoint below it\n";
     ok = false;
   }
   ok &= ExpectContains("gui_application.cpp", gui_application,
