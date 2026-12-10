@@ -1,0 +1,207 @@
+import { SurfaceSeparator } from "ui_surface.slint";
+import { DialogSurface, FontAwesomeIcons, ImGuiCheckBox } from "common.slint";
+import { PostcardStyle, PostcardButton } from "postcard_controls.slint";
+import { PasswordInput } from "password_input.slint";
+
+// Hộp thoại nhập mật khẩu và báo trạng thái kết nối, dùng chung cho đường kết nối
+// theo ID và theo IP. Mọi thành phần bám một lưới: lề 24px hai bên, ô nhập, hộp
+// kiểm, đường kẻ và hàng nút cùng mép trái và mép phải, nên chuỗi dài làm hộp thoại
+// cao thêm (hoặc rộng thêm với nhãn nút dài) chứ không tràn ra ngoài.
+export component ConnectionPromptDialog inherits FocusScope {
+    in property <string> title;
+    // Thiết bị đích (ID đã định dạng hoặc địa chỉ IP); để trống thì ẩn dòng này.
+    in property <string> subtitle;
+    // Nội dung phụ không có dấu cách để ngắt dòng, ví dụ vân tay khoá máy chủ.
+    in property <string> detail;
+    in property <bool> password-entry;
+    in-out property <string> password;
+    in-out property <bool> remember-password;
+    in property <int> max-length: 0;
+    in property <string> password-label;
+    in property <string> remember-text;
+    // Thao tác phụ dạng liên kết dưới ô nhập; để trống thì không hiện.
+    in property <string> link-text;
+    in property <string> link-icon: FontAwesomeIcons.copy;
+    in property <bool> show-cancel;
+    in property <bool> show-submit;
+    in property <bool> can-submit;
+    in property <bool> show-acknowledge;
+    in property <string> cancel-text;
+    in property <string> submit-text;
+    in property <string> acknowledge-text;
+    callback submit;
+    callback cancel;
+    callback acknowledge;
+    callback link-clicked;
+
+    // Nút rộng theo nhãn; hộp thoại nở ngang khi hàng nút cần hơn 312px (ví dụ nút
+    // kết nối thiết bị đổi khoá bằng tiếng Nga) để nút cuối vẫn chạm mép phải của lưới.
+    private property <length> cancel-width: max(96px, cancel-metrics.preferred-width + 28px);
+    private property <length> submit-width: max(96px, submit-metrics.preferred-width + 28px);
+    private property <length> acknowledge-width: max(96px, acknowledge-metrics.preferred-width + 28px);
+    private property <length> buttons-width: (root.show-cancel ? root.cancel-width : 0px)
+        + (root.show-submit ? root.submit-width : 0px)
+        + (root.show-acknowledge ? root.acknowledge-width : 0px)
+        + (root.show-cancel && (root.show-submit || root.show-acknowledge) ? 12px : 0px)
+        + (root.show-submit && root.show-acknowledge ? 12px : 0px);
+    private property <length> dialog-width: min(max(360px, root.buttons-width + 48px), root.width - 40px);
+    private property <length> content-width: root.dialog-width - 48px;
+    private property <length> heading-bottom: detail-text.y + detail-text.height;
+    private property <length> field-y: root.heading-bottom + 16px;
+    private property <length> link-y: root.password-entry ? root.field-y + 40px + 6px : root.heading-bottom + 10px;
+    private property <length> link-bottom: root.link-text == "" ? root.link-y - 6px : root.link-y + 28px;
+    private property <length> remember-y: root.link-bottom + (root.link-text == "" ? 14px : 6px);
+    private property <length> remember-height: max(21px, remember-label.preferred-height);
+    private property <length> content-bottom: root.password-entry ? root.remember-y + root.remember-height
+        : root.link-text == "" ? root.heading-bottom : root.link-bottom;
+    private property <length> separator-y: root.content-bottom + 20px;
+    private property <length> buttons-y: root.separator-y + 17px;
+
+    function try-submit() {
+        if root.show-submit && root.can-submit { root.submit(); }
+    }
+
+    focus-on-click: false;
+    key-pressed(event) => {
+        if event.text == Key.Escape {
+            if root.show-cancel { root.cancel(); } else if root.show-acknowledge { root.acknowledge(); }
+            return accept;
+        }
+        if event.text == Key.Return {
+            if root.show-submit { root.try-submit(); } else if root.show-acknowledge { root.acknowledge(); }
+            return accept;
+        }
+        return reject;
+    }
+    // Khi không có ô nhập (đang xác thực, đang kết nối hay báo lỗi), giữ focus trong
+    // hộp thoại để Esc và Enter vẫn tới được đây.
+    changed password-entry => { if !self.password-entry { root.focus(); } }
+    Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            if !root.password-entry { root.focus(); }
+        }
+    }
+
+    Rectangle { background: #15223850; }
+    TouchArea { scroll-event(event) => { accept } }
+    DialogSurface {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.dialog-width;
+        height: root.buttons-y + 36px + 20px;
+        background: PostcardStyle.canvas;
+        outline-color: PostcardStyle.separator;
+
+        title-text := Text {
+            x: 24px; y: 22px; width: root.content-width; height: self.preferred-height;
+            text: root.title; color: PostcardStyle.text;
+            font-size: root.password-entry ? 18px : 15px;
+            font-weight: root.password-entry ? 700 : 600;
+            wrap: word-wrap;
+        }
+        subtitle-row := Rectangle {
+            x: 24px; y: title-text.y + title-text.height + (root.subtitle == "" ? 0px : 6px);
+            width: root.content-width; height: root.subtitle == "" ? 0px : max(18px, subtitle-text.preferred-height);
+            visible: root.subtitle != "";
+            Text {
+                x: 0px; y: 0px; width: 16px; height: 18px;
+                text: FontAwesomeIcons.display; color: PostcardStyle.muted;
+                font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 11px;
+                vertical-alignment: center; accessible-role: none;
+            }
+            subtitle-text := Text {
+                x: 20px; y: 0px; width: parent.width - 20px; height: self.preferred-height;
+                text: root.subtitle; color: PostcardStyle.muted-text;
+                font-size: 13px; wrap: char-wrap; vertical-alignment: center;
+            }
+        }
+        detail-text := Text {
+            x: 24px; y: subtitle-row.y + subtitle-row.height + (root.detail == "" ? 0px : 8px);
+            width: root.content-width; height: root.detail == "" ? 0px : self.preferred-height;
+            visible: root.detail != "";
+            text: root.detail; color: PostcardStyle.muted-text;
+            font-size: 12px; wrap: char-wrap;
+        }
+        if root.password-entry: PasswordInput {
+            x: 24px; y: root.field-y; width: root.content-width; height: 40px;
+            text-size: 16px; masked: true; max-length: root.max-length;
+            accessible-name: root.password-label;
+            text <=> root.password;
+            accepted => { root.try-submit(); }
+        }
+        // Nút trong suốt có lề trong 10px: lùi nút 10px và cho rộng vừa đúng icon, khoảng
+        // cách 8px và chữ để icon thẳng mép trái lưới như ô nhập và hộp kiểm.
+        if root.link-text != "": PostcardButton {
+            x: 14px; y: root.link-y; height: 28px;
+            width: min(root.content-width + 10px,
+                link-icon-metrics.preferred-width + 8px + link-metrics.preferred-width + 20px);
+            quiet: true; text-size: 12px; text: root.link-text;
+            icon: root.link-icon; icon-size: 12px;
+            text-color: PostcardStyle.accent; icon-color: PostcardStyle.accent;
+            clicked => { root.link-clicked(); }
+        }
+        link-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.link-text; font-size: 12px; font-weight: 500;
+        }
+        link-icon-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.link-icon; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 12px;
+        }
+        if root.password-entry: ImGuiCheckBox {
+            x: 24px; y: root.remember-y + (root.remember-height - self.height) / 2;
+            checked <=> root.remember-password;
+            accessible-role: checkbox; accessible-checked: root.remember-password;
+            accessible-label: root.remember-text;
+        }
+        remember-label := Text {
+            x: 53px; y: root.remember-y; width: root.content-width - 29px; height: root.remember-height;
+            visible: root.password-entry;
+            text: root.remember-text; color: PostcardStyle.muted-text;
+            font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+            accessible-role: none;
+            TouchArea {
+                enabled: root.password-entry;
+                clicked => { root.remember-password = !root.remember-password; }
+            }
+        }
+        SurfaceSeparator {
+            x: 24px; y: root.separator-y; width: root.content-width;
+            outline-color: PostcardStyle.separator;
+        }
+        HorizontalLayout {
+            x: 24px; y: root.buttons-y; width: root.content-width; height: 36px;
+            spacing: 12px; alignment: end;
+            if root.show-cancel: PostcardButton {
+                width: root.cancel-width;
+                text: root.cancel-text;
+                clicked => { root.cancel(); }
+            }
+            if root.show-submit: PostcardButton {
+                width: root.submit-width;
+                primary: true; enabled: root.can-submit; text: root.submit-text;
+                clicked => { root.try-submit(); }
+            }
+            if root.show-acknowledge: PostcardButton {
+                width: root.acknowledge-width;
+                primary: true; text: root.acknowledge-text;
+                clicked => { root.acknowledge(); }
+            }
+        }
+        cancel-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.cancel-text; font-size: 13px; font-weight: 600;
+        }
+        submit-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.submit-text; font-size: 13px; font-weight: 600;
+        }
+        acknowledge-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.acknowledge-text; font-size: 13px; font-weight: 600;
+        }
+    }
+}

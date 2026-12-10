@@ -115,6 +115,14 @@ class LocalizationTest(unittest.TestCase):
                     missing.append(f'{path.relative_to(generate.ROOT)}: {key}')
         self.assertEqual(missing, [], 'desktop literals missing from catalog platforms.desktop')
 
+    def test_desktop_named_strings_have_rows(self):
+        # localization::join_no_answer và các tên khác trong mục desktop tra qua chuỗi gốc
+        # trong platforms.desktop. Thiếu chuỗi gốc thì C++ nhận chuỗi rỗng ở mọi ngôn ngữ:
+        # hộp thoại kết nối thất bại mất tiêu đề từ 2026-12-01 mà không test nào báo.
+        desktop = set(self.data['platforms']['desktop'])
+        missing = [name for name, key in self.data['desktop'].items() if key not in desktop]
+        self.assertEqual(missing, [], 'named desktop strings missing from platforms.desktop')
+
     def test_ios_fallback_and_bundle_registration(self):
         app = generate.ROOT / 'apps/ios'
         with (app / 'CrossDeskMobile/Info.plist').open('rb') as handle:

@@ -522,6 +522,15 @@ std::string FormatPeerId(const char* id) {
   return compact;
 }
 
+// Thiết bị đích theo cách người dùng đã nhập: địa chỉ IP cho phiên LAN, ID đã chia
+// nhóm cho phiên qua máy chủ (với phiên LAN, remote_id_ chỉ là khoá nội bộ).
+std::string SessionTarget(const gui_detail::RemoteSession& session) {
+  return session.lan_session_
+      ? lan::FormatEndpoint(session.lan_session_->target.address,
+                            session.lan_session_->target.port)
+      : FormatPeerId(session.remote_id_.c_str());
+}
+
 std::string FormatRemotePeerIdInput(std::string_view input) {
   std::string digits = gallery::Workspace::NormalizeId(std::string(input));
   digits.erase(std::remove_if(digits.begin(), digits.end(),
@@ -5062,6 +5071,7 @@ void GuiApplication::SyncConnectionDialog() {
     for (const auto& window : {ui_->main, ui_->wall}) {
       window->set_connection_pending(false);
       window->set_connection_dialog_open(false);
+      window->set_connection_has_error(false);
     }
     ui_->connection_password_initialized = false;
     return;
@@ -5076,6 +5086,7 @@ void GuiApplication::SyncConnectionDialog() {
   auto& other = ui_->Window(!gallery_dialog);
   other->set_connection_pending(false);
   other->set_connection_dialog_open(false);
+  other->set_connection_has_error(false);
   const MiniRtcConnectionStatus status = props->connection_status_.load();
   const auto auth = props->connection_auth_.Get();
   const bool password_required = auth.password_required ||
@@ -5091,7 +5102,8 @@ void GuiApplication::SyncConnectionDialog() {
                ? localization::validate_password[localization_language_index_]
            : auth.incorrect_password
                ? localization::reinput_password[localization_language_index_]
-               : localization::input_password[localization_language_index_];
+               : ui_localization::WithoutTrailingColon(
+                     localization::input_password[localization_language_index_]);
   } else if (auth.unresponsive) {
     text = localization::join_unresponsive[localization_language_index_];
   } else if (expiry != JoinDeadline::Expiry::none) {
@@ -5128,6 +5140,11 @@ void GuiApplication::SyncConnectionDialog() {
   dialog->set_connection_pending(pending);
   dialog->set_connection_password_required(password_required);
   dialog->set_connection_validating(auth.validating);
+  dialog->set_connection_target(UiText(SessionTarget(*props)));
+  // Chỉ mời sao chép chi tiết lỗi khi lần thử gần nhất đã thất bại: sai mật khẩu
+  // hoặc kết nối đã dừng; lúc đang chờ hay lần nhập đầu thì chưa có lỗi để gửi.
+  dialog->set_connection_has_error(
+      password_required ? auth.incorrect_password && !auth.validating : !pending);
   if (password_required && !auth.validating &&
       !ui_->connection_password_initialized) {
     dialog->set_connection_password(props->remote_password_);
@@ -7891,10 +7908,8 @@ void GuiApplication::CloseDisconnectedSessions() {
   // lock. Do this on the UI thread, outside both the callback and map lock.
   for (const auto& props : closed) {
     if (props->remote_trust_rejected_) {
-      const auto target = props->lan_session_
-          ? lan::FormatEndpoint(props->lan_session_->target.address, props->lan_session_->target.port)
-          : FormatPeerId(props->remote_id_.c_str());
-      ui_->Window(props->wall_managed_)->set_untrusted_target(UiText(target));
+      ui_->Window(props->wall_managed_)->set_untrusted_target(
+          UiText(SessionTarget(*props)));
     }
     DisconnectSession(props->remote_id_);
   }

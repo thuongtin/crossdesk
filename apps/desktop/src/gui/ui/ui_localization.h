@@ -10,6 +10,7 @@
 #include <slint.h>
 
 #include <string>
+#include <string_view>
 
 #include "../../config_center/slint_backend_preference.h"
 #include "../../privacy/privacy_screen_mode.h"
@@ -20,6 +21,27 @@ namespace crossdesk::ui_localization {
 
 inline slint::SharedString Text(const std::string& value) {
   return slint::SharedString(value);
+}
+
+// Chuỗi "请输入密码:" vốn là nhãn đứng trước ô nhập. Hộp thoại kết nối dùng nó làm
+// tiêu đề nên bỏ dấu hai chấm cuối (cả dạng toàn chiều rộng) và khoảng trắng trước
+// dấu đó, ví dụ "mot de passe :" trong tiếng Pháp.
+inline std::string WithoutTrailingColon(std::string text) {
+  const auto strip_suffix = [&text](std::string_view suffix) {
+    if (text.size() < suffix.size() ||
+        text.compare(text.size() - suffix.size(), suffix.size(), suffix) != 0) {
+      return false;
+    }
+    text.resize(text.size() - suffix.size());
+    return true;
+  };
+  if (!strip_suffix(":") && !strip_suffix("\xEF\xBC\x9A")) {
+    return text;
+  }
+  while (strip_suffix(" ") || strip_suffix("\xC2\xA0") ||
+         strip_suffix("\xE2\x80\xAF")) {
+  }
+  return text;
 }
 
 template <typename Component>
@@ -278,7 +300,8 @@ inline int ApplyMainWindowStrings(
   strings.set_retry_update(Text(localization::retry_update[language]));
   strings.set_install_update_confirm(
       Text(localization::install_update_confirm[language]));
-  strings.set_input_password(Text(localization::input_password[language]));
+  strings.set_input_password(
+      Text(WithoutTrailingColon(localization::input_password[language])));
   strings.set_reinput_password(Text(localization::reinput_password[language]));
   strings.set_remember_password(
       Text(localization::remember_password[language]));
