@@ -156,6 +156,8 @@ export component ConnectionPromptDialog inherits FocusScope {
             checked <=> root.remember-password;
             accessible-role: checkbox; accessible-checked: root.remember-password;
             accessible-label: root.remember-text;
+            // Screen reader kích hoạt hộp kiểm qua hành động mặc định, không qua TouchArea.
+            accessible-action-default => { root.remember-password = !root.remember-password; }
         }
         remember-label := Text {
             x: 53px; y: root.remember-y; width: root.content-width - 29px; height: root.remember-height;
