@@ -13,6 +13,7 @@ apps/desktop/src/gui/
 │   ├── gui_application.cpp          # Khởi tạo, callback UI, đồng bộ trạng thái và dọn dẹp
 │   ├── application_state.h          # Trạng thái cửa sổ, tương tác và UI
 │   ├── server_window_state.h        # Logic chọn máy điều khiển của danh sách kết nối đang được điều khiển
+│   ├── icon_font_registration.h     # Đăng ký Font Awesome trước cửa sổ Slint đầu tiên
 │   └── window_geometry.h           # Tính vị trí cửa sổ
 ├── rendering/                       # Kết nối Slint với trình render video native
 │   └── slint_video_presenter.h/.cpp # Trình bày kết cấu video và thông báo render

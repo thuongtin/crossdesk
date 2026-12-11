@@ -9,7 +9,7 @@ tạm, nên chạy được trên bản sao tạm mà prove_regressions.py dựn
 Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout
   2 Cửa sổ trắng trên Windows sau khi mở khoá  -> session-return-wiring (nối dây tĩnh)
-  4 Giao diện lệch, tràn, bị cắt               -> slint-layout (slint_layout_gate.py)
+  4 Giao diện lệch, tràn, bị cắt               -> slint-layout (slint_layout_gate.py), icon-font-order
   6 Định dạng tag v<M.m.p>-<n>-<YYYYMMDD>      -> version-format, version-order-cpp
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
@@ -583,6 +583,7 @@ def gate_installer_language(context):
     for number, line in enumerate(text.split("\n"), 1):
         if CJK.search(line):
             problems.append(f"{NSIS_SCRIPT}:{number}: contains CJK text; keep translations in {NSIS_STRINGS}")
+    problems += check_installer_scripts(root)
     if "GetUserDefaultUILanguage() i .r0" not in text or "IntOp $1 $0 & 0x3FF" not in text:
         problems.append(f"{NSIS_SCRIPT}: the Chinese mapping must test the primary language of "
                         f"GetUserDefaultUILanguage() in $1")
@@ -658,6 +659,37 @@ NSIS_TEXT_COMMAND = re.compile(
 NSIS_QUOTED = re.compile(r'"((?:[^"$]|\$.)*?)"')
 # Những phần không phải chữ hiển thị: $(LangString), ${define}, $\r, $0, $R1, $VAR, tiền tố STR:.
 NSIS_NON_TEXT = re.compile(r"\$\([^)]*\)|\$\{[^}]*\}|\$\\.|\$\$|\$[A-Za-z_]\w*|\$[0-9]|^STR:")
+
+
+# Script mà bộ cài chép vào thư mục cài đặt và người dùng mở từ menu Start. Upstream viết nó bằng
+# tiếng Trung (v1.7.10), nên phải có bản tiếng Việt và không còn chữ CJK.
+REPAIR_SCRIPT = "apps/desktop/scripts/windows/Repair-CrossDesk-Service.cmd.in"
+VIETNAMESE_MARK = re.compile("[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", re.I)
+
+
+def check_installer_scripts(root):
+    """Script đi kèm bộ cài Windows không được hiện tiếng Trung và phải có thông báo tiếng Việt."""
+    problems = []
+    folder = root / Path(NSIS_SCRIPT).parent
+    scripts = sorted(path for path in folder.iterdir()
+                     if path.name.endswith((".cmd", ".cmd.in", ".bat", ".bat.in")))
+    for path in scripts:
+        name = relative(root, path)
+        try:
+            text = path.read_bytes().decode("utf-8-sig")
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f"{name}: cannot read as UTF-8: {error}")
+            continue
+        for number, line in enumerate(text.split("\n"), 1):
+            if CJK.search(line):
+                problems.append(f"{name}:{number}: contains CJK text; users see these messages, "
+                                f"write them in English with a Vietnamese branch")
+        if name == REPAIR_SCRIPT and not VIETNAMESE_MARK.search(text):
+            problems.append(f"{name}: has no Vietnamese messages")
+    if (root / NSIS_SCRIPT).is_file() and "REPAIR_SCRIPT" in (root / NSIS_SCRIPT).read_text(
+            encoding="utf-8-sig") and not (root / REPAIR_SCRIPT).is_file():
+        problems.append(f"{REPAIR_SCRIPT} is missing although {NSIS_SCRIPT} installs it")
+    return problems
 
 
 def check_installer_translations(script, mui_languages, entries):
@@ -1096,6 +1128,64 @@ def gate_session_return_wiring(context):
 
 
 # ---------------------------------------------------------------------------------------------
+# Lớp 4 (phần tĩnh): icon Font Awesome bị cắt ở cửa sổ tạo trước khi đăng ký font. Phần hành vi
+# là VerifyFirstWindowMatchesLater trong slint_main_window_layout_test (cổng slint-layout).
+# ---------------------------------------------------------------------------------------------
+
+ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
+ICON_FONT_CALL = "icon_font::RegisterBeforeFirstWindow<"
+SLINT_UI_CREATION = "ui_ = std::make_unique<SlintUi>();"
+SLINT_COMPONENT_CREATE = re.compile(r"\bui::\w+::create\(\)")
+# Những bước phải xong trước component Slint đầu tiên, vì component đó chốt backend cho cả tiến trình.
+BEFORE_FIRST_COMPONENT = (
+    ('setenv("SLINT_BACKEND"', "the Slint backend is chosen"),
+    ("wayland_display_guard.emplace(", "WAYLAND_DISPLAY is hidden for the XWayland backend"),
+    ("slint::set_xdg_app_id(", "the X11/Wayland app id is set"),
+)
+
+
+@gate("icon-font-order", 4)
+def gate_icon_font_order(context):
+    """GuiApplication phải đăng ký Font Awesome trước khi SlintUi tạo main và wall.
+
+    Slint đo chữ ngay trong create() và không đo lại khi font được đăng ký sau đó. Từ v1.7.10,
+    WorkbenchButton lấy bề rộng icon từ phép đo đó, nên đăng ký sau khi tạo cửa sổ làm cửa sổ chính
+    mất icon More, con mắt của mật khẩu và cây bút.
+    """
+    root = context.root
+    if not (root / ICON_FONT_HELPER).is_file():
+        return [f"{ICON_FONT_HELPER} is missing"]
+    problems = []
+    helper = read_text(root, ICON_FONT_HELPER)
+    if "Carrier::create()" not in helper or "register_font_from_data(data, size)" not in helper:
+        problems.append(f"{ICON_FONT_HELPER}: RegisterBeforeFirstWindow no longer registers the font "
+                        f"through a carrier component")
+    text = read_text(root, GUI_APPLICATION)
+    if '#include "application/icon_font_registration.h"' not in text:
+        problems.append(f"{GUI_APPLICATION}: {ICON_FONT_HELPER} is not included")
+    body = function_body(text, "void GuiApplication::InitializeUi()")
+    if body is None:
+        return problems + [f"{GUI_APPLICATION}: GuiApplication::InitializeUi() is missing; update this gate"]
+    creation = body.find(SLINT_UI_CREATION)
+    if creation < 0:
+        return problems + [f"{GUI_APPLICATION}: InitializeUi() no longer runs {SLINT_UI_CREATION!r}; "
+                           f"update this gate"]
+    registration = body.find(ICON_FONT_CALL)
+    if registration < 0 or registration > creation:
+        return problems + [f"{GUI_APPLICATION}: InitializeUi() must call {ICON_FONT_CALL}...> before "
+                           f"{SLINT_UI_CREATION!r}; SlintUi creates main and wall, and a window created "
+                           f"before Font Awesome is registered loses its WorkbenchButton icons"]
+    for needle, meaning in BEFORE_FIRST_COMPONENT:
+        at = body.find(needle)
+        if at > registration:
+            problems.append(f"{GUI_APPLICATION}: the Font Awesome carrier window is created before {meaning}; "
+                            f"the first Slint component fixes the backend for the whole process")
+    for match in SLINT_COMPONENT_CREATE.finditer(body, 0, registration):
+        problems.append(f"{GUI_APPLICATION}: InitializeUi() runs {match.group(0)} before registering Font Awesome")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
 # Lớp 6: tag v<M.m.p>-<n>-<YYYYMMDD>; mọi nơi đọc tag phải hiểu giống nhau và chỉ một số build.
 # ---------------------------------------------------------------------------------------------
 
@@ -1523,7 +1613,7 @@ def workflow_step(text, name):
 
 
 def simple_commands(text):
-    """Các lệnh đơn của một đoạn shell (đã nối dòng `\`), mỗi lệnh là danh sách từ đã mở mảng bash.
+    """Các lệnh đơn của một đoạn shell (đã nối dòng `\\`), mỗi lệnh là danh sách từ đã mở mảng bash.
 
     Đủ cho các script cài phụ thuộc của CI và của fork: tách lệnh theo dòng, `;`, `&&`, `||`, `|`,
     và mở "${MẢNG[@]}" theo định nghĩa mảng trong cùng đoạn. Trả về cả các phép gán đứng đầu lệnh.

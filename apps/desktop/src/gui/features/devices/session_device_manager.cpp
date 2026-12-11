@@ -166,7 +166,8 @@ void SessionDeviceManager::Initialize() {
           DeviceControllerFactory::Device::Keyboard));
   if (keyboard_capturer_) {
     keyboard_capturer_->SetTextCallback([this](std::string text) {
-      captured_keyboard_inputs_.PushText(std::move(text));
+      if (captured_keyboard_inputs_.PushText(std::move(text)) && keyboard_wakeup_)
+        keyboard_wakeup_();
     });
   }
 }
@@ -652,8 +653,8 @@ int SessionDeviceManager::StartKeyboardCapturer() {
           auto *devices = static_cast<SessionDeviceManager *>(user_ptr);
           // Native hooks only enqueue; forwarding and logging stay off the
           // hook thread so they cannot trigger LowLevelHooksTimeout.
-          devices->captured_keyboard_inputs_.Push(
-              {key_code, is_down, scan_code, extended});
+          if (devices->captured_keyboard_inputs_.Push({key_code, is_down, scan_code, extended}) &&
+              devices->keyboard_wakeup_) devices->keyboard_wakeup_();
         }
       },
       this);
@@ -907,6 +908,8 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) 
     RefreshIdleDisplays();
   if (!capture_needed) next_capture_start_retry_ = {};
   UpdateCaptureState(!controllers.empty());
+  capture_method_.store(owner_.screen_capturer_is_started_ && !capture_stop_pending_
+                            ? screen_capturer_->CaptureMethod() : "");
 
 #if defined(__linux__) && !defined(__OHOS__)
   if (share_was_ended != WaylandShareEnded()) {
@@ -981,6 +984,10 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) 
   }
 
 #ifdef _WIN32
+  if (owner_.mouse_controller_is_started_ && !controllers.empty()) {
+    std::unique_lock lock(mouse_controller_mutex_, std::try_to_lock);
+    if (lock && mouse_controller_) touch_.RefreshStationaryContacts(*mouse_controller_, now);
+  }
   if (publish_display) {
     capture_restart_pending_ = true;
     owner_.display_publication_pending_ = false;
@@ -1064,8 +1071,9 @@ bool SessionDeviceManager::SupportsTextInput() const {
   return keyboard_capturer_ && keyboard_capturer_->SupportsTextInput();
 }
 
-bool SessionDeviceManager::SendTextCommand(const std::string& text) {
-  return keyboard_capturer_ && keyboard_capturer_->SendTextCommand(text) == 0;
+bool SessionDeviceManager::SendTextCommand(const std::string& text,
+                                          const TextInputContext& context) {
+  return keyboard_capturer_ && keyboard_capturer_->SendTextCommand(text, context) == 0;
 }
 
 bool SessionDeviceManager::SendKeyboardCommand(int key_code, bool is_down,
@@ -1167,6 +1175,7 @@ void SessionDeviceManager::DestroyDevices() {
       if (capture.capturer) capture.capturer->Destroy();
     display_captures_.clear();
   }
+  capture_method_.store("");
   wayland_share_ended_ = false;
   capture_stop_pending_ = false;
   owner_.screen_capturer_is_started_ = false;

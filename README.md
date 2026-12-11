@@ -63,14 +63,14 @@
 
 CrossDesk cho phép bạn kết nối đến máy tính từ xa từ máy tính, trình duyệt, điện thoại hoặc terminal (CLI máy tính), đồng thời xem và điều khiển tập trung nhiều thiết bị qua DeskHub. Dự án dựa trên [MiniRTC](https://github.com/kunkundi/minirtc), hỗ trợ self-host.
 
-[Tính năng chính](#features) · [Tải xuống và nền tảng hỗ trợ](#download) · [Hướng dẫn biên dịch](#build) · [Kết nối nhanh](#quick-start) · [CLI terminal](#cli) · [Agent / MCP](#mcp) · [Kết nối IP trực tiếp](#lan-direct) · [Thiết bị đáng tin cậy](#trusted-devices) · [Xem trước giao diện](#preview) · [Hướng dẫn sử dụng](docs/USER_GUIDE.md) · [Danh mục tài liệu](docs/README.md) · [Self-host](#self-hosting) · [Tài liệu và phản hồi](#development) · [Tài trợ](#sponsor)
+[Tính năng chính](#features) · [Tải xuống và nền tảng hỗ trợ](#download) · [Hướng dẫn biên dịch](#build) · [Kết nối nhanh](#quick-start) · [CLI terminal](#cli) · [Agent / MCP](#mcp) · [Skill cho Agent](#agent-skills) · [Kết nối IP trực tiếp](#lan-direct) · [Thiết bị đáng tin cậy](#trusted-devices) · [Xem trước giao diện](#preview) · [Hướng dẫn sử dụng](docs/USER_GUIDE.md) · [Danh mục tài liệu](docs/README.md) · [Self-host](#self-hosting) · [Tài liệu và phản hồi](#development) · [Tài trợ](#sponsor)
 
 <a id="features"></a>
 
 ## Tính năng chính
 
 - **Điều khiển từ xa đa nền tảng:** Máy tính Windows, macOS, Linux điều khiển lẫn nhau; truy cập máy tính từ trình duyệt và ứng dụng iOS / Android native; bản HarmonyOS cho PC và thiết bị di động đang trong giai đoạn phát triển.
-- **Kết nối IP trực tiếp trong mạng LAN:** Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS có thể kết nối đến máy tính bằng IP, cổng và mật khẩu sáu ký tự, không cần dịch vụ signaling đám mây; hỗ trợ cổng riêng, nhớ mật khẩu và hiển thị thiết bị gần đây theo chế độ.
+- **Kết nối IP trực tiếp trong mạng LAN:** Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS kết nối bằng địa chỉ IP hoặc tên miền, cổng và mật khẩu của máy được điều khiển. Máy được điều khiển tự xác minh kết nối tại chỗ.
 - **Điều khiển từ terminal:** Xem và điều khiển máy tính từ xa bằng ID thiết bị trong terminal, hỗ trợ hình ảnh ANSI / Kitty / Sixel, thu phóng và di chuyển từng vùng, chế độ lệnh cục bộ liên tục và phần mở rộng Pi; có thể biên dịch riêng.
 - **DeskHub:** Xem trước nhiều thiết bị theo thời gian thực, phân nhóm, phóng to để điều khiển, điều khiển nhóm và gửi tệp hàng loạt.
 - **Hình ảnh và âm thanh:** Mặc định, ứng dụng máy tính ưu tiên H.265 khi cả hai bên đều hỗ trợ và quay về H.264 khi không hỗ trợ; cũng có thể chọn H.264 hoặc AV1. Máy Windows tương thích và máy Linux x86-64 có CUDA có thể mã hóa và giải mã AV1 bằng phần cứng; máy Mac được hỗ trợ có thể giải mã AV1 bằng phần cứng. Ứng dụng di động gốc có giải mã phần cứng HEVC có thể nhận H.265. Máy điều khiển trên web nhận được H.265 hoặc AV1 khi trình duyệt hỗ trợ codec mà máy được điều khiển đã chọn, nếu không thì dùng H.264. Trong phiên có thể dùng âm thanh từ xa, điều chỉnh chất lượng hình ảnh, tốc độ ghi hình tới 144 FPS trên máy được điều khiển hỗ trợ và độ phân giải màn hình từ xa.
@@ -92,8 +92,8 @@ Bản máy tính CrossDesk Postcard (macOS, Windows, Linux) tải từ [Releases
 | Linux | **Điều khiển / được điều khiển**; Ubuntu 20.04+, mức cơ sở glibc 2.31; `.deb` amd64 / arm64 |
 | iOS / iPadOS | **Chỉ điều khiển**; cài từ [App Store](https://apps.apple.com/app/id6828859211), xem yêu cầu hệ thống của bản trên cửa hàng tại trang ứng dụng; mã nguồn hiện nhắm tới iOS 16.0+, bạn cũng có thể tự biên dịch và ký |
 | Android | **Chỉ điều khiển**; Android 8.0+, arm64; tải APK đã ký để cài đặt hoặc tự biên dịch |
-| HarmonyOS PC (bản phát triển) | **Điều khiển / được điều khiển**; API 26, arm64; dùng DevEco để biên dịch và ký HAP, vẫn đang kiểm thử nghiệm thu trên thiết bị thật |
-| Điện thoại / máy tính bảng HarmonyOS (bản phát triển) | **Chỉ điều khiển**; API 20+, arm64; dùng DevEco để biên dịch và ký HAP, vẫn đang kiểm thử nghiệm thu trên thiết bị thật |
+| HarmonyOS PC (bản phát triển) | **Điều khiển / được điều khiển**; API 26, arm64. Gói HAP chưa ký từ CI của upstream hoặc tự biên dịch bằng DevEco. Vẫn đang kiểm thử nghiệm thu trên thiết bị thật. |
+| Điện thoại / máy tính bảng HarmonyOS (bản phát triển) | **Chỉ điều khiển**; API 20+, arm64. Gói HAP chưa ký từ CI của upstream hoặc tự biên dịch bằng DevEco. Vẫn đang kiểm thử nghiệm thu trên thiết bị thật. |
 | Web | **Chỉ điều khiển**; trình duyệt hỗ trợ WebRTC; không cần cài ứng dụng trên máy điều khiển |
 | CLI terminal (bản phát triển) | **Chỉ điều khiển**; nhắm tới phân phối cho macOS / Linux (x64, arm64) và Windows (x64); [cài qua npm](#cli-npm) hoặc biên dịch từ mã nguồn, xem yêu cầu sử dụng trong [tài liệu CLI](apps/cli/README.md) |
 | MCP (bản phát triển) | **Chỉ điều khiển**; thao tác máy từ xa và giám sát hình ảnh trong Codex hoặc DSH; DSH cài một gói plugin, Codex cần Node.js 22+, xem [cài đặt và sử dụng](apps/mcp/README.md) |
@@ -102,7 +102,8 @@ README này mô tả nhánh phát triển hiện tại. Hãy xem ghi chú của 
 
 - **Linux:** Máy đã có môi trường desktop chọn bản thường `crossdesk-linux-…deb`; máy chủ cần màn hình Xfce độc lập chọn `crossdesk-virtual-desktop-xfce-…deb`. Chọn một trong hai; xem cách cài đặt và khởi động trong [hướng dẫn sử dụng](docs/USER_GUIDE.md#installation) và [chạy headless](docs/HEADLESS.md).
 - **macOS:** Lần chạy đầu, cấp quyền ghi màn hình và trợ năng theo lời nhắc; quyền thứ nhất dùng để ghi hình màn hình, quyền thứ hai dùng cho nhập liệu bàn phím và chuột từ xa. [Giải thích về quyền](docs/USER_GUIDE.md#installation)
-- **iOS:** Ưu tiên cài từ [App Store](https://apps.apple.com/app/id6828859211); sản phẩm biên dịch chưa ký trên GitHub vẫn cần bạn tự ký, xem các bước trong [hướng dẫn biên dịch iOS](apps/ios/README.md). HarmonyOS cần biên dịch và ký bằng DevEco, xem [tài liệu HarmonyOS](apps/harmony/README.md).
+- **iOS:** Ưu tiên cài từ [App Store](https://apps.apple.com/app/id6828859211); sản phẩm biên dịch chưa ký trên GitHub vẫn cần bạn tự ký, xem các bước trong [hướng dẫn biên dịch iOS](apps/ios/README.md).
+- **HarmonyOS:** Workflow CI của upstream build riêng gói HAP chưa ký cho PC và cho di động. Hãy ký gói cho thiết bị của bạn trước khi cài. [Hướng dẫn biên dịch và ký cho HarmonyOS](apps/harmony/README.md#biên-dịch-bằng-github-actions)
 
 <a id="build"></a>
 
@@ -127,7 +128,9 @@ cd crossdesk
 
 1. **Chuẩn bị máy tính được điều khiển.** Cài đặt và chạy CrossDesk, chuyển sang chế độ kết nối ID, chờ hiển thị “Đã kết nối máy chủ”, xem ID máy này và mật khẩu trong “Màn hình máy này”.
 2. **Bắt đầu kết nối.** Nhập ID gồm 9 chữ số của máy được điều khiển trong CrossDesk trên máy tính khác, nhấn “Kết nối”; bạn cũng có thể dùng ứng dụng di động native hoặc [ứng dụng Web](https://web.crossdesk.cn/).
-3. **Xác minh mật khẩu.** Nhập mật khẩu kết nối hiện tại của máy được điều khiển, chờ hình ảnh từ xa xuất hiện. Trên máy tính, bạn có thể chọn “Nhớ mật khẩu”, sau đó kết nối lại từ “Kết nối gần đây”.
+3. **Xác minh mật khẩu.** Nhập mật khẩu của máy được điều khiển. Với mật khẩu cố định, bạn có thể chọn **Nhớ mật khẩu** rồi kết nối lại từ **Kết nối gần đây**.
+
+Để cho một máy tính khác truy cập tạm thời, trên máy được điều khiển mở **Mật khẩu cố định → Mật khẩu tạm thời**. Chọn thời hạn và giới hạn số lần kết nối, tạo mật khẩu rồi chọn **Sao chép lời mời**. Người nhận nhập lời mời vào hộp nhập mật khẩu như bình thường. Khi hết hạn hoặc bị thu hồi, mật khẩu này không mở được kết nối mới nhưng các phiên đang chạy vẫn tiếp tục. Lời mời qua ID cần signaling server tương thích.
 
 Khi dùng máy chủ tự triển khai, hai bên cần kết nối cùng dịch vụ; hãy cập nhật máy chủ trước khi nâng cấp ứng dụng. Xem thêm thao tác kết nối và mật khẩu trong [hướng dẫn sử dụng](docs/USER_GUIDE.md#quick-start); khi kết nối thất bại, màn hình đen hoặc không thao tác được bàn phím và chuột, xem [câu hỏi thường gặp](docs/FAQ.md).
 
@@ -137,9 +140,9 @@ Khi dùng máy chủ tự triển khai, hai bên cần kết nối cùng dịch 
 
 ### Kết nối IP trực tiếp qua mạng LAN
 
-1. **Tìm địa chỉ trên máy được điều khiển.** Với thiết lập mặc định **ID và IP trực tiếp**, nhấn nút chế độ ở góc trên bên trái để xem địa chỉ và cổng. Nếu máy được điều khiển đang đặt **Chỉ kết nối ID**, hãy chọn chế độ kép trong **Cài đặt → Chung → Kết nối mạng** rồi lưu. Nếu chỉ dùng trong mạng LAN, bạn có thể chọn **Chỉ kết nối IP trực tiếp** tại đó. Lưu thiết lập này sẽ đóng các phiên ID đang mở và dừng signaling ID.
+1. **Tìm địa chỉ trên máy được điều khiển.** Với thiết lập mặc định **ID và IP trực tiếp**, chọn **Theo IP** ở góc trên bên trái để xem địa chỉ và cổng. Nếu máy được điều khiển đang đặt **Chỉ kết nối ID**, hãy chọn chế độ kép trong **Cài đặt → Chung → Kết nối mạng** rồi lưu. Nếu chỉ dùng trong mạng LAN, bạn có thể chọn **Chỉ kết nối IP trực tiếp** tại đó. Lưu thiết lập này sẽ đóng các phiên ID đang mở và dừng signaling ID.
 2. **Nhập địa chỉ trên máy điều khiển.** Trên máy tính, mở giao diện IP trực tiếp. Trên điện thoại hoặc máy tính bảng, dùng ô **ID thiết bị, IP hoặc tên miền** ở màn hình chính. Nhập địa chỉ của máy được điều khiển rồi chọn **Kết nối**. Bạn có thể dùng IPv4, IPv6 hoặc tên miền, ví dụ `192.168.1.20:52888`, `[2001:db8::20]:52888` hoặc `home.example.net`. Cổng mặc định là `52888`.
-3. **Nhập mật khẩu kết nối IP trực tiếp.** Dùng mật khẩu sáu ký tự hiển thị trong giao diện IP trực tiếp của máy được điều khiển. Chữ cái phân biệt hoa thường. Chọn **Nhớ mật khẩu** để kết nối lại từ lịch sử IP trực tiếp.
+3. **Nhập mật khẩu kết nối IP trực tiếp.** Dùng mật khẩu cố định sáu ký tự, phân biệt hoa thường, hiển thị trên máy được điều khiển. Chọn **Nhớ mật khẩu** để dùng lại. Máy điều khiển là máy tính cũng có thể dùng mật khẩu tạm thời tạo trong chế độ IP của máy được điều khiển.
 
 Mạng LAN hoặc VPN phải cho phép lưu lượng TCP và UDP giữa các thiết bị. Mặc định, máy được điều khiển lắng nghe trên cùng một cổng ở mọi interface mạng cục bộ. Chọn **Chỉ kết nối ID** rồi lưu sẽ ngắt các phiên IP đang mở và dừng nhận kết nối mới. [Địa chỉ, cổng và cài đặt tường lửa](docs/USER_GUIDE.md#lan-direct)
 
@@ -167,25 +170,25 @@ Trước khi cài đặt lại, xóa dữ liệu ứng dụng hoặc chuyển m�
 
 ### Ứng dụng máy tính
 
-Thông tin xác thực máy này, kết nối từ xa và thiết bị gần đây tập trung trong cửa sổ chính; góc trên bên trái có nút chuyển chế độ kết nối và nút mở DeskHub.
+Để chỉ xem mà không gửi thao tác bàn phím hay chuột, bật **Chỉ xem** trước khi kết nối. Với thiết bị chưa kết nối trong lịch sử kết nối đi, nút phát mở phiên chỉ xem, còn nút mũi tên mở phiên điều khiển. Trong phiên, đổi giữa hai chế độ bằng nút hình màn hình có con mắt.
 
 <p align="center">
-  <img src="docs/images/desktop-main-zh.png" width="800" alt="Chế độ kết nối ID của CrossDesk: chuyển chế độ, ID máy này, mục kết nối từ xa và thiết bị gần đây" />
+  <img src="docs/images/desktop-main-zh.png" width="800" alt="Chế độ ID có công tắc Chỉ xem và hai nút xem, điều khiển riêng trên mỗi thiết bị gần đây" />
 </p>
 
 ### Chế độ kết nối IP trực tiếp
 
-Đổi IP máy này, cổng và mật khẩu, kết nối bằng địa chỉ bên kia; bên dưới hiển thị riêng các thiết bị LAN gần đây.
+Chọn địa chỉ của máy này bằng **Đổi IP** hoặc đổi cổng lắng nghe bằng **Đổi cổng**. Nhập địa chỉ của máy tính kia ở bên phải. Chế độ IP có lịch sử kết nối riêng. Dùng **…** trên thẻ thiết bị kết nối đi để sửa nhóm của thiết bị, rồi lọc bằng bộ lọc nhóm phía trên các thẻ.
 
 <p align="center">
-  <img src="docs/images/desktop-lan-zh.png" width="800" alt="Chế độ kết nối IP trực tiếp của CrossDesk: nút sửa IP và cổng máy này, mật khẩu sáu ký tự, ô địa chỉ từ xa và thiết bị LAN gần đây" />
+  <img src="docs/images/desktop-lan-zh.png" width="800" alt="Chế độ IP trực tiếp: địa chỉ lắng nghe của máy này, ô địa chỉ từ xa và bộ lọc nhóm của thiết bị gần đây" />
 </p>
 
 <a id="deskhub"></a>
 
 ### DeskHub
 
-Chọn **Thêm → Thêm bằng ID thiết bị** hoặc **Thêm → Thêm bằng IP** để dựng bức tường thiết bị; với máy được điều khiển trong mạng LAN, nhập địa chỉ và mật khẩu kết nối IP trực tiếp của máy đó. Xem nhiều thiết bị theo nhóm, nhấn hình ảnh để phóng to rồi chọn tiếp quản điều khiển; hỗ trợ kết nối hàng loạt, tắt tiếng và gửi tệp.
+Chọn **Thêm → Thêm bằng ID thiết bị** hoặc **Thêm → Thêm bằng IP** để dựng bức tường thiết bị; với máy được điều khiển trong mạng LAN, nhập địa chỉ và mật khẩu kết nối IP trực tiếp của máy đó. Xem nhiều thiết bị theo nhóm, nhấn hình ảnh để phóng to rồi chọn tiếp quản điều khiển; hỗ trợ kết nối hàng loạt, tắt tiếng và gửi tệp. Trong **Cài đặt → DeskHub → Tổng băng thông**, đặt mức băng thông video dùng chung cho các thiết bị tương thích. Khung đang phóng to được ưu tiên hơn ảnh thu nhỏ.
 
 <p align="center">
   <img src="docs/images/desktop-deskhub-zh.png" width="960" alt="DeskHub DeskHub: hình ảnh từ xa của sáu thiết bị và thanh công cụ quản lý" />
@@ -193,9 +196,13 @@ Chọn **Thêm → Thêm bằng ID thiết bị** hoặc **Thêm → Thêm bằn
 
 Điều khiển nhóm gửi thao tác nhập đến tất cả thiết bị đã kết nối; đóng DeskHub sẽ ngắt toàn bộ kết nối từ xa. Xem phạm vi thao tác và cách dùng chi tiết trong [hướng dẫn DeskHub](docs/USER_GUIDE.md#deskhub).
 
-### Truyền tệp hai khung
+<a id="dual-pane-file-transfers"></a>
 
-Mở truyền tệp trên thanh công cụ phiên để duyệt đồng thời thư mục máy này và máy từ xa, chọn tệp hoặc thư mục rồi gửi, hoặc kéo thả giữa hai khung; danh sách tác vụ hiển thị tiến độ và cho phép hủy tác vụ chưa hoàn tất. Duyệt thư mục từ xa cần máy được điều khiển tương thích.
+### Truyền tệp và thư mục
+
+Nhấn nút thư mục trên thanh công cụ phiên để duyệt song song thư mục của máy này và máy từ xa. Chọn tệp hoặc thư mục rồi kéo giữa hai khung. Danh sách tác vụ hiển thị tiến độ và cho phép hủy một lượt truyền.
+
+Khi cả hai máy tính đã cập nhật, bạn cũng có thể kéo mục giữa trình quản lý tệp của máy này và cửa sổ phiên từ xa chính. Thả lên một thư mục để chép vào thư mục đó, hoặc thả vào chỗ trống để chép vào thư mục đang mở. Trình quản lý tệp được hỗ trợ gồm File Explorer trên Windows, Finder trên macOS và GNOME Files một tab trên X11 khi đã bật trợ năng. [Truyền tệp và quyền truy cập](docs/USER_GUIDE.md#duyệt-thư-mục-và-truyền-tệp)
 
 <p align="center">
   <img src="docs/images/desktop-files-zh.png" width="960" alt="Truyền tệp hai khung: đường dẫn máy này và máy từ xa, danh sách tệp, nút gửi và danh sách tác vụ" />
@@ -206,14 +213,14 @@ Mở truyền tệp trên thanh công cụ phiên để duyệt đồng thời t
 
 ## Thao tác phiên và cài đặt
 
-Trên máy điều khiển là máy tính, chọn thẻ màn hình trên thanh tiêu đề để chuyển màn hình từ xa. Dùng nút tách của thẻ để xem và điều khiển màn hình đó trong một cửa sổ riêng; đóng cửa sổ thì thẻ quay về cửa sổ chính. Thanh công cụ của phiên cũng hiển thị thống kê mạng và cho phép bật/tắt chế độ riêng tư.
+Dùng các thẻ trên thanh tiêu đề để chuyển màn hình từ xa. Tách một thẻ để xem màn hình đó toàn màn hình trong cửa sổ riêng, đóng cửa sổ thì thẻ quay về cửa sổ chính. **Trạng thái mạng** hiển thị nền tảng và phiên bản CrossDesk ở hai đầu cùng phương thức ghi hình của máy được điều khiển. Thanh công cụ cũng cho phép bật/tắt chế độ riêng tư. Khi tự động khóa đang tắt, máy điều khiển cuối cùng có thể chọn **Khóa màn hình và ngắt kết nối** nếu máy được điều khiển hỗ trợ khóa.
 
 Để dùng micrô của bạn trong ứng dụng họp hoặc ghi âm trên máy được điều khiển, nhấn nút micrô trên thanh công cụ phiên của ứng dụng máy tính, hoặc chọn **Chia sẻ micrô** trong menu nổi trên iOS, Android hay HarmonyOS. Mỗi phiên bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. [Thiết lập micrô cho máy được điều khiển Windows, macOS và Linux](docs/USER_GUIDE.md#microphone-forwarding)
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn có thể chọn chế độ mà màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**, không cần kết nối lại. Ứng dụng máy tính và di động native ghi nhớ lựa chọn đã được máy từ xa xác nhận thành công, rồi áp dụng lại khi kết nối lại nếu vẫn được hỗ trợ; khi máy điều khiển cuối cùng ngắt kết nối, máy được điều khiển khôi phục chế độ hiển thị trước lần điều chỉnh đầu tiên của đợt kết nối này. Linux cần ghi hình X11 và RandR; Wayland / XWayland hiện chưa hỗ trợ điều chỉnh này.
 
 <p align="center">
-  <img src="docs/images/desktop-stream-video-settings-zh.png" width="960" alt="Cài đặt hình ảnh trong phiên: chất lượng, tốc độ khung hình, độ phân giải màn hình từ xa và tùy chọn hình ảnh" />
+  <img src="docs/images/desktop-stream-video-settings-zh.png" width="960" alt="Hai thẻ màn hình, thanh công cụ phiên và cài đặt hình ảnh với độ phân giải và tốc độ ghi hình tới 144 fps" />
 </p>
 
 - [Thao tác phiên](docs/USER_GUIDE.md#session): thanh công cụ, clipboard văn bản, lưu tệp và chế độ riêng tư.
@@ -305,17 +312,39 @@ CLI kết nối bằng ID thiết bị, hiện chưa cung cấp kết nối IP t
 
 Hỗ trợ tối đa 8 phiên thiết bị song song, quan sát nhiều màn hình, clipboard văn bản từ xa, duyệt và truyền tệp, âm thanh, khóa màn hình hệ thống và quy trình mở khóa bằng mật khẩu nhập tại máy này. Thao tác cửa sổ và trợ năng chịu giới hạn của nền tảng từ xa và quyền hệ thống; một số công cụ cần phiên bản máy được điều khiển mới. Khả năng bảng điều khiển trên trình duyệt, terminal và MCP Apps tùy thuộc MCP host; xem cấu hình và phạm vi tương thích trong [tài liệu MCP](apps/mcp/README.md).
 
+<a id="agent-skills"></a>
+
+## Plugin skill cho Agent
+
+Cài plugin CrossDesk để thêm bốn skill cho Agent: kết nối bằng ứng dụng máy tính, CLI terminal, MCP và biên dịch từ mã nguồn. Nội dung các skill viết bằng tiếng Anh và do upstream kunkundi/crossdesk duy trì.
+
+```sh
+# Codex
+codex plugin marketplace add kunkundi/crossdesk
+codex plugin add crossdesk@crossdesk
+
+# Claude Code
+claude plugin marketplace add kunkundi/crossdesk
+claude plugin install crossdesk@crossdesk
+```
+
+Để cài thủ công, chép bốn thư mục trong [thư mục skill của plugin](plugins/crossdesk/skills/) vào thư mục skill của Agent.
+
+Điều khiển từ xa là tùy chọn. Để bật, cài gói MCP cho nền tảng của bạn rồi đăng ký entry point Node của gói trong client. Xem [hướng dẫn cài đặt của skill MCP](plugins/crossdesk/skills/crossdesk-mcp/SKILL.md#install-packages).
+
 <a id="mobile"></a>
 
 ## Thiết bị di động và HarmonyOS
 
-Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở menu nổi của phiên để dùng **Cảm ứng gốc** với máy được điều khiển tương thích; khi đó thao tác chụm hai ngón sẽ thu phóng bên trong ứng dụng từ xa có hỗ trợ cử chỉ này. **Chế độ chơi game** cung cấp cần điều hướng và các nút thao tác có thể tùy chỉnh. Xem [chế độ nhập liệu trên di động và yêu cầu với máy được điều khiển](docs/USER_GUIDE.md#mobile-input).
+Trên iOS, Android và HarmonyOS, chọn **… → Chỉ xem** trên thẻ thiết bị gần đây để xem màn hình của thiết bị đó. Ở chế độ chuột, chạm hai ngón để nhấp chuột phải, trượt hai ngón để cuộn, hoặc chụm để thu phóng hình ảnh trên máy này. Bật **Ghim con trỏ** khi dùng chuột ảo để kéo màn hình bên dưới một con trỏ cố định.
+
+Với máy được điều khiển tương thích, **Cảm ứng gốc** gửi cử chỉ tới ứng dụng từ xa, nên bạn có thể chụm để thu phóng bản đồ hay ảnh. **Chế độ chơi game** cung cấp cần điều hướng và các nút thao tác có thể tùy chỉnh. [Cử chỉ trên di động và yêu cầu với máy được điều khiển](docs/USER_GUIDE.md#mobile-input)
 
 <a id="ios"></a>
 
 ### iOS / iPadOS
 
-Bạn có thể cài ứng dụng điều khiển native từ [App Store](https://apps.apple.com/app/id6828859211), hỗ trợ cảm ứng và chuột ảo, nhiều màn hình, âm thanh từ xa, gửi nhận tệp và clipboard văn bản. Nút “Clipboard” trong menu nổi cho phép chủ động gửi văn bản máy này, giới hạn mỗi lần là 128 KiB; cài đặt hình ảnh cho phép điều chỉnh độ phân giải màn hình từ xa được hỗ trợ và ghi nhớ lựa chọn đã xác nhận. iPhone / iPad hiện không thể làm máy tính được điều khiển; kiểm tra cập nhật trong ứng dụng dẫn đến App Store.
+Bạn có thể cài ứng dụng điều khiển native từ [App Store](https://apps.apple.com/app/id6828859211), hỗ trợ cảm ứng và chuột ảo, nhiều màn hình, âm thanh từ xa, gửi nhận tệp và clipboard văn bản. Trong bảng **Clipboard** nổi, nhập hoặc dán tối đa 128 KiB văn bản rồi chạm **Gửi văn bản**. Đặt con trỏ vào một ô nhập trên máy được điều khiển, rồi chạm **Dán vào máy từ xa**. Cài đặt hình ảnh cho phép điều chỉnh độ phân giải màn hình từ xa được hỗ trợ và ghi nhớ lựa chọn đã xác nhận. iPhone / iPad hiện không thể làm máy tính được điều khiển; kiểm tra cập nhật trong ứng dụng dẫn đến App Store.
 
 [Hướng dẫn sử dụng](docs/USER_GUIDE.md#ios) · [Biên dịch và ký](apps/ios/README.md)
 

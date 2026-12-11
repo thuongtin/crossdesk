@@ -13,34 +13,31 @@
 //    W2 Một lần gửi mới (offset 0) thay lần gửi dở trước đó.
 //    W3 Văn bản rỗng, quá 128 KiB, có NUL hoặc UTF-8 hỏng không được gửi khung nào.
 //    W4 Khung lệch id hoặc lệch offset làm hỏng lần gửi đó, và lần gửi sau vẫn ráp đúng.
-// 3. Chuyển tiếp văn bản tới các máy đang xem (RelayTextToViewers trong clipboard_controller.cpp).
-//    Vòng lặp gửi ở đây là MÔ HÌNH chép lại từ hàm đó, dùng đúng các hàm chính sách thật trong
-//    features/clipboard/clipboard_sync_policy.h; clipboard_sync_policy_test kiểm phần nối dây
-//    trong mã nguồn thật. Máy điều khiển nối tới A, B, D; các sự kiện gồm sao chép cục bộ, ghi từ
-//    máy xa, máy xa tự sao chép, đổi focus, nối lại, Copy Password, ứng dụng khác ghi lại cùng
-//    văn bản, sao chép tệp, kênh hỏng và các nhịp chờ có thử lại. Thuộc tính:
-//    R1 Không dội ngược: máy không bao giờ nhận lại lần sao chép do chính nó gửi sang, hay lần
-//       sao chép mà nó đã có bản mới hơn.
-//    R2 Sau mỗi lần chuyển tiếp, mọi máy đang có quyền clipboard và kênh còn tốt đều đã có lần
-//       sao chép hiện tại (trừ nội dung có từ lúc khởi động, tệp và mật khẩu ghi cục bộ).
-//    R3 Nội dung có từ lúc khởi động không bao giờ được gửi.
-//    R4 Không gửi lặp cùng một lần sao chép tới cùng một máy, kể cả sau khi nối lại.
-//    R6 Mật khẩu của Copy Password không bao giờ được gửi, kể cả khi số đếm đổi mà văn bản không đổi.
-//    R7 Một kênh hỏng bị thử gửi tối đa kMaxDeferredSendAttempts lần cho mỗi lần chuyển tiếp mới.
+// 3. Ghi nhận lần máy đang xem tự sao chép lúc stream không focus
+//    (features/clipboard/viewer_copies.h, do fork sở hữu):
+//    V1 StartsText chỉ nhận gói mở đầu một lần gửi văn bản (khung kText offset 0, hoặc
+//       văn bản kiểu cũ không có NUL), không nhận khung tiếp theo hay khung xác nhận.
+//    V2 Inbox giữ lần mới nhất của mỗi thiết bị, bỏ thiết bị rỗng, Take làm rỗng hộp.
+//    V3 Apply bỏ văn bản đang chờ gửi cho thiết bị khi bản của máy kia tới sau đúng nội
+//       dung đó, giữ nguyên các thiết bị khác, và loại thiết bị ấy ở lần lấy mẫu có cùng
+//       số đếm; lần sao chép sau trên máy này (số đếm khác) vẫn tới máy kia.
+// Việc chuyển tiếp văn bản tới các máy đang xem nay dùng cơ chế của upstream
+// (ClipboardController::TextViewerDevices / SendPendingViewerText);
+// clipboard_flow_test kiểm phần nối dây của cơ chế đó trong mã nguồn thật.
 
-#include "features/clipboard/clipboard_sync_policy.h"
+#include "features/clipboard/viewer_copies.h"
 #include "tools/clipboard_file_uri.h"
 #include "web_clipboard_protocol.h"
 
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
-#include <map>
 #include <optional>
 #include <random>
-#include <set>
-#include <sstream>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -235,205 +232,96 @@ void WebProperties() {
   }
 }
 
-// ---- 3. Chuyển tiếp văn bản tới các máy đang xem ----
+// Mô phỏng phần HandleLocalUpdate dùng danh sách loại trừ khi ghi nhận một văn bản mới:
+// gửi cho mọi thiết bị trừ thiết bị bị loại ở đúng số đếm đó.
+std::unordered_set<std::string> RecordCopy(const std::unordered_set<std::string>& viewers,
+                                           std::unordered_map<std::string, uint64_t>& excluded,
+                                           uint64_t change) {
+  auto pending = viewers;
+  for (const auto& [device, sequence] : std::exchange(excluded, {}))
+    if (sequence == change) pending.erase(device);
+  return pending;
+}
 
-struct Viewer {
-  std::string device;
-  bool connected = true;
-  bool allowed = false;      // Cửa sổ stream giữ focus, hoặc đang điều khiển trên DeskHub wall.
-  bool broken = false;       // Kênh dữ liệu báo lỗi khi gửi.
-  std::set<uint64_t> own;    // Lần sao chép do máy này gửi sang, hoặc nó đã có bản mới hơn.
-  std::set<uint64_t> received;
-  uint32_t attempts = 0;     // Số lần gửi lỗi kể từ lần chuyển tiếp mới gần nhất.
-};
+void ViewerCopyProperties() {
+  namespace copies = crossdesk::viewer_copies;
+  // V1
+  const auto first = web::Frame(web::kText, 4, 10, 0, "hello");
+  const auto later = web::Frame(web::kText, 4, 10, 5, "world");
+  if (!copies::StartsText("plain legacy text")) Fail("V1: legacy unframed text not treated as a copy");
+  if (!copies::StartsText(first)) Fail("V1: the first kText frame not treated as a copy");
+  if (copies::StartsText(later)) Fail("V1: a continuation frame treated as a new copy");
+  if (copies::StartsText(web::Frame(web::kApplied, 4))) Fail("V1: a write receipt treated as a copy");
+  if (copies::StartsText(web::Frame(web::kRejected, 4))) Fail("V1: a write rejection treated as a copy");
+  if (copies::StartsText({})) Fail("V1: an empty packet treated as a copy");
+  if (copies::StartsText(std::string("a\0b", 3))) Fail("V1: a short binary packet treated as a copy");
 
-class RelayModel {
- public:
-  explicit RelayModel(uint32_t seed) : seed_(seed), random_(seed) {
-    for (const char* device : {"A", "B", "D"}) {
-      viewers_.emplace_back();
-      viewers_.back().device = device;
+  // V2
+  {
+    copies::Inbox inbox;
+    inbox.Note("phone", 3);
+    inbox.Note("phone", 9);
+    inbox.Note("", 5);
+    inbox.Note("laptop", 0);
+    const auto taken = inbox.Take();
+    if (taken.size() != 2 || taken.at("phone") != 9 || taken.at("laptop") != 0)
+      Fail("V2: Inbox did not keep the latest copy of each device");
+    if (!inbox.Take().empty()) Fail("V2: Take did not empty the inbox");
+  }
+
+  // V3: tình huống Devin chỉ ra trên PR 33. Máy này sao chép (số đếm 7) khi stream của
+  // "phone" không focus, nên văn bản xếp hàng chờ "phone". Máy kia rồi tự sao chép.
+  {
+    std::unordered_set<std::string> pending{"phone", "tablet"};
+    std::unordered_map<std::string, uint64_t> excluded;
+    copies::Apply({{"phone", 7}}, uint64_t{7}, pending, excluded);
+    if (pending.contains("phone")) Fail("V3: an older local text still queued over the viewer's own copy");
+    if (!pending.contains("tablet")) Fail("V3: another device lost its queued text");
+    // Lần sao chép sau trên máy này có số đếm khác nên vẫn tới "phone".
+    if (!RecordCopy({"phone", "tablet"}, excluded, 8).contains("phone"))
+      Fail("V3: a newer local copy no longer reaches the device");
+  }
+  // Máy này sao chép (số đếm 8) nhưng chưa lấy mẫu, rồi bản của máy kia tới: bản của máy
+  // kia mới hơn nên lần lấy mẫu số đếm 8 không gửi cho nó.
+  {
+    std::unordered_set<std::string> pending;
+    std::unordered_map<std::string, uint64_t> excluded;
+    copies::Apply({{"phone", 8}}, uint64_t{7}, pending, excluded);
+    const auto sent = RecordCopy({"phone", "tablet"}, excluded, 8);
+    if (sent.contains("phone")) Fail("V3: an unsampled older local copy overwrote the viewer's copy");
+    if (!sent.contains("tablet")) Fail("V3: an unsampled local copy skipped another device");
+  }
+  // Ngẫu nhiên: chỉ thiết bị có bản ghi khớp số đếm hiện tại bị bỏ khỏi hàng chờ.
+  std::mt19937 random(23);
+  for (int round = 0; round < 500 && ok; ++round) {
+    std::unordered_set<std::string> pending;
+    std::unordered_map<std::string, uint64_t> notes;
+    for (int device = 0; device < 6; ++device) {
+      const auto name = "device" + std::to_string(device);
+      if (random() % 2) pending.insert(name);
+      if (random() % 2) notes[name] = random() % 4;
     }
-    change_ = startup_change_ = 5;
-    text_ = "text from before startup";
-  }
-
-  bool Run(int steps) {
-    for (int i = 0; i < steps && ok; ++i) Step();
-    return ok;
-  }
-
- private:
-  void Check(bool condition, const std::string& what) {
-    if (condition || !ok) return;
-    std::ostringstream out;
-    out << "seed " << seed_ << ": " << what << "\n  last events:";
-    for (const auto& line : trace_) out << "\n    " << line;
-    Fail(out.str());
-  }
-
-  void Trace(const std::string& line) {
-    trace_.push_back("change=" + std::to_string(change_) + " " + line);
-    if (trace_.size() > 24) trace_.erase(trace_.begin());
-  }
-
-  Viewer& Pick() {
-    return viewers_[std::uniform_int_distribution<size_t>(0, viewers_.size() - 1)(random_)];
-  }
-
-  std::string CopyText() {
-    // Vài văn bản lặp lại: sao chép lại đúng văn bản cũ vẫn là một lần sao chép mới.
-    static const char* pool[] = {"alpha", "beta", "Tiếng Việt có dấu", "数据", "alpha"};
-    return pool[std::uniform_int_distribution<int>(0, 4)(random_)];
-  }
-
-  void SetContent(const std::string& text, bool files) {
-    ++change_;
-    text_ = text;
-    files_ = files;
-  }
-
-  // Mô hình của ClipboardController::RelayTextToViewers.
-  void Relay(bool retry) {
-    if (!retry) {
-      relay_failures_ = 0;
-      for (auto& viewer : viewers_) viewer.attempts = 0;
+    const std::optional<uint64_t> local = random() % 5 ? std::optional<uint64_t>(random() % 4) : std::nullopt;
+    auto after = pending;
+    std::unordered_map<std::string, uint64_t> excluded;
+    copies::Apply(notes, local, after, excluded);
+    for (const auto& device : pending) {
+      const auto note = notes.find(device);
+      const bool cancelled = note != notes.end() && local && *local == note->second;
+      if (after.contains(device) == cancelled) Fail("V3: Apply changed the wrong queued device");
     }
-    relay_pending_ = false;
-    if (change_ == 0 || text_.empty() || files_ ||
-        crossdesk::LocalOnlyText(local_only_, text_)) {
-      relay_failures_ = 0;
-      return;
-    }
-    size_t sent = 0, failed = 0;
-    for (auto& viewer : viewers_) {
-      if (!viewer.connected || !viewer.allowed) continue;
-      if (!crossdesk::RelayTextToViewer(change_, startup_change_, records_.Held(viewer.device)))
-        continue;
-      if (viewer.broken) {
-        ++failed;
-        ++viewer.attempts;
-        Check(viewer.attempts <= crossdesk::kMaxDeferredSendAttempts,
-              "R7: a broken channel was retried more than kMaxDeferredSendAttempts times");
-        continue;
-      }
-      Deliver(viewer);
-      records_.Hold(viewer.device, change_);
-      ++sent;
-    }
-    if (sent == 0 && failed == 0) {
-      relay_failures_ = 0;
-    } else if (failed) {
-      ++relay_failures_;
-      relay_pending_ = crossdesk::RetryDeferredSend(relay_failures_);
-    }
-    if (!relay_pending_) relay_failures_ = 0;
-    CheckDelivered();
+    if (after.size() > pending.size()) Fail("V3: Apply queued a device that was not waiting");
+    if (excluded != notes) Fail("V3: Apply did not exclude every noted device at its change");
   }
-
-  void Deliver(Viewer& viewer) {
-    Trace("deliver to " + viewer.device);
-    Check(!viewer.own.count(change_), "R1: device " + viewer.device +
-                                          " received back a copy it already has a newer one of");
-    Check(change_ != startup_change_, "R3: content from before startup was sent");
-    Check(!viewer.received.count(change_), "R4: device " + viewer.device +
-                                               " received the same copy twice");
-    Check(!password_ || text_ != *password_, "R6: a password from Copy Password was sent");
-    viewer.received.insert(change_);
-  }
-
-  void CheckDelivered() {
-    const bool relayable = change_ != startup_change_ && !files_ &&
-                           (!password_ || text_ != *password_);
-    if (!relayable) return;
-    for (const auto& viewer : viewers_) {
-      if (!viewer.connected || !viewer.allowed || viewer.broken) continue;
-      Check(viewer.received.count(change_) || viewer.own.count(change_),
-            "R2: device " + viewer.device + " with clipboard access did not get the latest copy");
-    }
-  }
-
-  void Step() {
-    const int pick = std::uniform_int_distribution<int>(0, 99)(random_);
-    if (pick < 15) {
-      SetContent(CopyText(), false);
-      Trace("local copy");
-      Relay(false);
-    } else if (pick < 25) {
-      // Văn bản từ máy xa được ghi vào clipboard; máy đó đã có lần sao chép này.
-      Viewer& source = Pick();
-      if (!source.connected) return;
-      SetContent(CopyText() + " from " + source.device, false);
-      source.own.insert(change_);
-      records_.Hold(source.device, change_);
-      Trace("write from " + source.device);
-      Relay(false);
-    } else if (pick < 30) {
-      // Máy xa tự sao chép trong lúc không có quyền clipboard (NoteViewerCopy).
-      Viewer& viewer = Pick();
-      viewer.own.insert(change_);
-      records_.Hold(viewer.device, change_);
-      Trace("own copy on " + viewer.device);
-    } else if (pick < 45) {
-      Viewer& viewer = Pick();
-      viewer.allowed = !viewer.allowed;
-      Trace(std::string("focus ") + (viewer.allowed ? "to " : "away from ") + viewer.device);
-      if (viewer.allowed) Relay(false);
-    } else if (pick < 50) {
-      Viewer& viewer = Pick();
-      viewer.connected = !viewer.connected;
-      Trace(std::string(viewer.connected ? "reconnect " : "disconnect ") + viewer.device);
-      if (viewer.connected && viewer.allowed) Relay(false);
-    } else if (pick < 54) {
-      // Copy Password: ghi cục bộ, không đồng bộ (SetLocalTextWithoutSync).
-      password_ = "password-" + std::to_string(change_ + 1);
-      SetContent(*password_, false);
-      local_only_ = crossdesk::ClipboardTextHash(*password_);
-      Trace("copy password");
-      Relay(false);
-    } else if (pick < 58) {
-      // Ứng dụng khác ghi lại clipboard: số đếm tăng mà văn bản không đổi.
-      SetContent(text_, files_);
-      Trace("clipboard rewritten with the same content");
-      Relay(false);
-    } else if (pick < 61) {
-      SetContent("", true);
-      Trace("copy files");
-      Relay(false);
-    } else if (pick < 68) {
-      Viewer& viewer = Pick();
-      viewer.broken = !viewer.broken;
-      Trace(std::string(viewer.broken ? "break " : "repair ") + viewer.device);
-    } else {
-      // Các lần kiểm tra clipboard định kỳ: thử lại bản đang hoãn, có khi rất lâu.
-      const int ticks = pick < 75 ? 30 : 1;
-      for (int i = 0; i < ticks && ok; ++i) {
-        if (relay_pending_) Relay(true);
-      }
-    }
-  }
-
-  uint32_t seed_;
-  std::mt19937 random_;
-  std::vector<Viewer> viewers_;
-  crossdesk::ViewerClipboardRecords records_;
-  uint64_t change_ = 0, startup_change_ = 0;
-  std::string text_;
-  bool files_ = false;
-  std::optional<size_t> local_only_;
-  std::optional<std::string> password_;
-  uint32_t relay_failures_ = 0;
-  bool relay_pending_ = false;
-  std::vector<std::string> trace_;
-};
+}
 
 }  // namespace
 
 int main() {
   UriProperties();
   WebProperties();
-  for (uint32_t seed = 1; seed <= 300 && ok; ++seed) RelayModel(seed).Run(1500);
+  ViewerCopyProperties();
   if (!ok) return 1;
-  std::cout << "clipboard_property_test: URI, web protocol and relay properties passed\n";
+  std::cout << "clipboard_property_test: URI, web protocol and viewer copy properties passed\n";
   return 0;
 }

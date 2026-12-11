@@ -236,7 +236,8 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     nó không kiểm tra nên trên máy thiếu hàm tiến trình nhảy tới địa chỉ 0. glib build bằng SDK
     macOS 27 từng gọi `pipe2` (chỉ có từ macOS 27) mỗi khi ICE tạo main context, nên các bản tới
     `v1.7.7-8-20261130` crash ở mọi kết nối trên macOS 14 đến 26, cả khi điều khiển lẫn khi được
-    điều khiển. Recipe `deps/thirdparty/glib_macos` bỏ `pipe2` khỏi phép dò của glib trên macOS;
+    điều khiển. Từ v1.7.10, recipe glib của MiniRTC tự bỏ `pipe2` khỏi phép dò trên macOS (fork từng giữ
+    recipe riêng `deps/thirdparty/glib_macos` cho việc này);
   - các file Mach-O đó cũng không chứa chuỗi lỗi `Skia Metal Renderer: Failed to retrieve next
     drawable for rendering` của runtime Slint 1.17.1 chưa vá (vùng release notes nhúng được bỏ qua,
     nên notes có thể trích chuỗi này). Lỗi này làm display link dừng khi màn

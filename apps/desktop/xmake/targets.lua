@@ -88,6 +88,7 @@ function setup_targets()
         add_rules("crossdesk.build_identity")
         add_packages("spdlog", {public = true})
         add_files("apps/desktop/src/log/rd_log.cpp")
+        add_includedirs("apps/desktop/src/common")
         add_includedirs("apps/desktop/src/log", {public = true})
 
     -- MiniRTC owns a target named "common". Reusing it merges the two targets
@@ -251,19 +252,11 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/frame_wait_hint_test.cpp")
 
-    target("join_deadline_test")
+    target("join_tracking_test")
         set_kind("binary")
         set_languages("c++20")
         set_default(false)
-        add_includedirs("apps/desktop/src/gui")
-        add_files("apps/desktop/tests/join_deadline_test.cpp")
-
-    target("join_deadline_property_test")
-        set_kind("binary")
-        set_languages("c++20")
-        set_default(false)
-        add_includedirs("apps/desktop/src/gui")
-        add_files("apps/desktop/tests/join_deadline_property_test.cpp")
+        add_files("apps/desktop/tests/join_tracking_test.cpp")
 
     target("clipboard_log_limiter_test")
         set_kind("binary")
@@ -272,12 +265,11 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/clipboard_log_limiter_test.cpp")
 
-    target("clipboard_sync_policy_test")
+    target("clipboard_flow_test")
         set_kind("binary")
         set_languages("c++20")
         set_default(false)
-        add_includedirs("apps/desktop/src/gui")
-        add_files("apps/desktop/tests/clipboard_sync_policy_test.cpp")
+        add_files("apps/desktop/tests/clipboard_flow_test.cpp")
 
     target("clipboard_property_test")
         set_kind("binary")
@@ -418,6 +410,13 @@ function setup_targets()
         add_rules("crossdesk.slint_runtime")
 
     if is_os("linux") then
+        target("linux_unicode_hex_input_test")
+            set_kind("binary")
+            set_languages("c++17")
+            set_default(false)
+            add_includedirs("apps/desktop/src/platform/linux/input", "libs/wire/include")
+            add_files("apps/desktop/tests/linux_unicode_hex_input_test.cpp")
+
         target("linux_x11_capture_recovery_test")
             set_kind("binary")
             set_default(false)
@@ -505,7 +504,8 @@ function setup_targets()
         end
         add_packages("slint")
         add_deps("crossdesk_ui")
-        add_includedirs("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization")
+        add_includedirs("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization",
+            "apps/desktop/src/network/lan")
         add_files("apps/desktop/tests/slint_password_dialog_layout_test.cpp")
         add_rules("crossdesk.slint_runtime")
 
@@ -658,7 +658,7 @@ function setup_targets()
                 "apps/desktop/src/platform/windows/input/mouse",
                 "apps/desktop/src/platform/windows/input/keyboard",
                 "apps/desktop/src/platform/windows/input")
-            add_syslinks("Wtsapi32", {public = true})
+            add_syslinks("Wtsapi32", "oleacc", "oleaut32", "ole32", {public = true})
         elseif is_os("macosx") then
             add_frameworks("Carbon", {public = true})
             add_files("apps/desktop/src/platform/macos/input/mouse/*.cpp",
@@ -707,10 +707,11 @@ function setup_targets()
     if is_os("windows") then
         target("windows_unattended_config")
             set_kind("object")
-            add_deps("private_file")
+            add_deps("private_file", "rd_log")
             add_packages("nlohmann_json")
             add_files("apps/desktop/src/platform/windows/service/unattended_security.cpp")
-            add_files("apps/desktop/src/platform/windows/service/unattended_config.cpp")
+            add_files("apps/desktop/src/platform/windows/service/unattended_config.cpp",
+                {defines = version_define})
             add_files("apps/desktop/src/platform/windows/service/shared_identity.cpp")
             add_includedirs("apps/desktop/src")
             add_includedirs("apps/desktop/src/platform/windows/service")

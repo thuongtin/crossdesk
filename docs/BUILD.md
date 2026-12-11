@@ -347,7 +347,7 @@ Tham khảo thêm cách dùng trong [tài liệu Xmake chính thức](https://xm
 
 Ứng dụng native dùng dự án Xcode riêng, chạy được trên thiết bị thật arm64 iOS 16+ hoặc trình giả lập iOS trên máy Mac Apple Silicon. Xem các bước biên dịch và kiểm chứng âm thanh, video, truyền tệp trong [tài liệu phát triển iOS](../apps/ios/README.md).
 
-[CI iOS](../.github/workflows/build-ios.yml) có thể chạy thủ công; PR sửa tệp liên quan tới iOS và quy trình biên dịch chính cũng kích hoạt. CI biên dịch bản cho thiết bị thật, kiểm tra kiến trúc arm64, phiên bản, thông tin mã nguồn và khai báo quyền riêng tư, rồi đóng ứng dụng chưa ký cùng ký hiệu gỡ lỗi thành ZIP. Cần tự ký sản phẩm này trước khi cài lên thiết bị thật.
+[CI iOS](../.github/workflows/build-ios.yml) có thể chạy thủ công; PR sửa tệp liên quan tới iOS và quy trình biên dịch chính cũng kích hoạt. CI biên dịch bản cho thiết bị thật, kiểm tra kiến trúc arm64, phiên bản, thông tin mã nguồn và khai báo quyền riêng tư, rồi tạo một tệp IPA để người dùng tự ký và một tệp ZIP chứa cùng ứng dụng đó kèm ký hiệu gỡ lỗi. Cả hai được đăng cùng GitHub Release. Trước khi cài IPA, cần ký bằng chứng chỉ nhà phát triển và hồ sơ cấp phép thiết bị (provisioning profile) của chính mình.
 
 ## Cập nhật ảnh chụp giao diện
 

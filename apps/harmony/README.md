@@ -13,6 +13,10 @@ Cả hai vẫn là bản phát triển. Xem kiểm chứng giả lập đã hoà
 
 Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, xoay theo hướng điện thoại; khi tắt thì giữ hướng ngang. Có thể đổi ngay trên thanh điều khiển phiên, hoặc trong “Cài đặt → Cài đặt phiên → Hướng màn hình”. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ dùng hướng của hệ thống.
 
+## Chuột và bàn phím trên điện thoại và máy tính bảng
+
+Ở cả chế độ bàn di chuột lẫn chạm trực tiếp, chạm một ngón để nhấp trái, chạm hai lần liên tiếp để nhấp đúp, vuốt thẳng để di chuyển con trỏ. Để kéo tệp, nhấn giữ trên mục cần kéo, chờ nút trái được giữ rồi mới di chuyển, nhấc tay để thả. Chạm hai ngón một lần hoặc nhấn nút phải ảo để nhấp phải. Vuốt hai ngón để cuộn trên máy từ xa, kéo ba ngón để di chuyển ảnh đã phóng to. Mục “Bàn phím” trong menu ưu tiên mở bộ gõ hệ thống. Trên thanh công cụ có thể chuyển sang bàn phím máy tính ở cuối màn hình, rồi chọn trang chữ cái và chữ số hoặc trang ký hiệu và phím chức năng.
+
 ## Chế độ chơi game trên di động
 
 Sau khi kết nối máy được điều khiển, mở “Chế độ chơi game” trong menu nổi của phiên. Cần điều hướng bên trái mặc định ứng với WASD và hỗ trợ di chuyển chéo. Nút thao tác có thể gán phím bàn phím hoặc nút chuột, mặc định là chuột trái, chuột phải, Space và R. Khi kết nối máy Windows, macOS hoặc Linux hỗ trợ nhập chuột tương đối, vuốt vùng trống để xoay hướng liên tục; giữ LMB hoặc RMB rồi kéo để vừa bắn hoặc ngắm vừa xoay. Với máy được điều khiển đời cũ hoặc máy tính HarmonyOS, cần điều hướng và nút thao tác vẫn dùng được; nút chuột nhấp tại vị trí con trỏ hiện tại của ứng dụng.
@@ -73,6 +77,16 @@ Cần DevEco Studio (SDK, Native SDK, Node, ohpm, hvigor, Java), Xmake 3.1.1+ v�
 | `SLINT_COMPILER` | Slint compiler bản máy chủ; mặc định tìm bộ nhớ đệm 1.19.1 của Xmake |
 
 Script dùng cấu hình Xmake và bộ nhớ đệm gói riêng, không đổi cấu hình máy tính ở gốc kho. Phiên bản Slint, httplib và công cụ biên dịch Python do cấu hình biên dịch chỉ định; kho gói Xmake theo chính sách chọn ở trên. Biên dịch PC và di động dùng chung khóa để tránh ghi đè đồng thời phụ thuộc native.
+
+## Biên dịch bằng GitHub Actions
+
+Workflow `Build HarmonyOS` biên dịch chéo bản PC và bản điện thoại / máy tính bảng ARM64 trên runner Ubuntu 24.04 x64 của GitHub, và cũng được workflow chính `Build and Release` gọi. Có thể chạy thủ công riêng trong Actions; PR chạm tới HarmonyOS hoặc mã dùng chung cũng kích hoạt workflow này. Cả hai bản đều gọi `build.py --release` hiện có, kiểm tra ArkTS, thư viện động ARM64, phụ thuộc, quyền và loại thiết bị trong HAP thực, rồi chạy kiểm thử hồi quy phía máy chủ tương ứng. Workflow không dùng chứng chỉ ký, không cần cài DevEco trên máy hay có máy Mac.
+
+Fork CrossDesk Postcard tắt toàn bộ workflow GitHub Actions nên không build HAP trên CI. Hãy dùng artifact của upstream kunkundi/crossdesk hoặc tự biên dịch bằng DevEco theo các bước bên dưới.
+
+CI dùng **Command Line Tools 26.0.0.821 / API 26**, tải từ bản sao GitHub Release cố định của `ErBWs/ohos-sdk`. Bản sao này chuyển gói công cụ Linux thành tar.gz rồi chia nhiều phần; workflow cố định SHA-256 của tệp tar.gz sau khi ghép và kiểm tra trước khi giải nén. Đây là bản sao của cộng đồng, không phải dịch vụ CI do Huawei chính thức lưu trữ. Khi nâng cấp chuỗi công cụ phải đối chiếu cùng lúc phiên bản, API và checksum cố định, không chỉ sửa số phiên bản. SDK, Node, ohpm, hvigor trong CLI được ánh xạ sang bố cục DevEco mà script gốc dùng bằng liên kết trong thư mục tạm; Java dùng Temurin 21. Trình biên dịch Slint phía máy chủ dùng gói dựng sẵn chính thức 1.19.1 cho Linux x64 và kiểm tra SHA-256; runtime HarmonyOS vẫn được biên dịch chéo từ mã nguồn theo script gốc. Kiểm thử hồi quy phía máy chủ dùng Linux Clang qua `CXX=clang++` để đọc header của SDK; lựa chọn `c++` mặc định của test gốc được giữ nguyên. Phần này chỉ thích ứng môi trường build CI; đường dẫn mặc định trên máy và hành vi ứng dụng vốn nhắm tới macOS không đổi. Tác vụ HarmonyOS chạy độc lập, không phải điều kiện tiên quyết của bản phát hành các nền tảng khác; build lỗi sẽ hiện rõ, không coi việc bỏ qua tác vụ là thành công.
+
+Khi thành công, tải hai Actions artifact `crossdesk-harmony-desktop-arm64-unsigned` và `crossdesk-harmony-mobile-arm64-unsigned`. Đây là **HAP chưa ký**, không phải gói phát hành chính thức cài được ngay; muốn cài lên thiết bị vẫn phải dùng cấu hình ký DevEco của bạn theo hướng dẫn bên dưới. Biên dịch và đóng gói thành công trên GitHub cũng không có nghĩa ghi hình, nhập liệu hay phiên relay trên thiết bị thật đã được nghiệm thu.
 
 ## Dự án và sản phẩm
 

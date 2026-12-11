@@ -48,6 +48,7 @@ BUILD_WINDOWS = "scripts/release/build_windows.sh"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 NSIS = "apps/desktop/scripts/windows/nsis_script.nsi"
 NSIS_STRINGS = "apps/desktop/scripts/windows/installer_strings.nsh"
+REPAIR_SCRIPT = "apps/desktop/scripts/windows/Repair-CrossDesk-Service.cmd.in"
 PKG_ARM64 = "apps/desktop/scripts/macos/pkg_arm64.sh"
 AUTOSTART = "apps/desktop/scripts/macos/autostart_postinstall.sh"
 BUILD_PATHS = "apps/desktop/xmake/build_paths.lua"
@@ -55,8 +56,8 @@ GUI_APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
 LIB_SH = "scripts/release/lib.sh"
 FEED = "scripts/release/make_release_feed.py"
 APP_VERSION = "libs/wire/src/app_version.cpp"
-JOIN_DEADLINE = "apps/desktop/src/gui/runtime/join_deadline.h"
-CLIPBOARD_POLICY = "apps/desktop/src/gui/features/clipboard/clipboard_sync_policy.h"
+CONNECTION_RUNTIME = "apps/desktop/src/gui/runtime/connection_runtime.cpp"
+PEER_EVENT_HANDLER = "apps/desktop/src/gui/runtime/peer_event_handler.cpp"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
 LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
@@ -64,12 +65,18 @@ LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
+VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
 SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
+ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
+ICON_FONT_REGISTRATION = ("  if (const auto error = icon_font::RegisterBeforeFirstWindow<ui::MainWindow>(\n"
+                          "          fa_solid_900_ttf, fa_solid_900_ttf_len)) {\n"
+                          "    LOG_ERROR(\"Failed to register Font Awesome before the first Slint window: {}\",\n"
+                          "              error->data());\n  }\n")
 LANGUAGE_FILES = [
     "apps/desktop/src/config_center/config_center.h",
     "apps/desktop/src/config_center/config_center.cpp",
@@ -102,6 +109,12 @@ SCENARIOS = [
     ("installer-language", 7, "LangString without its Vietnamese text",
      [replace(NSIS_STRINGS, 'LangString CD_PurgeLocalData ${LANG_VIETNAMESE} '
               '"Xóa luôn dữ liệu cục bộ của CrossDesk"\n', "")], None),
+    ("installer-language", 7, "upstream v1.7.10 installer with the Chinese repair shortcut (78ce34a8)",
+     [overlay("78ce34a8", NSIS)], None),
+    ("installer-language", 7, "upstream v1.7.10 service repair script in Chinese (78ce34a8)",
+     [overlay("78ce34a8", REPAIR_SCRIPT)], None),
+    ("installer-language", 7, "service repair script without its Vietnamese messages",
+     [write(REPAIR_SCRIPT, b"@echo off\r\necho Repairing the CrossDesk service.\r\npause\r\n")], None),
     ("app-default-language", 7, "app language defaults before ae643a35",
      [overlay("ae643a35^", path) for path in LANGUAGE_FILES], None),
     ("macos-helper-layout", 1, "pkg_arm64.sh before the helper moved into the bundle (eda71795^)",
@@ -154,37 +167,74 @@ SCENARIOS = [
     ("macos-uninstall-failure", 12, "uninstall.sh that carries on after macOS refuses to remove the app",
      [replace(UNINSTALL, '"Trash, then run this script again." >&2\n        return 1\n',
               '"Trash, then run this script again." >&2\n')], None),
-    ("cpp/join_deadline_property_test", 5, "an answer after close still extends the join (no closing check)",
-     [replace(JOIN_DEADLINE, "    if (closing_) return false;\n    if (!armed_) {", "    if (!armed_) {")], None),
-    ("cpp/join_deadline_property_test", 5, "the answer timeout counted from the first attempt, not the sent Join",
-     [replace(JOIN_DEADLINE, "    if (connected && armed_ && !submitted_) {\n      submitted_ = true;\n      started_ = now;",
-              "    if (connected && armed_ && !submitted_) {\n      submitted_ = true;")], None),
-    ("cpp/join_deadline_property_test", 5, "an expired deadline that never fires (stuck at P2P Connecting)",
-     [replace(JOIN_DEADLINE, "    if (!armed_) return Expiry::none;\n    const auto",
-              "    return Expiry::none;\n    const auto")], None),
+    ("cpp/join_tracking_test", 5, "ConnectTo back to the untracked Join (stuck at P2P Connecting, kunkundi issue 598)",
+     [replace(CONNECTION_RUNTIME,
+              "MiniRtcStartTrackedJoin(props->peer_, remote_id_with_pwd.c_str(), props->join_attempt_, 30000);",
+              "MiniRtcJoinConnection(props->peer_, remote_id_with_pwd.c_str());")], None),
+    ("cpp/join_tracking_test", 5, "tracked join without a deadline",
+     [replace(CONNECTION_RUNTIME, "props->join_attempt_, 30000);", "props->join_attempt_, 0);")], None),
+    ("cpp/join_tracking_test", 5, "GUI tick no longer polls pending ID joins",
+     [replace(GUI_APPLICATION, "    PollPendingIdJoins();\n", "")], None),
+    ("cpp/join_tracking_test", 5, "an answer timeout that leaves the session open",
+     [replace(CONNECTION_RUNTIME, '    case Phase::ResponseTimeout: props->join_error_ = "等待连接应答超时，请重试。"; break;\n',
+              "    case Phase::ResponseTimeout: return;\n")], None),
+    ("cpp/join_tracking_test", 5, "closing a session leaves its tracked join running",
+     [replace(CONNECTION_RUNTIME, "    MiniRtcCancelTrackedJoin(props->peer_, props->join_attempt_);\n", "")], None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
-    ("cpp/clipboard_property_test", 3, "relay records shared by every device (479d5ca7 regression)",
-     [replace(CLIPBOARD_POLICY, "changes_[device]", "changes_[std::string()]"),
-      replace(CLIPBOARD_POLICY, "changes_.find(device)", "changes_.find(std::string())")], None),
-    ("cpp/clipboard_property_test", 3, "a host's copy relayed back to it (echo)",
-     [replace(CLIPBOARD_POLICY, "change != startup_change && change != viewer_change", "change != startup_change")], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",
      [replace(WEB_CLIPBOARD, "std::min(kChunkBytes, message_limit - kHeaderBytes)",
               "std::min(kChunkBytes, message_limit)")], None),
-    ("cpp/clipboard_sync_policy_test", 3, "failed relays retried forever",
-     [replace(CLIPBOARD_POLICY, "return failed_attempts < kMaxDeferredSendAttempts;", "return true;")], None),
-    ("cpp/clipboard_sync_policy_test", 3, "a copied access password no longer marked local only (controller)",
-     [replace(CLIPBOARD_CONTROLLER, "  local_only_text_ = hash;\n", "  (void)hash;\n")], None),
-    ("cpp/clipboard_sync_policy_test", 3, "controller keys relay records by the session again (479d5ca7)",
-     [replace(CLIPBOARD_CONTROLLER, "viewer_changes_.Hold(session.DeviceRecordId(), change);",
-              "viewer_changes_.Hold(session.Id(), change);")], None),
+    ("cpp/clipboard_flow_test", 3, "a copied access password synced to peers (written straight to SDL)",
+     [replace(GUI_APPLICATION, "clipboard_.SetLocalTextWithoutSync(std::string(password))",
+              "SDL_SetClipboardText(std::string(password).c_str())")], None),
+    ("cpp/clipboard_flow_test", 3, "a local write that is not recorded, so the next poll sends it",
+     [replace(CLIPBOARD_CONTROLLER, "  RecordLocalText(std::move(text), sequence);\n  return true;",
+              "  (void)sequence;\n  return true;")], None),
+    ("cpp/clipboard_flow_test", 3, "relay targets keyed by session instead of device (479d5ca7)",
+     [replace(CLIPBOARD_CONTROLLER, "    const auto& device = session->device_preference_key_;",
+              "    const auto& device = session->remote_id_;")], None),
+    ("cpp/clipboard_flow_test", 3, "a viewer's copy relayed back to it (echo)",
+     [replace(CLIPBOARD_CONTROLLER, "if (!device.empty() && device != source_device) devices.insert(device);",
+              "if (!device.empty()) devices.insert(device);")], None),
+    ("cpp/clipboard_flow_test", 3, "a copy made with no recipient dropped instead of paused",
+     [replace(CLIPBOARD_CONTROLLER, "      paused_text_.change = sampled_change_;\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "refocusing the stream window no longer resyncs the clipboard",
+     [replace(GUI_APPLICATION, "  if (focus_on_stream_window_ && owns_input) {\n    RestoreClipboardFocus(*props);\n",
+              "  if (focus_on_stream_window_ && owns_input) {\n")], None),
+    ("cpp/clipboard_property_test", 3, "a viewer's own copy no longer cancels older queued text (PR 33 Devin)",
+     [replace(VIEWER_COPIES, "    if (local_change && *local_change == change) pending_devices.erase(device);\n",
+              "    (void)local_change;\n")], None),
+    ("cpp/clipboard_property_test", 3, "an unsampled older local copy still sent over a viewer's copy",
+     [replace(VIEWER_COPIES, "    excluded_changes[device] = change;\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "an unfocused viewer's copy dropped without a note (upstream v1.7.10)",
+     [replace(CLIPBOARD_CONTROLLER,
+              "      viewer_copies_.Note(viewer->device_preference_key_, ClipboardChangeCount());\n",
+              "      (void)size;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "HandleLocalUpdate sends queued text without applying viewer copies",
+     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  // Linux has no clipboard sequence number.",
+              "  // Linux has no clipboard sequence number.")], None),
+    ("cpp/clipboard_flow_test", 3, "a paste waits for older queued text after a viewer's copy",
+     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  if (sample_local)", "  if (sample_local)")], None),
+    ("cpp/clipboard_flow_test", 3, "write acks advertised while host clipboard sync is off (upstream v1.7.10)",
+     [replace(PEER_EVENT_HANDLER, "UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();",
+              "UserSessionFeaturesAvailable();")], None),
+    ("cpp/clipboard_flow_test", 3, "toggling host clipboard sync without resending HostInfo",
+     [replace(GUI_APPLICATION, "  for (const auto& id : ConnectedControllers())\n"
+              "    if (IsAuthorizedController(id)) AnnounceHostCapabilities(id);\n  for (const auto& window : {ui_->main, ui_->wall})",
+              "  for (const auto& window : {ui_->main, ui_->wall})")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale that ignores the window frame (window overflows the screen)",
      [replace(WINDOW_GEOMETRY, "std::min((usable_width - frame_width) / design_width,\n"
               "               (usable_height - frame_height) / design_height)",
               "std::min(usable_width / design_width,\n               usable_height / design_height)")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale allowed above 1 on large screens",
      [replace(WINDOW_GEOMETRY, "return std::clamp(fit, min_scale, 1.0f);", "return std::max(fit, min_scale);")], None),
+    ("cpp/window_fit_scale_test", 4, "saved logical position divided by scale on macOS (pre-v1.7.10 physical units)",
+     [replace(WINDOW_GEOMETRY, "const float desktop_scale = desktop_in_points ? 1.0f : scale;",
+              "const float desktop_scale = desktop_in_points ? 1.0f / scale : scale;")], None),
+    ("cpp/window_fit_scale_test", 4, "saved logical position used as raw pixels on Windows/Linux",
+     [replace(WINDOW_GEOMETRY, "const float desktop_scale = desktop_in_points ? 1.0f : scale;",
+              "const float desktop_scale = desktop_in_points ? 1.0f : 1.0f;")], None),
     ("slint-layout", 4, "password dialog fixed at 360px (the Russian buttons overflow the dialog)",
      [replace(CONNECTION_PROMPT, "min(max(360px, root.buttons-width + 48px), root.width - 40px)",
               "min(360px, root.width - 40px)")], None),
@@ -197,12 +247,28 @@ SCENARIOS = [
     ("slint-layout", 4, "copy-error link shown before any connection error",
      [replace(MAIN_WINDOW, 'link-text: !root.connection-has-error ? ""', 'link-text: false ? ""')], None),
     ("slint-layout", 4, "Confirm enabled while the password is empty",
-     [replace(MAIN_WINDOW, 'can-submit: root.connection-password != "";', "can-submit: true;")], None),
+     [replace(MAIN_WINDOW, "can-submit: root.connection-password.character-count > 0\n"
+              "            && (root.connection-password.character-count <= 6 || root.entering-invite);",
+              "can-submit: true;")], None),
+    ("slint-layout", 4, "ID invite code blocked by the 6-character password cap (v1.7.10 sync)",
+     [replace(MAIN_WINDOW, "(root.connection-password.character-count <= 6 || root.entering-invite)",
+              "root.connection-password.character-count <= 6")], None),
+    ("slint-layout", 4, "LAN invite code blocked by the 6-character password rule (v1.7.10 sync)",
+     [replace(MAIN_WINDOW, "(root.lan-access-password.character-count == 6 || root.entering-invite)",
+              "root.lan-access-password.character-count == 6")], None),
     ("slint-layout", 4, "Esc no longer cancels the password prompt",
      [replace(CONNECTION_PROMPT, "if root.show-cancel { root.cancel(); } else if root.show-acknowledge",
               "if root.show-acknowledge")], None),
     ("slint-layout", 4, "localization_data.h without the join_* rows: empty dialog title (ced77f14, from 2b6a22f7)",
      [overlay("ced77f14", LOCALIZATION_DATA)], None),
+    ("slint-layout", 4, "Font Awesome helper that no longer registers before the first window (v1.7.10 sync)",
+     [replace(ICON_FONT_HELPER, "  return carrier->window().window_handle().register_font_from_data(data, size);\n",
+              "  (void)carrier, (void)data, (void)size;\n  return std::nullopt;\n")], None),
+    ("icon-font-order", 4, "gui_application.cpp before the first-window icon fix (3507ccaa, v1.7.10 sync)",
+     [overlay("3507ccaa", GUI_APPLICATION)], None),
+    ("icon-font-order", 4, "Font Awesome registered after SlintUi creates main and wall",
+     [replace(GUI_APPLICATION, ICON_FONT_REGISTRATION + "  ui_ = std::make_unique<SlintUi>();\n",
+              "  ui_ = std::make_unique<SlintUi>();\n" + ICON_FONT_REGISTRATION)], None),
     ("cpp/session_return_policy_test", 2, "unlock handled before the session events settle",
      [replace(SESSION_RETURN_POLICY, "    pending_ = true;\n    last_event_ms_ = now_ms;\n", "    pending_ = true;\n")], None),
     ("cpp/session_return_policy_test", 2, "tick comparison that breaks when GetTickCount wraps",

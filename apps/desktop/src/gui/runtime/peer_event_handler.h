@@ -23,9 +23,6 @@
 namespace crossdesk {
 
 class GuiRuntime;
-namespace gui_detail {
-struct RemoteSession;
-}
 class Thumbnail;
 namespace lan {
 struct Session;
@@ -40,19 +37,13 @@ public:
     direct_ = session;
     direct_bound_ = true;
   }
-  // An ID session peer signs in as "C-" plus the controller's own ID, so its
-  // signaling callbacks cannot be routed by user ID. ConnectTo binds the
-  // session before the peer exists, and callbacks only read the binding.
-  void BindSession(const std::shared_ptr<gui_detail::RemoteSession>& session) {
-    session_ = session;
-  }
-  std::shared_ptr<gui_detail::RemoteSession> BoundSession() const { return session_.lock(); }
   std::string ConnectionKey(const char* id, size_t size) const;
   std::string WireId(const std::string& key) const;
   std::string UnlockChannelBinding() const;
   bool DataAllowed() const;
   ClipboardTextChannels& ClipboardText() { return clipboard_text_; }
   DeviceLogin& Login() { return device_login_; }
+  void BindIdViewer(const std::string& target) { viewer_target_ = target; }
   bool IsDirect() const { return direct_bound_; }
   void SetDirectPeer(MiniRtcPeerPtr* peer) { direct_peer_ = peer; }
   MiniRtcPeerPtr* DirectPeer() const { return direct_peer_; }
@@ -110,8 +101,8 @@ private:
   bool QueueEarlyData(const char* data, size_t size, const char* label,
                       size_t label_size);
   std::weak_ptr<lan::Session> direct_;
-  std::weak_ptr<gui_detail::RemoteSession> session_;
   bool direct_bound_ = false;
+  std::string viewer_target_;
   MiniRtcPeerPtr* direct_peer_ = nullptr;
   std::mutex early_data_mutex_;
   std::vector<std::string> early_data_;

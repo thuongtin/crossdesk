@@ -34,7 +34,8 @@ SLINT_REQUIRE = re.compile(r'add_requires\("slint ([0-9][0-9.]*)"')
 # Cờ của slint-compiler phải trùng với rule xmake, không thì test kiểm một giao diện khác bản build.
 COMPILER_FLAGS = ["--style", "fluent-light", "--embed-resources=embed-files", "--cpp-namespace", "crossdesk::ui"]
 GENERATED_SPLIT = 4
-TEST_INCLUDES = ["apps/desktop/src/gui", "apps/desktop/src/gui/assets/fonts", "apps/desktop/src/gui/assets/localization"]
+TEST_INCLUDES = ["apps/desktop/src/gui", "apps/desktop/src/gui/assets/fonts", "apps/desktop/src/gui/assets/localization",
+                 "apps/desktop/src/network/lan"]
 TEST_SUPPORT = "apps/desktop/tests/slint_layout_test_support.h"
 DISPLAY_CASE = re.compile(r'\{"([^"\s]+)",\s*[0-9.]+f,')
 # Mỗi dòng: tên test trong apps/desktop/tests, dòng phải có trong stdout khi đạt, biến môi trường chọn

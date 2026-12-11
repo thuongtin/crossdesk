@@ -20,6 +20,7 @@ const char* StatusName(MiniRtcSignalStatus status) {
     case MiniRtcSignalReconnecting: return "reconnecting";
     case MiniRtcSignalServerClosed: return "server_closed";
     case MiniRtcSignalTlsCertError: return "tls_cert_error";
+    case MiniRtcSignalServerRestarting: return "server_restarting";
   }
   return "unknown";
 }

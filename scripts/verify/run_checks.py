@@ -40,14 +40,12 @@ PYTHON_SUITES = ["scripts/release", ".github/scripts", "localization", "scripts"
 # Test C++ độc lập (chỉ cần header), biên dịch thẳng bằng trình biên dịch của máy, không qua xmake.
 # Mỗi dòng: tên, lớp lỗi, các thư mục include, dòng phải xuất hiện trong stdout khi đạt.
 CPP_TESTS = [
-    ("join_deadline_test", 5, ["apps/desktop/src/gui"], "join_deadline_test passed"),
-    ("join_deadline_property_test", 5, ["apps/desktop/src/gui"],
-     "join_deadline_property_test: 400 seeds x 2000 steps passed"),
+    ("join_tracking_test", 5, [], "join_tracking_test passed"),
     ("frame_wait_hint_test", 5, ["apps/desktop/src/gui", "libs/wire/include"], "frame_wait_hint_test passed"),
-    ("clipboard_sync_policy_test", 3, ["apps/desktop/src/gui"], "clipboard_sync_policy_test passed"),
+    ("clipboard_flow_test", 3, [], "clipboard_flow_test passed"),
     ("clipboard_log_limiter_test", 3, ["apps/desktop/src/gui"], "clipboard_log_limiter_test passed"),
     ("clipboard_property_test", 3, ["apps/desktop/src/gui", "apps/desktop/src", "libs/wire/include"],
-     "clipboard_property_test: URI, web protocol and relay properties passed"),
+     "clipboard_property_test: URI, web protocol and viewer copy properties passed"),
     ("window_fit_scale_test", 4, ["apps/desktop/src/gui"], "window_fit_scale_test passed"),
     ("session_return_policy_test", 2, ["apps/desktop/src"], "session_return_policy_test passed"),
 ]

@@ -101,3 +101,13 @@ Sau khi xong, mở lại ứng dụng. Chứng chỉ tự ký không có nghĩa 
 - **Thay đổi cấu hình chưa có hiệu lực:** Chạy lại `sudo docker compose up -d` trong thư mục cấu hình; chỉ khởi động lại container không áp dụng biến môi trường đã thay đổi.
 
 Về thao tác nhật ký, sao lưu và di chuyển, tham khảo [tài liệu bảo trì máy chủ](https://github.com/kunkundi/crossdesk-server).
+
+### Buộc kết nối qua relay và giao thức của máy chủ
+
+Khi tắt “Buộc kết nối qua relay”, ứng dụng giữ các candidate kết nối trực tiếp và chỉ dùng relay làm dự phòng. Khi bật, ứng dụng chỉ dùng relay, nhưng giao thức vẫn theo cấu hình mà máy chủ signaling gửi xuống: chỉ có UDP thì dùng UDP, chỉ có TCP thì dùng TCP, có cả hai thì ưu tiên UDP khả dụng theo độ ưu tiên ICE và chuyển sang TCP khi UDP thất bại. Công tắc này không tự đặt thêm một danh sách giao thức riêng. Khi một đầu để tự động còn đầu kia buộc relay, hai máy vẫn kết nối được qua cặp candidate trực tiếp → relay hoặc relay → relay nếu tới được nhau; đường trực tiếp → trực tiếp hoàn toàn chỉ có khi cả hai đầu cho phép kết nối trực tiếp.
+
+Cấu hình máy tính đã có `turn_mode=2` (chỉ UDP) và `turn_mode=3` (chỉ TCP) giữ nguyên giao thức cũ. Muốn chuyển sang theo máy chủ, hãy tắt rồi bật lại “Buộc kết nối qua relay”, hoặc chọn `settings set turn relay` trong console headless. Lệnh `settings set turn udp` và `settings set turn tcp` của console vẫn cố định được giao thức. Khi bật proxy HTTP cho dữ liệu điều khiển từ xa thì cần TURN/TCP.
+
+Bản sửa để TURN/UDP đi theo định tuyến của hệ thống không tự cấu hình DNS của proxy. Nếu proxy TUIC yêu cầu phân giải tên miền đích của UDP thành IP thật, cần thêm câu trả lời DNS hoặc hosts cục bộ hợp lệ và tuyến UDP tương ứng tới máy chủ; chỉ có ánh xạ fake-IP thì chưa đủ.
+
+Lối vào trên từng nền tảng và phần triển khai dùng chung xem ở [Chính sách relay trên các nền tảng](RELAY_POLICY.md): macOS và HarmonyOS PC dùng lại công tắc của bản máy tính, ứng dụng di động bật trong phần cài đặt, CLI dùng `--force-relay`; trình duyệt web dùng phần triển khai WebRTC riêng.
