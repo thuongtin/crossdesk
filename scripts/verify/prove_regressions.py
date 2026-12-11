@@ -48,6 +48,7 @@ BUILD_WINDOWS = "scripts/release/build_windows.sh"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 NSIS = "apps/desktop/scripts/windows/nsis_script.nsi"
 NSIS_STRINGS = "apps/desktop/scripts/windows/installer_strings.nsh"
+REPAIR_SCRIPT = "apps/desktop/scripts/windows/Repair-CrossDesk-Service.cmd.in"
 PKG_ARM64 = "apps/desktop/scripts/macos/pkg_arm64.sh"
 AUTOSTART = "apps/desktop/scripts/macos/autostart_postinstall.sh"
 BUILD_PATHS = "apps/desktop/xmake/build_paths.lua"
@@ -101,6 +102,12 @@ SCENARIOS = [
     ("installer-language", 7, "LangString without its Vietnamese text",
      [replace(NSIS_STRINGS, 'LangString CD_PurgeLocalData ${LANG_VIETNAMESE} '
               '"Xóa luôn dữ liệu cục bộ của CrossDesk"\n', "")], None),
+    ("installer-language", 7, "upstream v1.7.10 installer with the Chinese repair shortcut (78ce34a8)",
+     [overlay("78ce34a8", NSIS)], None),
+    ("installer-language", 7, "upstream v1.7.10 service repair script in Chinese (78ce34a8)",
+     [overlay("78ce34a8", REPAIR_SCRIPT)], None),
+    ("installer-language", 7, "service repair script without its Vietnamese messages",
+     [write(REPAIR_SCRIPT, b"@echo off\r\necho Repairing the CrossDesk service.\r\npause\r\n")], None),
     ("app-default-language", 7, "app language defaults before ae643a35",
      [overlay("ae643a35^", path) for path in LANGUAGE_FILES], None),
     ("macos-helper-layout", 1, "pkg_arm64.sh before the helper moved into the bundle (eda71795^)",

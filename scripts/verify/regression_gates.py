@@ -583,6 +583,7 @@ def gate_installer_language(context):
     for number, line in enumerate(text.split("\n"), 1):
         if CJK.search(line):
             problems.append(f"{NSIS_SCRIPT}:{number}: contains CJK text; keep translations in {NSIS_STRINGS}")
+    problems += check_installer_scripts(root)
     if "GetUserDefaultUILanguage() i .r0" not in text or "IntOp $1 $0 & 0x3FF" not in text:
         problems.append(f"{NSIS_SCRIPT}: the Chinese mapping must test the primary language of "
                         f"GetUserDefaultUILanguage() in $1")
@@ -658,6 +659,37 @@ NSIS_TEXT_COMMAND = re.compile(
 NSIS_QUOTED = re.compile(r'"((?:[^"$]|\$.)*?)"')
 # Những phần không phải chữ hiển thị: $(LangString), ${define}, $\r, $0, $R1, $VAR, tiền tố STR:.
 NSIS_NON_TEXT = re.compile(r"\$\([^)]*\)|\$\{[^}]*\}|\$\\.|\$\$|\$[A-Za-z_]\w*|\$[0-9]|^STR:")
+
+
+# Script mà bộ cài chép vào thư mục cài đặt và người dùng mở từ menu Start. Upstream viết nó bằng
+# tiếng Trung (v1.7.10), nên phải có bản tiếng Việt và không còn chữ CJK.
+REPAIR_SCRIPT = "apps/desktop/scripts/windows/Repair-CrossDesk-Service.cmd.in"
+VIETNAMESE_MARK = re.compile("[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", re.I)
+
+
+def check_installer_scripts(root):
+    """Script đi kèm bộ cài Windows không được hiện tiếng Trung và phải có thông báo tiếng Việt."""
+    problems = []
+    folder = root / Path(NSIS_SCRIPT).parent
+    scripts = sorted(path for path in folder.iterdir()
+                     if path.name.endswith((".cmd", ".cmd.in", ".bat", ".bat.in")))
+    for path in scripts:
+        name = relative(root, path)
+        try:
+            text = path.read_bytes().decode("utf-8-sig")
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f"{name}: cannot read as UTF-8: {error}")
+            continue
+        for number, line in enumerate(text.split("\n"), 1):
+            if CJK.search(line):
+                problems.append(f"{name}:{number}: contains CJK text; users see these messages, "
+                                f"write them in English with a Vietnamese branch")
+        if name == REPAIR_SCRIPT and not VIETNAMESE_MARK.search(text):
+            problems.append(f"{name}: has no Vietnamese messages")
+    if (root / NSIS_SCRIPT).is_file() and "REPAIR_SCRIPT" in (root / NSIS_SCRIPT).read_text(
+            encoding="utf-8-sig") and not (root / REPAIR_SCRIPT).is_file():
+        problems.append(f"{REPAIR_SCRIPT} is missing although {NSIS_SCRIPT} installs it")
+    return problems
 
 
 def check_installer_translations(script, mui_languages, entries):

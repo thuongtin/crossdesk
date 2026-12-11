@@ -226,6 +226,12 @@ $driverDir = Join-Path $buildDir "usbmmidd_v2"
 if (Test-Path -PathType Container $driverDir) {
   Copy-Item -Recurse $driverDir $gate
 }
+# pkg.ps1 sinh Repair-CrossDesk-Service.cmd từ mẫu này (chỉ thay build ID) rồi xoá bản sinh ra, nên gate
+# quét chính mẫu đó. Ref cũ hơn v1.7.10 không có mẫu.
+$repairTemplate = Join-Path $src "apps\desktop\scripts\windows\Repair-CrossDesk-Service.cmd.in"
+if (Test-Path -PathType Leaf $repairTemplate) {
+  Copy-Item $repairTemplate (Join-Path $gate "Repair-CrossDesk-Service.cmd")
+}
 # Danh tính của máy build để gate tìm thư mục home và tên tài khoản trong artifact. Tệp chỉ nằm
 # trong dist (không commit, không tải lên release) và log không bao giờ in nội dung của nó.
 Set-Content -Path (Join-Path $out "build-identity.txt") -Encoding UTF8 `
