@@ -90,7 +90,7 @@ Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵ
 | Phần | Lý do |
 | --- | --- |
 | Chụp màn hình cửa sổ Windows sau khi mở khoá | Cần chạy CrossDesk, khoá và mở khoá phiên, giành foreground. Thay bằng `session-return-wiring` và `cpp/session_return_policy_test`. |
-| `connection_status_protocol_test` | Binary treo khi chạy một mình, nên không đưa vào cổng. |
+| `connection_status_protocol_test` | Test đọc mã nguồn submodule MiniRTC, mà cây mã gửi sang máy xa và cây tạm của `prove_regressions.py` không chứa submodule. Trước đây binary treo khi không tìm thấy submodule; giờ nó báo lỗi ngay. Chạy tay trên Mac: build target `connection_status_protocol_test` rồi chạy từ gốc repo. |
 | `macos_update_helper_test`, cài gói macOS thật | Cần xmake, OpenSSL, `xar`, quyền root và có thể hiện hộp thoại mật khẩu. |
 | Test bố cục Slint trên Windows và WSL | Xem bảng SKIP được phép: chỉ Mac chạy `slint-layout`. |
 | Hành vi chạy thật của `clipboard_controller.cpp` (từ v1.7.10 fork dùng luồng clipboard của upstream thay cho policy chuyển tiếp của `d9735090`, `f5ac200d`) | Logic nằm trong controller phụ thuộc SDL; `cpp/clipboard_flow_test` chỉ kiểm mã nguồn các bước chính, chưa chạy controller với clipboard thật. |

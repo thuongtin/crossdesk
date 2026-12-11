@@ -15,7 +15,13 @@ std::filesystem::path FindRepoRoot() {
                                 "deps/submodules/minirtc/src/api/minirtc.h")) {
       return current;
     }
-    current = current.parent_path();
+    // parent_path() của thư mục gốc vẫn là chính nó, nên phải dừng ở đó; nếu
+    // không, test lặp mãi khi chạy ngoài repo hoặc khi chưa có submodule MiniRTC.
+    const std::filesystem::path parent = current.parent_path();
+    if (parent == current) {
+      break;
+    }
+    current = parent;
   }
   return {};
 }
@@ -133,8 +139,10 @@ int main() {
     std::cerr << "connection_runtime.cpp synthesizes a Failed status\n";
     ok = false;
   }
+  // Upstream 34b26ba8 đổi store thành exchange để xử lý Connected một lần;
+  // kỳ vọng cũ store(status) làm test này luôn trượt.
   ok &= ExpectContains("peer_event_handler.cpp", peer_event_handler_cpp,
-                       "props->connection_status_.store(status);");
+                       "props->connection_status_.exchange(status);");
   ok &= ExpectContains("peer_event_handler.cpp", peer_event_handler_cpp,
                        "case MiniRtcConnectionStatus::MiniRtcConnectionFailed:");
   ok &= ExpectContains("connection_runtime.cpp", connection_runtime_cpp,
