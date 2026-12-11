@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "application/frame_wait_hint.h"
+#include "application/icon_font_registration.h"
 #include "crossdesk_ui.h"
 #include "fa_solid_900.h"
 #include "features/about/about_catalog.h"
@@ -2065,6 +2066,14 @@ void GuiApplication::InitializeUi() {
   // Set this before creating any windows so X11 and Wayland share the same id.
   slint::set_xdg_app_id("crossdesk");
 #endif
+  // SlintUi tạo main và wall ngay trong member initializer, nên Font Awesome phải
+  // có trong kho font trước dòng dưới; đăng ký sau thì nút WorkbenchButton của hai
+  // cửa sổ này mất icon (xem icon_font_registration.h).
+  if (const auto error = icon_font::RegisterBeforeFirstWindow<ui::MainWindow>(
+          fa_solid_900_ttf, fa_solid_900_ttf_len)) {
+    LOG_ERROR("Failed to register Font Awesome before the first Slint window: {}",
+              error->data());
+  }
   ui_ = std::make_unique<SlintUi>();
   drain_keyboard_ = std::make_shared<std::function<void()>>([this] {
     if (exit_ || !start_keyboard_capturer_ || !keyboard_capturer_is_started_) return;

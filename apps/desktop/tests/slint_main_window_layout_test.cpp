@@ -836,6 +836,51 @@ bool VerifyToolbar(Fixture& fixture, bool lan_mode, const std::string& label) {
   return ok;
 }
 
+// Cửa sổ chính đầu tiên của tiến trình phải vẽ giống hệt một cửa sổ tạo sau nó. Slint đo
+// chữ ngay khi tạo component và không đo lại khi font được đăng ký sau đó, nên nếu Font
+// Awesome chưa có trong kho font lúc tạo cửa sổ đầu tiên thì các nút WorkbenchButton của
+// cửa sổ đó mất icon (More, con mắt của mật khẩu, cây bút) trong khi cửa sổ tạo sau, khi
+// PrepareMainWindow đã đăng ký font, vẫn đủ icon. Phải chạy trước mọi Fixture khác.
+bool VerifyFirstWindowMatchesLater(ScaledPlatform& platform) {
+  const auto& display = DisplayCases().front();
+  const int language = LanguageIndex("en-US");
+  struct Frame {
+    slint::PhysicalSize extent;
+    std::vector<slint::Rgb8Pixel> pixels;
+    float unit = 1.0f;
+  };
+  const auto render = [&] {
+    Fixture fixture(platform, display, language);
+    fixture.ParkPointer();
+    fixture.screen().Settle(24);
+    return Frame{fixture.screen().extent, fixture.screen().pixels, fixture.Physical(1.0f)};
+  };
+  const Frame first = render();
+  const Frame later = render();
+  if (!Check(first.extent.width == later.extent.width &&
+                 first.extent.height == later.extent.height,
+             "the first and a later main window must have the same size"))
+    return false;
+  int count = 0, left = -1, right = -1, top = -1, bottom = -1;
+  for (int y = 0; y < int(first.extent.height); ++y)
+    for (int x = 0; x < int(first.extent.width); ++x) {
+      const auto& a = first.pixels[y * first.extent.width + x];
+      const auto& b = later.pixels[y * later.extent.width + x];
+      if (a.r == b.r && a.g == b.g && a.b == b.b) continue;
+      ++count;
+      if (left < 0 || x < left) left = x;
+      if (x > right) right = x;
+      if (top < 0) top = y;
+      bottom = y;
+    }
+  const auto canvas = [&](int physical) { return std::to_string(int(physical / first.unit)); };
+  return Check(count == 0,
+               std::string(display.name) + "/en: the first main window must render like a later one; " +
+                   std::to_string(count) + " pixels differ in canvas x " + canvas(left) + ".." +
+                   canvas(right) + ", y " + canvas(top) + ".." + canvas(bottom) +
+                   " (register Font Awesome before creating the first window)");
+}
+
 struct EvidenceState {
   const char* name;
   std::function<void(Fixture&)> arrange;
@@ -901,6 +946,7 @@ int main() {
   auto owned = std::make_unique<ScaledPlatform>();
   auto* platform = owned.get();
   slint::platform::set_platform(std::move(owned));
+  RegisterIconFontLikeApplication();
 
   // Tên cấu hình gõ sai thì danh sách rỗng: báo lỗi thay vì "đạt" mà không kiểm gì.
   if (DisplayCases().empty()) {
@@ -908,7 +954,9 @@ int main() {
     return 1;
   }
 
-  bool ok = VerifyEllipsisDetector();
+  // Cần chạy trước mọi Fixture khác: nó dựng cửa sổ chính đầu tiên của tiến trình.
+  bool ok = VerifyFirstWindowMatchesLater(*platform);
+  ok &= VerifyEllipsisDetector();
   for (const auto& display : DisplayCases()) {
     for (const auto& language : AllLanguages()) {
       Fixture fixture(*platform, display, language.index);

@@ -70,6 +70,11 @@ CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
+ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
+ICON_FONT_REGISTRATION = ("  if (const auto error = icon_font::RegisterBeforeFirstWindow<ui::MainWindow>(\n"
+                          "          fa_solid_900_ttf, fa_solid_900_ttf_len)) {\n"
+                          "    LOG_ERROR(\"Failed to register Font Awesome before the first Slint window: {}\",\n"
+                          "              error->data());\n  }\n")
 LANGUAGE_FILES = [
     "apps/desktop/src/config_center/config_center.h",
     "apps/desktop/src/config_center/config_center.cpp",
@@ -227,6 +232,14 @@ SCENARIOS = [
               "if root.show-acknowledge")], None),
     ("slint-layout", 4, "localization_data.h without the join_* rows: empty dialog title (ced77f14, from 2b6a22f7)",
      [overlay("ced77f14", LOCALIZATION_DATA)], None),
+    ("slint-layout", 4, "Font Awesome helper that no longer registers before the first window (v1.7.10 sync)",
+     [replace(ICON_FONT_HELPER, "  return carrier->window().window_handle().register_font_from_data(data, size);\n",
+              "  (void)carrier, (void)data, (void)size;\n  return std::nullopt;\n")], None),
+    ("icon-font-order", 4, "gui_application.cpp before the first-window icon fix (3507ccaa, v1.7.10 sync)",
+     [overlay("3507ccaa", GUI_APPLICATION)], None),
+    ("icon-font-order", 4, "Font Awesome registered after SlintUi creates main and wall",
+     [replace(GUI_APPLICATION, ICON_FONT_REGISTRATION + "  ui_ = std::make_unique<SlintUi>();\n",
+              "  ui_ = std::make_unique<SlintUi>();\n" + ICON_FONT_REGISTRATION)], None),
     ("cpp/session_return_policy_test", 2, "unlock handled before the session events settle",
      [replace(SESSION_RETURN_POLICY, "    pending_ = true;\n    last_event_ms_ = now_ms;\n", "    pending_ = true;\n")], None),
     ("cpp/session_return_policy_test", 2, "tick comparison that breaks when GetTickCount wraps",

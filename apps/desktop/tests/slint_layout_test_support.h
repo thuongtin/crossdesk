@@ -4,6 +4,7 @@
 
 #include "crossdesk_ui.h"
 #include "../src/gui/assets/fonts/fa_solid_900.h"
+#include "application/icon_font_registration.h"
 #include "application/window_geometry.h"
 #include "ui/ui_localization.h"
 
@@ -149,6 +150,17 @@ inline const std::vector<LanguageCase>& AllLanguages() {
     return result;
   }();
   return languages;
+}
+
+// Đăng ký Font Awesome trước cửa sổ đầu tiên của tiến trình, cùng hàm và cùng thứ tự
+// với GuiApplication. Mỗi test gọi một lần ở đầu main(), ngay sau khi đặt platform;
+// thiếu bước này thì cửa sổ đầu tiên của test mất icon trong khi các cửa sổ sau vẫn đủ.
+inline void RegisterIconFontLikeApplication() {
+  if (crossdesk::icon_font::RegisterBeforeFirstWindow<crossdesk::ui::MainWindow>(
+          fa_solid_900_ttf, fa_solid_900_ttf_len).has_value()) {
+    std::cerr << "FontAwesome registration before the first window failed\n";
+    std::exit(8);
+  }
 }
 
 // Dựng MainWindow giống GuiApplication trên màn hình của cấu hình đã chọn: font

@@ -9,7 +9,7 @@ tạm, nên chạy được trên bản sao tạm mà prove_regressions.py dựn
 Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout
   2 Cửa sổ trắng trên Windows sau khi mở khoá  -> session-return-wiring (nối dây tĩnh)
-  4 Giao diện lệch, tràn, bị cắt               -> slint-layout (slint_layout_gate.py)
+  4 Giao diện lệch, tràn, bị cắt               -> slint-layout (slint_layout_gate.py), icon-font-order
   6 Định dạng tag v<M.m.p>-<n>-<YYYYMMDD>      -> version-format, version-order-cpp
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
@@ -1124,6 +1124,64 @@ def gate_session_return_wiring(context):
         problems.append(f"{TARGETS_LUA}: session_return_observer.cpp is not built into the Windows app")
     if 'target("session_return_policy_test")' not in targets:
         problems.append(f"{TARGETS_LUA}: the session_return_policy_test target is missing")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 4 (phần tĩnh): icon Font Awesome bị cắt ở cửa sổ tạo trước khi đăng ký font. Phần hành vi
+# là VerifyFirstWindowMatchesLater trong slint_main_window_layout_test (cổng slint-layout).
+# ---------------------------------------------------------------------------------------------
+
+ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
+ICON_FONT_CALL = "icon_font::RegisterBeforeFirstWindow<"
+SLINT_UI_CREATION = "ui_ = std::make_unique<SlintUi>();"
+SLINT_COMPONENT_CREATE = re.compile(r"\bui::\w+::create\(\)")
+# Những bước phải xong trước component Slint đầu tiên, vì component đó chốt backend cho cả tiến trình.
+BEFORE_FIRST_COMPONENT = (
+    ('setenv("SLINT_BACKEND"', "the Slint backend is chosen"),
+    ("wayland_display_guard.emplace(", "WAYLAND_DISPLAY is hidden for the XWayland backend"),
+    ("slint::set_xdg_app_id(", "the X11/Wayland app id is set"),
+)
+
+
+@gate("icon-font-order", 4)
+def gate_icon_font_order(context):
+    """GuiApplication phải đăng ký Font Awesome trước khi SlintUi tạo main và wall.
+
+    Slint đo chữ ngay trong create() và không đo lại khi font được đăng ký sau đó. Từ v1.7.10,
+    WorkbenchButton lấy bề rộng icon từ phép đo đó, nên đăng ký sau khi tạo cửa sổ làm cửa sổ chính
+    mất icon More, con mắt của mật khẩu và cây bút.
+    """
+    root = context.root
+    if not (root / ICON_FONT_HELPER).is_file():
+        return [f"{ICON_FONT_HELPER} is missing"]
+    problems = []
+    helper = read_text(root, ICON_FONT_HELPER)
+    if "Carrier::create()" not in helper or "register_font_from_data(data, size)" not in helper:
+        problems.append(f"{ICON_FONT_HELPER}: RegisterBeforeFirstWindow no longer registers the font "
+                        f"through a carrier component")
+    text = read_text(root, GUI_APPLICATION)
+    if '#include "application/icon_font_registration.h"' not in text:
+        problems.append(f"{GUI_APPLICATION}: {ICON_FONT_HELPER} is not included")
+    body = function_body(text, "void GuiApplication::InitializeUi()")
+    if body is None:
+        return problems + [f"{GUI_APPLICATION}: GuiApplication::InitializeUi() is missing; update this gate"]
+    creation = body.find(SLINT_UI_CREATION)
+    if creation < 0:
+        return problems + [f"{GUI_APPLICATION}: InitializeUi() no longer runs {SLINT_UI_CREATION!r}; "
+                           f"update this gate"]
+    registration = body.find(ICON_FONT_CALL)
+    if registration < 0 or registration > creation:
+        return problems + [f"{GUI_APPLICATION}: InitializeUi() must call {ICON_FONT_CALL}...> before "
+                           f"{SLINT_UI_CREATION!r}; SlintUi creates main and wall, and a window created "
+                           f"before Font Awesome is registered loses its WorkbenchButton icons"]
+    for needle, meaning in BEFORE_FIRST_COMPONENT:
+        at = body.find(needle)
+        if at > registration:
+            problems.append(f"{GUI_APPLICATION}: the Font Awesome carrier window is created before {meaning}; "
+                            f"the first Slint component fixes the backend for the whole process")
+    for match in SLINT_COMPONENT_CREATE.finditer(body, 0, registration):
+        problems.append(f"{GUI_APPLICATION}: InitializeUi() runs {match.group(0)} before registering Font Awesome")
     return problems
 
 

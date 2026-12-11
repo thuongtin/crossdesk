@@ -614,6 +614,7 @@ int main() {
   auto owned = std::make_unique<ScaledPlatform>();
   auto* platform = owned.get();
   slint::platform::set_platform(std::move(owned));
+  RegisterIconFontLikeApplication();
 
   // Tên cấu hình gõ sai thì danh sách rỗng: báo lỗi thay vì "đạt" mà không kiểm gì.
   if (DisplayCases().empty()) {
