@@ -13,18 +13,31 @@
 //    W2 Một lần gửi mới (offset 0) thay lần gửi dở trước đó.
 //    W3 Văn bản rỗng, quá 128 KiB, có NUL hoặc UTF-8 hỏng không được gửi khung nào.
 //    W4 Khung lệch id hoặc lệch offset làm hỏng lần gửi đó, và lần gửi sau vẫn ráp đúng.
+// 3. Ghi nhận lần máy đang xem tự sao chép lúc stream không focus
+//    (features/clipboard/viewer_copies.h, do fork sở hữu):
+//    V1 StartsText chỉ nhận gói mở đầu một lần gửi văn bản (khung kText offset 0, hoặc
+//       văn bản kiểu cũ không có NUL), không nhận khung tiếp theo hay khung xác nhận.
+//    V2 Inbox giữ lần mới nhất của mỗi thiết bị, bỏ thiết bị rỗng, Take làm rỗng hộp.
+//    V3 Apply bỏ văn bản đang chờ gửi cho thiết bị khi bản của máy kia tới sau đúng nội
+//       dung đó, giữ nguyên các thiết bị khác, và loại thiết bị ấy ở lần lấy mẫu có cùng
+//       số đếm; lần sao chép sau trên máy này (số đếm khác) vẫn tới máy kia.
 // Việc chuyển tiếp văn bản tới các máy đang xem nay dùng cơ chế của upstream
 // (ClipboardController::TextViewerDevices / SendPendingViewerText);
 // clipboard_flow_test kiểm phần nối dây của cơ chế đó trong mã nguồn thật.
 
+#include "features/clipboard/viewer_copies.h"
 #include "tools/clipboard_file_uri.h"
 #include "web_clipboard_protocol.h"
 
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -219,12 +232,96 @@ void WebProperties() {
   }
 }
 
+// Mô phỏng phần HandleLocalUpdate dùng danh sách loại trừ khi ghi nhận một văn bản mới:
+// gửi cho mọi thiết bị trừ thiết bị bị loại ở đúng số đếm đó.
+std::unordered_set<std::string> RecordCopy(const std::unordered_set<std::string>& viewers,
+                                           std::unordered_map<std::string, uint64_t>& excluded,
+                                           uint64_t change) {
+  auto pending = viewers;
+  for (const auto& [device, sequence] : std::exchange(excluded, {}))
+    if (sequence == change) pending.erase(device);
+  return pending;
+}
+
+void ViewerCopyProperties() {
+  namespace copies = crossdesk::viewer_copies;
+  // V1
+  const auto first = web::Frame(web::kText, 4, 10, 0, "hello");
+  const auto later = web::Frame(web::kText, 4, 10, 5, "world");
+  if (!copies::StartsText("plain legacy text")) Fail("V1: legacy unframed text not treated as a copy");
+  if (!copies::StartsText(first)) Fail("V1: the first kText frame not treated as a copy");
+  if (copies::StartsText(later)) Fail("V1: a continuation frame treated as a new copy");
+  if (copies::StartsText(web::Frame(web::kApplied, 4))) Fail("V1: a write receipt treated as a copy");
+  if (copies::StartsText(web::Frame(web::kRejected, 4))) Fail("V1: a write rejection treated as a copy");
+  if (copies::StartsText({})) Fail("V1: an empty packet treated as a copy");
+  if (copies::StartsText(std::string("a\0b", 3))) Fail("V1: a short binary packet treated as a copy");
+
+  // V2
+  {
+    copies::Inbox inbox;
+    inbox.Note("phone", 3);
+    inbox.Note("phone", 9);
+    inbox.Note("", 5);
+    inbox.Note("laptop", 0);
+    const auto taken = inbox.Take();
+    if (taken.size() != 2 || taken.at("phone") != 9 || taken.at("laptop") != 0)
+      Fail("V2: Inbox did not keep the latest copy of each device");
+    if (!inbox.Take().empty()) Fail("V2: Take did not empty the inbox");
+  }
+
+  // V3: tình huống Devin chỉ ra trên PR 33. Máy này sao chép (số đếm 7) khi stream của
+  // "phone" không focus, nên văn bản xếp hàng chờ "phone". Máy kia rồi tự sao chép.
+  {
+    std::unordered_set<std::string> pending{"phone", "tablet"};
+    std::unordered_map<std::string, uint64_t> excluded;
+    copies::Apply({{"phone", 7}}, uint64_t{7}, pending, excluded);
+    if (pending.contains("phone")) Fail("V3: an older local text still queued over the viewer's own copy");
+    if (!pending.contains("tablet")) Fail("V3: another device lost its queued text");
+    // Lần sao chép sau trên máy này có số đếm khác nên vẫn tới "phone".
+    if (!RecordCopy({"phone", "tablet"}, excluded, 8).contains("phone"))
+      Fail("V3: a newer local copy no longer reaches the device");
+  }
+  // Máy này sao chép (số đếm 8) nhưng chưa lấy mẫu, rồi bản của máy kia tới: bản của máy
+  // kia mới hơn nên lần lấy mẫu số đếm 8 không gửi cho nó.
+  {
+    std::unordered_set<std::string> pending;
+    std::unordered_map<std::string, uint64_t> excluded;
+    copies::Apply({{"phone", 8}}, uint64_t{7}, pending, excluded);
+    const auto sent = RecordCopy({"phone", "tablet"}, excluded, 8);
+    if (sent.contains("phone")) Fail("V3: an unsampled older local copy overwrote the viewer's copy");
+    if (!sent.contains("tablet")) Fail("V3: an unsampled local copy skipped another device");
+  }
+  // Ngẫu nhiên: chỉ thiết bị có bản ghi khớp số đếm hiện tại bị bỏ khỏi hàng chờ.
+  std::mt19937 random(23);
+  for (int round = 0; round < 500 && ok; ++round) {
+    std::unordered_set<std::string> pending;
+    std::unordered_map<std::string, uint64_t> notes;
+    for (int device = 0; device < 6; ++device) {
+      const auto name = "device" + std::to_string(device);
+      if (random() % 2) pending.insert(name);
+      if (random() % 2) notes[name] = random() % 4;
+    }
+    const std::optional<uint64_t> local = random() % 5 ? std::optional<uint64_t>(random() % 4) : std::nullopt;
+    auto after = pending;
+    std::unordered_map<std::string, uint64_t> excluded;
+    copies::Apply(notes, local, after, excluded);
+    for (const auto& device : pending) {
+      const auto note = notes.find(device);
+      const bool cancelled = note != notes.end() && local && *local == note->second;
+      if (after.contains(device) == cancelled) Fail("V3: Apply changed the wrong queued device");
+    }
+    if (after.size() > pending.size()) Fail("V3: Apply queued a device that was not waiting");
+    if (excluded != notes) Fail("V3: Apply did not exclude every noted device at its change");
+  }
+}
+
 }  // namespace
 
 int main() {
   UriProperties();
   WebProperties();
+  ViewerCopyProperties();
   if (!ok) return 1;
-  std::cout << "clipboard_property_test: URI and web protocol properties passed\n";
+  std::cout << "clipboard_property_test: URI, web protocol and viewer copy properties passed\n";
   return 0;
 }

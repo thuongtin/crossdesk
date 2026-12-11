@@ -24,6 +24,7 @@
 #include "clipboard.h"
 #include "clipboard_file_transfer.h"
 #include "clipboard_text_channels.h"
+#include "viewer_copies.h"
 
 namespace crossdesk::gui_detail {
 struct RemoteSession;
@@ -47,6 +48,8 @@ public:
   void Initialize(bool sync_enabled);
   // UI thread. Resume from the current OS clipboard without publishing it.
   void SetSyncEnabled(bool enabled);
+  // Do fork sở hữu: máy này có đang nhận văn bản clipboard từ máy điều khiển không.
+  bool SyncEnabled() const { return sync_generation_.load() != 0; }
   void SetDeviceSyncEnabled(const std::string& device, bool enabled);
   void SetInputCaptured(bool captured);
   void Shutdown();
@@ -114,6 +117,8 @@ private:
   std::unordered_set<std::string> TextViewerDevices(const std::string& source_device = {}) const;
   void SendPendingViewerText();
   bool HasLocalRecipient();
+  // Do fork sở hữu. Luồng giao diện: áp các lần máy đang xem tự sao chép.
+  void ApplyViewerCopies();
 
   GuiRuntime &owner_;
   uint32_t event_type_ = 0;
@@ -142,6 +147,8 @@ private:
   std::unordered_set<std::string> pending_text_devices_;
   // A device resuming sync skips the OS copy that was current at enable time.
   std::unordered_map<std::string, uint64_t> excluded_text_changes_;
+  // Do fork sở hữu: luồng mạng ghi lần máy đang xem tự sao chép khi stream không focus.
+  viewer_copies::Inbox viewer_copies_;
   std::mutex web_sessions_mutex_;
   std::unordered_map<std::string, std::shared_ptr<WebSession>> web_sessions_;
   std::mutex file_sessions_mutex_;

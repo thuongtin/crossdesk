@@ -57,6 +57,7 @@ LIB_SH = "scripts/release/lib.sh"
 FEED = "scripts/release/make_release_feed.py"
 APP_VERSION = "libs/wire/src/app_version.cpp"
 CONNECTION_RUNTIME = "apps/desktop/src/gui/runtime/connection_runtime.cpp"
+PEER_EVENT_HANDLER = "apps/desktop/src/gui/runtime/peer_event_handler.cpp"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
 LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
@@ -64,6 +65,7 @@ LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
+VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
 SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
@@ -200,6 +202,27 @@ SCENARIOS = [
     ("cpp/clipboard_flow_test", 3, "refocusing the stream window no longer resyncs the clipboard",
      [replace(GUI_APPLICATION, "  if (focus_on_stream_window_ && owns_input) {\n    RestoreClipboardFocus(*props);\n",
               "  if (focus_on_stream_window_ && owns_input) {\n")], None),
+    ("cpp/clipboard_property_test", 3, "a viewer's own copy no longer cancels older queued text (PR 33 Devin)",
+     [replace(VIEWER_COPIES, "    if (local_change && *local_change == change) pending_devices.erase(device);\n",
+              "    (void)local_change;\n")], None),
+    ("cpp/clipboard_property_test", 3, "an unsampled older local copy still sent over a viewer's copy",
+     [replace(VIEWER_COPIES, "    excluded_changes[device] = change;\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "an unfocused viewer's copy dropped without a note (upstream v1.7.10)",
+     [replace(CLIPBOARD_CONTROLLER,
+              "      viewer_copies_.Note(viewer->device_preference_key_, ClipboardChangeCount());\n",
+              "      (void)size;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "HandleLocalUpdate sends queued text without applying viewer copies",
+     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  // Linux has no clipboard sequence number.",
+              "  // Linux has no clipboard sequence number.")], None),
+    ("cpp/clipboard_flow_test", 3, "a paste waits for older queued text after a viewer's copy",
+     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  if (sample_local)", "  if (sample_local)")], None),
+    ("cpp/clipboard_flow_test", 3, "write acks advertised while host clipboard sync is off (upstream v1.7.10)",
+     [replace(PEER_EVENT_HANDLER, "UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();",
+              "UserSessionFeaturesAvailable();")], None),
+    ("cpp/clipboard_flow_test", 3, "toggling host clipboard sync without resending HostInfo",
+     [replace(GUI_APPLICATION, "  for (const auto& id : ConnectedControllers())\n"
+              "    if (IsAuthorizedController(id)) AnnounceHostCapabilities(id);\n  for (const auto& window : {ui_->main, ui_->wall})",
+              "  for (const auto& window : {ui_->main, ui_->wall})")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale that ignores the window frame (window overflows the screen)",
      [replace(WINDOW_GEOMETRY, "std::min((usable_width - frame_width) / design_width,\n"
               "               (usable_height - frame_height) / design_height)",

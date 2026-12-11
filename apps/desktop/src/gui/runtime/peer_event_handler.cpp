@@ -869,7 +869,11 @@ nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
   action.i.supports_deskhub_bandwidth = true;
   action.i.supports_file_browser = UserSessionFeaturesAvailable();
   action.i.supports_chunked_clipboard_text = UserSessionFeaturesAvailable();
-  action.i.supports_clipboard_write_ack = UserSessionFeaturesAvailable();
+  // Do fork sở hữu: khi đồng bộ clipboard tắt, máy này từ chối mọi lần ghi của máy
+  // điều khiển. Nếu vẫn quảng bá xác nhận ghi, máy điều khiển giữ biên nhận bị từ
+  // chối và chặn mãi phím dán, kể cả khi người dùng dán nội dung chép ngay trên máy
+  // này. Không quảng bá thì máy điều khiển gửi phím dán ngay như với bản cũ.
+  action.i.supports_clipboard_write_ack = UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();
 #ifndef __OHOS__
   action.i.supports_file_drag_out = UserSessionFeaturesAvailable() && !action.i.uses_wayland_pointer &&
                                    SupportsFolderHitTesting();

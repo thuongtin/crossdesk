@@ -87,6 +87,7 @@ void ClipboardController::ResetLocalSamples(bool enabled) {
     if (const auto change = ClipboardChangeCount()) paused_text_.change = change;
   }
   excluded_text_changes_.clear();
+  viewer_copies_.Take();
   next_poll_ = {};
   last_text_.clear();
   pending_text_devices_.clear();
@@ -328,8 +329,17 @@ void ClipboardController::ReceiveNativeText(const char* data, size_t size, const
     }
   }
   const auto generation = sync_generation_.load();
-  if (!data || (viewer && !viewer->CanSyncClipboard()) ||
-      (!viewer && !owner_.IsAuthorizedController(remote))) return;
+  if (data && viewer && !viewer->CanSyncClipboard()) {
+    // Do fork sở hữu: văn bản máy kia tự sao chép lúc stream không focus thì bỏ,
+    // nhưng nhớ rằng nó mới hơn nội dung clipboard máy này đang có, để lúc lấy
+    // lại focus không gửi bản cũ hơn đè lên máy kia. Đọc số đếm ngay tại luồng
+    // mạng: GetClipboardSequenceNumber và changeCount không cần luồng chính.
+    if (generation && viewer->clipboard_sync_enabled_ &&
+        viewer_copies::StartsText({data, size}))
+      viewer_copies_.Note(viewer->device_preference_key_, ClipboardChangeCount());
+    return;
+  }
+  if (!data || (!viewer && !owner_.IsAuthorizedController(remote))) return;
   auto reply = [this, remote, handler = &source](uint32_t id, bool applied) {
     if (!id || !owner_.IsAuthorizedController(remote)) return;
     auto events = owner_.ControllerEvents(remote);
@@ -538,6 +548,9 @@ bool ClipboardController::HasLocalRecipient() {
 
 void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   if (!sync_generation_.load()) return;
+  // Áp trước nhánh Linux bên dưới: ở đó số đếm luôn là 0, nên một lần sao chép
+  // thật mà sự kiện này báo phải xoá được dấu loại trừ vừa áp để vẫn tới máy kia.
+  ApplyViewerCopies();
   // Linux has no clipboard sequence number. Remember a real external copy
   // even if the text matches the last sample when the window regains focus.
 #if defined(__linux__) && !defined(__OHOS__)
@@ -724,6 +737,15 @@ std::unordered_set<std::string> ClipboardController::TextViewerDevices(const std
   return devices;
 }
 
+void ClipboardController::ApplyViewerCopies() {
+  const auto copies = viewer_copies_.Take();
+  if (copies.empty()) return;
+  // Khi đang tạm dừng, nội dung đã lấy mẫu nằm ở paused_text_.change.
+  viewer_copies::Apply(copies, sampled_change_ ? sampled_change_ : paused_text_.change,
+                       pending_text_devices_, excluded_text_changes_);
+  CLIPBOARD_LOG("Clipboard viewer copies noted: devices={}", copies.size());
+}
+
 void ClipboardController::SendPendingViewerText() {
   if (pending_text_devices_.empty()) return;
   std::shared_lock lock(owner_.remote_sessions_mutex_);
@@ -766,6 +788,7 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
   const auto generation = sync_generation_.load();
   const auto session = owner_.FindRemoteSession(owner_.controlled_remote_id_);
   if (!generation || !session || !session->CanSyncClipboard()) return {};
+  ApplyViewerCopies();
   if (sample_local) HandleLocalUpdate(PendingLocalUpdate());
   if (pending_text_devices_.contains(session->device_preference_key_))
     return {{}, true, generation};
