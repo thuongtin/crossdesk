@@ -177,14 +177,8 @@ void PeerEventHandler::OnReceiveDataBuffer(
     runtime->transfers_.Receive(data, size, handler, remote_id);
     return;
   } else if (source_id == runtime->clipboard_label_) {
-    if (size > 0 && viewer && !viewer->CanSyncClipboard()) {
-      CLIPBOARD_LOG("Clipboard received while the stream is not focused, dropped: {} bytes",
-                    size);
-      // Máy kia vừa tự đổi clipboard của nó. Ghi nhận để lần cửa sổ stream của
-      // nó nhận focus không ghi đè bản này bằng văn bản cũ hơn của máy này.
-      runtime->clipboard_.NoteViewerCopy(*viewer);
-      return;
-    }
+    // ReceiveNativeText của upstream tự bỏ văn bản khi cửa sổ stream chưa focus,
+    // sau khi đã xử lý gói xác nhận; không chặn sớm ở đây.
     if (size > 0)
       CLIPBOARD_LOG("Clipboard received: {} bytes, from_host={}", size, viewer != nullptr);
     runtime->clipboard_.ReceiveNativeText(data, size, remote_id, *handler, viewer);
