@@ -62,6 +62,18 @@ inline float FitScale(float usable_width, float usable_height, float frame_width
   return std::clamp(fit, min_scale, 1.0f);
 }
 
+// Do fork sở hữu: đổi vị trí cửa sổ đã lưu sang tọa độ desktop của SDL để chọn
+// màn hình trước khi cửa sổ hiện. Từ v1.7.10 vị trí đã lưu là đơn vị logic.
+// Desktop SDL trên macOS tính bằng point của AppKit, trùng đơn vị logic; nền
+// khác tính bằng pixel nên nhân với scale, giống RestoreWindowGeometry.
+inline PhysicalPosition SavedPositionOnSdlDesktop(float logical_x,
+                                                  float logical_y, float scale,
+                                                  bool desktop_in_points) {
+  const float desktop_scale = desktop_in_points ? 1.0f : scale;
+  return {static_cast<int>(std::lround(logical_x * desktop_scale)),
+          static_cast<int>(std::lround(logical_y * desktop_scale))};
+}
+
 }  // namespace crossdesk::window_geometry
 
 #endif

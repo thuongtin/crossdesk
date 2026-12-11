@@ -10066,15 +10066,18 @@ void GuiApplication::UpdateMainWindowFitScale(bool before_show) {
   const float window_scale = std::max(window.scale_factor(), 1.0f);
   if (!before_show) {
     display = DisplayForSlintWindow(window);
-  } else if (ui_->connection_window.connection_position) {
-    // Vị trí đã lưu là pixel vật lý; SDL dùng point trên macOS.
-    const auto& saved = *ui_->connection_window.connection_position;
+  } else if (const auto saved = ui_->connection_window.RestorePosition(
+                 false, window_scale, true)) {
+    // Lấy vị trí đã lưu qua đúng đường RestoreWindowGeometry dùng (before_show
+    // nên không đổi trạng thái), rồi đổi sang tọa độ desktop của SDL.
 #if defined(__APPLE__)
-    const SDL_Point point{static_cast<int>(saved.x / window_scale) + 100,
-                          static_cast<int>(saved.y / window_scale) + 100};
+    constexpr bool kSdlDesktopInPoints = true;
 #else
-    const SDL_Point point{saved.x + 100, saved.y + 100};
+    constexpr bool kSdlDesktopInPoints = false;
 #endif
+    const auto anchor = window_geometry::SavedPositionOnSdlDesktop(
+        saved->x, saved->y, window_scale, kSdlDesktopInPoints);
+    const SDL_Point point{anchor.x + 100, anchor.y + 100};
     display = SDL_GetDisplayForPoint(&point);
   }
   if (display == 0) display = SDL_GetPrimaryDisplay();

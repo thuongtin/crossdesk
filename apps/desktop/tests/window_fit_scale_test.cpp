@@ -48,6 +48,17 @@ int main() {
   ok &= Expect(FitScale(0, 0, kFrameWidth, kFrameHeight, kDesignWidth,
                         kDesignHeight) == 1.0f,
                "invalid work area must keep the design size");
+
+  // Vị trí đã lưu là đơn vị logic (từ v1.7.10), cửa sổ ở scale 2.
+  using crossdesk::window_geometry::SavedPositionOnSdlDesktop;
+  const auto in_points = SavedPositionOnSdlDesktop(640.5f, 300.0f, 2.0f, true);
+  // macOS: desktop SDL là point của AppKit, trùng đơn vị logic, không chia scale.
+  ok &= Expect(in_points.x == 641 && in_points.y == 300,
+               "saved logical position must map 1:1 onto an AppKit point desktop");
+  const auto in_pixels = SavedPositionOnSdlDesktop(640.5f, 300.0f, 2.0f, false);
+  // Windows và Linux: desktop SDL là pixel, phải nhân với scale.
+  ok &= Expect(in_pixels.x == 1281 && in_pixels.y == 600,
+               "saved logical position must be scaled onto a pixel desktop");
   if (ok) std::cout << "window_fit_scale_test passed\n";
   return ok ? 0 : 1;
 }
