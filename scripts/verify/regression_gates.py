@@ -1555,7 +1555,7 @@ def workflow_step(text, name):
 
 
 def simple_commands(text):
-    """Các lệnh đơn của một đoạn shell (đã nối dòng `\`), mỗi lệnh là danh sách từ đã mở mảng bash.
+    """Các lệnh đơn của một đoạn shell (đã nối dòng `\\`), mỗi lệnh là danh sách từ đã mở mảng bash.
 
     Đủ cho các script cài phụ thuộc của CI và của fork: tách lệnh theo dòng, `;`, `&&`, `||`, `|`,
     và mở "${MẢNG[@]}" theo định nghĩa mảng trong cùng đoạn. Trả về cả các phép gán đứng đầu lệnh.
