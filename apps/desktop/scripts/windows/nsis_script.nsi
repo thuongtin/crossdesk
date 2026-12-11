@@ -7,6 +7,9 @@ Unicode true
 ; pkg.ps1 passes the architecture and the release folder it packages.
 !define /ifndef TARGET_ARCH x64
 !define /ifndef APP_BUILD_DIR "..\..\..\..\build\windows\${TARGET_ARCH}\release"
+!ifndef SERVICE_BUILD_ID
+    !error "Package the installer with pkg.ps1 to supply the expected service build."
+!endif
 
 ; Installer initial constants
 !define PRODUCT_NAME "CrossDesk"
@@ -29,6 +32,11 @@ Unicode true
 !endif
 ; IDs of the firewall rules AddFirewallRules creates start with this text.
 !define FIREWALL_RULE_ID_PREFIX "CrossDesk Installer "
+!define REPAIR_FILENAME "Repair-CrossDesk-Service.cmd"
+; The Start menu name stays English in every language so the uninstaller
+; always deletes the shortcut the installer created.
+!define REPAIR_TITLE "CrossDesk Service Repair"
+!define REPAIR_SHORTCUT "${REPAIR_TITLE}.lnk"
 
 ; Installer and uninstaller icon path
 !define MUI_ICON "${__FILEDIR__}\..\..\resources\windows\crossdesk.ico"
@@ -107,6 +115,8 @@ UninstPage custom un.DataPage un.LeaveDataPage
 Var UpdateMode
 Var ExistingInstall
 Var DriverSetupResult
+Var UnattendedBeforeInstall
+Var InstallFailureCode
 Var PurgeCheckbox
 Var PurgeLocalData
 
@@ -136,6 +146,7 @@ Var PurgeLocalData
 Function .onInit
     ; Select the language first so the checks below speak it.
     !insertmacro CROSSDESK_SELECT_LANGUAGE
+    StrCpy $InstallFailureCode 1
     ${IfNot} ${AtLeastWin10}
         MessageBox MB_ICONSTOP|MB_OK "$(CD_RequiresWindows10)" /SD IDOK
         SetErrorLevel 1
@@ -220,6 +231,11 @@ cancelInstall:
     Abort
 
 installApp:
+    ${If} ${RunningX64}
+        SetRegView 64
+    ${EndIf}
+    ReadRegDWORD $UnattendedBeforeInstall HKLM "Software\CrossDesk\Unattended" "Enabled"
+    SetRegView 32
     Call StopInstalledService
 
     SetOutPath "$INSTDIR"
@@ -232,6 +248,11 @@ installApp:
     ; Bundle service-side binaries required by the Windows service flow
     File "${APP_BUILD_DIR}\crossdesk_service.exe"
     File "${APP_BUILD_DIR}\crossdesk_session_helper.exe"
+    ; Publish the repair entry before service registration or verification can fail.
+    File "/oname=${REPAIR_FILENAME}" "${REPAIR_SCRIPT}"
+    SetShellVarContext all
+    CreateShortCut "$SMPROGRAMS\${REPAIR_SHORTCUT}" "$INSTDIR\${REPAIR_FILENAME}" "" "$INSTDIR\CrossDesk.exe"
+    SetShellVarContext current
     File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
     File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
     ; Require the Slint runtime so an incomplete build cannot be packaged.
@@ -302,6 +323,7 @@ installApp:
     WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "NoModify" 1
     WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "NoRepair" 1
     WriteRegStr HKCU "Software\${PRODUCT_NAME}" "InstallDir" "$INSTDIR"
+    Call VerifyUnattendedUpgrade
 SectionEnd
 
 Section -AdditionalIcons SEC_ICONS
@@ -400,6 +422,9 @@ uninstallApp:
     ; Delete desktop and start menu shortcuts
     Delete "$DESKTOP\${PRODUCT_NAME}.lnk"
     Delete "$SMPROGRAMS\${PRODUCT_NAME}.lnk"
+    SetShellVarContext all
+    Delete "$SMPROGRAMS\${REPAIR_SHORTCUT}"
+    SetShellVarContext current
 
     ; Delete registry uninstall entry
     DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}"
@@ -503,7 +528,7 @@ Function LaunchApp
 FunctionEnd
 
 Function .onInstFailed
-    SetErrorLevel 1
+    SetErrorLevel $InstallFailureCode
 FunctionEnd
 
 ; New installations go to DEFAULT_INSTALL_DIR, the 64-bit Program Files
@@ -607,18 +632,24 @@ Function StopInstalledService
     IfFileExists "$INSTDIR\crossdesk_service.exe" 0 stop_with_sc
 
     DetailPrint "$(CD_StoppingService)"
+    ClearErrors
     ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
-    ${If} $0 = 0
+    ${IfNot} ${Errors}
+    ${AndIf} $0 = 0
         Return
     ${EndIf}
 
 stop_with_sc:
     DetailPrint "$(CD_StoppingServiceSc)"
+    ClearErrors
     ExecWait '"$SYSDIR\sc.exe" stop ${PRODUCT_SERVICE_NAME}' $0
+    ${If} ${Errors}
+        StrCpy $0 -1
+    ${EndIf}
     ${If} $0 != 0
     ${AndIf} $0 != 1060
     ${AndIf} $0 != 1062
-        MessageBox MB_ICONSTOP|MB_OK "$(CD_StopServiceFailed)"
+        MessageBox MB_ICONSTOP|MB_OK "$(CD_StopServiceFailed)" /SD IDOK
         Abort
     ${EndIf}
     Sleep 1500
@@ -630,32 +661,55 @@ Function RegisterInstalledService
     IfFileExists "$INSTDIR\crossdesk_session_helper.exe" 0 missing_service_binary
 
     DetailPrint "$(CD_RegisteringService)"
+    ClearErrors
     ExecWait '"$INSTDIR\CrossDesk.exe" --service-install' $0
-    ${If} $0 != 0
-        MessageBox MB_ICONSTOP|MB_OK "$(CD_RegisterServiceFailed)"
+    ${If} ${Errors}
+    ${OrIf} $0 != 0
+        DetailPrint "$(CD_RegisterServiceFailed)"
+        ${If} $UnattendedBeforeInstall = 1
+            Call FailUnattendedUpgrade
+        ${EndIf}
+        MessageBox MB_ICONSTOP|MB_OK "$(CD_RegisterServiceFailed)" /SD IDOK
         Abort
     ${EndIf}
 
-    ; Preserve an existing unattended opt-in and resume it after upgrades.
-    ; A fresh install still registers the ordinary on-demand lock-screen service.
+    DetailPrint "$(CD_ServiceRegistered)"
+    Return
+
+missing_service_binary:
+    MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceFilesMissing)" /SD IDOK
+    Abort
+FunctionEnd
+
+Function FailUnattendedUpgrade
+    DetailPrint "$(CD_ServiceUpgradeIncompleteLog)"
+    MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceUpgradeIncomplete)$\r$\n$INSTDIR\${REPAIR_FILENAME}" /SD IDOK
+    StrCpy $InstallFailureCode 42
+    SetErrorLevel 42
+    Abort
+FunctionEnd
+
+Function VerifyUnattendedUpgrade
+    ; Migration can enable a legacy installation. An existing opt-in must also
+    ; be verified if the migration unexpectedly lost that preference.
     ${If} ${RunningX64}
         SetRegView 64
     ${EndIf}
     ReadRegDWORD $1 HKLM "Software\CrossDesk\Unattended" "Enabled"
     SetRegView 32
     ${If} $1 = 1
+    ${OrIf} $UnattendedBeforeInstall = 1
+        ClearErrors
         ExecWait '"$INSTDIR\CrossDesk.exe" --service-start' $0
-        ${If} $0 != 0
-            MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_UnattendedRestartFailed)"
+        ${IfNot} ${Errors}
+        ${AndIf} $0 = 0
+            nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --verify-upgrade "${SERVICE_BUILD_ID}"'
+            Pop $0
+            StrCmp $0 "0" verified_upgrade
         ${EndIf}
+        Call FailUnattendedUpgrade
     ${EndIf}
-    DetailPrint "$(CD_ServiceRegistered)"
-
-    Return
-
-missing_service_binary:
-    MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceFilesMissing)"
-    Abort
+verified_upgrade:
 FunctionEnd
 
 ; Allows inbound TCP and UDP to CrossDesk.exe on every network profile, so

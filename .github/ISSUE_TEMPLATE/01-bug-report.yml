@@ -14,7 +14,10 @@ body:
     id: problem
     attributes:
       label: Mô tả vấn đề / Problem description
-      description: Bạn gặp vấn đề gì? Nếu tiện, nêu thao tác gây lỗi hoặc thông báo lỗi. What went wrong? If possible, include what you were doing or any error message.
+      description: |
+        Hãy mô tả hiện tượng, thao tác gây lỗi hoặc thông báo lỗi. Khi gặp lỗi kết nối, màn hình đen hoặc ứng dụng tự thoát, hãy đính kèm nhật ký chẩn đoán nếu có thể để dễ tìm nguyên nhân.
+
+        Describe what happened, what triggered it, or any error message you saw. For connection failures, black screens, or crashes, please attach diagnostic logs if you can. They help us trace the cause.
     validations:
       required: true
 
@@ -30,7 +33,7 @@ body:
   - type: textarea
     id: attachments
     attributes:
-      label: Ảnh chụp hoặc nhật ký (tùy chọn) / Screenshots or logs (optional)
+      label: Nhật ký chẩn đoán hoặc ảnh chụp (tùy chọn) / Diagnostic logs or screenshots (optional)
       description: |
         Trong ứng dụng CrossDesk trên máy tính, chọn **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, rồi kéo tệp ZIP vừa xuất vào đây. Có thể đính kèm thêm ảnh chụp hoặc ghi màn hình. Hãy kiểm tra tệp đính kèm và che mật khẩu cùng thông tin nhạy cảm khác trước khi tải lên.
 

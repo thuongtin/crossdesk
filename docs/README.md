@@ -22,6 +22,7 @@
 | Dùng điện thoại hoặc máy tính bảng điều khiển máy tính | [iPhone / iPad](../apps/ios/README.md) · [Android](../apps/android/README.md) · [HarmonyOS](../apps/harmony/MOBILE_PARITY.md) |
 | Chuyển chế độ chuột, cảm ứng đa điểm gốc hoặc chế độ chơi game trên điện thoại | [Các cách điều khiển cảm ứng và yêu cầu với máy được điều khiển](USER_GUIDE.md#mobile-input) |
 | Kết nối bằng terminal | [Hướng dẫn sử dụng CLI](../apps/cli/README.md) |
+| Quản lý máy được điều khiển bằng dòng lệnh | [Dòng lệnh của máy được điều khiển và giới hạn theo nền tảng](COMMAND_LINE.md) |
 | Cho Agent thao tác máy tính và giám sát | [Cài đặt và sử dụng MCP](../apps/mcp/README.md) |
 | Truy cập Windows trước khi đăng nhập | [Truy cập không giám sát](USER_GUIDE.md#windows-service) |
 | Chạy Linux không có màn hình | [Chạy headless](HEADLESS.md) |

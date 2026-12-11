@@ -99,24 +99,36 @@ class LocalizationTest(unittest.TestCase):
     def test_desktop_source_literals_are_catalogued(self):
         # Bản fork tra chuỗi giao diện desktop qua catalog. Upstream thêm chuỗi mới dưới dạng
         # Tr("中文", "English"); khi đồng bộ, chuỗi chưa có trong catalog sẽ hiện thành rỗng.
+        # Upstream còn gán chuỗi tiếng Trung vào biến rồi mới tra (ví dụ join_error_ trong
+        # PollIdJoin của v1.7.10), nên quét mọi chuỗi có chữ Hán trong mã C++, không chỉ
+        # đối số của Literal/Tr. Bỏ qua dòng chú thích và các tệp do generate.py sinh ra.
         import re
-        pattern = re.compile(r'\b(?:Literal|Tr)\(\s*"((?:[^"\\]|\\.)*)"\s*[,)]')
+        pattern = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
         han = re.compile(r'[一-鿿]')
         desktop = set(self.data['platforms']['desktop'])
+        generated = generate.ROOT / 'apps/desktop/src/gui/assets/localization'
         missing = []
         source_root = generate.ROOT / 'apps/desktop/src'
         for path in sorted(source_root.rglob('*')):
-            if path.suffix not in ('.cpp', '.cc', '.h', '.mm'):
+            if path.suffix not in ('.cpp', '.cc', '.h', '.mm') or generated in path.parents:
                 continue
             text = path.read_text(encoding='utf-8', errors='ignore')
-            for match in pattern.finditer(text):
-                key = json.loads('"' + match.group(1) + '"')
-                if han.search(key) and key not in desktop:
-                    missing.append(f'{path.relative_to(generate.ROOT)}: {key}')
+            for number, line in enumerate(text.splitlines(), 1):
+                if line.lstrip().startswith('//'):
+                    continue
+                for match in pattern.finditer(line):
+                    raw = match.group(1)
+                    # Chỉ giải mã chuỗi có chữ Hán: chuỗi khác có thể chứa escape của C++
+                    # (\x, \0, \') mà JSON không đọc được.
+                    if not han.search(raw):
+                        continue
+                    key = json.loads('"' + raw + '"')
+                    if key not in desktop:
+                        missing.append(f'{path.relative_to(generate.ROOT)}:{number}: {key}')
         self.assertEqual(missing, [], 'desktop literals missing from catalog platforms.desktop')
 
     def test_desktop_named_strings_have_rows(self):
-        # localization::join_no_answer và các tên khác trong mục desktop tra qua chuỗi gốc
+        # localization::join_checking và các tên khác trong mục desktop tra qua chuỗi gốc
         # trong platforms.desktop. Thiếu chuỗi gốc thì C++ nhận chuỗi rỗng ở mọi ngôn ngữ:
         # hộp thoại kết nối thất bại mất tiêu đề từ 2026-12-01 mà không test nào báo.
         desktop = set(self.data['platforms']['desktop'])

@@ -51,10 +51,21 @@ Nếu Linux tự cấu hình systemd hoặc trình giám sát tiến trình khá
 | Yêu cầu cấp quyền nhưng không tiếp tục | Xác nhận cửa sổ cấp quyền hệ thống; trên Linux kiểm tra tác nhân cấp quyền màn hình có khả dụng không |
 | Báo chương trình vẫn chạy | Thoát CrossDesk trong phiên người dùng khác và dừng dịch vụ giám sát tự cấu hình rồi thử lại |
 | Không tự mở sau cài đặt | Chạy CrossDesk thủ công; nếu vẫn thất bại, sửa cài đặt bằng gói đầy đủ |
+| Windows báo “Chưa nâng cấp xong dịch vụ” hoặc trình cài đặt trả về mã 42 | Mở **CrossDesk Service Repair** từ menu Start của Windows |
 | Nhập liệu màn hình khóa không dùng được sau cập nhật | Xác nhận chương trình chính, dịch vụ và trình trợ giúp phiên Windows cùng phiên bản |
 | Chỉ khác ngày biên dịch nhưng không nhắc cập nhật | Cập nhật so sánh phiên bản số và số bản vá, chỉ đổi ngày không kích hoạt nâng cấp |
 
 Cài đặt gián đoạn không bảo đảm tự quay lui. Không chỉ thay một tệp thực thi để sửa cài đặt; nên dùng gói đầy đủ của nền tảng tương ứng. Nếu vẫn không khôi phục được, xuất log qua **Phản hồi và góp ý → Xuất nhật ký chẩn đoán** rồi gửi gói ZIP cho quản trị viên CrossDesk, kèm phiên bản trước/sau và nội dung lỗi.
+
+### Windows chưa nâng cấp xong dịch vụ
+
+Với bản cài đặt Windows đã bật “Tự khởi động cùng hệ thống”, sau khi cập nhật trình cài đặt kiểm tra đường dẫn đăng ký và đường dẫn đang chạy của dịch vụ, rồi so mã bản dựng mà dịch vụ và tiến trình không giám sát tự báo với mã của gói cài đặt. Tiến trình không giám sát được chờ khởi động tối đa khoảng hai phút. Việc kiểm tra chạy được ở màn hình đăng nhập Windows và cả trên thiết bị chỉ kết nối trực tiếp qua IP. Lần đầu nâng cấp từ bản cũ ngay trong ứng dụng, trình nâng cấp cũ có thể chỉ hiện lỗi cài đặt chung chung.
+
+1. Trên máy Windows được điều khiển, tìm và mở **CrossDesk Service Repair** trong menu Start. Cũng có thể nhấp đúp `Repair-CrossDesk-Service.cmd` trong thư mục cài đặt theo đường dẫn trong thông báo lỗi.
+2. Chọn “Yes” trong cửa sổ cấp quyền quản trị của Windows. Script khởi động lại dịch vụ, nên phiên điều khiển từ xa hiện tại có thể ngắt trong giây lát. Sau đó script kiểm tra dịch vụ và tiến trình không giám sát có cùng chạy phiên bản của gói vừa cài không; cửa sổ được giữ lại để xem kết quả.
+3. Khi thấy “Đã sửa dịch vụ và xác minh phiên bản”, hãy đăng nhập Windows và xác nhận biểu tượng CrossDesk đã có trong khay hệ thống. Kết nối lại, mở nút tệp, xác nhận thấy thư mục của cả hai bên và gửi thử một tệp nhỏ.
+
+Script hiện thông báo bằng tiếng Việt khi ngôn ngữ hiển thị của Windows là tiếng Việt, các trường hợp khác bằng tiếng Anh. Nếu script báo chưa bật tự khởi động mà thiết bị này cần điều khiển từ xa trước khi đăng nhập, hãy bật “Tự khởi động cùng hệ thống” trong cài đặt của ứng dụng rồi chạy lại script. Nếu thư mục cài đặt thiếu script, mã bản dựng không khớp hoặc việc kiểm tra liên tục quá thời gian, hãy cài đè gói cài đặt đầy đủ có kèm script sửa lỗi, cùng kiến trúc, vào đúng thư mục cũ. Nếu vẫn lỗi, xuất gói ZIP qua **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, kèm lỗi trong cửa sổ script và thời điểm xảy ra sự cố.
 
 ## Bản tự biên dịch
 

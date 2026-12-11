@@ -19,6 +19,9 @@ export component ConnectionPromptDialog inherits FocusScope {
     in property <int> max-length: 0;
     in property <string> password-label;
     in property <string> remember-text;
+    // Lời nhắc thay chỗ hộp kiểm ghi nhớ, ví dụ khi người dùng nhập mã mời (mã mời
+    // không bao giờ được lưu nên không có gì để ghi nhớ).
+    in property <string> notice;
     // Thao tác phụ dạng liên kết dưới ô nhập; để trống thì không hiện.
     in property <string> link-text;
     in property <string> link-icon: FontAwesomeIcons.copy;
@@ -26,12 +29,16 @@ export component ConnectionPromptDialog inherits FocusScope {
     in property <bool> show-submit;
     in property <bool> can-submit;
     in property <bool> show-acknowledge;
+    // Nút thử lại đứng cuối hàng và là nút chính; khi đó nút xác nhận chỉ còn là nút phụ.
+    in property <bool> show-retry;
     in property <string> cancel-text;
     in property <string> submit-text;
     in property <string> acknowledge-text;
+    in property <string> retry-text;
     callback submit;
     callback cancel;
     callback acknowledge;
+    callback retry;
     callback link-clicked;
 
     // Nút rộng theo nhãn; hộp thoại nở ngang khi hàng nút cần hơn 312px (ví dụ nút
@@ -39,11 +46,14 @@ export component ConnectionPromptDialog inherits FocusScope {
     private property <length> cancel-width: max(96px, cancel-metrics.preferred-width + 28px);
     private property <length> submit-width: max(96px, submit-metrics.preferred-width + 28px);
     private property <length> acknowledge-width: max(96px, acknowledge-metrics.preferred-width + 28px);
+    private property <length> retry-width: max(96px, retry-metrics.preferred-width + 28px);
+    private property <int> button-count: (root.show-cancel ? 1 : 0) + (root.show-submit ? 1 : 0)
+        + (root.show-acknowledge ? 1 : 0) + (root.show-retry ? 1 : 0);
     private property <length> buttons-width: (root.show-cancel ? root.cancel-width : 0px)
         + (root.show-submit ? root.submit-width : 0px)
         + (root.show-acknowledge ? root.acknowledge-width : 0px)
-        + (root.show-cancel && (root.show-submit || root.show-acknowledge) ? 12px : 0px)
-        + (root.show-submit && root.show-acknowledge ? 12px : 0px);
+        + (root.show-retry ? root.retry-width : 0px)
+        + max(0, root.button-count - 1) * 12px;
     private property <length> dialog-width: min(max(360px, root.buttons-width + 48px), root.width - 40px);
     private property <length> content-width: root.dialog-width - 48px;
     private property <length> heading-bottom: detail-text.y + detail-text.height;
@@ -51,7 +61,9 @@ export component ConnectionPromptDialog inherits FocusScope {
     private property <length> link-y: root.password-entry ? root.field-y + 40px + 6px : root.heading-bottom + 10px;
     private property <length> link-bottom: root.link-text == "" ? root.link-y - 6px : root.link-y + 28px;
     private property <length> remember-y: root.link-bottom + (root.link-text == "" ? 14px : 6px);
-    private property <length> remember-height: max(21px, remember-label.preferred-height);
+    private property <bool> show-notice: root.password-entry && root.notice != "";
+    private property <length> remember-height: root.show-notice ? notice-text.preferred-height
+        : max(21px, remember-label.preferred-height);
     private property <length> content-bottom: root.password-entry ? root.remember-y + root.remember-height
         : root.link-text == "" ? root.heading-bottom : root.link-bottom;
     private property <length> separator-y: root.content-bottom + 20px;
@@ -68,7 +80,10 @@ export component ConnectionPromptDialog inherits FocusScope {
             return accept;
         }
         if event.text == Key.Return {
-            if root.show-submit { root.try-submit(); } else if root.show-acknowledge { root.acknowledge(); }
+            // Enter kích hoạt nút chính: gửi mật khẩu, thử lại, hoặc xác nhận.
+            if root.show-submit { root.try-submit(); }
+            else if root.show-retry { root.retry(); }
+            else if root.show-acknowledge { root.acknowledge(); }
             return accept;
         }
         return reject;
@@ -151,7 +166,13 @@ export component ConnectionPromptDialog inherits FocusScope {
             visible: false; accessible-role: none;
             text: root.link-icon; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 12px;
         }
-        if root.password-entry: ImGuiCheckBox {
+        notice-text := Text {
+            x: 24px; y: root.remember-y; width: root.content-width; height: root.show-notice ? self.preferred-height : 0px;
+            visible: root.show-notice;
+            text: root.notice; color: PostcardStyle.muted-text;
+            font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+        }
+        if root.password-entry && !root.show-notice: ImGuiCheckBox {
             x: 24px; y: root.remember-y + (root.remember-height - self.height) / 2;
             checked <=> root.remember-password;
             accessible-role: checkbox; accessible-checked: root.remember-password;
@@ -161,12 +182,12 @@ export component ConnectionPromptDialog inherits FocusScope {
         }
         remember-label := Text {
             x: 53px; y: root.remember-y; width: root.content-width - 29px; height: root.remember-height;
-            visible: root.password-entry;
+            visible: root.password-entry && !root.show-notice;
             text: root.remember-text; color: PostcardStyle.muted-text;
             font-size: 13px; wrap: word-wrap; vertical-alignment: center;
             accessible-role: none;
             TouchArea {
-                enabled: root.password-entry;
+                enabled: root.password-entry && !root.show-notice;
                 clicked => { root.remember-password = !root.remember-password; }
             }
         }
@@ -189,8 +210,13 @@ export component ConnectionPromptDialog inherits FocusScope {
             }
             if root.show-acknowledge: PostcardButton {
                 width: root.acknowledge-width;
-                primary: true; text: root.acknowledge-text;
+                primary: !root.show-retry; text: root.acknowledge-text;
                 clicked => { root.acknowledge(); }
+            }
+            if root.show-retry: PostcardButton {
+                width: root.retry-width;
+                primary: true; text: root.retry-text;
+                clicked => { root.retry(); }
             }
         }
         cancel-metrics := Text {
@@ -204,6 +230,10 @@ export component ConnectionPromptDialog inherits FocusScope {
         acknowledge-metrics := Text {
             visible: false; accessible-role: none;
             text: root.acknowledge-text; font-size: 13px; font-weight: 600;
+        }
+        retry-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.retry-text; font-size: 13px; font-weight: 600;
         }
     }
 }

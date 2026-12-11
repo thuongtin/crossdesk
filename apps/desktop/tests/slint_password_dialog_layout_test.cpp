@@ -8,6 +8,7 @@
 // con mắt và liên kết sao chép lỗi chỉ hiện khi có lỗi. Mọi giá trị mẫu đều là giả.
 // Đặt CROSSDESK_PASSWORD_DIALOG_EVIDENCE_DIR để xuất ảnh PPM của từng trạng thái.
 #include "slint_layout_test_support.h"
+#include "temporary_password.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,6 +30,8 @@ constexpr const char* kFakeTarget = "987 654 321";
 constexpr const char* kFakeEndpoint = "192.168.1.20:52888";
 constexpr const char* kFakePassword = "Abc123";
 constexpr const char* kFakeLanPassword = "Q7r8S9";
+// Mã mời của mật khẩu tạm có dạng XXXX-XXXX (9 ký tự), dài hơn mật khẩu cố định 6 ký tự.
+constexpr const char* kFakeInvite = "K7MP-Q2XZ";
 constexpr const char* kFakeFingerprint =
     "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:"
     "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99";
@@ -147,8 +150,13 @@ class Fixture {
     });
     main_->on_connection_cancel([this] { ++cancels; });
     main_->on_connection_acknowledge([this] { ++acknowledgements; });
+    main_->on_connection_retry([this] { ++retries; });
+    // Dùng đúng quy tắc nhận mã mời của ứng dụng để hộp thoại đổi sang chế độ mã mời.
+    main_->on_is_invite([](slint::SharedString input) {
+      return !crossdesk::TemporaryPassword::Normalize(std::string_view(input)).empty();
+    });
     main_->on_lan_connect([this](slint::SharedString, slint::SharedString,
-                                 slint::SharedString password, bool remember) {
+                                 slint::SharedString password, bool remember, bool) {
       submitted.push_back(std::string(password));
       remembered = remember;
     });
@@ -234,6 +242,7 @@ class Fixture {
   bool remembered = false;
   int cancels = 0;
   int acknowledgements = 0;
+  int retries = 0;
 
  private:
   slint::ComponentHandle<crossdesk::ui::MainWindow> main_;
@@ -248,6 +257,8 @@ struct Expect {
   bool entry;    // ô nhập mật khẩu và hộp kiểm ghi nhớ
   bool link;     // liên kết phụ màu nhấn dưới ô nhập (sao chép lỗi, sao chép vân tay)
   bool primary;  // nút chính màu nhấn đang bật
+  // Mã mời: dòng ghi chú "không lưu mật khẩu tạm" thay chỗ hộp kiểm ghi nhớ.
+  bool notice = false;
 };
 
 // Vị trí đo được, pixel vật lý; field là phần nền bên trong viền focus của ô nhập.
@@ -330,6 +341,12 @@ bool VerifyLayout(Fixture& f, const Expect& expect, const std::string& label,
     ok &= Check(!accent.Empty() && std::abs(accent.x1 - right) <= tolerance,
                 label + ": the enabled primary button must sit on the right edge");
     if (!accent.Empty()) {
+      // Chỉ một nút được tô màu nhấn: hai nút chính cạnh nhau tách thành hai đoạn trên
+      // cùng một hàng nên đoạn dài nhất ngắn hơn cả khối màu nhấn. Đo ở sát mép trên của
+      // nút, phía trên nhãn, vì chữ trắng cắt ngang hàng giữa.
+      const Span run = LongestRun(s, accent.y0 + std::max(1, px(2)), accent.x0, accent.x1, Accent);
+      ok &= Check(run.Width() >= accent.x1 - accent.x0 + 1 - tolerance,
+                  label + ": exactly one button may use the primary accent");
       const Box text = Find(s, accent.x0 + 1, accent.y0 + 1, accent.x1 - 1, accent.y1 - 1,
                             [](const slint::Rgb8Pixel& p) { return !Accent(p); });
       ok &= Check(!text.Empty() && text.x0 - accent.x0 >= px(kButtonLabelPadding) &&
@@ -375,7 +392,13 @@ bool VerifyLayout(Fixture& f, const Expect& expect, const std::string& label,
   // Hộp kiểm ghi nhớ: cùng mép trái với ô nhập, nhãn canh giữa theo chiều dọc.
   const Box check = Find(s, dialog.x0 + 1, below_field, dialog.x1 - 1, separator_top - 1,
                          CheckedBox);
-  if (expect.entry) {
+  if (expect.entry && expect.notice) {
+    ok &= Check(check.Empty(),
+                label + ": an invite code must hide the remember-password checkbox");
+    const Box notice = Find(s, left, below_field, right, separator_top - 1, Ink);
+    ok &= Check(!notice.Empty() && notice.x0 <= left + px(2) + tolerance,
+                label + ": the invite notice must show on the content grid below the field");
+  } else if (expect.entry) {
     if (!Check(!check.Empty(), label + ": the remember-password checkbox must be visible"))
       return false;
     ok &= Check(std::abs(check.x0 - px(kBorder) - left) <= tolerance,
@@ -504,13 +527,42 @@ bool VerifyIdPrompts(Fixture& f, const DisplayCase& display, const LanguageCase&
   f.Key(slint::platform::key_codes::Escape);
   ok &= Check(f.cancels == 2, label + ": Esc must cancel a pending connection");
 
-  // Kết nối thất bại với lời giải thích dài: liên kết lỗi và nút OK; Enter, Esc đều đóng.
-  f.OpenIdPrompt(l10n::join_no_answer[lang], false, false, false, true, "");
+  // Kết nối thất bại với lời giải thích dài nhất mà PollIdJoin có thể hiện: liên kết lỗi
+  // và nút OK; Enter, Esc đều đóng.
+  f.OpenIdPrompt(l10n::Literal("连接信令服务器超时，请检查网络后重试。", lang), false, false, false,
+                 true, "");
   step(VerifyLayout(f, {false, true, true}, label + "/id-failed"), "id-failed");
   f.Key(slint::platform::key_codes::Return);
   f.Key(slint::platform::key_codes::Escape);
   ok &= Check(f.acknowledgements == 2,
               label + ": Enter and Esc must both dismiss a failed connection");
+
+  // Kết nối dừng mà còn thử lại được: nút Thử lại là nút chính duy nhất, OK lùi thành
+  // nút phụ; Enter thử lại, Esc vẫn đóng.
+  f.OpenIdPrompt(l10n::Literal("连接信令服务器超时，请检查网络后重试。", lang), false, false, false,
+                 true, "");
+  main.set_connection_retry_label(slint::SharedString(l10n::Literal("重试", lang)));
+  f.Render();
+  step(VerifyLayout(f, {false, true, true}, label + "/id-retry"), "id-retry");
+  f.Key(slint::platform::key_codes::Return);
+  ok &= Check(f.retries == 1 && f.acknowledgements == 2,
+              label + ": Enter must retry a stopped connection that offers Retry");
+  f.Key(slint::platform::key_codes::Escape);
+  ok &= Check(f.acknowledgements == 3, label + ": Esc must still dismiss the retry prompt");
+  main.set_connection_retry_label("");
+
+  // Mã mời 9 ký tự: gửi được dù dài hơn mật khẩu cố định, ký tự thứ 10 bị chặn, ghi chú
+  // thay hộp kiểm và mã mời không bao giờ được ghi nhớ.
+  f.submitted.clear();
+  f.OpenIdPrompt(input, true, false, false, false, "");
+  f.Type(std::string(kFakeInvite) + "9");
+  ok &= Check(std::string(main.get_connection_password()) == kFakeInvite,
+              label + ": the ID prompt must take a 9-character invite code and stop there");
+  step(VerifyLayout(f, {true, false, true, true}, label + "/id-invite"), "id-invite");
+  f.Key(slint::platform::key_codes::Return);
+  ok &= Check(f.submitted == std::vector<std::string>{kFakeInvite} && !f.remembered,
+              label + ": Enter must submit the invite code once without remembering it");
+  f.Key(slint::platform::key_codes::Escape);
   return ok;
 }
 
@@ -539,6 +591,15 @@ bool VerifyLanPrompts(Fixture& f, const DisplayCase& display, const LanguageCase
   f.Key(slint::platform::key_codes::Escape);
   ok &= Check(f.cancels == 1 && !f.main().get_lan_open(),
               label + ": Esc must cancel and close the IP prompt");
+
+  // Mã mời qua IP: 9 ký tự vẫn gửi được, ghi chú thay hộp kiểm, không ghi nhớ.
+  f.submitted.clear();
+  f.OpenLanPrompt(false, "");
+  f.Type(kFakeInvite);
+  step(VerifyLayout(f, {true, false, true, true}, label + "/lan-invite"), "lan-invite");
+  f.Key(slint::platform::key_codes::Return);
+  ok &= Check(f.submitted == std::vector<std::string>{kFakeInvite} && !f.remembered,
+              label + ": Enter must submit the IP invite code once without remembering it");
 
   // Đổi khoá máy chủ: vân tay dài xuống dòng trong lưới, có liên kết sao chép vân tay.
   f.OpenLanPrompt(true, kFakeLanPassword);
