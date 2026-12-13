@@ -487,16 +487,20 @@ build) rồi sửa. Giữ hai phần như các bản trước:
 Giữ câu nhắc máy đang chạy v1.7.7-1 hoặc v1.7.7-2 phải cài tay một lần (mục 2.5).
 
 Từ v1.7.7-7, bản macOS cài helper cập nhật chạy bằng root (xem
-[Helper cập nhật trên macOS](UPDATER.md#helper-cập-nhật-trên-macos)). Lần cập nhật nào cũng do
-trình nâng cấp và helper của bản **đang cài** thực hiện, nên câu về mật khẩu phải nói theo bản đang
-cài, không theo bản mới. Bản nháp mà `release.sh` tạo có sẵn mục `## Upgrading` với câu đúng; giữ
-nó, chỉ sửa khi thực tế đổi:
+[Helper cập nhật trên macOS](UPDATER.md#helper-cập-nhật-trên-macos)). Các bản sau v1.7.10-2 bỏ
+hẳn đường hỏi mật khẩu: helper không dùng được thì trình nâng cấp thay bundle tại chỗ bằng quyền
+người dùng khi vị trí cài ghi được mà không cần quyền quản trị, còn không thì báo cách cập nhật
+tay (xem [Khi helper không dùng được](UPDATER.md#khi-helper-không-dùng-được)). Lần cập nhật nào
+cũng do trình nâng cấp và helper của bản **đang cài** thực hiện, nên câu về mật khẩu phải nói theo
+bản đang cài, không theo bản mới. Bản nháp mà `release.sh` tạo có sẵn mục `## Upgrading` với câu
+đúng; giữ nó, chỉ sửa khi thực tế đổi:
 
-- từ v1.7.7-7 trở lên, cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên;
-- chỉ hỏi một lần khi cập nhật từ v1.7.7-6 trở về trước, hoặc khi helper đã bị trình dọn dẹp như
-  Mole gỡ; lần cài đó cài lại helper;
-- hỏi ở mọi lần cập nhật khi người dùng tắt CrossDesk trong Login Items, vì macOS không nạp daemon
-  đã bị tắt; lần cài không bật lại thay người dùng;
+- từ bản sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên;
+- từ v1.7.7-7 tới v1.7.10-2, cập nhật không hỏi mật khẩu khi helper chạy được; hỏi một lần khi
+  helper đã bị trình dọn dẹp như Mole gỡ (lần cài đó cài lại helper), và hỏi ở mọi lần cập nhật
+  khi người dùng tắt CrossDesk trong Login Items, vì macOS không nạp daemon đã bị tắt; lần cài
+  không bật lại thay người dùng;
+- chỉ hỏi một lần khi cập nhật từ v1.7.7-6 trở về trước; lần cài đó cài helper;
 - không giải thích mọi lần hỏi bằng "bản cũ chưa biết helper": lý do đó chỉ đúng với v1.7.7-6 trở
   về trước. Notes của v1.7.8-1 chỉ nêu lý do này và bỏ sót trường hợp helper bị tắt hoặc bị trình
   dọn dẹp gỡ, nên người ở v1.7.7-7 trở lên vẫn bị hỏi mà notes không giải thích vì sao.
@@ -659,7 +663,12 @@ phiên bản trong app và thử kết nối qua signaling mặc định: sau kh
 đã kết nối với server, kể cả trên máy từng dùng bản upstream.
 
 Trên macOS, máy đã cài từ v1.7.7-7 trở lên phải cập nhật được mà không có hộp thoại mật khẩu, và
-`launchctl print system/cn.crossdesk.app.update-helper` thấy job sau khi cài. Nếu vẫn hỏi mật khẩu,
+`launchctl print system/cn.crossdesk.app.update-helper` thấy job sau khi cài. Trước khi publish,
+`build_macos.sh` đã cập nhật từ bản phát hành trước lên gói mới trên chính máy build và kiểm không
+có yêu cầu quyền nào (`gate/macos-update-smoke.json`, xem
+[VERIFY.md](VERIFY.md#smoke-cập-nhật-macos-khi-build-release)). Từ bản sau v1.7.10-2, tắt
+CrossDesk trong Login Items rồi cập nhật phải hiện thông báo hướng dẫn cập nhật tay, không hiện
+hộp thoại mật khẩu. Nếu vẫn hỏi mật khẩu,
 xem lý do mà trình nâng cấp ghi (từ v1.7.8-2) và nhật ký helper trước khi phát hành bản kế:
 
 ```sh

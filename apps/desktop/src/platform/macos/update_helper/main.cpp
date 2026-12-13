@@ -320,8 +320,9 @@ void HandleMessage(const std::shared_ptr<Session>& session, xpc_connection_t pee
   }
   const char* value = xpc_dictionary_get_string(message, "operation");
   const std::string operation = value ? value : "";
-  // Tiến trình cũ trả unsupported để client dùng đường osascript, và thoát khi hết phiên để lần
-  // kết nối sau launchd chạy binary mới.
+  // Tiến trình cũ trả unsupported để client bỏ qua helper này (client mới thử đường cập nhật bằng
+  // quyền người dùng, client từ v1.7.10-2 trở về trước dùng osascript), và thoát khi hết phiên để
+  // lần kết nối sau launchd chạy binary mới.
   if (operation == "prepare" && Stale()) {
     Log("The update helper binary was replaced; this process no longer accepts updates");
     xpc_dictionary_set_string(reply.get(), "status", "unsupported");
