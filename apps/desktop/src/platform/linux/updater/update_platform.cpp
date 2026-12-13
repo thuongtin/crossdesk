@@ -85,4 +85,5 @@ std::vector<std::string> RestartArguments() {
 void Restart(const fs::path&, const std::vector<std::string>& arguments) {
   Launch("/usr/bin/crossdesk", HeadlessArguments(arguments));
 }
+bool FinishInstall(const fs::path&, bool) { return false; }
 }  // namespace crossdesk::updater

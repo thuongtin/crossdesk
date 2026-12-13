@@ -70,6 +70,7 @@ bool Controller::Available(const std::string& envelope) const {
 void Controller::Start(const std::string& envelope, HttpProxyRoute proxy) {
   if (busy() || state_ == State::Ready) return;
   error_.clear();
+  reason_.clear();
   progress_ = 0;
   cancel_ = false;
   state_ = State::Downloading;
@@ -118,6 +119,7 @@ bool Controller::Poll() {
     if (cancel_) throw std::runtime_error("Update cancelled");
     if (fs::exists(job_ / "result.json")) {
       const auto result = nlohmann::json::parse(ReadText(job_ / "result.json"));
+      reason_ = result.value("reason", std::string());
       throw std::runtime_error(result.value("error", std::string("Update preparation failed")));
     }
     if (fs::exists(job_ / "ready")) {

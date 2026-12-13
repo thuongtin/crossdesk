@@ -304,4 +304,5 @@ bool MaintenanceActive(const fs::path& application) {
   if (mutex) { CloseHandle(mutex); return true; }
   return GetLastError() != ERROR_FILE_NOT_FOUND;
 }
+bool FinishInstall(const fs::path&, bool) { return false; }
 }  // namespace crossdesk::updater

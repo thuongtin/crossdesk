@@ -1,5 +1,7 @@
 #include "platform/macos/updater/privileged_helper.h"
 
+#include "platform/macos/updater/cf_ref.h"
+
 #include "updater/update_core.h"
 #include "updater/update_platform.h"
 
@@ -22,25 +24,6 @@
 
 namespace crossdesk::updater::macos {
 namespace {
-// Chuỗi Developer ID: chứng chỉ trung gian Developer ID của Apple và chứng chỉ lá loại
-// Developer ID Application. Hai OID này là định nghĩa công khai của Apple, không phải bí mật.
-constexpr const char* kDeveloperIdApplication =
-    "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
-    "certificate leaf[field.1.2.840.113635.100.6.1.13] exists";
-
-template <typename T>
-class CfRef {
- public:
-  explicit CfRef(T value = nullptr) : value_(value) {}
-  ~CfRef() { if (value_) CFRelease(value_); }
-  CfRef(const CfRef&) = delete;
-  CfRef& operator=(const CfRef&) = delete;
-  T get() const { return value_; }
-  T* out() { return &value_; }
- private:
-  T value_;
-};
-
 // Giữ một tham chiếu tới đối tượng XPC. Blocks chép đối tượng C++ bằng copy constructor,
 // nên bắt biến kiểu này trong block sẽ giữ đối tượng sống tới khi block bị hủy.
 class XpcObject {
@@ -91,8 +74,8 @@ constexpr auto kPrepareLimit = std::chrono::minutes(4);
 // Gửi `prepare` và chờ reply. Job helper còn nạp mà binary đã bị xóa thì launchd giữ message chờ
 // mãi, nên không được dùng bản gửi đồng bộ không có hạn. Helper giữ khóa bảo trì suốt lúc sao
 // chép và kiểm gói, nên khi khóa còn được giữ thì hạn kPrepareStall được tính lại. Trả đối tượng
-// rỗng khi hết hạn đó lúc khóa đã nhả, để client quay về osascript; khi còn giữ khóa thì đường
-// osascript cũng không lấy được khóa, nên tới kPrepareLimit thì báo lỗi thay vì hỏi mật khẩu.
+// rỗng khi hết hạn đó lúc khóa đã nhả, để client thử đường cập nhật bằng quyền người dùng; khi
+// còn giữ khóa thì helper vẫn đang làm việc, nên tới kPrepareLimit thì báo lỗi.
 XpcObject AwaitPrepare(xpc_connection_t peer, xpc_object_t message, const fs::path& job) {
   auto pending = std::make_shared<PendingReply>();
   xpc_connection_send_message_with_reply(
@@ -124,14 +107,14 @@ std::string ReplyString(xpc_object_t reply, const char* key) {
   return value ? value : "";
 }
 
-// Ghi lý do không dùng được helper vào unified log rồi báo cho RunElevated quay về hộp thoại mật
-// khẩu. Thiếu dòng này thì không phân biệt được helper chưa cài, bị tắt trong Login Items hay bị
-// trình dọn dẹp gỡ plist. Xem bằng:
+// Ghi lý do không dùng được helper vào unified log rồi báo cho RunElevated thử đường cập nhật bằng
+// quyền người dùng. Thiếu dòng này thì không phân biệt được helper chưa cài, bị tắt trong Login
+// Items hay bị trình dọn dẹp gỡ plist. Xem bằng:
 // /usr/bin/log show --predicate 'subsystem == "cn.crossdesk.app.updater"' --info
-std::nullopt_t FallBackToPassword(const std::string& reason, const std::string& detail = {}) {
+std::nullopt_t HelperUnavailable(const std::string& reason, const std::string& detail = {}) {
   static const os_log_t updater_log = os_log_create("cn.crossdesk.app.updater", "helper");
   const auto message = detail.empty() ? reason : reason + " (" + detail + ")";
-  os_log_error(updater_log, "Update helper unavailable, falling back to the administrator prompt: %{public}s",
+  os_log_error(updater_log, "Update helper unavailable, trying the user-level update: %{public}s",
                message.c_str());
   return std::nullopt;
 }
@@ -142,13 +125,6 @@ std::string XpcErrorDescription(xpc_object_t object) {
   return ReplyString(object, XPC_ERROR_KEY_DESCRIPTION);
 }
 }  // namespace
-
-bool IsTeamIdentifier(const std::string& value) {
-  if (value.size() != 10) return false;
-  for (const char c : value)
-    if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
-  return true;
-}
 
 std::string DeveloperIdRequirement(const std::string& identifier, const std::string& team) {
   if (!IsTeamIdentifier(team) || identifier.empty() ||
@@ -185,7 +161,7 @@ std::string CurrentTeamIdentifier() {
 
 std::optional<int> InstallWithHelper(const fs::path& job) {
   const auto team = CurrentTeamIdentifier();
-  if (team.empty()) return FallBackToPassword("the updater has no valid Developer ID signature");
+  if (team.empty()) return HelperUnavailable("the updater has no valid Developer ID signature");
   const auto request = nlohmann::json::parse(ReadText(job / "request.json"));
   const auto envelope = request.at("envelope").get<std::string>();
   const auto artifact = VerifyEnvelope(envelope, PublicKey(), PlatformKey(kInstalledApplication),
@@ -198,7 +174,7 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
 
   const xpc_connection_t peer = xpc_connection_create_mach_service(
       kHelperLabel, nullptr, XPC_CONNECTION_MACH_SERVICE_PRIVILEGED);
-  if (!peer) return FallBackToPassword("cannot create the helper connection");
+  if (!peer) return HelperUnavailable("cannot create the helper connection");
   XpcObject connection(peer);
   auto broken = std::make_shared<std::atomic<bool>>(false);
   xpc_connection_set_event_handler(peer, ^(xpc_object_t event) {
@@ -213,7 +189,7 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
     xpc_connection_t value;
     ~CancelOnExit() { xpc_connection_cancel(value); }
   } cancel_on_exit{peer};
-  if (!pinned) return FallBackToPassword("cannot pin the helper code signing requirement");
+  if (!pinned) return HelperUnavailable("cannot pin the helper code signing requirement");
 
   XpcObject prepare(xpc_dictionary_create(nullptr, nullptr, 0));
   xpc_dictionary_set_int64(prepare.get(), "protocol", kHelperProtocol);
@@ -223,21 +199,21 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
   XpcObject prepared(AwaitPrepare(peer, prepare.get(), job));
   // Lỗi kết nối hay hết hạn nghĩa là helper chưa cài, bị tắt trong Login Items, plist của nó trong
   // /Library/LaunchDaemons bị trình dọn dẹp như Mole xóa, chữ ký helper không khớp, launchd không
-  // chạy được nó hoặc nó dừng giữa chừng. Chưa có gì được cài nên quay về đường osascript.
+  // chạy được nó hoặc nó dừng giữa chừng. Chưa có gì được cài nên thử đường quyền người dùng.
   if (!prepared.get())
-    return FallBackToPassword("the helper did not answer the prepare request in time");
+    return HelperUnavailable("the helper did not answer the prepare request in time");
   if (xpc_get_type(prepared.get()) != XPC_TYPE_DICTIONARY)
-    return FallBackToPassword("the helper connection failed; its launchd job may be missing or disabled",
+    return HelperUnavailable("the helper connection failed; its launchd job may be missing or disabled",
                               XpcErrorDescription(prepared.get()));
   const auto status = ReplyString(prepared.get(), "status");
   if (status == "unsupported")
-    return FallBackToPassword("the helper does not support this request",
+    return HelperUnavailable("the helper does not support this request",
                               ReplyString(prepared.get(), "error"));
   if (status != "ready")
     throw std::runtime_error("The update helper rejected the update: " +
                              ReplyString(prepared.get(), "error"));
 
-  // Từ đây giống tiến trình root của đường osascript: báo sẵn sàng bằng một thư mục rỗng,
+  // Từ đây giống tiến trình cài đặt bằng root: báo sẵn sàng bằng một thư mục rỗng,
   // chờ trình điều phối giữ xong khóa phiên rồi mới cho helper cài.
   if (!fs::create_directory(job / "ready"))
     throw std::runtime_error("Update readiness was already published");

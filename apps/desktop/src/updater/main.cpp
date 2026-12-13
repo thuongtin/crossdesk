@@ -101,6 +101,7 @@ int Coordinate(const fs::path& job) {
   bool success = false;
   bool exited = false;
   std::string error;
+  std::string reason;
   platform::SingleInstanceGuard client;
   platform::SingleInstanceGuard launcher;
 #ifdef _WIN32
@@ -163,6 +164,9 @@ int Coordinate(const fs::path& job) {
                                               std::to_string(code) + ")");
       success = true;
     }
+  } catch (const UpdateBlocked& blocked) {
+    error = blocked.what();
+    reason = blocked.reason();
   } catch (const std::exception& exception) { error = exception.what(); }
 #ifndef _WIN32
   if (elevated.valid()) {
@@ -171,7 +175,9 @@ int Coordinate(const fs::path& job) {
   }
 #endif
   try {
-    WriteText(job / "result.json", nlohmann::json{{"success", success}, {"error", error}}.dump(2));
+    auto result = nlohmann::json{{"success", success}, {"error", error}};
+    if (!reason.empty()) result["reason"] = reason;
+    WriteText(job / "result.json", result.dump(2));
   } catch (const std::exception&) {}
   client.Release();
   launcher.Release();
@@ -185,10 +191,17 @@ int Coordinate(const fs::path& job) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(90);
         while (!fs::exists(job / "started") && std::chrono::steady_clock::now() < deadline)
           std::this_thread::sleep_for(std::chrono::milliseconds(200));
-        if (!fs::exists(job / "started")) {
+        const bool started = fs::exists(job / "started");
+        // macOS user-level updates keep the previous bundle until this point:
+        // drop it once the new version started, or put it back if it did not.
+        const bool restored = FinishInstall(job, started);
+        if (!started) {
           success = false;
           WriteText(job / "result.json", nlohmann::json{{"success", false},
-              {"error", "Installation finished but the new application did not confirm startup. Open CrossDesk or run the installer manually."}}.dump(2));
+              {"error", restored
+                  ? "The new version did not start, so CrossDesk went back to the previous version."
+                  : "Installation finished but the new application did not confirm startup. Open CrossDesk or run the installer manually."}}.dump(2));
+          if (restored) Restart(application, restart_arguments);
         }
       }
     }

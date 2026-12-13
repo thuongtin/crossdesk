@@ -4361,6 +4361,9 @@ void GuiApplication::PollUpdateCheck() {
       status = localization::update_preparing[language];
       if (updater_->state() == updater::Controller::State::Downloading)
         status += " " + std::to_string(updater_->progress()) + "%";
+    } else if (failed && updater_->reason() == updater::kInstallLocationLocked) {
+      // macOS never asks for an administrator password; explain how to allow the update instead.
+      status = localization::update_install_location_locked[language];
     } else if (failed) {
       status = (can_install ? localization::update_install_failed[language]
                             : localization::update_install_failed_manual[language]) +
