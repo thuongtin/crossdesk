@@ -1,0 +1,724 @@
+// Kiểm đường cập nhật macOS không cần quyền quản trị (platform/macos/updater/bundle_install.cpp).
+//
+// Fixture dựng lúc chạy trong thư mục tạm: CrossDesk.app giả ký ad-hoc (codesign -s -, không --deep),
+// đóng thành product archive bằng pkgbuild và productbuild như gói thật. Executable của app giả là
+// bản sao của chính chương trình này: với --update-launch-check nó đọc Info.plist cạnh nó và trả
+// lời theo khoá CrossDeskTestBehavior (ok, wrong, exit, hang), nên bước chạy thử là thật.
+//
+// Cách chạy:
+//   macos_bundle_install_test [--seed <n>] [--rounds <n>]
+//       Mọi đường lỗi, rồi một vòng hoán vị có seed trên ma trận lỗi.
+//   macos_bundle_install_test --smoke <bản trước.app> <gói mới.pkg> <phiên bản> [--sha256 <hex>]
+//       Cập nhật một bản sao của bản phát hành trước lên gói mới bằng đúng engine này, trong thư mục
+//       tạm, với Team ID đọc từ chữ ký của bản trước; rồi diễn tập rollback. Không đụng /Applications.
+
+#include "platform/macos/updater/bundle_install.h"
+#include "updater/launch_check.h"
+
+#include <fcntl.h>
+#include <mach-o/dyld.h>
+#include <signal.h>
+#include <spawn.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <optional>
+#include <random>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+extern char** environ;
+
+namespace {
+using namespace crossdesk::updater::macos;
+namespace fs = std::filesystem;
+using Clock = std::chrono::steady_clock;
+
+constexpr char kTeam[] = "FAKETEAM00";
+constexpr char kOtherTeam[] = "OTHERTEAM1";
+constexpr char kIdentifier[] = "cn.crossdesk.app.fixture";
+constexpr char kOldVersion[] = "1.0.0";
+constexpr char kNewVersion[] = "2.0.0";
+
+int g_failures = 0;
+
+void Expect(bool condition, const std::string& name) {
+  if (condition) return;
+  ++g_failures;
+  std::cerr << "Failed: " << name << '\n';
+}
+
+std::string ReadFile(const fs::path& path) {
+  std::ifstream input(path, std::ios::binary);
+  std::ostringstream text;
+  text << input.rdbuf();
+  return text.str();
+}
+
+void WriteFile(const fs::path& path, const std::string& text) {
+  fs::create_directories(path.parent_path());
+  std::ofstream(path, std::ios::binary) << text;
+}
+
+// Giá trị <string> ngay sau <key>name</key> trong Info.plist dạng XML.
+std::string PlistValue(const std::string& plist, const std::string& name) {
+  const auto key = plist.find("<key>" + name + "</key>");
+  if (key == std::string::npos) return {};
+  const auto open = plist.find("<string>", key);
+  const auto close = plist.find("</string>", open);
+  if (open == std::string::npos || close == std::string::npos) return {};
+  return plist.substr(open + 8, close - open - 8);
+}
+
+std::string BundleVersion(const fs::path& bundle) {
+  return PlistValue(ReadFile(bundle / "Contents" / "Info.plist"), "CFBundleShortVersionString");
+}
+
+std::string BundleBuild(const fs::path& bundle) {
+  return PlistValue(ReadFile(bundle / "Contents" / "Info.plist"), "CFBundleVersion");
+}
+
+std::string BundleFingerprint(const fs::path& bundle) {
+  const auto info = ReadFile(bundle / "Contents" / "Info.plist");
+  const auto executable = bundle / "Contents" / "MacOS" / PlistValue(info, "CFBundleExecutable");
+  std::error_code missing;
+  if (!fs::is_regular_file(executable, missing)) return PlistValue(info, "CFBundleVersion") + ":";
+  return PlistValue(info, "CFBundleVersion") + ":" + FileSha256(executable);
+}
+
+fs::path SelfPath() {
+  uint32_t size = 0;
+  _NSGetExecutablePath(nullptr, &size);
+  std::string path(size, '\0');
+  if (_NSGetExecutablePath(path.data(), &size) != 0) return {};
+  return fs::weakly_canonical(path.c_str());
+}
+
+// Vai app giả: trả lời bước chạy thử của trình cập nhật theo Info.plist của bundle chứa nó.
+int ActAsFixtureApplication() {
+  const auto plist = ReadFile(SelfPath().parent_path().parent_path() / "Info.plist");
+  const auto behavior = PlistValue(plist, "CrossDeskTestBehavior");
+  if (behavior == "exit") return 3;
+  if (behavior == "hang") {
+    std::this_thread::sleep_for(std::chrono::minutes(10));
+    return 0;
+  }
+  const auto version = behavior == "wrong" ? std::string("0.0.1") : PlistValue(plist, "CFBundleShortVersionString");
+  std::cout << crossdesk::updater::LaunchCheckLine(version) << std::endl;
+  return 0;
+}
+
+// Chạy công cụ hệ thống, gom stdout và stderr vào tệp log của fixture.
+bool Tool(const std::vector<std::string>& arguments, const fs::path& log) {
+  posix_spawn_file_actions_t actions;
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+  posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, log.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
+  posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
+  std::vector<std::string> storage(arguments);
+  std::vector<char*> argv;
+  for (auto& item : storage) argv.push_back(item.data());
+  argv.push_back(nullptr);
+  pid_t pid = 0;
+  const int spawned = posix_spawn(&pid, argv[0], &actions, nullptr, argv.data(), environ);
+  posix_spawn_file_actions_destroy(&actions);
+  if (spawned != 0) return false;
+  int status = 0;
+  while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+  return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+std::vector<fs::path> StagingDirectories(const fs::path& parent) {
+  std::vector<fs::path> found;
+  for (const auto& entry : fs::directory_iterator(parent)) {
+    const auto name = entry.path().filename().string();
+    if (name.rfind(kStagingPrefix, 0) == 0 || name.find(".parked") != std::string::npos)
+      found.push_back(entry.path());
+  }
+  return found;
+}
+
+struct AppSpec {
+  std::string name = "CrossDesk.app";
+  std::string version = kOldVersion;
+  std::string identifier = kIdentifier;
+  std::string behavior = "ok";
+  bool tamper = false;  // Sửa một resource sau khi ký: chữ ký không còn hợp lệ.
+  // Symlink trỏ ra ngoài bundle: codesign --verify thường vẫn đạt, chỉ --strict từ chối.
+  bool outside_link = false;
+};
+
+class Fixture {
+ public:
+  Fixture() {
+    auto pattern = (fs::temp_directory_path() / "crossdesk-bundle-install-XXXXXX").string();
+    if (!mkdtemp(pattern.data())) throw std::runtime_error("Cannot create the fixture folder");
+    work_ = fs::canonical(pattern);
+    log_ = work_ / "tools.log";
+    self_ = SelfPath();
+  }
+  ~Fixture() {
+    // Thư mục bị chmod hay chflags trong test phải mở lại trước khi xoá.
+    Tool({"/bin/chmod", "-R", "u+w", work_.string()}, "/dev/null");
+    Tool({"/usr/bin/chflags", "-R", "nouchg", work_.string()}, "/dev/null");
+    std::error_code ignored;
+    fs::remove_all(work_, ignored);
+  }
+  Fixture(const Fixture&) = delete;
+  Fixture& operator=(const Fixture&) = delete;
+
+  const fs::path& work() const { return work_; }
+  const fs::path& log() const { return log_; }
+
+  // Dựng <parent>/<name> đã ký ad-hoc.
+  fs::path MakeApp(const fs::path& parent, const AppSpec& spec) {
+    const auto app = parent / spec.name;
+    const auto executable = app / "Contents" / "MacOS" / fs::path(spec.name).stem();
+    fs::create_directories(executable.parent_path());
+    fs::copy_file(self_, executable, fs::copy_options::overwrite_existing);
+    WriteFile(app / "Contents" / "Info.plist",
+              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+              "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+              "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n"
+              "<key>CFBundleExecutable</key><string>" + fs::path(spec.name).stem().string() + "</string>\n"
+              "<key>CFBundleIdentifier</key><string>" + spec.identifier + "</string>\n"
+              "<key>CFBundlePackageType</key><string>APPL</string>\n"
+              "<key>CFBundleShortVersionString</key><string>" + spec.version + "</string>\n"
+              "<key>CFBundleVersion</key><string>" + spec.version + "</string>\n"
+              "<key>CrossDeskTestBehavior</key><string>" + spec.behavior + "</string>\n"
+              "</dict></plist>\n");
+    WriteFile(app / "Contents" / "Resources" / "marker.txt", spec.version + "\n");
+    if (spec.outside_link) fs::create_symlink("/etc/hosts", app / "Contents" / "Resources" / "outside");
+    if (!Tool({"/usr/bin/codesign", "-s", "-", "-f", app.string()}, log_))
+      throw std::runtime_error("codesign failed for the fixture app; see " + log_.string());
+    if (spec.tamper) WriteFile(app / "Contents" / "Resources" / "marker.txt", "tampered\n");
+    return app;
+  }
+
+  // Product archive như gói thật: pkgbuild --root rồi productbuild --package.
+  fs::path MakePackage(const std::string& label, const AppSpec& spec) {
+    const auto root = work_ / "roots" / label;
+    fs::create_directories(root);
+    MakeApp(root, spec);
+    const auto component = work_ / "components" / (label + ".pkg");
+    const auto product = work_ / "packages" / (label + ".pkg");
+    fs::create_directories(component.parent_path());
+    fs::create_directories(product.parent_path());
+    if (!Tool({"/usr/bin/pkgbuild", "--root", root.string(), "--identifier", "cn.crossdesk.fixture." + label,
+               "--version", "1", "--install-location", "/Applications", component.string()},
+              log_) ||
+        !Tool({"/usr/bin/productbuild", "--package", component.string(), product.string()}, log_))
+      throw std::runtime_error("pkgbuild failed for " + label + "; see " + log_.string());
+    return product;
+  }
+
+  // Bản đang cài: một thư mục "Applications" mới với bản sao của template.
+  fs::path Install(const fs::path& template_app) {
+    const auto parent = work_ / ("apps-" + std::to_string(++installs_));
+    fs::create_directories(parent);
+    const auto bundle = parent / template_app.filename();
+    if (!Tool({"/usr/bin/ditto", template_app.string(), bundle.string()}, log_))
+      throw std::runtime_error("ditto failed for the installed fixture");
+    return bundle;
+  }
+
+ private:
+  fs::path work_;
+  fs::path log_;
+  fs::path self_;
+  int installs_ = 0;
+};
+
+ExpectedPackage Expected(const fs::path& package, const std::string& version = kNewVersion) {
+  return {version, FileSha256(package), static_cast<std::uint64_t>(fs::file_size(package))};
+}
+
+BundleChecks TeamChecks(const std::string& team = kTeam) {
+  BundleChecks checks;
+  checks.expected_team = kTeam;
+  checks.team_of = [team](const fs::path&) { return team; };
+  return checks;
+}
+
+// Một lần cập nhật đầy đủ như user_install.cpp: Prepare rồi Commit. Trả về lỗi nếu có.
+std::optional<BundleFailure> Update(const fs::path& package, const ExpectedPackage& expected,
+                                    const fs::path& bundle, const BundleChecks& checks,
+                                    std::optional<StagedBundle>* committed = nullptr) {
+  try {
+    const auto staged = PrepareBundle(package, expected, bundle, checks);
+    CommitBundle(staged, checks);
+    if (committed) *committed = staged;
+    return std::nullopt;
+  } catch (const BundleInstallError& error) {
+    return error.failure();
+  }
+}
+
+bool SignatureValid(const fs::path& bundle, const fs::path& log) {
+  return Tool({"/usr/bin/codesign", "--verify", "--strict", bundle.string()}, log);
+}
+
+// Bất biến sau mọi lần cập nhật hỏng: bản cũ còn nguyên, ký hợp lệ, không sót thư mục tạm.
+void ExpectUntouched(const fs::path& bundle, const fs::path& log, const std::string& name) {
+  Expect(BundleVersion(bundle) == kOldVersion, name + ": the previous version stays installed");
+  Expect(SignatureValid(bundle, log), name + ": the installed bundle keeps a valid signature");
+  Expect(StagingDirectories(bundle.parent_path()).empty(), name + ": no staging folder is left behind");
+}
+
+struct Packages {
+  fs::path old_app;       // Template của bản đang cài.
+  fs::path good;          // Bản mới hợp lệ.
+  fs::path tampered;      // Chữ ký hỏng.
+  fs::path outside_link;  // Chữ ký chỉ hợp lệ khi kiểm không --strict.
+  fs::path other_id;      // Signing identifier khác.
+  fs::path wrong;         // Chạy được nhưng in phiên bản khác.
+  fs::path exits;         // Thoát với mã lỗi.
+  fs::path hangs;         // Treo.
+  fs::path no_app;        // Không có CrossDesk.app.
+  fs::path not_package;   // Không phải gói .pkg.
+};
+
+Packages BuildPackages(Fixture& fixture) {
+  Packages result;
+  const auto templates = fixture.work() / "templates";
+  fs::create_directories(templates);
+  result.old_app = fixture.MakeApp(templates, {});
+  AppSpec next;
+  next.version = kNewVersion;
+  result.good = fixture.MakePackage("good", next);
+  auto spec = next;
+  spec.tamper = true;
+  result.tampered = fixture.MakePackage("tampered", spec);
+  spec = next;
+  spec.outside_link = true;
+  result.outside_link = fixture.MakePackage("outside-link", spec);
+  spec = next;
+  spec.identifier = "cn.crossdesk.app.other";
+  result.other_id = fixture.MakePackage("other-id", spec);
+  spec = next;
+  spec.behavior = "wrong";
+  result.wrong = fixture.MakePackage("wrong", spec);
+  spec.behavior = "exit";
+  result.exits = fixture.MakePackage("exits", spec);
+  spec.behavior = "hang";
+  result.hangs = fixture.MakePackage("hangs", spec);
+  spec = next;
+  spec.name = "Other.app";
+  result.no_app = fixture.MakePackage("no-app", spec);
+  result.not_package = fixture.work() / "packages" / "not-a-package.pkg";
+  WriteFile(result.not_package, "xar! this is not a package\n");
+  return result;
+}
+
+void TestSha256() {
+  Fixture fixture;
+  WriteFile(fixture.work() / "abc", "abc");
+  WriteFile(fixture.work() / "empty", "");
+  Expect(FileSha256(fixture.work() / "abc") ==
+             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+         "FileSha256 matches the FIPS 180-2 vector for \"abc\"");
+  Expect(FileSha256(fixture.work() / "empty") ==
+             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+         "FileSha256 of an empty file");
+}
+
+void TestSuccessAndRollback(Fixture& fixture, const Packages& packages) {
+  {
+    const auto bundle = fixture.Install(packages.old_app);
+    std::optional<StagedBundle> staged;
+    Expect(!Update(packages.good, Expected(packages.good), bundle, TeamChecks(), &staged),
+           "a valid update installs");
+    Expect(BundleVersion(bundle) == kNewVersion, "the new version is in place after commit");
+    Expect(staged && BundleVersion(staged->incoming) == kOldVersion,
+           "the previous version is kept until the new one confirms startup");
+    Expect(SignatureValid(bundle, fixture.log()), "the swapped-in bundle keeps a valid signature");
+    if (staged) DiscardBackup(*staged);
+    Expect(StagingDirectories(bundle.parent_path()).empty(), "DiscardBackup removes the kept version");
+  }
+  {
+    const auto bundle = fixture.Install(packages.old_app);
+    std::optional<StagedBundle> staged;
+    Update(packages.good, Expected(packages.good), bundle, TeamChecks(), &staged);
+    if (staged) RollBackBundle(*staged);
+    ExpectUntouched(bundle, fixture.log(), "RollBackBundle after an unconfirmed start");
+  }
+  {
+    const auto bundle = fixture.Install(packages.old_app);
+    auto expected = Expected(packages.good);
+    for (auto& c : expected.sha256) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    std::optional<StagedBundle> staged;
+    Expect(!Update(packages.good, expected, bundle, TeamChecks(), &staged),
+           "an upper-case SHA-256 from the feed is accepted");
+    if (staged) DiscardBackup(*staged);
+  }
+  {
+    // Huỷ sau khi chuẩn bị (người dùng bấm Later): bản mới bị bỏ, bản cũ không bị đụng tới.
+    const auto bundle = fixture.Install(packages.old_app);
+    const auto staged = PrepareBundle(packages.good, Expected(packages.good), bundle, TeamChecks());
+    Expect(BundleVersion(bundle) == kOldVersion, "PrepareBundle does not touch the installed bundle");
+    DiscardBackup(staged);
+    ExpectUntouched(bundle, fixture.log(), "cancel after prepare");
+  }
+}
+
+// Mỗi lỗi: tên, cách gây lỗi, lỗi mong đợi. Dùng chung cho test từng đường lỗi và vòng hoán vị.
+struct Fault {
+  std::string name;
+  std::function<std::optional<BundleFailure>(Fixture&, const Packages&, const fs::path&)> run;
+  std::optional<BundleFailure> expected;
+};
+
+std::vector<Fault> Faults() {
+  using F = BundleFailure;
+  const auto plain = [](auto package_of, auto expected_of, auto checks_of) {
+    return [=](Fixture&, const Packages& packages, const fs::path& bundle) {
+      const auto& package = package_of(packages);
+      return Update(package, expected_of(package), bundle, checks_of());
+    };
+  };
+  const auto good = [](const Packages& p) -> const fs::path& { return p.good; };
+  const auto expected = [](const fs::path& package) { return Expected(package); };
+  const auto team = [] { return TeamChecks(); };
+  // Chmod hay chflags một mục của bản đang cài rồi cập nhật; mở lại trước khi kiểm bất biến.
+  const auto locked = [](std::vector<std::string> lock, std::vector<std::string> unlock, std::string relative) {
+    return [=](Fixture& fixture, const Packages& packages, const fs::path& bundle) {
+      const auto target = relative.empty() ? bundle.parent_path() : bundle / relative;
+      auto with_target = [&](std::vector<std::string> command) {
+        command.push_back(target.string());
+        return command;
+      };
+      Tool(with_target(lock), fixture.log());
+      const auto result = Update(packages.good, Expected(packages.good), bundle, TeamChecks());
+      Tool(with_target(unlock), fixture.log());
+      return result;
+    };
+  };
+  return {
+      {"valid update", plain(good, expected, team), std::nullopt},
+      {"size differs from the signed feed",
+       plain(good, [](const fs::path& p) { auto e = Expected(p); ++e.size; return e; }, team),
+       F::kPackageMismatch},
+      {"SHA-256 differs from the signed feed",
+       plain(good, [](const fs::path& p) {
+               auto e = Expected(p);
+               e.sha256[7] = e.sha256[7] == '0' ? '1' : '0';
+               return e;
+             }, team),
+       F::kPackageMismatch},
+      {"download is not a package",
+       plain([](const Packages& p) -> const fs::path& { return p.not_package; }, expected, team),
+       F::kPackageLayout},
+      {"package without CrossDesk.app",
+       plain([](const Packages& p) -> const fs::path& { return p.no_app; }, expected, team), F::kPackageLayout},
+      {"code signature broken after signing",
+       plain([](const Packages& p) -> const fs::path& { return p.tampered; }, expected, team),
+       F::kSignatureInvalid},
+      {"symbolic link pointing outside the bundle (only --strict rejects it)",
+       plain([](const Packages& p) -> const fs::path& { return p.outside_link; }, expected, team),
+       F::kSignatureInvalid},
+      {"new app has no Developer ID team (real SignedTeam on ad-hoc code)",
+       plain(good, expected, [] { BundleChecks c; c.expected_team = kTeam; return c; }), F::kTeamMissing},
+      {"running app has no Team ID",
+       plain(good, expected, [] { auto c = TeamChecks(); c.expected_team.clear(); return c; }), F::kTeamMissing},
+      {"new app signed by another team", plain(good, expected, [] { return TeamChecks(kOtherTeam); }),
+       F::kTeamMismatch},
+      {"new app has another signing identifier",
+       plain([](const Packages& p) -> const fs::path& { return p.other_id; }, expected, team),
+       F::kIdentifierMismatch},
+      {"install folder not writable", locked({"/bin/chmod", "0555"}, {"/bin/chmod", "0755"}, ""),
+       F::kNotWritable},
+      {"folder inside the bundle not writable",
+       locked({"/bin/chmod", "0555"}, {"/bin/chmod", "0755"}, "Contents/Resources"), F::kNotWritable},
+      {"immutable file inside the bundle",
+       locked({"/usr/bin/chflags", "uchg"}, {"/usr/bin/chflags", "nouchg"}, "Contents/Info.plist"),
+       F::kNotWritable},
+      {"new app reports another version",
+       plain([](const Packages& p) -> const fs::path& { return p.wrong; }, expected, team), F::kLaunchFailed},
+      {"new app exits with an error",
+       plain([](const Packages& p) -> const fs::path& { return p.exits; }, expected, team), F::kLaunchFailed},
+      {"new app hangs",
+       plain([](const Packages& p) -> const fs::path& { return p.hangs; }, expected,
+             [] {
+               auto c = TeamChecks();
+               c.launch_check = [](const fs::path& b, const std::string& v) {
+                 return RunLaunchCheck(b, v, std::chrono::seconds(2));
+               };
+               return c;
+             }),
+       F::kLaunchFailed},
+      {"launch check throws",
+       plain(good, expected,
+             [] {
+               auto c = TeamChecks();
+               c.launch_check = [](const fs::path&, const std::string&) -> bool {
+                 throw std::runtime_error("probe crashed");
+               };
+               return c;
+             }),
+       F::kLaunchFailed},
+  };
+}
+
+std::string FailureName(const std::optional<BundleFailure>& failure) {
+  if (!failure) return "none";
+  return std::to_string(static_cast<int>(*failure));
+}
+
+void CheckOutcome(Fixture& fixture, const Fault& fault, const fs::path& bundle,
+                  const std::optional<BundleFailure>& got, const std::string& label) {
+  Expect(got == fault.expected, label + ": expected failure " + FailureName(fault.expected) + ", got " +
+                                    FailureName(got));
+  if (fault.expected) {
+    ExpectUntouched(bundle, fixture.log(), label);
+  } else {
+    Expect(BundleVersion(bundle) == kNewVersion, label + ": the new version is installed");
+  }
+}
+
+void TestEachFailurePath(Fixture& fixture, const Packages& packages) {
+  for (const auto& fault : Faults()) {
+    const auto bundle = fixture.Install(packages.old_app);
+    const auto started = Clock::now();
+    const auto got = fault.run(fixture, packages, bundle);
+    CheckOutcome(fixture, fault, bundle, got, fault.name);
+    if (fault.name == "new app hangs")
+      Expect(Clock::now() - started < std::chrono::seconds(20), "a hanging new app is stopped at the deadline");
+    // Khi một đột biến để lọt cập nhật, thư mục tạm có thể giữ mục bị khoá: dọn không được thì bỏ qua.
+    std::error_code ignored;
+    for (const auto& staging : StagingDirectories(bundle.parent_path())) fs::remove_all(staging, ignored);
+  }
+}
+
+void TestLaunchCheck(Fixture& fixture, const Packages& packages) {
+  const auto app = fixture.work() / "roots" / "good" / "CrossDesk.app";
+  Expect(RunLaunchCheck(app, kNewVersion), "RunLaunchCheck accepts the version the app prints");
+  Expect(RunLaunchCheck(app, std::string("v") + kNewVersion), "RunLaunchCheck ignores a leading v");
+  Expect(!RunLaunchCheck(app, "2.0.1"), "RunLaunchCheck rejects another version");
+  Expect(!RunLaunchCheck(fixture.work() / "missing" / "CrossDesk.app", kNewVersion),
+         "RunLaunchCheck fails when the executable is missing");
+  (void)packages;
+}
+
+void TestBundleRunning(Fixture& fixture) {
+  const auto app = fixture.work() / "roots" / "hangs" / "CrossDesk.app";
+  const auto executable = app / "Contents" / "MacOS" / "CrossDesk";
+  Expect(!BundleRunning(app), "BundleRunning is false before the app starts");
+  pid_t pid = 0;
+  std::string argument = crossdesk::updater::kUpdateLaunchCheckArgument;
+  std::string program = executable.string();
+  char* argv[] = {program.data(), argument.data(), nullptr};
+  if (posix_spawn(&pid, program.c_str(), nullptr, nullptr, argv, environ) != 0) {
+    Expect(false, "cannot start the hanging fixture app");
+    return;
+  }
+  bool seen = false;
+  for (int i = 0; i < 50 && !seen; ++i) {
+    seen = BundleRunning(app);
+    if (!seen) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  Expect(seen, "BundleRunning sees a process started from the bundle");
+  kill(pid, SIGKILL);
+  int status = 0;
+  waitpid(pid, &status, 0);
+  Expect(!BundleRunning(app), "BundleRunning is false after the app exits");
+}
+
+void TestSwap(Fixture& fixture) {
+  const auto parent = fixture.work() / "swap";
+  const auto first = parent / "staging" / "CrossDesk.app";
+  const auto second = parent / "CrossDesk.app";
+  WriteFile(first / "marker", "first");
+  WriteFile(second / "marker", "second");
+  SwapDirectories(first, second, false);
+  Expect(ReadFile(second / "marker") == "first" && ReadFile(first / "marker") == "second",
+         "the three-rename swap exchanges the folders");
+  Expect(!fs::exists(first.string() + ".parked"), "the three-rename swap leaves no parked folder");
+  SwapDirectories(first, second, true);
+  Expect(ReadFile(second / "marker") == "second", "the atomic swap exchanges the folders back");
+
+  const auto missing = parent / "staging" / "Missing.app";
+  bool threw = false;
+  try {
+    SwapDirectories(missing, second, true);
+  } catch (const BundleInstallError& error) {
+    threw = error.failure() == BundleFailure::kSwapFailed;
+  }
+  Expect(threw, "the atomic swap reports a missing folder as kSwapFailed");
+  threw = false;
+  try {
+    SwapDirectories(missing, second, false);
+  } catch (const BundleInstallError& error) {
+    threw = error.failure() == BundleFailure::kSwapFailed;
+  }
+  Expect(threw && ReadFile(second / "marker") == "second",
+         "a failed three-rename swap puts the installed folder back");
+}
+
+void TestStaleStaging(Fixture& fixture) {
+  const auto parent = fixture.work() / "stale";
+  const auto bundle = parent / "CrossDesk.app";
+  fs::create_directories(bundle);
+  const auto old_time = fs::file_time_type::clock::now() - std::chrono::hours(3);
+  const auto stale = parent / (std::string(kStagingPrefix) + "old");
+  const auto fresh = parent / (std::string(kStagingPrefix) + "new");
+  const auto other = parent / "unrelated-old";
+  const auto file = parent / (std::string(kStagingPrefix) + "file");
+  for (const auto& directory : {stale, fresh, other}) fs::create_directories(directory / "CrossDesk.app");
+  WriteFile(file, "not a folder");
+  for (const auto& path : {stale, other, file}) fs::last_write_time(path, old_time);
+  RemoveStaleStaging(bundle, std::chrono::hours(1));
+  Expect(!fs::exists(stale), "a staging folder older than the limit is removed");
+  Expect(fs::exists(fresh), "a recent staging folder (another update in progress) is kept");
+  Expect(fs::exists(other) && fs::exists(file), "only staging folders are removed");
+  Expect(fs::exists(bundle), "the installed bundle is never removed by the cleanup");
+}
+
+// Vòng hoán vị có seed: lỗi ngẫu nhiên, có thể kèm thư mục tạm cũ, kết thúc ngẫu nhiên bằng giữ
+// hoặc đưa bản cũ về. Bất biến: bundle luôn là bản cũ hoặc bản mới đầy đủ và không sót thư mục tạm.
+void TestSeededPermutations(Fixture& fixture, const Packages& packages, unsigned seed, int rounds) {
+  std::mt19937 random(seed);
+  const auto faults = Faults();
+  for (int round = 0; round < rounds; ++round) {
+    const auto& fault = faults[random() % faults.size()];
+    const auto label = "seed " + std::to_string(seed) + " round " + std::to_string(round) + " (" + fault.name + ")";
+    const auto bundle = fixture.Install(packages.old_app);
+    const auto stale = bundle.parent_path() / (std::string(kStagingPrefix) + "stale");
+    if (random() % 2) {
+      fs::create_directories(stale / "CrossDesk.app");
+      fs::last_write_time(stale, fs::file_time_type::clock::now() - std::chrono::hours(2));
+    }
+    const auto got = fault.run(fixture, packages, bundle);
+    Expect(got == fault.expected, label + ": expected failure " + FailureName(fault.expected) + ", got " +
+                                      FailureName(got));
+    if (got) {
+      // Lỗi ở bước kiểm tra sớm (không ghi được, thiếu Team ID) dừng trước khi dọn thư mục cũ;
+      // bất biến chỉ áp cho thư mục do chính lần cập nhật này tạo.
+      std::error_code ignored;
+      fs::remove_all(stale, ignored);
+      ExpectUntouched(bundle, fixture.log(), label);
+      continue;
+    }
+    Expect(!fs::exists(stale), label + ": a staging folder left by an earlier update is cleaned up");
+    Expect(BundleVersion(bundle) == kNewVersion && SignatureValid(bundle, fixture.log()),
+           label + ": the new version is installed and valid");
+    const auto staging = StagingDirectories(bundle.parent_path());
+    Expect(staging.size() == 1, label + ": exactly one staging folder keeps the previous version");
+    if (staging.size() != 1) continue;
+    StagedBundle staged{bundle, staging.front(), staging.front() / bundle.filename(), kNewVersion};
+    if (random() % 2) {
+      RollBackBundle(staged);
+      ExpectUntouched(bundle, fixture.log(), label + " then rolled back");
+    } else {
+      DiscardBackup(staged);
+      Expect(BundleVersion(bundle) == kNewVersion && StagingDirectories(bundle.parent_path()).empty(),
+             label + " then confirmed: only the new version remains");
+    }
+  }
+}
+
+int RunTests(unsigned seed, int rounds) {
+  TestSha256();
+  Fixture fixture;
+  const auto packages = BuildPackages(fixture);
+  TestSuccessAndRollback(fixture, packages);
+  TestEachFailurePath(fixture, packages);
+  TestLaunchCheck(fixture, packages);
+  TestBundleRunning(fixture);
+  TestSwap(fixture);
+  TestStaleStaging(fixture);
+  TestSeededPermutations(fixture, packages, seed, rounds);
+  if (g_failures != 0) {
+    std::cerr << g_failures << " checks failed (seed " << seed << ", fixture log kept at "
+              << fixture.log() << " until exit)\n";
+    return 1;
+  }
+  std::cout << "macos_bundle_install_test passed (seed " << seed << ", " << rounds << " rounds)\n";
+  return 0;
+}
+
+// Smoke từ bản phát hành trước lên gói mới. Không in Team ID: chỉ in nó có và có khớp hay không.
+int RunSmoke(const fs::path& previous, const fs::path& package, const std::string& version,
+             const std::string& sha256) {
+  Fixture fixture;
+  const auto parent = fixture.work() / "Applications";
+  fs::create_directories(parent);
+  const auto bundle = parent / "CrossDesk.app";
+  if (!Tool({"/usr/bin/ditto", "--noqtn", previous.string(), bundle.string()}, fixture.log())) {
+    std::cerr << "smoke: cannot copy the previous release\n";
+    return 1;
+  }
+  const auto team = SignedTeam(bundle);
+  std::cout << "smoke: previous version " << BundleVersion(bundle) << " build " << BundleBuild(bundle)
+            << ", Developer ID team " << (team.empty() ? "missing" : "present") << '\n';
+  if (team.empty()) return 1;
+  // Hai bản phát hành liền nhau thường trùng phiên bản ngắn (1.7.10), nên nhận diện bản đang ở
+  // chỗ bằng CFBundleVersion cùng SHA-256 của tệp thực thi chính.
+  const auto old_fingerprint = BundleFingerprint(bundle);
+  BundleChecks checks;
+  checks.expected_team = team;
+  ExpectedPackage expected{version, sha256.empty() ? FileSha256(package) : sha256,
+                           static_cast<std::uint64_t>(fs::file_size(package))};
+  const auto step = [&](const std::string& name, const std::function<void()>& action) {
+    try {
+      action();
+      std::cout << "smoke: " << name << " ok\n";
+      return true;
+    } catch (const std::exception& error) {
+      std::cerr << "smoke: " << name << " failed: " << error.what() << '\n';
+      return false;
+    }
+  };
+  StagedBundle staged;
+  bool ok = step("prepare", [&] { staged = PrepareBundle(package, expected, bundle, checks); }) &&
+            step("commit and launch check", [&] { CommitBundle(staged, checks); });
+  ok = ok && BundleFingerprint(bundle) != old_fingerprint && SignedTeam(bundle) == team &&
+       SignatureValid(bundle, fixture.log());
+  std::cout << "smoke: installed after update " << BundleVersion(bundle) << " build " << BundleBuild(bundle) << '\n';
+  ok = ok && step("rollback rehearsal", [&] { RollBackBundle(staged); }) &&
+       BundleFingerprint(bundle) == old_fingerprint && SignatureValid(bundle, fixture.log());
+  std::cout << "smoke: installed after rollback " << BundleVersion(bundle) << " build " << BundleBuild(bundle)
+            << '\n';
+  ok = ok && step("second update", [&] {
+         staged = PrepareBundle(package, expected, bundle, checks);
+         CommitBundle(staged, checks);
+         DiscardBackup(staged);
+       });
+  ok = ok && StagingDirectories(parent).empty() && BundleFingerprint(bundle) != old_fingerprint &&
+       SignedTeam(bundle) == team;
+  std::cout << "smoke: final " << BundleVersion(bundle) << " build " << BundleBuild(bundle) << ", team "
+            << (SignedTeam(bundle) == team ? "matches" : "differs") << '\n';
+  std::cout << (ok ? "SMOKE OK" : "SMOKE FAILED") << std::endl;
+  return ok ? 0 : 1;
+}
+}  // namespace
+
+int main(int argc, char* argv[]) {
+  if (argc == 2 && std::strcmp(argv[1], crossdesk::updater::kUpdateLaunchCheckArgument) == 0)
+    return ActAsFixtureApplication();
+  try {
+    if (argc >= 5 && std::strcmp(argv[1], "--smoke") == 0) {
+      std::string sha256;
+      if (argc == 7 && std::strcmp(argv[5], "--sha256") == 0) sha256 = argv[6];
+      return RunSmoke(argv[2], argv[3], argv[4], sha256);
+    }
+    unsigned seed = std::random_device{}();
+    int rounds = 24;
+    for (int i = 1; i + 1 < argc; i += 2) {
+      if (std::strcmp(argv[i], "--seed") == 0) seed = static_cast<unsigned>(std::stoul(argv[i + 1]));
+      if (std::strcmp(argv[i], "--rounds") == 0) rounds = std::stoi(argv[i + 1]);
+    }
+    return RunTests(seed, rounds);
+  } catch (const std::exception& error) {
+    std::cerr << "macos_bundle_install_test crashed: " << error.what() << '\n';
+    return 1;
+  }
+}

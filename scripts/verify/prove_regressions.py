@@ -97,6 +97,14 @@ LANGUAGE_FILES = [
     "apps/desktop/src/app/main.cpp",
 ]
 LEAKY_ARTEFACT = "build/prove/CrossDesk.leaky"
+MACOS_UPDATE_PLATFORM = "apps/desktop/src/platform/macos/updater/update_platform.cpp"
+MACOS_USER_INSTALL = "apps/desktop/src/platform/macos/updater/user_install.cpp"
+MACOS_BUNDLE_INSTALL = "apps/desktop/src/platform/macos/updater/bundle_install.cpp"
+# Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
+def skip_check(condition):
+    return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
+
+
 
 # Mỗi kịch bản: (kiểm tra, lớp lỗi, mô tả, các thao tác, artefact truyền qua --artefacts hoặc None).
 SCENARIOS = [
@@ -133,6 +141,45 @@ SCENARIOS = [
      [overlay("eda71795^", PKG_ARM64)], None),
     ("macos-helper-layout", 1, "postinstall no longer installs the root-owned update helper",
      [replace(AUTOSTART, '/bin/bash "$(/usr/bin/dirname "$0")/update_helper_install" "$@" || true\n', "")], None),
+    ("macos-no-admin-prompt", 1, "update_platform.cpp with the osascript password fallback (b560d91b)",
+     [overlay("b560d91b", MACOS_UPDATE_PLATFORM)], None),
+    ("macos-no-admin-prompt", 1, "RunElevated gives up instead of trying the user-level update",
+     [replace(MACOS_UPDATE_PLATFORM, "  return macos::InstallWithoutPrivileges(job);\n",
+              '  throw std::runtime_error("The update helper is not available");\n')], None),
+    ("macos-no-admin-prompt", 1, "a locked install location fails without telling the user how to fix it",
+     [replace(MACOS_USER_INSTALL, "throw UpdateBlocked(kInstallLocationLocked,", "throw std::runtime_error(")], None),
+    ("macos-no-admin-prompt", 1, "expected Team ID hard-coded instead of read from the running app",
+     [replace(MACOS_USER_INSTALL, "checks.expected_team = CurrentTeamIdentifier();",
+              'checks.expected_team = "FAKETEAM00";')], None),
+    ("macos-bundle-install", 1, "download size not compared with the signed feed",
+     [skip_check("fs::file_size(copy, error) != expected.size || error")], None),
+    ("macos-bundle-install", 1, "download SHA-256 not compared with the signed feed",
+     [skip_check("FileSha256(copy) != Lowercase(expected.sha256)")], None),
+    ("macos-bundle-install", 1, "feed SHA-256 compared without lower-casing it",
+     [replace(MACOS_BUNDLE_INSTALL, "FileSha256(copy) != Lowercase(expected.sha256)",
+              "FileSha256(copy) != expected.sha256")], None),
+    ("macos-bundle-install", 1, "staged app not checked with codesign --verify",
+     [skip_check("!verify.succeeded()")], None),
+    ("macos-bundle-install", 1, "codesign --verify without --strict",
+     [replace(MACOS_BUNDLE_INSTALL, '{"--verify", "--strict", "--deep", ', '{"--verify", "--deep", ')], None),
+    ("macos-bundle-install", 1, "new app without a Developer ID team accepted",
+     [skip_check("team.empty()")], None),
+    ("macos-bundle-install", 1, "new app signed by another team accepted",
+     [skip_check("team != checks.expected_team")], None),
+    ("macos-bundle-install", 1, "update allowed when the running app has no Team ID",
+     [skip_check("checks.expected_team.empty()")], None),
+    ("macos-bundle-install", 1, "new app with another signing identifier accepted",
+     [skip_check("identifier.empty() || identifier != SigningIdentifier(bundle)")], None),
+    ("macos-bundle-install", 1, "write check ignores folders and flags inside the bundle",
+     [replace(MACOS_BUNDLE_INSTALL, "if (lstat(it->path().c_str(), &info) != 0 || blocked(it->path(), info))",
+              "if (lstat(it->path().c_str(), &info) != 0)")], None),
+    ("macos-bundle-install", 1, "launch check accepts any version the new app prints",
+     [replace(MACOS_BUNDLE_INSTALL,
+              "return result.succeeded() && FirstLine(result.output) == LaunchCheckLine(version);",
+              "return result.succeeded();")], None),
+    ("macos-bundle-install", 1, "new app that fails to start is left in place (no rollback)",
+     [replace(MACOS_BUNDLE_INSTALL, "  RollBackBundle(staged);\n  Fail(BundleFailure::kLaunchFailed",
+              "  Fail(BundleFailure::kLaunchFailed")], None),
     ("build-path-wiring", 8, "build_macos.sh before the build-path scan (91756bd4^)",
      [overlay("91756bd4^", BUILD_MACOS)], None),
     ("build-path-wiring", 8, "remap flag that keeps debug info paths (-fmacro-prefix-map)",

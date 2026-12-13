@@ -7,7 +7,8 @@ chấp nhận các SKIP đã khai báo cho từng nền tảng). Mọi cổng ch
 tạm, nên chạy được trên bản sao tạm mà prove_regressions.py dựng từ mã cũ.
 
 Các lớp lỗi (đánh số như trong docs/VERIFY.md):
-  1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout
+  1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout, macos-no-admin-prompt,
+                                                 macos-bundle-install (macos_updater_gates.py)
   2 Cửa sổ trắng trên Windows sau khi mở khoá  -> session-return-wiring (nối dây tĩnh)
   4 Giao diện lệch, tràn, bị cắt               -> slint-tokens (slint_tokens_gate.py), slint-layout
                                                  (slint_layout_gate.py), slint-checkbox-label,
@@ -1921,9 +1922,11 @@ def gate_macos_uninstall_failure(context):
 
 # Hai cổng lớp 4 nằm ở module riêng để không làm phình tệp này: slint-tokens là cổng tĩnh (giá trị
 # thiết kế chỉ khai báo trong design_tokens.slint), slint-layout biên dịch giao diện Slint thật. Nhập
-# ở đây, sau mọi cổng tĩnh, để chúng đăng ký vào GATES (thứ tự chạy là thứ tự đăng ký).
+# ở đây, sau mọi cổng tĩnh, để chúng đăng ký vào GATES (thứ tự chạy là thứ tự đăng ký). Hai cổng
+# lớp 1 của đường cập nhật macOS không cần quyền quản trị nằm ở macos_updater_gates.py.
 import slint_tokens_gate  # noqa: E402,F401
 import slint_layout_gate  # noqa: E402,F401
+import macos_updater_gates  # noqa: E402,F401
 
 
 def run_gate(name, context):
