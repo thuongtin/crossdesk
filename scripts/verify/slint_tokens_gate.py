@@ -10,6 +10,8 @@ có thể lệch khỏi phần còn lại của ứng dụng, đúng loại lỗ
 Ngoại lệ nằm trong `slint_tokens_allowlist.txt`, mỗi dòng một mục và bắt buộc có lý do sau `#`:
   allow <tệp> <loại> <giá trị>      cho phép giá trị đó trong tệp đó (mọi lần xuất hiện)
   pending <tệp> <loại> <số lượng>   tệp chưa chuyển sang token: chỉ được có đúng chừng ấy giá trị
+Giá trị màu viết như `--list` in ra: hex chữ thường (`#faf6ec`), hàm màu không dấu cách (`rgb(1,2,3)`),
+tên màu (`white`, `Colors.red`).
 Mục `pending` là bánh cóc: thêm giá trị mới thì cổng fail, bớt đi mà không hạ số lượng cũng fail,
 để mỗi lần chuyển một màn hình sang token phải hạ mốc theo. Mục không còn khớp gì cũng fail.
 
@@ -37,6 +39,26 @@ KINDS = ("color", "radius", "border-width", "font-size", "spacing", "token-lengt
 HEX_COLOR = re.compile(r"(?<![\w#-])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\w-])")
 COLOR_FUNCTION = re.compile(r"(?<![\w.-])(?:rgba?|hsla?|hsv)\s*\(")
 NAMED_COLOR = re.compile(r"(?<![\w.-])Colors\.(?!transparent\b)[A-Za-z][\w-]*")
+# Slint cũng nhận tên màu CSS viết trần (`color: white;`) ở chỗ cần màu, nên tên trần trong vế phải
+# của một phép gán cũng là màu viết cứng. `transparent` không phải giá trị thiết kế nên không có ở đây.
+CSS_COLOR_NAMES = frozenset("""
+    aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown
+    burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan
+    darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid
+    darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet
+    deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro
+    ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki
+    lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow
+    lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray
+    lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine
+    mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise
+    mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab
+    orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru
+    pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown
+    seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan
+    teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen
+""".split())
+BARE_IDENTIFIER = re.compile(r"(?<![\w.-])[a-z][a-z]*(?![\w.(-])")
 # Gán thuộc tính `tên: biểu thức` (cả khai báo `in property <length> tên: biểu thức`). Biểu thức dừng
 # ở `;`, `{` hoặc `}`; `<=>` (liên kết hai chiều) không phải gán giá trị.
 ASSIGNMENT = re.compile(r"(?<![\w.-])([a-z][\w-]*)\s*:(?![=:])([^;{}]*)")
@@ -71,6 +93,18 @@ def blank_strings_and_comments(text):
     return gates.SLINT_TOKEN.sub(blank, text)
 
 
+def color_call(code, start, paren):
+    """Cả lời gọi hàm màu `rgb(...)` bắt đầu ở `start`, viết thường và bỏ dấu cách, để một mục `allow`
+    chỉ cho phép đúng màu đó chứ không phải mọi lời gọi `rgb(` trong tệp."""
+    depth, end = 0, paren
+    while end < len(code):
+        depth += {"(": 1, ")": -1}.get(code[end], 0)
+        end += 1
+        if depth == 0:
+            break
+    return re.sub(r"\s+", "", code[start:end]).lower()
+
+
 def normalize_length(number, unit):
     value = float(number)
     return f"{int(value) if value.is_integer() else value}{unit}"
@@ -88,20 +122,27 @@ def global_spans(code):
     return spans
 
 
+def color_literals(code):
+    """Danh sách (vị trí, giá trị) của mọi màu viết thẳng: hex, hàm màu, Colors.x và tên màu trần."""
+    found = [(match.start(), match.group(0).lower()) for match in HEX_COLOR.finditer(code)]
+    found += [(match.start(), color_call(code, match.start(), match.end() - 1))
+              for match in COLOR_FUNCTION.finditer(code)]
+    found += [(match.start(), match.group(0)) for match in NAMED_COLOR.finditer(code)]
+    for match in ASSIGNMENT.finditer(code):
+        found += [(match.start(2) + name.start(), name.group(0))
+                  for name in BARE_IDENTIFIER.finditer(match.group(2)) if name.group(0) in CSS_COLOR_NAMES]
+    return found
+
+
 def find_literals(text):
     """Danh sách (dòng, loại, giá trị) của mọi giá trị thiết kế viết thẳng trong một tệp Slint."""
     code = blank_strings_and_comments(text)
     globals_ = global_spans(code)
-    found = []
 
     def line_of(offset):
         return code.count("\n", 0, offset) + 1
 
-    for pattern in (HEX_COLOR, COLOR_FUNCTION, NAMED_COLOR):
-        for match in pattern.finditer(code):
-            literal = match.group(0)
-            literal = literal.lower() if literal.startswith("#") else re.sub(r"\s*\($", "(", literal)
-            found.append((line_of(match.start()), "color", literal))
+    found = [(line_of(offset), "color", value) for offset, value in color_literals(code)]
     for match in ASSIGNMENT.finditer(code):
         kind = property_kind(match.group(1))
         if kind is None and any(begin <= match.start() < end for begin, end in globals_):
@@ -116,21 +157,27 @@ def find_literals(text):
     return sorted(found)
 
 
+# Một mục: bốn trường cách nhau bởi khoảng trắng, rồi tuỳ chọn `# lý do`.
+ALLOWLIST_ENTRY = re.compile(r"(\S+)\s+(\S+)\s+(\S+)\s+(\S+)(?:\s+#(.*))?$")
+
+
 def parse_allowlist(text):
     """Đọc danh sách cho phép; trả về (các mục allow, các mục pending, các lỗi cú pháp)."""
     allows, pendings, problems = {}, {}, []
     for number, raw in enumerate(text.splitlines(), 1):
-        entry, _, reason = raw.partition("#")
-        fields = entry.split()
-        if not fields:
+        line = raw.strip()
+        if not line or line.startswith("#"):
             continue
         where = f"{ALLOWLIST}:{number}"
-        if len(fields) != 4 or fields[0] not in ("allow", "pending") or fields[2] not in KINDS:
-            problems.append(f"{where}: expected `allow|pending <file> <{'|'.join(KINDS)}> <value>`, got `{entry.strip()}`")
+        # Tách bốn trường trước rồi mới lấy lý do: giá trị màu hex cũng bắt đầu bằng `#`.
+        entry = ALLOWLIST_ENTRY.match(line)
+        if entry is None or entry.group(1) not in ("allow", "pending") or entry.group(3) not in KINDS:
+            shown = re.split(r"\s#", line, maxsplit=1)[0]
+            problems.append(f"{where}: expected `allow|pending <file> <{'|'.join(KINDS)}> <value>`, got `{shown}`")
             continue
-        if not reason.strip():
+        if not (entry.group(5) or "").strip():
             problems.append(f"{where}: every entry needs a reason after `#`")
-        action, name, kind, value = fields
+        action, name, kind, value = entry.group(1, 2, 3, 4)
         key = (name, kind, value.lower()) if action == "allow" else (name, kind)
         table = allows if action == "allow" else pendings
         if key in table:
@@ -166,7 +213,8 @@ def check(root):
     remaining = {}
     for name, items in literals.items():
         for line, kind, value in items:
-            key = (name, kind, value)
+            # Khoá allow viết thường (xem parse_allowlist), nên `Colors.red` cũng phải so ở dạng thường.
+            key = (name, kind, value.lower())
             if key in allows:
                 used.add(key)
                 continue

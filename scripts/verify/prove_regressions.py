@@ -60,6 +60,8 @@ CONNECTION_RUNTIME = "apps/desktop/src/gui/runtime/connection_runtime.cpp"
 PEER_EVENT_HANDLER = "apps/desktop/src/gui/runtime/peer_event_handler.cpp"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
+TOKENS_ALLOWLIST = "scripts/verify/slint_tokens_allowlist.txt"
+ALLOWLIST_HEADER_END = "mục tiêu là danh sách chỉ còn các dòng allow có lý do riêng.\n"
 LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
 LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
@@ -237,6 +239,13 @@ SCENARIOS = [
               "const float desktop_scale = desktop_in_points ? 1.0f : 1.0f;")], None),
     ("slint-tokens", 4, "PostcardButton background written as a hex color instead of Palette.canvas",
      [replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n", "    normal-background: #faf6ec;\n")], None),
+    ("slint-tokens", 4, "PostcardButton background written as the bare color name white (PR 34 Devin)",
+     [replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n", "    normal-background: white;\n")], None),
+    ("slint-tokens", 4, "an `allow ... color rgb(` entry covering every rgb() color in the file (PR 34 Devin)",
+     [replace(TOKENS_ALLOWLIST, ALLOWLIST_HEADER_END,
+              ALLOWLIST_HEADER_END + "allow postcard_controls.slint color rgb(  # prove scenario\n"),
+      replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n",
+              "    normal-background: rgb(250, 246, 237);\n")], None),
     ("slint-tokens", 4, "segmented thumb on its own 6px radius (the Outgoing/Incoming pill of 2026-12-13)",
      [replace(POSTCARD_CONTROLS, "        border-radius: Radius.inner(root.border-radius, root.inset);\n"
               "        background: root.hovered-index == root.current-index",

@@ -8,6 +8,8 @@
 #   pending <tệp> <loại> <số lượng>  tệp chưa chuyển sang token: không được vượt, và phải hạ khi bớt
 #
 # loại: color, radius, border-width, font-size, spacing, token-length.
+# Giá trị màu viết như --list in ra: hex chữ thường (#faf6ec), hàm màu không dấu cách (rgb(1,2,3)),
+# tên màu (white, Colors.red).
 # Xem từng giá trị kèm số dòng: python3 scripts/verify/slint_tokens_gate.py --list <tệp>
 #
 # Các mục pending dưới đây là phần còn lại của bảng màu xanh Workbench, bảng tối của cửa sổ phiên và
@@ -18,7 +20,7 @@ pending about_panel.slint spacing 9  # written before design_tokens.slint; migra
 pending clipboard_file_notification.slint color 4  # written before design_tokens.slint; migrate to tokens
 pending clipboard_file_notification.slint font-size 6  # written before design_tokens.slint; migrate to tokens
 pending clipboard_file_notification.slint radius 3  # written before design_tokens.slint; migrate to tokens
-pending common.slint color 60  # written before design_tokens.slint; migrate to tokens
+pending common.slint color 73  # written before design_tokens.slint; migrate to tokens
 pending common.slint font-size 10  # written before design_tokens.slint; migrate to tokens
 pending common.slint radius 4  # written before design_tokens.slint; migrate to tokens
 pending common.slint token-length 7  # written before design_tokens.slint; migrate to tokens
@@ -26,16 +28,16 @@ pending connection_prompt_dialog.slint color 1  # written before design_tokens.s
 pending connection_prompt_dialog.slint font-size 16  # written before design_tokens.slint; migrate to tokens
 pending connection_prompt_dialog.slint spacing 1  # written before design_tokens.slint; migrate to tokens
 pending detail_popup.slint font-size 2  # written before design_tokens.slint; migrate to tokens
-pending device_card_actions.slint color 8  # written before design_tokens.slint; migrate to tokens
+pending device_card_actions.slint color 9  # written before design_tokens.slint; migrate to tokens
 pending device_card_actions.slint font-size 2  # written before design_tokens.slint; migrate to tokens
 pending device_card_actions.slint token-length 1  # written before design_tokens.slint; migrate to tokens
-pending device_group_dialog.slint color 8  # written before design_tokens.slint; migrate to tokens
+pending device_group_dialog.slint color 10  # written before design_tokens.slint; migrate to tokens
 pending device_group_dialog.slint font-size 7  # written before design_tokens.slint; migrate to tokens
 pending device_group_dialog.slint spacing 1  # written before design_tokens.slint; migrate to tokens
 pending feedback_panel.slint color 3  # written before design_tokens.slint; migrate to tokens
 pending feedback_panel.slint font-size 3  # written before design_tokens.slint; migrate to tokens
 pending feedback_panel.slint spacing 4  # written before design_tokens.slint; migrate to tokens
-pending file_browser.slint color 11  # written before design_tokens.slint; migrate to tokens
+pending file_browser.slint color 13  # written before design_tokens.slint; migrate to tokens
 pending file_browser.slint font-size 4  # written before design_tokens.slint; migrate to tokens
 pending file_browser.slint radius 6  # written before design_tokens.slint; migrate to tokens
 pending file_browser.slint spacing 42  # written before design_tokens.slint; migrate to tokens
@@ -43,29 +45,29 @@ pending file_transfer_notification.slint color 2  # written before design_tokens
 pending file_transfer_notification.slint font-size 1  # written before design_tokens.slint; migrate to tokens
 pending file_transfer_notification.slint radius 2  # written before design_tokens.slint; migrate to tokens
 pending file_transfer_notification.slint spacing 2  # written before design_tokens.slint; migrate to tokens
-pending gallery_menu_button.slint color 10  # written before design_tokens.slint; migrate to tokens
+pending gallery_menu_button.slint color 11  # written before design_tokens.slint; migrate to tokens
 pending gallery_menu_button.slint font-size 6  # written before design_tokens.slint; migrate to tokens
 pending gallery_menu_button.slint radius 1  # written before design_tokens.slint; migrate to tokens
 pending gallery_menu_button.slint spacing 5  # written before design_tokens.slint; migrate to tokens
-pending gallery_network_dialog.slint color 19  # written before design_tokens.slint; migrate to tokens
+pending gallery_network_dialog.slint color 21  # written before design_tokens.slint; migrate to tokens
 pending gallery_network_dialog.slint font-size 22  # written before design_tokens.slint; migrate to tokens
 pending gallery_network_dialog.slint radius 2  # written before design_tokens.slint; migrate to tokens
 pending gallery_network_dialog.slint spacing 6  # written before design_tokens.slint; migrate to tokens
 pending gallery_settings.slint color 1  # written before design_tokens.slint; migrate to tokens
 pending gallery_settings.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending gallery_view.slint color 67  # written before design_tokens.slint; migrate to tokens
+pending gallery_view.slint color 79  # written before design_tokens.slint; migrate to tokens
 pending gallery_view.slint font-size 40  # written before design_tokens.slint; migrate to tokens
 pending gallery_view.slint radius 5  # written before design_tokens.slint; migrate to tokens
 pending gallery_view.slint spacing 9  # written before design_tokens.slint; migrate to tokens
-pending group_filter.slint color 9  # written before design_tokens.slint; migrate to tokens
+pending group_filter.slint color 10  # written before design_tokens.slint; migrate to tokens
 pending group_filter.slint font-size 9  # written before design_tokens.slint; migrate to tokens
 pending group_filter.slint spacing 1  # written before design_tokens.slint; migrate to tokens
 pending linux_titlebar.slint border-width 2  # written before design_tokens.slint; migrate to tokens
-pending linux_titlebar.slint color 10  # written before design_tokens.slint; migrate to tokens
+pending linux_titlebar.slint color 11  # written before design_tokens.slint; migrate to tokens
 pending linux_titlebar.slint font-size 1  # written before design_tokens.slint; migrate to tokens
 pending linux_titlebar.slint radius 1  # written before design_tokens.slint; migrate to tokens
 pending linux_titlebar.slint token-length 1  # written before design_tokens.slint; migrate to tokens
-pending main_window.slint color 85  # written before design_tokens.slint; migrate to tokens
+pending main_window.slint color 96  # written before design_tokens.slint; migrate to tokens
 pending main_window.slint font-size 142  # written before design_tokens.slint; migrate to tokens
 pending main_window.slint radius 4  # written before design_tokens.slint; migrate to tokens
 pending main_window.slint spacing 88  # written before design_tokens.slint; migrate to tokens
@@ -73,34 +75,35 @@ pending message_panel.slint color 3  # written before design_tokens.slint; migra
 pending message_panel.slint font-size 10  # written before design_tokens.slint; migrate to tokens
 pending message_panel.slint radius 3  # written before design_tokens.slint; migrate to tokens
 pending message_panel.slint spacing 6  # written before design_tokens.slint; migrate to tokens
-pending password_input.slint color 3  # written before design_tokens.slint; migrate to tokens
-pending remote_cursor.slint color 1  # written before design_tokens.slint; migrate to tokens
+pending password_input.slint color 4  # written before design_tokens.slint; migrate to tokens
+pending remote_cursor.slint color 4  # written before design_tokens.slint; migrate to tokens
 pending remote_cursor.slint font-size 1  # written before design_tokens.slint; migrate to tokens
+pending rounded_line_edit.slint color 2  # written before design_tokens.slint; migrate to tokens
 pending rounded_line_edit.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending server_window.slint color 15  # written before design_tokens.slint; migrate to tokens
+pending server_window.slint color 19  # written before design_tokens.slint; migrate to tokens
 pending server_window.slint font-size 9  # written before design_tokens.slint; migrate to tokens
 pending server_window.slint radius 3  # written before design_tokens.slint; migrate to tokens
 pending server_window.slint spacing 1  # written before design_tokens.slint; migrate to tokens
-pending settings_controls.slint color 14  # written before design_tokens.slint; migrate to tokens
+pending settings_controls.slint color 16  # written before design_tokens.slint; migrate to tokens
 pending settings_controls.slint font-size 8  # written before design_tokens.slint; migrate to tokens
 pending settings_controls.slint radius 1  # written before design_tokens.slint; migrate to tokens
 pending settings_controls.slint spacing 3  # written before design_tokens.slint; migrate to tokens
 pending stream_window.slint border-width 5  # written before design_tokens.slint; migrate to tokens
-pending stream_window.slint color 74  # written before design_tokens.slint; migrate to tokens
+pending stream_window.slint color 91  # written before design_tokens.slint; migrate to tokens
 pending stream_window.slint font-size 32  # written before design_tokens.slint; migrate to tokens
 pending stream_window.slint radius 14  # written before design_tokens.slint; migrate to tokens
 pending stream_window.slint spacing 22  # written before design_tokens.slint; migrate to tokens
 pending temporary_password_dialog.slint color 2  # written before design_tokens.slint; migrate to tokens
 pending temporary_password_dialog.slint font-size 5  # written before design_tokens.slint; migrate to tokens
 pending temporary_password_dialog.slint spacing 3  # written before design_tokens.slint; migrate to tokens
-pending trusted_devices.slint color 10  # written before design_tokens.slint; migrate to tokens
+pending trusted_devices.slint color 13  # written before design_tokens.slint; migrate to tokens
 pending trusted_devices.slint font-size 16  # written before design_tokens.slint; migrate to tokens
 pending trusted_devices.slint spacing 20  # written before design_tokens.slint; migrate to tokens
 pending ui_radius.slint token-length 3  # written before design_tokens.slint; migrate to tokens
 pending ui_surface.slint border-width 2  # written before design_tokens.slint; migrate to tokens
 pending ui_surface.slint color 5  # written before design_tokens.slint; migrate to tokens
 pending workbench_controls.slint border-width 1  # written before design_tokens.slint; migrate to tokens
-pending workbench_controls.slint color 21  # written before design_tokens.slint; migrate to tokens
+pending workbench_controls.slint color 26  # written before design_tokens.slint; migrate to tokens
 pending workbench_controls.slint font-size 6  # written before design_tokens.slint; migrate to tokens
 pending workbench_controls.slint radius 1  # written before design_tokens.slint; migrate to tokens
 pending workbench_controls.slint spacing 3  # written before design_tokens.slint; migrate to tokens
