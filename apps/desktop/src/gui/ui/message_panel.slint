@@ -1,9 +1,10 @@
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
+import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
 import { ScrollView } from "std-widgets.slint";
-import { IconButton, FontAwesomeIcons, ControlStyle } from "common.slint";
-import { SettingsDialog, SettingsButton } from "settings_controls.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
+import { IconButton, FontAwesomeIcons } from "common.slint";
+import { PostcardCard } from "postcard_controls.slint";
+import { SettingsDialog } from "settings_controls.slint";
+import { PostcardButton } from "postcard_button.slint";
+import { Border, Palette, Radius, Space, Type } from "design_tokens.slint";
 import "../assets/fonts/message_spacing.ttf";
 
 export struct AnnouncementItem {
@@ -85,23 +86,22 @@ export component MessagePanel inherits SettingsDialog {
         x: 24px; y: root.content-top; width: parent.width - 48px;
         height: root.notice-text == "" ? 0px : notice-label.preferred-height + 20px;
         visible: root.notice-text != "";
-        border-radius: UiRadius.control; background: #fef2f2;
+        border-radius: Radius.control; background: Palette.danger-soft;
         notice-label := Text {
             x: 10px; y: 10px; width: parent.width - 20px;
             height: self.preferred-height;
-            text: root.notice-text; font-size: 12px; wrap: word-wrap; color: #b3261e;
+            text: root.notice-text; font-size: Type.body; wrap: word-wrap; color: Palette.danger;
         }
     }
-    message-content := FlatSurface {
+    message-content := PostcardCard {
         x: 24px; y: root.content-top + (root.notice-text == "" ? 0px : notice.height + 12px);
         width: parent.width - 48px; height: parent.height - self.y - 24px;
-        background: WorkbenchStyle.surface;
-        border-radius: UiRadius.surface; outline-color: UiSurface.edge;
+
         if root.items.length > 0 || root.selected-id != "": Rectangle {
             x: 1px; y: 1px; width: content-divider.x - 1px; height: parent.height - 2px;
-            background: WorkbenchStyle.field-surface;
-            border-top-left-radius: UiRadius.surface - 1px;
-            border-bottom-left-radius: UiRadius.surface - 1px;
+            background: Palette.field;
+            border-top-left-radius: Radius.inner(Radius.surface, Border.thin);
+            border-bottom-left-radius: Radius.inner(Radius.surface, Border.thin);
         }
         announcement-list := Rectangle {
             x: 8px; y: 8px; width: 176px; height: parent.height - 16px;
@@ -112,31 +112,31 @@ export component MessagePanel inherits SettingsDialog {
                 horizontal-scrollbar-policy: always-off;
                 vertical-scrollbar-policy: as-needed;
                 announcement-entries := VerticalLayout {
-                    width: announcements-scroll.content-width; spacing: 10px; padding: 0px;
+                    width: announcements-scroll.content-width; spacing: Space.sm; padding: 0px;
                     alignment: start;
                     for item in root.items: FlatSurface {
                         height: 64px;
                         background: root.selected-id == item.id
-                            ? (entry-touch.pressed ? ControlStyle.selected-pressed : entry-touch.has-hover ? ControlStyle.selected-hover : ControlStyle.selected)
-                            : entry-touch.pressed ? WorkbenchStyle.pressed-surface
-                            : entry-touch.has-hover ? WorkbenchStyle.hover-surface : WorkbenchStyle.surface;
-                        border-radius: UiRadius.control;
-                        outline-color: root.selected-id == item.id ? UiSurface.focus : UiSurface.edge;
+                            ? (entry-touch.pressed ? Palette.accent-soft-pressed : entry-touch.has-hover ? Palette.accent-soft-hover : Palette.accent-soft)
+                            : entry-touch.pressed ? Palette.pressed
+                            : entry-touch.has-hover ? Palette.hover : Palette.surface;
+                        border-radius: Radius.control;
+                        outline-color: root.selected-id == item.id ? Palette.accent : Palette.border;
                         Text {
                             x: 10px; y: 9px; width: parent.width - 30px; height: 20px;
-                            text: item.title; overflow: elide; font-size: 13px;
+                            text: item.title; overflow: elide; font-size: Type.control;
                             font-weight: item.read ? 400 : 600;
-                            color: root.selected-id == item.id ? ControlStyle.selected-text : WorkbenchStyle.text;
+                            color: root.selected-id == item.id ? Palette.accent-text : Palette.text;
                             vertical-alignment: center;
                         }
                         if !item.read: Rectangle {
                             x: parent.width - 15px; y: 16px; width: 6px; height: 6px;
-                            border-radius: 3px; background: WorkbenchStyle.accent;
+                            border-radius: self.height / 2; background: Palette.accent;
                             accessible-role: none;
                         }
                         Text {
                             x: 10px; y: 35px; width: parent.width - 20px; height: 18px;
-                            text: item.date; color: WorkbenchStyle.muted; font-size: 11px;
+                            text: item.date; color: Palette.icon-muted; font-size: Type.small;
                             overflow: elide; vertical-alignment: center;
                         }
                         accessible-role: button;
@@ -153,13 +153,13 @@ export component MessagePanel inherits SettingsDialog {
         if root.items.length == 0 && root.total == 0 && root.loaded && root.connected && !root.loading && !root.failed: Text {
             x: 24px; width: parent.width - 48px; height: parent.height;
             text: MessageStrings.empty; wrap: word-wrap;
-            color: WorkbenchStyle.muted; font-size: 13px;
+            color: Palette.icon-muted; font-size: Type.control;
             horizontal-alignment: center; vertical-alignment: center;
         }
         content-divider := SurfaceSeparator {
             x: announcement-list.x + announcement-list.width + 8px;
             y: 1px; width: 1px; height: parent.height - 2px;
-            vertical: true; outline-color: UiSurface.separator;
+            vertical: true; outline-color: Palette.divider;
             visible: root.items.length > 0 || root.selected-id != "";
             accessible-role: none;
         }
@@ -169,7 +169,7 @@ export component MessagePanel inherits SettingsDialog {
             clip: true;
             if root.selected-id == "" && root.items.length > 0: Text {
                 width: parent.width; height: parent.height;
-                text: MessageStrings.select-message; color: WorkbenchStyle.muted; font-size: 13px;
+                text: MessageStrings.select-message; color: Palette.icon-muted; font-size: Type.control;
                 wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
             }
             if root.selected-id != "": details-scroll := ScrollView {
@@ -179,48 +179,47 @@ export component MessagePanel inherits SettingsDialog {
                 horizontal-scrollbar-policy: always-off;
                 vertical-scrollbar-policy: as-needed;
                 details-content := VerticalLayout {
-                    width: details-scroll.content-width; padding: 0px; padding-bottom: 4px;
-                    spacing: 14px; alignment: start;
+                    width: details-scroll.content-width; padding: 0px; padding-bottom: Space.xs;
+                    spacing: Space.md; alignment: start;
                     Rectangle {
                         height: max(28px, selected-heading.preferred-height);
                         selected-heading := VerticalLayout {
                             x: 0px; y: 0px;
                             width: parent.width - 40px; height: self.preferred-height;
-                            padding: 0px; spacing: 6px;
+                            padding: 0px; spacing: Space.xs;
                             Text {
                                 vertical-stretch: 0; text: root.selected-title; wrap: word-wrap;
-                                font-size: 16px; font-weight: 600; color: WorkbenchStyle.text;
+                                font-size: Type.subtitle; font-weight: 600; color: Palette.text;
                             }
                             Text {
                                 vertical-stretch: 0; text: root.selected-date;
                                 accessible-label: root.selected-date + " · " + (root.selected-read ? MessageStrings.read : MessageStrings.unread);
-                                color: WorkbenchStyle.muted; font-size: 11px; wrap: word-wrap;
+                                color: Palette.icon-muted; font-size: Type.small; wrap: word-wrap;
                             }
                         }
                         IconButton {
                             x: parent.width - self.width; y: 0px; width: 28px; height: 28px;
-                            icon: FontAwesomeIcons.trash-can; icon-size: 12px;
-                            icon-color: WorkbenchStyle.muted; danger: true;
-                            normal-background: ControlStyle.surface;
-                            accessible-role: button;
+                            icon: FontAwesomeIcons.trash-can; icon-size: Type.body;
+                            danger: true;
+                            normal-background: Palette.field;
                             accessible-label: MessageStrings.delete-message + " " + root.selected-title;
-                            accessible-action-default => { root.request-delete(root.selected-id, root.selected-revision); }
                             clicked => { root.request-delete(root.selected-id, root.selected-revision); }
                         }
                     }
-                    SurfaceSeparator { height: 1px; outline-color: UiSurface.separator; }
-                    if root.connected && root.failed: SettingsButton {
+                    SurfaceSeparator { height: 1px; outline-color: Palette.divider; }
+                    if root.connected && root.failed: PostcardButton {
+                        width: max(88px, self.content-width);
                         text: MessageStrings.retry;
                         clicked => { root.open-message(root.selected-id, root.selected-revision); }
                     }
                     StyledText {
                         vertical-stretch: 0;
                         text: root.selected-body;
-                        default-color: WorkbenchStyle.text; default-font-size: 13px;
+                        default-color: Palette.text; default-font-size: Type.control;
                         // Metrics-only family provides 1.5em line height; visible
                         // glyphs continue to use Slint's normal font fallback.
                         default-font-family: "CrossDesk Message Spacing";
-                        link-color: WorkbenchStyle.accent;
+                        link-color: Palette.accent;
                         link-clicked(url) => { root.open-link(url); }
                     }
                 }
@@ -236,7 +235,7 @@ export component MessagePanel inherits SettingsDialog {
         triggered => { root.load-more(); }
     }
     if root.pending-delete-id != "": Rectangle {
-        background: #15223850; border-radius: root.border-radius; z: 30;
+        background: Palette.scrim; border-radius: root.border-radius; z: 30;
         TouchArea { clicked => { confirmation-keys.focus(); } }
         SettingsDialog {
             x: (parent.width - self.width) / 2;
@@ -249,18 +248,18 @@ export component MessagePanel inherits SettingsDialog {
             confirmation-content := VerticalLayout {
                 x: 24px; y: parent.content-top; width: parent.width - 48px;
                 height: self.preferred-height;
-                padding: 0px; spacing: 24px;
-                Text { text: MessageStrings.delete-confirmation; font-size: 13px; color: WorkbenchStyle.text; wrap: word-wrap; }
+                padding: 0px; spacing: Space.xxl;
+                Text { text: MessageStrings.delete-confirmation; font-size: Type.control; color: Palette.text; wrap: word-wrap; }
                 HorizontalLayout {
-                    alignment: end; spacing: 8px;
-                    cancel-delete-button := SettingsButton {
-                        width: 88px; text: MessageStrings.cancel;
+                    alignment: end; spacing: Space.sm;
+                    cancel-delete-button := PostcardButton {
+                        width: max(88px, self.content-width); text: MessageStrings.cancel;
                         accessible-role: button; accessible-label: MessageStrings.cancel;
                         accessible-action-default => { cancel-delete-button.clicked(); }
                         clicked => { root.pending-delete-id = ""; }
                     }
-                    confirm-delete-button := SettingsButton {
-                        width: 88px; text: MessageStrings.delete-message; primary: true;
+                    confirm-delete-button := PostcardButton {
+                        width: max(88px, self.content-width); text: MessageStrings.delete-message; primary: true;
                         accessible-role: button; accessible-label: MessageStrings.delete-title;
                         accessible-action-default => { confirm-delete-button.clicked(); }
                         clicked => {

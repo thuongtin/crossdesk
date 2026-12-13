@@ -7,6 +7,7 @@
 // một lần, Esc huỷ, ô trống thì nút chính bị tắt, mật khẩu được che cho tới khi bấm
 // con mắt và liên kết sao chép lỗi chỉ hiện khi có lỗi. Mọi giá trị mẫu đều là giả.
 // Đặt CROSSDESK_PASSWORD_DIALOG_EVIDENCE_DIR để xuất ảnh PPM của từng trạng thái.
+#include "slint_component_probe.h"
 #include "slint_layout_test_support.h"
 #include "temporary_password.h"
 
@@ -51,6 +52,9 @@ constexpr float kFieldBorder = 2.0f;
 constexpr float kFieldTextInset = 12.0f;
 constexpr float kEyeToggleWidth = 36.0f;
 constexpr float kEyeCenterInset = 20.0f;
+// Hộp kiểm ghi nhớ (PostcardCheckbox, ControlSize.check): ô vuông tô kín màu nhấn khi được
+// chọn, không viền.
+using component_probe::kCheckSize;
 // Dải phải sạch mực giữa các khối xếp chồng (canvas): tiêu đề với ô nhập, ô nhập với
 // khối bên dưới, nội dung với đường kẻ và đường kẻ với hàng nút.
 constexpr float kFieldClearance = 8.0f;
@@ -79,7 +83,6 @@ bool Canvas(const slint::Rgb8Pixel& pixel) { return Near(pixel, 0xfa, 0xf6, 0xec
 // Nền ô nhập lúc đang focus; lúc mất focus nó trùng màu ô nhập thường (#f5efe2).
 bool FocusedField(const slint::Rgb8Pixel& pixel) { return Near(pixel, 0xff, 0xfd, 0xf7, 2); }
 bool Accent(const slint::Rgb8Pixel& pixel) { return Near(pixel, 0xbd, 0x41, 0x18, 10); }
-bool CheckedBox(const slint::Rgb8Pixel& pixel) { return Near(pixel, 0x35, 0x64, 0xe3, 10); }
 // Đường kẻ #8f9088 và phần pha với nền khi scale lẻ đều là xám trung tính, tối hơn nền.
 bool SeparatorGray(const slint::Rgb8Pixel& pixel) {
   const int r = pixel.r, g = pixel.g, b = pixel.b;
@@ -378,8 +381,22 @@ bool VerifyLayout(Fixture& f, const Expect& expect, const std::string& label,
     ok &= Check(field.Empty(), label + ": status-only prompts must not show a password field");
   }
 
-  // Liên kết phụ màu nhấn chỉ hiện khi trạng thái có việc để làm với nó.
-  const Box link = Find(s, dialog.x0 + 1, below_field, dialog.x1 - 1, separator_top - 1, Accent);
+  // Hộp kiểm ghi nhớ cũng tô màu nhấn như liên kết phụ, nên nhận ra nó bằng hình: chỉ ô vuông
+  // tô kín mới có hàng màu nhấn liền mạch gần bằng cạnh ô; nét chữ và icon 12px của liên kết
+  // không bao giờ dài tới vậy. Hàng giữa bị dấu tích cắt đôi nhưng hàng trên và dưới vẫn liền.
+  Box check;
+  const int check_run = px(kCheckSize) - tolerance - 2;
+  for (int y = below_field; y < separator_top; ++y) {
+    const Span run = LongestRun(s, y, dialog.x0 + 1, dialog.x1 - 1, Accent);
+    if (run.Width() < check_run) continue;
+    check.Add(run.begin, y);
+    check.Add(run.end, y);
+  }
+
+  // Liên kết phụ màu nhấn chỉ hiện khi trạng thái có việc để làm với nó; nó nằm trên hàng hộp
+  // kiểm nên chỉ tìm phía trên ô vuông (chừa 2px viền khử răng cưa của ô).
+  const int link_bottom = check.Empty() ? separator_top - 1 : check.y0 - px(2) - 1;
+  const Box link = Find(s, dialog.x0 + 1, below_field, dialog.x1 - 1, link_bottom, Accent);
   ok &= Check(link.Empty() != expect.link,
               label + (expect.link ? ": the secondary link must be visible"
                                    : ": the secondary link must stay hidden without an error"));
@@ -390,8 +407,6 @@ bool VerifyLayout(Fixture& f, const Expect& expect, const std::string& label,
                 label + ": the secondary link must start on the content grid and stay inside it");
 
   // Hộp kiểm ghi nhớ: cùng mép trái với ô nhập, nhãn canh giữa theo chiều dọc.
-  const Box check = Find(s, dialog.x0 + 1, below_field, dialog.x1 - 1, separator_top - 1,
-                         CheckedBox);
   if (expect.entry && expect.notice) {
     ok &= Check(check.Empty(),
                 label + ": an invite code must hide the remember-password checkbox");
@@ -401,8 +416,9 @@ bool VerifyLayout(Fixture& f, const Expect& expect, const std::string& label,
   } else if (expect.entry) {
     if (!Check(!check.Empty(), label + ": the remember-password checkbox must be visible"))
       return false;
-    ok &= Check(std::abs(check.x0 - px(kBorder) - left) <= tolerance,
+    ok &= Check(std::abs(check.x0 - left) <= tolerance,
                 label + ": the checkbox must align with the left edge of the password field");
+    ok &= component_probe::VerifyCheckboxSize(k, label, check.x0, check.y0, check.x1, check.y1);
     // Viền khử răng cưa của chữ liên kết không khớp màu nhấn nên phải lùi thêm vài pixel.
     const int label_top = link.Empty() ? below_field : std::max(below_field, link.y1 + px(6));
     const Box text = Find(s, check.x1 + px(3), label_top, right, separator_top - 1, Ink);

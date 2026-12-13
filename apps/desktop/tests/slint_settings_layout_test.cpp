@@ -2,6 +2,7 @@
 // vùng làm việc nhỏ, render MainWindow thật bằng software renderer. Khi đặt
 // CROSSDESK_SETTINGS_EVIDENCE_DIR, test xuất thêm ảnh PPM của từng trang Settings
 // và các hộp thoại mở từ đó để soát giao diện bằng mắt.
+#include "slint_component_probe.h"
 #include "slint_layout_test_support.h"
 #include "slint_segmented_probe.h"
 
@@ -165,13 +166,27 @@ class Fixture {
 };
 
 bool ToggleOn(const slint::Rgb8Pixel& pixel) {
-  // ToggleSwitch đang bật có màu #2463c7; viền chống răng cưa thì nhạt hơn.
-  return pixel.b > 150 && pixel.r < 90 && pixel.g > 60 && pixel.g < 140;
+  // PostcardSwitch đang bật tô Palette.accent (#bd4118), lúc hover là accent-hover (#ad3814);
+  // viền chống răng cưa pha với nền thì nhạt hơn nên không tính.
+  return pixel.r > 150 && pixel.g < 90 && pixel.b < 60;
 }
 
 bool Ink(const slint::Rgb8Pixel& pixel) {
-  // Nền hàng là trắng; viền nút (#b8c7db) và chữ đều tối hơn ngưỡng này.
-  return pixel.r < 232 || pixel.g < 232 || pixel.b < 238;
+  // Nền hàng là Palette.surface (#faf6ec); viền nút (Palette.border #8f9088) và chữ lệch
+  // khỏi nền xa hơn ngưỡng này, còn nền hover của nút (#eee5d7) thì không.
+  return std::abs(pixel.r - 0xfa) + std::abs(pixel.g - 0xf6) + std::abs(pixel.b - 0xec) > 60;
+}
+
+// Đo hình công tắc dùng chung có tâm ở hàng center_y (pixel vật lý) trong cột công tắc của hàng
+// Settings: cùng cỡ track, thumb lùi đều bốn phía (slint_component_probe.h).
+bool VerifySwitchShape(Fixture& fixture, const std::string& where, float center_y, bool checked,
+                       component_probe::Predicate track) {
+  const float switch_right = fixture.RowRight() - kToggleInset;
+  return component_probe::VerifySwitch(
+      fixture.screen(), fixture.Physical(1.0f), where,
+      int(std::floor(fixture.Physical(switch_right - kToggleWidth - 6.0f))),
+      int(std::ceil(fixture.Physical(switch_right + 6.0f))), int(std::lround(center_y)), checked,
+      track);
 }
 
 struct RowProbe {
@@ -229,6 +244,11 @@ bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string&
                               best_start + best_length < bottom_limit;
     if (toggle_whole) {
       const float toggle_center = best_start + best_length / 2.0f;
+      if (!VerifySwitchShape(fixture, label + " " + probe.name + " anchor switch", toggle_center,
+                             true, ToggleOn)) {
+        WriteFailureFrame(screen, kEvidenceEnv, label + " " + probe.name + " anchor switch");
+        return false;
+      }
       const float row_center = toggle_center + probe.row_offset * kRowHeight * unit;
       const float row_top = row_center - kRowHeight * unit / 2;
       const float row_bottom = row_center + kRowHeight * unit / 2;
@@ -264,14 +284,15 @@ bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string&
   return Check(false, label + " " + probe.name + ": the probed row never became visible");
 }
 
-// Màu nền công tắc tắt (#98a2b3) và công tắc bị khoá (#d0d5dd) trong common.slint.
+// Màu rãnh PostcardSwitch lúc tắt (Palette.border #8f9088) và lúc bị khoá mà đang tắt
+// (Palette.divider #d8d0c1), xem postcard_toggles.slint.
 bool NearColor(const slint::Rgb8Pixel& pixel, int r, int g, int b) {
   return std::abs(pixel.r - r) <= 12 && std::abs(pixel.g - g) <= 12 &&
          std::abs(pixel.b - b) <= 12;
 }
-bool ToggleOffTrack(const slint::Rgb8Pixel& pixel) { return NearColor(pixel, 0x98, 0xa2, 0xb3); }
+bool ToggleOffTrack(const slint::Rgb8Pixel& pixel) { return NearColor(pixel, 0x8f, 0x90, 0x88); }
 bool ToggleLockedTrack(const slint::Rgb8Pixel& pixel) {
-  return NearColor(pixel, 0xd0, 0xd5, 0xdd);
+  return NearColor(pixel, 0xd8, 0xd0, 0xc1);
 }
 
 // Một công tắc tìm thấy trên cột dò: tâm theo pixel vật lý và có bị khoá không.
@@ -386,6 +407,8 @@ bool VerifyStartupToggles(Fixture& fixture, const std::string& label) {
   }
   bool ok = Check(!idle->first.locked && !idle->second.locked,
                   label + ": Auto Start and Daemon must be switchable with no session");
+  ok &= VerifySwitchShape(fixture, label + " Auto Start switch off", idle->first.center, false,
+                          ToggleOffTrack);
   // Bấm Daemon trước để vị trí Auto Start không bị ảnh hưởng nếu bố cục đổi.
   fixture.Click(toggle_x, idle->second.center / unit);
   fixture.Click(toggle_x, idle->first.center / unit);
@@ -406,13 +429,16 @@ bool VerifyStartupToggles(Fixture& fixture, const std::string& label) {
     return false;
   }
   ok &= Check(session->first.locked, label + ": Auto Start must be locked during a session");
+  ok &= VerifySwitchShape(fixture, label + " Auto Start switch locked", session->first.center,
+                          false, ToggleLockedTrack);
   ok &= Check(session->second.locked, label + ": Daemon must be locked during a session");
   fixture.Click(toggle_x, session->second.center / unit);
   fixture.Click(toggle_x, session->first.center / unit);
   ok &= Check(!main.get_autostart_enabled() && !main.get_daemon_enabled(),
               label + ": locked switches must ignore clicks during a session");
 
-  // Lý do riêng của Auto Start nằm dưới nhóm, chữ màu #a15c07: đỏ trội rõ so với xanh dương.
+  // Lý do riêng của Auto Start nằm dưới nhóm, chữ Palette.warning-text (#75490c): đỏ trội rõ
+  // so với xanh dương, còn chữ mô tả thường (text-muted) là xám trung tính.
   int amber = 0;
   const int left = int(std::lround(fixture.Physical(fixture.RowLeft())));
   const int right = int(std::lround(fixture.Physical(fixture.RowRight())));

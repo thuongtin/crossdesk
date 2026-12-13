@@ -894,7 +894,7 @@ bool VerifyToolbar(Fixture& fixture, bool lan_mode, const std::string& label) {
 
 // Cửa sổ chính đầu tiên của tiến trình phải vẽ giống hệt một cửa sổ tạo sau nó. Slint đo
 // chữ ngay khi tạo component và không đo lại khi font được đăng ký sau đó, nên nếu Font
-// Awesome chưa có trong kho font lúc tạo cửa sổ đầu tiên thì các nút WorkbenchButton của
+// Awesome chưa có trong kho font lúc tạo cửa sổ đầu tiên thì các nút PostcardButton của
 // cửa sổ đó mất icon (More, con mắt của mật khẩu, cây bút) trong khi cửa sổ tạo sau, khi
 // PrepareMainWindow đã đăng ký font, vẫn đủ icon. Phải chạy trước mọi Fixture khác.
 bool VerifyFirstWindowMatchesLater(ScaledPlatform& platform) {

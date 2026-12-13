@@ -1,18 +1,9 @@
-// Flat surfaces share solid outlines in software and GPU renderers.
-// Interaction states use their actual colors, including focus and validation.
-export global UiSurface {
-    out property <color> edge: #d7dfe9;
-    out property <color> hover: #8eabd2;
-    out property <color> focus: #3564e3;
-    out property <color> error: #d65252;
-    out property <color> separator: #e1e7ef;
-}
-
+import { Palette, Border } from "design_tokens.slint";
 export component FlatSurface inherits Rectangle {
-    in property <color> outline-color: UiSurface.edge;
+    in property <color> outline-color: Palette.border;
     in property <bool> outline-enabled: true;
     in property <bool> outline-focused: false;
-    border-width: !root.outline-enabled ? 0px : root.outline-focused ? 2px : 1px;
+    border-width: !root.outline-enabled ? 0px : root.outline-focused ? Border.focus : Border.thin;
     border-color: root.outline-color;
     border-top-left-radius: root.border-radius;
     border-top-right-radius: root.border-radius;
@@ -24,7 +15,7 @@ export component FlatSurface inherits Rectangle {
 
 export component SurfaceSeparator inherits Rectangle {
     in property <bool> vertical: false;
-    in property <color> outline-color: UiSurface.separator;
+    in property <color> outline-color: Palette.divider;
     height: 1px;
 
     Rectangle {

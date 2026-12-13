@@ -1150,7 +1150,7 @@ def gate_icon_font_order(context):
     """GuiApplication phải đăng ký Font Awesome trước khi SlintUi tạo main và wall.
 
     Slint đo chữ ngay trong create() và không đo lại khi font được đăng ký sau đó. Từ v1.7.10,
-    WorkbenchButton lấy bề rộng icon từ phép đo đó, nên đăng ký sau khi tạo cửa sổ làm cửa sổ chính
+    PostcardButton (trước là WorkbenchButton) lấy bề rộng icon từ phép đo đó, nên đăng ký sau khi tạo cửa sổ làm cửa sổ chính
     mất icon More, con mắt của mật khẩu và cây bút.
     """
     root = context.root
@@ -1175,7 +1175,7 @@ def gate_icon_font_order(context):
     if registration < 0 or registration > creation:
         return problems + [f"{GUI_APPLICATION}: InitializeUi() must call {ICON_FONT_CALL}...> before "
                            f"{SLINT_UI_CREATION!r}; SlintUi creates main and wall, and a window created "
-                           f"before Font Awesome is registered loses its WorkbenchButton icons"]
+                           f"before Font Awesome is registered loses its PostcardButton icons"]
     for needle, meaning in BEFORE_FIRST_COMPONENT:
         at = body.find(needle)
         if at > registration:
@@ -1536,8 +1536,10 @@ def slint_globals(text):
 def gate_slint_style_members(context):
     """Mọi `Global.thành-viên` trong giao diện Slint phải có trong global mà tên đó trỏ tới.
 
-    main_window.slint nhập `PostcardStyle as WorkbenchStyle`, nên mỗi thuộc tính upstream thêm vào
-    WorkbenchStyle mà PostcardStyle chưa có chỉ lộ ra khi biên dịch Slint trong bản build release.
+    Token giao diện nằm trong các global của design_tokens.slint (Palette, Radius, Type...), và upstream
+    vẫn đặt tên khác (`WorkbenchStyle.muted-text`, nay là `Palette.text-muted`). Mã upstream gộp vào mà
+    đọc một thuộc tính token chưa có thì chỉ lộ ra khi biên dịch Slint trong bản build release; gate
+    này báo ngay, kể cả qua tên nhập lại (`import { Palette as P }`).
     """
     root = context.root
     directory = root / SLINT_UI_DIR
@@ -1548,7 +1550,7 @@ def gate_slint_style_members(context):
     defined = {path: slint_globals(text) for path, text in sources.items()}
     if not any(defined.values()):
         return [f"{SLINT_UI_DIR}: no Slint globals found; the parser in this gate is out of date"]
-    problems, checked, aliased = Counter(), 0, False
+    problems, checked = Counter(), 0
     first_line = {}
     for path, text in sources.items():
         # Tên cục bộ -> (tệp định nghĩa, tên global gốc).
@@ -1559,7 +1561,6 @@ def gate_slint_style_members(context):
                 original, _, local = (part.strip() for part in item.partition(" as "))
                 if original in defined.get(target, {}):
                     scope[local or original] = (target, original)
-                    aliased |= bool(local) and local != original
         for match in SLINT_ACCESS.finditer(text):
             local, member = match.group(1), match.group(2).rstrip("-")
             if local not in scope:
@@ -1571,8 +1572,8 @@ def gate_slint_style_members(context):
             key = (relative(root, path), local, member, original, relative(root, owner))
             problems[key] += 1
             first_line.setdefault(key, text.count("\n", 0, match.start()) + 1)
-    if not checked or not aliased:
-        return [f"{SLINT_UI_DIR}: found no aliased style global references; the parser in this gate is out of date"]
+    if not checked:
+        return [f"{SLINT_UI_DIR}: found no style global references; the parser in this gate is out of date"]
     report = []
     for key, count in sorted(problems.items()):
         name, local, member, original, owner = key

@@ -1,7 +1,9 @@
 import { SurfaceSeparator } from "ui_surface.slint";
-import { DialogSurface, FontAwesomeIcons, ImGuiCheckBox } from "common.slint";
-import { PostcardStyle, PostcardButton } from "postcard_controls.slint";
+import { DialogSurface, FontAwesomeIcons } from "common.slint";
+import { PostcardCheckbox } from "postcard_toggles.slint";
+import { PostcardButton } from "postcard_button.slint";
 import { PasswordInput } from "password_input.slint";
+import { Palette, Space, Type } from "design_tokens.slint";
 
 // Hộp thoại nhập mật khẩu và báo trạng thái kết nối, dùng chung cho đường kết nối
 // theo ID và theo IP. Mọi thành phần bám một lưới: lề 24px hai bên, ô nhập, hộp
@@ -100,20 +102,19 @@ export component ConnectionPromptDialog inherits FocusScope {
         }
     }
 
-    Rectangle { background: #15223850; }
+    Rectangle { background: Palette.scrim; }
     TouchArea { scroll-event(event) => { accept } }
     DialogSurface {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: root.dialog-width;
         height: root.buttons-y + 36px + 20px;
-        background: PostcardStyle.canvas;
-        outline-color: PostcardStyle.separator;
+        background: Palette.canvas;
 
         title-text := Text {
             x: 24px; y: 22px; width: root.content-width; height: self.preferred-height;
-            text: root.title; color: PostcardStyle.text;
-            font-size: root.password-entry ? 18px : 15px;
+            text: root.title; color: Palette.text;
+            font-size: root.password-entry ? Type.title : Type.emphasis;
             font-weight: root.password-entry ? 700 : 600;
             wrap: word-wrap;
         }
@@ -123,68 +124,56 @@ export component ConnectionPromptDialog inherits FocusScope {
             visible: root.subtitle != "";
             Text {
                 x: 0px; y: 0px; width: 16px; height: 18px;
-                text: FontAwesomeIcons.display; color: PostcardStyle.muted;
-                font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 11px;
+                text: FontAwesomeIcons.display; color: Palette.icon-muted;
+                font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: Type.small;
                 vertical-alignment: center; accessible-role: none;
             }
             subtitle-text := Text {
                 x: 20px; y: 0px; width: parent.width - 20px; height: self.preferred-height;
-                text: root.subtitle; color: PostcardStyle.muted-text;
-                font-size: 13px; wrap: char-wrap; vertical-alignment: center;
+                text: root.subtitle; color: Palette.text-muted;
+                font-size: Type.control; wrap: char-wrap; vertical-alignment: center;
             }
         }
         detail-text := Text {
             x: 24px; y: subtitle-row.y + subtitle-row.height + (root.detail == "" ? 0px : 8px);
             width: root.content-width; height: root.detail == "" ? 0px : self.preferred-height;
             visible: root.detail != "";
-            text: root.detail; color: PostcardStyle.muted-text;
-            font-size: 12px; wrap: char-wrap;
+            text: root.detail; color: Palette.text-muted;
+            font-size: Type.body; wrap: char-wrap;
         }
         if root.password-entry: PasswordInput {
             x: 24px; y: root.field-y; width: root.content-width; height: 40px;
-            text-size: 16px; masked: true; max-length: root.max-length;
+            text-size: Type.subtitle; masked: true; max-length: root.max-length;
             accessible-name: root.password-label;
             text <=> root.password;
             accepted => { root.try-submit(); }
         }
-        // Nút trong suốt có lề trong 10px: lùi nút 10px và cho rộng vừa đúng icon, khoảng
-        // cách 8px và chữ để icon thẳng mép trái lưới như ô nhập và hộp kiểm.
+        // Nút trong suốt lùi sang trái đúng bằng lề trong của nó để icon thẳng mép trái lưới
+        // như ô nhập và hộp kiểm; rộng vừa nội dung (content-width) nhưng không quá lưới.
         if root.link-text != "": PostcardButton {
-            x: 14px; y: root.link-y; height: 28px;
-            width: min(root.content-width + 10px,
-                link-icon-metrics.preferred-width + 8px + link-metrics.preferred-width + 20px);
-            quiet: true; text-size: 12px; text: root.link-text;
-            icon: root.link-icon; icon-size: 12px;
-            text-color: PostcardStyle.accent; icon-color: PostcardStyle.accent;
+            x: 24px - self.label-padding; y: root.link-y; height: 28px;
+            width: min(root.content-width + self.label-padding, self.content-width);
+            quiet: true; label-padding: Space.sm; text-size: Type.body; text: root.link-text;
+            icon: root.link-icon; icon-size: Type.body;
+            text-color: Palette.accent; icon-color: Palette.accent;
             clicked => { root.link-clicked(); }
-        }
-        link-metrics := Text {
-            visible: false; accessible-role: none;
-            text: root.link-text; font-size: 12px; font-weight: 500;
-        }
-        link-icon-metrics := Text {
-            visible: false; accessible-role: none;
-            text: root.link-icon; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 12px;
         }
         notice-text := Text {
             x: 24px; y: root.remember-y; width: root.content-width; height: root.show-notice ? self.preferred-height : 0px;
             visible: root.show-notice;
-            text: root.notice; color: PostcardStyle.muted-text;
-            font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+            text: root.notice; color: Palette.text-muted;
+            font-size: Type.control; wrap: word-wrap; vertical-alignment: center;
         }
-        if root.password-entry && !root.show-notice: ImGuiCheckBox {
+        if root.password-entry && !root.show-notice: PostcardCheckbox {
             x: 24px; y: root.remember-y + (root.remember-height - self.height) / 2;
             checked <=> root.remember-password;
-            accessible-role: checkbox; accessible-checked: root.remember-password;
-            accessible-label: root.remember-text;
-            // Screen reader kích hoạt hộp kiểm qua hành động mặc định, không qua TouchArea.
-            accessible-action-default => { root.remember-password = !root.remember-password; }
+            label: root.remember-text;
         }
         remember-label := Text {
             x: 53px; y: root.remember-y; width: root.content-width - 29px; height: root.remember-height;
             visible: root.password-entry && !root.show-notice;
-            text: root.remember-text; color: PostcardStyle.muted-text;
-            font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+            text: root.remember-text; color: Palette.text-muted;
+            font-size: Type.control; wrap: word-wrap; vertical-alignment: center;
             accessible-role: none;
             TouchArea {
                 enabled: root.password-entry && !root.show-notice;
@@ -193,11 +182,11 @@ export component ConnectionPromptDialog inherits FocusScope {
         }
         SurfaceSeparator {
             x: 24px; y: root.separator-y; width: root.content-width;
-            outline-color: PostcardStyle.separator;
+            outline-color: Palette.border;
         }
         HorizontalLayout {
             x: 24px; y: root.buttons-y; width: root.content-width; height: 36px;
-            spacing: 12px; alignment: end;
+            spacing: Space.md; alignment: end;
             if root.show-cancel: PostcardButton {
                 width: root.cancel-width;
                 text: root.cancel-text;
@@ -221,19 +210,19 @@ export component ConnectionPromptDialog inherits FocusScope {
         }
         cancel-metrics := Text {
             visible: false; accessible-role: none;
-            text: root.cancel-text; font-size: 13px; font-weight: 600;
+            text: root.cancel-text; font-size: Type.control; font-weight: 600;
         }
         submit-metrics := Text {
             visible: false; accessible-role: none;
-            text: root.submit-text; font-size: 13px; font-weight: 600;
+            text: root.submit-text; font-size: Type.control; font-weight: 600;
         }
         acknowledge-metrics := Text {
             visible: false; accessible-role: none;
-            text: root.acknowledge-text; font-size: 13px; font-weight: 600;
+            text: root.acknowledge-text; font-size: Type.control; font-weight: 600;
         }
         retry-metrics := Text {
             visible: false; accessible-role: none;
-            text: root.retry-text; font-size: 13px; font-weight: 600;
+            text: root.retry-text; font-size: Type.control; font-weight: 600;
         }
     }
 }

@@ -1,9 +1,9 @@
 import { ScrollView } from "std-widgets.slint";
-import { SettingsDialog, SettingsButton } from "settings_controls.slint";
+import { SettingsDialog } from "settings_controls.slint";
+import { PostcardButton } from "postcard_button.slint";
 import { AboutNavigationGroup, AboutNavigationRow } from "about_panel.slint";
-import { SurfaceSeparator, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
+import { SurfaceSeparator } from "ui_surface.slint";
+import { Palette, Radius, Space, Type } from "design_tokens.slint";
 
 export global FeedbackStrings {
     in-out property <string> title: "Feedback & suggestions";
@@ -38,7 +38,7 @@ export component FeedbackPanel inherits SettingsDialog {
         vertical-scrollbar-policy: as-needed;
         content := VerticalLayout {
             width: parent.width; height: self.preferred-height;
-            padding: 0px; padding-right: 22px; spacing: 16px;
+            padding: 0px; padding-right: Space.xl; spacing: Space.lg;
             // Bản CrossDesk Postcard bỏ nút phản hồi GitHub của upstream: log chẩn đoán không được
             // gửi lên issue công khai, người dùng gửi gói ZIP cho quản trị viên CrossDesk.
             AboutNavigationGroup {
@@ -52,25 +52,25 @@ export component FeedbackPanel inherits SettingsDialog {
             }
             Text {
                 text: FeedbackStrings.attachment-hint;
-                color: WorkbenchStyle.muted;
-                font-size: 12px; wrap: word-wrap;
+                color: Palette.icon-muted;
+                font-size: Type.body; wrap: word-wrap;
             }
             if root.status != "": Rectangle {
                 height: result.preferred-height + 24px;
-                background: root.succeeded ? #e9f6ef : #fef2f2;
-                border-radius: UiRadius.control;
+                background: root.succeeded ? Palette.success-soft : Palette.danger-soft;
+                border-radius: Radius.control;
                 result := VerticalLayout {
                     x: 12px; y: 12px; width: parent.width - 24px;
-                    height: self.preferred-height; padding: 0px; spacing: 6px;
+                    height: self.preferred-height; padding: 0px; spacing: Space.xs;
                     Text {
                         text: root.status;
-                        color: root.succeeded ? WorkbenchStyle.success : #b3261e;
-                        font-size: 12px; wrap: word-wrap;
+                        color: root.succeeded ? Palette.success : Palette.danger;
+                        font-size: Type.body; wrap: word-wrap;
                         accessible-role: text;
                     }
                     if root.saved-path != "": Text {
-                        text: root.saved-path; color: WorkbenchStyle.muted;
-                        font-size: 11px; wrap: char-wrap;
+                        text: root.saved-path; color: Palette.icon-muted;
+                        font-size: Type.small; wrap: char-wrap;
                     }
                 }
             }
@@ -79,12 +79,12 @@ export component FeedbackPanel inherits SettingsDialog {
     footer := VerticalLayout {
         x: 24px; y: parent.height - self.height - 24px;
         width: parent.width - 48px; height: self.preferred-height;
-        spacing: 16px;
-        SurfaceSeparator { height: 1px; outline-color: UiSurface.separator; }
+        spacing: Space.lg;
+        SurfaceSeparator { height: 1px; outline-color: Palette.divider; }
         HorizontalLayout {
             alignment: end;
-            SettingsButton {
-                width: max(80px, self.label-width);
+            PostcardButton {
+                width: max(80px, self.content-width);
                 text: FeedbackStrings.close;
                 primary: true;
                 clicked => { root.close(); }
