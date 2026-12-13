@@ -6,7 +6,9 @@ Mã cũ lấy bằng `git show <commit>^:<tệp>` của chính commit đã sửa
 "cổng này đỏ trên mã trước khi sửa". Đột biến chỉ dùng khi lỗi chưa từng có bản mã riêng (ví dụ
 gỡ đúng dòng sửa) và luôn phải khớp đúng một chỗ, để không lặng lẽ thành no-op khi mã đổi.
 
-Chạy: python3 scripts/verify/prove_regressions.py [--only <kiểm tra>] [--list]
+Chạy: python3 scripts/verify/prove_regressions.py [--only <kiểm tra>] [--match <chuỗi>] [--list]
+`--match` chỉ giữ kịch bản có mô tả chứa chuỗi đó (không phân biệt hoa thường), để thử riêng vài
+đột biến của một kiểm tra chậm như `slint-layout` mà không chạy lại mọi kịch bản của nó.
 Cần kho git đầy đủ (dùng các commit cũ) và trình biên dịch C++; chỉ chạy trên macOS.
 """
 
@@ -61,6 +63,7 @@ PEER_EVENT_HANDLER = "apps/desktop/src/gui/runtime/peer_event_handler.cpp"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
 POSTCARD_BUTTON = "apps/desktop/src/gui/ui/postcard_button.slint"
+POSTCARD_TOGGLES = "apps/desktop/src/gui/ui/postcard_toggles.slint"
 DESIGN_TOKENS = "apps/desktop/src/gui/ui/design_tokens.slint"
 TOKENS_ALLOWLIST = "scripts/verify/slint_tokens_allowlist.txt"
 ALLOWLIST_HEADER_END = "Thêm `pending` mới là đi lùi: hãy dùng token.\n"
@@ -283,6 +286,15 @@ SCENARIOS = [
               "x: 16px; y: 11px; room: parent.width - 32px; text: UiStrings.local-desktop;"),
       replace(MAIN_WINDOW, "Text { x: 16px; y: local-title.height; width: parent.width - 32px;",
               "Text { x: 16px; y: 43px; width: parent.width - 32px;")], None),
+    ("slint-layout", 4, "switch track at the old MiniToggleSwitch size 29x16 instead of ControlSize.switch-*",
+     [replace(POSTCARD_TOGGLES, "    width: ControlSize.switch-width;\n    height: ControlSize.switch-height;\n",
+              "    width: 29px;\n    height: 16px;\n")], None),
+    ("slint-layout", 4, "switch thumb pushed up against the track border (uneven inset)",
+     [replace(POSTCARD_TOGGLES, "        y: root.inset;\n        width: parent.height - 2 * root.inset;\n",
+              "        y: Border.thin;\n        width: parent.height - 2 * root.inset;\n")], None),
+    ("slint-layout", 4, "checkbox box drawn at the old ImGuiCheckBox size 21px instead of ControlSize.check",
+     [replace(POSTCARD_TOGGLES, "        width: ControlSize.check;\n        height: ControlSize.check;\n",
+              "        width: 21px;\n        height: 21px;\n")], None),
     ("slint-layout", 4, "password dialog fixed at 360px (the Russian buttons overflow the dialog)",
      [replace(CONNECTION_PROMPT, "min(max(360px, root.buttons-width + 48px), root.width - 40px)",
               "min(360px, root.width - 40px)")], None),
@@ -415,9 +427,13 @@ def run_check(tree, check, artefact):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--only", action="append", help="only scenarios for this check (repeatable)")
+    parser.add_argument("--match", action="append",
+                        help="only scenarios whose description contains this text (repeatable)")
     parser.add_argument("--list", action="store_true", help="list the scenarios")
     args = parser.parse_args(argv)
-    scenarios = [item for item in SCENARIOS if not args.only or item[0] in args.only]
+    patterns = [pattern.lower() for pattern in args.match or []]
+    scenarios = [item for item in SCENARIOS if (not args.only or item[0] in args.only)
+                 and (not patterns or any(pattern in item[2].lower() for pattern in patterns))]
     if args.list:
         for check, bug_class, description, _, _ in scenarios:
             print(f"{bug_class}  {check:34} {description}")
