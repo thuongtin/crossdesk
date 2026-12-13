@@ -317,6 +317,9 @@ class SlintLengthBindingTest(unittest.TestCase):
          [("font-size", "4px")]),
         ("property declarations", "T { in property <[length]> sizes: [4px]; out property <length> gap-spacing: 8px; }",
          [("spacing", "8px")]),
+        ("binding right after @children (PR 34 Devin)", "R { @children\n    border-radius: 6px; }", [("radius", "6px")]),
+        ("property declared right after @children",
+         "R { @children in property <length> gap-spacing: 8px; }", [("spacing", "8px")]),
     )
 
     def test_cases(self):

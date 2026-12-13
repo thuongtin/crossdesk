@@ -79,6 +79,7 @@ PROPERTY_DECLARATION = re.compile(r"\s*(?:(?:in|out|in-out|private|public|protec
 # trong điều kiện `if` hay toán tử `?:`) là mốc kích thước, không phải giá trị của thuộc tính.
 COMPARISON = re.compile(r"<=(?!>)|>=|==|!=|(?<![<=-])<(?![=>])|(?<![-=<])>(?!=)")
 OPERAND_BREAK = re.compile(r"[?:;{},()]|&&|\|\||(?<![\w-])(?:return|if|else)(?![\w-])")
+CHILDREN_PLACEHOLDER = re.compile(r"@children(?![\w-])")
 # Độ dài khác 0 viết thẳng: 12px, 1.5phx, 2rem... (0px, 0 thì được).
 LENGTH_LITERAL = re.compile(r"(?<![\w.-])(\d+(?:\.\d+)?)\s*(px|phx|rem|pt)(?![\w-])")
 
@@ -208,13 +209,22 @@ def bare_color_names(code):
             if not any(name == scoped and begin <= offset < end for scoped, begin, end in parameters)]
 
 
+def statement_start(code, start, marks):
+    """Đầu câu lệnh chứa vị trí `start`: ngay sau dấu gần nhất trong `marks`, hoặc sau `@children`
+    đứng trước đó, vì `@children` là một phần tử đứng riêng, không có `;` hay `{}` đi kèm."""
+    begin = max(code.rfind(mark, 0, start) for mark in marks) + 1
+    for match in CHILDREN_PLACEHOLDER.finditer(code, begin, start):
+        begin = match.end()
+    return begin
+
+
 def starts_binding(code, start):
     """Tên ở `start` có mở đầu một binding `tên: ...` không: đứng đầu câu lệnh, đầu trường của struct
     hay tham số, hoặc ngay sau `property <T>`. Tên trong điều kiện state (`s when self.width < tên:
     { ... }`), trong vế của `?:` hay sau `if`/`for` thì không."""
-    if not code[max(code.rfind(mark, 0, start) for mark in ";{}[](,") + 1:start].strip():
+    if not code[statement_start(code, start, ";{}[](,"):start].strip():
         return True
-    statement = code[max(code.rfind(mark, 0, start) for mark in ";{}") + 1:start]
+    statement = code[statement_start(code, start, ";{}"):start]
     return PROPERTY_DECLARATION.fullmatch(statement) is not None
 
 
