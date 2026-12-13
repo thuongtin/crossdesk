@@ -4,7 +4,8 @@
 Mọi màu, bán kính bo góc, độ dày viền, cỡ chữ và khoảng cách của giao diện Slint phải lấy từ
 `design_tokens.slint`. Tệp `.slint` nào khác viết thẳng một giá trị như vậy (#hex, rgb(), Colors.x,
 hay một độ dài khác 0 trong font-size, border-radius, border-width, spacing, padding...) là một chỗ
-có thể lệch khỏi phần còn lại của ứng dụng, đúng loại lỗi đã lặp lại nhiều lần (2026-11-28 ba lần,
+có thể lệch khỏi phần còn lại của ứng dụng (độ dài trong một vế so sánh như mốc chiều rộng
+`self.width < 480px` thì không tính), đúng loại lỗi đã lặp lại nhiều lần (2026-11-28 ba lần,
 2026-12-09, 2026-12-13).
 
 Ngoại lệ nằm trong `slint_tokens_allowlist.txt`, mỗi dòng một mục và bắt buộc có lý do sau `#`:
@@ -72,6 +73,12 @@ ENUM_BODY = re.compile(r"(?<![\w-])enum\s+[A-Za-z_][\w-]*\s*\{[^}]*\}")
 # assignments). `<=>`, `==`, `=>`, `:=` không phải gán giá trị.
 ASSIGNMENT = re.compile(r"(?<![\w.-])([a-z][\w-]*)\s*:(?![=:])([^;{}]*)")
 CALLBACK_ASSIGNMENT = re.compile(r"(?<![\w-])([a-z][\w-]*)\s*[-+*/]?=(?![=>])([^;{}]*)")
+# Phần đứng trước tên trong câu lệnh khai báo thuộc tính (`in property <length> tên: ...`).
+PROPERTY_DECLARATION = re.compile(r"\s*(?:(?:in|out|in-out|private|public|protected)\s+)?property\s*<.*>\s*", re.S)
+# Phép so sánh và chỗ ngắt vế của một biểu thức: độ dài trong một vế có so sánh (`self.width < 480px`
+# trong điều kiện `if` hay toán tử `?:`) là mốc kích thước, không phải giá trị của thuộc tính.
+COMPARISON = re.compile(r"<=(?!>)|>=|==|!=|(?<![<=-])<(?![=>])|(?<![-=<])>(?!=)")
+OPERAND_BREAK = re.compile(r"[?:;{},()]|&&|\|\||(?<![\w-])(?:return|if|else)(?![\w-])")
 # Độ dài khác 0 viết thẳng: 12px, 1.5phx, 2rem... (0px, 0 thì được).
 LENGTH_LITERAL = re.compile(r"(?<![\w.-])(\d+(?:\.\d+)?)\s*(px|phx|rem|pt)(?![\w-])")
 
@@ -201,20 +208,41 @@ def bare_color_names(code):
             if not any(name == scoped and begin <= offset < end for scoped, begin, end in parameters)]
 
 
+def starts_binding(code, start):
+    """Tên ở `start` có mở đầu một binding `tên: ...` không: đứng đầu câu lệnh, đầu trường của struct
+    hay tham số, hoặc ngay sau `property <T>`. Tên trong điều kiện state (`s when self.width < tên:
+    { ... }`), trong vế của `?:` hay sau `if`/`for` thì không."""
+    if not code[max(code.rfind(mark, 0, start) for mark in ";{}[](,") + 1:start].strip():
+        return True
+    statement = code[max(code.rfind(mark, 0, start) for mark in ";{}") + 1:start]
+    return PROPERTY_DECLARATION.fullmatch(statement) is not None
+
+
 def assignments(code):
     """(tên, đầu, cuối) của biểu thức mọi phép gán thuộc tính, xếp theo vị trí. Khối binding `tên: {
     ... }` lấy trọn tới dấu `}` đóng khối, để `font-size: { return 99px; }` bị kiểm như `font-size: 99px;`.
-    Điều kiện của state (`states [ s when tên: { ... } ]`) không phải phép gán nên bỏ qua."""
+    Phép gán lồng trong khối đó đứng sau trong danh sách."""
     found = []
     for pattern in (ASSIGNMENT, CALLBACK_ASSIGNMENT):
         for match in pattern.finditer(code):
+            if pattern is ASSIGNMENT and not starts_binding(code, match.start()):
+                continue
             start, end = match.span(2)
             if code[start:end].strip() == "" and code.startswith("{", end):
-                if re.search(r"(?<![\w-])when\s*$", code[:match.start()]):
-                    continue
                 end = block_end(code, end + 1)
             found.append((match.start(), match.group(1), start, end))
     return [(name, start, end) for _, name, start, end in sorted(found)]
+
+
+def comparison_operands(code, start, end):
+    """Các đoạn [đầu, cuối) của biểu thức trong [start, end) là một vế có phép so sánh."""
+    spans, begin = [], start
+    for stop in [match for match in OPERAND_BREAK.finditer(code, start, end)] + [None]:
+        finish = stop.start() if stop else end
+        if COMPARISON.search(code, begin, finish):
+            spans.append((begin, finish))
+        begin = stop.end() if stop else end
+    return spans
 
 
 def color_literals(code):
@@ -240,13 +268,14 @@ def find_literals(text):
         kind = property_kind(name)
         if kind is None and any(begin <= start < finish for begin, finish in globals_):
             kind = "token-length"
-        if kind is None:
-            continue
+        conditions = comparison_operands(code, start, end)
         for length in LENGTH_LITERAL.finditer(code, start, end):
-            if float(length.group(1)) != 0:
-                # Một độ dài nằm trong nhiều phép gán lồng nhau thì tính một lần, theo phép gán trong cùng.
-                lengths[length.start()] = (kind, normalize_length(length.group(1), length.group(2)))
-    found += [(line_of(offset), kind, value) for offset, (kind, value) in lengths.items()]
+            # Một độ dài nằm trong nhiều phép gán lồng nhau thì theo phép gán trong cùng (đứng sau), kể cả
+            # khi phép gán đó không thuộc diện kiểm (`width: 100px` trong thân một khối binding).
+            counted = (kind is not None and float(length.group(1)) != 0
+                       and not any(begin <= length.start() < finish for begin, finish in conditions))
+            lengths[length.start()] = (kind, normalize_length(length.group(1), length.group(2))) if counted else None
+    found += [(line_of(offset), *entry) for offset, entry in lengths.items() if entry]
     return sorted(found)
 
 

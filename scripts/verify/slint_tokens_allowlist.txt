@@ -58,7 +58,7 @@ pending gallery_settings.slint font-size 1  # written before design_tokens.slint
 pending gallery_view.slint color 79  # written before design_tokens.slint; migrate to tokens
 pending gallery_view.slint font-size 40  # written before design_tokens.slint; migrate to tokens
 pending gallery_view.slint radius 5  # written before design_tokens.slint; migrate to tokens
-pending gallery_view.slint spacing 9  # written before design_tokens.slint; migrate to tokens
+pending gallery_view.slint spacing 8  # written before design_tokens.slint; migrate to tokens
 pending group_filter.slint color 10  # written before design_tokens.slint; migrate to tokens
 pending group_filter.slint font-size 9  # written before design_tokens.slint; migrate to tokens
 pending group_filter.slint spacing 1  # written before design_tokens.slint; migrate to tokens

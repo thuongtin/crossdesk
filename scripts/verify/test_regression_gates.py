@@ -305,6 +305,18 @@ class SlintLengthBindingTest(unittest.TestCase):
          [("spacing", "4px")]),
         ("comparison and two-way binding", "T { if a == 4px: Rectangle {} x <=> root.spacing; }", []),
         ("zero length", "Rectangle { border-width: 0px; }", []),
+        ("width breakpoint in a block condition (PR 34 Devin)",
+         "R { border-radius: { if self.width < 480px { return Radius.control; } return Radius.large; } }", []),
+        ("literal returned under a width breakpoint",
+         "R { border-radius: { if (self.width < 480px) { return 6px; } return Radius.large; } }", [("radius", "6px")]),
+        ("width breakpoint in a ternary", "T { padding: self.width >= 600px ? Space.lg : 6px; }", [("spacing", "6px")]),
+        ("state condition comparing to a spacing property (PR 34 Devin)",
+         "T { states [ compact when self.width < compact-spacing: { width: 100px; padding: 4px; } ] }",
+         [("spacing", "4px")]),
+        ("ternary branch name inside a block binding", "T { font-size: { return a ? small : 4px; } }",
+         [("font-size", "4px")]),
+        ("property declarations", "T { in property <[length]> sizes: [4px]; out property <length> gap-spacing: 8px; }",
+         [("spacing", "8px")]),
     )
 
     def test_cases(self):
