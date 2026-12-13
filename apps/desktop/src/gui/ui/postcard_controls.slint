@@ -141,9 +141,16 @@ export component PostcardSectionTitle inherits Rectangle {
     in property <length> room: 100000px;
     in property <length> min-size: Type.body;
     in property <length> max-size: Type.heading;
+    // Trần cỡ chữ chung cho mọi tiêu đề mục trên cùng màn hình: màn hình truyền vào min của các
+    // fitted-size để tiêu đề nào cũng cùng cỡ, kể cả khi chỉ một tiêu đề phải co vì thiếu chỗ.
+    in property <length> shared-size: root.max-size;
     out property <length> font-size: label.font-size;
     // Chừa 5% cho sai số làm tròn nét chữ khi thu nhỏ.
     private property <float> fit: 0.95 * root.room / max(1px, metrics.preferred-width);
+    // Cỡ chữ vừa chỗ của riêng tiêu đề này, chưa áp shared-size (không phụ thuộc shared-size nên
+    // màn hình lấy min được mà không tạo vòng binding).
+    out property <length> fitted-size: root.fit >= 1 ? root.max-size
+        : clamp(root.max-size * root.fit, root.min-size, root.max-size);
     height: ControlSize.regular;
     width: min(label.preferred-width, root.room);
     metrics := Text {
@@ -153,7 +160,7 @@ export component PostcardSectionTitle inherits Rectangle {
     label := Text {
         width: parent.width; height: parent.height;
         text: root.text;
-        font-size: root.fit >= 1 ? root.max-size : clamp(root.max-size * root.fit, root.min-size, root.max-size);
+        font-size: min(root.fitted-size, root.shared-size);
         font-weight: Type.semibold;
         color: Palette.text;
         vertical-alignment: center;

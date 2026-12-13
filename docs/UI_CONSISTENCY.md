@@ -61,6 +61,7 @@ Tổng cộng 1153 chỗ viết cứng trong 30 tệp. Sau PR A còn 1119 chỗ 
 | M5 | Thanh công cụ, ID mode / IP mode | Khung vuông viền dày bao hai nửa, nửa chọn phủ kín tới viền, không có lề trong | PR A: cùng `PostcardSegmented` với M1, cao 40px như DeskHub và More |
 | M6 | Thanh công cụ, More | Nền trắng trong khi DeskHub và trang là nền giấy | PR A: nền `Palette.canvas` |
 | M7 | This device | Tiêu đề tự đặt cỡ, không cùng thành phần với Recent Devices | PR A: `PostcardSectionTitle` |
+| M16 | Recent Devices, This device (tiếng Việt) | Thấy trên ảnh app thật sau bước đầu của PR A: công tắc rộng ra theo nhãn 13px nên "Kết nối gần đây" co còn chừng 16px trong khi "Màn hình máy này" vẫn 24px, hai tiêu đề mục cùng màn hình khác cỡ | PR A: `PostcardSectionTitle.shared-size`, màn hình truyền min `fitted-size` của hai tiêu đề; công tắc Outgoing/Incoming dùng `segment-padding: Space.sm` |
 | M8 | View only | Công tắc bo tròn xám kiểu Workbench giữa giao diện góc vuông | PR B: `PostcardSwitch` |
 | M9 | Thanh trạng thái | Nền `white`, viền trên `WorkbenchStyle.separator` khác đường kẻ của trang; nhãn New version là viên thuốc xanh bo tròn | PR B: nền giấy, viền `Palette.border`, nhãn dùng màu nhấn |
 | M10 | Thẻ Recent Devices | Nhãn Online/Offline và nút "..." nền trắng; nút phát nền `#eee5d7`, nút mũi tên nền nhấn: ba kiểu nút trong một thẻ | PR B: `PostcardButton` ghost và primary |
@@ -113,4 +114,5 @@ Tổng cộng 1153 chỗ viết cứng trong 30 tệp. Sau PR A còn 1119 chỗ 
 
 - `slint-tokens` (`scripts/verify/slint_tokens_gate.py`): chặn màu, bán kính, độ dày viền, cỡ chữ và khoảng cách viết cứng ngoài `design_tokens.slint`. Trên `origin/mcp` gate FAIL vì chưa có module token; khi thêm module token và một allowlist chưa có dòng `pending`, nó liệt kê đủ 1153 chỗ.
 - `slint-layout`: `slint_segmented_probe.h` đo mọi `PostcardSegmented` ở 100%, 125%, 150%, 1366x768 và 1280x800, mọi ngôn ngữ (gồm EN và VI).
+- `slint-layout`: `slint_main_window_layout_test` đặt cùng một chuỗi cho Recent Devices và This device rồi so bề rộng nét chữ, để hai tiêu đề mục luôn cùng cỡ ở mọi ngôn ngữ và cấu hình màn hình (M16).
 - Những gì chưa kiểm được bằng máy: xem mục "Chưa phủ" trong [VERIFY.md](VERIFY.md).

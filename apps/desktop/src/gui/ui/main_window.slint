@@ -8,7 +8,7 @@ import { FeedbackPanel, FeedbackStrings } from "feedback_panel.slint";
 import { UiRadius } from "ui_radius.slint";
 import { WorkbenchNotice, WorkbenchTooltip } from "workbench_controls.slint";
 import { PostcardStyle as WorkbenchStyle, PostcardCard as WorkbenchCard, PostcardButton as WorkbenchButton, PostcardSegmented, PostcardSectionTitle } from "postcard_controls.slint";
-import { ControlSize, Type } from "design_tokens.slint";
+import { ControlSize, Space, Type } from "design_tokens.slint";
 import { DetailPopup, DetailPopupRow } from "detail_popup.slint";
 import { GalleryStrings } from "device_strings.slint";
 import { DeviceCardStyle } from "device_card_actions.slint";
@@ -1016,6 +1016,9 @@ export component MainWindow inherits Window {
     callback close-main-window;
 
     private property <bool> menu-open: false;
+    // Hai tiêu đề mục của màn hình chính (Recent Devices, This device) dùng chung một cỡ: tiêu đề
+    // nào phải co vì thiếu chỗ thì tiêu đề kia co theo, không để hai cỡ chữ lệch nhau cạnh nhau.
+    private property <length> section-title-size: min(local-title.fitted-size, recent-heading.fitted-size);
     in-out property <bool> settings-open: false;
     in-out property <int> settings-tab: 0;
     private property <length> settings-scroll-y: 0px;
@@ -1542,7 +1545,10 @@ export component MainWindow inherits Window {
                 // cắt, và phụ đề nằm dưới chân chữ đó thay vì đè lên. Tiêu đề vẫn canh trên nên không dời.
                 // Cùng kiểu tiêu đề mục với "Recent Devices"; hàng cao 36px canh giữa nên tâm chữ
                 // vẫn ở y = 29px như trước và chân chữ (y, g) không bị cắt.
-                PostcardSectionTitle { x: 16px; y: 11px; room: parent.width - 32px; text: UiStrings.local-desktop; }
+                local-title := PostcardSectionTitle {
+                    x: 16px; y: 11px; room: parent.width - 32px; text: UiStrings.local-desktop;
+                    shared-size: root.section-title-size;
+                }
                 Text { x: 16px; y: 43px; width: parent.width - 32px; height: 18px; text: root.lan-mode ? GalleryStrings.texts[69] : GalleryStrings.texts[70]; font-size: 11px; color: WorkbenchStyle.muted-text; overflow: elide; }
                 local-address-label := Text {
                     x: 16px; y: 62px;
@@ -1986,11 +1992,15 @@ export component MainWindow inherits Window {
                 x: 20px; y: 0px;
                 room: recent-group-filter.x - history-switch.width - self.x - 24px;
                 text: UiStrings.recent-connections;
+                shared-size: root.section-title-size;
             }
             history-switch := PostcardSegmented {
                 x: recent-heading.x + recent-heading.width + 12px;
                 y: (recent-heading.height - self.height) / 2;
                 width: min(max(174px, self.preferred-track-width), recent-group-filter.x - 134px);
+                // Đệm nhãn hẹp hơn mặc định: nhãn tiếng Việt dài, mỗi px của thanh này là một px
+                // tiêu đề "Kết nối gần đây" phải co lại.
+                segment-padding: Space.sm;
                 current-index: root.recent-incoming ? 1 : 0;
                 first-label: GalleryStrings.texts[245];
                 second-label: GalleryStrings.texts[242];
