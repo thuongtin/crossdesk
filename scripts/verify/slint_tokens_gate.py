@@ -66,9 +66,12 @@ DECLARATION_WORDS = frozenset("callback changed component enum export function g
                               "private property protected public pure struct".split())
 # Thân `enum X { ... }`: mọi tên trong đó là biến thể đang được khai báo (`enum Led { green, red }`).
 ENUM_BODY = re.compile(r"(?<![\w-])enum\s+[A-Za-z_][\w-]*\s*\{[^}]*\}")
-# Gán thuộc tính `tên: biểu thức` (cả khai báo `in property <length> tên: biểu thức`). Biểu thức dừng
-# ở `;`, `{` hoặc `}`; `<=>` (liên kết hai chiều) không phải gán giá trị.
+# Gán thuộc tính `tên: biểu thức` (cả khai báo `in property <length> tên: biểu thức`) và gán trong
+# thân callback `root.tên = biểu thức` (cả `+=`, `-=`...). Biểu thức dừng ở `;`, `{` hoặc `}`; nếu ngay
+# sau dấu gán là `{` thì đó là khối binding (`tên: { return 12px; }`) và cả khối là biểu thức (xem
+# assignments). `<=>`, `==`, `=>`, `:=` không phải gán giá trị.
 ASSIGNMENT = re.compile(r"(?<![\w.-])([a-z][\w-]*)\s*:(?![=:])([^;{}]*)")
+CALLBACK_ASSIGNMENT = re.compile(r"(?<![\w-])([a-z][\w-]*)\s*[-+*/]?=(?![=>])([^;{}]*)")
 # Độ dài khác 0 viết thẳng: 12px, 1.5phx, 2rem... (0px, 0 thì được).
 LENGTH_LITERAL = re.compile(r"(?<![\w.-])(\d+(?:\.\d+)?)\s*(px|phx|rem|pt)(?![\w-])")
 
@@ -198,6 +201,22 @@ def bare_color_names(code):
             if not any(name == scoped and begin <= offset < end for scoped, begin, end in parameters)]
 
 
+def assignments(code):
+    """(tên, đầu, cuối) của biểu thức mọi phép gán thuộc tính, xếp theo vị trí. Khối binding `tên: {
+    ... }` lấy trọn tới dấu `}` đóng khối, để `font-size: { return 99px; }` bị kiểm như `font-size: 99px;`.
+    Điều kiện của state (`states [ s when tên: { ... } ]`) không phải phép gán nên bỏ qua."""
+    found = []
+    for pattern in (ASSIGNMENT, CALLBACK_ASSIGNMENT):
+        for match in pattern.finditer(code):
+            start, end = match.span(2)
+            if code[start:end].strip() == "" and code.startswith("{", end):
+                if re.search(r"(?<![\w-])when\s*$", code[:match.start()]):
+                    continue
+                end = block_end(code, end + 1)
+            found.append((match.start(), match.group(1), start, end))
+    return [(name, start, end) for _, name, start, end in sorted(found)]
+
+
 def color_literals(code):
     """Danh sách (vị trí, giá trị) của mọi màu viết thẳng: hex, hàm màu, Colors.x và tên màu trần."""
     found = [(match.start(), match.group(0).lower()) for match in HEX_COLOR.finditer(code)]
@@ -216,17 +235,18 @@ def find_literals(text):
         return code.count("\n", 0, offset) + 1
 
     found = [(line_of(offset), "color", value) for offset, value in color_literals(code)]
-    for match in ASSIGNMENT.finditer(code):
-        kind = property_kind(match.group(1))
-        if kind is None and any(begin <= match.start() < end for begin, end in globals_):
+    lengths = {}
+    for name, start, end in assignments(code):
+        kind = property_kind(name)
+        if kind is None and any(begin <= start < finish for begin, finish in globals_):
             kind = "token-length"
         if kind is None:
             continue
-        for length in LENGTH_LITERAL.finditer(match.group(2)):
-            if float(length.group(1)) == 0:
-                continue
-            found.append((line_of(match.start(2) + length.start()), kind,
-                          normalize_length(length.group(1), length.group(2))))
+        for length in LENGTH_LITERAL.finditer(code, start, end):
+            if float(length.group(1)) != 0:
+                # Một độ dài nằm trong nhiều phép gán lồng nhau thì tính một lần, theo phép gán trong cùng.
+                lengths[length.start()] = (kind, normalize_length(length.group(1), length.group(2)))
+    found += [(line_of(offset), kind, value) for offset, (kind, value) in lengths.items()]
     return sorted(found)
 
 

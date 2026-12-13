@@ -290,6 +290,30 @@ class SlintBareColorNameTest(unittest.TestCase):
                 self.assertEqual([name for _, name in found], expected)
 
 
+class SlintLengthBindingTest(unittest.TestCase):
+    """Độ dài viết thẳng bị bắt ở mọi dạng gán: binding thường, khối binding, gán trong callback."""
+
+    CASES = (
+        ("plain binding", "Text { font-size: 12px; }", [("font-size", "12px")]),
+        ("ternary", "Text { font-size: a ? 12px : 14px; }", [("font-size", "12px"), ("font-size", "14px")]),
+        ("block binding", "Text { font-size: { return 99px; } }", [("font-size", "99px")]),
+        ("nested block binding", "Rectangle { border-radius: { if (a) { return 17px; } return 3px; } }",
+         [("radius", "17px"), ("radius", "3px")]),
+        ("callback assignment", "T { clicked => { root.font-size = 13px; self.spacing += 2px; } }",
+         [("font-size", "13px"), ("spacing", "2px")]),
+        ("state condition is not a binding", "T { states [ s when compact-spacing: { padding: 4px; } ] }",
+         [("spacing", "4px")]),
+        ("comparison and two-way binding", "T { if a == 4px: Rectangle {} x <=> root.spacing; }", []),
+        ("zero length", "Rectangle { border-width: 0px; }", []),
+    )
+
+    def test_cases(self):
+        for description, code, expected in self.CASES:
+            with self.subTest(description):
+                found = slint_tokens_gate.find_literals(code)
+                self.assertEqual([(kind, value) for _, kind, value in found], expected)
+
+
 class ProveScenariosTest(unittest.TestCase):
     """Giữ các kịch bản của prove_regressions.py khớp với cây mã mà không phải biên dịch gì.
 
