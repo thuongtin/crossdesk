@@ -1,0 +1,49 @@
+import { LineEdit } from "std-widgets.slint";
+import { FlatSurface } from "ui_surface.slint";
+import { Palette, Radius, ControlSize, Type } from "design_tokens.slint";
+
+// Ô nhập chữ dùng chung. Giữ LineEdit chuẩn bên trong để không mất hành vi sẵn có: chọn chữ,
+// clipboard, menu chuột phải, nút xoá, IME. Khung, nền và viền theo Postcard: nền `field` (sáng lên
+// `field-focus` khi có focus), viền 1px `border`, viền 2px `accent` khi có focus, góc vuông.
+export component PostcardInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> enabled: true;
+    in property <length> font-size: Type.body;
+    in property <color> normal-outline-color: Palette.border;
+    out property <bool> has-focus: editor.has-focus;
+    callback accepted();
+    callback edited();
+    height: ControlSize.regular;
+    border-radius: Radius.control;
+    background: Palette.field;
+    clip: true;
+    forward-focus: editor;
+
+    // Lùi LineEdit ra ngoài 2px mỗi phía để cắt bỏ viền bo góc và vạch focus riêng của Fluent.
+    editor := LineEdit {
+        x: -2px; y: -2px;
+        width: parent.width + 4px; height: parent.height + 4px;
+        text <=> root.text;
+        placeholder-text: root.placeholder-text;
+        input-type: root.input-type;
+        enabled: root.enabled;
+        font-size: root.font-size;
+        accepted => { root.accepted(); }
+        edited => { root.edited(); }
+    }
+    // Lớp phủ chỉ để hiển thị, đưa nền trắng của LineEdit về màu `field` (xem Palette.line-edit-tint).
+    Rectangle {
+        width: parent.width; height: parent.height;
+        background: !root.enabled ? transparent
+            : editor.has-focus ? Palette.line-edit-focus-tint : Palette.line-edit-tint;
+    }
+    FlatSurface {
+        width: parent.width; height: parent.height;
+        border-radius: root.border-radius;
+        outline-color: editor.has-focus ? Palette.accent : root.normal-outline-color;
+        outline-focused: editor.has-focus;
+        background: transparent;
+    }
+}
