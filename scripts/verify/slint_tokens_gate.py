@@ -39,8 +39,10 @@ KINDS = ("color", "radius", "border-width", "font-size", "spacing", "token-lengt
 HEX_COLOR = re.compile(r"(?<![\w#-])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\w-])")
 COLOR_FUNCTION = re.compile(r"(?<![\w.-])(?:rgba?|hsla?|hsv)\s*\(")
 NAMED_COLOR = re.compile(r"(?<![\w.-])Colors\.(?!transparent\b)[A-Za-z][\w-]*")
-# Slint cũng nhận tên màu CSS viết trần (`color: white;`) ở chỗ cần màu, nên tên trần trong vế phải
-# của một phép gán cũng là màu viết cứng. `transparent` không phải giá trị thiết kế nên không có ở đây.
+# Slint cũng nhận tên màu CSS viết trần ở chỗ cần màu (`color: white;`, `{ return white; }`,
+# `root.tint = white;`), nên mọi tên trần trùng tên màu CSS đều là màu viết cứng, trừ khi nó là tên
+# thuộc tính hay id phần tử (xem bare_color_names). `transparent` không phải giá trị thiết kế nên không
+# có ở đây.
 CSS_COLOR_NAMES = frozenset("""
     aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown
     burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan
@@ -59,6 +61,9 @@ CSS_COLOR_NAMES = frozenset("""
     teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen
 """.split())
 BARE_IDENTIFIER = re.compile(r"(?<![\w.-])[a-z][a-z]*(?![\w.(-])")
+# Từ đứng trước một tên đang được khai báo (`property <color> red`, `callback red`), không phải giá trị.
+DECLARATION_WORDS = frozenset("callback changed component enum export function global import in in-out out "
+                              "private property protected public pure struct".split())
 # Gán thuộc tính `tên: biểu thức` (cả khai báo `in property <length> tên: biểu thức`). Biểu thức dừng
 # ở `;`, `{` hoặc `}`; `<=>` (liên kết hai chiều) không phải gán giá trị.
 ASSIGNMENT = re.compile(r"(?<![\w.-])([a-z][\w-]*)\s*:(?![=:])([^;{}]*)")
@@ -122,16 +127,31 @@ def global_spans(code):
     return spans
 
 
+def bare_color_names(code):
+    """Danh sách (vị trí, tên) của mọi tên màu CSS viết trần trong mã đã bỏ chuỗi và chú thích, ở bất kỳ
+    đâu (biểu thức, khối binding, thân callback, gradient), trừ tên thuộc tính hay trường (`red: ...`
+    ngay sau `{`, `;`, `}`, `,`, `[`), id phần tử (`red := ...`) và tên đang được khai báo."""
+    found = []
+    for match in BARE_IDENTIFIER.finditer(code):
+        if match.group(0) not in CSS_COLOR_NAMES:
+            continue
+        before = code[:match.start()].rstrip()
+        after = code[match.end():].lstrip()
+        if before.endswith(">") or re.search(r"[\w-]*$", before).group(0) in DECLARATION_WORDS:
+            continue
+        if after.startswith(":=") or (after.startswith(":") and (not before or before[-1] in "{};,[")):
+            continue
+        found.append((match.start(), match.group(0)))
+    return found
+
+
 def color_literals(code):
     """Danh sách (vị trí, giá trị) của mọi màu viết thẳng: hex, hàm màu, Colors.x và tên màu trần."""
     found = [(match.start(), match.group(0).lower()) for match in HEX_COLOR.finditer(code)]
     found += [(match.start(), color_call(code, match.start(), match.end() - 1))
               for match in COLOR_FUNCTION.finditer(code)]
     found += [(match.start(), match.group(0)) for match in NAMED_COLOR.finditer(code)]
-    for match in ASSIGNMENT.finditer(code):
-        found += [(match.start(2) + name.start(), name.group(0))
-                  for name in BARE_IDENTIFIER.finditer(match.group(2)) if name.group(0) in CSS_COLOR_NAMES]
-    return found
+    return found + bare_color_names(code)
 
 
 def find_literals(text):
