@@ -64,6 +64,8 @@ BARE_IDENTIFIER = re.compile(r"(?<![\w.-])[a-z][a-z]*(?![\w.(-])")
 # Từ đứng trước một tên đang được khai báo (`property <color> red`, `callback red`), không phải giá trị.
 DECLARATION_WORDS = frozenset("callback changed component enum export function global import in in-out out "
                               "private property protected public pure struct".split())
+# Thân `enum X { ... }`: mọi tên trong đó là biến thể đang được khai báo (`enum Led { green, red }`).
+ENUM_BODY = re.compile(r"(?<![\w-])enum\s+[A-Za-z_][\w-]*\s*\{[^}]*\}")
 # Gán thuộc tính `tên: biểu thức` (cả khai báo `in property <length> tên: biểu thức`). Biểu thức dừng
 # ở `;`, `{` hoặc `}`; `<=>` (liên kết hai chiều) không phải gán giá trị.
 ASSIGNMENT = re.compile(r"(?<![\w.-])([a-z][\w-]*)\s*:(?![=:])([^;{}]*)")
@@ -127,22 +129,71 @@ def global_spans(code):
     return spans
 
 
+def block_end(code, start):
+    """Vị trí ngay sau dấu `}` đóng khối `{ ... }` đang bao quanh `start` (cuối tệp nếu không có)."""
+    depth = 0
+    for index in range(start, len(code)):
+        if code[index] == "{":
+            depth += 1
+        elif code[index] == "}":
+            if depth == 0:
+                return index + 1
+            depth -= 1
+    return len(code)
+
+
+def open_bracket(code, start):
+    """Dấu ngoặc mở `(`, `[` hoặc `{` gần nhất chưa đóng trước `start` (chuỗi rỗng nếu không có)."""
+    depth = 0
+    for index in range(start - 1, -1, -1):
+        if code[index] in ")]}":
+            depth += 1
+        elif code[index] in "([{":
+            if depth == 0:
+                return code[index]
+            depth -= 1
+    return ""
+
+
+def parameter_scope_end(code, start):
+    """Cuối thân hàm của tham số ở `start` (`function f(red: bool) { ... }`): sau dấu `)` đóng danh
+    sách tham số, khối `{ ... }` kế tiếp là nơi tên tham số được dùng."""
+    depth, index = 0, start
+    while index < len(code) and not (code[index] == ")" and depth == 0):
+        depth += {"(": 1, ")": -1}.get(code[index], 0)
+        index += 1
+    brace = code.find("{", index)
+    if brace < 0 or ";" in code[index + 1:brace]:
+        return index
+    return block_end(code, brace + 1)
+
+
 def bare_color_names(code):
     """Danh sách (vị trí, tên) của mọi tên màu CSS viết trần trong mã đã bỏ chuỗi và chú thích, ở bất kỳ
-    đâu (biểu thức, khối binding, thân callback, gradient), trừ tên thuộc tính hay trường (`red: ...`
-    ngay sau `{`, `;`, `}`, `,`, `[`), id phần tử (`red := ...`) và tên đang được khai báo."""
-    found = []
+    đâu (biểu thức, khối binding, thân callback, gradient). Không tính: tên thuộc tính hay trường
+    (`red: ...` ngay sau `{`, `;`, `}`, `,`, `[`), biến thể enum, và tên đang được khai báo (`property
+    <bool> red`, `red := Rectangle`, tham số `function f(red: bool)`) cùng mọi lần dùng lại tên đó trong
+    phạm vi của nó (khối bao quanh khai báo, hay thân hàm với tham số), vì ở đó tên trỏ tới khai báo chứ
+    không phải màu."""
+    enums = [match.span() for match in ENUM_BODY.finditer(code)]
+    candidates, scopes = [], []
     for match in BARE_IDENTIFIER.finditer(code):
-        if match.group(0) not in CSS_COLOR_NAMES:
+        name = match.group(0)
+        if name not in CSS_COLOR_NAMES or any(begin <= match.start() < end for begin, end in enums):
             continue
         before = code[:match.start()].rstrip()
         after = code[match.end():].lstrip()
-        if before.endswith(">") or re.search(r"[\w-]*$", before).group(0) in DECLARATION_WORDS:
+        if (before.endswith(">") or re.search(r"[\w-]*$", before).group(0) in DECLARATION_WORDS
+                or after.startswith(":=")):
+            scopes.append((name, match.start(), block_end(code, match.end())))
             continue
-        if after.startswith(":=") or (after.startswith(":") and (not before or before[-1] in "{};,[")):
+        if after.startswith(":") and (not before or before[-1] in "{};,[("):
+            if before and before[-1] in ",(" and open_bracket(code, match.start()) == "(":
+                scopes.append((name, match.start(), parameter_scope_end(code, match.end())))
             continue
-        found.append((match.start(), match.group(0)))
-    return found
+        candidates.append((match.start(), name))
+    return [(offset, name) for offset, name in candidates
+            if not any(name == scoped and begin <= offset < end for scoped, begin, end in scopes)]
 
 
 def color_literals(code):

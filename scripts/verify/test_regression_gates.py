@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prove_regressions  # noqa: E402
 import regression_gates as gates  # noqa: E402
 import run_checks  # noqa: E402
+import slint_tokens_gate  # noqa: E402
 
 
 def flagged(script):
@@ -245,6 +246,41 @@ class RemoteRunTest(unittest.TestCase):
             self.assertFalse((run_dir / "tree.tgz").exists())
             self.assertFalse(stale.exists())
             self.assertTrue(fresh.exists())
+
+
+class SlintBareColorNameTest(unittest.TestCase):
+    """Bộ quét tên màu trần của cổng slint-tokens: bắt màu viết bằng tên ở mọi chỗ là giá trị, nhưng
+    không báo nhầm tên trùng tên màu mà thực ra là khai báo (biến thể enum, tham số, thuộc tính, id)."""
+
+    # Mỗi ca: (mô tả, mã Slint, các màu bị báo).
+    CASES = [
+        ("assignment", "component A { Rectangle { background: white; } }", ["white"]),
+        ("binding block", "component A { property <color> c: { return white; } }", ["white"]),
+        ("ternary", "component A { property <color> c: x ? (white) : black; }", ["white", "black"]),
+        ("enum variants", "export enum ConnectionIndicator { green, orange, red }\n", []),
+        ("enum variant in use", "component A { property <ConnectionIndicator> s: ConnectionIndicator.red; }", []),
+        ("function parameters and their use",
+         "component A { function pick(red: bool, green: int) -> int { return red ? green : 1; } }", []),
+        ("color after a function that has a color-named parameter",
+         "component A { function pick(red: bool) -> int { return red ? 1 : 2; } Rectangle { background: red; } }",
+         ["red"]),
+        ("callback parameter, then a color", "component A { callback tint(white: bool); Rectangle { background: white; } }",
+         ["white"]),
+        ("property named like a color, used in its component",
+         "component A { in property <bool> white; Rectangle { visible: white; } }", []),
+        ("property named like a color in another component",
+         "component A { in property <bool> white; }\ncomponent B { Rectangle { background: white; } }", ["white"]),
+        ("element id", "component A { white := Rectangle {} Text { color: white.background; } }", []),
+        ("struct field", "struct S { red: color, white: int }", []),
+        ("struct literal field, then a color",
+         "component A { property <S> s: { red: 1 }; Rectangle { background: red; } }", ["red"]),
+    ]
+
+    def test_cases(self):
+        for description, code, expected in self.CASES:
+            with self.subTest(description):
+                found = slint_tokens_gate.bare_color_names(slint_tokens_gate.blank_strings_and_comments(code))
+                self.assertEqual([name for _, name in found], expected)
 
 
 class ProveScenariosTest(unittest.TestCase):
