@@ -1,39 +1,38 @@
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
-import { PostcardStyle } from "postcard_controls.slint";
-import { CompactButton, FontAwesomeIcons, ControlStyle } from "common.slint";
-import { WorkbenchTooltip } from "workbench_controls.slint";
+import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
+import { FontAwesomeIcons } from "common.slint";
+import { PostcardButton, PostcardTooltip } from "postcard_button.slint";
+import { Palette, Radius, Space, Type, ControlSize } from "design_tokens.slint";
 
 export struct GalleryMenuItem { label: string, enabled: bool, disabled-reason: string }
 
 export component GalleryMenuButton inherits Rectangle {
     in property <string> text;
-    in property <bool> primary: false;
     in property <bool> enabled: true;
     in property <bool> opens-up: false;
     in property <bool> compact-trigger: false;
     in property <bool> compact-menu: false;
     in property <bool> postcard: false;
     in property <length> menu-width: 200px;
-    in property <length> horizontal-padding: 12px;
+    in property <length> horizontal-padding: Space.md;
     out property <length> preferred-button-width: ceil(button-label.preferred-width / 1px) * 1px + root.horizontal-padding * 2 + 18px;
+    private property <bool> keyboard-focus: false;
     in property <[GalleryMenuItem]> items;
     in property <[string]> item-icons;
     in property <int> destructive-index: -1;
     out property <bool> menu-open: popup.is-open;
     private property <length> row-height: root.compact-menu ? 24px : 30px;
-    private property <length> menu-padding: root.compact-menu ? 3px : 4px;
-    private property <length> divider-spacing: root.compact-menu ? 5px : 7px;
+    private property <length> menu-padding: root.compact-menu ? Space.xxs : Space.xs;
+    private property <length> divider-spacing: root.compact-menu ? Space.xs : Space.sm;
     private property <int> current-index: 0;
-    private property <color> idle-fill: root.postcard ? PostcardStyle.surface : white;
-    private property <color> hover-fill: root.postcard ? PostcardStyle.hover-surface : ControlStyle.hover;
-    private property <color> pressed-fill: root.postcard ? PostcardStyle.pressed-surface : ControlStyle.pressed;
-    private property <color> border-ink: root.postcard ? PostcardStyle.separator : UiSurface.edge;
-    private property <length> menu-radius: root.postcard ? PostcardStyle.corner-radius : UiRadius.menu;
+    private property <color> idle-fill: Palette.surface;
+    private property <color> hover-fill: Palette.hover;
+    private property <color> pressed-fill: Palette.pressed;
+    private property <color> border-ink: Palette.border;
+    private property <length> menu-radius: Radius.control;
     callback opened;
     callback selected(int);
 
-    height: 24px;
+    height: ControlSize.dense;
     forward-focus: trigger-focus;
     accessible-role: button;
     accessible-label: root.text;
@@ -77,39 +76,50 @@ export component GalleryMenuButton inherits Rectangle {
     trigger-focus := FocusScope {
         enabled: root.enabled;
         key-pressed(event) => { return root.handle-key(event); }
-        if !root.compact-trigger: CompactButton {
+        focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+        focus-lost => { root.keyboard-focus = false; }
+        // Nền và viền của nút mở menu lấy từ PostcardButton; nhãn và mũi tên vẽ chồng lên vì nút
+        // cần chừa chỗ cho mũi tên. FocusScope này giữ focus nên nút không tự nhận focus và không
+        // lặp lại vai trò button cho trình đọc màn hình.
+        if !root.compact-trigger: PostcardButton {
             width: parent.width; height: parent.height;
-            border-radius: root.postcard ? PostcardStyle.corner-radius : UiRadius.control;
-            enabled: root.enabled; primary: root.primary;
-            clicked => { trigger-focus.focus(); root.open-menu(); }
+            enabled: root.enabled;
+            selected: popup.is-open;
+            focusable: false;
+            external-focus: trigger-focus.has-focus && root.keyboard-focus;
+            accessible-role: none;
+            clicked => { trigger-focus.focus(); root.keyboard-focus = false; root.open-menu(); }
         }
         button-label := Text {
             visible: !root.compact-trigger;
             x: root.horizontal-padding; width: parent.width - root.horizontal-padding * 2 - 18px; height: parent.height;
-            text: root.text; color: root.enabled ? #24272d : #8e9298;
-            font-size: 11px; overflow: elide; horizontal-alignment: center; vertical-alignment: center;
+            text: root.text; color: popup.is-open ? Palette.accent-text : Palette.text;
+            opacity: root.enabled ? 1 : 0.45;
+            font-size: Type.body; font-weight: Type.medium;
+            overflow: elide; horizontal-alignment: center; vertical-alignment: center;
         }
         Text {
             visible: !root.compact-trigger;
             x: parent.width - root.horizontal-padding - 12px; width: 12px; height: parent.height;
             text: root.opens-up ? FontAwesomeIcons.angle-up : FontAwesomeIcons.angle-down;
-            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 9px;
-            color: root.enabled ? #62666d : #8e9298;
+            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: Type.caption;
+            color: popup.is-open ? Palette.accent : Palette.icon-muted;
+            opacity: root.enabled ? 1 : 0.45;
             horizontal-alignment: center; vertical-alignment: center;
         }
         if root.compact-trigger: FlatSurface {
             background: more-touch.pressed || popup.is-open
-                ? (root.postcard ? root.pressed-fill : ControlStyle.selected)
+                ? (root.postcard ? root.pressed-fill : Palette.accent-soft)
                 : more-touch.has-hover ? root.hover-fill : root.idle-fill;
             border-radius: root.menu-radius;
             outline-color: trigger-focus.has-focus
-                ? (root.postcard ? PostcardStyle.accent : UiSurface.focus) : root.border-ink;
+                ? Palette.accent : root.border-ink;
             animate background, outline-color { duration: 120ms; }
             for dot in 3: Rectangle {
                 x: parent.width / 2 - 6px + dot * 5px;
                 y: (parent.height - self.height) / 2;
-                width: 2px; height: 2px; border-radius: 1px;
-                background: #35445e;
+                width: 2px; height: 2px; border-radius: self.height / 2;
+                background: Palette.overlay;
             }
             more-touch := TouchArea {
                 enabled: root.enabled;
@@ -133,19 +143,19 @@ export component GalleryMenuButton inherits Rectangle {
                 clip: true;
                 if root.destructive-index > 0: SurfaceSeparator {
                     x: 10px; y: root.menu-padding + root.destructive-index * root.row-height + (root.divider-spacing - 1px) / 2;
-                    width: parent.width - 20px; height: 1px; outline-color: UiSurface.separator;
+                    width: parent.width - 20px; height: 1px; outline-color: Palette.divider;
                 }
                 for item[index] in root.items: Rectangle {
                     private property <bool> destructive: index == root.destructive-index;
                     private property <bool> has-icon: index < root.item-icons.length && root.item-icons[index] != "";
-                    private property <color> foreground: !item.enabled ? #92979f : self.destructive ? #c43c43 : #30343b;
+                    private property <color> foreground: !item.enabled ? Palette.text-disabled : self.destructive ? Palette.danger : Palette.text;
                     x: root.menu-padding;
                     y: root.menu-padding + index * root.row-height
                         + (root.destructive-index > 0 && index >= root.destructive-index ? root.divider-spacing : 0px);
                     width: parent.width - root.menu-padding * 2; height: root.row-height;
-                    border-radius: root.postcard ? PostcardStyle.corner-radius : UiRadius.control;
+                    border-radius: Radius.control;
                     background: item.enabled && index == root.current-index
-                        ? (self.destructive ? (item-touch.pressed ? #f6babb : #fbe0e0)
+                        ? (self.destructive ? (item-touch.pressed ? Palette.danger-soft-pressed : Palette.danger-soft-hover)
                             : item-touch.pressed ? root.pressed-fill : root.hover-fill) : transparent;
                     accessible-role: button; accessible-label: item.label; accessible-enabled: item.enabled;
                     accessible-description: item.enabled ? "" : item.disabled-reason;
@@ -154,14 +164,14 @@ export component GalleryMenuButton inherits Rectangle {
                         x: root.compact-menu ? 8px : 10px;
                         width: root.compact-menu ? 12px : 14px; height: parent.height;
                         text: root.item-icons[index]; color: parent.foreground;
-                        font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: root.compact-menu ? 10px : 11px;
+                        font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: root.compact-menu ? Type.caption : Type.small;
                         horizontal-alignment: center; vertical-alignment: center;
                     }
                     Text {
                         x: parent.has-icon ? (root.compact-menu ? 28px : 34px) : 10px;
                         width: parent.width - self.x - 10px; height: parent.height;
                         text: item.label; color: parent.foreground;
-                        font-size: root.compact-menu ? 11px : 12px; vertical-alignment: center;
+                        font-size: root.compact-menu ? Type.small : Type.body; vertical-alignment: center;
                     }
                     item-touch := TouchArea {
                         enabled: item.enabled || item.disabled-reason != "";
@@ -169,7 +179,7 @@ export component GalleryMenuButton inherits Rectangle {
                         changed has-hover => { if self.has-hover { root.current-index = index; } }
                         clicked => { root.choose(index); }
                     }
-                    if item-touch.has-hover && !item-touch.pressed && !item.enabled && item.disabled-reason != "": WorkbenchTooltip {
+                    if item-touch.has-hover && !item-touch.pressed && !item.enabled && item.disabled-reason != "": PostcardTooltip {
                         x: 0px;
                         y: parent.y >= self.height + self.anchor-gap ? -self.height - self.anchor-gap : parent.height + self.anchor-gap;
                         width-limit: parent.width;

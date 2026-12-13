@@ -15,7 +15,7 @@ namespace crossdesk::icon_font {
 
 // Slint đo chữ của component ngay trong create() (để tính ràng buộc kích thước
 // cửa sổ) và không đo lại khi một font được đăng ký sau đó. Từ v1.7.10,
-// WorkbenchButton lấy bề rộng icon từ glyph.preferred-width, nên một cửa sổ tạo
+// PostcardButton lấy bề rộng icon từ glyph.preferred-width, nên một cửa sổ tạo
 // trước khi đăng ký Font Awesome giữ bề rộng icon đo bằng font dự phòng và cắt mất
 // icon: nút More, con mắt của ô mật khẩu, cây bút. Kho font của Slint dùng chung
 // cho cả tiến trình, nên đăng ký một lần qua một component tạm rồi bỏ nó là đủ cho

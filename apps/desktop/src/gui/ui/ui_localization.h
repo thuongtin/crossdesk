@@ -372,6 +372,7 @@ inline int ApplyStreamWindowStrings(
   strings.set_remote_update_title(Text(localization::remote_update_title[language]));
   strings.set_remote_update(Text(localization::remote_update[language]));
   strings.set_remote_update_dismiss(Text(localization::remote_update_dismiss[language]));
+  strings.set_close(Text(localization::message_close[language]));
   strings.set_open_display_window(Text(localization::Literal("在独立窗口中打开", language)));
   strings.set_cannot_open_display_window(Text(localization::Literal("无法将此屏幕分离为独立窗口。", language)));
   strings.set_display_window_quality_hint(Text(localization::Literal("同时显示多路画面可能会影响画质体验。", language)));

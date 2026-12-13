@@ -1,13 +1,15 @@
 import { LinuxTitlebar, LinuxTitlebarStyle } from "linux_titlebar.slint";
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
-import { RoundedLineEdit } from "rounded_line_edit.slint";
-import { ScrollView, Slider, CheckBox } from "std-widgets.slint";
-import { WorkbenchButton } from "workbench_controls.slint";
+import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
+import { PostcardInput } from "postcard_fields.slint";
+import { ScrollView, Slider } from "std-widgets.slint";
+import { PostcardButton, PostcardTooltip } from "postcard_button.slint";
 import { SettingsSelect } from "settings_controls.slint";
 import { RemoteCursor, AdjustedPointer, StreamCursorSprite, HostCursorPosition } from "remote_cursor.slint";
 import { DetailPopup, DetailPopupRow, EndpointPopup } from "detail_popup.slint";
-import { FontAwesomeIcons, IconButton, PrimaryButton, SecondaryButton, DialogSurface, ImGuiFontStyle, ControlStyle, ButtonStyle, ScrollingText, HoverTooltip, ToggleSwitch } from "common.slint";
+import { FontAwesomeIcons, IconButton, DialogSurface, ScrollingText } from "common.slint";
+import { PostcardSwitch, PostcardCheckbox } from "postcard_toggles.slint";
+import { PostcardCard } from "postcard_controls.slint";
+import { Palette, Radius, Type, Border, Space, ControlSize } from "design_tokens.slint";
 
 export struct FileTransferEntry {
     name: string,
@@ -33,6 +35,7 @@ export global StreamStrings {
     in-out property <string> remote-update-title: "Remote update recommended";
     in-out property <string> remote-update: "Update the remote device to the latest version for improved features and performance.";
     in-out property <string> remote-update-dismiss: "Got it";
+    in-out property <string> close: "Close";
     in-out property <string> settings: "Settings";
     in-out property <string> game-mode: "Game mode";
     in-out property <string> exit-game-mode: "Exit game mode";
@@ -115,24 +118,17 @@ struct ControlBarTooltip {
     anchor-x: length,
 }
 
-// Shared surface treatment for the capsule and its detached detail cards.
-component StreamControlSurface inherits FlatSurface {
-    background: white;
-    outline-color: UiSurface.edge;
-    border-radius: 16px;
-}
-
 component StreamNotice inherits FlatSurface {
     in property <string> text;
-    in property <length> text-size: ImGuiFontStyle.base;
+    in property <length> text-size: Type.body;
     preferred-width: message.preferred-width + 24px;
     height: message.preferred-height + 20px;
-    background: #fff4d6;
-    outline-color: #e8c56a;
-    border-radius: UiRadius.surface;
+    background: Palette.warning-soft;
+    outline-color: Palette.warning;
+    border-radius: Radius.surface;
     message := Text {
         x: 12px; y: 10px; width: parent.width - 24px;
-        text: root.text; color: #805b12;
+        text: root.text; color: Palette.warning-text;
         font-size: root.text-size; wrap: word-wrap;
     }
 }
@@ -154,7 +150,7 @@ component ControlBarButton inherits Rectangle {
     in property <bool> action-enabled: true;
     // Capability and temporary command availability have different visuals.
     in property <bool> muted: false;
-    in property <length> icon-size: 16px;
+    in property <length> icon-size: Type.subtitle;
     out property <bool> has-hover: touch.has-hover;
     out property <ControlBarTooltip> tooltip-info: {
         text: root.visible && touch.has-hover && !touch.pressed && !root.logo-pressed ? root.tooltip : "",
@@ -169,14 +165,14 @@ component ControlBarButton inherits Rectangle {
         !root.show-logo && root.action-enabled && !root.muted && touch.pressed;
     // Share the fill with the slash cutout so every icon stays legible while
     // transitioning between idle, hover and pressed states.
-    private property <color> button-fill: root.muted ? ControlStyle.disabled
-        : root.button-pressed ? (root.danger ? #7a271a : root.selected ? ControlStyle.selected-pressed : ControlStyle.pressed)
-        : root.button-hovered ? (root.danger ? (root.selected ? #912018 : #b42318)
-            : root.selected ? ControlStyle.selected-hover : ControlStyle.hover)
-        : root.danger ? (root.selected ? #b42318 : #d92d20)
-        : root.selected ? ControlStyle.selected : ControlStyle.surface;
-    private property <color> button-foreground: root.muted ? #8a8f96
-        : root.danger ? white : root.selected ? ControlStyle.selected-text : #303f55;
+    private property <color> button-fill: root.muted ? Palette.field
+        : root.button-pressed ? (root.danger ? Palette.danger-pressed : root.selected ? Palette.accent-soft-pressed : Palette.pressed)
+        : root.button-hovered ? (root.danger ? Palette.danger-hover
+            : root.selected ? Palette.accent-soft-hover : Palette.hover)
+        : root.danger ? Palette.danger
+        : root.selected ? Palette.accent-soft : Palette.field;
+    private property <color> button-foreground: root.muted ? Palette.text-muted
+        : root.danger ? Palette.on-accent : root.selected ? Palette.accent-text : Palette.text;
     animate button-fill, button-foreground {
         duration: 90ms;
         easing: ease-out;
@@ -282,13 +278,13 @@ component ControlBarButton inherits Rectangle {
 component StreamSettingRow inherits VerticalLayout {
     in property <string> label;
     in property <string> value-text;
-    spacing: 4px;
+    spacing: Space.xs;
     HorizontalLayout {
-        height: 18px; spacing: 8px;
-        Text { text: root.label; color: #5c626c; font-size: 11px; overflow: elide; }
+        height: 18px; spacing: Space.sm;
+        Text { text: root.label; color: Palette.text-muted; font-size: Type.small; overflow: elide; }
         if root.value-text != "": Text {
-            text: root.value-text; color: #59636d;
-            font-size: 11px; horizontal-alignment: right; horizontal-stretch: 0;
+            text: root.value-text; color: Palette.text-muted;
+            font-size: Type.small; horizontal-alignment: right; horizontal-stretch: 0;
         }
     }
     @children
@@ -301,13 +297,13 @@ component SensitivityRow inherits StreamSettingRow {
     value-text: round(root.percent) + "%";
     FlatSurface {
         height: 27px;
-        background: ButtonStyle.surface;
-        border-radius: UiRadius.control;
+        background: Palette.canvas;
+        border-radius: Radius.control;
         rail := Rectangle {
             // Match the travel of the Fluent slider's 20px handle.
             x: slider.x + 10px; width: slider.width - 20px;
             height: 4px; y: (slider.height - self.height) / 2;
-            background: #d3d3d3; border-radius: 2px;
+            background: Palette.border; border-radius: Radius.control;
             pure function position-for(value: float) -> length {
                 return self.width * (value - slider.minimum) / (slider.maximum - slider.minimum);
             }
@@ -319,13 +315,13 @@ component SensitivityRow inherits StreamSettingRow {
                 x: rail.position-for(self.mark) - self.width / 2;
                 y: (parent.height - self.height) / 2;
                 width: 2px; height: self.mark == 100 ? 11px : 9px;
-                border-radius: 1px; background: rail.background;
+                border-radius: Radius.control; background: rail.background;
             }
             Rectangle {
                 width: 13px; height: self.width; border-radius: self.width / 2;
                 x: rail.position-for(slider.value) - self.width / 2;
                 y: (parent.height - self.height) / 2;
-                background: white; border-width: 1.5px; border-color: #808080;
+                background: Palette.surface; border-width: Border.thin; border-color: Palette.border;
             }
         }
         slider := Slider {
@@ -381,23 +377,23 @@ component VideoSettingRow inherits StreamSettingRow {
     in property <bool> enabled;
     callback choose(int);
     HorizontalLayout {
-        spacing: 4px;
+        spacing: Space.xs;
         for option[index] in root.options: FlatSurface {
             height: 27px;
-            background: !root.enabled ? ControlStyle.disabled
-                : root.selected == index ? (option-touch.pressed ? ButtonStyle.selected-pressed : option-touch.has-hover ? ButtonStyle.selected-hover : ButtonStyle.selected)
-                : option-touch.pressed ? ButtonStyle.pressed
-                : option-touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface;
-            border-radius: UiRadius.control;
-            outline-color: !root.enabled ? ButtonStyle.disabled-border
-                : root.selected == index ? ButtonStyle.selected-pressed
-                : option-touch.pressed ? ButtonStyle.pressed-border
-                : option-touch.has-hover ? ButtonStyle.hover-border : ButtonStyle.border;
+            background: !root.enabled ? Palette.field
+                : root.selected == index ? (option-touch.pressed ? Palette.accent-pressed : option-touch.has-hover ? Palette.accent-hover : Palette.accent)
+                : option-touch.pressed ? Palette.pressed
+                : option-touch.has-hover ? Palette.hover : Palette.canvas;
+            border-radius: Radius.control;
+            outline-color: !root.enabled ? Palette.divider
+                : root.selected == index ? Palette.accent-pressed
+                : option-touch.pressed ? Palette.accent
+                : option-touch.has-hover ? Palette.icon-muted : Palette.border;
             animate background, outline-color { duration: 120ms; }
-            Text { text: option; color: !root.enabled ? #8b8f95
-                    : root.selected == index ? white : #30343b;
+            Text { text: option; color: !root.enabled ? Palette.text-disabled
+                    : root.selected == index ? Palette.on-accent : Palette.text;
                 font-weight: root.selected == index ? 600 : 400;
-                font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                font-size: Type.small; horizontal-alignment: center; vertical-alignment: center; }
             option-touch := TouchArea {
                 mouse-cursor: root.enabled ? pointer : default;
                 clicked => { if root.enabled { root.choose(index); } }
@@ -410,12 +406,12 @@ component VideoSettingRow inherits StreamSettingRow {
 struct NativeCursorFrame { x: length, y: length, width: length, height: length }
 
 export global WindowsTitlebarTheme {
-    in-out property <color> active-background: white;
-    in-out property <color> active-text: black;
-    in-out property <color> inactive-background: white;
-    in-out property <color> inactive-text: #666;
-    in-out property <color> highlight: #0078d4;
-    in-out property <color> highlight-text: white;
+    in-out property <color> active-background: Palette.surface;
+    in-out property <color> active-text: Palette.text;
+    in-out property <color> inactive-background: Palette.surface;
+    in-out property <color> inactive-text: Palette.text-muted;
+    in-out property <color> highlight: Palette.accent;
+    in-out property <color> highlight-text: Palette.on-accent;
     in-out property <bool> high-contrast;
 
     public pure function caption-background(active: bool) -> color {
@@ -437,7 +433,7 @@ component DisplayTabs inherits Rectangle {
     in property <bool> windows-titlebar;
     in property <bool> window-active: true;
     private property <color> caption-text: root.windows-titlebar
-        ? WindowsTitlebarTheme.caption-text(root.window-active) : #363e45;
+        ? WindowsTitlebarTheme.caption-text(root.window-active) : Palette.text;
     private property <int> hovered-open: -1;
     private property <int> hovered-label: -1;
     private property <bool> fullscreen-hovered;
@@ -457,7 +453,7 @@ component DisplayTabs inherits Rectangle {
         content-width: strip.preferred-width;
         changed viewport-x => { root.hovered-open = -1; root.hovered-label = -1; }
         strip := HorizontalLayout {
-            y: 3px; height: clamp(root.height - self.y, 0px, 29px); spacing: 4px;
+            y: 3px; height: clamp(root.height - self.y, 0px, 29px); spacing: Space.xs;
             width: self.preferred-width;
             for short-label[index] in root.labels: Rectangle {
                 private property <string> full-name: root.full-names[index];
@@ -472,11 +468,11 @@ component DisplayTabs inherits Rectangle {
                     && (self.current || tab-touch.has-hover);
                 private property <color> tab-text: self.contrast-highlight ? WindowsTitlebarTheme.highlight-text : root.caption-text;
                 width: label.preferred-width + (root.labels.length > 1 ? 44px : 20px);
-                border-top-left-radius: 8px;
-                border-top-right-radius: 8px;
+                border-top-left-radius: Radius.control;
+                border-top-right-radius: Radius.control;
                 background: self.contrast-highlight ? WindowsTitlebarTheme.highlight
                     : root.caption-text.with-alpha(max(0.08 * self.selection-progress, tab-touch.has-hover ? 0.045 : 0));
-                border-width: self.current && self.contrast-highlight ? 1px : 0px;
+                border-width: self.current && self.contrast-highlight ? Border.thin : 0px;
                 border-color: self.tab-text;
                 accessible-role: button;
                 accessible-label: self.full-name;
@@ -484,7 +480,7 @@ component DisplayTabs inherits Rectangle {
                 label := Text {
                     x: 10px; width: parent.width - self.x - (root.labels.length > 1 ? 29px : 10px);
                     height: parent.height; text: short-label;
-                    vertical-alignment: center; font-size: 13px; color: parent.tab-text;
+                    vertical-alignment: center; font-size: Type.control; color: parent.tab-text;
                 }
                 tab-touch := TouchArea {
                     x: 0px;
@@ -500,10 +496,10 @@ component DisplayTabs inherits Rectangle {
                 if root.labels.length > 1: Rectangle {
                     x: parent.width - 27px; y: (parent.height - self.height) / 2;
                     width: 24px; height: min(23px, parent.height);
-                    border-radius: 5px;
+                    border-radius: Radius.control;
                     private property <bool> hovered: root.can-open && open-touch.has-hover;
                     private property <bool> contrast-outline: root.windows-titlebar && WindowsTitlebarTheme.high-contrast;
-                    border-width: self.contrast-outline && self.hovered ? 1px : 0px;
+                    border-width: self.contrast-outline && self.hovered ? Border.thin : 0px;
                     border-color: parent.tab-text;
                     background: self.hovered && !self.contrast-outline ? parent.tab-text.with-alpha(0.18) : transparent;
                     private property <color> icon-color: parent.tab-text;
@@ -536,7 +532,7 @@ component DisplayTabs inherits Rectangle {
     if root.show-fullscreen-button: Rectangle {
         x: scroll.x + min(strip.preferred-width, scroll.width) + 4px;
         y: (root.height - self.height) / 2;
-        width: 24px; height: min(23px, root.height); border-radius: 5px;
+        width: 24px; height: min(23px, root.height); border-radius: Radius.control;
         background: enter.has-hover ? (root.windows-titlebar && WindowsTitlebarTheme.high-contrast
             ? WindowsTitlebarTheme.highlight : root.caption-text.with-alpha(0.18)) : transparent;
         accessible-role: button;
@@ -544,7 +540,7 @@ component DisplayTabs inherits Rectangle {
         accessible-action-default => { root.toggle-fullscreen(); }
         Text {
             text: FontAwesomeIcons.expand;
-            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 14px;
+            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: Type.emphasis;
             color: enter.has-hover && root.windows-titlebar && WindowsTitlebarTheme.high-contrast
                 ? WindowsTitlebarTheme.highlight-text : root.caption-text;
             horizontal-alignment: center; vertical-alignment: center;
@@ -561,10 +557,11 @@ component DisplayTabs inherits Rectangle {
         }
     }
     if root.fullscreen-hovered || (root.hovered-open >= 0 && root.hovered-open < root.labels.length)
-        || (root.hovered-label >= 0 && root.hovered-label < root.labels.length): HoverTooltip {
+        || (root.hovered-label >= 0 && root.hovered-label < root.labels.length): PostcardTooltip {
+        delayed: false;
         text: root.fullscreen-hovered ? StreamStrings.fullscreen-window
             : root.hovered-open >= 0 ? root.open-tooltip : root.full-names[root.hovered-label];
-        available-width: root.window-width - 8px;
+        width-limit: root.window-width - 8px;
         x: clamp(root.absolute-position.x + root.tooltip-x - self.width / 2,
             4px, root.window-width - self.width - 4px) - root.absolute-position.x;
         y: root.height + 4px;
@@ -662,25 +659,25 @@ component DisplayFullscreenExit inherits Rectangle {
     Rectangle {
         x: (parent.width - self.width) / 2; y: -1px;
         width: 28px; height: 4px;
-        background: #b8c7db; border-color: ControlStyle.icon; border-width: 1px;
-        border-bottom-left-radius: 2px; border-bottom-right-radius: 2px;
+        background: Palette.accent-soft-pressed; border-color: Palette.icon-muted; border-width: Border.thin;
+        border-bottom-left-radius: Radius.control; border-bottom-right-radius: Radius.control;
     }
     panel := Rectangle {
         y: root.expanded ? -1px : -self.height;
         width: parent.width; height: 29px;
         animate y { duration: 160ms; easing: ease-out; }
-        background: touch.pressed ? ButtonStyle.pressed : touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface;
-        border-color: UiSurface.edge; border-width: 1px;
-        border-bottom-left-radius: 7px; border-bottom-right-radius: 7px;
+        background: touch.pressed ? Palette.pressed : touch.has-hover ? Palette.hover : Palette.canvas;
+        border-color: Palette.border; border-width: Border.thin;
+        border-bottom-left-radius: Radius.control; border-bottom-right-radius: Radius.control;
         Text {
             x: 9px; width: 17px; height: parent.height;
-            text: FontAwesomeIcons.compress; color: #303f55;
-            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 13px;
+            text: FontAwesomeIcons.compress; color: Palette.text;
+            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: Type.control;
             horizontal-alignment: center; vertical-alignment: center;
         }
         label := Text {
             x: 30px; width: parent.width - self.x - 9px; height: parent.height;
-            text: StreamStrings.exit-fullscreen; color: #303f55; font-size: 12px;
+            text: StreamStrings.exit-fullscreen; color: Palette.text; font-size: Type.body;
             horizontal-alignment: center; vertical-alignment: center; overflow: elide;
         }
     }
@@ -773,7 +770,7 @@ export component DisplayWindow inherits Window {
     min-width: 240px;
     min-height: 135px + root.titlebar-height;
     no-frame: root.custom-titlebar || root.windows-titlebar;
-    background: root.native-video-enabled || root.custom-titlebar || root.windows-titlebar ? transparent : black;
+    background: root.native-video-enabled || root.custom-titlebar || root.windows-titlebar ? transparent : Palette.video-backdrop;
     Rectangle {
         width: root.width; height: root.height;
         border-radius: root.custom-titlebar && !root.fullscreen-enabled && !root.window-maximized
@@ -806,7 +803,7 @@ export component DisplayWindow inherits Window {
         video := Rectangle {
             y: root.titlebar-height;
             width: parent.width; height: parent.height - self.y;
-            background: root.native-video-enabled && root.display-status == "" ? transparent : black;
+            background: root.native-video-enabled && root.display-status == "" ? transparent : Palette.video-backdrop;
             if root.display-status == "" && !root.native-video-enabled: Image {
                 width: parent.width; height: parent.height;
                 source: root.frame; image-fit: contain;
@@ -823,7 +820,7 @@ export component DisplayWindow inherits Window {
             if root.display-status != "": Text {
                 text: root.display-status;
                 wrap: word-wrap;
-                color: white;
+                color: Palette.overlay-text;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -870,8 +867,8 @@ export component StreamWindow inherits Window {
     min-width: 640px;
     min-height: 360px + root.titlebar-height;
     no-frame: root.custom-titlebar || root.windows-titlebar;
-    background: root.native-video-enabled || root.draws-caption ? transparent : black;
-    default-font-size: ImGuiFontStyle.base;
+    background: root.native-video-enabled || root.draws-caption ? transparent : Palette.video-backdrop;
+    default-font-size: Type.body;
 
     in property <bool> custom-titlebar: false;
     in property <bool> windows-titlebar;
@@ -1204,9 +1201,9 @@ export component StreamWindow inherits Window {
     private property <length> control-game-width: root.game-mouse-available ? root.control-button-step : 0px;
     private property <length> control-microphone-width: root.microphone-visible ? root.control-button-step : 0px;
     private property <length> control-minimize-width: root.fullscreen-enabled ? root.control-button-step : 0px;
-    private property <length> control-disconnect-gap: 8px;
+    private property <length> control-disconnect-gap: Space.sm;
     private property <length> control-buttons-x: root.control-docked-left ? 43px : 7px;
-    private property <length> control-panel-gap: 8px;
+    private property <length> control-panel-gap: Space.sm;
     private property <float> control-reveal-progress: 0;
     private property <float> control-surface-progress: min(1, root.control-reveal-progress / 0.65);
     private property <float> control-content-progress: max(0, (root.control-reveal-progress - 0.65) / 0.35);
@@ -1686,7 +1683,7 @@ export component StreamWindow inherits Window {
         y: root.fullscreen-top-padding ? 1phx : 0px;
         width: root.width;
         height: root.height - self.y;
-        background: root.native-video-enabled || root.windows-titlebar ? transparent : black;
+        background: root.native-video-enabled || root.windows-titlebar ? transparent : Palette.video-backdrop;
         border-radius:
             root.custom-titlebar && !root.fullscreen-enabled && !root.window-maximized
                 ? LinuxTitlebarStyle.corner-radius : 0px;
@@ -1713,11 +1710,12 @@ export component StreamWindow inherits Window {
             close-stream-window => { root.close-stream-window(); }
         }
 
-        if root.native-display-tabs && !root.fullscreen-transitioning && root.native-display-hint-x >= 0px: HoverTooltip {
+        if root.native-display-tabs && !root.fullscreen-transitioning && root.native-display-hint-x >= 0px: PostcardTooltip {
+            delayed: false;
             z: 102;
             text: root.native-display-hint-label >= 0
                 ? root.display-full-names[root.native-display-hint-label] : root.display-window-tooltip;
-            available-width: parent.width - 8px;
+            width-limit: parent.width - 8px;
             x: clamp(root.native-display-hint-x - self.width / 2, 4px, parent.width - self.width - 4px);
             y: root.native-display-hint-y + 4px;
         }
@@ -1726,13 +1724,13 @@ export component StreamWindow inherits Window {
             y: root.titlebar-height;
             width: parent.width;
             height: parent.height - self.y;
-            background: root.native-video-enabled ? transparent : black;
+            background: root.native-video-enabled ? transparent : Palette.video-backdrop;
             clip: true;
 
         video := Rectangle {
             y: 0px;
             height: parent.height - self.y;
-            background: root.native-video-enabled ? transparent : black;
+            background: root.native-video-enabled ? transparent : Palette.video-backdrop;
             clip: true;
 
             frame-image := Image {
@@ -1750,8 +1748,8 @@ export component StreamWindow inherits Window {
                 // independent labels can never occupy the center together.
                 visible: !root.has-frame && (root.receiving-text != "" || root.status-text != "");
                 text: root.receiving-text != "" ? root.receiving-text : root.status-text;
-                color: root.receiving-text != "" ? #ffffffea : white;
-                font-size: root.receiving-text != "" ? 14px : ImGuiFontStyle.prominent;
+                color: Palette.overlay-text;
+                font-size: root.receiving-text != "" ? Type.emphasis : Type.subtitle;
                 // Explanations of a missing picture span several lines.
                 width: max(0px, min(parent.width - 48px, 560px));
                 height: parent.height;
@@ -1924,7 +1922,7 @@ export component StreamWindow inherits Window {
                 height: root.control-toolbar-height;
                 z: 10;
 
-                if root.control-visual-expanded: StreamControlSurface {
+                if root.control-visual-expanded: PostcardCard {
                     width: root.control-surface-width;
                     height: root.control-toolbar-height;
                     x: root.control-docked-left ? 0px : parent.width - self.width;
@@ -1949,7 +1947,7 @@ export component StreamWindow inherits Window {
                     x: root.control-buttons-x;
                     y: (parent.height - self.height) / 2;
                     icon-image: @image-url("icons/windows-shortcuts.svg");
-                    icon-size: 24px;
+                    icon-size: Type.heading;
                     selected: root.shortcut-menu-open;
                     tooltip: StreamStrings.send-shortcut + (root.service-warning != "" ? "\n" + root.service-warning
                         : root.view-only ? "\n" + StreamStrings.view-only : "");
@@ -2112,7 +2110,7 @@ export component StreamWindow inherits Window {
                     opacity: root.control-content-progress;
                     x: close-button.x - 6px; y: 12px;
                     width: 1px; height: 14px;
-                    vertical: true; outline-color: UiSurface.separator;
+                    vertical: true; outline-color: Palette.divider;
                 }
                 close-button := ControlBarButton {
                     reveal-progress: root.control-content-progress;
@@ -2189,42 +2187,42 @@ export component StreamWindow inherits Window {
                 left-label-width-probe := Text {
                     text: StreamStrings.display-fps-label + "\n" + StreamStrings.stats-video-latency
                         + "\n" + StreamStrings.stats-connection-mode;
-                    font-size: ImGuiFontStyle.small;
+                    font-size: Type.caption;
                 }
                 right-label-width-probe := Text {
                     text: StreamStrings.stats-resolution + "\n" + StreamStrings.stats-connection-latency
                         + "\n" + StreamStrings.stats-encryption;
-                    font-size: ImGuiFontStyle.small;
+                    font-size: Type.caption;
                 }
                 left-values := Text {
                     text: root.stats-fps + "\n" + root.stats-video-latency;
-                    font-size: ImGuiFontStyle.body; font-weight: 600;
+                    font-size: Type.small; font-weight: 600;
                 }
                 right-values := Text {
                     text: root.stats-resolution + "\n" + root.stats-connection-latency;
-                    font-size: ImGuiFontStyle.body; font-weight: 600;
+                    font-size: Type.small; font-weight: 600;
                 }
                 mode-text := Text {
                     text: root.stats-connection-mode;
-                    font-size: ImGuiFontStyle.small; font-weight: 600;
+                    font-size: Type.caption; font-weight: 600;
                 }
                 encryption-text := Text {
                     text: root.stats-encryption-enabled
                         ? StreamStrings.stats-encryption-enabled : StreamStrings.stats-encryption-disabled;
-                    font-size: ImGuiFontStyle.small; font-weight: 600;
+                    font-size: Type.caption; font-weight: 600;
                 }
                 device-labels := Text {
                     text: StreamStrings.stats-controller + "\n" + StreamStrings.stats-host + "\n"
                         + StreamStrings.stats-decoder + "\n" + StreamStrings.stats-encoder;
-                    font-size: ImGuiFontStyle.small;
+                    font-size: Type.caption;
                 }
                 device-values := Text {
                     text: root.stats-controller + "\n" + root.stats-host + "\n"
                         + root.stats-decoder + "\n" + root.stats-encoder;
-                    font-size: ImGuiFontStyle.body; font-weight: 500;
+                    font-size: Type.small; font-weight: 500;
                 }
             }
-            if root.stats-visible && root.control-content-visible: stats-panel := StreamControlSurface {
+            if root.stats-visible && root.control-content-visible: stats-panel := PostcardCard {
                 x: stats-bounds.x; y: root.stats-panel-y;
                 width: stats-bounds.width; height: root.stats-panel-height;
                 opacity: root.control-content-progress;
@@ -2259,14 +2257,14 @@ export component StreamWindow inherits Window {
                         y: 0px;
                         width: parent.width;
                         height: root.stats-header-height;
-                        background: #f5f7fa;
-                        border-radius: UiRadius.control;
+                        background: Palette.field;
+                        border-radius: Radius.control;
                         Text {
                             x: stats-table.label-column-width + 4px;
                             width: stats-table.value-column-width - 8px;
                             text: StreamStrings.stats-in;
-                            color: #667085;
-                            font-size: ImGuiFontStyle.small;
+                            color: Palette.text-muted;
+                            font-size: Type.caption;
                             horizontal-alignment: right;
                             vertical-alignment: center;
                         }
@@ -2274,8 +2272,8 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + stats-table.value-column-width + 4px;
                             width: stats-table.value-column-width - 8px;
                             text: StreamStrings.stats-out;
-                            color: #667085;
-                            font-size: ImGuiFontStyle.small;
+                            color: Palette.text-muted;
+                            font-size: Type.caption;
                             horizontal-alignment: right;
                             vertical-alignment: center;
                         }
@@ -2283,8 +2281,8 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + stats-table.value-column-width * 2 + 4px;
                             width: stats-table.loss-column-width - 8px;
                             text: StreamStrings.stats-loss-rate;
-                            color: #667085;
-                            font-size: ImGuiFontStyle.small;
+                            color: Palette.text-muted;
+                            font-size: Type.caption;
                             horizontal-alignment: right;
                             vertical-alignment: center;
                             overflow: elide;
@@ -2296,14 +2294,14 @@ export component StreamWindow inherits Window {
                         y: root.stats-header-height + index * stats-table.row-height;
                         width: parent.width;
                         height: stats-table.row-height;
-                        background: index == root.stats-rows.length - 1 ? #edf4ff : transparent;
-                        border-radius: UiRadius.control;
+                        background: index == root.stats-rows.length - 1 ? Palette.accent-soft : transparent;
+                        border-radius: Radius.control;
                         Text {
                             x: 4px;
                             width: stats-table.label-column-width - 8px;
                             text: row.label;
-                            color: index == root.stats-rows.length - 1 ? #275188 : #667085;
-                            font-size: ImGuiFontStyle.body;
+                            color: index == root.stats-rows.length - 1 ? Palette.accent-text : Palette.text-muted;
+                            font-size: Type.small;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             vertical-alignment: center;
                         }
@@ -2311,8 +2309,8 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + 4px;
                             width: stats-table.value-column-width - 8px;
                             text: row.inbound;
-                            color: index == root.stats-rows.length - 1 ? #275188 : #344054;
-                            font-size: ImGuiFontStyle.body;
+                            color: index == root.stats-rows.length - 1 ? Palette.accent-text : Palette.text;
+                            font-size: Type.small;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             horizontal-alignment: right;
                             vertical-alignment: center;
@@ -2322,8 +2320,8 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + stats-table.value-column-width + 4px;
                             width: stats-table.value-column-width - 8px;
                             text: row.outbound;
-                            color: index == root.stats-rows.length - 1 ? #275188 : #344054;
-                            font-size: ImGuiFontStyle.body;
+                            color: index == root.stats-rows.length - 1 ? Palette.accent-text : Palette.text;
+                            font-size: Type.small;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             horizontal-alignment: right;
                             vertical-alignment: center;
@@ -2333,8 +2331,8 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + stats-table.value-column-width * 2 + 4px;
                             width: stats-table.loss-column-width - 8px;
                             text: row.loss-rate;
-                            color: index == root.stats-rows.length - 1 ? #275188 : #667085;
-                            font-size: ImGuiFontStyle.body;
+                            color: index == root.stats-rows.length - 1 ? Palette.accent-text : Palette.text-muted;
+                            font-size: Type.small;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             horizontal-alignment: right;
                             vertical-alignment: center;
@@ -2345,7 +2343,7 @@ export component StreamWindow inherits Window {
                             y: parent.height - 1px;
                             width: parent.width - 8px;
                             height: 1px;
-                            outline-color: UiSurface.separator;
+                            outline-color: Palette.divider;
                         }
                     }
 
@@ -2353,8 +2351,8 @@ export component StreamWindow inherits Window {
                         x: 0px;
                         y: root.stats-content-height - self.height;
                         width: parent.width; height: root.stats-device-height;
-                        background: #f7f9fc; border-radius: UiRadius.control;
-                        outline-color: UiSurface.edge;
+                        background: Palette.surface; border-radius: Radius.control;
+                        outline-color: Palette.border;
                         for row[index] in [
                             [
                                 { label: StreamStrings.stats-controller, value: root.stats-controller },
@@ -2369,24 +2367,24 @@ export component StreamWindow inherits Window {
                             x: 8px; y: 2px + index * root.stats-device-row-height;
                             width: parent.width - 16px; height: root.stats-device-row-height - 2px;
                             if index > 0: SurfaceSeparator {
-                                y: -1px; width: parent.width; height: 1px; outline-color: UiSurface.separator;
+                                y: -1px; width: parent.width; height: 1px; outline-color: Palette.divider;
                             }
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: Space.sm;
                                 for item in row: Rectangle {
                                     min-width: 0px; horizontal-stretch: 1;
                                     label := Text {
                                         x: 0px;
                                         width: min(self.preferred-width, max(0px, parent.width - 6px - stats-bounds.device-value-width));
                                         height: parent.height; text: item.label;
-                                        color: #667085; font-size: ImGuiFontStyle.small;
+                                        color: Palette.text-muted; font-size: Type.caption;
                                         vertical-alignment: center; overflow: elide;
                                     }
                                     ScrollingText {
                                         x: label.width + 6px;
                                         width: max(0px, parent.width - self.x); height: parent.height;
-                                        text: item.value; text-color: #344054;
-                                        font-size: ImGuiFontStyle.body; font-weight: 500;
+                                        text: item.value; text-color: Palette.text;
+                                        font-size: Type.small; font-weight: 500;
                                         align-right: true;
                                     }
                                 }
@@ -2421,33 +2419,33 @@ export component StreamWindow inherits Window {
                                 : left-label-width-probe.preferred-width;
                             height: parent.height;
                             text: label;
-                            color: #667085;
-                            font-size: ImGuiFontStyle.small;
+                            color: Palette.text-muted;
+                            font-size: Type.caption;
                             vertical-alignment: center;
                         }
                         value-width-probe := Text {
                             visible: false; text: reading;
-                            font-size: (index == 4 || index == 5) ? ImGuiFontStyle.small : ImGuiFontStyle.body;
+                            font-size: (index == 4 || index == 5) ? Type.caption : Type.small;
                             font-weight: 600;
                         }
                         metric-value := Rectangle {
-                            private property <length> badge-padding: (index == 4 || index == 5) ? 6px : 0px;
+                            private property <length> badge-padding: (index == 4 || index == 5) ? Space.xs : 0px;
                             private property <length> icon-width: parent.encryption-icon-width;
                             width: (index == 4 || index == 5)
                                 ? min(max(0px, parent.width - metric-label.width - 6px),
                                     value-width-probe.preferred-width + self.badge-padding * 2 + self.icon-width)
                                 : max(0px, parent.width - metric-label.width - 6px);
                             x: parent.width - self.width; y: 2px; height: 16px;
-                            border-radius: 4px;
-                            background: index == 4 ? #edf3fc : index == 5
-                                ? (root.stats-encryption-enabled ? #eaf6ee : #fff3e3) : transparent;
+                            border-radius: Radius.control;
+                            background: index == 4 ? Palette.accent-soft : index == 5
+                                ? (root.stats-encryption-enabled ? Palette.success-soft : Palette.warning-soft) : transparent;
                             Text {
                                 x: parent.badge-padding; y: 0px; height: parent.height;
                                 width: max(0px, parent.width - parent.badge-padding * 2 - parent.icon-width);
                                 text: reading;
-                                color: index == 4 ? #275188 : index == 5
-                                    ? (root.stats-encryption-enabled ? #18794e : #946015) : #253247;
-                                font-size: (index == 4 || index == 5) ? ImGuiFontStyle.small : ImGuiFontStyle.body;
+                                color: index == 4 ? Palette.accent-text : index == 5
+                                    ? (root.stats-encryption-enabled ? Palette.success-text : Palette.warning-text) : Palette.text;
+                                font-size: (index == 4 || index == 5) ? Type.caption : Type.small;
                                 font-weight: 600; horizontal-alignment: right;
                                 vertical-alignment: center; overflow: elide;
                             }
@@ -2460,7 +2458,7 @@ export component StreamWindow inherits Window {
                                 width: 10px; height: 12px;
                                 text: FontAwesomeIcons.shield-halved;
                                 font-family: "Font Awesome 6 Free"; font-weight: 900;
-                                font-size: 10px; color: #238653;
+                                font-size: Type.caption; color: Palette.success-text;
                                 horizontal-alignment: center; vertical-alignment: center;
                             }
                         }
@@ -2525,7 +2523,7 @@ export component StreamWindow inherits Window {
                     scroll-event(event) => { accept }
                 }
             }
-            disconnect-panel := StreamControlSurface {
+            disconnect-panel := PostcardCard {
                 visible: root.disconnect-menu-open;
                 x: root.disconnect-menu-x; y: root.disconnect-menu-y;
                 width: root.disconnect-menu-width; height: root.disconnect-menu-height;
@@ -2543,7 +2541,7 @@ export component StreamWindow inherits Window {
                         x: 14px; y: 12px; width: parent.width - 28px;
                         height: max(20px, self.preferred-height);
                         text: StreamStrings.confirm-disconnect;
-                        color: #30343b; font-size: 14px; font-weight: 600;
+                        color: Palette.text; font-size: Type.emphasis; font-weight: 600;
                         vertical-alignment: center; wrap: word-wrap;
                     }
                     disconnect-message := Text {
@@ -2554,14 +2552,14 @@ export component StreamWindow inherits Window {
                             : root.automatic-disconnect-lock ? StreamStrings.automatic-lock-description
                             : root.manual-disconnect-lock && root.other-controllers-connected ? StreamStrings.other-controllers
                             : StreamStrings.disconnect-description;
-                        color: root.disconnect-lock-failed ? #b42318 : #667085;
-                        font-size: 12px; wrap: word-wrap;
+                        color: root.disconnect-lock-failed ? Palette.danger : Palette.text-muted;
+                        font-size: Type.body; wrap: word-wrap;
                     }
                     disconnect-actions := HorizontalLayout {
                         x: disconnect-title.x; width: disconnect-title.width;
                         y: disconnect-message.y + disconnect-message.height + 12px;
-                        height: 32px; spacing: 8px;
-                        cancel-disconnect := WorkbenchButton {
+                        height: 32px; spacing: Space.sm;
+                        cancel-disconnect := PostcardButton {
                             width: max(root.manual-disconnect-lock ? 64px : 130px, self.content-width);
                             height: parent.height;
                             text: StreamStrings.cancel;
@@ -2569,14 +2567,14 @@ export component StreamWindow inherits Window {
                             clicked => { root.close-control-menus(); }
                         }
                         if root.manual-disconnect-lock: Rectangle { horizontal-stretch: 1; }
-                        WorkbenchButton {
+                        PostcardButton {
                             width: max(root.manual-disconnect-lock ? 80px : 130px, self.content-width);
                             height: parent.height;
                             text: StreamStrings.disconnect; destructive: true;
                             enabled: !root.disconnect-lock-pending;
                             clicked => { root.close-control-menus(); root.disconnect(); }
                         }
-                        if root.manual-disconnect-lock: WorkbenchButton {
+                        if root.manual-disconnect-lock: PostcardButton {
                             width: max(100px, self.content-width); height: parent.height;
                             icon: FontAwesomeIcons.lock; text: StreamStrings.lock-and-disconnect;
                             destructive: true;
@@ -2586,19 +2584,19 @@ export component StreamWindow inherits Window {
                     }
                 }
             }
-            if root.shortcut-menu-open: StreamControlSurface {
+            if root.shortcut-menu-open: PostcardCard {
                 x: root.shortcut-menu-x; y: root.shortcut-menu-y;
                 width: root.shortcut-menu-width; height: root.shortcut-menu-height; z: 11;
                 TouchArea { mouse-cursor: default; scroll-event(event) => { accept } }
                 VerticalLayout {
-                    padding: 8px; spacing: 1px;
+                    padding: Space.sm; spacing: Space.xxs;
                     for shortcut in root.shortcuts: row := Rectangle {
                         height: 29px;
                         private property <bool> available: root.shortcuts-enabled
                             && (shortcut != "Ctrl+Alt+Del" || root.secure-attention-available);
-                        border-radius: UiRadius.control;
-                        background: !row.available ? transparent : touch.pressed ? ControlStyle.pressed
-                            : touch.has-hover ? ControlStyle.hover : transparent;
+                        border-radius: Radius.control;
+                        background: !row.available ? transparent : touch.pressed ? Palette.pressed
+                            : touch.has-hover ? Palette.hover : transparent;
                         accessible-role: button;
                         accessible-label: shortcut;
                         accessible-enabled: row.available;
@@ -2611,8 +2609,8 @@ export component StreamWindow inherits Window {
                             }
                         }
                         Text {
-                            x: 8px; text: shortcut; color: row.available ? #30343b : #8a8f96;
-                            font-size: ImGuiFontStyle.base; vertical-alignment: center;
+                            x: 8px; text: shortcut; color: row.available ? Palette.text : Palette.text-disabled;
+                            font-size: Type.body; vertical-alignment: center;
                         }
                         touch := TouchArea {
                             mouse-cursor: row.available ? MouseCursor.pointer : default;
@@ -2622,7 +2620,7 @@ export component StreamWindow inherits Window {
                     }
                 }
             }
-            if root.video-menu-open: StreamControlSurface {
+            if root.video-menu-open: PostcardCard {
                 x: root.video-menu-x; y: root.video-menu-y;
                 width: root.video-menu-width; height: root.video-menu-height;
                 z: 11;
@@ -2639,11 +2637,11 @@ export component StreamWindow inherits Window {
                     VerticalLayout {
                         width: root.video-menu-width;
                         height: root.settings-content-height;
-                        padding: 10px; spacing: 8px;
-                        padding-right: root.settings-content-height > root.video-menu-height ? 24px : 10px;
+                        padding: Space.sm; spacing: Space.sm;
+                        padding-right: root.settings-content-height > root.video-menu-height ? Space.xxl : Space.sm;
                         if root.remote-resolution-visible: VerticalLayout {
-                            spacing: 4px;
-                            Text { text: StreamStrings.remote-resolution; color: #5c626c; font-size: 11px; height: 18px; }
+                            spacing: Space.xs;
+                            Text { text: StreamStrings.remote-resolution; color: Palette.text-muted; font-size: Type.small; height: 18px; }
                             SettingsSelect {
                                 height: 27px;
                                 width: parent.width;
@@ -2660,7 +2658,7 @@ export component StreamWindow inherits Window {
                         }
                         if root.remote-resolution-visible && root.remote-resolution-feedback != "": Text {
                             text: root.remote-resolution-feedback; wrap: word-wrap;
-                            color: #8b8f95; font-size: 11px; height: 24px;
+                            color: Palette.text-muted; font-size: Type.small; height: 24px;
                         }
                         VideoSettingRow {
                             label: StreamStrings.video-quality;
@@ -2681,7 +2679,7 @@ export component StreamWindow inherits Window {
                         }
                         if !root.video-settings-enabled || root.video-settings-feedback != "": Text {
                             text: root.video-settings-enabled ? root.video-settings-feedback : StreamStrings.video-settings-unavailable; wrap: word-wrap;
-                            color: #8b8f95; font-size: 11px;
+                            color: Palette.text-muted; font-size: Type.small;
                         }
                         SensitivityRow {
                             label: StreamStrings.mouse-sensitivity;
@@ -2694,31 +2692,33 @@ export component StreamWindow inherits Window {
                             commit => { root.commit-input-sensitivity(); }
                         }
                         if root.swap-macos-ctrl-cmd-visible: HorizontalLayout {
-                            height: 28px; spacing: 8px;
+                            height: 28px; spacing: Space.sm;
                             Text {
                                 text: StreamStrings.swap-macos-ctrl-cmd;
-                                color: #5c626c; font-size: 11px; overflow: elide;
+                                color: Palette.text-muted; font-size: Type.small; overflow: elide;
                                 vertical-alignment: center;
                             }
                             Rectangle {
-                                width: 36px; height: 28px; horizontal-stretch: 0;
-                                ToggleSwitch {
+                                width: ControlSize.switch-width; height: 28px; horizontal-stretch: 0;
+                                PostcardSwitch {
                                     x: 0px; y: (parent.height - self.height) / 2;
                                     checked <=> root.swap-macos-ctrl-cmd;
+                                    label: StreamStrings.swap-macos-ctrl-cmd;
                                     toggled(enabled) => { root.save-swap-macos-ctrl-cmd(enabled); }
                                 }
                             }
                         }
                         if root.sensitivity-error != "": Text {
-                            text: root.sensitivity-error; color: #59636d; font-size: 11px; wrap: word-wrap;
+                            text: root.sensitivity-error; color: Palette.text-muted; font-size: Type.small; wrap: word-wrap;
                         }
                     }
                 }
             }
 
-            if root.hovered-control.text != "" && root.control-tooltip-visible: HoverTooltip {
+            if root.hovered-control.text != "" && root.control-tooltip-visible: PostcardTooltip {
+                delayed: false;
                 text: root.hovered-control.text;
-                available-width: min(240px, video.width - 8px);
+                width-limit: min(240px, video.width - 8px);
                 x: min(max(4px, control.x + root.hovered-control.anchor-x - self.width / 2),
                     video.width - self.width - 4px);
                 // Anchor to the button row so expanded stats stay beneath the tooltip.
@@ -2732,7 +2732,7 @@ export component StreamWindow inherits Window {
                 y: clamp(parent.height * 0.14, 64px, 112px);
                 width: min(parent.width - 32px, self.preferred-width);
                 text: StreamStrings.view-only-notice;
-                text-size: 22px;
+                text-size: Type.heading;
                 z: 17;
             }
 
@@ -2744,7 +2744,7 @@ export component StreamWindow inherits Window {
                 y: clamp(parent.height * 0.14, 64px, 112px);
                 width: min(parent.width - 32px, self.preferred-width);
                 text: StreamStrings.game-mode-exit-hint;
-                text-size: 22px;
+                text-size: Type.heading;
                 z: 11;
                 game-mode-hint-timer := Timer {
                     interval: 3s;
@@ -2754,7 +2754,7 @@ export component StreamWindow inherits Window {
 
             if root.modal-visible: Rectangle {
                 width: parent.width; height: parent.height;
-                background: #0c162c52;
+                background: Palette.scrim;
                 z: 13;
                 TouchArea {
                     mouse-cursor: default;
@@ -2776,21 +2776,21 @@ export component StreamWindow inherits Window {
             if root.session-unlock-prompt || root.session-unlock-notice != "": DialogSurface {
                 x: (parent.width - self.width) / 2; y: max(8px, (parent.height - self.height) / 2);
                 width: min(420px, parent.width - 24px); height: form.preferred-height + 40px;
-                z: 16; border-radius: UiRadius.surface; outline-color: UiSurface.edge;
+                z: 16;
                 TouchArea { scroll-event(event) => { accept } }
                 form := VerticalLayout {
                     x: 20px; y: 20px; width: parent.width - 40px;
-                    height: self.preferred-height; spacing: 12px;
-                    Text { text: root.session-unlock-title; font-size: 17px; font-weight: 600; color: #1b2433; wrap: word-wrap; }
-                    Text { text: root.session-title; font-size: 12px; color: #667085; overflow: elide; }
+                    height: self.preferred-height; spacing: Space.md;
+                    Text { text: root.session-unlock-title; font-size: Type.subtitle; font-weight: 600; color: Palette.text; wrap: word-wrap; }
+                    Text { text: root.session-title; font-size: Type.body; color: Palette.text-muted; overflow: elide; }
                     if root.session-unlock-notice != "": Text {
-                        text: root.session-unlock-notice; color: #a03030; wrap: word-wrap;
+                        text: root.session-unlock-notice; color: Palette.danger; wrap: word-wrap;
                     }
                     if root.session-unlock-confirm-account != "": Text {
                         text: root.session-unlock-confirm-label + "\n" + root.session-unlock-confirm-account;
-                        wrap: word-wrap; color: #344054; font-size: 12px;
+                        wrap: word-wrap; color: Palette.text; font-size: Type.body;
                     }
-                    password := RoundedLineEdit {
+                    password := PostcardInput {
                         visible: root.session-unlock-prompt; input-type: InputType.password;
                         placeholder-text: root.session-unlock-password-label;
                         accepted => { if self.text != "" || root.session-unlock-confirm-account != "" { root.submit-session-unlock(self.text, remember.checked); self.text = ""; } }
@@ -2799,13 +2799,15 @@ export component StreamWindow inherits Window {
                         running: root.session-unlock-prompt; interval: 1ms;
                         triggered => { self.running = false; password.focus(); }
                     }
-                    remember := CheckBox {
+                    remember := PostcardCheckbox {
                         visible: root.session-unlock-prompt && root.session-unlock-can-save;
-                        text: root.session-unlock-remember-label; checked: root.session-unlock-confirm-account != "";
-                    }
-                    if root.session-unlock-prompt && root.session-unlock-pin-label != "": WorkbenchButton {
+                        // Mặc định hộp kiểm chỉ rộng bằng ô vuông; nhãn cần cả bề ngang của form.
                         width: form.width;
-                        height: 32px;
+                        show-label: true; label: root.session-unlock-remember-label;
+                        checked: root.session-unlock-confirm-account != "";
+                    }
+                    if root.session-unlock-prompt && root.session-unlock-pin-label != "": PostcardButton {
+                        width: form.width;
                         text: root.session-unlock-pin-label;
                         clicked => {
                             password.text = "";
@@ -2813,11 +2815,12 @@ export component StreamWindow inherits Window {
                         }
                     }
                     HorizontalLayout {
-                        spacing: 8px; alignment: end;
-                        SecondaryButton { width: 98px; height: 32px; text: StreamStrings.cancel;
+                        spacing: Space.sm; alignment: end;
+                        PostcardButton { focus-on-click: false; width: max(98px, self.content-width); text: StreamStrings.cancel;
                             clicked => { password.text = ""; root.cancel-session-unlock(); } }
-                        if root.session-unlock-prompt: PrimaryButton {
-                            width: 106px; height: 32px; text: root.session-unlock-submit-label;
+                        if root.session-unlock-prompt: PostcardButton {
+                            focus-on-click: false;
+                            primary: true; width: max(106px, self.content-width); text: root.session-unlock-submit-label;
                             enabled: password.text != "" || root.session-unlock-confirm-account != "";
                             clicked => { root.submit-session-unlock(password.text, remember.checked); password.text = ""; }
                         }
@@ -2829,31 +2832,31 @@ export component StreamWindow inherits Window {
                 y: max(16px, (parent.height - self.height) / 2);
                 width: min(460px, parent.width - 32px);
                 height: unlock-message.y + unlock-message.height + 84px;
-                outline-color: UiSurface.edge;
-                border-radius: UiRadius.surface;
                 z: 14;
                 TouchArea { scroll-event(event) => { accept } }
                 unlock-title := Text {
                     x: 24px; y: 24px; width: parent.width - 48px;
                     height: max(28px, self.preferred-height);
                     text: StreamStrings.privacy-unlocked-title;
-                    color: #1b2433; font-size: 20px; font-weight: 600; wrap: word-wrap;
+                    color: Palette.text; font-size: Type.title; font-weight: 600; wrap: word-wrap;
                 }
                 unlock-message := Text {
                     x: 24px; y: unlock-title.y + unlock-title.height + 8px;
                     width: parent.width - 48px; height: max(22px, self.preferred-height);
                     text: StreamStrings.privacy-unlocked-message;
-                    color: #667085; font-size: 15px; wrap: word-wrap;
+                    color: Palette.text-muted; font-size: Type.emphasis; wrap: word-wrap;
                 }
-                SecondaryButton {
+                PostcardButton {
+                    focus-on-click: false;
                     x: parent.width - 244px; y: parent.height - 60px;
                     width: 104px; height: 36px;
                     text: StreamStrings.privacy-unlock-confirm;
                     clicked => { root.dismiss-privacy-unlock(); }
                 }
-                PrimaryButton {
+                PostcardButton {
+                    focus-on-click: false;
                     x: parent.width - 128px; y: parent.height - 60px;
-                    width: 104px; height: 36px;
+                    width: 104px; height: 36px; primary: true;
                     text: StreamStrings.privacy-unlock-lock;
                     enabled: root.privacy-can-lock;
                     clicked => { root.lock-privacy(); }
@@ -2865,8 +2868,6 @@ export component StreamWindow inherits Window {
                 y: min(max(64px, parent.height * 0.18), max(16px, parent.height - self.height - 16px));
                 width: min(400px, parent.width - 48px);
                 height: remote-update-message.y + remote-update-message.height + 84px;
-                outline-color: UiSurface.edge;
-                border-radius: UiRadius.surface;
                 z: 14;
                 TouchArea {
                     mouse-cursor: default;
@@ -2876,7 +2877,7 @@ export component StreamWindow inherits Window {
                     x: 24px; y: 24px; width: parent.width - 80px;
                     height: max(28px, self.preferred-height);
                     text: StreamStrings.remote-update-title;
-                    color: #1b2433; font-size: 20px; font-weight: 600;
+                    color: Palette.text; font-size: Type.title; font-weight: 600;
                     wrap: word-wrap;
                 }
                 remote-update-message := Text {
@@ -2885,40 +2886,38 @@ export component StreamWindow inherits Window {
                     width: parent.width - 48px;
                     height: max(22px, self.preferred-height);
                     text: StreamStrings.remote-update;
-                    color: #667085; font-size: 15px;
+                    color: Palette.text-muted; font-size: Type.emphasis;
                     wrap: word-wrap;
                 }
                 IconButton {
                     x: parent.width - 44px; y: 12px; width: 32px; height: 32px;
-                    icon: FontAwesomeIcons.xmark; icon-size: 14px;
-                    icon-color: ControlStyle.icon;
-                    normal-background: ControlStyle.surface;
+                    icon: FontAwesomeIcons.xmark; icon-size: Type.emphasis;
+                    normal-background: Palette.field; tooltip: StreamStrings.close;
                     clicked => { root.dismiss-remote-update(); }
                 }
-                remote-update-dismiss-button := PrimaryButton {
+                remote-update-dismiss-button := PostcardButton {
+                    focus-on-click: false;
                     x: parent.width - 128px; y: parent.height - 60px;
-                    width: 104px; height: 36px;
-                    border-radius: UiRadius.control;
+                    width: 104px; height: 36px; primary: true;
                     text: StreamStrings.remote-update-dismiss;
-                    text-size: 14px;
                     clicked => { root.dismiss-remote-update(); }
                 }
             }
 
             // Transfer progress overlay at bottom-left.
-            if root.file-transfer-visible: FlatSurface {
+            if root.file-transfer-visible: PostcardCard {
                 x: root.file-panel-x; y: root.file-panel-y;
                 width: root.file-panel-width; height: root.file-panel-height;
-                background: white; outline-color: UiSurface.edge; border-radius: UiRadius.surface; z: 7;
+                z: 7;
                 // Header/padding and drags leaving the panel belong to local UI.
                 TouchArea {
                     mouse-cursor: default;
                     scroll-event(event) => { accept }
                 }
-                Text { x: 12px; y: 8px; text: StreamStrings.file-transfer; color: #2d3138; font-weight: 600; }
+                Text { x: 12px; y: 8px; text: StreamStrings.file-transfer; color: Palette.text; font-weight: 600; }
                 IconButton {
-                    x: parent.width - 32px; y: 1px; icon: FontAwesomeIcons.xmark; icon-size: 13px;
-                    normal-background: ControlStyle.surface;
+                    x: parent.width - 32px; y: 1px; icon: FontAwesomeIcons.xmark; icon-size: Type.control;
+                    normal-background: Palette.field; tooltip: StreamStrings.close;
                     clicked => { root.close-file-transfer(); }
                 }
                 ScrollView {
@@ -2927,29 +2926,29 @@ export component StreamWindow inherits Window {
                         // Slint's ScrollView draws its vertical scrollbar over
                         // the viewport. Reserve a gutter so transfer content
                         // never extends underneath it.
-                        padding-right: 16px;
-                        spacing: 8px;
+                        padding-right: Space.lg;
+                        spacing: Space.sm;
                         for entry in root.file-transfers: VerticalLayout {
-                            spacing: 3px;
-                            HorizontalLayout { height: 18px; Text { text: entry.name; color: #30343b; font-size: ImGuiFontStyle.body; overflow: elide; } Text { width: 80px; text: entry.status; color: #5c6470; font-size: ImGuiFontStyle.body; horizontal-alignment: right; } }
+                            spacing: Space.xxs;
+                            HorizontalLayout { height: 18px; Text { text: entry.name; color: Palette.text; font-size: Type.small; overflow: elide; } Text { width: 80px; text: entry.status; color: Palette.text-muted; font-size: Type.small; horizontal-alignment: right; } }
                             Rectangle {
                                 height: 7px;
-                                background: #dfe3e8;
-                                border-radius: 3px;
+                                background: Palette.divider;
+                                border-radius: Radius.control;
 
                                 Rectangle {
                                     x: 0px;
                                     y: 0px;
                                     width: parent.width * max(0, min(1, entry.progress));
                                     height: parent.height;
-                                    background: #2463c7;
-                                    border-radius: 3px;
+                                    background: Palette.accent;
+                                    border-radius: Radius.control;
                                 }
                             }
                             HorizontalLayout {
                                 height: 14px;
-                                Text { text: round(entry.progress * 100) + "%  " + entry.speed; color: #6a717c; font-size: ImGuiFontStyle.small; }
-                                Text { text: entry.size; color: #6a717c; font-size: ImGuiFontStyle.small; horizontal-alignment: right; }
+                                Text { text: round(entry.progress * 100) + "%  " + entry.speed; color: Palette.text-muted; font-size: Type.caption; }
+                                Text { text: entry.size; color: Palette.text-muted; font-size: Type.caption; horizontal-alignment: right; }
                             }
                         }
                     }
@@ -2982,7 +2981,7 @@ export component StreamWindow inherits Window {
             width: parent.width;
             height: parent.height;
             background: transparent;
-            outline-color: UiSurface.edge;
+            outline-color: Palette.border;
             border-radius:
                 root.window-maximized ? 0px : LinuxTitlebarStyle.corner-radius;
             z: 200;

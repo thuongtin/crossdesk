@@ -1,45 +1,6 @@
-import { WorkbenchButton as BaseWorkbenchButton } from "workbench_controls.slint";
+import { FlatSurface } from "ui_surface.slint";
+import { PostcardButton } from "postcard_button.slint";
 import { Palette, Radius, Border, Space, ControlSize, Type } from "design_tokens.slint";
-
-// Tên cũ của bảng màu Postcard, nay chỉ trỏ vào token trong design_tokens.slint. main_window.slint
-// dùng PostcardStyle dưới tên WorkbenchStyle nên phải có đủ thuộc tính của WorkbenchStyle.
-export global PostcardStyle {
-    out property <length> corner-radius: Radius.control;
-    out property <color> preview-matte: Palette.preview-matte;
-    out property <color> canvas: Palette.canvas;
-    out property <color> surface: Palette.surface;
-    out property <color> field-surface: Palette.field;
-    out property <color> hover-surface: Palette.hover;
-    out property <color> pressed-surface: Palette.pressed;
-    out property <color> separator: Palette.border;
-    out property <color> text: Palette.text;
-    out property <color> muted: Palette.icon-muted;
-    out property <color> muted-text: Palette.text-muted;
-    out property <color> accent: Palette.accent;
-    out property <color> success: Palette.success;
-}
-export component PostcardCard inherits Rectangle {
-    background: transparent;
-    border-radius: Radius.surface;
-    @children
-}
-
-export component PostcardButton inherits BaseWorkbenchButton {
-    text-size: Type.control;
-    normal-background: Palette.canvas;
-    normal-outline-color: Palette.border;
-    focus-outline-color: Palette.accent;
-    hover-outline-color: Palette.icon-muted;
-    pressed-outline-color: Palette.accent;
-    text-color: root.primary || root.destructive ? Palette.on-accent : Palette.text;
-    icon-color: root.primary || root.destructive ? Palette.on-accent : Palette.icon-muted;
-    background: root.destructive ? (root.pressed ? Palette.danger-pressed : Palette.danger)
-        : root.primary ? (root.pressed ? Palette.accent-pressed : root.hovered ? Palette.accent-hover : Palette.accent)
-        : root.pressed ? Palette.pressed
-        : root.hovered ? Palette.hover
-        : root.quiet ? transparent : root.normal-background;
-    border-radius: Radius.control;
-}
 
 // Segmented control hai lựa chọn dùng chung cho mọi chỗ chọn một trong hai (ID/IP, Outgoing/
 // Incoming, tab của Settings). Track cùng màu với trang nên nửa chưa chọn không lệch tông; thumb
@@ -166,4 +127,51 @@ export component PostcardSectionTitle inherits Rectangle {
         vertical-alignment: center;
         overflow: elide;
     }
+}
+
+// Thông báo nổi ngắn (sao chép thất bại...): bề mặt riêng để phản hồi tức thời không lẫn vào nội dung.
+export component PostcardNotice inherits FlatSurface {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> error: false;
+    in property <length> width-limit: 360px;
+    private property <color> foreground: root.error ? Palette.danger : Palette.success-text;
+    width: min(root.width-limit, max(280px, message.preferred-width + 64px));
+    height: 64px;
+    background: root.error ? Palette.danger-soft : Palette.success-soft;
+    outline-color: root.error ? Palette.danger : Palette.border;
+    border-radius: Radius.surface;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    Text {
+        x: message.x - 28px; width: 18px; height: parent.height;
+        text: root.icon;
+        font-family: "Font Awesome 6 Free";
+        font-weight: 900;
+        font-size: Type.subtitle;
+        color: root.foreground;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    message := Text {
+        x: (parent.width - self.width + 28px) / 2;
+        width: min(self.preferred-width, parent.width - 64px);
+        height: parent.height;
+        text: root.text;
+        font-size: Type.emphasis;
+        font-weight: 600;
+        color: root.foreground;
+        overflow: elide;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// Thẻ có viền dùng chung: nhóm hàng Settings, khung trình duyệt tệp, panel của cửa sổ phiên.
+// DialogSurface (vỏ mọi hộp thoại) kế thừa thẻ này nên hộp thoại và thẻ luôn cùng nền, viền, góc.
+export component PostcardCard inherits FlatSurface {
+    background: Palette.surface;
+    outline-color: Palette.border;
+    border-radius: Radius.surface;
 }

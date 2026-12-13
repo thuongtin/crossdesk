@@ -1,0 +1,163 @@
+import { FlatSurface } from "ui_surface.slint";
+import { Palette, Radius, Border, Space, ControlSize, Type } from "design_tokens.slint";
+
+// Công tắc bật/tắt dùng chung (Settings, cửa sổ phiên, View only, hộp cập nhật). Track và thumb
+// cùng họ bán kính: thumb cách viền track đều `inset` ở cả bốn phía và có bán kính
+// Radius.inner(track, inset) nên luôn đồng tâm với track, kể cả khi Radius.control đổi.
+// Trình đọc màn hình thấy một công tắc có tên `label`; nơi dùng tự bọc công tắc trong một nút
+// lớn hơn (View only) thì đặt `interactive: false` và `accessible-role: none`.
+export component PostcardSwitch inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    // Tắt khi nơi dùng tự quyết định có đổi trạng thái hay không (hỏi xác nhận trước).
+    in property <bool> toggle-on-click: true;
+    // Tắt khi công tắc chỉ là phần hình của một nút khác.
+    in property <bool> interactive: true;
+    in property <string> label;
+    out property <length> inset: Border.thin + Space.xxs;
+    private property <bool> hovered: touch.has-hover && root.enabled && root.interactive;
+    callback clicked();
+    callback toggled(bool);
+
+    width: ControlSize.switch-width;
+    height: ControlSize.switch-height;
+    border-radius: Radius.control;
+    background: !root.enabled ? (root.checked ? Palette.accent-soft-pressed : Palette.divider)
+        : root.checked ? (root.hovered ? Palette.accent-hover : Palette.accent)
+        : root.hovered ? Palette.icon-muted : Palette.border;
+    animate background { duration: 100ms; }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled && root.interactive { root.activate(); } }
+
+    function activate() {
+        if root.toggle-on-click {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+        root.clicked();
+    }
+
+    Rectangle {
+        x: root.checked ? parent.width - self.width - root.inset : root.inset;
+        y: root.inset;
+        width: parent.height - 2 * root.inset;
+        height: self.width;
+        border-radius: Radius.inner(root.border-radius, root.inset);
+        background: Palette.surface;
+        animate x { duration: 100ms; easing: ease-in-out; }
+    }
+    touch := TouchArea {
+        enabled: root.enabled && root.interactive;
+        clicked => { root.activate(); }
+    }
+}
+
+// Hộp kiểm dùng chung (hộp thoại kết nối, DeskHub, nhóm thiết bị, trình duyệt tệp). Ô vuông cỡ
+// ControlSize.check; khi chọn thì nền accent với dấu tích trắng, giống công tắc và nút chính.
+// Vùng bấm là cả component (có thể lớn hơn ô); `show-label` vẽ nhãn ngay bên phải ô.
+// Mặc định tự đảo `checked` khi bấm; đặt `toggle-on-click: false` khi trạng thái do nơi dùng
+// tính (chọn tất cả, chọn từng tệp) và chỉ nghe `toggled`. `interactive: false` khi cả hàng chứa
+// hộp kiểm đã nhận cú bấm (danh sách nhập thiết bị, chọn nhóm): khi đó hộp kiểm chỉ để nhìn,
+// không thành điểm dừng Tab, và nơi dùng đặt thêm `accessible-role: none` (Slint chỉ nhận vai trò
+// là hằng số). Bấm chuột mặc định không lấy focus để Enter vẫn gửi hộp thoại đang
+// gõ dở; trình duyệt tệp bật `focus-on-click` để phím cách sau đó đảo đúng ô vừa bấm.
+export component PostcardCheckbox inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> indeterminate: false;
+    in property <bool> enabled: true;
+    in property <bool> toggle-on-click: true;
+    in property <string> label;
+    in property <bool> show-label: false;
+    in property <bool> interactive: true;
+    in property <bool> focus-on-click: false;
+    private property <bool> keyboard-focus: false;
+    private property <bool> marked: root.checked || root.indeterminate;
+    private property <bool> live: root.enabled && root.interactive;
+    callback toggled;
+
+    width: ControlSize.check;
+    height: ControlSize.check;
+    forward-focus: focus;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.live { root.activate(); } }
+
+    function activate() {
+        if root.toggle-on-click {
+            root.checked = !root.checked;
+        }
+        root.toggled();
+    }
+
+    box := FlatSurface {
+        x: root.show-label ? 0px : (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: ControlSize.check;
+        height: ControlSize.check;
+        border-radius: Radius.control;
+        background: !root.enabled ? Palette.field
+            : root.marked ? (touch.pressed ? Palette.accent-pressed
+                : touch.has-hover ? Palette.accent-hover : Palette.accent)
+            : touch.pressed ? Palette.pressed : touch.has-hover ? Palette.hover : Palette.field;
+        outline-color: !root.enabled ? Palette.divider
+            : root.marked ? transparent
+            : touch.has-hover ? Palette.accent : Palette.border;
+        animate background, outline-color { duration: 100ms; }
+        if root.checked && !root.indeterminate: Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 18; viewbox-height: 18;
+            commands: "M 4.5 9 L 7.6 12.1 L 13.5 6.2";
+            stroke: root.enabled ? Palette.on-accent : Palette.text-disabled;
+            stroke-width: Border.focus; stroke-line-cap: round; stroke-line-join: round;
+            accessible-role: none;
+        }
+        if root.indeterminate: Rectangle {
+            x: Space.xs; y: (parent.height - self.height) / 2;
+            width: parent.width - 2 * Space.xs; height: Border.focus;
+            background: root.enabled ? Palette.on-accent : Palette.text-disabled;
+        }
+    }
+    if root.show-label: Text {
+        x: box.width + Space.sm; width: max(0px, parent.width - self.x); height: parent.height;
+        text: root.label; color: root.enabled ? Palette.text : Palette.text-disabled;
+        font-size: Type.body; vertical-alignment: center; overflow: elide;
+        accessible-role: none;
+    }
+    if root.keyboard-focus && focus.has-focus: FlatSurface {
+        x: box.x - Border.focus - Border.thin; y: box.y - Border.focus - Border.thin;
+        width: box.width + 2 * (Border.focus + Border.thin);
+        height: box.height + 2 * (Border.focus + Border.thin);
+        background: transparent;
+        border-radius: Radius.control;
+        outline-color: Palette.accent;
+    }
+    focus := FocusScope {
+        enabled: root.live;
+        focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+        focus-lost => { root.keyboard-focus = false; }
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.keyboard-focus = true;
+                root.activate();
+                return accept;
+            }
+            reject
+        }
+        touch := TouchArea {
+            enabled: root.live;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down { root.keyboard-focus = false; }
+            }
+            clicked => {
+                if root.focus-on-click { focus.focus(); }
+                root.keyboard-focus = false;
+                root.activate();
+            }
+        }
+    }
+}

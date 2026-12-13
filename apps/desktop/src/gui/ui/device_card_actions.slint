@@ -1,22 +1,22 @@
-import { UiRadius } from "ui_radius.slint";
 import { IconButton, FontAwesomeIcons } from "common.slint";
 import { GalleryStrings } from "device_strings.slint";
+import { Palette, Radius, Type } from "design_tokens.slint";
 
 export global DeviceCardStyle {
     out property <length> toolbar-width: 104px;
-    out property <color> offline-preview: #626870;
-    out property <color> offline-background: #e4e6e9;
-    out property <color> offline-border: #c9cdd2;
-    out property <color> offline-text: #68707a;
-    out property <color> offline-placeholder: #eceef1;
+    out property <color> offline-preview: Palette.icon-muted;
+    out property <color> offline-background: Palette.preview-offline;
+    out property <color> offline-border: Palette.divider;
+    out property <color> offline-text: Palette.text-muted;
+    out property <color> offline-placeholder: Palette.overlay-text;
 }
 
 component CardAction inherits IconButton {
     width: 26px; height: 23px;
-    border-radius: UiRadius.control;
-    icon-size: 12px; icon-color: white;
-    hover-background: #ffffff2e;
-    pressed-background: #598cf273;
+    border-radius: Radius.control;
+    icon-size: Type.body; icon-color: Palette.overlay-text;
+    hover-background: Palette.overlay-hover;
+    pressed-background: Palette.accent;
     tooltip-above: true;
 }
 
@@ -30,7 +30,7 @@ export component DeviceCardActions inherits Rectangle {
     callback connect-device();
     callback disconnect-device();
     width: DeviceCardStyle.toolbar-width; height: 23px;
-    background: #4a4e55dc; border-radius: UiRadius.control;
+    background: Palette.overlay; border-radius: Radius.control;
     HorizontalLayout {
         spacing: 0px;
         CardAction {
@@ -50,7 +50,7 @@ export component DeviceCardActions inherits Rectangle {
         }
         CardAction {
             icon: root.connected ? FontAwesomeIcons.xmark : FontAwesomeIcons.arrow-right-long;
-            icon-size: 13px;
+            icon-size: Type.control;
             tooltip: root.connected ? GalleryStrings.texts[36] : GalleryStrings.texts[37];
             clicked => {
                 if root.connected { root.disconnect-device(); }

@@ -650,11 +650,12 @@ bool VerifyAutostartSettings(RenderTestPlatform& platform) {
   screen.Key(slint::platform::key_codes::Escape);
   if (!Check(toggle_pixels() == disabled, "The system switch must not flip when guidance closes")) return false;
   screen.Click(toggle_x, toggle_y);
-  // Both actions stay below the scrollable instructions at minimum size.
+  // Hai nút luôn nằm dưới vùng hướng dẫn cuộn được, kể cả ở cỡ cửa sổ nhỏ nhất. Nút xác
+  // nhận là PostcardButton primary nên mặt nút mang màu nhấn Palette.accent (#bd4118).
   const auto button_y = [&]() {
     const int x = int(width / 2 + 120), y = int(height / 2 + 158);
     const auto p = screen.pixels.at(y * screen.extent.width + x);
-    return p.b > 180 && p.r < 90 && p.g > 80 && p.g < 160 ? y : -1;
+    return p.r > 150 && p.g < 90 && p.b < 60 ? y : -1;
   };
   int refresh_y = button_y();
   if (!Check(refresh_y > 0, "Autostart guide buttons must fit inside the minimum window")) return false;
@@ -720,16 +721,18 @@ bool VerifyGalleryPopups(RenderTestPlatform& platform) {
   // Do fork sở hữu: nút "网络状态" nằm ngay sau chữ đếm kết nối, mà độ rộng chữ
   // này tùy font CJK của máy (rootfs build Linux không có font CJK nên chữ Hán
   // rộng 0). Lấy tâm nút từ mặt trắng ngay dưới viền trên của nó (chân trang ở
-  // y 566 đến 590) thay vì hoành độ đo bằng font của macOS.
+  // y 566 đến 590) thay vì hoành độ đo bằng font của macOS. Mặt nút là Palette.canvas,
+  // trùng nền chân trang, nên tìm nút theo hai cạnh viền Palette.border (#8f9088) cách
+  // nhau ít nhất 48px trên hàng đó; nút phân trang chỉ rộng 24px nên không bị nhận nhầm.
   const auto network_button_x = [&] {
+    const auto edge = [](const slint::Rgb8Pixel& p) {
+      return std::abs(p.r - 0x8f) <= 12 && std::abs(p.g - 0x90) <= 12 &&
+             std::abs(p.b - 0x88) <= 12;
+    };
     for (int x = 0, start = -1; x < 450; ++x) {
-      const auto p = screen.pixels.at(568 * screen.extent.width + x);
-      const bool face = p.r == 255 && p.g == 255 && p.b == 255;
-      if (face && start < 0) start = x;
-      if (!face && start >= 0) {
-        if (x - start >= 48) return (start + x) / 2;
-        start = -1;
-      }
+      if (!edge(screen.pixels.at(568 * screen.extent.width + x))) continue;
+      if (start >= 0 && x - start >= 48) return (start + x) / 2;
+      start = x;
     }
     return -1;
   };
@@ -1052,10 +1055,12 @@ bool VerifyServerPanel(RenderTestPlatform& platform) {
     panel->set_file_progress(0.5);
   });
   screen.Settle();
+  if (!WritePopupEvidence(screen, "server-panel")) return false;
   // Do fork sở hữu: hai nút chân bảng rộng theo nhãn, mà độ rộng chữ Hán tùy font CJK
   // của máy (rootfs build Linux không có font CJK). Lấy hai nút từ hàng y 123 của khung
   // hình thay vì hoành độ đo bằng font của macOS: nút "发送文件"/"取消" nằm giữa hai
-  // cạnh viền đầu và cuối tính từ lề x 10, nút ngắt tất cả là đoạn đỏ #d92d20 bên phải.
+  // cạnh viền đầu và cuối tính từ lề x 10 (khác nền giấy Palette.surface #faf6ec), nút ngắt
+  // tất cả là đoạn đỏ Palette.danger #b73428 bên phải.
   // Dò nút đỏ trước, rồi dò nút gửi tới trước cột liền kề nút đỏ, vì cột đó có thể là
   // mép khử răng cưa của nút đỏ chứ không thuộc nút gửi. Mỗi nút rộng ít nhất 20px (nhãn
   // cộng 20px): đoạn nút gửi tính cả cột viền khử răng cưa nên có ít nhất 20 cột, còn khi
@@ -1064,14 +1069,14 @@ bool VerifyServerPanel(RenderTestPlatform& platform) {
   int send_left = -1, send_right = -1, danger_left = -1, danger_right = -1;
   for (int x = 10; x < int(screen.extent.width) - 10; ++x) {
     const auto p = footer_pixel(x);
-    if (p.r == 0xd9 && p.g == 0x2d && p.b == 0x20) {
+    if (p.r == 0xb7 && p.g == 0x34 && p.b == 0x28) {
       if (danger_left < 0) danger_left = x;
       danger_right = x;
     }
   }
   for (int x = 10; x < danger_left - 1; ++x) {
     const auto p = footer_pixel(x);
-    if (!(p.r == 255 && p.g == 255 && p.b == 255)) {
+    if (!(p.r == 0xfa && p.g == 0xf6 && p.b == 0xec)) {
       if (send_left < 0) send_left = x;
       send_right = x;
     }

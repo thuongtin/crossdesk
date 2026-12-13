@@ -12,99 +12,27 @@
 # tên màu (white, Colors.red).
 # Xem từng giá trị kèm số dòng: python3 scripts/verify/slint_tokens_gate.py --list <tệp>
 #
-# Các mục pending dưới đây là phần còn lại của bảng màu xanh Workbench, bảng tối của cửa sổ phiên và
-# các cỡ chữ, khoảng cách viết tay trước khi có design_tokens.slint. Đợt chuyển màn hình sang token
-# xoá dần các mục này; mục tiêu là danh sách chỉ còn các dòng allow có lý do riêng.
+# Mọi màn hình đã chuyển sang token; các dòng dưới đây là ngoại lệ có chủ ý: giao diện gốc của hệ
+# điều hành (thanh tiêu đề Linux), con trỏ từ xa vẽ trên video, kích thước quang học của biểu tượng svg
+# và vài giá trị không phải kích thước thiết kế. Thêm `pending` mới là đi lùi: hãy dùng token.
+allow device_card_actions.slint token-length 104px  # toolbar width = four 26px CardAction buttons; gallery_view reads it to leave room for the toolbar
+allow linux_titlebar.slint token-length 32px  # GNOME Adwaita header bar height
+allow linux_titlebar.slint radius 12px  # GNOME Adwaita window corner radius
+allow linux_titlebar.slint color #f6f5f4  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #454545  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #898989  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color white  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #b2161d  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #c0bfbc  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #deddda  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #e01b24  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #e6e6e6  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #3d3d3d  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow linux_titlebar.slint color #747474  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
+allow main_window.slint font-size 1px  # division guard in the auto-fit device ID font (max(1px, preferred-width)), not a font size
 allow remote_cursor.slint token-length -1px  # sentinel for "no adjusted position" (adjusted: adjusted-x >= 0px), not a design length
-pending about_panel.slint font-size 15  # written before design_tokens.slint; migrate to tokens
-pending about_panel.slint spacing 9  # written before design_tokens.slint; migrate to tokens
-pending clipboard_file_notification.slint color 4  # written before design_tokens.slint; migrate to tokens
-pending clipboard_file_notification.slint font-size 6  # written before design_tokens.slint; migrate to tokens
-pending clipboard_file_notification.slint radius 3  # written before design_tokens.slint; migrate to tokens
-pending common.slint color 73  # written before design_tokens.slint; migrate to tokens
-pending common.slint font-size 10  # written before design_tokens.slint; migrate to tokens
-pending common.slint radius 4  # written before design_tokens.slint; migrate to tokens
-pending common.slint token-length 7  # written before design_tokens.slint; migrate to tokens
-pending connection_prompt_dialog.slint color 1  # written before design_tokens.slint; migrate to tokens
-pending connection_prompt_dialog.slint font-size 16  # written before design_tokens.slint; migrate to tokens
-pending connection_prompt_dialog.slint spacing 1  # written before design_tokens.slint; migrate to tokens
-pending detail_popup.slint font-size 2  # written before design_tokens.slint; migrate to tokens
-pending device_card_actions.slint color 9  # written before design_tokens.slint; migrate to tokens
-pending device_card_actions.slint font-size 2  # written before design_tokens.slint; migrate to tokens
-pending device_card_actions.slint token-length 1  # written before design_tokens.slint; migrate to tokens
-pending device_group_dialog.slint color 10  # written before design_tokens.slint; migrate to tokens
-pending device_group_dialog.slint font-size 7  # written before design_tokens.slint; migrate to tokens
-pending device_group_dialog.slint spacing 1  # written before design_tokens.slint; migrate to tokens
-pending feedback_panel.slint color 3  # written before design_tokens.slint; migrate to tokens
-pending feedback_panel.slint font-size 3  # written before design_tokens.slint; migrate to tokens
-pending feedback_panel.slint spacing 4  # written before design_tokens.slint; migrate to tokens
-pending file_browser.slint color 13  # written before design_tokens.slint; migrate to tokens
-pending file_browser.slint font-size 4  # written before design_tokens.slint; migrate to tokens
-pending file_browser.slint radius 6  # written before design_tokens.slint; migrate to tokens
-pending file_browser.slint spacing 42  # written before design_tokens.slint; migrate to tokens
-pending file_transfer_notification.slint color 2  # written before design_tokens.slint; migrate to tokens
-pending file_transfer_notification.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending file_transfer_notification.slint radius 2  # written before design_tokens.slint; migrate to tokens
-pending file_transfer_notification.slint spacing 2  # written before design_tokens.slint; migrate to tokens
-pending gallery_menu_button.slint color 11  # written before design_tokens.slint; migrate to tokens
-pending gallery_menu_button.slint font-size 6  # written before design_tokens.slint; migrate to tokens
-pending gallery_menu_button.slint radius 1  # written before design_tokens.slint; migrate to tokens
-pending gallery_menu_button.slint spacing 5  # written before design_tokens.slint; migrate to tokens
-pending gallery_network_dialog.slint color 21  # written before design_tokens.slint; migrate to tokens
-pending gallery_network_dialog.slint font-size 22  # written before design_tokens.slint; migrate to tokens
-pending gallery_network_dialog.slint radius 2  # written before design_tokens.slint; migrate to tokens
-pending gallery_network_dialog.slint spacing 6  # written before design_tokens.slint; migrate to tokens
-pending gallery_settings.slint color 1  # written before design_tokens.slint; migrate to tokens
-pending gallery_settings.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending gallery_view.slint color 79  # written before design_tokens.slint; migrate to tokens
-pending gallery_view.slint font-size 40  # written before design_tokens.slint; migrate to tokens
-pending gallery_view.slint radius 5  # written before design_tokens.slint; migrate to tokens
-pending gallery_view.slint spacing 8  # written before design_tokens.slint; migrate to tokens
-pending group_filter.slint color 10  # written before design_tokens.slint; migrate to tokens
-pending group_filter.slint font-size 9  # written before design_tokens.slint; migrate to tokens
-pending group_filter.slint spacing 1  # written before design_tokens.slint; migrate to tokens
-pending linux_titlebar.slint border-width 2  # written before design_tokens.slint; migrate to tokens
-pending linux_titlebar.slint color 11  # written before design_tokens.slint; migrate to tokens
-pending linux_titlebar.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending linux_titlebar.slint radius 1  # written before design_tokens.slint; migrate to tokens
-pending linux_titlebar.slint token-length 1  # written before design_tokens.slint; migrate to tokens
-pending main_window.slint color 96  # written before design_tokens.slint; migrate to tokens
-pending main_window.slint font-size 142  # written before design_tokens.slint; migrate to tokens
-pending main_window.slint radius 4  # written before design_tokens.slint; migrate to tokens
-pending main_window.slint spacing 88  # written before design_tokens.slint; migrate to tokens
-pending message_panel.slint color 3  # written before design_tokens.slint; migrate to tokens
-pending message_panel.slint font-size 10  # written before design_tokens.slint; migrate to tokens
-pending message_panel.slint radius 3  # written before design_tokens.slint; migrate to tokens
-pending message_panel.slint spacing 6  # written before design_tokens.slint; migrate to tokens
-pending password_input.slint color 4  # written before design_tokens.slint; migrate to tokens
-pending remote_cursor.slint color 4  # written before design_tokens.slint; migrate to tokens
-pending remote_cursor.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending rounded_line_edit.slint color 2  # written before design_tokens.slint; migrate to tokens
-pending rounded_line_edit.slint font-size 1  # written before design_tokens.slint; migrate to tokens
-pending server_window.slint color 19  # written before design_tokens.slint; migrate to tokens
-pending server_window.slint font-size 9  # written before design_tokens.slint; migrate to tokens
-pending server_window.slint radius 3  # written before design_tokens.slint; migrate to tokens
-pending server_window.slint spacing 1  # written before design_tokens.slint; migrate to tokens
-pending settings_controls.slint color 16  # written before design_tokens.slint; migrate to tokens
-pending settings_controls.slint font-size 8  # written before design_tokens.slint; migrate to tokens
-pending settings_controls.slint radius 1  # written before design_tokens.slint; migrate to tokens
-pending settings_controls.slint spacing 3  # written before design_tokens.slint; migrate to tokens
-pending stream_window.slint border-width 5  # written before design_tokens.slint; migrate to tokens
-pending stream_window.slint color 91  # written before design_tokens.slint; migrate to tokens
-pending stream_window.slint font-size 32  # written before design_tokens.slint; migrate to tokens
-pending stream_window.slint radius 14  # written before design_tokens.slint; migrate to tokens
-pending stream_window.slint spacing 22  # written before design_tokens.slint; migrate to tokens
-pending temporary_password_dialog.slint color 2  # written before design_tokens.slint; migrate to tokens
-pending temporary_password_dialog.slint font-size 5  # written before design_tokens.slint; migrate to tokens
-pending temporary_password_dialog.slint spacing 3  # written before design_tokens.slint; migrate to tokens
-pending trusted_devices.slint color 13  # written before design_tokens.slint; migrate to tokens
-pending trusted_devices.slint font-size 16  # written before design_tokens.slint; migrate to tokens
-pending trusted_devices.slint spacing 20  # written before design_tokens.slint; migrate to tokens
-pending ui_radius.slint token-length 3  # written before design_tokens.slint; migrate to tokens
-pending ui_surface.slint border-width 2  # written before design_tokens.slint; migrate to tokens
-pending ui_surface.slint color 5  # written before design_tokens.slint; migrate to tokens
-pending workbench_controls.slint border-width 1  # written before design_tokens.slint; migrate to tokens
-pending workbench_controls.slint color 26  # written before design_tokens.slint; migrate to tokens
-pending workbench_controls.slint font-size 6  # written before design_tokens.slint; migrate to tokens
-pending workbench_controls.slint radius 1  # written before design_tokens.slint; migrate to tokens
-pending workbench_controls.slint spacing 3  # written before design_tokens.slint; migrate to tokens
+allow remote_cursor.slint color #202020  # remote cursor sprite drawn over remote video; stays black and white so it is visible on any content
+allow remote_cursor.slint color white  # remote cursor sprite drawn over remote video; stays black and white so it is visible on any content
+allow remote_cursor.slint color black  # remote cursor sprite drawn over remote video; stays black and white so it is visible on any content
+allow stream_window.slint font-size 19.25px  # optical size of the monitor-eye svg icon, matched to the FontAwesome glyphs beside it
+allow stream_window.slint font-size 21px  # optical size of the gamepad svg icon, matched to the FontAwesome glyphs beside it

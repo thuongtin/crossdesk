@@ -1,10 +1,11 @@
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
+import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
 import { ScrollView, TextEdit } from "std-widgets.slint";
-import { SettingsDialog, SettingsButton } from "settings_controls.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
-import { UiRadius } from "ui_radius.slint";
+import { SettingsDialog } from "settings_controls.slint";
+import { PostcardButton } from "postcard_button.slint";
+import { PostcardCard } from "postcard_controls.slint";
 import { GalleryStrings } from "device_strings.slint";
-import { FontAwesomeIcons, ControlStyle } from "common.slint";
+import { FontAwesomeIcons } from "common.slint";
+import { Palette, Radius, Space, Type } from "design_tokens.slint";
 import "../assets/fonts/message_spacing.ttf";
 
 export enum AboutPage { overview, components, component, document, source }
@@ -27,11 +28,9 @@ export global AboutStrings {
     out property <string> back: GalleryStrings.texts[135];
 }
 
-export component AboutNavigationGroup inherits FlatSurface {
+// Nhóm hàng điều hướng là một thẻ dùng chung; các hàng bên trong bỏ viền riêng (grouped).
+export component AboutNavigationGroup inherits PostcardCard {
     height: rows.preferred-height + 2px;
-    background: WorkbenchStyle.surface;
-    border-radius: UiRadius.control;
-    outline-color: UiSurface.edge;
     clip: true;
     rows := VerticalLayout {
         x: 1px; y: 1px; width: parent.width - 2px;
@@ -44,7 +43,7 @@ export component AboutRowSeparator inherits Rectangle {
     height: 1px;
     SurfaceSeparator {
         x: 14px; width: parent.width - 30px; height: 1px;
-        outline-color: UiSurface.separator;
+        outline-color: Palette.divider;
     }
 }
 
@@ -61,10 +60,10 @@ export component AboutNavigationRow inherits FlatSurface {
     callback clicked;
     min-width: 0px;
     min-height: max(root.has-logo ? 56px : 44px, labels.preferred-height + 20px);
-    background: touch.pressed ? WorkbenchStyle.pressed-surface
-        : touch.has-hover ? WorkbenchStyle.hover-surface : WorkbenchStyle.surface;
-    border-radius: root.grouped ? 0px : UiRadius.control;
-    outline-enabled: !root.grouped; outline-color: UiSurface.edge;
+    background: touch.pressed ? Palette.pressed
+        : touch.has-hover ? Palette.hover : Palette.surface;
+    border-radius: root.grouped ? 0px : Radius.control;
+    outline-enabled: !root.grouped; outline-color: Palette.border;
     opacity: root.enabled ? 1 : 0.45;
     accessible-role: button;
     accessible-label: root.title + (root.subtitle != "" ? ", " + root.subtitle : "")
@@ -80,11 +79,11 @@ export component AboutNavigationRow inherits FlatSurface {
     if !root.has-logo && root.icon != "": Rectangle {
         x: 12px; y: (parent.height - self.height) / 2;
         width: 28px; height: 28px;
-        border-radius: UiRadius.control;
-        background: ControlStyle.surface;
+        border-radius: Radius.control;
+        background: Palette.field;
         Text {
             text: root.icon; font-family: "Font Awesome 6 Free"; font-weight: 900;
-            font-size: 13px; color: ControlStyle.icon;
+            font-size: Type.control; color: Palette.icon-muted;
             horizontal-alignment: center; vertical-alignment: center;
             accessible-role: none;
         }
@@ -93,16 +92,16 @@ export component AboutNavigationRow inherits FlatSurface {
         x: root.has-logo ? 54px : root.icon != "" ? 52px : 14px;
         y: (parent.height - self.height) / 2;
         width: parent.width - self.x - 36px - (root.detail != "" ? detail-label.width + 12px : 0px);
-        height: self.preferred-height; spacing: 4px;
-        Text { text: root.title; color: WorkbenchStyle.text; font-size: 13px; wrap: word-wrap; }
+        height: self.preferred-height; spacing: Space.xs;
+        Text { text: root.title; color: Palette.text; font-size: Type.control; wrap: word-wrap; }
         if root.subtitle != "": Text {
-            text: root.subtitle; color: WorkbenchStyle.muted; font-size: 11px; wrap: word-wrap;
+            text: root.subtitle; color: Palette.icon-muted; font-size: Type.small; wrap: word-wrap;
         }
     }
     detail-label := Text {
         x: parent.width - self.width - 36px; height: parent.height;
         width: min(100px, self.preferred-width);
-        text: root.detail; color: WorkbenchStyle.muted; font-size: 11px;
+        text: root.detail; color: Palette.icon-muted; font-size: Type.small;
         vertical-alignment: center; overflow: elide;
         accessible-role: none;
     }
@@ -110,8 +109,8 @@ export component AboutNavigationRow inherits FlatSurface {
         x: parent.width - 30px; width: 18px; height: parent.height;
         text: root.external ? FontAwesomeIcons.arrow-up-right-from-square : FontAwesomeIcons.angle-right;
         font-family: "Font Awesome 6 Free"; font-weight: 900;
-        color: touch.has-hover ? WorkbenchStyle.accent : WorkbenchStyle.muted;
-        font-size: 11px; vertical-alignment: center; horizontal-alignment: center;
+        color: touch.has-hover ? Palette.accent : Palette.icon-muted;
+        font-size: Type.small; vertical-alignment: center; horizontal-alignment: center;
         accessible-role: none;
     }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -144,28 +143,28 @@ export component AboutPanel inherits SettingsDialog {
         vertical-scrollbar-policy: as-needed;
         content := VerticalLayout {
             width: parent.width; height: self.preferred-height;
-            padding: 0px; padding-right: 22px; spacing: 10px;
+            padding: 0px; padding-right: Space.xl; spacing: Space.sm;
             if root.page == AboutPage.components: VerticalLayout {
-                padding: 0px; spacing: 10px;
+                padding: 0px; spacing: Space.sm;
                 Text {
                     text: GalleryStrings.texts[136];
-                    color: WorkbenchStyle.muted; font-size: 12px; wrap: word-wrap;
+                    color: Palette.icon-muted; font-size: Type.body; wrap: word-wrap;
                 }
                 Rectangle {
                     height: notice.preferred-height + 32px;
-                    background: WorkbenchStyle.field-surface; border-radius: UiRadius.control;
+                    background: Palette.field; border-radius: Radius.control;
                     notice := VerticalLayout {
                         x: 16px; y: 16px; width: parent.width - 32px;
-                        height: self.preferred-height; spacing: 12px;
-                        Text { text: GalleryStrings.texts[137]; color: WorkbenchStyle.text; font-size: 14px; font-weight: 600; }
+                        height: self.preferred-height; spacing: Space.md;
+                        Text { text: GalleryStrings.texts[137]; color: Palette.text; font-size: Type.emphasis; font-weight: 600; }
                         Text {
                             text: GalleryStrings.texts[138];
-                            color: WorkbenchStyle.muted; font-size: 13px; wrap: word-wrap;
+                            color: Palette.icon-muted; font-size: Type.control; wrap: word-wrap;
                             font-family: "CrossDesk Message Spacing";
                         }
                         Text {
                             text: "(c) Copyright 2009 - 2012 INRIA - All rights reserved";
-                            color: WorkbenchStyle.muted; font-size: 11px; wrap: word-wrap;
+                            color: Palette.icon-muted; font-size: Type.small; wrap: word-wrap;
                             font-family: "CrossDesk Message Spacing";
                         }
                         if root.openfec-index >= 0: AboutNavigationRow {
@@ -184,28 +183,28 @@ export component AboutPanel inherits SettingsDialog {
                 }
             }
             if root.page == AboutPage.component: VerticalLayout {
-                padding: 0px; spacing: 12px;
-                Text { text: root.selected.version + " · " + root.selected.license; color: WorkbenchStyle.muted; font-size: 12px; wrap: word-wrap; }
+                padding: 0px; spacing: Space.md;
+                Text { text: root.selected.version + " · " + root.selected.license; color: Palette.icon-muted; font-size: Type.body; wrap: word-wrap; }
                 AboutNavigationRow {
                     title: AboutStrings.view-source; external: true;
                     clicked => { root.open-link(root.selected.source-url); }
                 }
-                Text { text: AboutStrings.notices; color: WorkbenchStyle.text; font-size: 13px; font-weight: 600; }
+                Text { text: AboutStrings.notices; color: Palette.text; font-size: Type.control; font-weight: 600; }
                 for document[index] in root.selected.documents: AboutNavigationRow {
                     title: document.title;
                     clicked => { root.document-index = index; root.page = AboutPage.document; }
                 }
                 if root.selected.documents.length == 0: Text {
                     text: GalleryStrings.texts[140];
-                    color: WorkbenchStyle.muted; font-size: 12px; wrap: word-wrap;
+                    color: Palette.icon-muted; font-size: Type.body; wrap: word-wrap;
                 }
             }
             if root.page == AboutPage.source: VerticalLayout {
-                padding: 0px; spacing: 12px;
+                padding: 0px; spacing: Space.md;
                 Text {
                     text: root.revision != "" ? GalleryStrings.texts[141] + root.revision
                         : GalleryStrings.texts[142];
-                    color: WorkbenchStyle.text; font-size: 13px; wrap: word-wrap;
+                    color: Palette.text; font-size: Type.control; wrap: word-wrap;
                 }
                 AboutNavigationRow { title: AboutStrings.view-source; external: true; clicked => { root.open-link(root.source-url); } }
                 AboutNavigationRow {
@@ -221,11 +220,11 @@ export component AboutPanel inherits SettingsDialog {
     }
     if root.page == AboutPage.document: VerticalLayout {
         x: 24px; y: root.content-top; width: parent.width - 48px;
-        height: footer.y - self.y - 16px; spacing: 12px;
-        Text { text: root.selected.documents[root.document-index].title; color: WorkbenchStyle.text; font-size: 13px; font-weight: 600; wrap: word-wrap; }
+        height: footer.y - self.y - 16px; spacing: Space.md;
+        Text { text: root.selected.documents[root.document-index].title; color: Palette.text; font-size: Type.control; font-weight: 600; wrap: word-wrap; }
         TextEdit {
             text: root.selected.documents[root.document-index].text;
-            read-only: true; wrap: word-wrap; font-size: 14px;
+            read-only: true; wrap: word-wrap; font-size: Type.emphasis;
             // Use the same 1.5em line spacing as other long-form reading views.
             font-family: "CrossDesk Message Spacing";
             vertical-stretch: 1;
@@ -237,11 +236,11 @@ export component AboutPanel inherits SettingsDialog {
     }
     footer := VerticalLayout {
         x: 24px; y: parent.height - self.height - 24px;
-        width: parent.width - 48px; height: self.preferred-height; spacing: 12px;
-        SurfaceSeparator { height: 1px; outline-color: UiSurface.separator; }
+        width: parent.width - 48px; height: self.preferred-height; spacing: Space.md;
+        SurfaceSeparator { height: 1px; outline-color: Palette.divider; }
         HorizontalLayout {
             alignment: end;
-            SettingsButton { text: AboutStrings.back; clicked => { root.back(); } }
+            PostcardButton { focus-on-click: false; width: max(80px, self.content-width); text: AboutStrings.back; clicked => { root.back(); } }
         }
     }
 }

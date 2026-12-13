@@ -2067,7 +2067,7 @@ void GuiApplication::InitializeUi() {
   slint::set_xdg_app_id("crossdesk");
 #endif
   // SlintUi tạo main và wall ngay trong member initializer, nên Font Awesome phải
-  // có trong kho font trước dòng dưới; đăng ký sau thì nút WorkbenchButton của hai
+  // có trong kho font trước dòng dưới; đăng ký sau thì nút PostcardButton của hai
   // cửa sổ này mất icon (xem icon_font_registration.h).
   if (const auto error = icon_font::RegisterBeforeFirstWindow<ui::MainWindow>(
           fa_solid_900_ttf, fa_solid_900_ttf_len)) {
@@ -7496,6 +7496,7 @@ void GuiApplication::SyncFileTransferNotifications() {
   component->set_can_cancel(ids.size() == 1 && !first.batch && !first.receiving &&
       (first.status == Status::Queued || first.status == Status::Sending));
   component->set_cancel_text(UiText(localization::cancel[localization_language_index_]));
+  component->set_close_text(UiText(localization::message_close[localization_language_index_]));
   auto& window = component->window();
   const auto size = window.size();
   const float scale = std::max(window.scale_factor(), 0.01f);

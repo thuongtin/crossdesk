@@ -1,0 +1,244 @@
+import { FlatSurface } from "ui_surface.slint";
+import { Palette, Radius, Border, Space, ControlSize, Type } from "design_tokens.slint";
+
+// Tooltip dùng chung cho nút, tiêu đề bị rút gọn và thanh công cụ của phiên điều khiển. Chỉ tạo
+// khi đối tượng đang được rê chuột hoặc giữ focus bàn phím; mặc định hiện sau một nhịp trễ ngắn
+// để rê chuột ngang qua không làm nhấp nháy.
+export component PostcardTooltip inherits Rectangle {
+    in property <string> text;
+    in property <length> width-limit: 260px;
+    in property <TextWrap> wrap: word-wrap;
+    // Tắt khi nơi dùng tự quyết định lúc hiện (thanh công cụ có độ trễ riêng).
+    in property <bool> delayed: true;
+    out property <length> anchor-gap: Space.xs;
+    private property <bool> ready: !root.delayed;
+    visible: root.ready;
+    width: min(root.width-limit, tip.preferred-width + 20px);
+    height: max(ControlSize.compact, tip.preferred-height + 12px);
+    background: Palette.tooltip;
+    border-radius: Radius.control;
+    z: 20;
+    Timer {
+        interval: 450ms;
+        running: !root.ready;
+        triggered => { root.ready = true; }
+    }
+    tip := Text {
+        x: 10px; y: 6px;
+        width: parent.width - 20px;
+        height: parent.height - 12px;
+        text: root.text;
+        font-size: Type.body;
+        color: Palette.tooltip-text;
+        wrap: root.wrap;
+        overflow: root.wrap == TextWrap.no-wrap ? elide : clip;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Nút dùng chung cho toàn bộ giao diện. Một bộ cờ chọn kiểu, không cần component riêng cho từng
+// màn hình:
+// - mặc định (secondary): nền trang, viền mảnh, chữ thường;
+// - `primary`: nền màu nhấn đặc, chữ trắng, không viền;
+// - `destructive`: nền đỏ đặc, chữ trắng, không viền;
+// - `quiet` (ghost): nền trong suốt, không viền, chỉ đổi nền khi rê chuột; ghép với `destructive`
+//   thành nút chữ đỏ (gỡ thiết bị tin cậy) nền đỏ nhạt khi rê;
+// - `soft`: nền `normal-background` không viền (ô "Chỉ xem" ở chân thẻ gần đây);
+// - `selected`: nút bật/tắt đang bật, nền nhấn nhạt, viền và chữ màu nhấn (nút chuyển chế độ,
+//   nút trang đang được kéo tới của DeskHub). Chữ không đổi độ đậm để bề rộng không nhảy.
+// Nút bị tắt mờ đi đồng đều thay vì mỗi kiểu một bộ màu xám riêng. Focus bàn phím vẽ viền nhấn
+// dày; nút nền đặc thêm vòng trắng bên trong để viền vẫn đọc được trên nền nhấn.
+export component PostcardButton inherits FlatSurface {
+    in property <string> text;
+    in property <length> label-padding: Space.md;
+    in property <length> vertical-hit-padding: 0px;
+    out property <length> content-width: label.preferred-width + icon-width + icon-gap
+        + (root.text == "" ? 0px : 2 * root.label-padding);
+    private property <length> icon-width: root.icon-image.width > 0 ? root.icon-size
+        : root.icon == "" ? 0px : glyph.preferred-width;
+    in property <length> icon-gap: root.icon-width > 0px && root.text != "" ? Space.sm : 0px;
+    // Chữ nút thấp (compact trở xuống) nhỏ hơn một bậc để cùng tỉ lệ với nút chuẩn.
+    in property <length> text-size: root.height <= ControlSize.compact ? Type.body : Type.control;
+    in property <color> text-color: root.solid ? Palette.on-accent
+        : root.destructive ? Palette.danger
+        : root.selected ? Palette.accent-text : Palette.text;
+    in property <color> normal-outline-color: root.selected ? Palette.accent : Palette.border;
+    in property <color> focus-outline-color: Palette.accent;
+    in property <color> hover-outline-color: root.selected ? Palette.accent : Palette.icon-muted;
+    in property <color> pressed-outline-color: Palette.accent;
+    in property <color> normal-background: Palette.canvas;
+    in property <color> hover-background: root.destructive ? Palette.danger-soft-hover
+        : root.primary || root.selected ? Palette.accent-soft-hover : Palette.hover;
+    in property <color> pressed-background: root.destructive ? Palette.danger-soft-pressed
+        : root.primary || root.selected ? Palette.accent-soft-pressed : Palette.pressed;
+    in property <string> icon;
+    in property <length> icon-size: Type.emphasis;
+    in property <image> icon-image;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <bool> tooltip-align-left: false;
+    in property <bool> tooltip-suppressed: false;
+    in property <color> icon-color: root.solid ? Palette.on-accent
+        : root.destructive ? Palette.danger
+        : root.selected ? Palette.accent : Palette.icon-muted;
+    in property <bool> primary: false;
+    in property <bool> destructive: false;
+    in property <bool> soft: false;
+    in property <bool> selected: false;
+    in property <bool> quiet: false;
+    // Canh nội dung sát trái thay vì giữa (nút dạng liên kết trong danh sách).
+    in property <bool> align-left: false;
+    in property <bool> enabled: true;
+    // Tắt cho nút nhỏ nằm trong hàng danh sách hoặc menu đã có điều hướng bàn phím riêng: nút vẫn
+    // bấm được bằng chuột và trình đọc màn hình nhưng không thêm điểm dừng Tab, không lấy focus
+    // của ô nhập bên cạnh khi bấm.
+    in property <bool> focusable: true;
+    // Tắt khi phím Escape/Enter của lớp phủ chứa nút do một FocusScope không phải tổ tiên của nút
+    // xử lý (focus-sink của cửa sổ chính, vùng nhận phím của phiên điều khiển): bấm chuột không kéo
+    // focus khỏi nơi đang giữ, nên Escape vẫn đóng hộp thoại sau cú bấm. Nút vẫn là điểm dừng Tab.
+    in property <bool> focus-on-click: true;
+    // Control ghép tự giữ focus (nút mở menu) bật cờ này để nút vẽ vòng focus thay cho nó.
+    in property <bool> external-focus: false;
+    // Nút mở hộp thoại hệ thống (chọn tệp): hộp thoại có thể nuốt sự kiện chuột rời khỏi nút, nên
+    // sau khi bấm, nút bỏ trạng thái rê/nhấn cho tới khi chuột di chuyển hoặc bấm lại.
+    in property <bool> opens-native-dialog: false;
+    in property <MouseCursor> mouse-cursor: pointer;
+    out property <bool> has-focus: button-focus.has-focus;
+    out property <bool> hovered: root.is-hovered;
+    out property <bool> pressed: root.is-pressed;
+    // Vị trí con trỏ theo chiều ngang và nguồn của lần kích hoạt gần nhất (chuột hay bàn phím),
+    // để control ghép như segmented control biết nửa nào được bấm.
+    out property <length> pointer-x: touch.mouse-x;
+    out property <bool> pointer-activation: false;
+    // Nền đặc (màu nhấn hoặc đỏ): chữ, biểu tượng và vòng focus bên trong dùng màu trắng.
+    private property <bool> solid: !root.soft && !root.quiet && (root.primary || root.destructive);
+    private property <bool> keyboard-focus: false;
+    private property <bool> pointer-feedback: true;
+    private property <bool> is-hovered: touch.has-hover && root.pointer-feedback;
+    private property <bool> is-pressed: touch.pressed && root.pointer-feedback;
+    private property <bool> show-focus: (button-focus.has-focus && root.keyboard-focus) || root.external-focus;
+    private property <string> hover-label: root.tooltip != "" ? root.tooltip
+        : label.preferred-width > label.width ? root.text : "";
+    private property <bool> tooltip-active: root.enabled && root.hover-label != ""
+        && !root.tooltip-suppressed && !root.is-pressed
+        && (root.is-hovered || root.show-focus);
+    callback clicked;
+    width: 112px;
+    height: ControlSize.regular;
+    border-radius: Radius.control;
+    outline-enabled: root.show-focus || root.selected
+        || (!root.soft && !root.quiet && !root.primary && !root.destructive);
+    outline-focused: root.show-focus;
+    outline-color: !root.enabled ? Palette.divider
+        : root.show-focus ? root.focus-outline-color
+        : root.is-pressed ? root.pressed-outline-color
+        : root.is-hovered ? root.hover-outline-color : root.normal-outline-color;
+    background: root.solid
+        ? (root.destructive
+            ? (root.is-pressed ? Palette.danger-pressed : root.is-hovered ? Palette.danger-hover : Palette.danger)
+            : (root.is-pressed ? Palette.accent-pressed : root.is-hovered ? Palette.accent-hover : Palette.accent))
+        : root.is-pressed ? root.pressed-background
+        : root.is-hovered ? root.hover-background
+        : root.selected ? Palette.accent-soft
+        : root.quiet ? transparent : root.normal-background;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background, outline-color { duration: 120ms; }
+    forward-focus: button-focus;
+    accessible-role: button;
+    accessible-label: root.tooltip != "" ? root.tooltip : root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.activate-without-pointer(); } }
+
+    function activate-without-pointer() {
+        root.pointer-activation = false;
+        if root.opens-native-dialog { root.pointer-feedback = false; }
+        root.clicked();
+    }
+
+    // Chỉ giới hạn phần nội dung; tooltip vẫn được tràn ra ngoài nút.
+    Rectangle {
+        x: root.align-left ? 0px : (parent.width - self.width) / 2;
+        width: min(parent.width, root.content-width); height: parent.height;
+        clip: true;
+        glyph := Text {
+            x: root.text == "" ? (parent.width - self.width) / 2 : root.label-padding;
+            width: root.icon-width; height: parent.height;
+            text: root.icon-image.width > 0 ? "" : root.icon;
+            font-family: "Font Awesome 6 Free"; font-weight: 900;
+            font-size: root.icon-size; color: root.icon-color;
+            horizontal-alignment: center; vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.icon-image.width > 0: Image {
+            x: glyph.x; y: (parent.height - self.height) / 2;
+            width: root.icon-size; height: root.icon-size;
+            source: root.icon-image; image-fit: contain; colorize: root.icon-color;
+            accessible-role: none;
+        }
+        label := Text {
+            x: root.label-padding + root.icon-width + root.icon-gap;
+            width: max(0px, parent.width - self.x - root.label-padding); height: parent.height;
+            text: root.text; font-size: root.text-size;
+            font-weight: root.primary ? Type.semibold : Type.medium;
+            color: root.text-color; overflow: elide;
+            horizontal-alignment: root.align-left ? left : center; vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if root.show-focus && root.solid: Rectangle {
+        x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px;
+        border-radius: Radius.inner(root.border-radius, Space.xxs + Border.thin);
+        border-width: Border.thin; border-color: Palette.on-accent;
+    }
+    button-focus := FocusScope {
+        y: -root.vertical-hit-padding;
+        height: root.height + 2 * root.vertical-hit-padding;
+        enabled: root.enabled && root.focusable;
+        // Focus quay lại khi cửa sổ được kích hoạt lại (sau hộp thoại chọn tệp) giữ nguyên trạng thái
+        // vòng focus bàn phím trước đó.
+        focus-gained(reason) => {
+            if reason == FocusReason.tab-navigation {
+                root.keyboard-focus = true;
+            } else if reason == FocusReason.pointer-click {
+                root.keyboard-focus = false;
+            }
+        }
+        focus-lost(reason) => {
+            if reason != FocusReason.window-activation { root.keyboard-focus = false; }
+        }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.keyboard-focus = true;
+                root.activate-without-pointer();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.mouse-cursor;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down || event.kind == PointerEventKind.move {
+                    root.pointer-feedback = true;
+                }
+                if event.kind == PointerEventKind.down {
+                    root.keyboard-focus = false;
+                }
+            }
+            // Giữ focus để bấm tiếp bằng bàn phím mà không để lại vòng focus sau cú bấm chuột.
+            clicked => {
+                if root.focusable && root.focus-on-click { button-focus.focus(); }
+                root.keyboard-focus = false;
+                root.pointer-activation = true;
+                if root.opens-native-dialog { root.pointer-feedback = false; }
+                root.clicked();
+            }
+        }
+    }
+    if root.tooltip-active: PostcardTooltip {
+        x: root.tooltip-align-left ? 0px : min(0px, root.width - self.width);
+        y: root.tooltip-above ? -self.height - self.anchor-gap : root.height + self.anchor-gap;
+        text: root.hover-label;
+    }
+}

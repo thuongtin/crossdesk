@@ -1,11 +1,10 @@
-import { FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
+import { FlatSurface } from "ui_surface.slint";
+import { Palette, Radius, Type } from "design_tokens.slint";
 
 export component DetailPopup inherits FlatSurface {
-    background: WorkbenchStyle.surface;
-    outline-color: UiSurface.edge;
-    border-radius: UiRadius.menu;
+    background: Palette.surface;
+    outline-color: Palette.border;
+    border-radius: Radius.control;
     @children
 }
 
@@ -19,12 +18,12 @@ export component DetailPopupRow inherits Rectangle {
     height: max(16px, reading.preferred-height);
     caption := Text {
         x: 0px; y: 0px; width: root.label-width; height: 16px;
-        text: root.label; color: WorkbenchStyle.muted-text; font-size: 10px;
+        text: root.label; color: Palette.text-muted; font-size: Type.caption;
         vertical-alignment: center;
     }
     reading := Text {
         x: root.label-width + 8px; width: parent.width - self.x; height: parent.height;
-        text: root.value; color: WorkbenchStyle.text; font-size: 11px; font-weight: 600;
+        text: root.value; color: Palette.text; font-size: Type.small; font-weight: 600;
         horizontal-alignment: right; vertical-alignment: center; wrap: root.wrap;
     }
 }

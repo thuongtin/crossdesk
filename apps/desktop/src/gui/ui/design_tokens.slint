@@ -13,8 +13,15 @@ export global Palette {
     // nên phần chưa chọn của control không lệch tông với trang.
     out property <color> canvas: #faf6ec;
     out property <color> surface: #faf6ec;
-    // Ô nhập và vùng nền phụ đậm hơn mặt giấy một bậc.
+    // Ô nhập và vùng nền phụ đậm hơn mặt giấy một bậc; ô nhập đang có focus sáng lên gần trắng.
     out property <color> field: #f5efe2;
+    out property <color> field-focus: #fffdf7;
+    // LineEdit của Fluent tự tô nền trắng 70% (trắng hẳn khi có focus) và không cho đổi màu nền.
+    // PostcardInput đặt `field` bên dưới rồi phủ lớp màu mờ này lên để ô nhập ra đúng `field` và
+    // `field-focus`. Đổi hai màu trên thì tính lại hai lớp phủ; test slint-layout đo màu điểm ảnh của
+    // ô nhập nên sẽ báo nếu quên.
+    out property <color> line-edit-tint: #cdaf6e26;
+    out property <color> line-edit-focus-tint: #fff2c926;
     out property <color> hover: #eee5d7;
     out property <color> pressed: #e5dac8;
     // Viền control và card. Đường kẻ phân cách giữa các dòng trong danh sách nhạt hơn.
@@ -23,17 +30,26 @@ export global Palette {
     out property <color> text: #191a17;
     // Chữ phụ đạt tương phản 4.5:1 trên cả canvas, field và pressed.
     out property <color> text-muted: #5f6158;
+    // Chữ của control bị tắt (không cần đạt tương phản, theo WCAG 1.4.3).
+    out property <color> text-disabled: #8f9088;
     out property <color> icon-muted: #66685f;
     out property <color> accent: #bd4118;
     out property <color> accent-hover: #ad3814;
     out property <color> accent-pressed: #963313;
-    // Nền nhạt cho mục đang chọn hoặc nhãn trạng thái mang màu nhấn.
-    out property <color> accent-soft: #f4e2d6;
+    // Mục đang chọn trong danh sách, menu, bộ lọc: nền nhạt mang màu nhấn, chữ `accent-text` đạt
+    // 4.5:1 trên cả ba nền.
+    out property <color> accent-soft: #f2ded1;
+    out property <color> accent-soft-hover: #edd2bf;
+    out property <color> accent-soft-pressed: #e4c2ac;
+    out property <color> accent-text: #9b3411;
     out property <color> on-accent: #ffffff;
     out property <color> danger: #b73428;
     out property <color> danger-hover: #a52e23;
     out property <color> danger-pressed: #92251b;
     out property <color> danger-soft: #f9e5e1;
+    // Nền của mục huỷ/xoá trong menu và nút phụ nguy hiểm khi rê chuột và khi nhấn.
+    out property <color> danger-soft-hover: #f4d4ce;
+    out property <color> danger-soft-pressed: #ecc0b8;
     out property <color> success: #62954a;
     // Chữ màu xanh lá đạt 4.5:1 trên mặt giấy (success gốc chỉ dùng cho chấm và biểu tượng).
     out property <color> success-text: #3e6b2b;
@@ -41,6 +57,8 @@ export global Palette {
     out property <color> warning: #b7791f;
     out property <color> warning-text: #75490c;
     out property <color> warning-soft: #f8ecd2;
+    out property <color> warning-soft-hover: #f3e1bd;
+    out property <color> warning-soft-pressed: #ecd4a6;
     // Lớp phủ mờ phía sau dialog và bóng đổ của dialog.
     out property <color> scrim: #191a1759;
     out property <color> shadow: #191a1733;
@@ -48,6 +66,11 @@ export global Palette {
     out property <color> tooltip-text: #faf6ec;
     // Viền quanh ảnh xem trước 16:9 (không cắt ảnh nguồn).
     out property <color> preview-matte: #24221e;
+    // Ô xem trước của thiết bị đang ngoại tuyến (không có khung hình).
+    out property <color> preview-offline: #e9e1d2;
+    // Nền đen phía sau video từ xa (letterbox khi tỉ lệ khung hình lệch cửa sổ): luôn đen để
+    // không đổi màu cảm nhận của nội dung màn hình từ xa.
+    out property <color> video-backdrop: #000000;
     // Thanh công cụ nổi trong cửa sổ phiên điều khiển nằm trên video từ xa nên dùng mặt tối.
     out property <color> overlay: #24221e;
     out property <color> overlay-raised: #302d28;
@@ -55,6 +78,13 @@ export global Palette {
     out property <color> overlay-border: #57524a;
     out property <color> overlay-text: #faf6ec;
     out property <color> overlay-text-muted: #c4bdb0;
+    // Nhãn hệ điều hành của thiết bị trong Recent Devices: màu phân loại, mỗi nền tảng một màu,
+    // chữ trắng `on-accent` đạt 4.5:1 trên cả năm màu.
+    out property <color> platform-windows: #296ebc;
+    out property <color> platform-macos: #7d57b9;
+    out property <color> platform-linux: #ad591a;
+    out property <color> platform-ios: #19786f;
+    out property <color> platform-other: #667282;
 }
 
 // Một họ bán kính duy nhất: Postcard dùng góc vuông cho control và mặt nền. Phần tử lồng bên
@@ -87,8 +117,10 @@ export global Space {
 }
 
 // Chiều cao control. `regular` là chiều cao chuẩn của nút, ô nhập, bộ lọc và segmented control;
-// `compact` cho dòng cài đặt dày đặc; `large` cho thanh công cụ chính.
+// `compact` cho dòng cài đặt dày đặc; `large` cho thanh công cụ chính; `dense` chỉ cho thanh
+// công cụ của DeskHub, nơi mỗi điểm ảnh chiều cao được dành cho khung xem trước 16:9.
 export global ControlSize {
+    out property <length> dense: 24px;
     out property <length> compact: 28px;
     out property <length> regular: 36px;
     out property <length> large: 40px;
