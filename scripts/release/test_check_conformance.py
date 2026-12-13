@@ -463,6 +463,7 @@ class UpdateSmokeReportTest(unittest.TestCase):
             "error": "",
             "version": self.VERSION[1:],
             "previous_version": "9.9.8",
+            "authorization_detector_seen": True,
             "authorization_events_seen": 3,
             "authorization_events_from_smoke": [],
             "installed_app_unchanged": True,
@@ -507,6 +508,16 @@ class UpdateSmokeReportTest(unittest.TestCase):
         report = {**self.report}
         del report["authorization_events_from_smoke"]
         self.assertEqual(len(self.problems(report)), 1)
+
+    def test_smoke_that_cannot_see_prompts_is_reported(self):
+        # Luồng log không thấy authd thì "0 lần hỏi mật khẩu" chỉ là không nhìn thấy gì.
+        expected = ["macos: the update smoke could not show that it would notice a password prompt"]
+        for value in (False, "true", None):
+            with self.subTest(value=value):
+                self.assertEqual(self.problems({**self.report, "authorization_detector_seen": value}), expected)
+        report = {**self.report}
+        del report["authorization_detector_seen"]
+        self.assertEqual(self.problems(report), expected)
 
     def test_failed_stale_or_intrusive_smoke_is_reported(self):
         report = {**self.report, "ok": "true", "version": "9.9.8", "installed_app_unchanged": False,

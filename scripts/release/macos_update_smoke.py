@@ -10,8 +10,10 @@ Lớp lỗi: "cập nhật macOS hỏi mật khẩu admin" (2026-11-29, 2026-12-
 3. Chép bản phát hành trước vào thư mục tạm, chạy driver --smoke: kiểm SHA-256, codesign --strict,
    Team ID (đọc từ chữ ký của bản trước, không in ra), đổi chỗ, chạy thử bản mới, diễn tập rollback.
 4. Trong lúc đó `log stream --info` nghe authd và SecurityAgent. Hai marker do `logger` gửi ở đầu
-   và cuối chứng minh luồng log thật sự sống; sự kiện cấp quyền nào quy được về driver, thư mục tạm
-   hay các công cụ nó gọi (pkgutil, ditto, codesign, installer, osascript) đều làm smoke trượt.
+   và cuối chứng minh luồng log thật sự sống; một chương trình dò nhỏ xin quyền admin mà không cho
+   phép tương tác (không hiện hộp thoại nào) chứng minh authd thật sự hiện ra trong luồng đó. Sự kiện
+   cấp quyền nào quy được về driver, thư mục tạm hay các công cụ nó gọi (pkgutil, ditto, codesign,
+   installer, osascript) đều làm smoke trượt.
 5. /Applications/CrossDesk.app không được đổi (phiên bản, inode, mtime của Info.plist).
 
 Kết quả ghi vào báo cáo JSON (format 1) để build_macos.sh dừng bản publish khi trượt.
@@ -65,6 +67,25 @@ PROCESS_PATTERNS = (
     re.compile(r"Process (/[^()]*?) \(PID (\d+)\)"),
 )
 MARKER_WAIT = 15.0
+# Đối chứng dương cho bộ nghe log: xin quyền admin KHÔNG kèm kAuthorizationFlagInteractionAllowed, nên
+# macOS không bao giờ hiện hộp thoại (AuthorizationCopyRights trả errAuthorizationInteractionNotAllowed),
+# nhưng authd vẫn ghi "Process <đường dẫn> (PID n) evaluates 1 rights". Chỉ khi thấy dòng đó mới chắc
+# rằng một lần hỏi mật khẩu thật trong lúc smoke không thể lọt qua.
+DETECTOR_SOURCE = r"""
+#include <Security/Authorization.h>
+
+int main(void) {
+  AuthorizationRef reference = NULL;
+  if (AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults, &reference) != 0)
+    return 2;
+  AuthorizationItem item = {"system.privilege.admin", 0, NULL, 0};
+  AuthorizationRights rights = {1, &item};
+  OSStatus result = AuthorizationCopyRights(reference, &rights, kAuthorizationEmptyEnvironment,
+                                            kAuthorizationFlagExtendRights, NULL);
+  AuthorizationFree(reference, kAuthorizationFlagDefaults);
+  return result == errAuthorizationInteractionNotAllowed || result == errAuthorizationDenied ? 0 : 3;
+}
+"""
 
 
 def parse_events(lines):
@@ -244,7 +265,18 @@ def build_driver(source, output):
         raise RuntimeError("cannot build the update driver: " + " ".join(result.stderr.strip().splitlines()[:5]))
 
 
-def smoke(args, report, work):
+def build_detector(directory):
+    source = directory / "auth-probe.c"
+    source.write_text(DETECTOR_SOURCE, encoding="utf-8")
+    binary = directory / "auth-probe"
+    compiler = shutil.which("clang") or "/usr/bin/clang"
+    result = run([compiler, "-O1", "-w", str(source), "-framework", "Security", "-o", str(binary)], timeout=300)
+    if result.returncode != 0:
+        raise RuntimeError("cannot build the authorization probe: " + " ".join(result.stderr.strip().splitlines()[:5]))
+    return binary
+
+
+def smoke(args, report, work, detector):
     source = Path(args.source).resolve()
     if not (source / DRIVER_TEST).is_file() or not (source / DRIVER_ENGINE).is_file():
         report["skipped"] = True
@@ -297,9 +329,17 @@ def smoke(args, report, work):
     driver_tmp = work / "driver-tmp"
     driver_tmp.mkdir()
     environment = dict(os.environ, TMPDIR=str(driver_tmp) + "/")
+    probe_binary = build_detector(detector)
     before = snapshot(INSTALLED_APP)
     watch = LogWatch(work / "authorization.ndjson")
     listening = watch.start()
+    probe = subprocess.Popen([str(probe_binary)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL)
+    try:
+        probe_exit = probe.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        probe.kill()
+        probe_exit = probe.wait()
     process = subprocess.Popen([str(driver), "--smoke", str(previous_app), str(package), version,
                                 "--sha256", sha256_file(package)], env=environment,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -320,6 +360,11 @@ def smoke(args, report, work):
         problems.append("log stream did not deliver the begin and end markers, so a password prompt "
                         "could have gone unseen")
     events = watch.events()
+    # `detector` nằm ngoài `work`, nên sự kiện của chương trình dò không bị tính là của smoke.
+    report["authorization_detector_seen"] = bool(attributed_events(events, [detector], {probe.pid}, watch.token))
+    if not report["authorization_detector_seen"]:
+        problems.append(f"authd never reported the probe asking for a right (probe exit {probe_exit}), "
+                        "so a password prompt could have gone unseen")
     attributed = attributed_events(events, [work, package], {process.pid}, watch.token)
     report["authorization_events_seen"] = len([event for event in events if not is_marker(event, watch.token)])
     report["authorization_events_from_smoke"] = attributed
@@ -349,8 +394,12 @@ def main(argv=None):
     if sys.platform != "darwin":
         parser.error("the update smoke runs on macOS only")
     with tempfile.TemporaryDirectory(prefix="crossdesk-update-smoke-") as directory:
+        root = Path(directory).resolve()
+        work, detector = root / "update", root / "detector"
+        work.mkdir()
+        detector.mkdir()
         try:
-            problems = smoke(args, report, Path(directory).resolve())
+            problems = smoke(args, report, work, detector)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
             problems = [str(error)]
     report["ok"] = not problems and not report["skipped"]
@@ -362,8 +411,9 @@ def main(argv=None):
         print(f"  | {line}")
     status = "PASS" if report["ok"] else ("SKIPPED" if report["skipped"] else "FAIL")
     print(f"macos-update-smoke: {status} {report.get('previous_version') or '?'} -> {report['version']}"
-          f" (authorization events seen {report.get('authorization_events_seen', 0)}, from the smoke "
-          f"{len(report.get('authorization_events_from_smoke', []))})")
+          f" (authorization probe seen: {'yes' if report.get('authorization_detector_seen') else 'no'},"
+          f" events seen {report.get('authorization_events_seen', 0)},"
+          f" from the smoke {len(report.get('authorization_events_from_smoke', []))})")
     for problem in problems:
         print(f"  - {problem}", file=sys.stderr)
     return 0 if report["ok"] else 1

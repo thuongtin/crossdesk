@@ -107,6 +107,34 @@ class AttributedEventsTest(unittest.TestCase):
         self.assertIn("SecurityAgent mentions the smoke", found[0])
 
 
+class DetectorTest(unittest.TestCase):
+    def test_main_keeps_the_probe_outside_the_smoke(self):
+        seen = {}
+
+        def fake_smoke(args, report, work, detector):
+            seen.update(work=work, detector=detector, work_exists=work.is_dir(), detector_exists=detector.is_dir())
+            return []
+
+        with mock.patch.object(smoke.sys, "platform", "darwin"), mock.patch.object(smoke, "smoke", fake_smoke), \
+                contextlib.redirect_stdout(io.StringIO()):
+            smoke.main(["--package", "p.pkg", "--version", "1", "--source", ".", "--previous-app", "a"])
+        self.assertTrue(seen["work_exists"] and seen["detector_exists"])
+        self.assertNotEqual(seen["work"], seen["detector"])
+        self.assertNotIn(seen["work"], seen["detector"].parents)
+        self.assertNotIn(seen["detector"], seen["work"].parents)
+
+    def test_probe_counts_for_the_detector_and_not_against_the_smoke(self):
+        root = WORK.parent / "crossdesk-update-smoke-def456"
+        work, detector = root / "update", root / "detector"
+        probe = evaluates(f"{detector}/auth-probe", 555)
+        self.assertEqual(len(smoke.attributed_events([probe, MDM, MARKER], [detector], {555}, TOKEN)), 1)
+        self.assertEqual(smoke.attributed_events([probe], [work, WORK.parent / "new.pkg"], {4242}, TOKEN), [])
+
+    def test_probe_never_allows_interaction(self):
+        self.assertIn("AuthorizationCopyRights", smoke.DETECTOR_SOURCE)
+        self.assertNotIn("InteractionAllowed", smoke.DETECTOR_SOURCE)
+
+
 class ForbiddenImportsTest(unittest.TestCase):
     def test_matches_whole_symbols_only(self):
         nm = "\n".join(["                 U _AuthorizationCreateFromExternalForm", "                 U _SMJobBless",

@@ -562,6 +562,9 @@ def check_update_smoke(platform, dist, version):
     events = report.get("authorization_events_from_smoke")
     if not isinstance(events, list) or events:
         problems.append(f"{platform}: the update asked macOS for authorization ({name})")
+    # Không có đối chứng dương thì danh sách rỗng ở trên chưa chứng minh được gì.
+    if report.get("authorization_detector_seen") is not True:
+        problems.append(f"{platform}: the update smoke could not show that it would notice a password prompt")
     if report.get("installed_app_unchanged") is not True:
         problems.append(f"{platform}: the update smoke changed /Applications/CrossDesk.app")
     return problems
