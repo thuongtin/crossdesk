@@ -552,9 +552,12 @@ bool VerifySquareRecentPreview(RenderTestPlatform& platform) {
     return std::abs(int(p.r) - r) <= 4 && std::abs(int(p.g) - g) <= 4 &&
            std::abs(int(p.b) - b) <= 4;
   };
-  constexpr int card_x = 34, card_y = 377;
+  // Danh sách Recent bắt đầu dưới hàng tiêu đề cao 36px cộng 12px (y 322 + 48 + viền 5px).
+  constexpr int card_x = 34, card_y = 375;
   const int second_x = card_x + int(std::round(width)) + 12;
-  if (!Check(color_near(30, 11, 189, 65, 24),
+  // Thanh chuyển chế độ ở (28, 9); khối màu nhấn lùi vào 3px (viền 1px, khe 2px) nên góc trên
+  // trái của khối ở (31, 12). Góc vuông thì chính điểm góc đó được tô; ngay ngoài nó là khe nền.
+  if (!Check(color_near(31, 12, 189, 65, 24) && !color_near(30, 11, 189, 65, 24),
              "Active ID mode must fill its square inset corner")) return false;
   if (!Check(color_near(card_x + 100, card_y + 8, 32, 163, 186) &&
                  color_near(card_x + 100, card_y + int(height) - 8, 231, 168, 43),
@@ -577,15 +580,19 @@ bool VerifySquareRecentPreview(RenderTestPlatform& platform) {
              "Recent overflow must open Rename without reconnecting")) return false;
   main->set_alias_open(false);
   screen.Click(157, 29);
+  // Đưa con trỏ ra khỏi thanh: nửa đang chọn đổi sang màu nhấn đậm hơn khi bị rê chuột.
+  main->window().dispatch_pointer_move_event(slint::LogicalPosition({600.0f, 160.0f}));
+  screen.Settle();
   // Thanh chuyển chế độ nở theo nhãn dài nhất đo bằng font đang chạy (DejaVu Sans trên Linux
   // rộng hơn font Mac), nên nửa IP không luôn bắt đầu ở x 113. Tìm mép trái vùng tô ở hàng 15,
-  // dưới góc và trên chữ, bắt đầu từ giữa nửa ID để tránh viền focus, rồi kiểm tra điểm sát góc
-  // trên trái như trước: góc vuông thì điểm đó vẫn được tô.
+  // dưới góc và trên chữ, bắt đầu từ giữa nửa ID để tránh viền focus, rồi kiểm tra góc trên trái
+  // của khối ở hàng 12 (lùi 3px như nửa ID): góc vuông thì điểm đó vẫn được tô.
   int ip_fill_left = -1;
   for (int x = 60; x < 28 + 400 && ip_fill_left < 0; ++x)
     if (color_near(x, 15, 189, 65, 24)) ip_fill_left = x;
-  if (!Check(main->get_lan_mode() && ip_fill_left >= 28 + 85 &&
-                 color_near(ip_fill_left + 1, 11, 189, 65, 24),
+  if (!Check(main->get_lan_mode() && ip_fill_left >= 28 + 84 &&
+                 color_near(ip_fill_left, 12, 189, 65, 24) &&
+                 !color_near(ip_fill_left, 11, 189, 65, 24),
              "Active IP mode must also fill its square inset corner")) return false;
   return WritePopupEvidence(screen, "postcard-ip-square-selected");
 }

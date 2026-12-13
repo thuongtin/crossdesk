@@ -3,6 +3,7 @@
 // CROSSDESK_SETTINGS_EVIDENCE_DIR, test xuất thêm ảnh PPM của từng trang Settings
 // và các hộp thoại mở từ đó để soát giao diện bằng mắt.
 #include "slint_layout_test_support.h"
+#include "slint_segmented_probe.h"
 
 #include <algorithm>
 #include <cmath>
@@ -47,6 +48,9 @@ constexpr float kRowHeight = 36.0f;
 constexpr float kToggleWidth = 36.0f;
 constexpr float kToggleHeight = 20.0f;
 constexpr float kToggleInset = 12.0f;
+// Tab Basic/Advanced là segmented control dùng chung, cao bằng control chuẩn (36px).
+constexpr float kTabsTop = 63.0f;
+constexpr float kTabsHeight = 36.0f;
 
 class Fixture {
  public:
@@ -308,6 +312,42 @@ std::vector<slint::Rgb8Pixel> CaptureBand(ScaledWindow& screen, int top, int bot
 // dùng. Remote bằng công cụ khác thì không có phiên nên bật được. Test kiểm cả hai phía:
 // không có phiên thì bấm là bật; có phiên thì khóa, và Settings nêu lý do cùng cách đổi
 // (dòng ở đầu trang, thêm lý do riêng màu hổ phách dưới nhóm Startup trên Windows).
+// Tab Basic/Advanced: cùng hình với mọi segmented control khác ở cả hai tab, và bấm vào nửa nào
+// thì mở đúng tab đó (bấm lại nửa đang chọn không đổi tab).
+bool VerifySettingsTabs(Fixture& fixture, const std::string& label) {
+  auto& main = fixture.main();
+  auto& screen = fixture.screen();
+  main.set_settings_open(true);
+  screen.Settle();
+  const float unit = fixture.Physical(1.0f);
+  const float top = fixture.DialogY() + kTabsTop;
+  const int scan_left = int(std::floor(fixture.Physical(fixture.RowLeft() - 4.0f)));
+  const int scan_right = int(std::ceil(fixture.Physical(fixture.RowRight() + 4.0f)));
+  const int top_px = int(std::lround(fixture.Physical(top)));
+  const int bottom_px = int(std::lround(fixture.Physical(top + kTabsHeight))) - 1;
+  bool ok = true;
+  const float middle_y = top + kTabsHeight / 2;
+  const float first_x = fixture.RowLeft() + kRowWidth / 4;
+  const float second_x = fixture.RowRight() - kRowWidth / 4;
+  for (int tab : {0, 1}) {
+    main.set_settings_tab(tab);
+    fixture.MovePointer(8.0f, fixture.DialogY() - 4.0f);
+    screen.Settle();
+    const std::string where = label + " settings tab " + std::to_string(tab);
+    ok &= segmented_probe::Verify(screen, unit, where, scan_left, scan_right, top_px, bottom_px,
+                                  tab);
+    fixture.Click(tab == 0 ? second_x : first_x, middle_y);
+    ok &= Check(main.get_settings_tab() == 1 - tab,
+                where + ": clicking the other half must open that tab");
+    fixture.Click(tab == 0 ? second_x : first_x, middle_y);
+    ok &= Check(main.get_settings_tab() == 1 - tab,
+                where + ": clicking the selected half must keep that tab");
+  }
+  if (!ok) WriteFailureFrame(screen, kEvidenceEnv, label + " settings tabs");
+  fixture.CloseAll();
+  return ok;
+}
+
 bool VerifyStartupToggles(Fixture& fixture, const std::string& label) {
   auto& main = fixture.main();
   auto& screen = fixture.screen();
@@ -626,6 +666,17 @@ int main() {
     }
   }
   if (ok) std::cout << "Settings row buttons fit and center at every scale and language.\n";
+  bool tabs_ok = true;
+  for (const auto& display : DisplayCases()) {
+    for (const auto& language : LayoutLanguages()) {
+      Fixture fixture(*platform, display, language.index);
+      tabs_ok &= VerifySettingsTabs(fixture, std::string(display.name) + "/" + language.name);
+    }
+  }
+  if (tabs_ok)
+    std::cout << "Settings tabs share the segmented control shape and switch on click at every "
+                 "scale and language.\n";
+  ok &= tabs_ok;
   bool startup_ok = true;
   for (const auto& display : DisplayCases()) {
     for (const auto& language : LayoutLanguages()) {

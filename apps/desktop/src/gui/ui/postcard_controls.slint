@@ -1,41 +1,162 @@
 import { WorkbenchButton as BaseWorkbenchButton } from "workbench_controls.slint";
-// Postcard shell colors remain separate from DeskHub's functional device view.
+import { Palette, Radius, Border, Space, ControlSize, Type } from "design_tokens.slint";
+
+// Tên cũ của bảng màu Postcard, nay chỉ trỏ vào token trong design_tokens.slint. main_window.slint
+// dùng PostcardStyle dưới tên WorkbenchStyle nên phải có đủ thuộc tính của WorkbenchStyle.
 export global PostcardStyle {
-    out property <length> corner-radius: 0px;
-    out property <color> preview-matte: #24221e;
-    out property <color> canvas: #faf6ec;
-    out property <color> surface: #faf6ec;
-    out property <color> field-surface: #f5efe2;
-    out property <color> hover-surface: #eee5d7;
-    out property <color> pressed-surface: #e5dac8;
-    out property <color> separator: #8f9088;
-    out property <color> text: #191a17;
-    out property <color> muted: #66685f;
-    // Chữ phụ cỡ thường: cần tương phản tối thiểu 4.5:1 trên mọi nền Postcard, kể cả pressed-surface
-    // (#5f6158 đạt 4.55:1 ở đó, còn muted chỉ đạt 4.1:1). main_window.slint dùng PostcardStyle
-    // dưới tên WorkbenchStyle nên phải có đủ thuộc tính của WorkbenchStyle.
-    out property <color> muted-text: #5f6158;
-    out property <color> accent: #bd4118;
-    out property <color> success: #62954a;
+    out property <length> corner-radius: Radius.control;
+    out property <color> preview-matte: Palette.preview-matte;
+    out property <color> canvas: Palette.canvas;
+    out property <color> surface: Palette.surface;
+    out property <color> field-surface: Palette.field;
+    out property <color> hover-surface: Palette.hover;
+    out property <color> pressed-surface: Palette.pressed;
+    out property <color> separator: Palette.border;
+    out property <color> text: Palette.text;
+    out property <color> muted: Palette.icon-muted;
+    out property <color> muted-text: Palette.text-muted;
+    out property <color> accent: Palette.accent;
+    out property <color> success: Palette.success;
 }
 export component PostcardCard inherits Rectangle {
     background: transparent;
-    border-radius: PostcardStyle.corner-radius;
+    border-radius: Radius.surface;
     @children
 }
 
 export component PostcardButton inherits BaseWorkbenchButton {
-    normal-background: PostcardStyle.canvas;
-    normal-outline-color: PostcardStyle.separator;
-    focus-outline-color: PostcardStyle.accent;
-    hover-outline-color: PostcardStyle.muted;
-    pressed-outline-color: PostcardStyle.accent;
-    text-color: root.primary || root.destructive ? white : PostcardStyle.text;
-    icon-color: root.primary || root.destructive ? white : PostcardStyle.muted;
-    background: root.destructive ? (root.pressed ? #92251b : #b73428)
-        : root.primary ? (root.pressed ? #963313 : root.hovered ? #ad3814 : PostcardStyle.accent)
-        : root.pressed ? PostcardStyle.pressed-surface
-        : root.hovered ? PostcardStyle.hover-surface
+    text-size: Type.control;
+    normal-background: Palette.canvas;
+    normal-outline-color: Palette.border;
+    focus-outline-color: Palette.accent;
+    hover-outline-color: Palette.icon-muted;
+    pressed-outline-color: Palette.accent;
+    text-color: root.primary || root.destructive ? Palette.on-accent : Palette.text;
+    icon-color: root.primary || root.destructive ? Palette.on-accent : Palette.icon-muted;
+    background: root.destructive ? (root.pressed ? Palette.danger-pressed : Palette.danger)
+        : root.primary ? (root.pressed ? Palette.accent-pressed : root.hovered ? Palette.accent-hover : Palette.accent)
+        : root.pressed ? Palette.pressed
+        : root.hovered ? Palette.hover
         : root.quiet ? transparent : root.normal-background;
-    border-radius: PostcardStyle.corner-radius;
+    border-radius: Radius.control;
+}
+
+// Segmented control hai lựa chọn dùng chung cho mọi chỗ chọn một trong hai (ID/IP, Outgoing/
+// Incoming, tab của Settings). Track cùng màu với trang nên nửa chưa chọn không lệch tông; thumb
+// cách viền đều `inset` ở cả bốn phía và có bán kính Radius.inner(track, inset) nên luôn đồng tâm
+// với track; chiều cao mặc định bằng control chuẩn để canh giữa được với tiêu đề mục bên cạnh.
+// `activated(index)` báo nửa được bấm (chuột) hoặc nửa còn lại (Enter, Space, trình đọc màn hình);
+// nơi dùng tự quyết định chọn nửa đó hay đảo lựa chọn.
+export component PostcardSegmented inherits PostcardButton {
+    in property <string> first-label;
+    in property <string> second-label;
+    in property <int> current-index: 0;
+    in property <length> label-size: Type.control;
+    in property <int> label-weight: Type.medium;
+    // Lề chữ mỗi bên trong một nửa.
+    in property <length> segment-padding: Space.lg;
+    // Bật khi mỗi nửa là một tab riêng cho trình đọc màn hình (tab của Settings).
+    in property <bool> segments-accessible: false;
+    out property <length> inset: Border.thin + Space.xxs;
+    // Bề rộng để nhãn dài nhất vừa trong một nửa, đo bằng chính font đang chạy.
+    out property <length> preferred-track-width: 2 * (max(first-metrics.preferred-width,
+        second-metrics.preferred-width) + 2 * root.segment-padding + root.inset);
+    private property <length> segment-width: (root.width - 2 * root.inset) / 2;
+    private property <length> segment-height: root.height - 2 * root.inset;
+    private property <int> hovered-index: root.hovered && root.enabled
+        ? (root.pointer-x < root.width / 2 ? 0 : 1) : -1;
+    callback activated(int);
+
+    height: ControlSize.regular;
+    background: Palette.canvas;
+    accessible-description: root.current-index == 0 ? root.first-label : root.second-label;
+    clicked => {
+        root.activated(root.pointer-activation
+            ? (root.pointer-x < root.width / 2 ? 0 : 1)
+            : 1 - root.current-index);
+    }
+
+    // Nửa chưa chọn đổi nền khi rê chuột, giống nút thường.
+    for index in 2: Rectangle {
+        x: root.inset + index * root.segment-width;
+        y: root.inset;
+        width: root.segment-width;
+        height: root.segment-height;
+        border-radius: Radius.inner(root.border-radius, root.inset);
+        background: index != root.current-index && index == root.hovered-index
+            ? (root.pressed ? Palette.pressed : Palette.hover) : transparent;
+    }
+    thumb := Rectangle {
+        x: root.inset + root.current-index * root.segment-width;
+        y: root.inset;
+        width: root.segment-width;
+        height: root.segment-height;
+        border-radius: Radius.inner(root.border-radius, root.inset);
+        background: root.hovered-index == root.current-index
+            ? (root.pressed ? Palette.accent-pressed : Palette.accent-hover) : Palette.accent;
+        animate x { duration: 180ms; easing: ease-in-out; }
+    }
+    first-metrics := Text {
+        visible: false; accessible-role: none;
+        text: root.first-label; font-size: root.label-size; font-weight: root.label-weight;
+    }
+    second-metrics := Text {
+        visible: false; accessible-role: none;
+        text: root.second-label; font-size: root.label-size; font-weight: root.label-weight;
+    }
+    for index in 2: Text {
+        x: root.inset + index * root.segment-width;
+        y: root.inset;
+        width: root.segment-width;
+        height: root.segment-height;
+        text: index == 0 ? root.first-label : root.second-label;
+        font-size: root.label-size;
+        font-weight: root.label-weight;
+        color: index == root.current-index ? Palette.on-accent : Palette.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+        animate color { duration: 180ms; }
+    }
+    for index in (root.segments-accessible ? 2 : 0): Rectangle {
+        x: root.inset + index * root.segment-width;
+        y: root.inset;
+        width: root.segment-width;
+        height: root.segment-height;
+        accessible-role: tab;
+        accessible-label: index == 0 ? root.first-label : root.second-label;
+        accessible-item-selectable: true;
+        accessible-item-selected: index == root.current-index;
+        accessible-action-default => { if root.enabled { root.activated(index); } }
+    }
+}
+
+// Tiêu đề mục (Recent Devices, This device): cỡ chữ `heading`, canh giữa theo chiều dọc trong
+// một hàng cao bằng control chuẩn nên thẳng hàng với segmented control và bộ lọc cạnh nó. Khi chỗ
+// hẹp (ngôn ngữ dài, cửa sổ nhỏ) chữ thu nhỏ theo tỉ lệ chỗ còn lại thay vì bị rút thành "…".
+export component PostcardSectionTitle inherits Rectangle {
+    in property <string> text;
+    // Bề rộng tối đa dành cho tiêu đề; mặc định không giới hạn.
+    in property <length> room: 100000px;
+    in property <length> min-size: Type.body;
+    in property <length> max-size: Type.heading;
+    out property <length> font-size: label.font-size;
+    // Chừa 5% cho sai số làm tròn nét chữ khi thu nhỏ.
+    private property <float> fit: 0.95 * root.room / max(1px, metrics.preferred-width);
+    height: ControlSize.regular;
+    width: min(label.preferred-width, root.room);
+    metrics := Text {
+        visible: false; accessible-role: none;
+        text: root.text; font-size: root.max-size; font-weight: Type.semibold;
+    }
+    label := Text {
+        width: parent.width; height: parent.height;
+        text: root.text;
+        font-size: root.fit >= 1 ? root.max-size : clamp(root.max-size * root.fit, root.min-size, root.max-size);
+        font-weight: Type.semibold;
+        color: Palette.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
 }

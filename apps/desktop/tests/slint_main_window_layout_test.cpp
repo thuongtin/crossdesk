@@ -8,6 +8,7 @@
 // CROSSDESK_MAIN_WINDOW_EVIDENCE_DIR, test xuất thêm ảnh PPM của cửa sổ chính ở các
 // trạng thái thường gặp để soát chữ tràn bằng mắt.
 #include "slint_layout_test_support.h"
+#include "slint_segmented_probe.h"
 
 #include <algorithm>
 #include <cmath>
@@ -69,7 +70,7 @@ constexpr float kInputPadding = 12.0f;
 constexpr float kLocalCardWidth = 330.0f;
 constexpr float kLocalCardTop = kHeroTop + 252.0f;
 constexpr float kLocalTextInset = 16.0f;
-constexpr float kLocalTitleSize = 25.0f;
+constexpr float kLocalTitleSize = 24.0f;
 constexpr float kLocalSubtitleSize = 11.0f;
 // Hàng nhãn địa chỉ LAN với hai nút "Đổi IP", "Đổi cổng"; nhãn luôn còn ít nhất 64px.
 constexpr float kLanRowTop = 62.0f;
@@ -87,7 +88,7 @@ constexpr float kRecentPanelLeft = 8.0f;
 constexpr float kRecentPanelReserve = 380.0f;
 constexpr float kRecentListInset = 20.0f;
 constexpr float kRecentPanelTop = 322.0f;
-constexpr float kEmptyCardTop = kRecentPanelTop + 50.0f + 6.0f;
+constexpr float kEmptyCardTop = kRecentPanelTop + 48.0f + 6.0f;
 constexpr float kEmptyCardHeight = 124.0f;
 constexpr float kEmptyTextLeft = 84.0f;
 constexpr float kEmptyTextRightInset = 20.0f;
@@ -96,14 +97,13 @@ constexpr float kEmptyTextRightInset = 20.0f;
 constexpr float kEmptyParagraphGap = 8.0f;
 constexpr float kEmptyHeadingSize = 14.0f;
 constexpr float kEmptyHintSize = 12.0f;
-// Hàng tiêu đề danh sách gần đây cao 38px: tiêu đề cỡ tối đa 24px, rồi cách 12px là thanh
-// Outgoing/Incoming (cao 28px, canh giữa hàng) mà khối màu nhấn bắt đầu sau mép trái 2px,
-// rồi tới bộ lọc nhóm rộng 155px sát mép phải panel (lùi 20px). Khung quét tiêu đề dừng
-// thêm 2px trước mép trái thanh để viền xám của thanh (và pixel pha trộn của viền khi scale
-// lẻ) không bị tính là nét chữ.
-constexpr float kRecentHeadingHeight = 38.0f;
+// Hàng tiêu đề danh sách gần đây cao bằng control chuẩn (36px): tiêu đề cỡ tối đa 24px, rồi
+// cách 12px là segmented control Outgoing/Incoming (cao 36px như hàng) mà khối màu nhấn bắt
+// đầu sau mép trái 3px (viền 1px cộng khoảng hở 2px), rồi tới bộ lọc nhóm rộng 155px sát mép
+// phải panel (lùi 20px). Khung quét tiêu đề dừng thêm 2px trước mép trái thanh để viền xám
+// của thanh (và pixel pha trộn của viền khi scale lẻ) không bị tính là nét chữ.
+constexpr float kRecentHeadingHeight = 36.0f;
 constexpr float kRecentHeadingSize = 24.0f;
-constexpr float kHistoryPillInset = 2.0f;
 constexpr float kHistoryOutlineClear = 2.0f;
 constexpr float kGroupFilterWidth = 155.0f;
 
@@ -662,12 +662,19 @@ bool VerifyRecentHeading(Fixture& fixture, bool lan_mode, const std::string& lab
     WriteFailureFrame(screen, kEvidenceEnv, where);
     return false;
   }
-  const float switch_left = pills.front().begin / fixture.Physical(1.0f) - kHistoryPillInset;
+  const float switch_left = pills.front().begin / fixture.Physical(1.0f) - segmented_probe::kInset;
   const float heading_right = switch_left - kHistoryOutlineClear;
   const auto background =
       screen.At(Px(fixture, kRecentPanelLeft + 4.0f), Px(fixture, top + kRecentHeadingHeight / 2));
-  const bool ok = VerifySingleLine(fixture, where, left, heading_right, top,
-                                   top + kRecentHeadingHeight, background, kRecentHeadingSize);
+  bool ok = VerifySingleLine(fixture, where, left, heading_right, top,
+                             top + kRecentHeadingHeight, background, kRecentHeadingSize);
+  // Thanh cao bằng hàng tiêu đề và canh giữa theo nó: đo segmented control trong đúng hàng đó,
+  // từ ngay trước khối màu nhấn tới ngay trước bộ lọc nhóm.
+  ok &= segmented_probe::Verify(
+      screen, fixture.Physical(1.0f), where + " history switch",
+      pills.front().begin - int(std::ceil(fixture.Physical(6.0f))),
+      Px(fixture, filter_left) - int(std::ceil(fixture.Physical(2.0f))), Px(fixture, top),
+      Px(fixture, top + kRecentHeadingHeight) - 1, 0);
   if (!ok) WriteFailureFrame(screen, kEvidenceEnv, where);
   return ok;
 }
@@ -794,7 +801,6 @@ bool VerifyToolbar(Fixture& fixture, bool lan_mode, const std::string& label) {
     WriteFailureFrame(screen, kEvidenceEnv, where);
     return false;
   }
-  const Span mode_switch{outlines[0].end + 1, outlines[1].begin - 1};
   const Span gallery{outlines[2].end + 1, outlines[3].begin - 1};
   const Span menu{outlines[4].end + 1, outlines[5].begin - 1};
   bool ok = true;
@@ -806,30 +812,10 @@ bool VerifyToolbar(Fixture& fixture, bool lan_mode, const std::string& label) {
   ok &= Check(menu.Width() / unit >= kMenuWidth - 2.0f - 1.5f,
               where + ": the More button must keep at least its design width");
 
-  // Nửa đang chọn tô màu nhấn; ranh giới hai nửa là mép của khối màu nhấn.
-  const auto accents = Runs(screen, probe_y, mode_switch.begin, mode_switch.end, AccentFill);
-  Span accent{};
-  for (const auto& run : accents)
-    if (run.Width() > accent.Width()) accent = run;
-  if (!Check(accent.Width() / unit >= 40.0f,
-             where + ": the selected mode must be filled with the accent color")) {
-    WriteFailureFrame(screen, kEvidenceEnv, where);
-    return false;
-  }
-  Span id_half{}, ip_half{};
-  if (lan_mode) {
-    ip_half = {accent.begin, mode_switch.end};
-    id_half = {mode_switch.begin, accent.begin - 1};
-  } else {
-    id_half = {mode_switch.begin, accent.end};
-    ip_half = {accent.end + 1, mode_switch.end};
-  }
-  ok &= Check(std::abs(id_half.Width() - ip_half.Width()) <= int(std::ceil(2 * unit)) + 1,
-              where + ": both mode tabs must be the same width (ID " +
-                  std::to_string(id_half.Width() / unit) + ", IP " +
-                  std::to_string(ip_half.Width() / unit) + ")");
-  ok &= VerifyLabelInside(fixture, where + " ID tab", id_half, text_top, text_bottom, probe_y);
-  ok &= VerifyLabelInside(fixture, where + " IP tab", ip_half, text_top, text_bottom, probe_y);
+  ok &= segmented_probe::Verify(screen, unit, where + " mode switch", outlines[0].begin,
+                                outlines[1].end, int(std::lround(fixture.Physical(top))),
+                                int(std::lround(fixture.Physical(top + kToolbarHeight))) - 1,
+                                lan_mode ? 1 : 0);
   ok &= VerifyLabelInside(fixture, where + " DeskHub", gallery, text_top, text_bottom, probe_y);
   ok &= VerifyLabelInside(fixture, where + " More", menu, text_top, text_bottom, probe_y);
   if (!ok) WriteFailureFrame(screen, kEvidenceEnv, where);

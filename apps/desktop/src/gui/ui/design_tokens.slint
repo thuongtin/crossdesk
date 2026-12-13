@@ -1,0 +1,119 @@
+// Nguồn duy nhất của token giao diện (design tokens) cho toàn bộ UI desktop theo phong cách
+// Postcard: giấy màu kem, chữ gần đen, một màu nhấn cam, viền mảnh 1px và góc vuông.
+//
+// Quy tắc: file .slint nào khác cũng không được viết thẳng màu (#hex, rgb()), border-radius,
+// border-width, font-size hay spacing/padding bằng số; hãy dùng token ở đây. Gate `slint-tokens`
+// trong scripts/verify_local.sh kiểm tra quy tắc này, ngoại lệ nằm trong
+// scripts/verify/slint_tokens_allowlist.txt (mỗi dòng có lý do).
+
+// Bảng màu. Tên theo vai trò (canvas, field, text, accent...), không theo sắc độ, để đổi
+// bảng màu chỉ phải sửa một chỗ.
+export global Palette {
+    // Mặt giấy: nền cửa sổ, dialog, card và track của segmented control dùng chung một màu,
+    // nên phần chưa chọn của control không lệch tông với trang.
+    out property <color> canvas: #faf6ec;
+    out property <color> surface: #faf6ec;
+    // Ô nhập và vùng nền phụ đậm hơn mặt giấy một bậc.
+    out property <color> field: #f5efe2;
+    out property <color> hover: #eee5d7;
+    out property <color> pressed: #e5dac8;
+    // Viền control và card. Đường kẻ phân cách giữa các dòng trong danh sách nhạt hơn.
+    out property <color> border: #8f9088;
+    out property <color> divider: #d8d0c1;
+    out property <color> text: #191a17;
+    // Chữ phụ đạt tương phản 4.5:1 trên cả canvas, field và pressed.
+    out property <color> text-muted: #5f6158;
+    out property <color> icon-muted: #66685f;
+    out property <color> accent: #bd4118;
+    out property <color> accent-hover: #ad3814;
+    out property <color> accent-pressed: #963313;
+    // Nền nhạt cho mục đang chọn hoặc nhãn trạng thái mang màu nhấn.
+    out property <color> accent-soft: #f4e2d6;
+    out property <color> on-accent: #ffffff;
+    out property <color> danger: #b73428;
+    out property <color> danger-hover: #a52e23;
+    out property <color> danger-pressed: #92251b;
+    out property <color> danger-soft: #f9e5e1;
+    out property <color> success: #62954a;
+    // Chữ màu xanh lá đạt 4.5:1 trên mặt giấy (success gốc chỉ dùng cho chấm và biểu tượng).
+    out property <color> success-text: #3e6b2b;
+    out property <color> success-soft: #e6eedb;
+    out property <color> warning: #b7791f;
+    out property <color> warning-text: #75490c;
+    out property <color> warning-soft: #f8ecd2;
+    // Lớp phủ mờ phía sau dialog và bóng đổ của dialog.
+    out property <color> scrim: #191a1759;
+    out property <color> shadow: #191a1733;
+    out property <color> tooltip: #24221e;
+    out property <color> tooltip-text: #faf6ec;
+    // Viền quanh ảnh xem trước 16:9 (không cắt ảnh nguồn).
+    out property <color> preview-matte: #24221e;
+    // Thanh công cụ nổi trong cửa sổ phiên điều khiển nằm trên video từ xa nên dùng mặt tối.
+    out property <color> overlay: #24221e;
+    out property <color> overlay-raised: #302d28;
+    out property <color> overlay-hover: #3d3933;
+    out property <color> overlay-border: #57524a;
+    out property <color> overlay-text: #faf6ec;
+    out property <color> overlay-text-muted: #c4bdb0;
+}
+
+// Một họ bán kính duy nhất: Postcard dùng góc vuông cho control và mặt nền. Phần tử lồng bên
+// trong (thumb của segmented control, nút trong ô nhập) dùng Radius.inner(), luôn đồng tâm với
+// khung ngoài.
+export global Radius {
+    out property <length> control: 0px;
+    out property <length> surface: 0px;
+    public pure function inner(outer: length, inset: length) -> length {
+        return max(0px, outer - inset);
+    }
+}
+
+export global Border {
+    out property <length> thin: 1px;
+    // Viền khi control có keyboard focus.
+    out property <length> focus: 2px;
+}
+
+// Thang khoảng cách bước 4px, thêm bậc 2px cho khoảng hở rất nhỏ (inset của thumb).
+export global Space {
+    out property <length> xxs: 2px;
+    out property <length> xs: 4px;
+    out property <length> sm: 8px;
+    out property <length> md: 12px;
+    out property <length> lg: 16px;
+    out property <length> xl: 20px;
+    out property <length> xxl: 24px;
+    out property <length> xxxl: 32px;
+}
+
+// Chiều cao control. `regular` là chiều cao chuẩn của nút, ô nhập, bộ lọc và segmented control;
+// `compact` cho dòng cài đặt dày đặc; `large` cho thanh công cụ chính.
+export global ControlSize {
+    out property <length> compact: 28px;
+    out property <length> regular: 36px;
+    out property <length> large: 40px;
+    out property <length> icon-small: 12px;
+    out property <length> icon: 14px;
+    out property <length> icon-large: 16px;
+    out property <length> check: 18px;
+    out property <length> switch-width: 36px;
+    out property <length> switch-height: 20px;
+}
+
+// Thang cỡ chữ. Mỗi vai trò một cỡ: tiêu đề mục (Recent Devices, This device) cùng cỡ
+// `heading`, nhãn control cùng cỡ `control`.
+export global Type {
+    out property <length> caption: 10px;
+    out property <length> small: 11px;
+    out property <length> body: 12px;
+    out property <length> control: 13px;
+    out property <length> emphasis: 14px;
+    out property <length> subtitle: 16px;
+    out property <length> title: 18px;
+    out property <length> heading: 24px;
+    out property <length> display: 62px;
+    out property <int> regular: 400;
+    out property <int> medium: 500;
+    out property <int> semibold: 600;
+    out property <int> bold: 700;
+}
