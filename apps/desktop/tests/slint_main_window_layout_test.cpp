@@ -70,8 +70,10 @@ constexpr float kInputPadding = 12.0f;
 constexpr float kLocalCardWidth = 330.0f;
 constexpr float kLocalCardTop = kHeroTop + 252.0f;
 constexpr float kLocalTextInset = 16.0f;
-// Tiêu đề thẻ (PostcardSectionTitle, hàng cao kRecentHeadingHeight) nằm ở y 11px trong thẻ.
-constexpr float kLocalTitleTop = 11.0f;
+// Tiêu đề thẻ (PostcardSectionTitle, hàng cao kRecentHeadingHeight) nằm ở y 0 trong thẻ, cùng
+// đường giữa với tiêu đề Recent Devices; phụ đề nằm ngay dưới hàng tiêu đề cao 36px.
+constexpr float kLocalTitleTop = 0.0f;
+constexpr float kLocalSubtitleTop = kLocalTitleTop + 36.0f;
 constexpr float kLocalTitleSize = 24.0f;
 constexpr float kLocalSubtitleSize = 11.0f;
 // Hàng nhãn địa chỉ LAN với hai nút "Đổi IP", "Đổi cổng"; nhãn luôn còn ít nhất 64px.
@@ -592,10 +594,12 @@ bool VerifyLocalCard(Fixture& fixture, const std::string& where, bool lan_mode) 
   // Chỉ quét thân chữ tiêu đề (tới quanh đường chân chữ, nơi có dấu "…"): phụ đề CJK
   // ngay bên dưới có nét cao chạm lên vài hàng cuối của khung tiêu đề.
   bool ok = VerifySingleLine(fixture, where + " local card title", text_left, text_right,
-                             top + 14.0f, top + 40.0f, background, kLocalTitleSize);
+                             top + kLocalTitleTop + 3.0f, top + kLocalTitleTop + 29.0f, background,
+                             kLocalTitleSize);
   // Bỏ hai hàng pixel đầu của phụ đề vì chân chữ tiêu đề có thể chạm tới đó.
   ok &= VerifySingleLine(fixture, where + " local card subtitle", text_left, text_right,
-                         top + 45.0f, top + 61.0f, background, kLocalSubtitleSize);
+                         top + kLocalSubtitleTop + 2.0f, top + kLocalSubtitleTop + 18.0f,
+                         background, kLocalSubtitleSize);
   if (lan_mode) ok &= VerifyLanRow(fixture, where, left, top, background);
   return ok;
 }
@@ -644,16 +648,15 @@ bool VerifyEmptyState(Fixture& fixture, bool lan_mode, int group, const std::str
   return ok;
 }
 
-// Tiêu đề danh sách gần đây chung hàng với thanh Outgoing/Incoming mà upstream thêm ở
-// v1.7.9-1: tiêu đề phải hiện đủ, không bị rút thành "…", và dừng trước thanh đó. Thanh
-// nằm ngay sau khung tiêu đề nên vị trí của nó (mép trái khối màu nhấn trừ 2px) cho biết
-// khung tiêu đề rộng bao nhiêu.
 // Hai tiêu đề mục của màn hình chính (Recent Devices, This device) phải cùng cỡ chữ, kể cả khi
 // chỉ một tiêu đề phải co vì thiếu chỗ. Ảnh app thật 2026-12-13: tiếng Việt "Kết nối gần đây"
 // co còn chừng 16px trong khi "Màn hình máy này" vẫn 24px. Đặt cùng một chuỗi cho cả hai rồi so
 // bề rộng nét chữ: cùng chuỗi, cùng cỡ thì rộng bằng nhau. Chỉ quét vài hàng quanh tâm hàng tiêu
 // đề, nơi chữ cái nào cũng có nét, để phụ đề, dấu thanh và chân chữ không lẫn vào. Thẻ máy này
 // rộng hơn chỗ của tiêu đề Recent Devices nên đổi chuỗi không làm tiêu đề kia đổi cỡ.
+// Hai tiêu đề còn phải nằm trên cùng một đường giữa: cùng chuỗi thì khối nét chữ trong hàng
+// tiêu đề cao 36px của mỗi bên phải có cùng hàng trên và hàng dưới (ảnh 2026-12-13: This device
+// thấp hơn Recent Devices 11px).
 bool VerifySectionTitlesMatch(Fixture& fixture, const std::string& where, float recent_left,
                               float recent_right, float recent_top,
                               const slint::Rgb8Pixel& recent_background) {
@@ -679,10 +682,27 @@ bool VerifySectionTitlesMatch(Fixture& fixture, const std::string& where, float 
   const int recent = ink_width(recent_left, recent_right, recent_top + kRecentHeadingHeight / 2,
                                recent_background);
   const float tolerance = std::max(2.0f, 0.02f * float(std::max(local, recent)));
-  const bool ok = Check(local > 0 && recent > 0 && float(std::abs(local - recent)) <= tolerance,
-                        where + ": \"Recent Devices\" and \"This device\" must share one font "
-                                "size (the same text is " + std::to_string(recent) + "px and " +
-                            std::to_string(local) + "px wide)");
+  bool ok = Check(local > 0 && recent > 0 && float(std::abs(local - recent)) <= tolerance,
+                  where + ": \"Recent Devices\" and \"This device\" must share one font "
+                          "size (the same text is " + std::to_string(recent) + "px and " +
+                      std::to_string(local) + "px wide)");
+  // Khối nét chữ trong cả hàng tiêu đề; lệch tối đa 2 pixel vật lý do làm tròn.
+  const auto row_ink = [&](float left, float right, float row_top,
+                           const slint::Rgb8Pixel& background) {
+    return FindInk(screen, Px(fixture, left), Px(fixture, right) - 1, Px(fixture, row_top),
+                   Px(fixture, row_top + kRecentHeadingHeight) - 1, background);
+  };
+  const auto local_ink = row_ink(local_left + kLocalTextInset,
+                                 local_left + kLocalCardWidth - kLocalTextInset,
+                                 local_top + kLocalTitleTop, local_background);
+  const auto recent_ink = row_ink(recent_left, recent_right, recent_top, recent_background);
+  ok &= Check(local_ink.Found() && recent_ink.Found() &&
+                  std::abs(local_ink.top - recent_ink.top) <= 2 &&
+                  std::abs(local_ink.bottom - recent_ink.bottom) <= 2,
+              where + ": \"Recent Devices\" and \"This device\" must sit on one center line "
+                      "(the same text spans rows " + std::to_string(recent_ink.top) + "-" +
+                  std::to_string(recent_ink.bottom) + " and " + std::to_string(local_ink.top) +
+                  "-" + std::to_string(local_ink.bottom) + ")");
   // Ghi ảnh khi lỗi trước khi trả chuỗi gốc để ảnh còn hai tiêu đề cùng chuỗi.
   if (!ok) WriteFailureFrame(screen, kEvidenceEnv, where + " section titles");
   strings.set_local_desktop(original);
@@ -690,6 +710,10 @@ bool VerifySectionTitlesMatch(Fixture& fixture, const std::string& where, float 
   return ok;
 }
 
+// Tiêu đề danh sách gần đây chung hàng với thanh Outgoing/Incoming mà upstream thêm ở
+// v1.7.9-1: tiêu đề phải hiện đủ, không bị rút thành "…", và dừng trước thanh đó. Thanh
+// nằm ngay sau khung tiêu đề nên vị trí của nó (mép trái khối màu nhấn trừ 2px) cho biết
+// khung tiêu đề rộng bao nhiêu.
 bool VerifyRecentHeading(Fixture& fixture, bool lan_mode, const std::string& label) {
   auto& screen = fixture.screen();
   fixture.main().set_lan_mode(lan_mode);

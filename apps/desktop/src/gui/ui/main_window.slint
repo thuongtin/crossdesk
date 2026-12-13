@@ -1541,15 +1541,14 @@ export component MainWindow inherits Window {
                 private property <float> lan-action-scale: max(12 / 14, min(1,
                     (self.width - 32px - 12px - 64px - 48px)
                         / (lan-switch-ip-metrics.preferred-width + lan-edit-port-metrics.preferred-width)));
-                // Khung tiêu đề cao hơn cỡ chữ để chân chữ (y, g) của font sans-serif hệ thống không bị
-                // cắt, và phụ đề nằm dưới chân chữ đó thay vì đè lên. Tiêu đề vẫn canh trên nên không dời.
-                // Cùng kiểu tiêu đề mục với "Recent Devices"; hàng cao 36px canh giữa nên tâm chữ
-                // vẫn ở y = 29px như trước và chân chữ (y, g) không bị cắt.
+                // Cùng kiểu tiêu đề mục với "Recent Devices". Thẻ này và recent-panel bắt đầu cùng một
+                // y, nên đặt hàng tiêu đề cao 36px ở y = 0 thì hai tiêu đề mục nằm trên cùng một đường
+                // giữa. Hàng cao hơn cỡ chữ nên chân chữ (y, g) không bị cắt; phụ đề nằm ngay dưới hàng.
                 local-title := PostcardSectionTitle {
-                    x: 16px; y: 11px; room: parent.width - 32px; text: UiStrings.local-desktop;
+                    x: 16px; y: 0px; room: parent.width - 32px; text: UiStrings.local-desktop;
                     shared-size: root.section-title-size;
                 }
-                Text { x: 16px; y: 43px; width: parent.width - 32px; height: 18px; text: root.lan-mode ? GalleryStrings.texts[69] : GalleryStrings.texts[70]; font-size: 11px; color: WorkbenchStyle.muted-text; overflow: elide; }
+                Text { x: 16px; y: local-title.height; width: parent.width - 32px; height: 18px; text: root.lan-mode ? GalleryStrings.texts[69] : GalleryStrings.texts[70]; font-size: 11px; color: WorkbenchStyle.muted-text; overflow: elide; }
                 local-address-label := Text {
                     x: 16px; y: 62px;
                     width: root.lan-mode ? lan-switch-ip-action.x - self.x - 6px : parent.width - 32px;
