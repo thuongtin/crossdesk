@@ -240,7 +240,7 @@ export component AboutPanel inherits SettingsDialog {
         SurfaceSeparator { height: 1px; outline-color: Palette.divider; }
         HorizontalLayout {
             alignment: end;
-            PostcardButton { width: max(80px, self.content-width); text: AboutStrings.back; clicked => { root.back(); } }
+            PostcardButton { focus-on-click: false; width: max(80px, self.content-width); text: AboutStrings.back; clicked => { root.back(); } }
         }
     }
 }

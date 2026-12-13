@@ -84,6 +84,7 @@ export component FeedbackPanel inherits SettingsDialog {
         HorizontalLayout {
             alignment: end;
             PostcardButton {
+                focus-on-click: false;
                 width: max(80px, self.content-width);
                 text: FeedbackStrings.close;
                 primary: true;

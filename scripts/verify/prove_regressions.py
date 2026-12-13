@@ -78,6 +78,7 @@ SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_po
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
 ICON_FONT_REGISTRATION = ("  if (const auto error = icon_font::RegisterBeforeFirstWindow<ui::MainWindow>(\n"
@@ -295,6 +296,16 @@ SCENARIOS = [
     ("slint-layout", 4, "checkbox box drawn at the old ImGuiCheckBox size 21px instead of ControlSize.check",
      [replace(POSTCARD_TOGGLES, "        width: ControlSize.check;\n        height: ControlSize.check;\n",
               "        width: 21px;\n        height: 21px;\n")], None),
+    ("slint-checkbox-label", 4, "labelled session-unlock checkbox left at its 18px box width (PR 35 Devin)",
+     [replace(STREAM_WINDOW, "                        width: form.width;\n"
+              "                        show-label: true; label: root.session-unlock-remember-label;",
+              "                        show-label: true; label: root.session-unlock-remember-label;")], None),
+    ("slint-layout", 4, "every PostcardButton taking focus on click, so Escape no longer closes Settings (PR 35 Devin)",
+     [replace(POSTCARD_BUTTON, "if root.focusable && root.focus-on-click { button-focus.focus(); }",
+              "if root.focusable { button-focus.focus(); }")], None),
+    ("slint-layout", 4, "file save path button taking focus on click, so Escape no longer closes Settings (PR 35 Devin)",
+     [replace(MAIN_WINDOW, "PostcardButton { focus-on-click: false; x: parent.width - 116px;",
+              "PostcardButton { x: parent.width - 116px;")], None),
     ("slint-layout", 4, "password dialog fixed at 360px (the Russian buttons overflow the dialog)",
      [replace(CONNECTION_PROMPT, "min(max(360px, root.buttons-width + 48px), root.width - 40px)",
               "min(360px, root.width - 40px)")], None),

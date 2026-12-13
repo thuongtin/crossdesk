@@ -2801,6 +2801,8 @@ export component StreamWindow inherits Window {
                     }
                     remember := PostcardCheckbox {
                         visible: root.session-unlock-prompt && root.session-unlock-can-save;
+                        // Mặc định hộp kiểm chỉ rộng bằng ô vuông; nhãn cần cả bề ngang của form.
+                        width: form.width;
                         show-label: true; label: root.session-unlock-remember-label;
                         checked: root.session-unlock-confirm-account != "";
                     }
@@ -2814,9 +2816,10 @@ export component StreamWindow inherits Window {
                     }
                     HorizontalLayout {
                         spacing: Space.sm; alignment: end;
-                        PostcardButton { width: max(98px, self.content-width); text: StreamStrings.cancel;
+                        PostcardButton { focus-on-click: false; width: max(98px, self.content-width); text: StreamStrings.cancel;
                             clicked => { password.text = ""; root.cancel-session-unlock(); } }
                         if root.session-unlock-prompt: PostcardButton {
+                            focus-on-click: false;
                             primary: true; width: max(106px, self.content-width); text: root.session-unlock-submit-label;
                             enabled: password.text != "" || root.session-unlock-confirm-account != "";
                             clicked => { root.submit-session-unlock(password.text, remember.checked); password.text = ""; }
@@ -2844,12 +2847,14 @@ export component StreamWindow inherits Window {
                     color: Palette.text-muted; font-size: Type.emphasis; wrap: word-wrap;
                 }
                 PostcardButton {
+                    focus-on-click: false;
                     x: parent.width - 244px; y: parent.height - 60px;
                     width: 104px; height: 36px;
                     text: StreamStrings.privacy-unlock-confirm;
                     clicked => { root.dismiss-privacy-unlock(); }
                 }
                 PostcardButton {
+                    focus-on-click: false;
                     x: parent.width - 128px; y: parent.height - 60px;
                     width: 104px; height: 36px; primary: true;
                     text: StreamStrings.privacy-unlock-lock;
@@ -2891,6 +2896,7 @@ export component StreamWindow inherits Window {
                     clicked => { root.dismiss-remote-update(); }
                 }
                 remote-update-dismiss-button := PostcardButton {
+                    focus-on-click: false;
                     x: parent.width - 128px; y: parent.height - 60px;
                     width: 104px; height: 36px; primary: true;
                     text: StreamStrings.remote-update-dismiss;

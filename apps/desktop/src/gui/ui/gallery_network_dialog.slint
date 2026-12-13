@@ -229,6 +229,7 @@ export component GalleryNetworkDialog inherits Rectangle {
             font-size: Type.subtitle; font-weight: 600; color: Palette.text;
         }
         PostcardButton {
+            focus-on-click: false;
             x: parent.width - 20px - self.width; y: 15px;
             width: max(60px, self.content-width); height: ControlSize.compact;
             text: GalleryStrings.texts[50]; clicked => { root.close(); }

@@ -94,6 +94,10 @@ export component PostcardButton inherits FlatSurface {
     // bấm được bằng chuột và trình đọc màn hình nhưng không thêm điểm dừng Tab, không lấy focus
     // của ô nhập bên cạnh khi bấm.
     in property <bool> focusable: true;
+    // Tắt khi phím Escape/Enter của lớp phủ chứa nút do một FocusScope không phải tổ tiên của nút
+    // xử lý (focus-sink của cửa sổ chính, vùng nhận phím của phiên điều khiển): bấm chuột không kéo
+    // focus khỏi nơi đang giữ, nên Escape vẫn đóng hộp thoại sau cú bấm. Nút vẫn là điểm dừng Tab.
+    in property <bool> focus-on-click: true;
     // Control ghép tự giữ focus (nút mở menu) bật cờ này để nút vẽ vòng focus thay cho nó.
     in property <bool> external-focus: false;
     // Nút mở hộp thoại hệ thống (chọn tệp): hộp thoại có thể nuốt sự kiện chuột rời khỏi nút, nên
@@ -224,7 +228,7 @@ export component PostcardButton inherits FlatSurface {
             }
             // Giữ focus để bấm tiếp bằng bàn phím mà không để lại vòng focus sau cú bấm chuột.
             clicked => {
-                if root.focusable { button-focus.focus(); }
+                if root.focusable && root.focus-on-click { button-focus.focus(); }
                 root.keyboard-focus = false;
                 root.pointer-activation = true;
                 if root.opens-native-dialog { root.pointer-feedback = false; }

@@ -74,11 +74,13 @@ component DeviceRow inherits FlatSurface {
                 }
             }
             if !root.confirming: PostcardButton {
+                focus-on-click: false;
                 width: min(144px, self.content-width); height: ControlSize.compact; quiet: true;
                 text: root.fingerprint-open ? TrustStrings.hide-fingerprint : TrustStrings.show-fingerprint;
                 clicked => { root.fingerprint-open = !root.fingerprint-open; }
             }
             if !root.confirming: PostcardButton {
+                focus-on-click: false;
                 width: min(128px, max(64px, self.content-width)); height: ControlSize.compact;
                 quiet: true; text: root.action-text;
                 destructive: true;
@@ -96,6 +98,7 @@ component DeviceRow inherits FlatSurface {
                 horizontal-stretch: 1; min-width: 0px; vertical-alignment: center;
             }
             PostcardButton {
+                focus-on-click: false;
                 width: min(parent.width * 0.6, max(112px, self.content-width)); height: ControlSize.compact;
                 primary: true; text: root.action-text;
                 clicked => { root.action(); }
@@ -166,6 +169,7 @@ export component TrustedDevicesDialog inherits Rectangle {
                                 accepted => { root.action("import", "", ""); }
                             }
                             PostcardButton {
+                                focus-on-click: false;
                                 width: max(64px, self.content-width); height: ControlSize.regular; primary: true;
                                 text: TrustStrings.add; enabled: root.pairing-input != "" && root.local-fingerprint != "";
                                 clicked => { root.action("import", "", ""); }
@@ -232,6 +236,7 @@ export component TrustedDevicesDialog inherits Rectangle {
                                 color: Palette.text; wrap: word-wrap; vertical-alignment: center;
                             }
                             PostcardButton {
+                                focus-on-click: false;
                                 // Nhãn tiếng Việt, tiếng Đức dài hơn 160px; cho nút nở theo chữ, tối đa nửa hàng.
                                 width: min(parent.width * 0.5, self.content-width); height: ControlSize.compact; text: TrustStrings.copy;
                                 enabled: root.local-fingerprint != ""; clicked => { root.action("copy", "", ""); }
@@ -240,6 +245,7 @@ export component TrustedDevicesDialog inherits Rectangle {
                         HorizontalLayout {
                             spacing: Space.sm;
                             PostcardButton {
+                                focus-on-click: false;
                                 width: self.content-width; height: ControlSize.compact; quiet: true; align-left: true;
                                 text: root.local-fingerprint-open ? TrustStrings.hide-fingerprint : TrustStrings.show-fingerprint;
                                 enabled: root.local-fingerprint != "";

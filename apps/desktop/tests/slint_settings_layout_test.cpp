@@ -98,6 +98,11 @@ class Fixture {
     main_->window().dispatch_pointer_release_event(point, slint::PointerEventButton::Left);
     screen_->Settle();
   }
+  void Key(const slint::SharedString& key) {
+    main_->window().dispatch_key_press_event(key);
+    main_->window().dispatch_key_release_event(key);
+    screen_->Settle();
+  }
   // Cuộn vùng Settings rồi đưa con trỏ ra ngoài hộp thoại để không dính hover
   // hay tooltip của hàng nằm dưới con trỏ.
   void Scroll(float delta, int frames = 16) {
@@ -196,6 +201,10 @@ struct RowProbe {
   // Mép phải của nút cách mép phải hàng bao nhiêu (đơn vị canvas).
   float button_right_inset;
   std::function<void(crossdesk::ui::MainWindow&)> arrange;
+  // Gắn handler vào callback của nút. Có thì kiểm thêm: bấm nút rồi nhấn Escape vẫn phải đóng
+  // Settings, vì phím Escape do focus-sink (không phải tổ tiên của nút) xử lý; nút mà lấy focus
+  // khi bấm thì Escape không tới focus-sink nữa (lỗi Devin bắt ở PR 35).
+  std::function<void(crossdesk::ui::MainWindow&, std::function<void()>)> on_click;
 };
 
 // Tìm toggle mốc (toggle duy nhất đang bật trong vùng cuộn), rồi đo nút trên
@@ -275,6 +284,17 @@ bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string&
         if (!Check(std::fabs(button_height / unit - 28.0f) <= 2.5f,
                    where + ": the row button must match the 28px settings controls (got " +
                        std::to_string(button_height / unit) + ")")) return false;
+        if (probe.on_click) {
+          bool clicked = false;
+          probe.on_click(main, [&clicked] { clicked = true; });
+          fixture.Click(fixture.RowRight() - probe.button_right_inset - 4.0f, row_center / unit);
+          fixture.Key(slint::platform::key_codes::Escape);
+          probe.on_click(main, [] {});
+          if (!Check(clicked, where + ": the click must land on the row button")) return false;
+          if (!Check(!main.get_settings_open(),
+                     where + ": Escape must still close Settings after a click on the row "
+                             "button")) return false;
+        }
         return true;
       }
     }
@@ -513,24 +533,34 @@ bool VerifyManageNames() {
 
 const std::vector<RowProbe>& RowProbes() {
   static const std::vector<RowProbe> probes = {
+      // Hai nút đầu mở hộp thoại riêng nên không kiểm Escape trên Settings.
       {"self-hosted Edit", 0, 60.0f,
-       [](crossdesk::ui::MainWindow& main) { main.set_self_hosted_enabled(true); }},
+       [](crossdesk::ui::MainWindow& main) { main.set_self_hosted_enabled(true); }, nullptr},
       {"trusted devices Manage", 1, kToggleInset,
-       [](crossdesk::ui::MainWindow& main) { main.set_trusted_devices_only(true); }},
+       [](crossdesk::ui::MainWindow& main) { main.set_trusted_devices_only(true); }, nullptr},
       // Hai hàng chỉ có trên một nền tảng, nằm ngay dưới hàng thiết bị tin cậy: quyền
       // hệ thống (macOS) và dịch vụ portable (Windows, không có hàng quyền hệ thống).
       {"system permissions Manage", 2, kToggleInset,
        [](crossdesk::ui::MainWindow& main) {
          main.set_trusted_devices_only(true);
          main.set_mac_permission_settings_visible(true);
+       },
+       [](crossdesk::ui::MainWindow& main, std::function<void()> mark) {
+         main.on_open_permissions(std::move(mark));
        }},
       {"portable service", 2, kToggleInset,
        [](crossdesk::ui::MainWindow& main) {
          main.set_trusted_devices_only(true);
          main.set_portable_service_settings_visible(true);
+       },
+       [](crossdesk::ui::MainWindow& main, std::function<void()> mark) {
+         main.on_open_portable_service(std::move(mark));
        }},
       {"file save path", 1, kToggleInset,
-       [](crossdesk::ui::MainWindow& main) { main.set_save_remote_previews(true); }},
+       [](crossdesk::ui::MainWindow& main) { main.set_save_remote_previews(true); },
+       [](crossdesk::ui::MainWindow& main, std::function<void()> mark) {
+         main.on_browse_save_path(std::move(mark));
+       }},
   };
   return probes;
 }
@@ -691,7 +721,9 @@ int main() {
       }
     }
   }
-  if (ok) std::cout << "Settings row buttons fit and center at every scale and language.\n";
+  if (ok)
+    std::cout << "Settings row buttons fit and center at every scale and language, and Escape "
+                 "still closes Settings after a click on them.\n";
   bool tabs_ok = true;
   for (const auto& display : DisplayCases()) {
     for (const auto& language : LayoutLanguages()) {

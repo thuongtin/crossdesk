@@ -10,7 +10,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout
   2 Cửa sổ trắng trên Windows sau khi mở khoá  -> session-return-wiring (nối dây tĩnh)
   4 Giao diện lệch, tràn, bị cắt               -> slint-tokens (slint_tokens_gate.py), slint-layout
-                                                 (slint_layout_gate.py), icon-font-order
+                                                 (slint_layout_gate.py), slint-checkbox-label,
+                                                 icon-font-order
   6 Định dạng tag v<M.m.p>-<n>-<YYYYMMDD>      -> version-format, version-order-cpp
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
@@ -1578,6 +1579,50 @@ def gate_slint_style_members(context):
     for key, count in sorted(problems.items()):
         name, local, member, original, owner = key
         report.append(f"{name}:{first_line[key]}: {local}.{member} ({count}x) is not a member of {original} in {owner}")
+    return report
+
+
+SLINT_CHECKBOX = re.compile(r"(?<![\w-])(inherits\s+)?PostcardCheckbox\s*\{")
+SLINT_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+
+
+def slint_direct_body(text, start):
+    """Trả về thân khối bắt đầu sau `{` ở `start`, chỉ giữ thuộc tính cấp một (khối con thành khoảng trắng)."""
+    depth, end, kept = 1, start, []
+    while end < len(text) and depth:
+        char = text[end]
+        depth += {"{": 1, "}": -1}.get(char, 0)
+        kept.append(char if depth == 1 and char not in "{}" else " ")
+        end += 1
+    return "".join(kept)
+
+
+@gate("slint-checkbox-label", 4)
+def gate_slint_checkbox_label(context):
+    """Mọi `PostcardCheckbox` có `show-label: true` phải tự đặt `width`.
+
+    PostcardCheckbox mặc định chỉ rộng bằng ô vuông (ControlSize.check). Bật nhãn mà không cho độ rộng
+    thì nhãn bị cắt mất hoàn toàn: đúng lỗi Devin bắt ở hộp mở khoá phiên trên PR 35. Gate chỉ xét
+    thuộc tính cấp một của chính khối đó, nên `width` của phần tử con không được tính.
+    """
+    root = context.root
+    report, labelled = [], 0
+    for path in sorted((root / SLINT_UI_DIR).rglob("*.slint")):
+        text = SLINT_STRING.sub(lambda match: " " * len(match.group(0)),
+                                strip_slint_comments(path.read_text(encoding="utf-8")))
+        for match in SLINT_CHECKBOX.finditer(text):
+            if match.group(1):
+                continue
+            body = slint_direct_body(text, match.end())
+            if not re.search(r"(?<![\w-])show-label\s*:\s*true\b", body):
+                continue
+            labelled += 1
+            if not re.search(r"(?<![\w-])width\s*:", body):
+                line = text.count("\n", 0, match.start()) + 1
+                report.append(f"{relative(root, path)}:{line}: PostcardCheckbox shows its label but sets no width; "
+                              "the label is clipped to the 18px box")
+    if not labelled:
+        return [f"{SLINT_UI_DIR}: found no labelled PostcardCheckbox; the parser in this gate is out of date"]
     return report
 
 

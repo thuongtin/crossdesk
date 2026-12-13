@@ -121,8 +121,8 @@ export component DeviceGroupDialog inherits Rectangle {
             x: 18px; y: parent.height - 46px; width: parent.width - 36px; height: ControlSize.compact;
             spacing: Space.sm;
             Rectangle { horizontal-stretch: 1; }
-            PostcardButton { width: max(72px, self.content-width); height: ControlSize.compact; text: GalleryStrings.texts[33]; clicked => { root.cancel(); } }
-            PostcardButton { width: max(88px, self.content-width); height: ControlSize.compact; primary: true; text: GalleryStrings.texts[34]; clicked => { root.save(root.new-group); } }
+            PostcardButton { focus-on-click: false; width: max(72px, self.content-width); height: ControlSize.compact; text: GalleryStrings.texts[33]; clicked => { root.cancel(); } }
+            PostcardButton { focus-on-click: false; width: max(88px, self.content-width); height: ControlSize.compact; primary: true; text: GalleryStrings.texts[34]; clicked => { root.save(root.new-group); } }
         }
     }
 }

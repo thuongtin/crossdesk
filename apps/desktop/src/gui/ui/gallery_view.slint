@@ -17,6 +17,8 @@ import { Palette, Radius, Space, Type, ControlSize } from "design_tokens.slint";
 component GalleryButton inherits PostcardButton {
     height: ControlSize.dense;
     label-padding: Space.sm;
+    // Bấm chuột không lấy focus như nút DeskHub cũ, để phím vẫn tới ô đang điều khiển từ xa.
+    focus-on-click: false;
 }
 
 component GalleryToolbarButton inherits GalleryButton {
@@ -830,6 +832,7 @@ export component GalleryView inherits Rectangle {
                 color: Palette.text-muted; vertical-alignment: center; font-size: Type.small; overflow: elide;
             }
             network-button := PostcardButton {
+                focus-on-click: false;
                 x: connection-count.x + connection-count.width + 12px;
                 width: max(64px, self.content-width); height: parent.height;
                 text: GalleryStrings.texts[181];

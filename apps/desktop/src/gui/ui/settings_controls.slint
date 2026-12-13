@@ -43,6 +43,7 @@ export component SettingsDialog inherits DialogSurface {
             font-size: Type.small; vertical-alignment: center;
         }
         if root.action-text != "": PostcardButton {
+            focus-on-click: false;
             width: self.content-width; height: ControlSize.compact;
             text: root.action-text; enabled: root.action-enabled;
             clicked => { root.action(); }

@@ -339,11 +339,13 @@ component ServicePromptDialog inherits DialogSurface {
         width: parent.width - 48px; height: ControlSize.regular;
         alignment: end; spacing: Space.sm;
         if root.secondary-text != "": PostcardButton {
+            focus-on-click: false;
             width: max(80px, self.content-width);
             text: root.secondary-text; enabled: !root.busy;
             clicked => { root.secondary-action(); }
         }
         PostcardButton {
+            focus-on-click: false;
             width: max(80px, self.content-width); primary: true;
             text: root.primary-text; enabled: !root.busy;
             clicked => { root.primary-action(); }
@@ -2935,6 +2937,7 @@ export component MainWindow inherits Window {
                 outline-color: Palette.border;
             }
             reset-password-cancel := PostcardButton {
+                focus-on-click: false;
                 x: parent.width - 256px; y: parent.height - 58px;
                 width: 112px; height: 36px; text: UiStrings.cancel;
                 clicked => {
@@ -3005,8 +3008,8 @@ export component MainWindow inherits Window {
                 }
                 HorizontalLayout {
                     alignment: center; spacing: Space.sm;
-                    PostcardButton { primary: true; width: max(80px, self.content-width); text: UiStrings.ok; clicked => { root.recent-edit-alias(root.alias-remote-id, root.alias-input); root.alias-open = false; } }
-                    PostcardButton { width: max(80px, self.content-width); text: UiStrings.cancel; clicked => { root.alias-open = false; } }
+                    PostcardButton { focus-on-click: false; primary: true; width: max(80px, self.content-width); text: UiStrings.ok; clicked => { root.recent-edit-alias(root.alias-remote-id, root.alias-input); root.alias-open = false; } }
+                    PostcardButton { focus-on-click: false; width: max(80px, self.content-width); text: UiStrings.cancel; clicked => { root.alias-open = false; } }
                 }
             }
         }
@@ -3040,8 +3043,8 @@ export component MainWindow inherits Window {
                     text: root.edit-password-error; wrap: word-wrap; color: Palette.danger; font-size: Type.body;
                 }
                 HorizontalLayout { spacing: Space.sm; alignment: end;
-                    PostcardButton { width: max(80px, self.content-width); text: UiStrings.cancel; clicked => { root.password-device-id = ""; } }
-                    PostcardButton { primary: true; width: max(80px, self.content-width); text: UiStrings.save; enabled: root.edited-password != "";
+                    PostcardButton { focus-on-click: false; width: max(80px, self.content-width); text: UiStrings.cancel; clicked => { root.password-device-id = ""; } }
+                    PostcardButton { focus-on-click: false; primary: true; width: max(80px, self.content-width); text: UiStrings.save; enabled: root.edited-password != "";
                         clicked => { root.save-edited-password(); } }
                 }
             }
@@ -3100,12 +3103,14 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         alignment: center; spacing: Space.sm;
                         PostcardButton {
+                            focus-on-click: false;
                             primary: true; width: max(80px, self.content-width);
                             text: UiStrings.ok;
                             enabled: root.rename-group-target != "" && root.rename-group-input != "";
                             clicked => { root.submit-rename-group(); }
                         }
                         PostcardButton {
+                            focus-on-click: false;
                             width: max(80px, self.content-width);
                             text: UiStrings.cancel;
                             clicked => { root.rename-group-open = false; }
@@ -3735,6 +3740,7 @@ export component MainWindow inherits Window {
                                 label-reserve: self-host-edit.width + 84px;
                                 checked <=> root.self-hosted-enabled; enabled: !root.settings-session-active && !root.ip-only-draft;
                                 self-host-edit := PostcardButton {
+                                    focus-on-click: false;
                                     x: parent.width - self.width - 60px; y: (parent.height - self.height) / 2;
                                     width: self.content-width; height: ControlSize.compact;
                                     text: GalleryStrings.texts[118];
@@ -3802,6 +3808,7 @@ export component MainWindow inherits Window {
                             }
                             if root.proxy-mode-index != 0: SettingsRow {
                                 PostcardButton {
+                                    focus-on-click: false;
                                     x: parent.width - self.width - 12px; y: 4px; height: ControlSize.compact;
                                     width: self.content-width + Space.lg; text: UiStrings.proxy-check;
                                     enabled: !root.proxy-check-pending && !root.ip-only-draft;
@@ -3833,6 +3840,7 @@ export component MainWindow inherits Window {
                                 label: UiStrings.receive-microphone;
                                 label-reserve: cable-setup.width + 24px;
                                 cable-setup := PostcardButton {
+                                    focus-on-click: false;
                                     x: parent.width - self.width - 12px; y: 4px;
                                     width: max(104px, self.content-width); height: ControlSize.compact;
                                     text: root.vb-cable-action;
@@ -3863,6 +3871,7 @@ export component MainWindow inherits Window {
                                 // để nhãn dài bị rút gọn trước nút thay vì chạy sát hoặc chui dưới nút.
                                 label-reserve: trusted-manage.width + 36px;
                                 trusted-manage := PostcardButton {
+                                    focus-on-click: false;
                                     x: parent.width - self.width - 12px; y: (parent.height - self.height) / 2;
                                     width: max(88px, self.content-width); height: ControlSize.compact;
                                     text: UiStrings.manage; accessible-label: TrustStrings.manage;
@@ -3873,6 +3882,7 @@ export component MainWindow inherits Window {
                                 label: UiStrings.system-permissions; divider: false;
                                 label-reserve: permissions-manage.width + 36px;
                                 permissions-manage := PostcardButton {
+                                    focus-on-click: false;
                                     x: parent.width - self.width - 12px; y: (parent.height - self.height) / 2;
                                     width: max(88px, self.content-width); height: ControlSize.compact;
                                     text: UiStrings.manage;
@@ -3884,6 +3894,7 @@ export component MainWindow inherits Window {
                                 label: UiStrings.service-settings-label; divider: false;
                                 label-reserve: service-button.width + 36px;
                                 service-button := PostcardButton {
+                                    focus-on-click: false;
                                     x: parent.width - self.width - 12px; y: (parent.height - self.height) / 2;
                                     width: max(104px, self.content-width); height: ControlSize.compact;
                                     text: root.portable-service-installed || root.portable-service-needs-repair
@@ -3899,7 +3910,7 @@ export component MainWindow inherits Window {
                             SettingsRow {
                                 label: UiStrings.file-save-path; enabled: !root.settings-session-active; divider: false;
                                 label-reserve: 140px;
-                                PostcardButton { x: parent.width - 116px; y: (parent.height - self.height) / 2; width: 104px; height: ControlSize.compact; text: root.file-save-path == "" ? UiStrings.default-desktop : root.file-save-path; enabled: !root.settings-session-active; clicked => { root.browse-save-path(); } }
+                                PostcardButton { focus-on-click: false; x: parent.width - 116px; y: (parent.height - self.height) / 2; width: 104px; height: ControlSize.compact; text: root.file-save-path == "" ? UiStrings.default-desktop : root.file-save-path; enabled: !root.settings-session-active; clicked => { root.browse-save-path(); } }
                             }
                         }
                         SettingsGroup {
@@ -3949,10 +3960,12 @@ export component MainWindow inherits Window {
                 width: parent.width - 2 * settings-dialog.content-inset; height: ControlSize.regular; spacing: Space.sm;
                 Rectangle { horizontal-stretch: 1; }
                 PostcardButton {
+                    focus-on-click: false;
                     width: max(80px, self.content-width); text: UiStrings.cancel;
                     clicked => { root.cancel-settings(); root.settings-open = false; root.self-host-settings-open = false; }
                 }
                 PostcardButton {
+                    focus-on-click: false;
                     width: max(92px, self.content-width); primary: true;
                     text: GalleryStrings.texts[34];
                     enabled: !root.receive-folder-pending && !root.host-proxy-save-pending;
@@ -4015,6 +4028,7 @@ export component MainWindow inherits Window {
                 }
             }
             PostcardButton {
+                focus-on-click: false;
                 // Nhãn "Làm mới trạng thái" (vi) và tiếng Đức dài hơn 112px, nên nút nở theo chữ
                 // nhưng không lấn sang nút OK ở mép phải.
                 x: 24px; y: parent.height - 52px;
@@ -4024,6 +4038,7 @@ export component MainWindow inherits Window {
                 clicked => { root.refresh-autostart-status(); }
             }
             PostcardButton {
+                focus-on-click: false;
                 x: parent.width - 116px; y: parent.height - 52px; width: 92px; primary: true;
                 text: UiStrings.ok; clicked => { root.autostart-guide-open = false; }
             }
@@ -4079,8 +4094,8 @@ export component MainWindow inherits Window {
                 text: root.self-host-settings-error; color: Palette.danger; font-size: Type.small; wrap: word-wrap;
             }
             SurfaceSeparator { x: 18px; y: parent.height - 66px; width: parent.width - 36px; height: 1px; outline-color: Palette.border; }
-            PostcardButton { x: parent.width - 114px; y: parent.height - 52px; width: 92px; primary: true; text: UiStrings.ok; clicked => { if root.save-self-hosted-settings() { root.self-host-settings-open = false; } } }
-            PostcardButton { x: parent.width - 124px - self.width; y: parent.height - 52px; width: max(80px, self.content-width); text: UiStrings.cancel; clicked => { root.cancel-self-hosted-settings(); root.self-host-settings-open = false; } }
+            PostcardButton { focus-on-click: false; x: parent.width - 114px; y: parent.height - 52px; width: 92px; primary: true; text: UiStrings.ok; clicked => { if root.save-self-hosted-settings() { root.self-host-settings-open = false; } } }
+            PostcardButton { focus-on-click: false; x: parent.width - 124px - self.width; y: parent.height - 52px; width: max(80px, self.content-width); text: UiStrings.cancel; clicked => { root.cancel-self-hosted-settings(); root.self-host-settings-open = false; } }
         }
     }
 
@@ -4139,6 +4154,7 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     alignment: end;
                     PostcardButton {
+                        focus-on-click: false;
                         width: max(80px, self.content-width);
                         primary: true; text: MessageStrings.close;
                         clicked => { root.dismiss-release-welcome(); }
@@ -4252,6 +4268,7 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 PostcardButton {
+                                    focus-on-click: false;
                                     width: max(116px, self.content-width);
                                     text: UiStrings.view-release-notes;
                                     clicked => { root.about-open = false; root.update-open = true; }
@@ -4322,12 +4339,13 @@ export component MainWindow inherits Window {
                         about-update-button-metrics := Text { visible: false; text: root.update-action-text; font-size: Type.body; font-weight: 600; }
                     }
                     PostcardButton {
+                        focus-on-click: false;
                         width: max(116px, self.content-width);
                         text: UiStrings.check-for-updates;
                         enabled: root.update-check-status != UpdateCheckStatus.checking;
                         clicked => { root.check-for-updates(); }
                     }
-                    PostcardButton { width: max(80px, self.content-width); primary: true; text: UiStrings.ok; clicked => { root.about-open = false; } }
+                    PostcardButton { focus-on-click: false; width: max(80px, self.content-width); primary: true; text: UiStrings.ok; clicked => { root.about-open = false; } }
                 }
             }
         }
@@ -4661,6 +4679,7 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     height: ControlSize.regular; alignment: end;
                     PostcardButton {
+                        focus-on-click: false;
                         width: max(104px, self.content-width); primary: true;
                         text: UiStrings.wayland-notice-acknowledge;
                         clicked => { root.wayland-notice-open = false; }
@@ -4805,6 +4824,7 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         height: ControlSize.regular; alignment: center;
                         PostcardButton {
+                            focus-on-click: false;
                             width: max(80px, self.content-width); primary: true;
                             text: UiStrings.ok;
                             clicked => { root.dismiss-lan-access-warning(); }

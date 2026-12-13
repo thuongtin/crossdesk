@@ -208,6 +208,7 @@ export component MessagePanel inherits SettingsDialog {
                     }
                     SurfaceSeparator { height: 1px; outline-color: Palette.divider; }
                     if root.connected && root.failed: PostcardButton {
+                        focus-on-click: false;
                         width: max(88px, self.content-width);
                         text: MessageStrings.retry;
                         clicked => { root.open-message(root.selected-id, root.selected-revision); }
@@ -253,12 +254,14 @@ export component MessagePanel inherits SettingsDialog {
                 HorizontalLayout {
                     alignment: end; spacing: Space.sm;
                     cancel-delete-button := PostcardButton {
+                        focus-on-click: false;
                         width: max(88px, self.content-width); text: MessageStrings.cancel;
                         accessible-role: button; accessible-label: MessageStrings.cancel;
                         accessible-action-default => { cancel-delete-button.clicked(); }
                         clicked => { root.pending-delete-id = ""; }
                     }
                     confirm-delete-button := PostcardButton {
+                        focus-on-click: false;
                         width: max(88px, self.content-width); text: MessageStrings.delete-message; primary: true;
                         accessible-role: button; accessible-label: MessageStrings.delete-title;
                         accessible-action-default => { confirm-delete-button.clicked(); }

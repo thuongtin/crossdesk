@@ -46,7 +46,9 @@ LAYOUT_TESTS = [
      "CROSSDESK_PASSWORD_DIALOG_DISPLAY"),
     ("slint_main_window_layout_test", "Main window labels fit their boxes at every scale and language.",
      "CROSSDESK_MAIN_WINDOW_DISPLAY"),
-    ("slint_settings_layout_test", "Settings row buttons fit and center at every scale and language.",
+    ("slint_settings_layout_test",
+     "Settings row buttons fit and center at every scale and language, and Escape still closes Settings "
+     "after a click on them.",
      "CROSSDESK_SETTINGS_DISPLAY"),
     ("slint_popup_render_test", "Slint popup rendering and local input passed.", None),
     ("slint_ui_smoke_test", "Slint UI smoke test passed.", None),
