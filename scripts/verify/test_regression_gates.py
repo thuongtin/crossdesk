@@ -250,7 +250,8 @@ class RemoteRunTest(unittest.TestCase):
 
 class SlintBareColorNameTest(unittest.TestCase):
     """Bộ quét tên màu trần của cổng slint-tokens: bắt màu viết bằng tên ở mọi chỗ là giá trị, nhưng
-    không báo nhầm tên trùng tên màu mà thực ra là khai báo (biến thể enum, tham số, thuộc tính, id)."""
+    không báo nhầm chỗ khai báo một tên trùng tên màu (biến thể enum, tham số, thuộc tính, id), và không
+    để một khai báo như vậy che mất màu thật ở chỗ khác."""
 
     # Mỗi ca: (mô tả, mã Slint, các màu bị báo).
     CASES = [
@@ -266,11 +267,17 @@ class SlintBareColorNameTest(unittest.TestCase):
          ["red"]),
         ("callback parameter, then a color", "component A { callback tint(white: bool); Rectangle { background: white; } }",
          ["white"]),
-        ("property named like a color, used in its component",
-         "component A { in property <bool> white; Rectangle { visible: white; } }", []),
+        ("property named like a color, declared and used qualified",
+         "component A { in property <bool> white; Rectangle { visible: root.white; } }", []),
+        ("property named like a color, used bare", "component A { in property <bool> white; visible: white; }",
+         ["white"]),
         ("property named like a color in another component",
          "component A { in property <bool> white; }\ncomponent B { Rectangle { background: white; } }", ["white"]),
         ("element id", "component A { white := Rectangle {} Text { color: white.background; } }", []),
+        ("conditional element id, then a color in a sibling binding",
+         "component A { if root.enabled: white := Rectangle {} background: white; }", ["white"]),
+        ("component named like a color, then a color in a later component",
+         "component white inherits Rectangle {}\ncomponent A { background: white; }", ["white"]),
         ("struct field", "struct S { red: color, white: int }", []),
         ("struct literal field, then a color",
          "component A { property <S> s: { red: 1 }; Rectangle { background: red; } }", ["red"]),

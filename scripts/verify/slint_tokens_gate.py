@@ -170,13 +170,16 @@ def parameter_scope_end(code, start):
 
 def bare_color_names(code):
     """Danh sách (vị trí, tên) của mọi tên màu CSS viết trần trong mã đã bỏ chuỗi và chú thích, ở bất kỳ
-    đâu (biểu thức, khối binding, thân callback, gradient). Không tính: tên thuộc tính hay trường
-    (`red: ...` ngay sau `{`, `;`, `}`, `,`, `[`), biến thể enum, và tên đang được khai báo (`property
-    <bool> red`, `red := Rectangle`, tham số `function f(red: bool)`) cùng mọi lần dùng lại tên đó trong
-    phạm vi của nó (khối bao quanh khai báo, hay thân hàm với tham số), vì ở đó tên trỏ tới khai báo chứ
-    không phải màu."""
+    đâu (biểu thức, khối binding, thân callback, gradient).
+
+    Không tính chính chỗ khai báo một tên trùng tên màu: biến thể enum, tên thuộc tính hay trường (`red:`
+    ngay sau `{`, `;`, `}`, `,`, `[`), tên sau `property <T>` hay sau từ khoá khai báo (`component red`),
+    id phần tử (`red := Rectangle`). Lần dùng lại các tên đó vẫn bị tính khi viết trần, vì tầm nhìn của
+    chúng phụ thuộc cây phần tử mà bộ quét này không dựng; hãy viết có tiền tố (`self.red`, `root.red`,
+    `red.background`), dạng không bao giờ bị tính. Riêng tham số có kiểu (`function f(red: bool)`) chỉ
+    nhìn thấy trong thân hàm, nên mọi lần dùng tên đó trong thân hàm cũng không bị tính."""
     enums = [match.span() for match in ENUM_BODY.finditer(code)]
-    candidates, scopes = [], []
+    candidates, parameters = [], []
     for match in BARE_IDENTIFIER.finditer(code):
         name = match.group(0)
         if name not in CSS_COLOR_NAMES or any(begin <= match.start() < end for begin, end in enums):
@@ -185,15 +188,14 @@ def bare_color_names(code):
         after = code[match.end():].lstrip()
         if (before.endswith(">") or re.search(r"[\w-]*$", before).group(0) in DECLARATION_WORDS
                 or after.startswith(":=")):
-            scopes.append((name, match.start(), block_end(code, match.end())))
             continue
         if after.startswith(":") and (not before or before[-1] in "{};,[("):
             if before and before[-1] in ",(" and open_bracket(code, match.start()) == "(":
-                scopes.append((name, match.start(), parameter_scope_end(code, match.end())))
+                parameters.append((name, match.start(), parameter_scope_end(code, match.end())))
             continue
         candidates.append((match.start(), name))
     return [(offset, name) for offset, name in candidates
-            if not any(name == scoped and begin <= offset < end for scoped, begin, end in scopes)]
+            if not any(name == scoped and begin <= offset < end for scoped, begin, end in parameters)]
 
 
 def color_literals(code):
