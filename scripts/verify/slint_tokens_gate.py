@@ -80,8 +80,9 @@ PROPERTY_DECLARATION = re.compile(r"\s*(?:(?:in|out|in-out|private|public|protec
 COMPARISON = re.compile(r"<=(?!>)|>=|==|!=|(?<![<=-])<(?![=>])|(?<![-=<])>(?!=)")
 OPERAND_BREAK = re.compile(r"[?:;{},()]|&&|\|\||(?<![\w-])(?:return|if|else)(?![\w-])")
 CHILDREN_PLACEHOLDER = re.compile(r"@children(?![\w-])")
-# Độ dài khác 0 viết thẳng: 12px, 1.5phx, 2rem... (0px, 0 thì được).
-LENGTH_LITERAL = re.compile(r"(?<![\w.-])(\d+(?:\.\d+)?)\s*(px|phx|rem|pt)(?![\w-])")
+# Độ dài khác 0 viết thẳng: 12px, 1.5phx, 2rem, cả số âm -8px... (0px, 0 thì được). Dấu `-` chỉ là dấu
+# âm khi không dính vào tên đứng trước: `gap-8px` là một tên Slint, không phải `gap` trừ 8px.
+LENGTH_LITERAL = re.compile(r"(?<![\w.-])(-?\d+(?:\.\d+)?)\s*(px|phx|rem|pt)(?![\w-])")
 
 
 def property_kind(name):

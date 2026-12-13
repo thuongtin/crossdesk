@@ -15,6 +15,7 @@
 # Các mục pending dưới đây là phần còn lại của bảng màu xanh Workbench, bảng tối của cửa sổ phiên và
 # các cỡ chữ, khoảng cách viết tay trước khi có design_tokens.slint. Đợt chuyển màn hình sang token
 # xoá dần các mục này; mục tiêu là danh sách chỉ còn các dòng allow có lý do riêng.
+allow remote_cursor.slint token-length -1px  # sentinel for "no adjusted position" (adjusted: adjusted-x >= 0px), not a design length
 pending about_panel.slint font-size 15  # written before design_tokens.slint; migrate to tokens
 pending about_panel.slint spacing 9  # written before design_tokens.slint; migrate to tokens
 pending clipboard_file_notification.slint color 4  # written before design_tokens.slint; migrate to tokens

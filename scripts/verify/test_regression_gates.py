@@ -320,6 +320,11 @@ class SlintLengthBindingTest(unittest.TestCase):
         ("binding right after @children (PR 34 Devin)", "R { @children\n    border-radius: 6px; }", [("radius", "6px")]),
         ("property declared right after @children",
          "R { @children in property <length> gap-spacing: 8px; }", [("spacing", "8px")]),
+        ("negative spacing (PR 34 Codex)", "HorizontalLayout { spacing: -8px; }", [("spacing", "-8px")]),
+        ("negative length after an operator", "T { padding: (-4px) + a; x: 0px; }", [("spacing", "-4px")]),
+        ("binary minus keeps the length", "T { padding: a -6px; spacing: a - 2px; }",
+         [("spacing", "-6px"), ("spacing", "2px")]),
+        ("hyphenated name is not a negative length", "T { padding: gap-8px; }", []),
     )
 
     def test_cases(self):
