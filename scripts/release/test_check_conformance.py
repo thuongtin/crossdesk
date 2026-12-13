@@ -448,5 +448,74 @@ class HelperPackageLayoutTest(unittest.TestCase):
         self.assertEqual(problems, [])
 
 
+
+class UpdateSmokeReportTest(unittest.TestCase):
+    VERSION = "v9.9.9-1-20991231"
+    NAME = "gate/macos-update-smoke.json"
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.dist = Path(self.directory.name)
+        self.report = {
+            "format": 1,
+            "ok": True,
+            "skipped": False,
+            "error": "",
+            "version": self.VERSION[1:],
+            "previous_version": "9.9.8",
+            "authorization_events_seen": 3,
+            "authorization_events_from_smoke": [],
+            "installed_app_unchanged": True,
+        }
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def problems(self, report=None, platform="macos"):
+        path = self.dist / "gate" / "macos-update-smoke.json"
+        if report is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(report if isinstance(report, str) else json.dumps(report), encoding="utf-8")
+        return gate.check_update_smoke(platform, self.dist, self.VERSION)
+
+    def test_passing_report_has_no_problems(self):
+        self.assertEqual(self.problems(self.report), [])
+
+    def test_only_macos_needs_the_report(self):
+        for platform in ("windows", "linux"):
+            with self.subTest(platform=platform):
+                self.assertEqual(self.problems(platform=platform), [])
+
+    def test_missing_or_broken_report_is_reported(self):
+        self.assertEqual(self.problems(), [
+            f"macos: {self.NAME} is missing; the build did not update from the previous release"])
+        self.assertTrue(self.problems("{")[0].startswith(f"macos: {self.NAME} is unreadable"))
+        for report in ([], {**self.report, "format": 2}):
+            with self.subTest(report=report):
+                self.assertEqual(self.problems(report), [f"macos: {self.NAME} has an unknown format"])
+
+    def test_skipped_smoke_is_reported(self):
+        # Gói chưa ký thì build_macos.sh không chạy smoke, chỉ ghi lý do.
+        report = {"format": 1, "ok": False, "skipped": True, "error": "the package is not signed"}
+        self.assertEqual(self.problems(report), [
+            "macos: the build did not run the update smoke: the package is not signed"])
+
+    def test_authorization_prompt_fails_even_when_ok(self):
+        # Lớp lỗi 2026-11-29 và 2026-12-02: cập nhật xong nhưng có hỏi mật khẩu quản trị.
+        report = {**self.report, "authorization_events_from_smoke": ["authd: Succeeded authorizing right"]}
+        self.assertEqual(self.problems(report), [f"macos: the update asked macOS for authorization ({self.NAME})"])
+        report = {**self.report}
+        del report["authorization_events_from_smoke"]
+        self.assertEqual(len(self.problems(report)), 1)
+
+    def test_failed_stale_or_intrusive_smoke_is_reported(self):
+        report = {**self.report, "ok": "true", "version": "9.9.8", "installed_app_unchanged": False,
+                  "error": "the update from 9.9.8 to 9.9.9 failed (exit 1)"}
+        self.assertEqual(self.problems(report), [
+            f"macos: {self.NAME} comes from version '9.9.8', not 9.9.9-1-20991231",
+            "macos: the update from the previous release failed: the update from 9.9.8 to 9.9.9 failed (exit 1)",
+            "macos: the update smoke changed /Applications/CrossDesk.app",
+        ])
+
 if __name__ == "__main__":
     unittest.main()

@@ -109,9 +109,8 @@ elif [[ ! -f "$DIST_DIR/RELEASE_NOTES.md" ]]; then
 
 ## Upgrading
 
-- macOS: the installed version performs the update, so installs of v1.7.7-7 or later update without an administrator password through the update helper.
-- macOS asks for an administrator password once when updating from v1.7.7-6 or earlier, or when a cleaner app such as Mole removed the update helper. That install puts the helper back, so later updates are silent again.
-- macOS asks on every update while CrossDesk is turned off in **System Settings → General → Login Items → Allow in the Background**. Turn it back on there to update without the password.
+- macOS: the installed version performs the update. From this release on, CrossDesk never asks for an administrator password to update: it uses the update helper, or replaces the app in place when it can do so without administrator rights, and otherwise tells you how to update by hand.
+- Updating to this release from an older one still runs the older updater. It may ask once for an administrator password when a cleaner app such as Mole removed the update helper, or while CrossDesk is turned off in **System Settings → General → Login Items → Allow in the Background**.
 
 ## Changes
 

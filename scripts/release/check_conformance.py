@@ -16,6 +16,8 @@ lấy từ máy đang chạy gate và từ tệp gate/build-identity/<nền tả
 Mỗi nền tảng còn phải có báo cáo gate/signaling/<nền tảng>.json do script build ghi ra khi chạy chính
 app đã đóng gói với --signaling-check: app phải bắt tay TLS với signaling của fork, đăng nhập bằng một
 ID bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối).
+Riêng macOS còn cần gate/macos-update-smoke.json: cập nhật từ bản phát hành trước lên gói này xong mà
+không hỏi mật khẩu quản trị (scripts/release/macos_update_smoke.py).
 Mặc định chỉ cảnh báo; với --strict thì thoát mã khác 0 khi có lỗi.
 """
 
@@ -530,6 +532,41 @@ def check_signaling(platform, dist, version):
     return problems
 
 
+def check_update_smoke(platform, dist, version):
+    """Đọc báo cáo smoke cập nhật macOS (scripts/release/macos_update_smoke.py).
+
+    Lần cập nhật từ bản phát hành trước lên gói này phải xong mà không hỏi mật khẩu quản trị
+    (lớp lỗi 2026-11-29, 2026-12-02). Chỉ macOS có báo cáo này.
+    """
+    if platform != "macos":
+        return []
+    name = "gate/macos-update-smoke.json"
+    path = dist / "gate" / "macos-update-smoke.json"
+    if not path.is_file():
+        return [f"{platform}: {name} is missing; the build did not update from the previous release"]
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{platform}: {name} is unreadable: {error}"]
+    if not isinstance(report, dict) or report.get("format") != 1:
+        return [f"{platform}: {name} has an unknown format"]
+    error = report.get("error") or "no reason recorded"
+    if report.get("skipped") is True:
+        return [f"{platform}: the build did not run the update smoke: {error}"]
+    problems = []
+    app_version = version[1:] if version.startswith("v") else version
+    if report.get("version") != app_version:
+        problems.append(f"{platform}: {name} comes from version {report.get('version')!r}, not {app_version}")
+    if report.get("ok") is not True:
+        problems.append(f"{platform}: the update from the previous release failed: {error}")
+    events = report.get("authorization_events_from_smoke")
+    if not isinstance(events, list) or events:
+        problems.append(f"{platform}: the update asked macOS for authorization ({name})")
+    if report.get("installed_app_unchanged") is not True:
+        problems.append(f"{platform}: the update smoke changed /Applications/CrossDesk.app")
+    return problems
+
+
 def collect(platform, dist, version):
     """Trả về các file thực thi cần kiểm và lỗi đã tìm thấy ở thư viện đi kèm gói."""
     if platform == "macos":
@@ -574,6 +611,7 @@ def main():
             path_problems, info = check_build_paths(platform, args.dist, args.version)
             problems.extend(path_problems)
             problems.extend(check_signaling(platform, args.dist, args.version))
+            problems.extend(check_update_smoke(platform, args.dist, args.version))
         except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
             problems = [f"{platform}: cannot inspect build output: {error}"]
         status = "PASS" if not problems else "FAIL"
