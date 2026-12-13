@@ -84,6 +84,10 @@ export component WorkbenchButton inherits FlatSurface {
     out property <bool> has-focus: button-focus.has-focus;
     out property <bool> hovered: touch.has-hover;
     out property <bool> pressed: touch.pressed;
+    // Vị trí con trỏ theo chiều ngang và nguồn của lần kích hoạt gần nhất (chuột hay bàn phím),
+    // để control ghép như segmented control biết nửa nào được bấm.
+    out property <length> pointer-x: touch.mouse-x;
+    out property <bool> pointer-activation: false;
     private property <bool> keyboard-focus: false;
     private property <bool> show-focus: button-focus.has-focus && root.keyboard-focus;
     private property <string> hover-label: root.tooltip != "" ? root.tooltip
@@ -116,7 +120,7 @@ export component WorkbenchButton inherits FlatSurface {
     accessible-role: button;
     accessible-label: root.tooltip != "" ? root.tooltip : root.text;
     accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
+    accessible-action-default => { if root.enabled { root.pointer-activation = false; root.clicked(); } }
 
     // Bound only the content. The tooltip can still extend beyond the button.
     Rectangle {
@@ -163,6 +167,7 @@ export component WorkbenchButton inherits FlatSurface {
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
                 root.keyboard-focus = true;
+                root.pointer-activation = false;
                 root.clicked();
                 return accept;
             }
@@ -178,7 +183,12 @@ export component WorkbenchButton inherits FlatSurface {
             }
             // Keep focus for subsequent keyboard activation without leaving a
             // keyboard focus ring behind after a pointer click.
-            clicked => { button-focus.focus(); root.keyboard-focus = false; root.clicked(); }
+            clicked => {
+                button-focus.focus();
+                root.keyboard-focus = false;
+                root.pointer-activation = true;
+                root.clicked();
+            }
         }
     }
     if root.tooltip-active: WorkbenchTooltip {

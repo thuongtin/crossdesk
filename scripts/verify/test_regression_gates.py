@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prove_regressions  # noqa: E402
 import regression_gates as gates  # noqa: E402
 import run_checks  # noqa: E402
+import slint_tokens_gate  # noqa: E402
 
 
 def flagged(script):
@@ -245,6 +246,92 @@ class RemoteRunTest(unittest.TestCase):
             self.assertFalse((run_dir / "tree.tgz").exists())
             self.assertFalse(stale.exists())
             self.assertTrue(fresh.exists())
+
+
+class SlintBareColorNameTest(unittest.TestCase):
+    """Bộ quét tên màu trần của cổng slint-tokens: bắt màu viết bằng tên ở mọi chỗ là giá trị, nhưng
+    không báo nhầm chỗ khai báo một tên trùng tên màu (biến thể enum, tham số, thuộc tính, id), và không
+    để một khai báo như vậy che mất màu thật ở chỗ khác."""
+
+    # Mỗi ca: (mô tả, mã Slint, các màu bị báo).
+    CASES = [
+        ("assignment", "component A { Rectangle { background: white; } }", ["white"]),
+        ("binding block", "component A { property <color> c: { return white; } }", ["white"]),
+        ("ternary", "component A { property <color> c: x ? (white) : black; }", ["white", "black"]),
+        ("enum variants", "export enum ConnectionIndicator { green, orange, red }\n", []),
+        ("enum variant in use", "component A { property <ConnectionIndicator> s: ConnectionIndicator.red; }", []),
+        ("function parameters and their use",
+         "component A { function pick(red: bool, green: int) -> int { return red ? green : 1; } }", []),
+        ("color after a function that has a color-named parameter",
+         "component A { function pick(red: bool) -> int { return red ? 1 : 2; } Rectangle { background: red; } }",
+         ["red"]),
+        ("callback parameter, then a color", "component A { callback tint(white: bool); Rectangle { background: white; } }",
+         ["white"]),
+        ("property named like a color, declared and used qualified",
+         "component A { in property <bool> white; Rectangle { visible: root.white; } }", []),
+        ("property named like a color, used bare", "component A { in property <bool> white; visible: white; }",
+         ["white"]),
+        ("property named like a color in another component",
+         "component A { in property <bool> white; }\ncomponent B { Rectangle { background: white; } }", ["white"]),
+        ("element id", "component A { white := Rectangle {} Text { color: white.background; } }", []),
+        ("conditional element id, then a color in a sibling binding",
+         "component A { if root.enabled: white := Rectangle {} background: white; }", ["white"]),
+        ("component named like a color, then a color in a later component",
+         "component white inherits Rectangle {}\ncomponent A { background: white; }", ["white"]),
+        ("struct field", "struct S { red: color, white: int }", []),
+        ("struct literal field, then a color",
+         "component A { property <S> s: { red: 1 }; Rectangle { background: red; } }", ["red"]),
+    ]
+
+    def test_cases(self):
+        for description, code, expected in self.CASES:
+            with self.subTest(description):
+                found = slint_tokens_gate.bare_color_names(slint_tokens_gate.blank_strings_and_comments(code))
+                self.assertEqual([name for _, name in found], expected)
+
+
+class SlintLengthBindingTest(unittest.TestCase):
+    """Độ dài viết thẳng bị bắt ở mọi dạng gán: binding thường, khối binding, gán trong callback."""
+
+    CASES = (
+        ("plain binding", "Text { font-size: 12px; }", [("font-size", "12px")]),
+        ("ternary", "Text { font-size: a ? 12px : 14px; }", [("font-size", "12px"), ("font-size", "14px")]),
+        ("block binding", "Text { font-size: { return 99px; } }", [("font-size", "99px")]),
+        ("nested block binding", "Rectangle { border-radius: { if (a) { return 17px; } return 3px; } }",
+         [("radius", "17px"), ("radius", "3px")]),
+        ("callback assignment", "T { clicked => { root.font-size = 13px; self.spacing += 2px; } }",
+         [("font-size", "13px"), ("spacing", "2px")]),
+        ("state condition is not a binding", "T { states [ s when compact-spacing: { padding: 4px; } ] }",
+         [("spacing", "4px")]),
+        ("comparison and two-way binding", "T { if a == 4px: Rectangle {} x <=> root.spacing; }", []),
+        ("zero length", "Rectangle { border-width: 0px; }", []),
+        ("width breakpoint in a block condition (PR 34 Devin)",
+         "R { border-radius: { if self.width < 480px { return Radius.control; } return Radius.large; } }", []),
+        ("literal returned under a width breakpoint",
+         "R { border-radius: { if (self.width < 480px) { return 6px; } return Radius.large; } }", [("radius", "6px")]),
+        ("width breakpoint in a ternary", "T { padding: self.width >= 600px ? Space.lg : 6px; }", [("spacing", "6px")]),
+        ("state condition comparing to a spacing property (PR 34 Devin)",
+         "T { states [ compact when self.width < compact-spacing: { width: 100px; padding: 4px; } ] }",
+         [("spacing", "4px")]),
+        ("ternary branch name inside a block binding", "T { font-size: { return a ? small : 4px; } }",
+         [("font-size", "4px")]),
+        ("property declarations", "T { in property <[length]> sizes: [4px]; out property <length> gap-spacing: 8px; }",
+         [("spacing", "8px")]),
+        ("binding right after @children (PR 34 Devin)", "R { @children\n    border-radius: 6px; }", [("radius", "6px")]),
+        ("property declared right after @children",
+         "R { @children in property <length> gap-spacing: 8px; }", [("spacing", "8px")]),
+        ("negative spacing (PR 34 Codex)", "HorizontalLayout { spacing: -8px; }", [("spacing", "-8px")]),
+        ("negative length after an operator", "T { padding: (-4px) + a; x: 0px; }", [("spacing", "-4px")]),
+        ("binary minus keeps the length", "T { padding: a -6px; spacing: a - 2px; }",
+         [("spacing", "-6px"), ("spacing", "2px")]),
+        ("hyphenated name is not a negative length", "T { padding: gap-8px; }", []),
+    )
+
+    def test_cases(self):
+        for description, code, expected in self.CASES:
+            with self.subTest(description):
+                found = slint_tokens_gate.find_literals(code)
+                self.assertEqual([(kind, value) for _, kind, value in found], expected)
 
 
 class ProveScenariosTest(unittest.TestCase):

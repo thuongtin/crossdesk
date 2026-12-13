@@ -7,7 +7,8 @@ import { AboutPanel, AboutPage, AboutComponent, AboutStrings, AboutNavigationRow
 import { FeedbackPanel, FeedbackStrings } from "feedback_panel.slint";
 import { UiRadius } from "ui_radius.slint";
 import { WorkbenchNotice, WorkbenchTooltip } from "workbench_controls.slint";
-import { PostcardStyle as WorkbenchStyle, PostcardCard as WorkbenchCard, PostcardButton as WorkbenchButton } from "postcard_controls.slint";
+import { PostcardStyle as WorkbenchStyle, PostcardCard as WorkbenchCard, PostcardButton as WorkbenchButton, PostcardSegmented, PostcardSectionTitle } from "postcard_controls.slint";
+import { ControlSize, Space, Type } from "design_tokens.slint";
 import { DetailPopup, DetailPopupRow } from "detail_popup.slint";
 import { GalleryStrings } from "device_strings.slint";
 import { DeviceCardStyle } from "device_card_actions.slint";
@@ -55,59 +56,6 @@ export enum HostPresence { unused, checking, offline, online }
 export enum AutostartStatus { checking, enabled, disabled, unsupported, failed }
 enum CopyFeedback { idle, success, failed }
 enum CopyTarget { address, password }
-
-component ModeSwitch inherits WorkbenchButton {
-    in property <bool> checked;
-    in property <string> left-label;
-    in property <string> right-label;
-    callback toggled(bool);
-    out property <length> label-width: max(136px, 6px + 2 * (2 * root.label-inset
-        + max(left-label-metrics.preferred-width, right-label-metrics.preferred-width)));
-    private property <length> label-inset: 4px;
-    height: 28px;
-    background: WorkbenchStyle.field-surface;
-    accessible-role: switch;
-    accessible-label: root.right-label;
-    accessible-checked: root.checked;
-    accessible-description: root.checked ? root.right-label : root.left-label;
-    clicked => {
-        root.toggled(!root.checked);
-        root.focus();
-    }
-
-    Rectangle {
-        x: root.checked ? parent.width / 2 + 1px : 2px;
-        y: 2px;
-        width: (parent.width - 6px) / 2;
-        height: parent.height - 4px;
-        border-radius: UiRadius.control;
-        background: WorkbenchStyle.accent;
-        animate x { duration: 180ms; easing: ease-in-out; }
-    }
-    left-label-metrics := Text {
-        visible: false; accessible-role: none;
-        text: root.left-label; font-size: 12px; font-weight: 500;
-    }
-    right-label-metrics := Text {
-        visible: false; accessible-role: none;
-        text: root.right-label; font-size: 12px; font-weight: 500;
-    }
-    for right in [false, true]: Text {
-        x: (right ? parent.width / 2 + 1px : 2px) + root.label-inset;
-        y: 2px;
-        width: (parent.width - 6px) / 2 - 2 * root.label-inset;
-        height: parent.height - 4px;
-        text: right ? root.right-label : root.left-label;
-        font-size: 12px;
-        font-weight: 500;
-        overflow: elide;
-        color: root.checked == right ? white : WorkbenchStyle.muted-text;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        accessible-role: none;
-        animate color { duration: 180ms; }
-    }
-}
 
 // Nút đôi ở chân thẻ gần đây theo kiểu Postcard: góc vuông, ô "Chỉ xem" nền nhạt chữ
 // màu nhấn, ô kết nối dùng nền màu nhấn như nút kết nối một ô trước đây.
@@ -1068,6 +1016,9 @@ export component MainWindow inherits Window {
     callback close-main-window;
 
     private property <bool> menu-open: false;
+    // Hai tiêu đề mục của màn hình chính (Recent Devices, This device) dùng chung một cỡ: tiêu đề
+    // nào phải co vì thiếu chỗ thì tiêu đề kia co theo, không để hai cỡ chữ lệch nhau cạnh nhau.
+    private property <length> section-title-size: min(local-title.fitted-size, recent-heading.fitted-size);
     in-out property <bool> settings-open: false;
     in-out property <int> settings-tab: 0;
     private property <length> settings-scroll-y: 0px;
@@ -1466,64 +1417,36 @@ export component MainWindow inherits Window {
 
         // A compact application toolbar keeps global actions outside device cards.
         // Leave a clear margin before the printed rule below the toolbar.
-        connection-mode-switch := WorkbenchButton {
-            // Mỗi nửa giữ tối thiểu 84px như thiết kế gốc và nở theo nhãn dài nhất, đo bằng chính font
+        connection-mode-switch := PostcardSegmented {
+            // Mỗi nửa tối thiểu 84px như thiết kế gốc và nở theo nhãn dài nhất, đo bằng chính font
             // đang chạy: DejaVu Sans trên Linux rộng hơn font Mac nên một bề rộng cố định làm nhãn
             // tiếng Việt chạm mép và đè sang nửa bên kia.
-            property <length> tab-width: max(84px, max(id-mode-metrics.preferred-width, ip-mode-metrics.preferred-width) + 24px);
             visible: !root.gallery-mode && root.ip-direct-enabled && !root.id-connections-blocked;
             x: 28px; y: 9px;
-            width: 2 * self.tab-width + 2px; height: 40px;
-            background: WorkbenchStyle.field-surface;
+            width: max(2 * 84px, self.preferred-track-width); height: ControlSize.large;
+            first-label: GalleryStrings.texts[67];
+            second-label: GalleryStrings.texts[66];
+            current-index: root.lan-mode ? 1 : 0;
+            label-size: Type.emphasis;
+            label-weight: Type.semibold;
             enabled: !root.connection-pending && !root.lan-connecting;
             tooltip: root.lan-mode ? GalleryStrings.texts[63] : GalleryStrings.texts[64];
             accessible-role: switch;
             accessible-label: GalleryStrings.texts[65];
             accessible-checked: root.lan-mode;
             z: 8;
-            clicked => {
+            // Bấm nửa nào cũng đảo chế độ như trước khi đổi sang control dùng chung.
+            activated => {
                 root.select-connection-mode(!root.lan-mode);
                 connection-mode-switch.focus();
-            }
-
-            Rectangle {
-                x: root.lan-mode ? parent.width / 2 : 1px;
-                y: 1px;
-                width: parent.width / 2 - 1px;
-                height: parent.height - 2px;
-                border-radius: WorkbenchStyle.corner-radius;
-                background: WorkbenchStyle.accent;
-                animate x { duration: 180ms; easing: ease-in-out; }
-            }
-            id-mode-metrics := Text {
-                visible: false; accessible-role: none;
-                text: GalleryStrings.texts[67]; font-size: 15px; font-weight: 600;
-            }
-            ip-mode-metrics := Text {
-                visible: false; accessible-role: none;
-                text: GalleryStrings.texts[66]; font-size: 15px; font-weight: 600;
-            }
-            for lan in [false, true]: Text {
-                x: lan ? parent.width / 2 : 1px;
-                y: 1px;
-                width: parent.width / 2 - 1px;
-                height: parent.height - 2px;
-                text: lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
-                font-size: 15px;
-                font-weight: 600;
-                color: root.lan-mode == lan ? white : WorkbenchStyle.muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-                animate color { duration: 180ms; }
             }
         }
         open-gallery-button := WorkbenchButton {
             visible: !root.gallery-mode;
             x: connection-mode-switch.visible ? connection-mode-switch.x + connection-mode-switch.width + 8px : 20px;
             y: connection-mode-switch.y;
-            width: 112px; height: 40px;
-            text-size: 15px;
+            width: 112px; height: ControlSize.large;
+            text-size: Type.emphasis;
             normal-background: WorkbenchStyle.canvas;
             normal-outline-color: WorkbenchStyle.separator;
             text: GalleryStrings.texts[54];
@@ -1564,10 +1487,11 @@ export component MainWindow inherits Window {
         menu-button := WorkbenchButton {
             visible: !root.gallery-mode;
             x: parent.width - self.width - 28px; y: open-gallery-button.y;
-            width: 106px; height: 40px;
-            text-size: 15px;
-            icon-size: 16px;
-            normal-background: white;
+            width: 106px; height: ControlSize.large;
+            text-size: Type.emphasis;
+            icon-size: ControlSize.icon-large;
+            normal-background: WorkbenchStyle.canvas;
+            normal-outline-color: WorkbenchStyle.separator;
             icon: FontAwesomeIcons.bars;
             text: GalleryStrings.texts[68];
             tooltip: GalleryStrings.texts[68];
@@ -1617,10 +1541,14 @@ export component MainWindow inherits Window {
                 private property <float> lan-action-scale: max(12 / 14, min(1,
                     (self.width - 32px - 12px - 64px - 48px)
                         / (lan-switch-ip-metrics.preferred-width + lan-edit-port-metrics.preferred-width)));
-                // Khung tiêu đề cao hơn cỡ chữ để chân chữ (y, g) của font sans-serif hệ thống không bị
-                // cắt, và phụ đề nằm dưới chân chữ đó thay vì đè lên. Tiêu đề vẫn canh trên nên không dời.
-                Text { x: 16px; y: 14px; width: parent.width - 32px; height: 30px; overflow: elide; text: UiStrings.local-desktop; font-size: 25px; font-weight: 600; color: WorkbenchStyle.text; }
-                Text { x: 16px; y: 43px; width: parent.width - 32px; height: 18px; text: root.lan-mode ? GalleryStrings.texts[69] : GalleryStrings.texts[70]; font-size: 11px; color: WorkbenchStyle.muted-text; overflow: elide; }
+                // Cùng kiểu tiêu đề mục với "Recent Devices". Thẻ này và recent-panel bắt đầu cùng một
+                // y, nên đặt hàng tiêu đề cao 36px ở y = 0 thì hai tiêu đề mục nằm trên cùng một đường
+                // giữa. Hàng cao hơn cỡ chữ nên chân chữ (y, g) không bị cắt; phụ đề nằm ngay dưới hàng.
+                local-title := PostcardSectionTitle {
+                    x: 16px; y: 0px; room: parent.width - 32px; text: UiStrings.local-desktop;
+                    shared-size: root.section-title-size;
+                }
+                Text { x: 16px; y: local-title.height; width: parent.width - 32px; height: 18px; text: root.lan-mode ? GalleryStrings.texts[69] : GalleryStrings.texts[70]; font-size: 11px; color: WorkbenchStyle.muted-text; overflow: elide; }
                 local-address-label := Text {
                     x: 16px; y: 62px;
                     width: root.lan-mode ? lan-switch-ip-action.x - self.x - 6px : parent.width - 32px;
@@ -2055,39 +1983,42 @@ export component MainWindow inherits Window {
                 if !self.card-hovered { root.recent-tooltip-visible = false; }
             }
 
-            // Tiêu đề Postcard cỡ 24px, nhưng upstream đặt thêm thanh Outgoing/Incoming và bộ lọc
-            // nhóm vào cùng hàng nên ở cửa sổ 960px chữ 24px chỉ còn chừng 186px ("Recent Devices"
-            // và "Kết nối gần đây" bị rút thành "…"). Đo chữ ở 24px rồi thu cỡ chữ theo tỉ lệ chỗ
-            // còn lại (chừa 5% cho làm tròn nét chữ); overflow: elide chỉ còn là lưới an toàn.
-            private property <length> recent-heading-room: recent-group-filter.x - history-switch.width - recent-heading.x - 24px;
-            recent-heading-metrics := Text {
-                visible: false; accessible-role: none;
-                text: UiStrings.recent-connections; font-size: 24px; font-weight: 600;
+            // Hàng tiêu đề cao bằng control chuẩn: tiêu đề mục, thanh Outgoing/Incoming và bộ lọc
+            // nhóm cùng chiều cao và canh giữa trên một đường. Upstream đặt cả ba vào cùng hàng nên ở
+            // cửa sổ 960px tiêu đề chỉ còn chừng 186px; PostcardSectionTitle thu cỡ chữ theo chỗ còn
+            // lại thay vì rút "Recent Devices" hay "Kết nối gần đây" thành "…".
+            recent-heading := PostcardSectionTitle {
+                x: 20px; y: 0px;
+                room: recent-group-filter.x - history-switch.width - self.x - 24px;
+                text: UiStrings.recent-connections;
+                shared-size: root.section-title-size;
             }
-            recent-heading := Text {
-                x: 20px; y: 0px; height: 38px;
-                width: min(self.preferred-width, recent-panel.recent-heading-room);
-                text: UiStrings.recent-connections; font-weight: 600;
-                font-size: clamp(24px * 0.95 * (recent-panel.recent-heading-room
-                    / max(1px, recent-heading-metrics.preferred-width)), 12px, 24px);
-                color: WorkbenchStyle.text; vertical-alignment: center; overflow: elide;
-            }
-            history-switch := ModeSwitch {
+            history-switch := PostcardSegmented {
                 x: recent-heading.x + recent-heading.width + 12px;
                 y: (recent-heading.height - self.height) / 2;
-                width: min(max(174px, self.label-width), recent-group-filter.x - 134px);
-                checked: root.recent-incoming;
-                left-label: GalleryStrings.texts[245];
-                right-label: GalleryStrings.texts[242];
-                tooltip: self.checked ? self.left-label : self.right-label;
+                width: min(max(174px, self.preferred-track-width), recent-group-filter.x - 134px);
+                // Đệm nhãn hẹp hơn mặc định: nhãn tiếng Việt dài, mỗi px của thanh này là một px
+                // tiêu đề "Kết nối gần đây" phải co lại.
+                segment-padding: Space.sm;
+                current-index: root.recent-incoming ? 1 : 0;
+                first-label: GalleryStrings.texts[245];
+                second-label: GalleryStrings.texts[242];
+                tooltip: root.recent-incoming ? self.first-label : self.second-label;
+                accessible-role: switch;
+                accessible-label: self.second-label;
+                accessible-checked: root.recent-incoming;
                 z: 1;
-                toggled(incoming) => { root.select-history-direction(incoming); }
+                // Bấm nửa nào cũng đảo hướng lịch sử như thanh cũ.
+                activated => {
+                    root.select-history-direction(!root.recent-incoming);
+                    self.focus();
+                }
             }
             recent-group-filter := GroupFilter {
                 visible: !root.recent-incoming;
                 x: parent.width - self.width - 20px; y: 0px;
-                width: 155px; height: 38px;
-                postcard: true; text-size: 14px;
+                width: 155px; height: ControlSize.regular;
+                postcard: true; text-size: Type.control;
                 normal-background: WorkbenchStyle.canvas;
                 normal-outline-color: WorkbenchStyle.separator;
                 hover-outline-color: WorkbenchStyle.accent;
@@ -2103,7 +2034,7 @@ export component MainWindow inherits Window {
 
             recent-list := FlatSurface {
                 x: 20px;
-                y: 50px;
+                y: recent-heading.height + 12px;
                 width: parent.width - 40px;
                 height: root.recent-connections.length == 0 ? 160px : root.recent-card-height + 22px;
                 // A light flat surface groups the cards and their scrollbar.
@@ -3646,35 +3577,17 @@ export component MainWindow inherits Window {
                 width: parent.width - 2 * settings-dialog.content-inset; height: 27px;
                 text: UiStrings.settings; font-size: 20px; font-weight: 600; color: #22324a;
             }
-            // Match the compact connection-mode switch, centered in the tab row.
-            FlatSurface {
-                x: settings-dialog.content-inset; y: 62px;
-                width: parent.width - 2 * settings-dialog.content-inset; height: 38px;
-                background: WorkbenchStyle.field-surface; border-radius: UiRadius.control;
-                border-width: 1px; border-color: WorkbenchStyle.accent;
-                outline-color: WorkbenchStyle.separator;
-                Rectangle {
-                    x: root.settings-tab == 1 ? parent.width / 2 + 1px : 2px;
-                    y: 2px; width: (parent.width - 6px) / 2; height: parent.height - 4px;
-                    background: WorkbenchStyle.accent; border-radius: UiRadius.control;
-                    animate x { duration: 180ms; easing: ease-in-out; }
-                }
-                for label[index] in [GalleryStrings.texts[113], GalleryStrings.texts[54]]: Rectangle {
-                    x: index == 1 ? parent.width / 2 + 1px : 2px;
-                    y: 2px; width: (parent.width - 6px) / 2; height: parent.height - 4px;
-                    accessible-role: button; accessible-label: label;
-                    accessible-action-default => { tab-touch.clicked(); }
-                    Text {
-                        text: label; font-size: 12px; font-weight: 500;
-                        color: root.settings-tab == index ? white : WorkbenchStyle.muted-text;
-                        animate color { duration: 180ms; }
-                        horizontal-alignment: center; vertical-alignment: center;
-                    }
-                    tab-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.settings-tab = index; focus-sink.focus(); }
-                    }
-                }
+            // Cùng segmented control dùng chung với thanh ID/IP và Outgoing/Incoming; bấm tab nào
+            // chọn tab đó.
+            PostcardSegmented {
+                x: settings-dialog.content-inset; y: 63px;
+                width: parent.width - 2 * settings-dialog.content-inset;
+                first-label: GalleryStrings.texts[113];
+                second-label: GalleryStrings.texts[54];
+                current-index: root.settings-tab;
+                segments-accessible: true;
+                accessible-role: tab-list;
+                activated(index) => { root.settings-tab = index; focus-sink.focus(); }
             }
             if root.settings-tab == 0: settings-scroll := ScrollView {
                 x: settings-dialog.content-inset; y: 108px;

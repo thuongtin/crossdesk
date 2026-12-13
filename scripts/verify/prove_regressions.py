@@ -60,6 +60,8 @@ CONNECTION_RUNTIME = "apps/desktop/src/gui/runtime/connection_runtime.cpp"
 PEER_EVENT_HANDLER = "apps/desktop/src/gui/runtime/peer_event_handler.cpp"
 CLIPBOARD_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp"
 POSTCARD_CONTROLS = "apps/desktop/src/gui/ui/postcard_controls.slint"
+TOKENS_ALLOWLIST = "scripts/verify/slint_tokens_allowlist.txt"
+ALLOWLIST_HEADER_END = "mục tiêu là danh sách chỉ còn các dòng allow có lý do riêng.\n"
 LINUX_ROOTFS_BUILD = "scripts/release/linux/build_in_rootfs.sh"
 LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
@@ -155,7 +157,7 @@ SCENARIOS = [
     ("slint-style-members", 10, "postcard_controls.slint before upstream muted-text (2c8f6935)",
      [overlay("2c8f6935", POSTCARD_CONTROLS)], None),
     ("slint-style-members", 10, "PostcardStyle missing a WorkbenchStyle color main_window.slint reads",
-     [replace(POSTCARD_CONTROLS, "    out property <color> accent: #bd4118;\n", "")], None),
+     [replace(POSTCARD_CONTROLS, "    out property <color> accent: Palette.accent;\n", "")], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
      [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",
@@ -235,6 +237,46 @@ SCENARIOS = [
     ("cpp/window_fit_scale_test", 4, "saved logical position used as raw pixels on Windows/Linux",
      [replace(WINDOW_GEOMETRY, "const float desktop_scale = desktop_in_points ? 1.0f : scale;",
               "const float desktop_scale = desktop_in_points ? 1.0f : 1.0f;")], None),
+    ("slint-tokens", 4, "PostcardButton background written as a hex color instead of Palette.canvas",
+     [replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n", "    normal-background: #faf6ec;\n")], None),
+    ("slint-tokens", 4, "PostcardButton background written as the bare color name white (PR 34 Devin)",
+     [replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n", "    normal-background: white;\n")], None),
+    ("slint-tokens", 4, "PostcardButton background returning the bare color name white from a binding block (PR 34 Devin)",
+     [replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n",
+              "    normal-background: { return white; }\n")], None),
+    ("slint-tokens", 4, "PostcardButton radius returned as 17px from a binding block (PR 34 Codex)",
+     [replace(POSTCARD_CONTROLS, "    border-radius: Radius.control;\n",
+              "    border-radius: { return 17px; }\n")], None),
+    ("slint-tokens", 4, "an `allow ... color rgb(` entry covering every rgb() color in the file (PR 34 Devin)",
+     [replace(TOKENS_ALLOWLIST, ALLOWLIST_HEADER_END,
+              ALLOWLIST_HEADER_END + "allow postcard_controls.slint color rgb(  # prove scenario\n"),
+      replace(POSTCARD_CONTROLS, "    normal-background: Palette.canvas;\n",
+              "    normal-background: rgb(250, 246, 237);\n")], None),
+    ("slint-tokens", 4, "segmented thumb on its own 6px radius (the Outgoing/Incoming pill of 2026-12-13)",
+     [replace(POSTCARD_CONTROLS, "        border-radius: Radius.inner(root.border-radius, root.inset);\n"
+              "        background: root.hovered-index == root.current-index",
+              "        border-radius: 6px;\n        background: root.hovered-index == root.current-index")], None),
+    ("slint-tokens", 4, "one more hardcoded font size in main_window.slint than its pending count",
+     [replace(MAIN_WINDOW, "label-size: Type.emphasis;", "label-size: 14px;")], None),
+    ("slint-tokens", 4, "a second token global outside design_tokens.slint",
+     [replace(POSTCARD_CONTROLS, "export global PostcardStyle {\n",
+              "export global PostcardStyle {\n    out property <length> gap: 10px;\n")], None),
+    ("slint-layout", 4, "segmented thumb pushed up inside its track (uneven inset, 2026-12-13)",
+     [replace(POSTCARD_CONTROLS, "    thumb := Rectangle {\n        x: root.inset + root.current-index * root.segment-width;\n"
+              "        y: root.inset;\n",
+              "    thumb := Rectangle {\n        x: root.inset + root.current-index * root.segment-width;\n"
+              "        y: Border.thin;\n")], None),
+    ("slint-layout", 4, "Outgoing/Incoming switch shorter than its heading row (28px, 2026-12-13)",
+     [replace(MAIN_WINDOW, "                y: (recent-heading.height - self.height) / 2;\n",
+              "                y: 0; height: ControlSize.compact;\n")], None),
+    ("slint-layout", 4, "section titles on two font sizes (Vietnamese Recent Devices 16px beside This device 24px, 2026-12-13)",
+     [replace(MAIN_WINDOW, "text: UiStrings.local-desktop;\n                    shared-size: root.section-title-size;\n",
+              "text: UiStrings.local-desktop;\n")], None),
+    ("slint-layout", 4, "This device title 11px below Recent Devices (two section titles off one center line, 2026-12-13)",
+     [replace(MAIN_WINDOW, "x: 16px; y: 0px; room: parent.width - 32px; text: UiStrings.local-desktop;",
+              "x: 16px; y: 11px; room: parent.width - 32px; text: UiStrings.local-desktop;"),
+      replace(MAIN_WINDOW, "Text { x: 16px; y: local-title.height; width: parent.width - 32px;",
+              "Text { x: 16px; y: 43px; width: parent.width - 32px;")], None),
     ("slint-layout", 4, "password dialog fixed at 360px (the Russian buttons overflow the dialog)",
      [replace(CONNECTION_PROMPT, "min(max(360px, root.buttons-width + 48px), root.width - 40px)",
               "min(360px, root.width - 40px)")], None),

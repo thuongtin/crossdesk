@@ -9,7 +9,8 @@ tạm, nên chạy được trên bản sao tạm mà prove_regressions.py dựn
 Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   1 Cập nhật macOS hỏi mật khẩu admin          -> macos-helper-layout
   2 Cửa sổ trắng trên Windows sau khi mở khoá  -> session-return-wiring (nối dây tĩnh)
-  4 Giao diện lệch, tràn, bị cắt               -> slint-layout (slint_layout_gate.py), icon-font-order
+  4 Giao diện lệch, tràn, bị cắt               -> slint-tokens (slint_tokens_gate.py), slint-layout
+                                                 (slint_layout_gate.py), icon-font-order
   6 Định dạng tag v<M.m.p>-<n>-<YYYYMMDD>      -> version-format, version-order-cpp
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
@@ -1871,8 +1872,10 @@ def gate_macos_uninstall_failure(context):
     return problems
 
 
-# Cổng lớp 4 biên dịch giao diện Slint thật nên nằm ở module riêng. Nhập ở đây, sau mọi cổng tĩnh,
-# để nó đăng ký vào GATES (thứ tự chạy là thứ tự đăng ký) mà không làm phình tệp này.
+# Hai cổng lớp 4 nằm ở module riêng để không làm phình tệp này: slint-tokens là cổng tĩnh (giá trị
+# thiết kế chỉ khai báo trong design_tokens.slint), slint-layout biên dịch giao diện Slint thật. Nhập
+# ở đây, sau mọi cổng tĩnh, để chúng đăng ký vào GATES (thứ tự chạy là thứ tự đăng ký).
+import slint_tokens_gate  # noqa: E402,F401
 import slint_layout_gate  # noqa: E402,F401
 
 
