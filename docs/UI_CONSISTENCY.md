@@ -41,10 +41,10 @@ Global kiểu cũ sẽ gỡ ở PR B khi không còn ai đọc: `WorkbenchStyle`
 | Màu viết cứng | 262 | `#24272d`, `#30343b`, `#667085`, `#d92d20`, `#2463c7`, `#3564e3`, `#4574f0`, `#254cc0` (bốn màu xanh khác nhau cho cùng vai trò "nút chính") |
 | Bán kính góc | 14 | 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16px, cộng `UiRadius` 6, 8, 12px |
 | Độ dày viền | 3 | 1, 1.5, 2px |
-| Cỡ chữ | 21 | 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19.25, 20, 21, 22, 23, 24, 25, 62px |
-| Khoảng cách và lề | 22 | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 34, 44px |
+| Cỡ chữ | 21 | 1 (chặn chia cho 0), 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19.25, 20, 21, 22, 23, 24, 25, 62px |
+| Khoảng cách và lề | 21 | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 34, 44px |
 
-Tổng cộng 1242 chỗ viết cứng trong 30 tệp (tính cả tên màu CSS viết trần như `white`, `black`). Sau PR A còn 1202 chỗ trong 29 tệp; `scripts/verify/slint_tokens_allowlist.txt` ghi số còn lại dưới dạng `pending` theo từng tệp và từng loại, và gate chỉ cho số đó đi xuống.
+Tổng cộng 1243 chỗ viết cứng trong 30 tệp (tính cả tên màu CSS viết trần như `white`, `black`). Sau PR A còn 1201 chỗ trong 29 tệp; `scripts/verify/slint_tokens_allowlist.txt` ghi số còn lại dưới dạng `pending` theo từng tệp và từng loại, và gate chỉ cho số đó đi xuống.
 
 ## Danh sách lệch
 
@@ -113,7 +113,7 @@ Tổng cộng 1242 chỗ viết cứng trong 30 tệp (tính cả tên màu CSS 
 
 ## Kiểm tra máy
 
-- `slint-tokens` (`scripts/verify/slint_tokens_gate.py`): chặn màu, bán kính, độ dày viền, cỡ chữ và khoảng cách viết cứng ngoài `design_tokens.slint`. Trên `origin/mcp` gate FAIL vì chưa có module token; khi thêm module token và một allowlist chưa có dòng `pending`, nó liệt kê đủ 1242 chỗ.
+- `slint-tokens` (`scripts/verify/slint_tokens_gate.py`): chặn màu, bán kính, độ dày viền, cỡ chữ và khoảng cách viết cứng ngoài `design_tokens.slint`. Trên `origin/mcp` gate FAIL vì chưa có module token; khi thêm module token và một allowlist chưa có dòng `pending`, nó liệt kê đủ 1243 chỗ.
 - `slint-layout`: `slint_segmented_probe.h` đo mọi `PostcardSegmented` ở 100%, 125%, 150%, 1366x768 và 1280x800, mọi ngôn ngữ (gồm EN và VI).
 - `slint-layout`: `slint_main_window_layout_test` đặt cùng một chuỗi cho Recent Devices và This device rồi so bề rộng nét chữ, để hai tiêu đề mục luôn cùng cỡ ở mọi ngôn ngữ và cấu hình màn hình (M16), và so hàng trên, hàng dưới của khối nét chữ để hai tiêu đề nằm trên cùng một đường giữa (M17).
 - Những gì chưa kiểm được bằng máy: xem mục "Chưa phủ" trong [VERIFY.md](VERIFY.md).
