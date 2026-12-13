@@ -78,6 +78,8 @@ SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_po
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
+IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
@@ -189,6 +191,24 @@ SCENARIOS = [
               "    case Phase::ResponseTimeout: return;\n")], None),
     ("cpp/join_tracking_test", 5, "closing a session leaves its tracked join running",
      [replace(CONNECTION_RUNTIME, "    MiniRtcCancelTrackedJoin(props->peer_, props->join_attempt_);\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that never enters the burst-loss state",
+     [replace(IMPAIRMENT_MODEL, "if (bad_state_ && loss_draw < profile_.burst_loss) {",
+              "if (false && loss_draw < profile_.burst_loss) {")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model whose bandwidth cap never fills its queue",
+     [replace(IMPAIRMENT_MODEL, "if (profile_.queue_bytes > 0 && BacklogBytes(now_us) + bytes_signed > profile_.queue_bytes) {",
+              "if (false) {")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that reorders packets when asked to keep order",
+     [replace(IMPAIRMENT_MODEL, "    if (profile_.keep_order) deliver_at = std::max(deliver_at, last_deliver_at_us_);\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that keeps delivering while the link is down",
+     [replace(IMPAIRMENT_MODEL, "    if (down_) {\n", "    if (false) {\n")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that skips random draws for lost packets (seed drift)",
+     [replace(IMPAIRMENT_MODEL, "    const double jitter_draw = random_.Unit();\n", ""),
+      replace(IMPAIRMENT_MODEL, "static_cast<int64_t>(jitter_draw * ", "static_cast<int64_t>(random_.Unit() * ")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that forwards packets before their delay is due",
+     [replace(IMPAIRMENT_PROXY, "while (!pending_.empty() && pending_.top().due_us <= now_us) {",
+              "while (!pending_.empty()) {")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that forwards every packet without asking the model",
+     [replace(IMPAIRMENT_PROXY, "      if (decision.fate != Fate::kDelivered) continue;\n", "")], None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",

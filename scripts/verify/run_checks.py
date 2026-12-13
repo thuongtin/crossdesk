@@ -10,6 +10,7 @@ Ví dụ:
   python3 scripts/verify/run_checks.py                 # chạy hết trên máy này
   python3 scripts/verify/run_checks.py --list          # liệt kê kiểm tra và lớp lỗi
   python3 scripts/verify/run_checks.py --only ssh-stdin
+  python3 scripts/verify/run_checks.py --long          # test có seed chạy nhiều seed hơn
   python3 scripts/verify/run_checks.py --validate log.txt --platform windows --token abc
 """
 
@@ -48,8 +49,13 @@ CPP_TESTS = [
      "clipboard_property_test: URI, web protocol and viewer copy properties passed"),
     ("window_fit_scale_test", 4, ["apps/desktop/src/gui"], "window_fit_scale_test passed"),
     ("session_return_policy_test", 2, ["apps/desktop/src"], "session_return_policy_test passed"),
+    ("udp_impairment_test", 5, ["apps/desktop/tests"], "udp_impairment_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
+# Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
+CPP_TEST_LIBRARIES = {"udp_impairment_test": {"windows": ["-lws2_32"]}}
+# --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
+LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"
 
 # SKIP hợp lệ duy nhất, theo nền tảng; mọi SKIP khác làm transcript không đạt.
 ALLOWED_SKIPS = {
@@ -202,20 +208,25 @@ def head_and_tail(output, head=12, tail=30):
     return lines[:head] + [f"... {len(lines) - head - tail} lines omitted ..."] + lines[-tail:]
 
 
-def compile_cpp_test(root, compiler, work, entry):
+def cpp_libraries(name, platform_name):
+    return CPP_TEST_LIBRARIES.get(name, {}).get(platform_name, [])
+
+
+def compile_cpp_test(root, compiler, work, entry, platform_name):
     name, _, includes, _ = entry
     source = root / "apps" / "desktop" / "tests" / f"{name}.cpp"
     if not source.is_file():
         return f"missing source {gates.relative(root, source)}"
     output = work / (name + (".exe" if os.name == "nt" else ""))
     try:
-        error = gates.compile_cxx(compiler, [source], output, [root / item for item in includes])
+        error = gates.compile_cxx(compiler, [source], output, [root / item for item in includes],
+                                  libraries=cpp_libraries(name, platform_name))
     except subprocess.TimeoutExpired:
         return "compile timed out"
     return error
 
 
-def run_cpp_test(root, work, entry, compile_error):
+def run_cpp_test(root, work, entry, compile_error, long_mode=False):
     """Chạy một test C++ đã biên dịch với thư mục làm việc là cây đang kiểm.
 
     Vài test đọc mã nguồn thật bằng cách đi ngược từ thư mục làm việc lên gốc repo, nên chạy từ
@@ -225,11 +236,16 @@ def run_cpp_test(root, work, entry, compile_error):
     if compile_error:
         return "FAIL", "compile failed", compile_error.splitlines()
     binary = work / (name + (".exe" if os.name == "nt" else ""))
+    env = dict(os.environ)
+    env.pop(LONG_MODE_ENV, None)
+    if long_mode:
+        env[LONG_MODE_ENV] = "1"
+    timeout = CPP_TEST_TIMEOUT * (10 if long_mode else 1)
     try:
         result = subprocess.run([str(binary)], cwd=root, capture_output=True, text=True, errors="replace",
-                                timeout=CPP_TEST_TIMEOUT, stdin=subprocess.DEVNULL)
+                                timeout=timeout, stdin=subprocess.DEVNULL, env=env)
     except subprocess.TimeoutExpired:
-        return "FAIL", f"timed out after {CPP_TEST_TIMEOUT}s", []
+        return "FAIL", f"timed out after {timeout}s", []
     output = (result.stdout + result.stderr).strip()
     if result.returncode != 0:
         return "FAIL", f"exit {result.returncode}", head_and_tail(output)
@@ -263,7 +279,7 @@ def run_all(args):
     nlohmann = gates.find_nlohmann_include()
     transcript.line(f"VERIFY-BEGIN platform={platform_name} token={token} commit={commit_label(root)}")
     transcript.line(f"VERIFY-INFO python={sys.version.split()[0]} cxx={compiler_label(compiler)} "
-                    f"nlohmann={'found' if nlohmann else 'missing'}")
+                    f"nlohmann={'found' if nlohmann else 'missing'} mode={'long' if args.long else 'short'}")
     transcript.line("VERIFY-PLAN " + " ".join(names))
 
     cpp_entries = [entry for entry in CPP_TESTS if f"cpp/{entry[0]}" in names]
@@ -273,7 +289,8 @@ def run_all(args):
         if cpp_entries and compiler:
             # Biên dịch song song ngay từ đầu, trong lúc các bộ test Python chạy.
             pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(cpp_entries)))
-            futures = {entry[0]: pool.submit(compile_cpp_test, root, compiler, work, entry) for entry in cpp_entries}
+            futures = {entry[0]: pool.submit(compile_cpp_test, root, compiler, work, entry, platform_name)
+                       for entry in cpp_entries}
         else:
             pool, futures = None, {}
         try:
@@ -290,7 +307,7 @@ def run_all(args):
                             compile_errors[name] = futures[entry[0]].result()
                         except Exception as error:  # Lỗi lạ khi biên dịch vẫn phải thành FAIL.
                             compile_errors[name] = f"{type(error).__name__}: {error}"
-                        status, reason, details = run_cpp_test(root, work, entry, compile_errors[name])
+                        status, reason, details = run_cpp_test(root, work, entry, compile_errors[name], args.long)
                 else:
                     context = gates.Context(root, args.artefacts or ())
                     status, details = gates.run_gate(name, context)
@@ -319,8 +336,12 @@ RESULT_LINE = re.compile(r"^VERIFY-RESULT (\S+) (PASS|FAIL|SKIP) ([0-9]+\.[0-9])
 SUMMARY_LINE = re.compile(r"^VERIFY-SUMMARY pass=(\d+) fail=(\d+) skip=(\d+)$")
 
 
-def validate_transcript(text, platform_name, token, artefacts):
-    """Kiểm một transcript; trả về (danh sách vấn đề, tóm tắt). Danh sách rỗng nghĩa là đạt."""
+def validate_transcript(text, platform_name, token, artefacts, long_mode=False):
+    """Kiểm một transcript; trả về (danh sách vấn đề, tóm tắt). Danh sách rỗng nghĩa là đạt.
+
+    long_mode: lượt chạy được yêu cầu --long, nên VERIFY-INFO phải ghi mode=long; máy xa bỏ qua cờ
+    mà vẫn báo đạt thì đó là lượt ngắn đội lốt lượt dài.
+    """
     problems = []
     events = [line.rstrip("\r") for line in text.splitlines() if line.lstrip("﻿").startswith("VERIFY-")]
     events = [line.lstrip("﻿") for line in events]
@@ -337,6 +358,9 @@ def validate_transcript(text, platform_name, token, artefacts):
             problems.append(f"platform is {fields.get('platform')!r}, expected {platform_name!r}")
         if fields.get("token") != token:
             problems.append("token mismatch: the transcript belongs to another run")
+
+    if long_mode and not any(line.startswith("VERIFY-INFO ") and " mode=long" in f" {line} " for line in events):
+        problems.append("the run was asked for --long but VERIFY-INFO does not say mode=long")
 
     plans = [line for line in events if line.startswith("VERIFY-PLAN ")]
     if len(plans) != 1:
@@ -404,7 +428,7 @@ def validate_main(args):
     except OSError as error:
         print(f"VALIDATE {args.platform} FAIL: cannot read transcript: {error}")
         return 1
-    problems, summary = validate_transcript(text, args.platform, args.token, args.expect_artefacts)
+    problems, summary = validate_transcript(text, args.platform, args.token, args.expect_artefacts, args.long)
     if problems:
         print(f"VALIDATE {args.platform} FAIL: {summary}")
         for problem in problems:
@@ -427,6 +451,8 @@ def main(argv=None):
     parser.add_argument("--expect-artefacts", action="store_true",
                         help="with --validate: the run must include build-path-artefacts")
     parser.add_argument("--list", action="store_true", help="list the checks and their bug classes")
+    parser.add_argument("--long", action="store_true",
+                        help="run seeded C++ tests with many more seeds; with --validate: require mode=long")
     args = parser.parse_args(argv)
     if args.validate:
         return validate_main(args)

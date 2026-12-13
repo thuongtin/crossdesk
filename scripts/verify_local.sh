@@ -10,6 +10,7 @@
 #   scripts/verify_local.sh                     # cả ba máy
 #   scripts/verify_local.sh mac wsl             # chỉ những máy được nêu
 #   scripts/verify_local.sh mac --artefacts build/macosx/arm64/release/CrossDesk.app
+#   scripts/verify_local.sh --long              # test có seed chạy nhiều seed hơn (vài phút)
 #
 # Máy xa lấy từ các khoá CROSSDESK_RELEASE_{WINDOWS,LINUX}_SSH[_PORT] trong release.env (chỉ đọc
 # đúng các khoá đó, không source cả tệp), hoặc ghi đè bằng biến môi trường:
@@ -28,12 +29,13 @@ die() {
 }
 
 usage() {
-  sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
 TARGETS=()
 ARTEFACTS=()
+LONG_MODE=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     mac | macos) TARGETS+=(mac) ;;
@@ -44,6 +46,7 @@ while [[ $# -gt 0 ]]; do
       ARTEFACTS+=("$2")
       shift
       ;;
+    --long) LONG_MODE=(--long) ;;
     -h | --help) usage 0 ;;
     *) die "unknown argument: $1" ;;
   esac
@@ -123,7 +126,7 @@ record() {
   fi
   set +e
   verdict="$("$PYTHON" -B "$ROOT/scripts/verify/run_checks.py" --validate "$log" --platform "$platform" \
-    --token "$token" "${extra[@]+"${extra[@]}"}")"
+    --token "$token" "${extra[@]+"${extra[@]}"}" "${LONG_MODE[@]+"${LONG_MODE[@]}"}")"
   local validate_code=$?
   set -e
   if [[ "$code" -ne 0 ]]; then
@@ -141,7 +144,7 @@ run_mac() {
   local token log code
   token="$(random_token)"
   log="$LOG_DIR/macos.log"
-  local args=(--platform macos --token "$token")
+  local args=(--platform macos --token "$token" "${LONG_MODE[@]+"${LONG_MODE[@]}"}")
   local item
   for item in "${ARTEFACTS[@]+"${ARTEFACTS[@]}"}"; do
     args+=(--artefacts "$item")
@@ -177,7 +180,7 @@ run_windows() {
     ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" "mkdir $win_run" &&
       scp -q "${SSH_COMMON[@]}" -P "$port" "$TREE_ARCHIVE" "$ROOT/scripts/verify/remote_run.sh" "$host:$run/" </dev/null &&
       ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" \
-        "\"$bash_path\" -l $posix/remote_run.sh $posix $token $COMMIT windows"
+        "\"$bash_path\" -l $posix/remote_run.sh $posix $token $COMMIT windows ${LONG_MODE[*]+${LONG_MODE[*]}}"
   } 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}
   set -e
@@ -219,7 +222,7 @@ run_wsl() {
       "mkdir -p \"\$HOME/crossdesk-verify\" && mkdir \"$run\" && cat > \"$run/tree.tgz\"" <"$TREE_ARCHIVE" &&
       ssh "${SSH_COMMON[@]}" "${ssh_args[@]}" "cat > \"$run/remote_run.sh\"" <"$ROOT/scripts/verify/remote_run.sh" &&
       ssh -n "${SSH_COMMON[@]}" "${ssh_args[@]}" \
-        "nice -n 19 env XMAKE_GLOBALDIR=\"\$HOME/.crossdesk-verify-xmake\" bash \"$run/remote_run.sh\" \"$run\" $token $COMMIT wsl"
+        "nice -n 19 env XMAKE_GLOBALDIR=\"\$HOME/.crossdesk-verify-xmake\" bash \"$run/remote_run.sh\" \"$run\" $token $COMMIT wsl ${LONG_MODE[*]+${LONG_MODE[*]}}"
   } 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}
   set -e

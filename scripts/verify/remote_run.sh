@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 # Chạy trên máy từ xa (Windows qua Git Bash, hoặc WSL): giải nén cây mã vừa gửi lên rồi chạy kiểm tra.
-# Cách dùng: remote_run.sh <thư mục lượt chạy> <token> <commit> <nền tảng>
+# Cách dùng: remote_run.sh <thư mục lượt chạy> <token> <commit> <nền tảng> [--long]
 #
 # Thư mục lượt chạy là <...>/crossdesk-verify/run-<token>, riêng cho từng lượt: hai lượt chạy song
 # song trên cùng máy không giải nén hay kiểm nhầm cây mã của nhau.
 set -euo pipefail
 
-if [[ $# -ne 4 ]]; then
-  echo "usage: remote_run.sh <run-dir> <token> <commit> <platform>" >&2
+if [[ $# -ne 4 && ( $# -ne 5 || "$5" != --long ) ]]; then
+  echo "usage: remote_run.sh <run-dir> <token> <commit> <platform> [--long]" >&2
   exit 2
 fi
 RUN="$1"
 TOKEN="$2"
 COMMIT="$3"
 PLATFORM="$4"
+MODE=()
+if [[ $# -eq 5 ]]; then
+  MODE=(--long)
+fi
 
 # Chỉ xoá trong thư mục dành riêng cho việc kiểm tra, không bao giờ đụng checkout build thật.
 case "$TOKEN" in
@@ -59,7 +63,7 @@ fi
 export CROSSDESK_VERIFY_COMMIT="$COMMIT"
 
 set +e
-bash scripts/verify/run_checks.sh --platform "$PLATFORM" --token "$TOKEN"
+bash scripts/verify/run_checks.sh --platform "$PLATFORM" --token "$TOKEN" "${MODE[@]+"${MODE[@]}"}"
 code=$?
 set -e
 exit "$code"

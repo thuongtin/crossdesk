@@ -186,6 +186,16 @@ class TranscriptValidatorTest(unittest.TestCase):
         self.assertEqual(run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, True)[0], [])
         self.assertTrue(run_checks.validate_transcript(text, self.PLATFORM, self.TOKEN, False)[0])
 
+    def test_long_run_needs_long_mode_in_transcript(self):
+        """Máy xa cũ bỏ qua --long rồi chạy bản ngắn: lượt đó không được tính là lượt dài."""
+        short = self.transcript().replace("nlohmann=found", "nlohmann=found mode=short")
+        long = self.transcript().replace("nlohmann=found", "nlohmann=found mode=long")
+        validate = run_checks.validate_transcript
+        self.assertTrue(validate(short, self.PLATFORM, self.TOKEN, False, long_mode=True)[0])
+        self.assertTrue(validate(self.transcript(), self.PLATFORM, self.TOKEN, False, long_mode=True)[0])
+        self.assertEqual(validate(long, self.PLATFORM, self.TOKEN, False, long_mode=True)[0], [])
+        self.assertEqual(validate(short, self.PLATFORM, self.TOKEN, False)[0], [])
+
 
 class SkipPolicyTest(unittest.TestCase):
     """Lượt chạy trực tiếp (không qua --validate) cũng phải đỏ khi SKIP không được phép."""
