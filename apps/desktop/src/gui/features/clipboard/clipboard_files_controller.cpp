@@ -129,6 +129,8 @@ void ClipboardController::SetFileSupport(const std::string& remote, PeerEventHan
 
 void ClipboardController::ReceiveFiles(const char* data, size_t size, const std::string& remote,
                                        PeerEventHandler* source) {
+  // Do fork sở hữu: gói clipboard giàu định dạng dùng chung luồng nhưng không cần FileSession.
+  if (ReceiveRich(data, size, remote, source)) return;
   const auto generation = sync_generation_.load();
   if (!generation) return;
   std::shared_ptr<FileSession> session;
@@ -248,7 +250,7 @@ void ClipboardController::ApplyPendingFiles() {
   }
   ++clipboard_revision_;
   last_files_.clear();
-  last_text_.clear(); local_files_ = false;
+  last_text_.clear(); local_files_ = false; last_rich_.reset();
   deferred_file_session_.reset(); pending_text_devices_.clear();
   file_offer_ = std::move(pending);
 #endif

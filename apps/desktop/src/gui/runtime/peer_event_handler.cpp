@@ -1,6 +1,7 @@
 #include "runtime/peer_event_handler.h"
 
 #include <remote_action.h>
+#include <rich_clipboard_protocol.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -883,6 +884,9 @@ nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
                                    SupportsFolderHitTesting();
   action.i.supports_file_clipboard = UserSessionFeaturesAvailable();
   action.i.file_clipboard_version = action.i.supports_file_clipboard ? 2 : 0;
+  // Do fork sở hữu: peer cũ không đọc trường này nên vẫn nhận text như trước.
+  action.i.rich_clipboard_formats =
+      action.i.supports_file_clipboard && !unattended_host_ ? rich_clipboard::kKnownFormats : 0;
 #endif
   for (std::size_t i = 0; i < action.i.display_num; ++i)
     LOG_INFO("Local display [{}:{}] {}x{}", i + 1, action.i.display_list[i],

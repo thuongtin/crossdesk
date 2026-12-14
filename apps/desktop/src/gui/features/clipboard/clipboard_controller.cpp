@@ -58,7 +58,8 @@ struct ClipboardController::WebSession {
   std::atomic<bool> ready{false};
 };
 
-ClipboardController::ClipboardController(GuiRuntime &owner) : owner_(owner) {}
+ClipboardController::ClipboardController(GuiRuntime &owner)
+    : owner_(owner), rich_(MakeRichState(*this)) {}
 ClipboardController::~ClipboardController() { Shutdown(); }
 
 void ClipboardController::SetEventType(uint32_t event_type) {
@@ -94,6 +95,8 @@ void ClipboardController::ResetLocalSamples(bool enabled) {
   last_files_.clear();
   local_files_ = false;
   deferred_file_session_.reset();
+  last_rich_.reset();
+  last_remote_marker_ = 0;
 }
 
 void ClipboardController::Initialize(bool sync_enabled) {
@@ -174,6 +177,7 @@ void ClipboardController::SetDeviceSyncEnabled(const std::string& device, bool e
 void ClipboardController::Shutdown() {
   sync_generation_.store(0);
   events_enabled_.store(false, std::memory_order_release);
+  StopRich();
   StopFiles();
   pending_text_devices_.clear();
   {
@@ -297,12 +301,16 @@ int ClipboardController::SendToController(const std::string& remote_id,
     if (found != web_sessions_.end()) session = found->second;
   }
   if (!session) {
+    if (const auto rich = SendRich(remote_id, text, nullptr)) return *rich;
+    if (text.empty()) return 0;
     const auto events = owner_.ControllerEvents(remote_id);
     return SendNativeText(remote_id, events.get(), text, [&](std::string_view packet) {
       return owner_.SendControllerData(remote_id, packet.data(), packet.size(),
                                        owner_.clipboard_label_.c_str());
     });
   }
+  // Lần sao chép chỉ có định dạng giàu: trình duyệt không nhận, giữ như trước.
+  if (text.empty()) return 0;
   if (text.size() > web_clipboard::kMaxTextBytes) {
     ReportTextError(remote_id, text.size(), web_clipboard::kMaxTextBytes);
     return 0;
@@ -373,8 +381,9 @@ void ClipboardController::ReceiveNativeText(const char* data, size_t size, const
 bool ClipboardController::TryQueueRemoteText(uint64_t generation, std::string text,
                                              const std::string& remote_id,
                                              std::function<void(bool)> complete,
-                                             std::function<bool()> allowed) {
-  if (!generation || !events_enabled_.load() || (text.empty() && !complete)) return false;
+                                             std::function<bool()> allowed,
+                                             std::shared_ptr<RichWrite> rich) {
+  if (!generation || !events_enabled_.load() || (text.empty() && !rich && !complete)) return false;
   const auto session =
       remote_id.empty() ? nullptr : owner_.FindRemoteSession(remote_id);
   const auto input_generation = session ? session->input_generation_.load() : 0;
@@ -390,7 +399,7 @@ bool ClipboardController::TryQueueRemoteText(uint64_t generation, std::string te
     // amount of memory a busy or malicious peer can queue.
     if (pending_write_) superseded = std::move(pending_write_->complete);
     pending_write_ = PendingWrite{std::move(text), remote_id, session, input_generation,
-                                  std::move(complete), std::move(allowed)};
+                                  std::move(complete), std::move(allowed), std::move(rich)};
   }
   if (superseded) superseded(false);
 
@@ -464,6 +473,10 @@ void ClipboardController::ApplyPendingWrite() {
     if (write->complete) write->complete(false);
     return;
   }
+  if (write->rich) {
+    ApplyRichWrite(write, source);
+    return;
+  }
   // Chỉ ghi kích thước và cờ, không bao giờ ghi nội dung clipboard hay ID thiết bị.
   const size_t write_bytes = write->text.size();
 
@@ -523,6 +536,7 @@ void ClipboardController::RecordLocalText(std::string text, uint64_t sequence) {
   paused_text_ = {};
   excluded_text_changes_.clear();
   last_text_ = std::move(text);
+  last_rich_.reset();
   ++clipboard_revision_;
   last_files_.clear(); local_files_ = false;
   deferred_file_session_.reset();
@@ -623,7 +637,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
       CLIPBOARD_LOG("Clipboard change: {} files, baseline={}", files.size(), baseline);
       if (!baseline) ++clipboard_revision_;
       last_files_ = std::move(files); last_text_.clear(); local_files_ = !baseline;
-      pending_text_devices_.clear(); deferred_file_session_.reset();
+      pending_text_devices_.clear(); deferred_file_session_.reset(); last_rich_.reset();
     }
     if (!baseline) SendLocalFiles(changed, change);
     return;
@@ -652,13 +666,15 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     text = clipboard_text.get();
   }
 #endif
+  bool rich_content = false, same_rich = true;
+  if (!SampleRich(update, change, baseline, text, &rich_content, &same_rich)) return;
   const bool new_copy = change ? change != sampled_change_ : update == LocalUpdate::ExternalChange;
   auto paused = std::exchange(paused_text_, {});
   const bool copied_while_paused = baseline && (change
       ? paused.change && *paused.change != change
       : paused.external_copy || (paused.change && text != last_text_));
   const auto excluded = std::exchange(excluded_text_changes_, {});
-  if (text.empty()) {
+  if (text.empty() && !rich_content) {
     oversized_text_bytes_ = 0;
     sampled_change_ = change;
     // A new image or other non-text format supersedes queued file offers too.
@@ -683,7 +699,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   oversized_text_bytes_ = 0;
   const bool repeated_copy = !baseline && new_copy &&
       (change || text_notice_revision_ == clipboard_revision_.load());
-  if (text == last_text_ && !repeated_copy && !copied_while_paused) {
+  if (text == last_text_ && same_rich && !repeated_copy && !copied_while_paused) {
     SendPendingViewerText();
     return;
   }
@@ -774,6 +790,8 @@ int ClipboardController::SendToViewer(const gui_detail::RemoteSession& viewer,
                                      const std::string& text) {
   auto events = viewer.peer_events_;
   if (!events) return -1;
+  if (const auto rich = SendRich(viewer.remote_id_, text, &viewer)) return *rich;
+  if (text.empty()) return 0;
   auto receipt = events->ClipboardText().StartWrite(viewer.remote_id_, clipboard_revision_.load());
   const int result = SendNativeText(viewer.remote_id_, events.get(), text,
       [&](std::string_view packet) {
@@ -796,7 +814,7 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
   if (sampled_change_ != Clipboard::ChangeCount()) return {{}, true, generation};
 #endif
   const auto events = session->peer_events_;
-  auto receipt = events && !last_text_.empty()
+  auto receipt = events && (!last_text_.empty() || LastCopyHasRichContent())
       ? events->ClipboardText().LastWrite(session->remote_id_, clipboard_revision_.load()) : nullptr;
   return {std::move(receipt), false, generation};
 }

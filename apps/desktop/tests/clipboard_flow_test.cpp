@@ -9,6 +9,8 @@
 //   để bản cũ hơn đang chờ của máy này không ghi đè lên nó khi lấy lại focus hay khi dán.
 // - host tắt đồng bộ clipboard thì không quảng bá xác nhận ghi, và gửi lại HostInfo khi
 //   cài đặt đổi, để máy điều khiển không chặn mãi phím dán vì biên nhận bị từ chối.
+// - clipboard giàu định dạng (HTML, ảnh) đi qua đúng các hàm thuần mà
+//   rich_clipboard_property_test mô phỏng, và chỉ quảng bá ở nơi clipboard tệp chạy được.
 // Test chỉ đọc mã nguồn nên không cần SDL hay MiniRTC để biên dịch.
 #include <filesystem>
 #include <fstream>
@@ -183,6 +185,64 @@ int main() {
     const auto announced = save.find("if(IsAuthorizedController(id))AnnounceHostCapabilities(id);");
     ok &= Expect(toggled != std::string::npos && announced != std::string::npos && toggled < announced,
                  "changing clipboard sync must resend HostInfo to connected controllers");
+  }
+
+  {
+    // Clipboard giàu định dạng (HTML, ảnh): các hàm thuần đã được rich_clipboard_property_test
+    // mô phỏng; ở đây chỉ giữ cho mã thật còn gọi đúng các hàm đó, đúng chỗ, đúng thứ tự.
+    const auto rich = ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp");
+    const auto files = ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_files_controller.cpp");
+    const auto peer_data = ReadSource("apps/desktop/src/gui/runtime/peer_data_callbacks.cpp");
+    ok &= Expect(!rich.empty() && !files.empty() && !peer_data.empty(),
+                 "rich clipboard sources must be readable from the repo");
+    const auto receive_files = FunctionBody(files, "void ClipboardController::ReceiveFiles(");
+    const auto dispatch = receive_files.find("if(ReceiveRich(data,size,remote,source))return;");
+    ok &= Expect(dispatch != std::string::npos && receive_files.rfind(';', dispatch) == std::string::npos,
+                 "ReceiveFiles must hand rich packets to ReceiveRich before anything else");
+    const auto update = FunctionBody(controller, "void ClipboardController::HandleLocalUpdate(");
+    ok &= Expect(Contains(update, "if(!SampleRich(update,change,baseline,text,&rich_content,&same_rich))return;"),
+                 "HandleLocalUpdate must sample rich content with the text");
+    ok &= Expect(Contains(update, "if(text==last_text_&&same_rich&&!repeated_copy"),
+                 "a copy that only changes the HTML or the image must still be sent");
+    ok &= Expect(Contains(update, "if(text.empty()&&!rich_content){"),
+                 "an image-only copy must not be treated as an empty clipboard");
+    const auto paste = FunctionBody(controller, "ClipboardController::PreparePaste(");
+    ok &= Expect(Contains(paste, "(!last_text_.empty()||LastCopyHasRichContent())"),
+                 "pasting an image-only copy must wait for its write receipt");
+    ok &= Expect(Contains(Squash(controller), "if(constautorich=SendRich(remote_id,text,nullptr))return*rich;"
+                                              "if(text.empty())return0;") &&
+                     Contains(Squash(controller), "if(constautorich=SendRich(viewer.remote_id_,text,&viewer))"
+                                                  "return*rich;if(text.empty())return0;"),
+                 "both send paths must try the rich route before the legacy text path");
+    const auto send = FunctionBody(rich, "std::optional<int> ClipboardController::SendRich(");
+    ok &= Expect(Contains(send, "constautosnapshot=last_rich_&&text==last_text_?last_rich_:nullptr;") &&
+                     Contains(send, "if(rc::RouteFor(!text.empty(),snapshot?snapshot->formats:0,peer->formats)"),
+                 "SendRich must route with RouteFor and never pair the text with another copy's snapshot");
+    const auto sample = FunctionBody(rich, "bool ClipboardController::SampleRich(");
+    ok &= Expect(Contains(sample, "rc::ShouldSampleRich(change,baseline,update==LocalUpdate::ExternalChange,"
+                                  "text!=last_text_)"),
+                 "SampleRich must use ShouldSampleRich with the text change");
+    const auto apply = FunctionBody(rich, "void ClipboardController::ApplyRichWrite(");
+    const auto sampled = apply.find("HandleLocalUpdate();");
+    const auto newer = apply.find("if(rc::LocalCopyIsNewer(rich->start_marker,current,last_remote_marker_)){");
+    ok &= Expect(sampled != std::string::npos && newer != std::string::npos && sampled < newer &&
+                     Contains(apply, "constautocurrent=rc::ChangeMarker(ChangeCount(),clipboard_revision_.load());"),
+                 "ApplyRichWrite must sample local copies, then refuse to overwrite a newer one");
+    ok &= Expect(Contains(apply, "last_remote_marker_=rc::ChangeMarker(sequence,clipboard_revision_.load());"),
+                 "ApplyRichWrite must remember the marker of its own write");
+    const auto install = FunctionBody(rich, "void ClipboardController::RichState::Install(");
+    ok &= Expect(Contains(install, "rc::MakeBundle(std::move(job.text),std::move(html),std::move(png));"),
+                 "Install must build the bundle with MakeBundle");
+    const auto receive = FunctionBody(rich, "void ClipboardController::RichState::Receive(");
+    ok &= Expect(Contains(receive, "first?rc::ChangeMarker(ChangeCount(),owner.clipboard_revision_.load()):0;"),
+                 "a transfer must record the local change marker on its first chunk");
+    const auto host_info = FunctionBody(peer_events, "nlohmann::json GuiRuntime::BuildHostInformation(");
+    ok &= Expect(Contains(host_info, "action.i.rich_clipboard_formats=action.i.supports_file_clipboard&&"
+                                     "!unattended_host_?rich_clipboard::kKnownFormats:0;"),
+                 "HostInfo must advertise rich formats only where the file clipboard works");
+    ok &= Expect(Contains(Squash(peer_data), "runtime->clipboard_.SetRichSupport(remote_id,handler,"
+                                             "remote_action.i.rich_clipboard_formats);"),
+                 "HostInfo from a peer must update its rich clipboard formats");
   }
 
   if (!ok) return 1;

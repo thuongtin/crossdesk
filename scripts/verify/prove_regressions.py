@@ -76,6 +76,8 @@ UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
+RICH_SYNC = "apps/desktop/src/gui/features/clipboard/rich_clipboard_sync.h"
+RICH_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp"
 RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
 RICH_FORMATS = "apps/desktop/src/tools/rich_clipboard_formats.h"
 RICH_IMAGE = "apps/desktop/src/tools/rich_clipboard_image.h"
@@ -495,6 +497,19 @@ SCENARIOS = [
      [replace(GUI_APPLICATION, "  for (const auto& id : ConnectedControllers())\n"
               "    if (IsAuthorizedController(id)) AnnounceHostCapabilities(id);\n  for (const auto& window : {ui_->main, ui_->wall})",
               "  for (const auto& window : {ui_->main, ui_->wall})")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a remote rich write that overwrites a newer local copy",
+     [replace(RICH_SYNC, "return current_marker != start_marker && current_marker != last_remote_marker;",
+              "return false;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a queued remote write dropped because the previous one applied",
+     [replace(RICH_SYNC, "return current_marker != start_marker && current_marker != last_remote_marker;",
+              "return current_marker != start_marker;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a local copy missed when the clipboard is busy before a remote write",
+     [replace(RICH_SYNC, "return os_change ? os_change : revision;", "return revision;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a new text sent with the HTML or image of an older copy",
+     [replace(RICH_SYNC, "return change || baseline || external_change || text_changed;",
+              "return change || baseline || external_change;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "an HTML-only remote write echoed back on Linux",
+     [replace(RICH_SYNC, "mix_number(image.empty() ? 0 : image_kind);", "mix_number(image_kind);")], None),
     ("cpp/rich_clipboard_property_test", 3, "old peers sent the rich bundle instead of plain text",
      [replace(RICH_PROTOCOL, "return has_text ? Route::kText : Route::kNone;", "return Route::kRich;")], None),
     ("cpp/rich_clipboard_property_test", 3, "HTML kept without its plain-text fallback",
@@ -524,6 +539,15 @@ SCENARIOS = [
     ("cpp/rich_clipboard_property_test", 3, "a trailing line break inside the last <pre> trimmed from the fallback (PR 38 Devin)",
      [replace(RICH_FORMATS, "while (out.size() > pre_end && (out.back()", "while (!out.empty() && (out.back()")],
      None),
+    ("cpp/clipboard_flow_test", 3, "a copy that only changes the HTML or the image is not sent",
+     [replace(CLIPBOARD_CONTROLLER, "if (text == last_text_ && same_rich && !repeated_copy",
+              "if (text == last_text_ && !repeated_copy")], None),
+    ("cpp/clipboard_flow_test", 3, "a remote rich write applied without sampling local copies first",
+     [replace(RICH_CONTROLLER, "  HandleLocalUpdate();\n  const auto current = rc::ChangeMarker(",
+              "  const auto current = rc::ChangeMarker(")], None),
+    ("cpp/clipboard_flow_test", 3, "rich formats advertised by unattended hosts",
+     [replace(PEER_EVENT_HANDLER, "action.i.supports_file_clipboard && !unattended_host_ ? rich_clipboard::kKnownFormats : 0;",
+              "rich_clipboard::kKnownFormats;")], None),
     ("rich-clipboard-capability", 3, "a HostInfo without rich_clipboard_formats read as a rich peer",
      [replace(REMOTE_ACTION, "                : 0;\n        output.i.supports_cursor_image",
               "                : rich_clipboard::kKnownFormats;\n        output.i.supports_cursor_image")], None),
