@@ -13,14 +13,17 @@
 
 namespace crossdesk {
 
+inline void WriteOptionalResolution(nlohmann::json &value, const char *key,
+                                    const std::optional<DisplayResolution> &size) {
+  if (size) value[key] = {{"width", size->width}, {"height", size->height}};
+}
+
 inline nlohmann::json DisplayResolutionPreferenceJson(
     const DisplayResolutionPreference &preference) {
   nlohmann::json value{{"display_key", preference.display_key},
                        {"width", preference.resolution.width},
                        {"height", preference.resolution.height}};
-  if (preference.pixel_size)
-    value["pixel_size"] = {{"width", preference.pixel_size->width},
-                           {"height", preference.pixel_size->height}};
+  WriteOptionalResolution(value, "pixel_size", preference.pixel_size);
   return value;
 }
 
@@ -34,9 +37,9 @@ inline bool ReadResolution(const nlohmann::json &value, DisplayResolution &size)
   return true;
 }
 
-inline bool ReadDisplayPixelSize(const nlohmann::json &value,
-                                 std::optional<DisplayResolution> &size) {
-  const auto it = value.find("pixel_size");
+inline bool ReadOptionalResolution(const nlohmann::json &value, const char *key,
+                                   std::optional<DisplayResolution> &size) {
+  const auto it = value.find(key);
   if (it == value.end()) {
     size.reset();
     return true;
@@ -66,7 +69,7 @@ inline bool ReadDisplayResolutionPreferences(
       DisplayResolutionPreference preference;
       preference.display_key = value.at("display_key").get<std::string>();
       if (!ReadResolution(value, preference.resolution) ||
-          !ReadDisplayPixelSize(value, preference.pixel_size) ||
+          !ReadOptionalResolution(value, "pixel_size", preference.pixel_size) ||
           !ValidDisplayResolutionPreference(preference) ||
           std::any_of(parsed.begin(), parsed.end(), [&](const auto &existing) {
             return existing.display_key == preference.display_key;

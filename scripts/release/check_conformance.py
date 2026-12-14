@@ -582,6 +582,7 @@ RELEASE_SMOKE_FLAGS = (
     ("switch_ok", "the second display never arrived after the controller picked it"),
     ("follow_ok", "the session tab did not follow the host to another display"),
     ("match_ok", "the host display did not match the viewer window when asked to"),
+    ("exact_ok", "the host display did not take the exact size of the viewer window"),
     ("recover_ok", "the host did not restore a display left changed by a killed run"),
     ("restore_ok", "the host did not restore its display after the session"),
     ("input_ok", "the host did not receive the controller's input"),

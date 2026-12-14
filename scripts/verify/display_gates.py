@@ -19,6 +19,9 @@ chọn chế độ, bản ghi khôi phục và phần nhớ công tắc có test
 `match_screen_settings_test`, `display_resolution_wire_test`). Cổng tĩnh `match-screen-wiring` giữ phần nối dây ở
 cả hai đầu: phiên chỉ xem không xin gì, màn hình của viewer đã rời đi được trả lại, bản ghi được nạp lúc khởi
 động, việc khôi phục chạy trước mọi yêu cầu đổi mới, và smoke phát hành không bao giờ chạm tới màn hình thật.
+Kích thước bất kỳ trên màn hình headless của macOS có test `virtual_display_modes_test` và `exact_display_wire_test`;
+cổng giữ phần mà màn hình giả không với tới: chỉ màn hình do CrossDesk tạo được quảng bá khả năng đó, và dựng hỏng
+thì thôi quảng bá.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -99,6 +102,7 @@ def gate_display_switch_wiring(context):
 
 
 RESOLUTION_RUNTIME = "apps/desktop/src/gui/runtime/display_resolution_runtime.cpp"
+VIRTUAL_DISPLAY = "apps/desktop/src/platform/macos/virtual_display"
 MATCH_SCREEN_WIRING = {
     GUI_APPLICATION: [
         ("the session window matches the host display on every UI tick",
@@ -169,6 +173,33 @@ MATCH_SCREEN_WIRING = {
          r"if \(disconnected\) matched_displays_\.Clear\(\);"),
         ("a recovery uses the mode that Windows keeps in its registry",
          r"return ApplyNative\(displays, change, pixel_size, true\);"),
+        ("the pixels of an exact size reach the check and the display",
+         r"change\.pixel_size = pixel_size;\s*const auto available = QueryHostDisplayResolutions\(\);[\s\S]*?"
+         r"if \(!ApplyHostDisplayResolution\(change, change\.pixel_size\)\) return false;"),
+    ],
+    f"{VIRTUAL_DISPLAY}/headless_display_resolution.h": [
+        ("only the display that CrossDesk made offers exact sizes",
+         r"info\.custom_limit =\s*MacHeadlessDisplay::CustomLimit\(MacDisplayOf\("),
+        ("a size that the system does not list is built on the headless display",
+         r"return ApplyMacDisplayResolution\(displays, change, pixel_size\) \|\|\s*"
+         r"ShowOnHeadlessDisplay\(displays, change, pixel_size\);"),
+        ("the mode from before is built again when it is no longer listed",
+         r"if \(!restore \|\| !MacHeadlessDisplay::Owns\(id\)\) return restore;[\s\S]*?"
+         r"if \(!MacHeadlessDisplay::Restore\(id, original\)\) return false;\s*restore\(\);\s*return true;"),
+    ],
+    f"{VIRTUAL_DISPLAY}/headless_display.mm": [
+        ("the headless display starts with the same modes as before",
+         r"return OfferModes\(screen, virtual_display::DefaultModes\(\)\) \? screen : nil;"),
+        ("a size that could not be built withdraws the offer",
+         r"exact_display = kCGNullDirectDisplay;\s*LOG_WARN\(\"Headless virtual display could not show"),
+        ("the original mode can be rebuilt after the offer is withdrawn",
+         r"bool MacHeadlessDisplay::Restore\([^)]*\) \{\s*if \(!Owns\(id\)\) return false;\s*@autoreleasepool \{\s*"
+         r"LiveDisplay backend\{[^}]*\};\s*return virtual_display::Restore\(backend, original, live_state\);"),
+        ("a display that is gone offers nothing",
+         r"void MacHeadlessDisplay::Release\(\) \{\s*if \(display_\) \{\s*live_display = nullptr;\s*"
+         r"exact_display = kCGNullDirectDisplay;"),
+        ("the offer belongs to the display that was just created",
+         r"live_display = display_;\s*live_state = \{\};\s*exact_display = screen\.displayID;"),
     ],
     "apps/desktop/src/platform/linux/screen_capturer/display_resolution_linux.cpp": [
         ("an X11 display reports its refresh rate, which the person at the host may have picked",
@@ -193,7 +224,9 @@ MATCH_SCREEN_WIRING = {
          r"return recover \? RecoverWindowsResolutionMode"),
     ],
 }
-NATIVE_DISPLAY_CALL = re.compile(r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)DisplayResolutions?\(")
+NATIVE_DISPLAY_CALL = re.compile(
+    r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)(?:Display|Host)Resolutions?\(|\bMacHeadlessDisplay::(?:Show|Restore)\("
+    r"|\bShowOnHeadlessDisplay\(")
 NATIVE_WRAPPER = re.compile(
     r"^[^\n]*\b(?:Query|Capture|Apply)Native\([^{]*\{\n  if \(release_smoke::Active\(\)\) return "
     r"release_smoke::DisplayModes\(\)\.[\s\S]*?^\}\n", re.MULTILINE)

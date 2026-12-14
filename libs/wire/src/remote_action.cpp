@@ -30,6 +30,7 @@ json DisplayResolutionsJson(const std::vector<DisplayResolutionInfo>& displays) 
     auto value = DisplayResolutionPreferenceJson(display.CurrentPreference());
     value["display_id"] = display.display_id;
     value["modes"] = std::move(modes);
+    WriteOptionalResolution(value, "custom_limit", display.custom_limit);
     result.push_back(std::move(value));
   }
   return result;
@@ -94,7 +95,8 @@ bool ReadDisplayResolutions(const json& values,
     DisplayResolutionInfo display;
     if (!ReadDisplayKey(value, display.display_id, display.display_key) ||
         !ReadResolution(value, display.current) ||
-        !ReadDisplayPixelSize(value, display.pixel_size)) return false;
+        !ReadOptionalResolution(value, "pixel_size", display.pixel_size) ||
+        !ReadOptionalResolution(value, "custom_limit", display.custom_limit)) return false;
     if (std::any_of(result.begin(), result.end(), [&](const auto& existing) {
           return existing.display_id == display.display_id;
         })) return false;
@@ -409,7 +411,8 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
       if (!ValidDisplayResolution(change.resolution) || change.request_id == 0 ||
           change.display_id < 0 || change.display_id >= kMaxResolutionDisplays ||
           change.display_key.empty() || change.display_key.size() > 1024 ||
-          change.display_key.find('\0') != std::string::npos) return {};
+          change.display_key.find('\0') != std::string::npos ||
+          (change.pixel_size && !ValidDisplayResolution(*change.pixel_size))) return {};
       object["display_resolution"] = {
           {"display_id", change.display_id}, {"display_key", change.display_key},
           {"width", change.resolution.width}, {"height", change.resolution.height},
@@ -417,6 +420,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
       if (change.reason != DisplayResolutionReason::kPicked)
         object["display_resolution"]["reason"] =
             change.reason == DisplayResolutionReason::kFitWindow ? "fit_window" : "release";
+      WriteOptionalResolution(object["display_resolution"], "pixel_size", change.pixel_size);
       if (action.type == ControlType::display_resolution_status)
         object["display_resolutions"] = DisplayResolutionsJson(action.display_resolutions);
       break;
@@ -557,6 +561,7 @@ bool RemoteAction::FromJson(const std::string& json_string,
         int64_t request_id = 0;
         if (!ReadDisplayKey(value, change.display_id, change.display_key) ||
             !ReadResolution(value, change.resolution) ||
+            !ReadOptionalResolution(value, "pixel_size", change.pixel_size) ||
             !ReadInteger(value, "request_id", 1, UINT32_MAX, request_id)) return false;
         change.request_id = uint32_t(request_id);
         change.accepted = false;

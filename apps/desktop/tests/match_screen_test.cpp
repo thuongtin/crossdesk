@@ -44,6 +44,11 @@ std::string Text(const DisplayResolution& mode) {
   return std::to_string(mode.width) + "x" + std::to_string(mode.height);
 }
 
+std::string Text(const std::optional<Mode>& mode) {
+  if (!mode) return "nothing";
+  return Text(mode->size) + (mode->pixels ? " at " + Text(*mode->pixels) + " pixels" : "");
+}
+
 // Danh sách của một màn hình 16:9 thường gặp trên Windows.
 const std::vector<DisplayResolution> kDesktopModes{
     {3840, 2160}, {2560, 1600}, {2560, 1440}, {1920, 1200}, {1920, 1080}, {1680, 1050}, {1600, 900}, {1440, 900},
@@ -62,8 +67,49 @@ DisplayResolutionInfo Display(std::vector<DisplayResolution> modes, DisplayResol
 
 bool Chooses(const DisplayResolutionInfo& display, Area area, DisplayResolution expected, const std::string& what) {
   const auto mode = Choose(display, area);
-  return Expect(mode && *mode == expected, what + ": chose " + (mode ? Text(*mode) : "nothing") + ", expected " +
-                                               Text(expected));
+  return Expect(mode && mode->size == expected && (!mode->pixels || display.custom_limit),
+                what + ": chose " + Text(mode) + ", expected " + Text(expected));
+}
+
+// Màn hình ảo do host macOS tạo: danh sách 16:9 mật độ 1x, và dựng được kích thước bất kỳ trong giới hạn.
+const std::vector<DisplayResolution> kVirtualModes{{3840, 2160}, {2560, 1440}, {1920, 1080}, {1600, 900}, {1280, 720}};
+
+DisplayResolutionInfo VirtualDisplay(DisplayResolution current = {1920, 1080}, int density = 1) {
+  auto display = Display(kVirtualModes, current, density);
+  display.custom_limit = DisplayResolution{3840, 2160};
+  return display;
+}
+
+bool ChoosesExact(Area area, DisplayResolution size, int density, const std::string& what) {
+  const auto mode = Choose(VirtualDisplay(), area);
+  const Mode expected{size, DisplayResolution{size.width * density, size.height * density}};
+  return Expect(mode && mode->size == size && mode->pixels == expected.pixels,
+                what + ": chose " + Text(mode) + ", expected " + Text(expected));
+}
+
+bool ExactExamples() {
+  bool ok = true;
+  ok &= ChoosesExact({1440, 900, 1}, {1440, 900}, 1, "1x window that no listed mode fits");
+  ok &= ChoosesExact({1371, 903, 1}, {1368, 902}, 1, "odd window size");
+  ok &= ChoosesExact({3440, 1440, 1}, {3440, 1440}, 1, "full screen on an ultrawide viewer");
+  ok &= ChoosesExact({3024, 1964, 2}, {1512, 982}, 2, "full screen on a Retina laptop");
+  ok &= ChoosesExact({2560, 1440, 2}, {1280, 720}, 2, "Retina window");
+  ok &= ChoosesExact({2400, 1350, 1.25}, {2400, 1350}, 1, "125% viewer gets its own pixels");
+  ok &= ChoosesExact({2160, 1440, 1.5}, {1080, 720}, 2, "150% viewer gets its own pixels");
+  ok &= ChoosesExact({3840, 2160, 1.75}, {1920, 1080}, 2, "175% viewer gets its own pixels");
+  // Full màn hình 5K: 2560x1440 điểm ở 2x vượt giới hạn, nên desktop nhỏ lại chứ chữ không mờ đi.
+  ok &= ChoosesExact({5120, 2880, 2}, {1920, 1080}, 2, "full screen on a 5K viewer");
+  ok &= ChoosesExact({6016, 3384, 2}, {3840, 2160}, 1, "6K viewer is too large for 2x");
+  ok &= ChoosesExact({640, 360, 1}, {1064, 600}, 1, "small window");
+  ok &= ChoosesExact({1080, 1920, 1}, {1080, 1920}, 1, "portrait viewer");
+  ok &= ChoosesExact({3840, 300, 1}, {3840, 600}, 1, "window flatter than a usable desktop");
+  // Giới hạn không đủ một desktop: quay về danh sách, và không gửi số pixel.
+  auto tiny = VirtualDisplay();
+  tiny.custom_limit = DisplayResolution{800, 600};
+  const auto listed = Choose(tiny, {1600, 900, 1});
+  ok &= Expect(listed && listed->size == DisplayResolution{1600, 900} && !listed->pixels,
+               "used a custom mode beyond the limit of the host: " + Text(listed));
+  return ok;
 }
 
 bool ChooserExamples() {
@@ -113,26 +159,69 @@ bool ChooserProperties(uint64_t seed) {
   auto display = Display(modes, modes[rng.Range(0, int(modes.size()) - 1)], density);
   const auto chosen = Choose(display, area);
   const std::string at = "seed " + std::to_string(seed) + ": ";
-  if (!Expect(chosen && std::find(modes.begin(), modes.end(), *chosen) != modes.end(),
+  if (!Expect(chosen && !chosen->pixels && std::find(modes.begin(), modes.end(), chosen->size) != modes.end(),
               at + "chose a mode the host does not offer"))
     return false;
+  const auto size = chosen->size;
   const auto usable = [](const DisplayResolution& mode) { return Usable(mode.width, mode.height); };
-  bool ok = Expect(usable(*chosen) || std::none_of(modes.begin(), modes.end(), usable),
-                   at + "chose the unusable desktop " + Text(*chosen));
+  bool ok = Expect(usable(size) || std::none_of(modes.begin(), modes.end(), usable),
+                   at + "chose the unusable desktop " + Text(size));
   // Không chế độ dùng được nào vừa khớp hình dạng hơn hẳn, vừa khớp kích thước hơn.
   const auto ideal = Ideal(area, HostDensity(display));
   const auto size_gap = [&](const DisplayResolution& mode) {
     return std::abs(std::log(double(mode.width) * mode.height / (ideal.first * ideal.second)));
   };
   for (const auto& mode : modes)
-    if (usable(mode) || !usable(*chosen))
-      ok &= Expect(Bars(mode, area) + 0.05 >= Bars(*chosen, area) || size_gap(mode) + 0.01 >= size_gap(*chosen),
-                   at + "left " + Text(mode) + " for the worse " + Text(*chosen));
+    if (usable(mode) || !usable(size))
+      ok &= Expect(Bars(mode, area) + 0.05 >= Bars(size, area) || size_gap(mode) + 0.01 >= size_gap(size),
+                   at + "left " + Text(mode) + " for the worse " + Text(size));
   // Đã đổi rồi thì hỏi lại vẫn ra chế độ đó, kể cả khi mật độ điểm ảnh giữ nguyên.
-  auto after = Display(modes, *chosen, density);
+  auto after = Display(modes, size, density);
   const auto again = Choose(after, area);
-  return Expect(again && *again == *chosen, at + "does not settle: " + Text(*chosen) + " then " +
-                                                (again ? Text(*again) : "nothing")) && ok;
+  return Expect(again && again->size == size, at + "does not settle: " + Text(size) + " then " + Text(again)) && ok;
+}
+
+// Kích thước tự dựng: luôn là chế độ host nhận, đúng số pixel của cửa sổ khi giới hạn cho phép, và chữ nét
+// trên viewer Retina. Giá trị mong đợi tính thẳng từ số pixel của cửa sổ, không qua Ideal().
+bool ExactProperties(uint64_t seed) {
+  SeededRng rng{seed};
+  const double scales[] = {1, 1.25, 1.5, 1.75, 2, 3};
+  const double scale = scales[rng.Range(0, 5)];
+  const Area area{rng.Range(1, 5120), rng.Range(1, 2880), scale};
+  auto display = VirtualDisplay(kVirtualModes[rng.Range(0, 4)], rng.Range(1, 2));
+  if (rng.Range(0, 3) == 0) display.custom_limit = DisplayResolution{rng.Range(1024, 8000), rng.Range(600, 5000)};
+  const auto limit = *display.custom_limit;
+  const auto mode = Choose(display, area);
+  const std::string at = "exact seed " + std::to_string(seed) + ", window " + std::to_string(area.width) + "x" +
+                         std::to_string(area.height) + " at " + std::to_string(scale) + ": chose " + Text(mode) + ", ";
+  const bool portrait = area.height > area.width;
+  if (portrait && limit.height < 1024) return true;  // giới hạn chỉ đủ cho desktop ngang
+  if (!Expect(mode && mode->pixels, at + "not an exact size")) return false;
+  const auto size = mode->size;
+  const int density = mode->pixels->width / size.width;
+  bool ok = Expect(SupportsCustomResolution(display, size, *mode->pixels), at + "which the host refuses");
+  ok &= Expect(size.width % 8 == 0 && size.height % 2 == 0, at + "not aligned");
+  ok &= Expect(Usable(size.width, size.height), at + "not a usable desktop");
+  ok &= Expect(density == 1 || scale >= 1.5, at + "2x for a viewer that is not Retina");
+  // Cửa sổ vừa trong giới hạn: pixel của host trùng pixel của cửa sổ. Viewer 3x thì không: host chỉ có tới 2x, lấy
+  // nguyên pixel thì chữ quá nhỏ.
+  const int whole = scale < 1.5 ? 1 : scale <= 2 ? 2 : 0;
+  if (whole && area.width <= limit.width / whole * whole && area.height <= limit.height / whole * whole &&
+      Usable(double(area.width) / whole, double(area.height) / whole)) {
+    ok &= Expect(density == whole, at + "wrong density");
+    ok &= Expect(area.width - mode->pixels->width >= 0 && area.width - mode->pixels->width < 8 * whole &&
+                     area.height - mode->pixels->height >= 0 && area.height - mode->pixels->height < 2 * whole,
+                 at + "not the pixels of the window");
+  }
+  // Cùng hình dạng với cửa sổ, trừ khi một cạnh chạm giới hạn còn cạnh kia đã ở mức desktop nhỏ nhất.
+  const bool at_limit = limit.width / density - size.width < 8 || limit.height / density - size.height < 2;
+  const bool at_least = std::min(size.width, size.height) == 600 || std::max(size.width, size.height) == 1024;
+  ok &= Expect(Bars(size, area) < 0.02 || (at_limit && at_least), at + "other shape than the window");
+  auto after = display;
+  after.current = size;
+  after.pixel_size = mode->pixels;
+  const auto again = Choose(after, area);
+  return Expect(again && again->Is(*mode), at + "then " + Text(again)) && ok;
 }
 
 constexpr int64_t kTick = 20;
@@ -148,6 +237,7 @@ struct Viewer {
   int64_t latency = 50, info_at = -1, answer_at = -1;
   // Đích mà viewer này nhắm tới lần gần nhất, và số lần nó còn được xin cho đích đó.
   bool aimed = false, was_enabled = false;
+  bool aimed_exact = false;  // lúc nhắm tới, màn hình đó còn dựng được kích thước bất kỳ
   int aimed_display = 0, allowance = 0, followed = -1;
   bool passive = false;  // đích đó là màn hình tab tự đi theo, người dùng chưa chọn và chưa có yêu cầu nào
   Area aimed_area;
@@ -162,13 +252,14 @@ class World {
   World(uint64_t seed, int viewers) : rng_{seed}, seed_(seed), viewers_(viewers) {
     const int count = rng_.Range(1, 3);
     for (int index = 0; index < count; ++index) {
-      const bool retina = rng_.Range(0, 2) == 0;
-      const auto& modes = retina ? kRetinaModes : kDesktopModes;
-      auto display = Display(modes, modes[rng_.Range(0, int(modes.size()) - 1)], retina ? 2 : 0);
+      const int kind = rng_.Range(0, 3);
+      const auto& modes = kind == 0 ? kRetinaModes : kDesktopModes;
+      const auto& start = modes[rng_.Range(0, int(modes.size()) - 1)];
+      auto display = kind == 1 ? VirtualDisplay(kVirtualModes[rng_.Range(0, 4)]) : Display(modes, start, kind ? 0 : 2);
       display.display_id = index;
-      display.display_key = "sample-" + std::to_string(index);
+      display.display_key = (kind == 1 ? "virtual-" : "sample-") + std::to_string(index);
       host_.push_back(display);
-      wanted_.push_back(display.current);
+      wanted_.push_back(CurrentMode(display));
     }
     for (auto& viewer : viewers_) viewer.latency = rng_.Range(1, 400);
     tracks_ = rng_.Range(0, 1) == 1;
@@ -192,8 +283,8 @@ class World {
     Advance(4000);
     const auto& display = host_[viewer.display];
     const auto best = Choose(display, viewer.area);
-    ok_ &= Expect(best && *best == display.current, At() + "settled on " + Text(display.current) + ", best is " +
-                                                        (best ? Text(*best) : "nothing"));
+    ok_ &= Expect(best && best->Is(CurrentMode(display)),
+                  At() + "settled on " + Text(CurrentMode(display)) + ", best is " + Text(best));
     (rng_.Range(0, 1) ? viewer.enabled : viewer.open) = false;
     viewer.visible = rng_.Range(0, 1) == 0;
     viewer.control = rng_.Range(0, 1) == 0;  // phiên vừa chuyển sang chỉ xem vẫn phải trả lại thứ nó đã đổi
@@ -220,17 +311,16 @@ class World {
     Pick(last, last.display);
     Advance(4000);
     const int used = last.display;
-    const auto mode = host_[used].current;
+    const auto mode = CurrentMode(host_[used]);
     for (std::size_t index = 1; index + 1 < viewers_.size(); ++index) Leave(viewers_[index]);
     Advance(kReturned);
-    ok_ &= Expect(host_[used].current == mode,
-                  At() + "moved the display of a viewer that still uses it to " + Text(host_[used].current));
+    ok_ &= Expect(CurrentMode(host_[used]).Is(mode),
+                  At() + "moved the display of a viewer that still uses it to " + Text(CurrentMode(host_[used])));
     const bool person = rng_.Range(0, 1) == 1;
     if (person) {
-      const auto chosen = host_[used].modes[rng_.Range(0, int(host_[used].modes.size()) - 1)];
       const bool faster = rng_.Range(0, 1) == 1;  // chỉ đổi mỗi tần số quét thì cũng là đã chọn
-      if (!(chosen == mode) || faster) wanted_[used] = chosen;
-      SetMode(host_[used], chosen);
+      SetMode(host_[used], {host_[used].modes[rng_.Range(0, int(host_[used].modes.size()) - 1)], std::nullopt});
+      if (!CurrentMode(host_[used]).Is(mode) || faster) wanted_[used] = CurrentMode(host_[used]);
       if (faster) host_[used].refresh_rate += 60;
       Publish();
       Advance(2000);
@@ -248,8 +338,7 @@ class World {
     for (int step = 0; step < 40 && ok_; ++step) {
       if (rng_.Range(0, 3) == 0) {
         auto& display = host_[rng_.Range(0, int(host_.size()) - 1)];
-        display.current = display.modes[rng_.Range(0, int(display.modes.size()) - 1)];
-        if (display.pixel_size) display.pixel_size = {display.current.width * 2, display.current.height * 2};
+        SetMode(display, {display.modes[rng_.Range(0, int(display.modes.size()) - 1)], std::nullopt});
         Publish();
       } else {
         auto& viewer = viewers_[rng_.Range(0, int(viewers_.size()) - 1)];
@@ -279,8 +368,8 @@ class World {
 
   void ExpectWanted(const std::string& after) {
     for (std::size_t index = 0; index < host_.size(); ++index)
-      ok_ &= Expect(host_[index].current == wanted_[index],
-                    At() + "left display " + std::to_string(index) + " at " + Text(host_[index].current) +
+      ok_ &= Expect(CurrentMode(host_[index]).Is(wanted_[index]),
+                    At() + "left display " + std::to_string(index) + " at " + Text(CurrentMode(host_[index])) +
                         " instead of " + Text(wanted_[index]) + " after " + after);
   }
 
@@ -321,8 +410,18 @@ class World {
     // Tab tự đi theo viewer khác thì không được thêm lần xin nào.
     const bool passive = !resized && viewer.followed == viewer.display;
     viewer.followed = -1;
-    if (!resized && viewer.aimed_display == viewer.display) return;
+    const bool exact = viewer.state.displays[viewer.display].custom_limit.has_value();
+    if (!resized && viewer.aimed_display == viewer.display) {
+      // Host thôi dựng kích thước bất kỳ: được xin lại đúng một lần, trong danh sách.
+      if (viewer.aimed_exact && !exact) {
+        viewer.aimed_exact = false;
+        viewer.aimed_at = now_;
+        if (!viewer.passive) viewer.allowance = 1;
+      }
+      return;
+    }
     viewer.aimed = true;
+    viewer.aimed_exact = exact;
     viewer.aimed_display = viewer.display;
     viewer.aimed_area = viewer.area;
     viewer.aimed_at = now_;
@@ -368,11 +467,15 @@ class World {
     }
   }
 
-  // Đổi kích thước thì hệ điều hành tự chọn tần số quét, và không phải lần nào cũng chọn như nhau.
-  void SetMode(DisplayResolutionInfo& display, DisplayResolution mode) {
-    if (!(display.current == mode)) display.refresh_rate = 60 * rng_.Range(1, 2);
-    display.current = mode;
-    if (display.pixel_size) display.pixel_size = {mode.width * 2, mode.height * 2};
+  // Chọn trong danh sách thì không nói số pixel: màn hình giữ mật độ của nó, màn hình ảo về 1x. Đổi kích thước
+  // thì hệ điều hành tự chọn tần số quét, và không phải lần nào cũng chọn như nhau.
+  void SetMode(DisplayResolutionInfo& display, Mode mode) {
+    const int density = display.display_key.rfind("virtual", 0) == 0 ? 1 : 2;
+    if (!mode.pixels && display.pixel_size)
+      mode.pixels = DisplayResolution{mode.size.width * density, mode.size.height * density};
+    if (!(display.current == mode.size)) display.refresh_rate = 60 * rng_.Range(1, 2);
+    display.current = mode.size;
+    display.pixel_size = mode.pixels;
   }
 
   void Publish() {
@@ -390,10 +493,12 @@ class World {
   // Hệ điều hành có lúc từ chối trả, nhưng không quá bốn lần liền cho một màn hình.
   void ReturnMatched() {
     if (!matched_.Abandoned(now_)) return;
-    changes_ += matched_.Return(now_, [&] { return host_; }, [&](const DisplayResolutionChange& change, const auto&) {
+    changes_ += matched_.Return(now_, [&] { return host_; }, [&](DisplayResolutionChange change, const auto& pixel_size) {
+      change.pixel_size = pixel_size;
+      if (!SupportsDisplayResolution(host_[change.display_id], change)) return false;
       if (rng_.Range(0, 2) == 0 && refused_[change.display_key]++ < 4) return false;
       refused_.erase(change.display_key);
-      SetMode(host_[change.display_id], change.resolution);
+      SetMode(host_[change.display_id], {change.resolution, pixel_size});
       Publish();
       return true;
     });
@@ -403,8 +508,14 @@ class World {
   DisplayResolutionChange Answer(Viewer& viewer) {
     auto change = viewer.state.requested;
     const bool release = tracks_ && change.reason == DisplayResolutionReason::kRelease;
-    change.accepted = release || !refuse_;
-    if (!change.accepted) return change;
+    auto& display = host_[change.display_id];
+    change.accepted = release || (!refuse_ && SupportsDisplayResolution(display, change));
+    if (!change.accepted) {
+      // Hệ điều hành có khi không nhận chế độ tự dựng: từ giờ màn hình đó chỉ còn danh sách.
+      const bool listed = std::find(display.modes.begin(), display.modes.end(), change.resolution) != display.modes.end();
+      if (!listed && rng_.Range(0, 1)) display.custom_limit.reset();
+      return change;
+    }
     const auto id = std::to_string(&viewer - viewers_.data());
     if (release) {
       matched_.Release(id, change.display_key);
@@ -412,8 +523,9 @@ class World {
       return change;
     }
     const auto before = host_;
-    changes_ += !(host_[change.display_id].current == change.resolution);
-    SetMode(host_[change.display_id], change.resolution);
+    const auto mode = CurrentMode(display);
+    SetMode(display, {change.resolution, change.pixel_size});
+    changes_ += !CurrentMode(display).Is(mode);
     if (tracks_)
       matched_.Claim(id, [&viewer, connection = viewer.connection] {
         return viewer.connected && viewer.connection == connection;
@@ -442,7 +554,9 @@ class World {
                                                 viewer.control, state.host_tracks_viewers}, state.displays, now_);
     if (!change) return;
     ok_ &= Expect(!viewer.Matching() || (viewer.visible && viewer.control), At() + "asked while it must wait");
-    ok_ &= Expect(SupportsDisplayResolution(host_[change->display_id], *change), At() + "asked for a mode not offered");
+    const auto& offer = state.displays[change->display_id];
+    ok_ &= Expect(SupportsDisplayResolution(offer, *change), At() + "asked for a mode not offered");
+    ok_ &= Expect(!change->pixel_size || offer.custom_limit, At() + "sent pixels to a host that does not know them");
     ok_ &= Expect(--viewer.allowance >= 0, At() + "asked although nothing changed on its own side");
     viewer.passive = false;
     if (viewer.Matching()) {
@@ -457,7 +571,7 @@ class World {
   uint64_t seed_;
   std::vector<Viewer> viewers_;
   std::vector<DisplayResolutionInfo> host_;
-  std::vector<DisplayResolution> wanted_;
+  std::vector<Mode> wanted_;
   int64_t now_ = 1000;
   int changes_ = 0;
   bool refuse_ = false, ok_ = true;
@@ -625,6 +739,75 @@ bool MatcherExamples() {
 }
 
 // Phía host: ai giữ chế độ nào, và màn hình về đâu khi người đó rời đi trong lúc người khác còn xem.
+// Màn hình ảo dựng được kích thước bất kỳ: xin gì, xin mấy lần, và trả lại đúng cái gì.
+bool ExactMatcherExamples() {
+  bool ok = true;
+  std::vector<DisplayResolutionInfo> displays{VirtualDisplay()};
+  const auto run = [&](Matcher& matcher, Session session, int64_t from, int64_t to) {
+    std::optional<DisplayResolutionChange> result;
+    for (int64_t now = from; now < to && !result; now += kTick) result = matcher.Observe(session, displays, now);
+    return result;
+  };
+  const auto asks = [&](const std::optional<DisplayResolutionChange>& change, DisplayResolution size,
+                        std::optional<DisplayResolution> pixels, const std::string& what) {
+    return Expect(change && change->resolution == size && change->pixel_size == pixels, what);
+  };
+  const Session on{true, true, false, 0, {2560, 1600, 2}}, off{false, true, false, 0, {2560, 1600, 2}};
+  {
+    Matcher matcher;
+    ok &= asks(run(matcher, on, 0, 5000), {1280, 800}, DisplayResolution{2560, 1600}, "did not ask for a Retina desktop");
+    displays[0].current = {1280, 800};
+    displays[0].pixel_size = DisplayResolution{2560, 1600};
+    ok &= Expect(!run(matcher, on, 5000, 60000), "asked again for the size it already has");
+    // Cùng số điểm nhưng khác mật độ là một chế độ khác: cửa sổ chuyển sang màn hình 1x.
+    auto plain = on;
+    plain.area = {1280, 800, 1};
+    ok &= asks(run(matcher, plain, 60000, 65000), {1280, 800}, DisplayResolution{1280, 800},
+               "kept a 2x desktop for a 1x window");
+    displays[0].pixel_size = DisplayResolution{1280, 800};
+    ok &= asks(run(matcher, off, 65000, 68000), {1920, 1080}, DisplayResolution{1920, 1080},
+               "did not return the display to its own mode");
+  }
+  {
+    // Host thử mà không dựng được, nên thôi quảng bá khả năng đó: chọn lại trong danh sách đúng một lần.
+    displays = {VirtualDisplay()};
+    Matcher matcher;
+    auto wide = on;
+    wide.area = {2560, 1440, 2};
+    ok &= asks(run(matcher, wide, 0, 5000), {1280, 720}, DisplayResolution{2560, 1440}, "did not ask for a Retina desktop");
+    displays[0].custom_limit.reset();
+    ok &= asks(run(matcher, wide, 5000, 9000), {1600, 900}, std::nullopt, "did not fall back to the listed modes");
+    ok &= Expect(!run(matcher, wide, 9000, 60000), "asked more than once after the fallback");
+    displays[0].current = {1600, 900};
+    displays[0].pixel_size = DisplayResolution{1600, 900};
+    ok &= asks(run(matcher, off, 60000, 63000), {1920, 1080}, std::nullopt, "did not undo the listed mode");
+  }
+  {
+    // Trả lại một kích thước tự dựng của người khác: phải kèm số pixel thì host mới dựng lại được.
+    displays = {VirtualDisplay({1300, 850}, 2)};
+    Matcher matcher;
+    auto plain = on;
+    plain.area = {1440, 900, 1};
+    ok &= asks(run(matcher, plain, 0, 5000), {1440, 900}, DisplayResolution{1440, 900}, "did not ask for a 1x desktop");
+    displays[0].current = {1440, 900};
+    displays[0].pixel_size = DisplayResolution{1440, 900};
+    ok &= asks(run(matcher, off, 5000, 8000), {1300, 850}, DisplayResolution{2600, 1700},
+               "lost the density of the size to return to");
+  }
+  {
+    // Host không nhớ viewer: desktop 1920x1080 ở 2x chưa phải là desktop 1920x1080 ở 1x mà nó có lúc đầu.
+    displays = {VirtualDisplay()};
+    Matcher matcher;
+    auto dense = on;
+    dense.area = {3840, 2160, 2};
+    ok &= asks(run(matcher, dense, 0, 5000), {1920, 1080}, DisplayResolution{3840, 2160}, "did not ask for twice the pixels");
+    displays[0].pixel_size = DisplayResolution{3840, 2160};
+    ok &= asks(run(matcher, off, 5000, 8000), {1920, 1080}, DisplayResolution{1920, 1080},
+               "left the display at the density of the viewer");
+  }
+  return ok;
+}
+
 bool HostExamples() {
   bool ok = true;
   const DisplayResolution base{3840, 2160}, first{1920, 1080}, second{2560, 1440};
@@ -758,16 +941,48 @@ bool SmokeDisplaysBehaveLikeRealOnes() {
   return ok;
 }
 
+// Lượt smoke thử màn hình chỉ có danh sách trước, rồi mới tới màn hình dựng được kích thước bất kỳ.
+bool SmokeDisplaysTakeExactSizes() {
+  namespace rs = crossdesk::release_smoke;
+  bool ok = true;
+  const std::string key = rs::SyntheticDisplays::Key(0);
+  const DisplayResolution full{1280, 720}, exact{rs::kExactArea.width, rs::kExactArea.height};
+  const DisplayResolution matched{rs::MatchedMode(1280, 720).width, rs::MatchedMode(1280, 720).height};
+  rs::SyntheticDisplays recovered(1280, 720, true);
+  ok &= Expect(recovered.Apply({0, key, full}) && !recovered.Query()[0].custom_limit,
+               "a recovery opened the exact sizes of the smoke display");
+  rs::SyntheticDisplays displays(1280, 720, false);
+  const auto take = [&](DisplayResolution size) {
+    return displays.Apply({0, key, size, 0, false, DisplayResolutionReason::kFitWindow, size});
+  };
+  ok &= Expect(!take(exact) && take(matched) && !take(exact) && take(full),
+               "the smoke display opened its exact sizes too early");
+  for (const double scale : {1.0, 1.25, 1.5, 1.75, 2.0, 3.0})
+    ok &= Chooses(displays.Query()[0], {exact.width, exact.height, scale}, exact,
+                  "exact smoke window at scale " + std::to_string(scale));
+  ok &= Expect(!displays.Query()[1].custom_limit, "the second smoke display offers exact sizes");
+  ok &= Expect(!displays.Apply({0, key, exact}), "an exact size without its pixels was taken");
+  const auto original = displays.Capture({0, key, exact, 0, false, DisplayResolutionReason::kFitWindow, exact});
+  ok &= Expect(take(exact) && displays.Matched() && !displays.AtOriginal() && displays.Current(0).height == exact.height,
+               "the smoke display refused an exact size");
+  ok &= Expect(original && original() && displays.AtOriginal(), "the smoke display does not go back from an exact size");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
   bool ok = ChooserExamples();
+  ok &= ExactExamples();
   ok &= MatcherExamples();
+  ok &= ExactMatcherExamples();
   ok &= HostExamples();
   ok &= SmokeDisplaysBehaveLikeRealOnes();
+  ok &= SmokeDisplaysTakeExactSizes();
   const uint64_t scale = LongMode() ? 50 : 1;
   int failures = 0;
   for (uint64_t seed = 1; seed <= 4000 * scale && failures < 5; ++seed) failures += !ChooserProperties(seed);
+  for (uint64_t seed = 1; seed <= 4000 * scale && failures < 5; ++seed) failures += !ExactProperties(seed);
   for (uint64_t seed = 1; seed <= 400 * scale && failures < 5; ++seed) {
     failures += !World(seed, 1).RunAlone();
     failures += !World(seed, 2 + int(seed % 2)).RunCrowd();

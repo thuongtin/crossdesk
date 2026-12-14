@@ -186,25 +186,17 @@ QueryMacDisplayResolutions(const std::vector<DisplayInfo> &displays) {
   return result;
 }
 
-inline bool ApplyMacDisplayResolution(const std::vector<DisplayInfo> &displays,
-                                      const DisplayResolutionChange &change,
-                                      std::optional<DisplayResolution> pixel_size = std::nullopt) {
-  if (change.display_id < 0 || change.display_id >= int(displays.size()) ||
-      !ValidDisplayResolution(change.resolution))
-    return false;
-  CGDirectDisplayID id = 0;
-  std::string key;
-  if (!ResolveMacResolutionDisplay(displays[change.display_id], id, key) ||
-      key != change.display_key)
-    return false;
+// Chọn một chế độ có trong danh sách của màn hình. true khi màn hình đã ở đúng chế độ đó.
+inline bool SelectMacResolution(CGDirectDisplayID id, const DisplayResolution &resolution,
+                                const std::optional<DisplayResolution> &pixel_size) {
   MacResolutionModes modes(id);
   const auto matches = [&](CGDisplayModeRef mode) {
-    return MacDisplayResolution(mode) == change.resolution &&
+    return MacDisplayResolution(mode) == resolution &&
            (!pixel_size || MacDisplayPixelSize(mode) == pixel_size);
   };
   if (matches(modes.current)) return true;
   for (auto mode : modes.Choices(pixel_size)) {
-    if (!(MacDisplayResolution(mode) == change.resolution))
+    if (!(MacDisplayResolution(mode) == resolution))
       continue;
     // A synchronous, application-lifetime change; never persist remote choices
     // in the user's permanent display configuration.
@@ -219,6 +211,27 @@ inline bool ApplyMacDisplayResolution(const std::vector<DisplayInfo> &displays,
     return accepted;
   }
   return false;
+}
+
+// Màn hình mà yêu cầu nhắm tới, hoặc 0 khi vị trí đó giờ là một màn hình khác.
+inline CGDirectDisplayID MacDisplayOf(const std::vector<DisplayInfo> &displays,
+                                      const DisplayResolutionChange &change) {
+  CGDirectDisplayID id = kCGNullDirectDisplay;
+  std::string key;
+  if (change.display_id < 0 || change.display_id >= int(displays.size()) ||
+      !ResolveMacResolutionDisplay(displays[change.display_id], id, key) ||
+      key != change.display_key)
+    return kCGNullDirectDisplay;
+  return id;
+}
+
+inline bool ApplyMacDisplayResolution(const std::vector<DisplayInfo> &displays,
+                                      const DisplayResolutionChange &change,
+                                      std::optional<DisplayResolution> pixel_size = std::nullopt) {
+  if (!ValidDisplayResolution(change.resolution))
+    return false;
+  const CGDirectDisplayID id = MacDisplayOf(displays, change);
+  return id != kCGNullDirectDisplay && SelectMacResolution(id, change.resolution, pixel_size);
 }
 
 inline bool SameMacResolutionMode(CGDisplayModeRef mode,

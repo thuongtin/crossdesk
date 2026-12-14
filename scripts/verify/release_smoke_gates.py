@@ -77,7 +77,7 @@ REQUIRED = [
      r"const bool switched = !can_switch \|\| \(report\.switch_ok && report\.follow_ok\);"),
     (DRIVER, "the controller never asks a host for a mode of a real display",
      r"const bool can_match = OffersSyntheticModes\(\*session\);\s*"
-     r"if \(report\.follow_ok && can_match\) CheckMatchScreen\((?:[^\n]*\n)*?"
+     r"if \(report\.follow_ok && can_match\) CheckMatchScreen\(\*session, (?:[^\n]*\n)*?"
      r"[^\n]*displays\.front\(\)\.display_key == release_smoke::SyntheticDisplays::Key\(0\);"),
     (DRIVER, "the controller passes a host with synthetic modes only after Match my screen worked",
      r"const bool matched = !can_match \|\| report\.match_ok;"),
@@ -85,6 +85,11 @@ REQUIRED = [
      r"check->Observe\(width, height, same_size\);\s*"
      r"if \(check->Enabled\(\) != enabled\) release_smoke::WantedMatchScreen\(\) = check->Enabled\(\);\s*"
      r"release_smoke::SessionVideoArea\(\) = check->Area\(\);\s*state_\.report\.match_ok = check->Done\(\);"),
+    (DRIVER, "the controller asks for the exact size of its window exactly when the host offers that",
+     r"displays\.front\(\)\.custom_limit\.has_value\(\);\s*\}(?:[^\n]*\n)*?"
+     r"\s*if \(OffersExactSize\(session\)\) check->OfferExact\(\);\s*check->Observe\(width, height, same_size\);"),
+    (DRIVER, "the controller reports whether the last switch ended at the exact size",
+     r"state_\.report\.exact_ok = check->ExactDone\(\);"),
     (DRIVER, "the host passes only after it took back the display of a killed run and of this session",
      r"if \(!report\.recover_ok\) report\.recover_ok = displays\.AtOriginal\(\);\s*"
      r"else if \(connected && displays\.Matched\(\)\) state_\.display_matched = true;(?:[^\n]*\n)*?"

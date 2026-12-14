@@ -270,6 +270,8 @@ When controlling macOS from Windows or Linux, you can enable **Swap Ctrl and Com
 
 For Windows, macOS, and Linux X11 hosts, **Video settings → Resolution** also lists supported desktop resolutions for the selected monitor. Changes take effect without reconnecting; when the last controller disconnects, the display mode from before the first change is restored. Linux requires X11 capture and a RandR-capable display server. Wayland, XWayland, and custom scaling or panning configurations are not supported. Choices come from the monitor or virtual display server; no additional modes are created for virtual screens that expose only one mode.
 
+Turn on **Video settings → Match my screen** to let the remote display follow your session window instead of picking a resolution yourself. CrossDesk chooses the supported mode closest to the window in shape and size, and chooses again after you resize the window or switch displays. The display returns to its previous mode when you turn the switch off, close the session window, or disconnect; if CrossDesk on the remote device quits unexpectedly, it restores that mode the next time it starts. The switch is off by default and remembered per device. On a Mac without a monitor, where CrossDesk created the virtual display, the desktop takes the size of your window exactly, sharp on Retina and other HiDPI screens, up to 3840 × 2160 pixels. If that Mac cannot build the size, the closest supported mode is used.
+
 <p align="center">
   <img src="images/desktop-stream-video-settings-en.png" width="800" alt="Current session video menu with resolution, quality, capture frame rate, and video preference; the background is a public page used for demonstration" />
 </p>

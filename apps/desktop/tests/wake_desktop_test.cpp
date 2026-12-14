@@ -270,7 +270,7 @@ void CheckSessionState() {
 nlohmann::json LongestHostInformation() {
   const nlohmann::json mode = {{"width", 32768}, {"height", 32768}};
   nlohmann::json display = {{"display_id", 31}, {"display_key", std::string(256, 'k')}, {"width", 32768},
-                            {"height", 32768},  {"pixel_size", mode}};
+                            {"height", 32768},  {"pixel_size", mode}, {"custom_limit", mode}};
   display["modes"] = std::vector<nlohmann::json>(crossdesk::kMaxDisplayResolutionModes, mode);
   nlohmann::json message = {{"type", kHostInformationType}, {"device_trust_version", 1}};
   message["host_info"]["display_resolutions"] =
