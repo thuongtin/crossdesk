@@ -40,6 +40,10 @@ WAKE_LIBRARIES = {
 }
 CLI_SOURCES = ("apps/cli/wake_command.cpp", "apps/cli/wake_device.cpp")
 CLI_TEST = "apps/cli/tests/wake_device_test.cpp"
+CLI_MAIN = "apps/cli/main.cpp"
+CLI_ENTRY = "return WakeCommand(WakeArguments(argc, argv));"
+# Không bảng mã ANSI nào của Windows chứa được cả chữ Việt lẫn chữ Nhật.
+CLI_PORTABLE_FOLDER = "Máy tính để bàn 日本"
 CLI_MARKER = "wake cli: device lookup, stored list and arguments passed"
 DESKTOP_TEST = "apps/desktop/tests/wake_desktop_test.cpp"
 DESKTOP_INCLUDES = ("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization", "libs/wire/include")
@@ -106,11 +110,17 @@ def check_cli(compiler, root, sources, includes, directory):
         return [f"cannot build {CLI_TEST}: {error}"]
     config = Path(directory) / "config"
     config.mkdir()
-    result = subprocess.run([str(binary), str(config)], capture_output=True, text=True, errors="replace",
-                            timeout=120, stdin=subprocess.DEVNULL)
+    portable = Path(directory) / CLI_PORTABLE_FOLDER
+    (portable / "wake").mkdir(parents=True)
+    (portable / "wake" / "devices.json").write_bytes(b"not a book")
+    result = subprocess.run([str(binary), str(config), str(portable)], capture_output=True, text=True,
+                            errors="replace", timeout=120, stdin=subprocess.DEVNULL)
+    problems = []
+    if CLI_ENTRY not in (root / CLI_MAIN).read_text(encoding="utf-8"):
+        problems.append(f"{CLI_MAIN}: read the arguments of wake with WakeArguments, argv loses characters on Windows")
     if result.returncode == 0 and CLI_MARKER in result.stdout.splitlines():
-        return []
-    return [f"{CLI_TEST}: exit {result.returncode}"] + (result.stdout + result.stderr).strip().splitlines()[:10]
+        return problems
+    return [*problems, f"{CLI_TEST}: exit {result.returncode}"] + (result.stdout + result.stderr).strip().splitlines()[:10]
 
 
 def hidden_session_problems(text):

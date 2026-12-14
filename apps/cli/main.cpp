@@ -1131,7 +1131,7 @@ int main(int argc, char **argv) {
       return 0;
     }
     std::string command = argv[1];
-    if (command == "wake") return WakeCommand({argv + 2, argv + argc});
+    if (command == "wake") return WakeCommand(WakeArguments(argc, argv));
     if (command == "doctor") {
       if (argc > 3 || (argc == 3 && std::string(argv[2]) != "--json"))
         throw std::invalid_argument("doctor accepts only --json");

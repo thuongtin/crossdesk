@@ -1,6 +1,18 @@
 #include "wake_command.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
 #include <chrono>
+#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <stdexcept>
@@ -25,10 +37,28 @@ bool IsDeviceId(const std::string& text) {
 
 }  // namespace
 
+std::vector<std::string> WakeArguments(int argc, char** argv) {
+#ifdef _WIN32
+  int count = 0;
+  if (wchar_t** values = CommandLineToArgvW(GetCommandLineW(), &count)) {
+    const std::vector<std::filesystem::path> wide(values, values + count);
+    LocalFree(values);
+    std::vector<std::string> arguments;
+    for (std::size_t i = 2; i < wide.size(); ++i) {
+      const auto text = wide[i].u8string();
+      arguments.emplace_back(text.begin(), text.end());
+    }
+    return arguments;
+  }
+#endif
+  return argc > 2 ? std::vector<std::string>(argv + 2, argv + argc) : std::vector<std::string>();
+}
+
 int WakeCommand(const std::vector<std::string>& arguments) {
   std::optional<wake::MacAddress> mac;
   std::optional<wake::Ipv4Address> destination;
-  std::string device_id, data_directory;
+  std::string device_id;
+  std::filesystem::path data_directory;
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const auto& option = arguments[i];
     if (device_id.empty() && IsDeviceId(option)) {
@@ -41,7 +71,7 @@ int WakeCommand(const std::vector<std::string>& arguments) {
     const auto& value = arguments[++i];
     if (option == "--data-dir") {
       if (value.empty()) throw std::invalid_argument("--data-dir needs the data folder of the CrossDesk app");
-      data_directory = value;
+      data_directory = std::filesystem::u8path(value);
     } else if (option == "--mac") {
       mac = wake::ParseMac(value);
       if (!mac || !wake::IsWakeableMac(*mac))

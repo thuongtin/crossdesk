@@ -88,7 +88,9 @@ void CheckPlan() {
     Check(!Has(error, "02:00") && !Has(error, "192.0.2"), "no error may show a stored address");
 }
 
-void CheckStorage(const std::filesystem::path& directory) {
+// `portable` là thư mục `data` của một bản portable: cổng đặt tên có chữ Việt và chữ Nhật, và để sẵn trong đó một
+// danh sách hỏng.
+void CheckStorage(const std::filesystem::path& directory, const std::string& portable) {
 #ifdef _WIN32
   SetEnv("APPDATA", directory.string());
 #else
@@ -105,13 +107,14 @@ void CheckStorage(const std::filesystem::path& directory) {
   const auto write = [&](const std::string& text) { std::ofstream(path, std::ios::binary) << text; };
   write(Book());
   Check(ReadWakeBook(path) == Book(), "the stored book must be read unchanged");
-  // Bản portable: cùng tệp nhưng trong thư mục `data` mà người dùng nêu, không phải thư mục cấu hình.
-  const auto portable = directory / "portable" / "data";
-  Check(WakeBookPath(portable) == portable / "wake" / "devices.json", "a portable app keeps the file in its data folder");
+  // Bản portable: cùng tệp nhưng trong thư mục `data` mà người dùng nêu, không phải thư mục cấu hình. Tên thư mục
+  // có thể chứa ký tự mà bảng mã ANSI của Windows không có.
+  std::string stored;
+  const auto missing = ErrorOf<std::runtime_error>(
+      [&] { stored = ReadWakeBook(WakeBookPath(std::filesystem::u8path(portable))); });
+  Check(missing.empty() && stored == "not a book", "the folder that the user typed must reach the command unchanged");
   // Danh sách hỏng ở thư mục được nêu phải gây lỗi đọc: lệnh không được lặng lẽ dùng danh sách của bản cài đặt.
-  std::filesystem::create_directories(portable / "wake");
-  std::ofstream(portable / "wake" / "devices.json", std::ios::binary) << "not a book";
-  const auto chosen = ErrorOf<std::runtime_error>([&] { WakeCommand({"100000003", "--data-dir", portable.string()}); });
+  const auto chosen = ErrorOf<std::runtime_error>([&] { WakeCommand({"100000003", "--data-dir", portable}); });
   Check(Has(chosen, "cannot be read") || Has(chosen, "no active"), "--data-dir must name the list that is read");
   write(Book() + std::string(wake::kMaxBookSize, ' '));
   Check(ReadWakeBook(path).size() == wake::kMaxBookSize + 1, "an oversized file must not be read whole");
@@ -148,13 +151,15 @@ void CheckArguments() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 2) {
-    std::fprintf(stderr, "usage: wake_device_test <empty directory>\n");
+  // Đọc tham số bằng chính hàm của `crossdesk-cli wake`; nó bỏ hai chữ đầu nên thư mục portable đứng thứ ba.
+  const auto arguments = WakeArguments(argc, argv);
+  if (arguments.size() != 1) {
+    std::fprintf(stderr, "usage: wake_device_test <empty directory> <portable data directory>\n");
     return 2;
   }
   CheckPlan();
   CheckArguments();
-  CheckStorage(std::filesystem::absolute(argv[1]));
+  CheckStorage(std::filesystem::absolute(argv[1]), arguments[0]);
   if (failures) return 1;
   std::puts("wake cli: device lookup, stored list and arguments passed");
   return 0;

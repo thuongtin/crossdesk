@@ -177,6 +177,7 @@ SESSION_START_MODE = "apps/desktop/src/gui/runtime/session_start_mode.h"
 DEVICE_TRUST_MESSAGE = "apps/desktop/src/gui/runtime/device_trust_message.h"
 CLI_WAKE_DEVICE = "apps/cli/wake_device.cpp"
 CLI_WAKE_COMMAND = "apps/cli/wake_command.cpp"
+CLI_MAIN = "apps/cli/main.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -1178,6 +1179,8 @@ SCENARIOS = [
      [replace(CLI_WAKE_COMMAND, "  if (!device_id.empty() && (mac || destination))\n", "  if (false)\n")], None),
     ("wake-packets", 16, "CLI that ignores the data folder of a portable app (PR 46 Codex)",
      [replace(CLI_WAKE_COMMAND, "ReadWakeBook(WakeBookPath(data_directory))", "ReadWakeBook(WakeBookPath())")], None),
+    ("wake-packets", 16, "CLI that takes the portable folder from argv, which loses characters on Windows (PR 46 Devin)",
+     [replace(CLI_MAIN, "WakeCommand(WakeArguments(argc, argv))", "WakeCommand({argv + 2, argv + argc})")], None),
     ("wake-desktop", 16, "host information over 4 KiB dropped, so the peer looks like an old version",
      [replace(DEVICE_TRUST_MESSAGE, "  if (text.size() > kMaxHostInformation) return {};\n", "  if (true) return {};\n")],
      None),
