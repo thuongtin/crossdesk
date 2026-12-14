@@ -27,9 +27,11 @@ inline bool DecodeImage(std::string_view bytes, Pixels* pixels) {
   if (!pixels || bytes.empty() || bytes.size() > size_t(INT_MAX)) return false;
   const auto* data = reinterpret_cast<const stbi_uc*>(bytes.data());
   int width = 0, height = 0, channels = 0;
-  if (!stbi_info_from_memory(data, int(bytes.size()), &width, &height, &channels) ||
-      width <= 0 || height <= 0 || uint64_t(width) * uint64_t(height) > kMaxImagePixels)
-    return false;
+  if (!stbi_info_from_memory(data, int(bytes.size()), &width, &height, &channels)) return false;
+  // BMP/DIB lưu từ trên xuống ghi chiều cao âm và stbi_info trả nguyên giá trị đó, còn
+  // stbi_load tự lấy trị tuyệt đối; dùng int64 để INT_MIN không tràn.
+  const int64_t rows = height < 0 ? -int64_t(height) : int64_t(height);
+  if (width <= 0 || rows <= 0 || uint64_t(width) * uint64_t(rows) > kMaxImagePixels) return false;
   pixels->rgba.reset(
       stbi_load_from_memory(data, int(bytes.size()), &width, &height, &channels, 4));
   if (!pixels->rgba) return false;

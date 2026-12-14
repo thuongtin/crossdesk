@@ -18,11 +18,14 @@
 //    F1 CF_HTML: Encode rồi Decode trả đúng fragment và tài liệu cho ba dạng HTML; NUL thừa,
 //       offset sai và "StartHTML:-1" vẫn đọc được; dữ liệu rác không làm sập.
 //    F2 HTML UTF-16 (LE, BE có BOM) sang UTF-8 đúng; surrogate lẻ cho chuỗi rỗng.
-//    F3 HtmlToText rút đúng các đoạn văn, giải mã entity, bỏ script và style.
+//    F3 HtmlToText rút đúng các đoạn văn, giải mã entity, bỏ script, style và comment; '>' trong
+//       giá trị thuộc tính có ngoặc không lọt vào text.
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
-//       BI_BITFIELDS header 40 và DIB 8 bit có bảng màu đều đọc đúng.
-//    I2 Ảnh khai báo quá 24 Mi điểm ảnh, DIB hỏng hoặc thiếu dữ liệu bị từ chối.
+//       BI_BITFIELDS header 40, DIB 8 bit có bảng màu và DIB lưu từ trên xuống (chiều cao âm)
+//       đều đọc đúng.
+//    I2 Ảnh khai báo quá 24 Mi điểm ảnh (kể cả chiều cao âm), DIB hỏng hoặc thiếu dữ liệu bị
+//       từ chối.
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -426,7 +429,28 @@ void TestUtf16AndText(std::mt19937& random) {
       }
       if (Chance(random, 30))
         html += Chance(random, 50) ? "<script>var a = '<p>x</p>';</script>" : "<style>p{x:y}</style>";
-      html += "<p>";
+      if (Chance(random, 20)) html += "<!--[if mso]><b>a > b</b><![endif]-->";
+      html += "<p";
+      // Thuộc tính có giá trị trong ngoặc kép, ngoặc đơn hoặc không ngoặc; giá trị trong ngoặc
+      // có thể chứa '>', '<' và dấu ngoặc còn lại.
+      for (auto attributes = Pick(random, 0, 3); attributes; --attributes) {
+        static const char* const kValue[] = {">", "<", "x", "=", " ", "'", "\""};
+        const int style = Pick(random, 0, 2);
+        const char quote = style == 0 ? '"' : '\'';
+        std::string value;
+        for (auto letters = Pick(random, 0, 6); letters; --letters) {
+          const char* piece = kValue[Pick(random, 0, 6)];
+          if (style == 2 && std::strchr("><=\"' ", piece[0])) piece = "x";
+          if (style != 2 && piece[0] == quote) piece = "x";
+          value += piece;
+        }
+        html += " data-k";
+        if (Chance(random, 30)) html += " ";
+        html += "=";
+        if (Chance(random, 30)) html += " ";
+        html += style == 2 ? (value.empty() ? std::string("x") : value) : quote + value + quote;
+      }
+      html += ">";
       for (const char c : segment) {
         if (c == '&') html += "&amp;";
         else if (c == '<') html += "&lt;";
@@ -441,6 +465,11 @@ void TestUtf16AndText(std::mt19937& random) {
     html += "</div>";
     CHECK(rc::HtmlToText(html) == expected, "F3 HtmlToText extracts paragraphs: " + html);
   }
+  CHECK(rc::HtmlToText("<p title=\"a > b\">hello</p>") == "hello" &&
+            rc::HtmlToText("<a href='x>y' title=\"it's\">link</a>") == "link" &&
+            rc::HtmlToText("<p class=it's>word</p>") == "word" &&
+            rc::HtmlToText("<!-- a > b -->text") == "text",
+        "F3 quoted '>' and comments do not leak into the text");
 
   for (const auto* valid : {"a", "Tiếng Việt", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf"})
     CHECK(rc::ValidUtf8(valid, 100), std::string("F4 valid UTF-8 accepted: ") + valid);
@@ -524,6 +553,30 @@ void TestImages(std::mt19937& random) {
     }
     CHECK(Pixels(rc::DibToPng(dib32)) == opaque, "I1 32-bit BI_BITFIELDS DIB converts");
 
+    // DIB lưu từ trên xuống: chiều cao âm, hàng đầu tiên là hàng trên cùng.
+    const auto negative_height = uint32_t(-int64_t(height));
+    auto top_down = rc::RgbaToDibV5(rgba.data(), width, height);
+    std::string height_field;
+    rc::Append32(height_field, negative_height);
+    top_down.replace(8, 4, height_field);
+    top_down.resize(124);
+    top_down.append(reinterpret_cast<const char*>(rgba.data()), rgba.size());
+    for (size_t i = 124; i < top_down.size(); i += 4) std::swap(top_down[i], top_down[i + 2]);
+    CHECK(Pixels(rc::DibToPng(top_down)) == rgba &&
+              Pixels(rc::PortableToPng(top_down, rc::ImageKind::kDib)) == rgba &&
+              Pixels(rc::PortableToPng(rc::DibToBmp(top_down), rc::ImageKind::kBmp)) == rgba,
+          "I1 top-down DIBV5 with a negative height converts");
+    auto top_down24 = DibHeader40(width, negative_height, 24, 0, 0);
+    for (uint32_t row = 0; row < height; ++row) {
+      const size_t start = top_down24.size();
+      for (uint32_t x = 0; x < width; ++x) {
+        const auto* pixel = &rgba[(size_t(row) * width + x) * 4];
+        top_down24 += {char(pixel[2]), char(pixel[1]), char(pixel[0])};
+      }
+      top_down24.resize(start + stride24, '\0');
+    }
+    CHECK(Pixels(rc::DibToPng(top_down24)) == opaque, "I1 top-down 24-bit DIB converts");
+
     // DIB 8 bit có bảng màu; biClrUsed = 0 nghĩa là đủ 256 màu.
     const auto colors = uint32_t(Pick(random, 2, 20));
     const bool full_palette = Chance(random, 50);
@@ -555,6 +608,11 @@ void TestImages(std::mt19937& random) {
   huge.replace(4, 4, std::string("\x20\x4e\x00\x00", 4));  // 20000
   huge.replace(8, 4, std::string("\x20\x4e\x00\x00", 4));
   CHECK(rc::DibToPng(huge).empty(), "I2 DIB claiming 20000x20000 is rejected");
+  huge.replace(8, 4, std::string("\xe0\xb1\xff\xff", 4));  // -20000, lưu từ trên xuống
+  CHECK(rc::DibToPng(huge).empty(), "I2 top-down DIB claiming 20000x20000 is rejected");
+  huge.replace(4, 4, std::string("\x01\x00\x00\x00", 4));
+  huge.replace(8, 4, std::string("\x00\x00\x00\x80", 4));  // INT_MIN
+  CHECK(rc::DibToPng(huge).empty(), "I2 DIB height INT_MIN is rejected");
   const unsigned char pixel[4] = {1, 2, 3, 4};
   CHECK(rc::RgbaToDibV5(pixel, 6000, 5000).empty() && rc::RgbaToDibV5(nullptr, 1, 1).empty(),
         "I2 RgbaToDibV5 refuses oversized or missing pixels");

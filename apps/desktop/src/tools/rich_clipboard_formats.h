@@ -115,6 +115,10 @@ inline std::string WithUtf8Meta(std::string_view html) {
 inline std::string HtmlToText(std::string_view html) {
   std::string out;
   bool in_tag = false;
+  // Trong thẻ: dấu ngoặc của giá trị thuộc tính đang mở, và vừa gặp '=' (chỉ ngoặc đứng ngay
+  // sau '=' mới mở giá trị có ngoặc, như bộ tách token của HTML).
+  char quote = 0;
+  bool after_equals = false;
   size_t skip_until = std::string_view::npos;
   for (size_t i = 0; i < html.size(); ++i) {
     if (skip_until != std::string_view::npos) {
@@ -123,7 +127,25 @@ inline std::string HtmlToText(std::string_view html) {
     }
     const char c = html[i];
     if (in_tag) {
-      if (c == '>') in_tag = false;
+      // '>' trong giá trị thuộc tính có ngoặc không kết thúc thẻ.
+      if (quote) {
+        if (c == quote) quote = 0;
+      } else if (c == '>') {
+        in_tag = false;
+      } else if ((c == '"' || c == '\'') && after_equals) {
+        quote = c;
+        after_equals = false;
+      } else if (c == '=') {
+        after_equals = true;
+      } else if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\f') {
+        after_equals = false;
+      }
+      continue;
+    }
+    if (c == '<' && StartsWithNoCase(html, i, "<!--")) {
+      // Comment có thể chứa '>' (ví dụ comment điều kiện của Word); bỏ tới hết "-->".
+      const auto end = FindNoCase(html, "-->", i + 4);
+      skip_until = end == std::string_view::npos ? html.size() : end + 3;
       continue;
     }
     if (c == '<') {
@@ -140,6 +162,8 @@ inline std::string HtmlToText(std::string_view html) {
         if (!out.empty() && out.back() != '\n') out.push_back('\n');
       }
       in_tag = true;
+      quote = 0;
+      after_equals = false;
       continue;
     }
     if (c == '&') {

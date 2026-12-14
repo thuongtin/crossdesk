@@ -78,6 +78,7 @@ WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
 RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
 RICH_FORMATS = "apps/desktop/src/tools/rich_clipboard_formats.h"
+RICH_IMAGE = "apps/desktop/src/tools/rich_clipboard_image.h"
 REMOTE_ACTION = "libs/wire/src/remote_action.cpp"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
 SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
@@ -498,6 +499,12 @@ SCENARIOS = [
      [replace(RICH_PROTOCOL, "return has_text ? Route::kText : Route::kNone;", "return Route::kRich;")], None),
     ("cpp/rich_clipboard_property_test", 3, "HTML kept without its plain-text fallback",
      [replace(RICH_FORMATS, "  if (bundle.text.empty()) bundle.html.clear();\n", "")], None),
+    ("cpp/rich_clipboard_property_test", 3, "top-down DIB rejected for its negative height",
+     [replace(RICH_IMAGE, "const int64_t rows = height < 0 ? -int64_t(height) : int64_t(height);",
+              "const int64_t rows = height;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a quoted '>' in an HTML attribute ends the tag",
+     [replace(RICH_FORMATS, "      if (quote) {\n        if (c == quote) quote = 0;\n      } else if (c == '>') {",
+              "      if (c == '>') {")], None),
     ("rich-clipboard-capability", 3, "a HostInfo without rich_clipboard_formats read as a rich peer",
      [replace(REMOTE_ACTION, "                : 0;\n        output.i.supports_cursor_image",
               "                : rich_clipboard::kKnownFormats;\n        output.i.supports_cursor_image")], None),
