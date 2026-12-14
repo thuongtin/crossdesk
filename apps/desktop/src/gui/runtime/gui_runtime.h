@@ -338,8 +338,8 @@ class GuiRuntime : protected gui_detail::GuiState {
   void LoadChangedDisplays(const std::filesystem::path& path);
   void RecoverChangedDisplays();
   void RestoreHostDisplayResolutions(bool force = false);
-  bool ApplyHostDisplayResolution(const DisplayResolutionChange& change,
-                                  std::optional<DisplayResolution> pixel_size = std::nullopt);
+  bool ApplyHostDisplayResolution(DisplayResolutionChange change,
+                                  std::optional<DisplayResolution> pixel_size);
   void BeginDisplayResolutionStartup(const std::string& id, PeerEventHandler* source);
   void ReceiveDisplayResolutionStartup(const std::string& id, PeerEventHandler* source,
       std::vector<DisplayResolutionPreference> preferences);

@@ -8,6 +8,8 @@
 #include "display_resolution_mac.h"
 #include "rd_log.h"
 
+#include <atomic>
+#include <thread>
 #include <vector>
 
 // Look up the classes at runtime so a macOS change cannot prevent app launch.
@@ -38,21 +40,74 @@ namespace {
 
 constexpr uint32_t kVendor = 0x4352;
 constexpr uint32_t kProduct = 1;
-constexpr uint32_t kMaxDisplayWidth = 3840;
+
+// Màn hình headless đang sống. MacHeadlessDisplay sở hữu nó và chỉ luồng UI dùng con trỏ; luồng khác chỉ hỏi
+// id, và id chỉ có mặt khi màn hình còn dựng được kích thước bất kỳ.
+CFTypeRef live_display = nullptr;
+std::atomic<CGDirectDisplayID> exact_display{kCGNullDirectDisplay};
+
+// Áp danh sách chế độ lên màn hình, dùng cả lúc tạo lẫn lúc đổi. Chế độ đầu tiên là chế độ ưa dùng.
+bool OfferModes(CDVirtualDisplay* screen, const virtual_display::ModeList& list) {
+  Class mode_class = NSClassFromString(@"CGVirtualDisplayMode");
+  Class settings_class = NSClassFromString(@"CGVirtualDisplaySettings");
+  if (!screen || !mode_class || !settings_class) return false;
+  CDVirtualDisplaySettings* settings = [[settings_class alloc] init];
+  settings.hiDPI = list.hidpi;
+  NSMutableArray* modes = [NSMutableArray array];
+  NSMutableArray* standardModes = [NSMutableArray array];
+  for (const auto& size : list.sizes) {
+    for (int refresh : {60, 120, 144}) {
+      CDVirtualDisplayMode* mode = [(CDVirtualDisplayMode*)[mode_class alloc]
+          initWithWidth:size.width height:size.height refreshRate:refresh];
+      if (mode) {
+        [modes addObject:mode];
+        if (refresh == 60) [standardModes addObject:mode];
+      }
+    }
+  }
+  settings.modes = modes;
+  if ([screen applySettings:settings]) return true;
+  settings.modes = standardModes;
+  return [screen applySettings:settings];
+}
+
+// Phần hệ điều hành của virtual_display::Show.
+struct LiveDisplay {
+  CDVirtualDisplay* screen;
+
+  std::optional<virtual_display::Mode> Current() const {
+    MacResolutionModes modes(screen.displayID);
+    const auto size = MacDisplayResolution(modes.current);
+    const auto pixels = MacDisplayPixelSize(modes.current);
+    if (!ValidDisplayResolution(size) || !pixels) return std::nullopt;
+    return virtual_display::Mode{size, *pixels};
+  }
+  bool Select(const virtual_display::Mode& mode) const {
+    return SelectMacResolution(screen.displayID, mode.size, mode.pixels);
+  }
+  bool Offer(const virtual_display::ModeList& list) const {
+    @try {
+      return OfferModes(screen, list);
+    } @catch (NSException* exception) {
+      LOG_WARN("macOS virtual display rejected a mode list: {}", exception.name.UTF8String);
+      return false;
+    }
+  }
+  void Wait() const { std::this_thread::sleep_for(std::chrono::milliseconds(50)); }
+};
 
 CDVirtualDisplay* CreateDisplay(unsigned serial = 1) {
   Class descriptor_class = NSClassFromString(@"CGVirtualDisplayDescriptor");
-  Class mode_class = NSClassFromString(@"CGVirtualDisplayMode");
-  Class settings_class = NSClassFromString(@"CGVirtualDisplaySettings");
   Class display_class = NSClassFromString(@"CGVirtualDisplay");
-  if (!descriptor_class || !mode_class || !settings_class || !display_class)
+  if (!descriptor_class || !display_class || !NSClassFromString(@"CGVirtualDisplayMode") ||
+      !NSClassFromString(@"CGVirtualDisplaySettings"))
     return nil;
 
   @try {
     CDVirtualDisplayDescriptor* descriptor = [[descriptor_class alloc] init];
     descriptor.name = @(kCrossDeskVirtualDisplayName);
-    descriptor.maxPixelsWide = kMaxDisplayWidth;
-    descriptor.maxPixelsHigh = kMaxDisplayWidth * 9 / 16;
+    descriptor.maxPixelsWide = virtual_display::kLimit.width;
+    descriptor.maxPixelsHigh = virtual_display::kLimit.height;
     descriptor.sizeInMillimeters = CGSizeMake(509, 286);
     // Stable identity, distinct from standalone Snug screens.
     descriptor.vendorID = kVendor;
@@ -61,26 +116,7 @@ CDVirtualDisplay* CreateDisplay(unsigned serial = 1) {
 
     CDVirtualDisplay* screen = [(CDVirtualDisplay*)[display_class alloc]
         initWithDescriptor:descriptor];
-    if (!screen) return nil;
-    CDVirtualDisplaySettings* settings = [[settings_class alloc] init];
-    settings.hiDPI = NO;
-    NSMutableArray* modes = [NSMutableArray array];
-    NSMutableArray* standardModes = [NSMutableArray array];
-    // Keep 1080p60 first as the preferred mode.
-    for (NSUInteger width : {1920u, kMaxDisplayWidth, 2560u, 1600u, 1280u}) {
-      for (int refresh : {60, 120, 144}) {
-        CDVirtualDisplayMode* mode = [(CDVirtualDisplayMode*)[mode_class alloc]
-            initWithWidth:width height:width * 9 / 16 refreshRate:refresh];
-        if (mode) {
-          [modes addObject:mode];
-          if (refresh == 60) [standardModes addObject:mode];
-        }
-      }
-    }
-    settings.modes = modes;
-    if ([screen applySettings:settings]) return screen;
-    settings.modes = standardModes;
-    return [screen applySettings:settings] ? screen : nil;
+    return OfferModes(screen, virtual_display::DefaultModes()) ? screen : nil;
   } @catch (NSException* exception) {
     LOG_WARN("macOS virtual display API failed: {}", exception.name.UTF8String);
     return nil;
@@ -110,8 +146,31 @@ const char* MacHeadlessDisplay::NameFor(CGDirectDisplayID id) {
          CGDisplaySerialNumber(id) == 1 ? kCrossDeskVirtualDisplayName : nullptr;
 }
 
+std::optional<DisplayResolution> MacHeadlessDisplay::CustomLimit(CGDirectDisplayID id) {
+  if (id == kCGNullDirectDisplay || id != exact_display.load()) return std::nullopt;
+  return virtual_display::kLimit;
+}
+
+bool MacHeadlessDisplay::Show(CGDirectDisplayID id, const virtual_display::Mode& mode) {
+  if (!CustomLimit(id)) return false;
+  @autoreleasepool {
+    LiveDisplay backend{(__bridge CDVirtualDisplay*)live_display};
+    if (backend.screen && backend.screen.displayID == id && virtual_display::Show(backend, mode)) {
+      LOG_INFO("Headless virtual display shows {}x{} ({}x{} pixels)", mode.size.width, mode.size.height,
+               mode.pixels.width, mode.pixels.height);
+      return true;
+    }
+  }
+  exact_display = kCGNullDirectDisplay;
+  LOG_WARN("Headless virtual display could not show {}x{} ({}x{} pixels); only listed modes are offered now",
+           mode.size.width, mode.size.height, mode.pixels.width, mode.pixels.height);
+  return false;
+}
+
 void MacHeadlessDisplay::Release() {
   if (display_) {
+    live_display = nullptr;
+    exact_display = kCGNullDirectDisplay;
     // Snug waits at least 2.5 s before retiring a newly created screen. A
     // rapid settings toggle must not tear it down mid-registration in WindowServer.
     CFTypeRef retiring = display_;
@@ -173,6 +232,8 @@ void MacHeadlessDisplay::Update(bool enabled, bool capturing, int frame_rate) {
     CDVirtualDisplay* screen = CreateDisplay();
     if (screen) {
       display_ = CFBridgingRetain(screen);
+      live_display = display_;
+      exact_display = screen.displayID;
       release_after_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
       LOG_INFO("Created macOS headless virtual display: id={}", screen.displayID);
     } else {

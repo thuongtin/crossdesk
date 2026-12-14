@@ -10,7 +10,7 @@
 #include "interactive_desktop.h"
 #include "platform/windows/screen_capturer/display_resolution_win.h"
 #elif defined(__APPLE__)
-#include "platform/macos/screen_capturer/display_resolution_mac.h"
+#include "platform/macos/virtual_display/headless_display_resolution.h"
 #elif defined(__linux__) && !defined(__OHOS__)
 #include "platform/linux/screen_capturer/display_resolution_linux.h"
 #include "platform/linux/screen_capturer/screen_capturer_x11.h"
@@ -29,7 +29,7 @@ std::vector<DisplayResolutionInfo> QueryNative(const std::vector<DisplayInfo> &d
 #ifdef _WIN32
   return QueryWindowsDisplayResolutions(displays);
 #elif defined(__APPLE__)
-  return QueryMacDisplayResolutions(displays);
+  return QueryMacHostResolutions(displays);
 #elif defined(__linux__) && !defined(__OHOS__)
   return QueryLinuxDisplayResolutions(displays);
 #else
@@ -43,7 +43,7 @@ std::function<bool()> CaptureNative(const std::vector<DisplayInfo> &displays,
 #ifdef _WIN32
   return CaptureWindowsDisplayResolution(displays, change);
 #elif defined(__APPLE__)
-  return CaptureMacDisplayResolution(displays, change);
+  return CaptureMacHostResolution(displays, change);
 #elif defined(__linux__) && !defined(__OHOS__)
   return CaptureLinuxDisplayResolution(displays, change);
 #else
@@ -58,7 +58,7 @@ bool ApplyNative(const std::vector<DisplayInfo> &displays, const DisplayResoluti
 #ifdef _WIN32
   return ApplyWindowsDisplayResolution(displays, change, recover);
 #elif defined(__APPLE__)
-  return ApplyMacDisplayResolution(displays, change, pixel_size);
+  return ApplyMacHostResolution(displays, change, pixel_size);
 #elif defined(__linux__) && !defined(__OHOS__)
   return ApplyLinuxDisplayResolution(displays, change);
 #else
@@ -170,8 +170,10 @@ bool GuiRuntime::DisplayResolutionsReadyForCapture(const std::string &id) {
       });
 }
 
-bool GuiRuntime::ApplyHostDisplayResolution(const DisplayResolutionChange &change,
+bool GuiRuntime::ApplyHostDisplayResolution(DisplayResolutionChange change,
                                             std::optional<DisplayResolution> pixel_size) {
+  // Chế độ phải trả về có thể là một kích thước tự dựng: chỉ có số pixel mới cho biết host dựng lại được nó.
+  change.pixel_size = pixel_size;
   const auto available = QueryHostDisplayResolutions();
   const auto selected = std::find_if(available.begin(), available.end(),
       [&](const auto &info) { return SupportsDisplayResolution(info, change); });
@@ -198,7 +200,7 @@ bool GuiRuntime::ApplyControllerResolution(const PendingDisplayResolution &comma
     return true;
   }
   const auto before = QueryHostDisplayResolutions();
-  if (!ApplyHostDisplayResolution(change)) return false;
+  if (!ApplyHostDisplayResolution(change, change.pixel_size)) return false;
   if (change.reason == DisplayResolutionReason::kPicked) {
     matched_displays_.Fix(change.display_key);
     return true;
