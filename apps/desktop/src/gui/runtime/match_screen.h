@@ -123,6 +123,7 @@ class Matcher {
     const auto* display = Aim(session, displays, now);
     if (!display || handled_ || now - since_ < kSettleMs) return std::nullopt;
     handled_ = true;
+    passive_ = false;
     const auto mode = Choose(*display, session.area);
     if (!mode || *mode == display->current) return std::nullopt;
     // Màn hình không ở chế độ nào viewer này đã đặt: host đã tự trả lại, hoặc người khác vừa đổi. Chế độ
@@ -140,6 +141,13 @@ class Matcher {
   // gì mới, nên không đổi chế độ của màn hình người kia đang dùng, cho tới khi cửa sổ đổi cỡ hoặc người
   // dùng tự chọn tab. Điều họ vừa muốn mà chưa kịp xin thì vẫn được xin.
   void Follow(int display) { followed_ = display; }
+
+  // Người dùng bấm chọn một tab. Bấm đúng tab mà cửa sổ vừa tự đi theo thì đích không đổi, nhưng giờ họ
+  // đã muốn dùng màn hình đó.
+  void Pick() {
+    followed_.reset();
+    if (passive_) handled_ = passive_ = false;
+  }
 
  private:
   struct Changed {
@@ -163,7 +171,8 @@ class Matcher {
     if (resized || target_->display_key != found->display_key) {
       target_ = Target{found->display_key, session.area};
       since_ = now;
-      if (resized || followed_ != session.display) handled_ = false;
+      passive_ = !resized && followed_ == session.display;
+      if (!passive_) handled_ = false;
     }
     followed_.reset();
     return &*found;
@@ -172,7 +181,7 @@ class Matcher {
   void ForgetTarget() {
     target_.reset();
     followed_.reset();
-    handled_ = false;
+    handled_ = passive_ = false;
   }
 
   // Host đã nhận yêu cầu gần nhất: chế độ trước đó không còn là của viewer này nữa.
@@ -205,6 +214,7 @@ class Matcher {
   std::optional<Target> target_;
   int64_t since_ = 0;
   bool handled_ = false;
+  bool passive_ = false;  // đích hiện tại là màn hình mà tab tự đi theo, người dùng chưa chọn
   std::optional<int> followed_;
   std::map<std::string, Changed> changed_;
 };

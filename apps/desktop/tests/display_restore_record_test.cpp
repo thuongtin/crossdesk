@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 
 #include "display_keeper_checks.h"
 #include "gui/runtime/display_restore_record.h"
+#include "platform/windows/screen_capturer/display_placement.h"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -54,13 +56,18 @@ bool Contains(const std::vector<DisplayResolution>& modes, const DisplayResoluti
 constexpr int kSessionRate = 60;
 const std::vector<int> kOwnerRates{60, 120, 144};
 
+struct NativeMode {
+  DisplayResolution size;
+  int rate = kSessionRate;
+  int density = 0;  // khác 0: màn hình báo cả số pixel (macOS)
+};
+
 struct Monitor {
   std::string key;
   DisplayResolution mode, owner_mode;
   int rate = kSessionRate;
-  // Chế độ (kể cả tần số quét) mà phiên đang giữ để trả lại.
-  std::optional<std::pair<DisplayResolution, int>> captured;
-  int density = 0;  // khác 0: màn hình báo cả số pixel (macOS)
+  std::optional<NativeMode> captured;  // chế độ mà phiên đang giữ để trả lại
+  int density = 0, owner_density = 0;
   bool present = true;
   bool touched = false;  // người ngồi ở host đã đổi chế độ ngay trong lúc phiên đang giữ màn hình này
   int refusals_left = 0;  // số lần trả lại còn thất bại, luôn ít hơn mức bỏ cuộc
@@ -74,7 +81,7 @@ class Host {
       monitor.key = "sample-monitor-" + std::to_string(index);
       monitor.mode = monitor.owner_mode = Pick(kOwnerModes);
       monitor.rate = kOwnerRates[rng_.Range(0, 2)];
-      monitor.density = rng_.Range(0, 1) ? 2 : 0;
+      monitor.density = monitor.owner_density = rng_.Range(0, 1) ? 2 : 0;
       monitors_.push_back(monitor);
     }
     Start();
@@ -96,6 +103,7 @@ class Host {
     for (int tick = 0; tick < 2 * RecordedDisplayRestoration::kMaxAttempts; ++tick) Recover();
     for (const auto& monitor : monitors_) {
       ok_ &= Expect(Contains(kOwnerModes, monitor.mode), At() + monitor.key + " is stuck at " + Text(monitor.mode));
+      ok_ &= Expect(monitor.density == monitor.owner_density, At() + monitor.key + " is stuck at another pixel density");
       ok_ &= Expect(monitor.touched || monitor.mode == monitor.owner_mode,
                     At() + monitor.key + " is at " + Text(monitor.mode) + ", its owner chose " +
                         Text(monitor.owner_mode));
@@ -121,6 +129,8 @@ class Host {
     app_ = std::make_unique<RecordedDisplayRestoration>();
     for (auto& monitor : monitors_) {
       monitor.refusals_left = trouble_ ? rng_.Range(0, 2) : 0;
+      // Chỉ macOS có mật độ khác nhau cho cùng kích thước, và macOS tự trả chế độ khi tiến trình chết.
+      if (monitor.captured && monitor.density != monitor.owner_density) Set(monitor, *monitor.captured);
       monitor.captured.reset();
     }
     app_->Load(disk_, [this](const std::string& text) {
@@ -132,7 +142,13 @@ class Host {
     });
   }
 
-  bool SetMode(std::size_t index, DisplayResolution mode, bool restoring, int rate = kSessionRate) {
+  static void Set(Monitor& monitor, const NativeMode& mode) {
+    monitor.mode = mode.size;
+    monitor.rate = mode.rate;
+    monitor.density = mode.density;
+  }
+
+  bool SetMode(std::size_t index, const NativeMode& mode, bool restoring) {
     auto& monitor = monitors_[index];
     MaybeKill();
     if (!monitor.present) return false;
@@ -140,8 +156,7 @@ class Host {
       if (restoring) --monitor.refusals_left;
       return false;
     }
-    monitor.mode = mode;
-    monitor.rate = rate;
+    Set(monitor, mode);
     MaybeKill();
     return true;
   }
@@ -174,10 +189,10 @@ class Host {
       const auto& monitor = monitors_[index];
       ok_ &= Expect(Contains(kSessionModes, monitor.mode),
                     At() + "replaced " + Text(monitor.mode) + ", which the person at the host chose");
-      ok_ &= Expect(pixel_size.has_value() == (monitor.density != 0) &&
-                        (!pixel_size || pixel_size->width == change.resolution.width * monitor.density),
+      ok_ &= Expect(pixel_size.has_value() == (monitor.owner_density != 0) &&
+                        (!pixel_size || pixel_size->width == change.resolution.width * monitor.owner_density),
                     At() + "lost the pixel size of the original mode");
-      return SetMode(index, change.resolution, true);
+      return SetMode(index, {change.resolution, kSessionRate, monitor.owner_density}, true);
     });
   }
 
@@ -187,21 +202,27 @@ class Host {
     const auto& display = displays[rng_.Range(0, int(displays.size()) - 1)];
     const auto index = Index(display.display_key);
     auto& monitor = monitors_[index];
-    const auto before = monitor.mode;
-    const int rate = monitor.rate;
+    const NativeMode before{monitor.mode, monitor.rate, monitor.density};
     // Viewer cũng có thể xin lại đúng kích thước gốc, như khi tắt "Match my screen".
     const auto captured = monitor.captured;
     const bool back = captured && rng_.Range(0, 3) == 0;
     const bool refused = monitor.refusals_left > 0;
-    const auto next = back ? captured->first : Pick(kSessionModes);
+    NativeMode next{back ? captured->size : Pick(kSessionModes), kSessionRate, monitor.density};
+    // Viewer vừa kết nối đòi cả số pixel mà nó đã nhớ, có khi khác mật độ của chế độ gốc.
+    std::optional<DisplayResolution> pixel_size;
+    if (monitor.density && rng_.Range(0, 1)) {
+      next.density = rng_.Range(1, 2);
+      pixel_size = {next.size.width * next.density, next.size.height * next.density};
+    }
+    const bool original = back && (!pixel_size || next.density == captured->density);
     bool changed = false;
     const bool accepted = app_->Apply(
-        display.CurrentPreference(), next,
+        display.CurrentPreference(), next.size, pixel_size,
         [&]() -> DisplayResolutionRestoration::Restore {
           if (Trouble(20)) return {};
-          monitors_[index].captured = {before, rate};
-          return [this, index, before, rate] {
-            if (!SetMode(index, before, true, rate)) return false;
+          monitors_[index].captured = before;
+          return [this, index, before] {
+            if (!SetMode(index, before, true)) return false;
             monitors_[index].captured.reset();
             return true;
           };
@@ -213,11 +234,13 @@ class Host {
           return changed;
         });
     const bool returned = captured && !monitor.captured;
-    ok_ &= Expect(accepted == (changed || (back && returned)), At() + "reported the wrong result of a change");
-    ok_ &= Expect(!accepted || monitor.mode == next, At() + "accepted a change that never happened");
-    ok_ &= Expect(!accepted || !back || refused || monitor.rate == captured->second,
-                  At() + "went back to " + Text(next) + " at " + std::to_string(monitor.rate) + " Hz instead of " +
-                      std::to_string(captured ? captured->second : 0) + " Hz");
+    ok_ &= Expect(accepted == (changed || (original && returned)), At() + "reported the wrong result of a change");
+    ok_ &= Expect(!accepted || monitor.mode == next.size, At() + "accepted a change that never happened");
+    ok_ &= Expect(!accepted || !pixel_size || monitor.density == next.density,
+                  At() + "accepted " + Text(next.size) + " at another pixel density than the viewer asked for");
+    ok_ &= Expect(!accepted || !original || refused || monitor.rate == captured->rate,
+                  At() + "went back to " + Text(next.size) + " at " + std::to_string(monitor.rate) +
+                      " Hz instead of " + std::to_string(captured ? captured->rate : 0) + " Hz");
   }
 
   void Step() {
@@ -233,6 +256,7 @@ class Host {
         if (!app_->Empty() || app_->NeedsRecovery()) monitor.touched = true;
         monitor.mode = monitor.owner_mode = Pick(kOwnerModes);
         monitor.rate = kOwnerRates[rng_.Range(0, 2)];
+        monitor.density = monitor.owner_density;
         return;
       case 6: monitor.present = !monitor.present; return;
       default: throw Killed{};
@@ -263,7 +287,7 @@ bool Examples() {
   const auto save = [&](const std::string& text) { disk = text; return true; };
   const auto change = [&](RecordedDisplayRestoration& app) {
     const auto before = display.current;
-    return app.Apply(display.CurrentPreference(), matched,
+    return app.Apply(display.CurrentPreference(), matched, std::nullopt,
                      [&] { return DisplayResolutionRestoration::Restore([&, before] { display.current = before; return true; }); },
                      [&] { display.current = matched; return true; });
   };
@@ -325,7 +349,7 @@ bool Examples() {
     const auto resize = [&](DisplayResolution next) {
       const auto before = display.current;
       const int before_rate = rate;
-      return app.Apply(display.CurrentPreference(), next,
+      return app.Apply(display.CurrentPreference(), next, std::nullopt,
                        [&] {
                          return DisplayResolutionRestoration::Restore([&, before, before_rate] {
                            display.current = before;
@@ -362,6 +386,63 @@ bool Examples() {
   for (std::size_t length = 1; length + 2 < crashed.size(); length += 7) broken.push_back(crashed.substr(0, length));
   for (const auto& text : broken)
     ok &= Expect(recover(text, 2, true) == 0 && display.current == matched, "acted on a broken record: " + text.substr(0, 60));
+  return ok;
+}
+
+// Màn hình tự dời chỗ mỗi khi ứng dụng đổi một chế độ, và thỉnh thoảng người ngồi ở host tự xếp lại. Chỉ
+// những màn hình họ đã dời mới được coi là do họ dời.
+bool Placements(uint64_t seed) {
+  SeededRng rng{seed};
+  const auto somewhere = [&] { return DisplayPosition{rng.Range(-3, 3) * 640, rng.Range(-1, 1) * 480}; };
+  const std::vector<std::wstring> names{L"sample-1", L"sample-2", L"sample-3"};
+  std::map<std::wstring, DisplayPosition> desktop, left;
+  std::map<std::wstring, bool> held, moved;
+  for (const auto& name : names) desktop[name] = somewhere();
+  std::wstring unplugged;
+  const auto locate = [&](const std::wstring& name) -> std::optional<DisplayPosition> {
+    if (name == unplugged) return std::nullopt;
+    return desktop[name];
+  };
+  DisplayPlacements placements;
+  bool ok = true;
+  for (int step = 0; step < 40; ++step) {
+    const auto& name = names[rng.Range(0, 2)];
+    switch (rng.Range(0, 4)) {
+      case 0:  // người ngồi ở host dời một màn hình
+        if (name != unplugged) desktop[name] = somewhere();
+        break;
+      case 1:
+        unplugged = rng.Range(0, 1) ? name : L"";
+        break;
+      default:
+        if (!held[name] && name != unplugged) {
+          placements.Hold(name, desktop[name]);
+          held[name] = true;
+          moved[name] = false;
+          left[name] = desktop[name];
+        }
+        for (const auto& other : names) moved[other] |= held[other] && other != unplugged && !(desktop[other] == left[other]);
+        const bool changes = rng.Range(0, 3) != 0;
+        const bool result = placements.Around(locate, [&] {
+          for (const auto& other : names)
+            ok &= Expect(placements.MovedByOwner(other) == (held[other] && moved[other]),
+                         "placement seed " + std::to_string(seed) + " step " + std::to_string(step) +
+                             (held[other] && moved[other] ? ": forgot that the owner moved a display"
+                                                          : ": took a shift by Windows for a wish of the owner"));
+          if (changes)
+            for (const auto& other : names)
+              if (rng.Range(0, 1)) desktop[other] = somewhere();
+          return changes;
+        });
+        ok &= Expect(result == changes, "lost the result of a change");
+        for (const auto& other : names)
+          if (other != unplugged) left[other] = desktop[other];
+        if (rng.Range(0, 2) == 0) {
+          placements.Release(name);
+          held[name] = false;
+        }
+    }
+  }
   return ok;
 }
 
@@ -430,6 +511,20 @@ bool WindowsRecovery() {
                "Windows gave up after a refused reset");
   ok &= Expect(!recover(Mode(2560, 1440, 60), true, true) && at(1280, 720),
                "Windows reported a mode that was never applied");
+  // Viewer trả lại chế độ gốc giữa phiên: về đúng tần số quét, và chỉ về vị trí gốc khi không ai dời màn hình.
+  auto first = Mode(2560, 1440, 144);
+  first.dmPosition = {2560, 0};
+  for (const bool moved : {false, true}) {
+    fake_refuses_modes = false;
+    fake_current = Mode(1280, 720, 60);
+    fake_current.dmPosition = {-1280, 0};
+    ok &= Expect(RestoreWindowsResolutionMode(L"sample", first, moved, api) && at(2560, 1440) &&
+                     fake_current.dmDisplayFrequency == 144 && fake_current.dmPosition.x == (moved ? -1280 : 2560),
+                 moved ? "Windows put back a display that its owner had moved"
+                       : "Windows did not put a shifted display back");
+  }
+  const auto position = LocateWindowsDisplay(api)(L"sample");
+  ok &= Expect(position && *position == DisplayPosition{-1280, 0}, "Windows reported another position");
   return ok;
 }
 #endif
@@ -443,7 +538,7 @@ int main() {
 #endif
   const uint64_t seeds = LongMode() ? 40000 : 4000;
   int failures = 0;
-  for (uint64_t seed = 1; seed <= seeds && failures < 5; ++seed) failures += !Host(seed).Run();
+  for (uint64_t seed = 1; seed <= seeds && failures < 5; ++seed) failures += !Host(seed).Run() || !Placements(seed);
   if (!ok || failures) return 1;
   std::cout << "display_restore_record_test passed\n";
   return 0;

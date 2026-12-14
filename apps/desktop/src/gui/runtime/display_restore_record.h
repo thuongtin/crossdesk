@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -54,13 +55,14 @@ class RecordedDisplayRestoration {
   }
 
   // Đổi một màn hình từ before sang next. Không ghi được bản ghi thì không đổi: lỡ ứng dụng chết, người
-  // ngồi ở host sẽ kẹt với chế độ của một phiên đã mất.
+  // ngồi ở host sẽ kẹt với chế độ của một phiên đã mất. pixel_size có giá trị khi viewer đòi đúng mật độ đó.
   template <typename Capture, typename Change>
-  bool Apply(const DisplayResolutionPreference& before, DisplayResolution next, Capture capture, Change change) {
-    // Viewer xin lại kích thước gốc: trả đúng chế độ gốc, vì nhiều chế độ cùng kích thước khác tần số quét.
+  bool Apply(const DisplayResolutionPreference& before, DisplayResolution next,
+             const std::optional<DisplayResolution>& pixel_size, Capture capture, Change change) {
+    // Viewer xin lại chế độ gốc: trả đúng chế độ gốc, vì nhiều chế độ cùng kích thước khác tần số quét.
     const auto held = Find(before.display_key);
     if (held != entries_.end() && !held->orphan && held->original.resolution == next &&
-        restoration_.RestoreOne(before.display_key)) {
+        (!pixel_size || held->original.pixel_size == pixel_size) && restoration_.RestoreOne(before.display_key)) {
       Settle();
       return true;
     }

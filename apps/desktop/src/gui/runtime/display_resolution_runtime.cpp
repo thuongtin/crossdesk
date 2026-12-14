@@ -184,7 +184,8 @@ bool GuiRuntime::ApplyHostDisplayResolution(const DisplayResolutionChange &chang
   std::lock_guard lock(native_display_resolution_mutex);
   if (!DesktopAllowsModeChange()) return false;
   return display_resolution_restoration_.Apply(
-      selected->CurrentPreference(), change.resolution, [&] { return CaptureNative(displays, change); },
+      selected->CurrentPreference(), change.resolution, pixel_size,
+      [&] { return CaptureNative(displays, change); },
       [&] { return ApplyNative(displays, change, pixel_size, false); });
 }
 

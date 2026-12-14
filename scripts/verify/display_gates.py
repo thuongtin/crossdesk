@@ -120,6 +120,10 @@ MATCH_SCREEN_WIRING = {
          r"view\.window->invoke_save_match_screen\(false\);\s*\{\s*"
          r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
          r"props->screen_matcher_\.Keep\(view\.resolution_choices\.display_key\);"),
+        ("a click on a tab counts as a wish of this user, even when the tab was already selected",
+         r"!SwitchStreamDisplay\(view, view\.tab_displays\[tab\]\)\) return;\s*"
+         r"std::lock_guard lock\(view\.session->display_resolution_mutex_\);\s*"
+         r"view\.session->screen_matcher_\.Pick\(\);"),
         ("the record of changed displays is loaded at startup",
          r"LoadChangedDisplays\(path_manager_->GetCachePath\(\) / \"changed_displays\.json\"\);"),
     ],
@@ -135,10 +139,22 @@ MATCH_SCREEN_WIRING = {
          r"RestoreHostDisplayResolutions\(\);"),
         ("every change of a display goes through the record on disk",
          r"return display_resolution_restoration_\.Apply\(\s*selected->CurrentPreference\(\), change\.resolution, "
+         r"pixel_size,\s*"
          r"\[&\] \{ return CaptureNative\(displays, change\); \},\s*"
          r"\[&\] \{ return ApplyNative\(displays, change, pixel_size, false\); \}\);"),
         ("a recovery uses the mode that Windows keeps in its registry",
          r"return ApplyNative\(displays, change, pixel_size, true\);"),
+    ],
+    "apps/desktop/src/platform/windows/screen_capturer/display_resolution_win.h": [
+        ("the position of a Windows display is noted before the first change",
+         r"WindowsDisplayPlacements\(\)\.Hold\(device, \{original\.dmPosition\.x, original\.dmPosition\.y\}\);"),
+        ("a display that its owner moved stays where the owner put it",
+         r"placements\.Around\(LocateWindowsDisplay\(api\), \[&\] \{\s*"
+         r"return RestoreWindowsResolutionMode\(device\.c_str\(\), original,\s*"
+         r"placements\.MovedByOwner\(device\), api\);"),
+        ("a shift that Windows makes during a change is not taken for a wish of the owner",
+         r"WindowsDisplayPlacements\(\)\.Around\(LocateWindowsDisplay\(\), \[&\] \{\s*"
+         r"return recover \? RecoverWindowsResolutionMode"),
     ],
 }
 NATIVE_DISPLAY_CALL = re.compile(r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)DisplayResolutions?\(")

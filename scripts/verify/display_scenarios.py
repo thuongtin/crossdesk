@@ -17,6 +17,8 @@ RESTORE_RECORD = f"{APP}/gui/runtime/display_restore_record.h"
 PEER_EVENTS = f"{APP}/gui/runtime/peer_event_handler.cpp"
 RESOLUTION_STATE = f"{APP}/gui/runtime/display_resolution_state.h"
 RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
+PLACEMENT = f"{CAPTURE}/display_placement.h"
+RESOLUTION_WIN = f"{CAPTURE}/display_resolution_win.h"
 SETTINGS_STORE = f"{APP}/gui/features/settings/remote_display_settings_store.cpp"
 
 
@@ -134,11 +136,14 @@ SCENARIOS = [
     ("cpp/match_screen_test", 25, "original mode asked for again and again although the host refuses",
      [replace(MATCH_SCREEN, "      changed.returned = true;\n", "")], None),
     ("cpp/match_screen_test", 25, "viewer that changes the display another viewer has just selected",
-     [replace(MATCH_SCREEN, "      if (resized || followed_ != session.display) handled_ = false;\n",
-              "      handled_ = false;\n")], None),
+     [replace(MATCH_SCREEN, "      passive_ = !resized && followed_ == session.display;\n", "")], None),
     ("cpp/match_screen_test", 25, "wish of the user lost when the tab follows the host right after it",
-     [replace(MATCH_SCREEN, "      if (resized || followed_ != session.display) handled_ = false;\n",
-              "      handled_ = !resized && followed_ == session.display;\n")], None),
+     [replace(MATCH_SCREEN, "      if (!passive_) handled_ = false;\n", "      handled_ = passive_;\n")], None),
+    ("cpp/match_screen_test", 25, "click on the tab that the window followed to changes nothing",
+     [replace(MATCH_SCREEN, "    if (passive_) handled_ = passive_ = false;\n", "")], None),
+    ("cpp/match_screen_test", 25, "click on a matched tab that overrides the mode picked at the host",
+     [replace(MATCH_SCREEN, "    if (passive_) handled_ = passive_ = false;\n", "    handled_ = passive_ = false;\n")],
+     None),
     ("cpp/match_screen_test", 25, "window resized during a request that is never matched",
      [replace(MATCH_SCREEN, "      if (session.enabled && session.ready) Aim(session, displays, now);\n",
               "      if (session.enabled && session.ready && Aim(session, displays, now)) handled_ = true;\n")], None),
@@ -171,7 +176,14 @@ SCENARIOS = [
      [replace(RESTORE_RECORD, "ours = still_ours ? std::vector{before.resolution} : std::vector<DisplayResolution>{};\n",
               "ours = {before.resolution};\n")], None),
     ("cpp/display_restore_record_test", 25, "original size given back at another refresh rate",
-     [replace(RESTORE_RECORD, "        restoration_.RestoreOne(before.display_key)) {\n", "        false) {\n")], None),
+     [replace(RESTORE_RECORD, " && restoration_.RestoreOne(before.display_key)) {\n", " && false) {\n")], None),
+    ("cpp/display_restore_record_test", 25, "saved Retina density ignored at the original size",
+     [replace(RESTORE_RECORD, "(!pixel_size || held->original.pixel_size == pixel_size) && ", "")], None),
+    ("cpp/display_restore_record_test", 25, "display put back although its owner had moved it",
+     [replace(PLACEMENT, "held.moved = true;", "held.moved = false;")], None),
+    ("cpp/display_restore_record_test", 25, "display left where Windows had shifted it",
+     [replace(PLACEMENT, "      if (const auto position = locate(device)) held.left = *position;\n", "      (void)device;\n")],
+     None),
     ("cpp/display_restore_record_test", 25, "refresh rate of the original mode lost after a crash and a new session",
      [replace(RESTORE_RECORD, "(before.resolution == found->original.resolution || !Includes(found->ours, before.resolution))",
               "!Includes(found->ours, before.resolution)")], None),
@@ -207,9 +219,17 @@ SCENARIOS = [
               "  RestoreHostDisplayResolutions();\n")], None),
     ("match-screen-wiring", 25, "display changed without a record on disk",
      [replace(RESOLUTION_RUNTIME, "  return display_resolution_restoration_.Apply(\n"
-              "      selected->CurrentPreference(), change.resolution, [&] { return CaptureNative(displays, change); },\n"
+              "      selected->CurrentPreference(), change.resolution, pixel_size,\n"
+              "      [&] { return CaptureNative(displays, change); },\n"
               "      [&] { return ApplyNative(displays, change, pixel_size, false); });\n",
               "  return ApplyNative(displays, change, pixel_size, false);\n")], None),
+    ("match-screen-wiring", 25, "click on a tab that is not told to the matcher",
+     [replace(GUI_APPLICATION, "    view.session->screen_matcher_.Pick();\n", "")], None),
+    ("match-screen-wiring", 25, "old position of a Windows display replayed over the choice of its owner",
+     [replace(RESOLUTION_WIN, "placements.MovedByOwner(device), api);", "false, api);")], None),
+    ("match-screen-wiring", 25, "shift by Windows that counts as a choice of the owner",
+     [replace(RESOLUTION_WIN, "  return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {\n"
+              "    return recover ?", "  return ([&] {\n    return recover ?")], None),
     ("match-screen-wiring", 25, "release smoke that reads the modes of a real display",
      [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Query();\n", "")],
      None),

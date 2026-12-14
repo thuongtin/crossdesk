@@ -147,6 +147,7 @@ struct Viewer {
   // Đích mà viewer này nhắm tới lần gần nhất, và số lần nó còn được xin cho đích đó.
   bool aimed = false, was_enabled = false;
   int aimed_display = 0, allowance = 0, followed = -1;
+  bool passive = false;  // đích đó là màn hình tab tự đi theo, người dùng chưa chọn và chưa có yêu cầu nào
   Area aimed_area;
   int64_t aimed_at = 0;
 
@@ -240,7 +241,7 @@ class World {
       if (matching) viewer.allowance = 0;
       else if (viewer.was_enabled) viewer.allowance = int(host_.size());
       viewer.was_enabled = matching;
-      viewer.aimed = false;
+      viewer.aimed = viewer.passive = false;
       viewer.followed = -1;
       return;
     }
@@ -255,7 +256,17 @@ class World {
     viewer.aimed_display = viewer.display;
     viewer.aimed_area = viewer.area;
     viewer.aimed_at = now_;
+    viewer.passive = passive;
     if (!passive) viewer.allowance = 1;
+  }
+
+  // Người dùng bấm một tab, có khi đúng tab đang chọn. Chỉ được thêm lần xin nếu tab đó do viewer khác kéo tới.
+  void Pick(Viewer& viewer, int display) {
+    viewer.display = display;
+    viewer.matcher.Pick();
+    viewer.followed = -1;
+    if (viewer.passive) viewer.allowance = 1;
+    viewer.passive = false;
   }
 
   void RandomViewerEvent(Viewer& viewer) {
@@ -270,7 +281,7 @@ class World {
         }
         return;
       case 3:
-        viewer.display = rng_.Range(0, int(host_.size()) - 1);
+        Pick(viewer, rng_.Range(0, int(host_.size()) - 1));
         return;
       case 4: viewer.enabled = !viewer.enabled; return;
       case 5: viewer.visible = !viewer.visible; return;
@@ -333,6 +344,7 @@ class World {
     ok_ &= Expect(!viewer.request && (viewer.visible || !viewer.Matching()), At() + "asked while it must wait");
     ok_ &= Expect(SupportsDisplayResolution(host_[change->display_id], *change), At() + "asked for a mode not offered");
     ok_ &= Expect(--viewer.allowance >= 0, At() + "asked although nothing changed on its own side");
+    viewer.passive = false;
     if (viewer.Matching()) {
       ok_ &= Expect(change->display_id == viewer.display, At() + "changed a display that is not on screen");
       ok_ &= Expect(now_ - viewer.aimed_at >= Matcher::kSettleMs, At() + "asked while the window still moves");
@@ -448,6 +460,16 @@ bool MatcherExamples() {
     run(connecting, on, 0, 400);
     connecting.Follow(1);
     ok &= Expect(run(connecting, second, 400, 5000).has_value(), "a new session never matched the display it shows");
+    // Bấm đúng tab mà cửa sổ vừa tự đi theo: từ lúc đó người dùng muốn dùng màn hình này.
+    Matcher clicking;
+    run(clicking, on, 0, 5000);
+    clicking.Follow(1);
+    ok &= Expect(!run(clicking, second, 5000, 9000), "resized a display before its user picked the tab");
+    clicking.Pick();
+    ok &= Expect(run(clicking, second, 9000, 9100).has_value(), "ignored a click on the tab it had followed to");
+    // Bấm lại tab đã xin rồi thì không xin nữa: người ngồi ở host có thể vừa chọn chế độ khác.
+    clicking.Pick();
+    ok &= Expect(!run(clicking, second, 9100, 60000), "asked again for a tab that was already matched");
   }
   {
     // Ngắt kết nối thì host đã trả chế độ gốc. Lần kết nối sau, chế độ trùng với chế độ cũ là của người khác.

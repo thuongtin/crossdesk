@@ -13,11 +13,13 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "display_info.h"
 #include "display_label.h"
+#include "display_placement.h"
 #include <display_resolution.h>
 
 namespace crossdesk {
@@ -184,6 +186,43 @@ inline bool SameWindowsResolutionMode(const DEVMODEW &mode,
           mode.dmDisplayFixedOutput == original.dmDisplayFixedOutput);
 }
 
+// Chỗ của các màn hình mà ứng dụng đang đổi chế độ. Chỉ dùng khi đang giữ khoá đổi chế độ của host.
+inline DisplayPlacements &WindowsDisplayPlacements() {
+  static DisplayPlacements placements;
+  return placements;
+}
+
+inline DisplayPlacements::Locate
+LocateWindowsDisplay(const WindowsResolutionApi &api = {}) {
+  return [api](const std::wstring &device) -> std::optional<DisplayPosition> {
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &mode))
+      return std::nullopt;
+    return DisplayPosition{mode.dmPosition.x, mode.dmPosition.y};
+  };
+}
+
+// keep_position: người ngồi ở host đã tự xếp lại màn hình này, chỉ trả kích thước và tần số quét.
+inline bool RestoreWindowsResolutionMode(const wchar_t *device,
+                                         const DEVMODEW &original,
+                                         bool keep_position,
+                                         const WindowsResolutionApi &api = {}) {
+  DEVMODEW current{};
+  current.dmSize = sizeof(current);
+  if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &current)) return false;
+  if (SameWindowsResolutionMode(current, original)) return true;
+  auto mode = original;
+  if (keep_position) mode.dmPosition = current.dmPosition;
+  if (api.change(device, &mode, nullptr, CDS_TEST, nullptr) !=
+          DISP_CHANGE_SUCCESSFUL ||
+      api.change(device, &mode, nullptr, 0, nullptr) !=
+          DISP_CHANGE_SUCCESSFUL)
+    return false;
+  return api.enumerate(device, ENUM_CURRENT_SETTINGS, &current) &&
+         SameWindowsResolutionMode(current, original);
+}
+
 inline std::function<bool()> CaptureWindowsDisplayResolution(
     const std::vector<DisplayInfo> &displays,
     const DisplayResolutionChange &change,
@@ -198,24 +237,20 @@ inline std::function<bool()> CaptureWindowsDisplayResolution(
   DEVMODEW original{};
   original.dmSize = sizeof(original);
   if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &original)) return {};
+  WindowsDisplayPlacements().Hold(device, {original.dmPosition.x, original.dmPosition.y});
   return [device, key, original, api] {
     std::string current_key;
     // Resolve the native output, not a capture slot or stale HMONITOR. Never
     // apply a saved mode to a different monitor plugged into the same output.
     if (!WindowsResolutionDeviceKey(device, current_key) || current_key != key)
       return false;
-    DEVMODEW current{};
-    current.dmSize = sizeof(current);
-    if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &current)) return false;
-    if (SameWindowsResolutionMode(current, original)) return true;
-    auto mode = original;
-    if (api.change(device.c_str(), &mode, nullptr, CDS_TEST, nullptr) !=
-            DISP_CHANGE_SUCCESSFUL ||
-        api.change(device.c_str(), &mode, nullptr, 0, nullptr) !=
-            DISP_CHANGE_SUCCESSFUL)
-      return false;
-    return api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &current) &&
-           SameWindowsResolutionMode(current, original);
+    auto &placements = WindowsDisplayPlacements();
+    const bool restored = placements.Around(LocateWindowsDisplay(api), [&] {
+      return RestoreWindowsResolutionMode(device.c_str(), original,
+                                          placements.MovedByOwner(device), api);
+    });
+    if (restored) placements.Release(device);
+    return restored;
   };
 }
 
@@ -258,8 +293,10 @@ ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
                                        key) ||
       key != change.display_key)
     return false;
-  return recover ? RecoverWindowsResolutionMode(device.c_str(), change.resolution)
-                 : ApplyWindowsResolutionMode(device.c_str(), change.resolution);
+  return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {
+    return recover ? RecoverWindowsResolutionMode(device.c_str(), change.resolution)
+                   : ApplyWindowsResolutionMode(device.c_str(), change.resolution);
+  });
 }
 
 } // namespace crossdesk

@@ -3543,8 +3543,10 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
     SyncDisplayWindows(view);
   });
   stream->on_switch_display([this, &view](int tab) {
-    if (tab >= 0 && size_t(tab) < view.tab_displays.size())
-      SwitchStreamDisplay(view, view.tab_displays[tab]);
+    if (tab < 0 || size_t(tab) >= view.tab_displays.size() ||
+        !SwitchStreamDisplay(view, view.tab_displays[tab])) return;
+    std::lock_guard lock(view.session->display_resolution_mutex_);
+    view.session->screen_matcher_.Pick();
   });
   stream->on_send_shortcut([this, &view](slint::SharedString shortcut) {
     const auto& props = view.session;
