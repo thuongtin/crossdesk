@@ -109,6 +109,7 @@ if os.isdir(path.join(diagnostics_dir, "tests")) then
         set_languages("c++20")
         set_default(false)
         add_deps("crossdesk_diagnostics")
+        add_packages("nlohmann_json")
         add_files(path.join(diagnostics_dir, "tests/diagnostic_summary_test.cpp"))
     target_end()
 end

@@ -113,6 +113,31 @@ class ControllerLinkStats {
   std::unordered_map<std::string, Entry> entries_;
 };
 
+// Số liệu của một phiên host do chính tiến trình này giữ. Windows service dùng đúng hàm này để
+// dựng phần gửi sang giao diện desktop, nên hai nơi in cùng một nội dung cho cùng một phiên.
+inline diagnostics::HostLink LocalHostLink(const std::optional<ControllerLinkStats::Entry>& link,
+                                           bool lan, const char* capture) {
+  diagnostics::HostLink result;
+  result.path = DiagnosticPath(link ? link->mode : MiniRtcTraversalUnknown, lan);
+  if (link) {
+    if (result.path == diagnostics::Path::kRelay) result.relay_transport = link->relay_transport;
+    result.video_packets_sent = link->video_packets_sent;
+    result.rtt_ms = link->rtt_ms;
+    result.encoder = link->encoder;
+  }
+  result.capture_backend = capture ? capture : "";
+  return result;
+}
+
+inline void ApplyHostLink(const diagnostics::HostLink& link, diagnostics::Session& session) {
+  session.path = link.path;
+  session.relay_transport = link.relay_transport;
+  session.video_packets_sent = link.video_packets_sent;
+  session.rtt_ms = link.rtt_ms;
+  session.encoder = link.encoder;
+  session.capture_backend = link.capture_backend;
+}
+
 // Lần kết nối thất bại gần nhất mà người dùng đã thấy, ở bất kỳ đường nào: hộp thoại kết nối
 // theo ID, cảnh báo máy ngoại tuyến, hay quay số IP trực tiếp. Chỗ thất bại ghi luôn bản tiếng
 // Anh và tiếng Việt, nên báo cáo có đúng câu ở ngôn ngữ của nó dù hộp thoại đã đóng hay người

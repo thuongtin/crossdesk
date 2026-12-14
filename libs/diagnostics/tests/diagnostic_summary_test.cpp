@@ -2,18 +2,27 @@
 // cố định chèn bí mật ngẫu nhiên vào mọi trường tự do rồi khẳng định không bí mật nào lọt ra ở
 // cả bản tiếng Anh lẫn tiếng Việt, trong khi văn bản an toàn vẫn còn nguyên.
 //
+// Số liệu phiên host mà Windows service gửi sang giao diện desktop (host_links.h) cũng được kiểm
+// ở đây: mã hoá rồi đọc lại phải ra đúng mô hình, chỉ giữ mục đúng epoch, và trường sai kiểu từ
+// một service khác phiên bản chỉ mất trường đó.
+//
 // Chạy: diagnostic_summary_test [seed] [rounds]. Mặc định seed và số vòng cố định để kết quả
 // tất định; cổng diagnostic-redaction trong scripts/verify chạy đúng cấu hình mặc định này.
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <random>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "diagnostic_summary.h"
+#include "host_links.h"
 
 namespace diag = crossdesk::diagnostics;
 
@@ -430,6 +439,132 @@ void CheckSystemLabel(Generator& generator, std::size_t round) {
   Check(diag::Redact(label, {}) == label, where + ": \"" + label + "\" is redacted to \"" + diag::Redact(label, {}) + "\"");
 }
 
+
+bool SameLink(const diag::HostLink& left, const diag::HostLink& right) {
+  return left.epoch == right.epoch && left.path == right.path && left.relay_transport == right.relay_transport &&
+         left.video_packets_sent == right.video_packets_sent && left.rtt_ms == right.rtt_ms &&
+         left.encoder == right.encoder && left.capture_backend == right.capture_backend;
+}
+
+std::string Describe(const diag::HostLinks& links) {
+  std::string text;
+  for (const auto& [id, link] : links) {
+    text += id + "{epoch " + std::to_string(link.epoch) + ", path " + std::to_string(static_cast<int>(link.path)) +
+            ", relay " + link.relay_transport + ", packets " +
+            (link.video_packets_sent ? std::to_string(*link.video_packets_sent) : "-") + ", rtt " +
+            (link.rtt_ms ? std::to_string(*link.rtt_ms) : "-") + ", encoder " + link.encoder + ", capture " +
+            link.capture_backend + "} ";
+  }
+  return text.empty() ? "(none)" : text;
+}
+
+bool SameLinks(const diag::HostLinks& left, const diag::HostLinks& right) {
+  if (left.size() != right.size()) return false;
+  for (const auto& [id, link] : left) {
+    const auto found = right.find(id);
+    if (found == right.end() || !SameLink(link, found->second)) return false;
+  }
+  return true;
+}
+
+// Ví dụ cố định cho kênh trạng thái giữa Windows service và giao diện desktop.
+void TestHostLinks() {
+  diag::HostLink relay;
+  relay.epoch = 7;
+  relay.path = diag::Path::kRelay;
+  relay.relay_transport = "TLS";
+  relay.video_packets_sent = 1200;
+  relay.rtt_ms = 0;
+  relay.encoder = "NVENC H.264";
+  relay.capture_backend = "WGC";
+  diag::HostLink lan;
+  lan.epoch = 2;
+  lan.path = diag::Path::kLan;
+  const diag::HostLinks links{{"100200300", relay}, {"lan/7f3a", lan}};
+  const std::map<std::string, std::uint64_t> epochs{{"100200300", 7}, {"lan/7f3a", 2}};
+  const auto encoded = diag::EncodeHostLinks(links);
+  const auto decoded = diag::DecodeHostLinks(encoded, epochs);
+  Check(SameLinks(decoded, links), "host links round trip gives " + Describe(decoded));
+  // Phiên chưa có số liệu không gửi trường rỗng, để bên đọc cũ hay mới đều thấy "chưa biết".
+  const auto& sparse = encoded.at("lan/7f3a");
+  Check(sparse.size() == 2 && sparse.contains("epoch") && sparse.at("path") == "lan",
+        "host link without stats is encoded as " + sparse.dump());
+
+  // Lần kết nối lại cùng ID có epoch mới: số liệu của lần trước không được gắn vào nó.
+  Check(diag::DecodeHostLinks(encoded, {{"100200300", 8}}).empty(), "host link from an older epoch is kept");
+  Check(diag::DecodeHostLinks(encoded, {{"999888777", 7}}).empty(), "host link for an unmirrored controller is kept");
+  Check(diag::DecodeHostLinks(nlohmann::json::array(), epochs).empty(), "host links read from an array");
+  Check(diag::DecodeHostLinks(nlohmann::json(), epochs).empty(), "host links read from null");
+
+  // Service khác phiên bản: trường sai kiểu, đường đi lạ và trường mới chỉ mất phần đó.
+  auto odd = nlohmann::json::parse(R"({"100200300": {"epoch": 7, "path": "quic", "relay": 3, "packets_sent": -4,
+      "rtt_ms": 2000000, "encoder": ["x"], "capture": "DXGI", "jitter_ms": 5}, "lan/7f3a": {"epoch": "2"},
+      "555444333": 12})");
+  const auto partial = diag::DecodeHostLinks(odd, {{"100200300", 7}, {"lan/7f3a", 2}, {"555444333", 0}});
+  diag::HostLink expected;
+  expected.epoch = 7;
+  expected.capture_backend = "DXGI";
+  Check(partial.size() == 1 && SameLinks(partial, {{"100200300", expected}}),
+        "host links with odd fields give " + Describe(partial));
+}
+
+// Vòng có seed: bảng ngẫu nhiên đi qua mã hoá, qua dạng văn bản và CBOR (kênh cục bộ có thể dùng
+// một trong hai), rồi đọc lại với bảng epoch ngẫu nhiên. Kết quả phải đúng bằng mô hình: mọi mục
+// có epoch khớp, nguyên vẹn, và không mục nào khác. Sau đó làm hỏng kiểu của một trường ngẫu nhiên:
+// chỉ trường đó trở về mặc định.
+void CheckHostLinks(Generator& generator, std::size_t round) {
+  const std::string where = "host links round " + std::to_string(round);
+  diag::HostLinks links;
+  std::map<std::string, std::uint64_t> epochs;
+  const std::size_t count = generator.Below(6);
+  for (std::size_t index = 0; index < count; ++index) {
+    const auto id = generator.Below(4) ? generator.Digits(9) : "lan/" + generator.Chars("0123456789abcdef", 8);
+    diag::HostLink link;
+    link.epoch = generator.Below(3) ? generator.Below(1000) : std::uint64_t{1} << (32 + generator.Below(31));
+    link.path = static_cast<diag::Path>(generator.Below(4));
+    if (link.path == diag::Path::kRelay) link.relay_transport = generator.Pick({"", "UDP", "TCP", "TLS"});
+    if (generator.Below(4)) link.video_packets_sent = generator.Below(2) ? generator.Below(100000) : ~std::uint64_t{0};
+    if (generator.Below(3)) link.rtt_ms = static_cast<int>(generator.Below(1000001));
+    link.encoder = generator.Pick({"", "x264", "NVENC H.264", "AMF AV1", "VideoToolbox HEVC"});
+    link.capture_backend = generator.Pick({"", "WGC", "DXGI", "GDI", "ScreenCaptureKit", "PipeWire"});
+    links[id] = link;
+    // Desktop phản chiếu đúng lần kết nối này, một lần kết nối khác, hoặc chưa phản chiếu.
+    const std::size_t mirror = generator.Below(3);
+    if (mirror == 0) epochs[id] = link.epoch;
+    if (mirror == 1) epochs[id] = link.epoch + 1;
+  }
+  if (generator.Below(2)) epochs[generator.Digits(9)] = generator.Below(10);
+  diag::HostLinks model;
+  for (const auto& [id, link] : links)
+    if (const auto found = epochs.find(id); found != epochs.end() && found->second == link.epoch) model[id] = link;
+
+  const auto encoded = diag::EncodeHostLinks(links);
+  const auto text = nlohmann::json::parse(encoded.dump());
+  const auto binary = nlohmann::json::from_cbor(nlohmann::json::to_cbor(encoded));
+  for (const auto* value : {&encoded, &text, &binary}) {
+    const auto decoded = diag::DecodeHostLinks(*value, epochs);
+    Check(SameLinks(decoded, model), where + ": got " + Describe(decoded) + ", want " + Describe(model));
+  }
+  if (model.empty()) return;
+
+  auto broken = encoded;
+  auto target = model.begin();
+  std::advance(target, static_cast<std::ptrdiff_t>(generator.Below(model.size())));
+  const auto field = generator.Pick({"path", "relay", "packets_sent", "rtt_ms", "encoder", "capture"});
+  broken[target->first][field] = generator.Below(2) ? nlohmann::json::array() : nlohmann::json(-1);
+  auto expected = model;
+  auto& link = expected[target->first];
+  if (field == "path") link.path = diag::Path::kUnknown;
+  if (field == "relay") link.relay_transport.clear();
+  if (field == "packets_sent") link.video_packets_sent.reset();
+  if (field == "rtt_ms") link.rtt_ms.reset();
+  if (field == "encoder") link.encoder.clear();
+  if (field == "capture") link.capture_backend.clear();
+  const auto decoded = diag::DecodeHostLinks(broken, epochs);
+  Check(SameLinks(decoded, expected),
+        where + ": broken " + field + " gives " + Describe(decoded) + ", want " + Describe(expected));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -438,11 +573,14 @@ int main(int argc, char** argv) {
   TestRules();
   TestParsing();
   TestSystemLabel();
+  TestHostLinks();
   Generator generator(seed);
   Generator labels(seed + 1);
+  Generator links(seed + 2);
   for (std::size_t round = 0; round < rounds; ++round) {
     CheckCase(MakeCase(generator), round);
     CheckSystemLabel(labels, round);
+    CheckHostLinks(links, round);
   }
   if (failures) {
     std::fprintf(stderr, "%d diagnostic summary checks failed (seed %llu)\n", failures,

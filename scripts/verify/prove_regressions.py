@@ -111,6 +111,9 @@ DIAGNOSTIC_PLATFORM = "libs/diagnostics/src/platform_info.cpp"
 DIAGNOSTIC_SOURCES = "apps/desktop/src/gui/runtime/diagnostic_sources.h"
 RECEIVED_VIDEO_STATS = "apps/desktop/src/gui/runtime/received_video_stats.h"
 LAN_RUNTIME = "apps/desktop/src/gui/runtime/lan_runtime.cpp"
+HOST_LINKS = "libs/diagnostics/src/host_links.cpp"
+DIAGNOSTIC_RUNTIME = "apps/desktop/src/gui/runtime/diagnostic_runtime.cpp"
+LOCAL_HOST_APPLICATION = "apps/desktop/src/platform/windows/gui/application/local_host_application.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -309,6 +312,14 @@ SCENARIOS = [
     ("diagnostic-redaction", 13, "Linux label that keeps the whole kernel release (WSL reads \"Linux [IP][hidden]\")",
      [replace(DIAGNOSTIC_PLATFORM, " && Digit(kernel_release[index]) && parts < 3;) {",
               " && Digit(kernel_release[index]);) {")], None),
+    ("diagnostic-redaction", 13, "Windows service link details kept for an older connection epoch",
+     [replace(HOST_LINKS, "    if (!epoch || *epoch != mirrored) continue;\n", "    if (!epoch) continue;\n")], None),
+    ("diagnostic-redaction", 13, "negative packet count from the Windows service read as a huge number",
+     [replace(HOST_LINKS, "  if (found->is_number_integer() && found->get<std::int64_t>() >= 0)\n",
+              "  if (found->is_number_integer())\n")], None),
+    ("diagnostic-redaction", 13, "link detail with the wrong type from another service version throws",
+     [replace(HOST_LINKS, "  return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();\n",
+              "  return found != object.end() ? found->get<std::string>() : std::string();\n")], None),
     ("cpp/diagnostic_sources_test", 13, "frames decoded that also counts empty frames",
      [replace(RECEIVED_VIDEO_STATS, "    if (width <= 0 || height <= 0) return;\n    std::lock_guard lock(mutex_);\n"
               "    ++snapshot_.decoded;\n",
@@ -344,6 +355,26 @@ SCENARIOS = [
     ("cpp/diagnostic_sources_test", 13, "LAN error code glued to a translation without a trailing space",
      [replace(DIAGNOSTIC_SOURCES, "  if (!explanation.empty() && explanation.back() != ' ') explanation += ' ';\n", "")],
      None),
+    ("cpp/diagnostic_sources_test", 13, "relay transport printed on a direct host session",
+     [replace(DIAGNOSTIC_SOURCES,
+              "    if (result.path == diagnostics::Path::kRelay) result.relay_transport = link->relay_transport;\n",
+              "    result.relay_transport = link->relay_transport;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "capture backend left out when a link is copied into the report",
+     [replace(DIAGNOSTIC_SOURCES, "  session.capture_backend = link.capture_backend;\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "Windows service session reported without the service's link details",
+     [replace(DIAGNOSTIC_RUNTIME,
+              "    if (const auto found = mirrored.find(id); !local && found != mirrored.end()) link = found->second;\n",
+              "")], None),
+    ("cpp/diagnostic_sources_test", 13, "service link details that override the desktop's own stats",
+     [replace(DIAGNOSTIC_RUNTIME, "!local && found != mirrored.end()", "found != mirrored.end()")], None),
+    ("cpp/diagnostic_sources_test", 13, "Windows service status that never sends link details",
+     [replace(LOCAL_HOST_APPLICATION, '''      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()},
+      {"controller_diagnostics", diagnostics::EncodeHostLinks(links)}};
+''',
+              '''      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()}};
+''')], None),
+    ("cpp/diagnostic_sources_test", 13, "link details sent without the controller's connection epoch",
+     [replace(LOCAL_HOST_APPLICATION, '    link.epoch = info.at("epoch").get<uint64_t>();\n', "")], None),
     ("cpp/join_tracking_test", 5, "ConnectTo back to the untracked Join (stuck at P2P Connecting, kunkundi issue 598)",
      [replace(CONNECTION_RUNTIME,
               "MiniRtcStartTrackedJoin(props->peer_, remote_id_with_pwd.c_str(), props->join_attempt_, 30000);",

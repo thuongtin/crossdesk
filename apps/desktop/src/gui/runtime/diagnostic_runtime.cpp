@@ -160,20 +160,22 @@ diagnostics::Snapshot GuiRuntime::DiagnosticSnapshot() {
   }
 
   const char* capture = devices_.CaptureMethod();
+#ifdef _WIN32
+  // Phiên do Windows service giữ chỉ có bản phản chiếu ở đây; số liệu của nó đi kèm trạng thái
+  // mà service gửi sang. Service cũ không gửi phần này, phiên đó vẫn in "chưa biết" như trước.
+  const auto mirrored = MirroredHostLinks();
+#endif
   std::shared_lock lock(connection_status_mutex_);
   for (const auto& [id, status] : connection_status_) {
     diagnostics::Session session;
     session.role = diagnostics::Role::kHost;
     session.ice = gui_detail::DiagnosticIceState(status);
-    const auto link = controller_links_.Find(id);
-    session.path = gui_detail::DiagnosticPath(link ? link->mode : MiniRtcTraversalUnknown, id.rfind("lan/", 0) == 0);
-    if (link) {
-      if (session.path == diagnostics::Path::kRelay) session.relay_transport = link->relay_transport;
-      session.video_packets_sent = link->video_packets_sent;
-      session.rtt_ms = link->rtt_ms;
-      session.encoder = link->encoder;
-    }
-    session.capture_backend = capture ? capture : "";
+    const auto local = controller_links_.Find(id);
+    auto link = gui_detail::LocalHostLink(local, id.rfind("lan/", 0) == 0, capture);
+#ifdef _WIN32
+    if (const auto found = mirrored.find(id); !local && found != mirrored.end()) link = found->second;
+#endif
+    gui_detail::ApplyHostLink(link, session);
     secrets.push_back(id);
     if (const auto host = controller_hosts_.find(id); host != controller_hosts_.end()) {
       secrets.push_back(host->second.name);

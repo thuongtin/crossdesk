@@ -47,6 +47,21 @@ struct Session {
   std::string remote_system;
 };
 
+// Phần số liệu của một phiên host mà chỉ tiến trình giữ kết nối MiniRTC mới đo được: đường đi,
+// gói video đã gửi, RTT, bộ mã hoá và cách chụp màn hình. Trên Windows có cài service, service
+// giữ phiên còn giao diện desktop chỉ có bản phản chiếu, nên service gửi phần này sang qua kênh
+// trạng thái cục bộ (xem host_links.h).
+struct HostLink {
+  // Lần kết nối của máy điều khiển mà số liệu thuộc về; 0 khi số liệu đo tại chỗ.
+  std::uint64_t epoch = 0;
+  Path path = Path::kUnknown;
+  std::string relay_transport;
+  std::optional<std::uint64_t> video_packets_sent;
+  std::optional<int> rtt_ms;
+  std::string encoder;
+  std::string capture_backend;
+};
+
 struct Display {
   int width = 0;
   int height = 0;

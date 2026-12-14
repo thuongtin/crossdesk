@@ -1,7 +1,9 @@
 // Test của nguồn số liệu cho "Copy diagnostics": ánh xạ trạng thái MiniRTC, bộ đếm frame đã
-// giải mã, bảng báo cáo mạng theo từng máy điều khiển, và lỗi kết nối gần nhất. Phần ngẫu nhiên
-// dùng seed cố định và so với một mô hình viết tay, nên lỗi nào cũng lặp lại được. Riêng việc
-// mọi đường thất bại đều ghi lỗi gần nhất được kiểm ở mức mã nguồn, như join_tracking_test.
+// giải mã, bảng báo cáo mạng theo từng máy điều khiển, số liệu phiên host (tự đo hay do Windows
+// service gửi sang), và lỗi kết nối gần nhất. Phần ngẫu nhiên dùng seed cố định và so với một mô
+// hình viết tay, nên lỗi nào cũng lặp lại được. Riêng việc mọi đường thất bại đều ghi lỗi gần nhất,
+// và việc service gửi rồi desktop đọc số liệu phiên, được kiểm ở mức mã nguồn như
+// join_tracking_test (mã của service chỉ biên dịch trên Windows).
 //
 // Chạy: diagnostic_sources_test [seed]. CROSSDESK_VERIFY_LONG=1 chạy nhiều vòng hơn.
 #include <algorithm>
@@ -27,8 +29,12 @@
 
 namespace {
 
+using crossdesk::diagnostics::HostLink;
 using crossdesk::diagnostics::IceState;
 using crossdesk::diagnostics::Path;
+using crossdesk::diagnostics::Role;
+using crossdesk::diagnostics::Session;
+using crossdesk::gui_detail::ApplyHostLink;
 using crossdesk::gui_detail::ControllerLinkStats;
 using crossdesk::gui_detail::DiagnosticIceState;
 using crossdesk::gui_detail::DiagnosticPath;
@@ -36,6 +42,7 @@ using crossdesk::gui_detail::DiagnosticRtt;
 using crossdesk::gui_detail::DiagnosticText;
 using crossdesk::gui_detail::DirectFailureText;
 using crossdesk::gui_detail::LastConnectionFailure;
+using crossdesk::gui_detail::LocalHostLink;
 using crossdesk::gui_detail::ReceivedVideoStats;
 
 int failures = 0;
@@ -199,6 +206,64 @@ void CheckControllerLinks(std::mt19937_64& random, int rounds) {
   }
 }
 
+
+// Số liệu một phiên host từ bảng tự đo (hoặc không có), so với mô hình: phiên LAN luôn là LAN,
+// giao thức relay chỉ in khi đi relay, chưa có báo cáo mạng thì mọi số đo là "chưa biết", cách
+// chụp màn hình luôn đi kèm. Rồi chép vào phiên của báo cáo: đúng sáu trường đó đổi, phần còn lại
+// (vai trò, ICE, hệ thống bên kia) giữ nguyên.
+void CheckHostLinks(std::mt19937_64& random, int rounds) {
+  const char* captures[] = {nullptr, "", "WGC", "DXGI", "ScreenCaptureKit"};
+  const char* relays[] = {"", "UDP", "TCP", "TLS"};
+  const char* encoders[] = {"", "x264", "NVENC H.264", "AMF AV1"};
+  for (int round = 0; round < rounds; ++round) {
+    std::optional<ControllerLinkStats::Entry> entry;
+    if (random() % 4 != 0) {
+      entry.emplace();
+      entry->mode = static_cast<MiniRtcTraversalMode>(random() % 3);
+      entry->relay_transport = relays[random() % std::size(relays)];
+      entry->encoder = encoders[random() % std::size(encoders)];
+      entry->video_packets_sent = random() % 2 ? random() % 100000 : 0;
+      if (random() % 3 != 0) entry->rtt_ms = static_cast<int>(random() % 1000);
+    }
+    const bool lan = random() % 4 == 0;
+    const char* capture = captures[random() % std::size(captures)];
+    const auto link = LocalHostLink(entry, lan, capture);
+
+    const Path path = lan ? Path::kLan
+        : !entry ? Path::kUnknown
+        : entry->mode == MiniRtcTraversalP2P ? Path::kDirect
+        : entry->mode == MiniRtcTraversalRelay ? Path::kRelay : Path::kUnknown;
+    const std::string where = "host link round " + std::to_string(round);
+    Expect(link.epoch == 0, where + ": a local link has no epoch");
+    Expect(link.path == path, where + ": path");
+    Expect(link.relay_transport == (entry && path == Path::kRelay ? entry->relay_transport : std::string()),
+           where + ": relay transport only on the relay path");
+    Expect(link.video_packets_sent == (entry ? std::optional<std::uint64_t>(entry->video_packets_sent) : std::nullopt),
+           where + ": packets sent");
+    Expect(link.rtt_ms == (entry ? entry->rtt_ms : std::nullopt), where + ": round trip");
+    Expect(link.encoder == (entry ? entry->encoder : std::string()), where + ": encoder");
+    Expect(link.capture_backend == (capture ? capture : ""), where + ": capture backend");
+
+    Session session;
+    session.role = Role::kHost;
+    session.ice = IceState::kConnected;
+    session.remote_system = "Windows 11";
+    session.path = Path::kRelay;
+    session.relay_transport = "stale";
+    session.video_packets_sent = 99;
+    session.rtt_ms = 99;
+    session.encoder = "stale";
+    session.capture_backend = "stale";
+    ApplyHostLink(link, session);
+    Expect(session.role == Role::kHost && session.ice == IceState::kConnected && session.remote_system == "Windows 11",
+           where + ": applying a link must not touch the role, ICE state or remote system");
+    Expect(session.path == link.path && session.relay_transport == link.relay_transport &&
+               session.video_packets_sent == link.video_packets_sent && session.rtt_ms == link.rtt_ms &&
+               session.encoder == link.encoder && session.capture_backend == link.capture_backend,
+           where + ": applying a link must copy every link field");
+  }
+}
+
 // Mô hình của LastConnectionFailure: lần ghi mới nhất có chữ thắng, câu rỗng bỏ qua, thiếu một
 // ngôn ngữ thì lấy bản còn lại. Chữ ngẫu nhiên lấy từ một tập nhỏ để có cả lần ghi trùng nhau.
 void CheckLastFailure(std::mt19937_64& random, int rounds) {
@@ -325,6 +390,39 @@ void CheckFailureWiring() {
          "the direct IP failure must be recorded in English and Vietnamese");
 }
 
+
+// Trên Windows có service, phiên ID do service giữ; desktop chỉ phản chiếu nên tự nó không đo được
+// đường đi, gói, RTT, bộ mã hoá hay cách chụp. Service phải gửi số liệu của từng phiên kèm epoch
+// trong trạng thái, desktop phải đọc nó theo epoch đang phản chiếu, và báo cáo phải dùng nó khi
+// không có số liệu tự đo.
+void CheckMirrorWiring() {
+  const auto host = ReadSource("apps/desktop/src/platform/windows/gui/application/local_host_application.cpp");
+  const auto runtime = ReadSource("apps/desktop/src/gui/runtime/diagnostic_runtime.cpp");
+  if (host.empty() || runtime.empty()) {
+    Expect(false, "the Windows host and diagnostics sources must be readable from the repo root");
+    return;
+  }
+  const auto publish = Body(host, "void GuiRuntime::PublishLocalHostStatus()");
+  Expect(Contains(publish, "autolink=gui_detail::LocalHostLink(controller_links_.Find(id),"
+                           "id.rfind(\"lan/\",0)==0,capture);link.epoch=info.at(\"epoch\").get<uint64_t>();"
+                           "links[id]=std::move(link);"),
+         "the service must send each mirrored session's link details with its epoch");
+  Expect(Contains(publish, "{\"controller_diagnostics\",diagnostics::EncodeHostLinks(links)}"),
+         "the service status must carry the encoded link details");
+  Expect(Contains(publish, "{\"config\",\"trusted\",\"controllers\",\"controller_diagnostics\"}"),
+         "unchanged link details must be left out of a heartbeat like other large fields");
+  const auto mirrored = Body(host, "diagnostics::HostLinks GuiRuntime::MirroredHostLinks()");
+  Expect(Contains(mirrored, "epochs=mirrored_controllers_;") &&
+             Contains(mirrored, "returndiagnostics::DecodeHostLinks(*found,epochs);"),
+         "the frontend must keep only link details for the epochs it mirrors");
+  const auto snapshot = Body(runtime, "diagnostics::Snapshot GuiRuntime::DiagnosticSnapshot()");
+  Expect(Contains(snapshot, "constautomirrored=MirroredHostLinks();") &&
+             Contains(snapshot, "if(constautofound=mirrored.find(id);!local&&found!=mirrored.end())"
+                                "link=found->second;") &&
+             Contains(snapshot, "gui_detail::ApplyHostLink(link,session);"),
+         "a mirrored host session must take the service's link details");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -337,8 +435,10 @@ int main(int argc, char** argv) {
   CheckRtt(random, rounds * 10);
   CheckDecodedCounter(random, rounds);
   CheckControllerLinks(random, rounds);
+  CheckHostLinks(random, rounds);
   CheckLastFailure(random, rounds);
   CheckFailureWiring();
+  CheckMirrorWiring();
   if (failures != 0) {
     std::fprintf(stderr, "%d diagnostic source checks failed (seed %llu)\n", failures,
                  static_cast<unsigned long long>(seed));

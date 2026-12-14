@@ -45,6 +45,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "platform/macos/gui/runtime/mac_permission_migration.h"
 #endif
 #ifdef _WIN32
+#include "host_links.h"
 #include "local_host_channel.h"
 #include "platform/windows/gui/runtime/session_microphone_defaults.h"
 #include "platform/windows/gui/runtime/vb_cable_setup.h"
@@ -405,6 +406,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool ForwardUserSessionData(const std::string& id, const std::string& stream,
                               const char* data, size_t size, bool trusted);
   void PublishLocalHostStatus();
+  // Link details the service sent for the sessions this frontend mirrors,
+  // kept only for the controller epochs mirrored right now.
+  diagnostics::HostLinks MirroredHostLinks();
   bool SendLocalHostCommand(nlohmann::json message);
 #endif
   bool UserSessionFeaturesAvailable() const {
