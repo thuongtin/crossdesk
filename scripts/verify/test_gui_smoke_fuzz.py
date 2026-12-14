@@ -24,6 +24,7 @@ import textwrap
 import time
 import unittest
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -820,6 +821,63 @@ class MacAccessibilityMemoryTest(unittest.TestCase):
         del handle
         gc.collect()
         self.assertEqual(self.count(element), before, "the copied element leaked")
+
+
+@unittest.skipIf(os.name == "nt", "screencapture and flock are not on Windows")
+class MacCaptureTest(unittest.TestCase):
+    """screencapture giả hỏng đúng như bản thật: một lệnh khác đang chụp thì không tạo được ảnh."""
+
+    # Thư mục busy là "đang có người chụp"; tệp failures chứa số lần còn phải hỏng trước khi chụp được.
+    FAKE = """\
+        #!/bin/sh
+        for last; do :; done
+        refuse() { echo "could not create image from window" >&2; exit 1; }
+        echo shot >> "$FAKE_ROOT/calls"
+        left=$(cat "$FAKE_ROOT/failures" 2>/dev/null || echo 0)
+        if [ "$left" -gt 0 ]; then echo $((left - 1)) > "$FAKE_ROOT/failures"; refuse; fi
+        mkdir "$FAKE_ROOT/busy" 2>/dev/null || refuse
+        sleep 0.05
+        cp "$FAKE_ROOT/image.bmp" "$last"
+        rmdir "$FAKE_ROOT/busy"
+        """
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="crossdesk-capture-test-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        tool = self.root / "screencapture"
+        tool.write_text(textwrap.dedent(self.FAKE))
+        tool.chmod(0o755)
+        self.pixels = bgra_pattern(2, 2)
+        (self.root / "image.bmp").write_bytes(ImageTest.bmp(2, -2, self.pixels))
+        environment = {"PATH": f"{self.root}{os.pathsep}{os.environ['PATH']}", "FAKE_ROOT": str(self.root)}
+        for patch in (mock.patch.dict(os.environ, environment),
+                      mock.patch.object(macos, "CAPTURE_LOCK", self.root / "lock"),
+                      mock.patch.object(macos, "CAPTURE_RETRY_SECONDS", 0)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def backend(self, name):
+        backend = macos.Backend.__new__(macos.Backend)
+        backend.capture_path = self.root / f"{name}.bmp"
+        backend._window_records = lambda: [(7, name, 2, 1.0)]
+        return backend
+
+    def test_runs_that_share_a_machine_take_turns(self):
+        with mock.patch.object(macos, "CAPTURE_ATTEMPTS", 1), ThreadPoolExecutor(6) as pool:
+            runs = [pool.submit(self.backend(f"run {index}").captures) for index in range(12)]
+            images = [run.result()[0] for run in runs]
+        self.assertEqual({bytes(image.pixels) for image in images}, {bytes(self.pixels)})
+
+    def test_a_capture_of_another_program_only_delays_the_image(self):
+        (self.root / "failures").write_text("3")
+        self.assertEqual(len(self.backend("late").captures()), 1)
+        self.assertEqual(len((self.root / "calls").read_text().split()), 4)
+
+    def test_a_window_that_never_gives_an_image_still_fails_the_run(self):
+        (self.root / "failures").write_text("99")
+        with self.assertRaisesRegex(fuzz.FuzzFailure, "could not create image from window"):
+            self.backend("dead").captures()
+        self.assertEqual(len((self.root / "calls").read_text().split()), macos.CAPTURE_ATTEMPTS)
 
 
 class WindowsBackendTest(unittest.TestCase):

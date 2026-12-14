@@ -296,6 +296,9 @@ Backend:
   Terminal chạy cổng cần quyền Accessibility và Screen Recording; thiếu thì cổng FAIL ngay với lời nhắn cấp quyền.
   Mỗi giá trị copy ra từ Accessibility được `CFRelease` ngay khi đổi sang Python; phần tử của một lần đọc cây được
   giữ (`CFRetain`) đúng bằng thời gian lần đọc đó còn được dùng, nên bộ nhớ của fuzzer không tăng theo số bước.
+  Từ ba lệnh `screencapture` cùng chạy trở lên, macOS trả "could not create image from window" cho một phần trong số
+  đó, nên nhiều lượt verify trên một máy chụp lần lượt qua một khoá chung của user; lệnh chụp của chương trình khác
+  chen vào thì được thử lại tối đa năm lần.
 - Windows (`gui_smoke_windows.py`): UI Automation qua trợ lý PowerShell `gui_smoke_windows_uia.ps1` (Invoke,
   Toggle, Value, ExpandCollapse), `SetWindowPos` với `SWP_NOACTIVATE` và `WM_CLOSE`. Lượt verify qua ssh chạy
   trong session 0: cửa sổ và cây UIA có thật nhưng không có màn hình, Windows không gửi `WM_PAINT` và mọi ảnh chụp
