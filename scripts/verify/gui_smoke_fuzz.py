@@ -64,6 +64,11 @@ TITLE_BAR_POINTS = 40
 
 EXPECT_TIMEOUT = 4.0
 START_TIMEOUT = 40.0
+# Slint bỏ im lặng một thao tác accessibility khi thành phần chứa phần tử vừa được dựng lại (id cũ không còn
+# trong cây), dù hệ điều hành đã báo thao tác thành công; chuột thật không gặp chuyện này. Máy càng bận thì
+# khoảng hở giữa lúc đọc cây và lúc bấm càng rộng. Mỗi lượt chỉ được bấm lại ngần này lần, để nút hay bị bỏ
+# thật trong app vẫn làm lượt chạy trượt.
+MAX_REPEATED_PRESSES = 2
 SETTLE_SECONDS = 0.5
 
 MAIN_WINDOW = "main"
@@ -403,6 +408,7 @@ class Run:
         self.trace = trace
         self.seen = set()
         self.visited = set()
+        self.repeated_presses = 0
 
     def snapshot(self):
         return classify(self.backend.windows(), self.labels)
@@ -516,10 +522,32 @@ class Run:
             def arrived(states):
                 return target_window in states and states[target_window][1].name == action.expect
             states, last = self.wait_for(arrived, EXPECT_TIMEOUT)
+            if states is None and self.press_again(kind, action, screen):
+                states, last = self.wait_for(arrived, EXPECT_TIMEOUT)
         if states is None:
             raise FuzzFailure(f"after {action.describe()} on {kind}:{screen.name} expected "
                               f"{target_window}:{action.expect}, got {last}")
         return states
+
+    def press_again(self, kind, action, screen):
+        """Bấm lại một lần khi cú bấm đầu không đổi gì; trả về False nếu không được phép bấm lại.
+
+        Phần tử được tìm lại trong lần đọc mới, vì cú bấm trước mất đúng do phần tử cũ không còn trong cây.
+        """
+        if action.kind != "press" or self.repeated_presses >= MAX_REPEATED_PRESSES:
+            return False
+        states = self.snapshot()
+        if kind not in states or states[kind][1].name != screen.name:
+            return False
+        fresh = [element for found_kind, found, element in candidates(states, self.labels, self.aliases)
+                 if (found_kind, found) == (kind, action)]
+        if not fresh:
+            return False
+        self.repeated_presses += 1
+        self.trace[-1] += " (no effect, pressed once more)"
+        print(self.trace[-1], flush=True)
+        self.backend.press(fresh[0])
+        return True
 
 
 def describe(states):

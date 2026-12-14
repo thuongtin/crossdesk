@@ -85,6 +85,7 @@ class FakeApp:
         self.fault_after = fault_after
         self.extra_window = extra_window
         self.presses = 0
+        self.lost = False
         self.crash_checks = 0
         self.stopped = False
         # App giả đọc ngôn ngữ từ config.ini của hồ sơ, như app thật ở lần mở đầu.
@@ -130,6 +131,15 @@ class FakeApp:
         self.presses += 1
         if action is None or self.faulty("ignore-presses"):
             return
+        # "lose-one-press": đúng một cú bấm bị bỏ; "lose-first-presses": nút chuyển màn hình nào cũng phải bấm
+        # hai lần mới ăn. Chỉ tính cú bấm mà người dùng thấy được kết quả (màn hình đích khác màn hình đang mở).
+        target = action.window or kind
+        if action.expect not in (fuzz.ANY_SCREEN, fuzz.CLOSED, self.screens[target]):
+            lose = self.faulty("lose-one-press") or self.faulty("lose-first-presses")
+            if lose and not self.lost:
+                self.lost = True
+                return
+            self.lost = self.fault == "lose-one-press" and self.lost
         if action.window == fuzz.HUB_WINDOW:
             self.screens[fuzz.HUB_WINDOW] = self.screens[fuzz.HUB_WINDOW] or "hub"
         elif action.expect == fuzz.CLOSED:
@@ -257,6 +267,22 @@ class FuzzRunTest(unittest.TestCase):
 
     def test_press_that_does_nothing_is_caught(self):
         self.assert_caught("expected main:", fault="ignore-presses")
+
+    def test_one_lost_press_is_repeated_and_shown_in_the_trace(self):
+        """Slint bỏ im lặng cú bấm vào một phần tử vừa được dựng lại: bấm lại một lần, vết ghi rõ bước nào."""
+        for seed in range(1, 6):
+            plain, _ = run_fake(seed=seed)
+            trace, failure = run_fake(seed=seed, fault="lose-one-press", fault_after=2)
+            self.assertIsNone(failure, seed)
+            repeated = [line for line in trace if line.endswith(" (no effect, pressed once more)")]
+            self.assertEqual(len(repeated), 1, trace)
+            # Bấm lại không đổi chuỗi thao tác của seed và không tính là một bước mới.
+            self.assertEqual([line.replace(" (no effect, pressed once more)", "") for line in trace], plain)
+
+    def test_buttons_that_always_need_two_presses_are_caught(self):
+        for seed in range(1, 6):
+            trace = self.assert_caught("expected ", fault="lose-first-presses", seed=seed)
+            self.assertEqual(sum("pressed once more" in line for line in trace), fuzz.MAX_REPEATED_PRESSES)
 
     def test_english_ui_in_a_vietnamese_run_is_caught(self):
         self.assert_caught("shows English text instead of 'vi'", "vi", fault="english")
