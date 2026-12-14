@@ -91,6 +91,9 @@ MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
 IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
 BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
+SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
+SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cpp"
+PEER_MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
@@ -468,6 +471,156 @@ SCENARIOS = [
               "    return ForwardStats{admitted.delivered, admitted.delivered_bytes};\n")], None),
     ("cpp/udp_impairment_test", 5, "candidate rewrite that accepts a port outside 1..65535",
      [replace(ICE_REWRITE, "    if (mapped < 1 || mapped > 65535) return -1;\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume that shows the error at once instead of a grace period",
+     [replace(SESSION_RESUME, "    return phase_ == Phase::recovering && now < lost_at_ + policy_.grace_ms;\n",
+              "    return false;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that reconnects after the host disconnected the viewer",
+     [replace(SESSION_RESUME, "      if (link == Link::closed && !TakeHint(now)) {\n",
+              "      if (link == Link::closed && false) {\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that keeps retrying after the host rejected the password",
+     [replace(SESSION_RESUME, "    if (rejected) {\n      phase_ = Phase::gave_up;\n      return;\n    }\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume that retries past the 120 s window",
+     [replace(SESSION_RESUME, "    if (now >= deadline_) {\n", "    if (false) {\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that retries a password the user did not save",
+     [replace(SESSION_RESUME, "    if (!eligible_) {\n", "    if (false) {\n"),
+      replace(SESSION_RESUME, "      if (link == Link::failed && !eligible) {\n", "      if (false) {\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that retries without backoff",
+     [replace(SESSION_RESUME, "    next_attempt_at_ = now + Backoff();\n", "    next_attempt_at_ = now;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that replaces the peer before ICE can recover from Disconnected",
+     [replace(SESSION_RESUME, "now + (link == Link::disconnected ? policy_.settle_ms",
+              "now + (link == Link::disconnected ? 0")], None),
+    ("cpp/session_resume_test", 5, "session resume closed by a late report from a failed attempt peer",
+     [replace(SESSION_RESUME, "    if (attempts_ > 0) return;\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume that keeps retrying after the user closed the window",
+     [replace(SESSION_RESUME, "    in_flight_ = false;\n    phase_ = Phase::closed;\n  }\n", "    in_flight_ = false;\n  }\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that swaps the event handler while old peer callbacks still run",
+     [replace(SESSION_RESUME_RUNTIME, "    peer = std::exchange(props->peer_, nullptr);\n",
+              "    peer = std::exchange(props->peer_, nullptr);\n"
+              "    props->peer_events_ = std::make_shared<PeerEventHandler>(*this);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that reuses a saved password the user deleted",
+     [replace(SESSION_RESUME_RUNTIME,
+              "         props.history_store_->RecordGeneration(props.remote_id_) == props.history_generation_ &&\n",
+              "         true &&\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that reuses a saved password the user edited",
+     [replace(SESSION_RESUME_RUNTIME,
+              "         props.history_store_->PasswordRevision(props.remote_id_) ==\n"
+              "             props.history_password_revision_;\n", "         true;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that checks the saved password only once instead of before each attempt",
+     [replace(SESSION_RESUME_RUNTIME,
+              "  if (!ResumeEligible(*props)) {\n"
+              "    LOG_INFO(\"Session resume stopped: the saved password is no longer eligible\");\n"
+              "    props->resume_.Revoke();\n    GiveUpResume(props);\n    return;\n  }\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume Revoke that leaves the recovery running",
+     [replace(SESSION_RESUME, "    eligible_ = false;\n    if (phase_ != Phase::recovering) return;\n"
+              "    in_flight_ = false;\n    phase_ = Phase::gave_up;\n", "    eligible_ = false;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that clears a close notice the tracker has not seen yet",
+     [replace(SESSION_RESUME, "  const bool close_noticed = close_pending.exchange(false);\n",
+              "  const bool close_noticed = false;\n"),
+      replace(SESSION_RESUME, "  if (close_noticed && !kept) close_pending.store(true);\n",
+              "  if (kept) close_pending.store(false);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that takes the close flag after it reads the status",
+     [replace(SESSION_RESUME, "  const bool close_noticed = close_pending.exchange(false);\n"
+              "  const Status current = status.load();\n",
+              "  const Status current = status.load();\n"
+              "  const bool close_noticed = close_pending.exchange(false);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that swallows a close the tracker does not keep",
+     [replace(SESSION_RESUME, "  if (close_noticed && !kept) close_pending.store(true);\n",
+              "  if (close_noticed && false) close_pending.store(true);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume runtime that clears the close flag whenever recovery is active",
+     [replace(SESSION_RESUME_RUNTIME,
+              "  return auto_resume::ConsumeLink(props->remote_close_pending_, props->connection_status_,\n"
+              "                                  props->resume_hint_at_, props->resume_seen_status_, on_hint,\n"
+              "                                  on_change, keep);\n",
+              "  const auto status = props->connection_status_.load();\n"
+              "  if (const auto hint = props->resume_hint_at_.exchange(0)) on_hint(hint);\n"
+              "  if (status != props->resume_seen_status_) {\n"
+              "    props->resume_seen_status_ = status;\n    on_change(status);\n  }\n"
+              "  if (keep()) props->remote_close_pending_.store(false);\n  return keep();\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that takes the restart hint before it reads the status",
+     [replace(SESSION_RESUME, "  const bool close_noticed = close_pending.exchange(false);\n"
+              "  const Status current = status.load();\n"
+              "  if (const auto at = hint.exchange(0)) on_hint(at);\n",
+              "  if (const auto at = hint.exchange(0)) on_hint(at);\n"
+              "  const bool close_noticed = close_pending.exchange(false);\n"
+              "  const Status current = status.load();\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that hands the restart hint over after the status change",
+     [replace(SESSION_RESUME, "  if (const auto at = hint.exchange(0)) on_hint(at);\n"
+              "  if (current != seen) {\n    seen = current;\n    on_change(current);\n  }\n",
+              "  if (current != seen) {\n    seen = current;\n    on_change(current);\n  }\n"
+              "  if (const auto at = hint.exchange(0)) on_hint(at);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume runtime that takes the restart hint before ConsumeLink",
+     [replace(SESSION_RESUME_RUNTIME,
+              "  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };\n",
+              "  if (const auto hint = props->resume_hint_at_.exchange(0)) resume.OnResumeHint(hint);\n"
+              "  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that drops the restart hint the resumed peer sent with Connected",
+     [replace(SESSION_RESUME, "    if (hint_at_ < lost_at_) has_hint_ = false;\n",
+              "    has_hint_ = false;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that keeps a restart hint from before the outage after it reconnects",
+     [replace(SESSION_RESUME, "    if (hint_at_ < lost_at_) has_hint_ = false;\n", "")], None),
+    ("cpp/session_resume_test", 5, "viewer that drops back to the first display after reconnecting",
+     [replace(SESSION_RESUME, "        if (target > 0 && (host_display == 0 || host_display == target)) return {target, -1};\n",
+              "")], None),
+    ("cpp/session_resume_test", 5, "viewer that follows the display index, not its name, after the host restarts",
+     [replace(SESSION_RESUME, "      } else if (wanted_ >= 0 && !wanted_name_.empty()) {\n",
+              "      } else if (false) {\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that remembers the display only after clamping it to the empty list",
+     [replace(GUI_APPLICATION,
+              "    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load(),\n"
+              "                                                  props->host_display_.load());\n",
+              "")], None),
+    ("cpp/session_resume_test", 5, "viewer that takes the shared host display back from another viewer after reconnecting",
+     [replace(SESSION_RESUME, "        if (target > 0 && (host_display == 0 || host_display == target)) return {target, -1};\n",
+              "        if (target > 0) return {target, -1};\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that switches the host display before the first frame shows where it is",
+     [replace(SESSION_RESUME, "        if (host_display == kNoHostFrame) return {};\n", "")], None),
+    ("cpp/session_resume_test", 5, "viewer that overrides a display the user picked after reconnecting",
+     [replace(SESSION_RESUME, "      if (selected == 0) {\n", "      if (true) {\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that stays on the default tab while the host shows another viewer's display",
+     [replace(SESSION_RESUME, "        if (host_display > 0 && host_display < count) step.follow = host_display;\n", "")], None),
+    ("cpp/session_resume_test", 5, "viewer that follows a display the host does not have",
+     [replace(SESSION_RESUME, "        if (host_display > 0 && host_display < count) step.follow = host_display;\n",
+              "        if (host_display > 0) step.follow = host_display;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that remembers the followed display only on the next frame",
+     [replace(SESSION_RESUME, "    const int chosen = step.follow >= 0 ? step.follow : selected;\n",
+              "    const int chosen = selected;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that follows the host display by asking the host to switch",
+     [replace(GUI_APPLICATION, "  if (restore_display.follow >= 0) SelectStreamDisplay(view, restore_display.follow);\n",
+              "  if (restore_display.follow >= 0) SwitchStreamDisplay(view, restore_display.follow);\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that follows the host display in the tab only, leaving the resolution menu behind",
+     [replace(GUI_APPLICATION, "  props->first_frame_retry_ = {};\n  view.resolution_choices = {};\n",
+              "  props->first_frame_retry_ = {};\n")], None),
+    ("cpp/session_resume_test", 5, "new viewer window that ignores the display the host already shows",
+     [replace(SESSION_RESUME, "  bool waiting_ = true;\n", "  bool waiting_ = false;\n")], None),
+    ("cpp/session_resume_test", 5, "manual connect that replaces a given-up resume during the server cooldown",
+     [replace(SESSION_RESUME,
+              "  if (retry_after > 0) return ReconnectStep::wait_cooldown;\n"
+              "  if (resumed) return ReconnectStep::replace_session;\n",
+              "  if (resumed) return ReconnectStep::replace_session;\n"
+              "  if (retry_after > 0) return ReconnectStep::wait_cooldown;\n")], None),
+    ("cpp/session_resume_test", 5, "manual connect that never sees the server cooldown",
+     [replace(CONNECTION_RUNTIME, "                                                           stale->connection_auth_.Get().retry_after)\n",
+              "                                                           0)\n")], None),
+    ("cpp/session_resume_test", 5, "manual connect that restarts a running resume",
+     [replace(SESSION_RESUME, "  if (resumed && phase == Phase::recovering) return ReconnectStep::keep_resuming;\n", "")], None),
+    ("cpp/session_resume_test", 5, "manual connect that waits out the cooldown only for sessions that never resumed",
+     [replace(SESSION_RESUME, "  if (retry_after > 0) return ReconnectStep::wait_cooldown;\n",
+              "  if (retry_after > 0 && !resumed) return ReconnectStep::wait_cooldown;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that reads the host display one off from the stream name",
+     [replace(SESSION_RESUME, "  return number - 1;\n", "  return number;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that never tells the display keeper which display the host shows",
+     [replace(GUI_APPLICATION, "                                                  props->host_display_.load());\n",
+              "                                                  0);\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that takes a detached display window frame for the host main stream",
+     [replace(PEER_MEDIA_CALLBACKS, "    if (!to_window) props->host_display_ =", "    props->host_display_ =")], None),
+    ("cpp/session_resume_test", 5, "viewer that records the host display only for frames it shows",
+     [replace(PEER_MEDIA_CALLBACKS,
+              "    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);\n"
+              "    if (!main_view) return;\n",
+              "    if (!main_view) return;\n"
+              "    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that remembers the host display across a lost connection",
+     [replace(PEER_EVENT_HANDLER, "        props->host_display_ = auto_resume::kNoHostFrame;\n", "")], None),
     ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
      [replace(BENCH_METRICS, "  if (!frames.empty()) metrics.max_gap_us = std::max(metrics.max_gap_us, "
               "observe_end_us - frames.back().at_us);\n", "")], None),
@@ -733,6 +886,9 @@ SCENARIOS = [
     ("slint-layout", 4, "LAN invite code blocked by the 6-character password rule (v1.7.10 sync)",
      [replace(MAIN_WINDOW, "(root.lan-access-password.character-count == 6 || root.entering-invite)",
               "root.lan-access-password.character-count == 6")], None),
+    ("slint-layout", 4, "connection status hidden behind a held frame while the session resumes (2026-12-14 smoke)",
+     [replace(STREAM_WINDOW, "warning-text: root.has-frame && root.status-text != \"\" ? root.status-text\n"
+              "        : root.drop-error", "warning-text: root.drop-error")], None),
     ("slint-layout", 4, "Esc no longer cancels the password prompt",
      [replace(CONNECTION_PROMPT, "if root.show-cancel { root.cancel(); } else if root.show-acknowledge",
               "if root.show-acknowledge")], None),

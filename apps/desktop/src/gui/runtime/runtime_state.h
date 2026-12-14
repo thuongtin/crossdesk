@@ -250,6 +250,8 @@ struct ConnectionState {
   std::map<std::pair<std::shared_ptr<Thumbnail>, std::string>, IncomingHistory>
       pending_controller_history_;
   std::unordered_set<std::string> codec_status_controllers_;
+  // Controller hiểu session_resume: host báo cho chúng trước khi tự đóng peer để chúng nối lại.
+  std::unordered_set<std::string> session_resume_controllers_;
   // Cursor position is sampled asynchronously after remote mouse input has
   // been injected. Remember the input source so the sampled position is not
   // immediately echoed back to that same controller as stale feedback.

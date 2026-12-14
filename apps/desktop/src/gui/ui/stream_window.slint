@@ -1045,7 +1045,10 @@ export component StreamWindow inherits Window {
         interval: 12s;
         triggered => { self.running = false; }
     }
-    private property <string> warning-text: root.drop-error != "" ? root.drop-error
+    // A held last frame hides the centered status text, so a lost or resuming
+    // session must announce itself through the notice instead of a frozen picture.
+    private property <string> warning-text: root.has-frame && root.status-text != "" ? root.status-text
+        : root.drop-error != "" ? root.drop-error
         : root.video-warning != "" ? root.video-warning
         : microphone-hint-timer.running ? root.microphone-tooltip
         : !root.service-warning-expired ? root.service-warning : "";

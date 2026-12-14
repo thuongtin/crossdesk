@@ -27,6 +27,7 @@ constexpr auto kPresenceProbeTimeout = std::chrono::seconds(5);
 constexpr auto kPresenceRefreshInterval = std::chrono::seconds(30);
 constexpr auto kPresenceRetryInterval = std::chrono::seconds(1);
 constexpr auto kSignalRetryInterval = std::chrono::minutes(2);
+constexpr auto kResumeHintFlush = std::chrono::milliseconds(500);
 }  // namespace
 
 bool GuiRuntime::IdConnectionsAllowed() const {
@@ -208,6 +209,7 @@ void GuiRuntime::PollIdJoin(const std::shared_ptr<RemoteSession>& props) {
       std::chrono::steady_clock::now() - props->join_started_).count();
   LOG_INFO("ID join attempt={} result={} elapsed_ms={}", props->join_attempt_,
            static_cast<int>(phase), elapsed);
+  if (ResumeJoinFinished(props, phase)) return;
   if (props->join_error_) {
     CancelPendingConnection(props->remote_id_);
     CloseRemoteSession(props);
@@ -356,6 +358,7 @@ void GuiRuntime::HandleServerControllerDisconnected(
     controller_history_.erase(remote_id);
     controller_links_.Forget(remote_id);
     codec_status_controllers_.erase(remote_id);
+    session_resume_controllers_.erase(remote_id);
     privacy_sessions_.Disconnected(remote_id);
     for (const auto& [id, status] : connection_status_) {
       if (status != MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
@@ -575,6 +578,7 @@ void GuiRuntime::CloseRemoteSession(std::shared_ptr<RemoteSession> props) {
     return;
   }
   if (props->closing_.exchange(true)) return;
+  props->resume_.Cancel();
   if (props->join_attempt_) {
     MiniRtcCancelTrackedJoin(props->peer_, props->join_attempt_);
     props->polling_join_ = false;
@@ -688,12 +692,15 @@ void GuiRuntime::CloseServerController(const std::string& remote_id) {
       });
 }
 
-void GuiRuntime::CloseConnectionPeer() {
+void GuiRuntime::CloseConnectionPeer(bool resume_hint) {
   signal_retry_at_ = {};
   if (!peer_) {
     announcements_.Reset();
     return;
   }
+  // Gửi trước StopAccepting; hàng đợi chờ một nhịp để gợi ý kịp đi trước lệnh rời phiên.
+  if (resume_hint && SendSessionResumeHints())
+    session_cleanup_queue_.PostTask([] { std::this_thread::sleep_for(kResumeHintFlush); });
   {
     std::lock_guard lock(controller_trust_mutex_);
     std::erase_if(controller_trust_, [this](const auto& item) {
@@ -898,19 +905,34 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   const bool background = mode.background;
   if (!IdConnectionsAllowed()) return -1;
   const auto stale = FindRemoteSession(remote_id);
+  using auto_resume::ReconnectStep;
+  const auto step = stale ? auto_resume::PlanManualConnect(stale->closing_, stale->resume_.attempts(),
+                                                           stale->resume_.phase(),
+                                                           stale->connection_auth_.Get().retry_after)
+                          : ReconnectStep::proceed;
+  if (step == ReconnectStep::keep_resuming) return 0;
+  // Do not recreate a failed peer, replace a given-up resume or send another
+  // probe during a server cooldown.
+  if (step == ReconnectStep::wait_cooldown) {
+    if (!background) connection_dialog_target_ = remote_id;
+    if (!background) show_connection_status_window_ = true;
+    stale->rejoin_ = false;
+    return 0;
+  }
+  if (step == ReconnectStep::replace_session) {
+    // Lần nối lại đã bỏ cuộc: đóng hẳn rồi kết nối lại như một lần bấm mới.
+    pending_reconnects_[remote_id] = {password && *password ? std::string(password)
+                                          : std::string(stale->remote_password_),
+                                      remember_password, mode};
+    CloseRemoteSession(stale);
+    return 0;
+  }
   if (background) {
     // A wall request can create the shared peer while a foreground request
     // is still checking presence. Honor its input mode from the first packet.
     std::lock_guard lock(pending_presence_probe_mutex_);
     mode.view_only = mode.view_only || (stale && stale->view_only_) ||
         (pending_presence_probe_ && pending_presence_remote_id_ == remote_id && pending_presence_mode_.view_only);
-  }
-  // Do not recreate a failed peer or send another probe during a server cooldown.
-  if (stale && stale->connection_auth_.Get().retry_after > 0) {
-    if (!background) connection_dialog_target_ = remote_id;
-    if (!background) show_connection_status_window_ = true;
-    stale->rejoin_ = false;
-    return 0;
   }
   // A failed peer teardown is retained even after its session cleanup future is consumed.
   auto* close = FindIdPeerClose(remote_id);
@@ -1014,13 +1036,9 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
             remote_id}).dump();
         props->clipboard_sync_enabled_ =
             config_center_->IsDeviceClipboardSyncEnabled(props->device_preference_key_);
-        memcpy(&props->params_, &params_, sizeof(MiniRtcParams));
-        props->params_.user_id = props->local_id_.c_str();
-        props->params_.on_receive_video_frame = PeerEventHandler::OnReceiveVideoBuffer;
         props->peer_events_ = std::make_shared<PeerEventHandler>(*this);
         props->peer_events_->BindIdViewer(remote_id);
-        props->params_.user_data = props->peer_events_.get();
-        props->peer_ = config_center_->CreateIdPeer(&props->params_, dll_log_path_.c_str(), preferred_video_codec_);
+        props->peer_ = CreateViewerPeer(*props);
 
         props->connection_status_.store(MiniRtcConnectionStatus::MiniRtcConnectionConnecting);
         if (!background) show_connection_status_window_ = true;
@@ -1031,21 +1049,6 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
           LOG_INFO("Create peer instance failed");
           return -1;
         }
-
-        MiniRtcSetDiagnosticDirectory(props->peer_, DiagnosticDirectory().c_str());
-        MiniRtcAddAudioStreamWithContentType(
-            props->peer_, props->audio_label_.c_str(),
-            MiniRtcAudioContentType::SystemAudio);
-        MiniRtcAddAudioStream(props->peer_, kMicrophoneStream);
-        MiniRtcAddDataStream(props->peer_, props->data_label_.c_str(), false);
-        MiniRtcAddDataStream(props->peer_, props->mouse_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, kCursorImageStream, true);
-        MiniRtcAddDataStream(props->peer_, props->keyboard_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->control_data_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->file_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->file_feedback_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->clipboard_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, kClipboardFilesStream, true);
 
         props->connection_status_.store(MiniRtcConnectionStatus::MiniRtcConnectionConnecting);
 
@@ -1095,8 +1098,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     std::string remote_id_with_pwd = remote_id + "@" +
         (code.empty() ? std::string(props->remote_password_) : "invite:" + code);
     if (props->peer_) {
-      static std::atomic<uint64_t> next_attempt{1};
-      props->join_attempt_ = next_attempt.fetch_add(1, std::memory_order_relaxed);
+      props->join_attempt_ = NextJoinAttempt();
       props->join_started_ = std::chrono::steady_clock::now();
       props->polling_join_ = true;
       props->rejoin_ = false;

@@ -1283,6 +1283,39 @@ bool VerifyConnectionDialogSurface(RenderTestPlatform& platform) {
   main->set_connection_pending(false);
   return Check(opaque, "Connection progress dialog must paint an opaque surface over the scrim");
 }
+
+// Khi phiên giữ khung hình cuối lúc mất kết nối hoặc đang nối lại, chữ trạng thái ở giữa bị
+// ẩn đi; trạng thái phải hiện qua thông báo phía trên, nếu không người xem chỉ thấy ảnh đứng.
+bool VerifyHeldFrameStatusNotice(RenderTestPlatform& platform) {
+  auto stream = crossdesk::ui::StreamWindow::create();
+  RegisterFixtureIcons(stream);
+  auto& screen = *platform.adapter;
+  stream->window().set_size(slint::LogicalSize({1280, 720}));
+  stream->show();
+  const int top = int(stream->get_video_area_top());
+  const auto notice = [&] { return screen.Region(360, top + 14, 560, 24); };
+  stream->set_has_frame(true);
+  screen.Settle();
+  const auto quiet = notice();
+  stream->set_status_text("Reconnecting...");
+  screen.Settle();
+  const bool shown = notice() != quiet;
+  stream->set_status_text("");
+  screen.Settle();
+  const bool cleared = notice() == quiet;
+  // Chưa có khung hình thì chữ ở giữa vẫn đảm nhận trạng thái, không thêm thông báo thứ hai.
+  stream->set_has_frame(false);
+  screen.Settle();
+  const auto empty = notice();
+  stream->set_status_text("Reconnecting...");
+  screen.Settle();
+  const bool single = notice() == empty;
+  stream->set_status_text("");
+  stream->hide();
+  return Check(shown, "A held frame must not hide the connection status notice") &&
+         Check(cleared, "The status notice must disappear once the session is connected") &&
+         Check(single, "Without a frame the centered status must stay the only status text");
+}
 }  // namespace
 
 int main() {
@@ -1311,6 +1344,10 @@ int main() {
       test && std::string(test) == "recent-16x9") {
     return VerifySquareRecentPreview(*backend) ? 0 : 9;
   }
+  if (const char* test = std::getenv("CROSSDESK_POPUP_TEST");
+      test && std::string(test) == "held-frame-status") {
+    return VerifyHeldFrameStatusNotice(*backend) ? 0 : 13;
+  }
   if (!VerifyStreamPopups(*backend)) return 1;
   if (!VerifyWorkbenchPopups(*backend)) return 2;
   if (!VerifyGalleryPopups(*backend)) return 3;
@@ -1323,6 +1360,8 @@ int main() {
   if (!VerifyMainWindowFitScale(*backend)) return 10;
   if (!VerifyConnectionDialogSurface(*backend)) return 11;
   if (!VerifyUpdateLinkAtFractionalScale(*backend)) return 12;
+  if (!VerifyHeldFrameStatusNotice(*backend)) return 13;
+  std::cout << "Held-frame connection status notice passed.\n";
   std::cout << "Update link at a fractional scale passed.\n";
   std::cout << "Main window fit-scale passed.\n";
   std::cout << "Square mode controls and uncropped 16:9 recent preview passed.\n";

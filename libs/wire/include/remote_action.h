@@ -49,6 +49,9 @@ enum ControlType {
   // Send them only to peers whose host information advertises the feature.
   capture_status_request = 1000,
   capture_status = 1001,
+  // Host to controller, no payload: the host is going away and will come back
+  // (app restart or quit), so the controller may resume the session.
+  session_resume = 1002,
 };
 
 enum class MicrophoneState { off, ready, busy, unavailable };
@@ -232,6 +235,8 @@ struct HostInfo {
   bool wayland_share_ended;  // The host needs a new portal session to resume capture.
   // Optional; the peer answers capture_status_request with capture_status.
   bool supports_capture_status;
+  // A controller advertises this when it understands session_resume.
+  bool supports_session_resume;
 };
 
 struct ServiceStatus {

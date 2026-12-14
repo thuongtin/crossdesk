@@ -87,7 +87,7 @@ void DisplayWindowFrames::Reset() {
 }
 
 bool DisplayWindowFrames::Deliver(std::string_view stream, int selected,
-                                  const MiniRtcVideoFrame& frame) {
+                                  const MiniRtcVideoFrame& frame, bool* to_window) {
   if (!routing_) return true;
   std::shared_ptr<DisplayWindowFrame> target;
   {
@@ -96,6 +96,7 @@ bool DisplayWindowFrames::Deliver(std::string_view stream, int selected,
     if (found != windows_.end()) target = found->second;
   }
   if (target) target->Update(frame);
+  if (to_window) *to_window = target != nullptr;
   return stream == MakeDisplayStreamId(selected);
 }
 

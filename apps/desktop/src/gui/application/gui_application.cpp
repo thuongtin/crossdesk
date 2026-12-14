@@ -1358,6 +1358,7 @@ struct GuiApplication::StreamView {
         [](const auto& entry) { return entry.second.frame->visible.load(); });
   }
   std::vector<int> tab_displays;  // Visible tab index to negotiated display slot.
+  auto_resume::DisplayKeeper display_keeper;  // Màn hình đã chọn, giữ qua lúc nối lại.
   std::vector<int> subscribed_displays;
   std::chrono::steady_clock::time_point retry_display_subscription{};
 
@@ -4325,6 +4326,7 @@ void GuiApplication::Tick() {
   if (!ui_->gallery_control_id.empty()) keyboard_.SendHeartbeat(false);
   ShareLocalCursorState();
 
+  TickSessionResumes();
   CloseDisconnectedSessions();
   UpdateLocalization();
   SyncMainWindow();
@@ -6209,6 +6211,12 @@ bool GuiApplication::SwitchStreamDisplay(StreamView& view, int slot) {
     if (send(props->peer_, message.data(), message.size(), channel.c_str()) != 0) return false;
   }
   LOG_DEBUG("Requested display {} for {} on {}", slot + 1, props->remote_id_, channel);
+  SelectStreamDisplay(view, slot);
+  return true;
+}
+
+void GuiApplication::SelectStreamDisplay(StreamView& view, int slot) {
+  const auto& props = view.session;
   props->received_display_ = -1;
   props->selected_display_ = slot;
   props->first_frame_retry_ = {};
@@ -6219,7 +6227,6 @@ bool GuiApplication::SwitchStreamDisplay(StreamView& view, int slot) {
     std::lock_guard lock(props->remote_cursor_state_mutex_);
     props->cursor_presentation_ = {};
   }
-  return true;
 }
 
 void GuiApplication::SyncDisplayWindows(StreamView& view) {
@@ -6359,15 +6366,27 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
   std::vector<slint::SharedString> tab_labels;
   view.tab_displays.clear();
   int selected = -1;
+  auto_resume::DisplayStep restore_display;
   std::vector<DisplayInfo> display_info;
   {
     std::lock_guard lock(props->remote_version_mutex_);
     const char* reason = props->display_windows_reported_ ? "设备不支持" : "被控端版本过低，请升级到最新版本。";
     if (!connected || props->closing_) reason = "未连接";
     stream->set_display_window_disabled_hint(UiText(localization::Literal(reason, localization_language_index_)));
+    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load(),
+                                                  props->host_display_.load());
     if (props->selected_display_ >= int(props->display_info_list_.size())) props->selected_display_ = 0;
     display_info = props->display_info_list_;
   }
+  // Danh sách vừa quay lại sau khi nối lại: peer mới bắt đầu ở màn hình mặc định.
+  if (restore_display.request >= 0 && connected) {
+    if (!SwitchStreamDisplay(view, restore_display.request))
+      LOG_WARN("Could not restore display {} after reconnecting", restore_display.request + 1);
+    view.display_keeper.Done();
+  }
+  // Viewer khác đã chọn màn hình host đang chiếu: chỉ đổi tab ở đây, không gửi gì cho host, nên
+  // không cần chờ Connected. Keeper đã nhớ màn hình này, lựa chọn phải khớp với nó.
+  if (restore_display.follow >= 0) SelectStreamDisplay(view, restore_display.follow);
   displays.reserve(display_info.size());
   tab_labels.reserve(display_info.size());
   for (size_t index = 0; index < display_info.size(); ++index) {
@@ -6607,7 +6626,8 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   stream->set_status_text(UiText(
           status == MiniRtcConnectionStatus::MiniRtcConnectionConnected
               ? std::string{}
-              : ConnectionStatusText(status, localization_language_index_)));
+              : SessionResumeText(*props, localization_language_index_)
+                    .value_or(ConnectionStatusText(status, localization_language_index_))));
   stream->set_receiving_text(UiText(
           waiting_for_frame
               ? FrameWaitText(frame_wait::Select(now_ticks - *view.frame_wait_since,
@@ -7680,7 +7700,7 @@ void GuiApplication::FinishHostProxySave(uint64_t request, bool accepted) {
 void GuiApplication::StopIdConnections() {
   // Never close or recreate the LAN manager, its sessions, or the local host
   // IPC proxy. The Windows SYSTEM process closes its own network peer.
-  if (!managed_host_frontend_) CloseConnectionPeer();
+  if (!managed_host_frontend_) CloseConnectionPeer(false);  // ID bị tắt hẳn, không hẹn quay lại.
   else announcements_.Reset();
 #ifdef _WIN32
   local_reconnect_deadline_ = 0;
@@ -8364,6 +8384,7 @@ void GuiApplication::CloseDisconnectedSessions() {
   // CloseRemoteSession drains transport callbacks and takes the session map
   // lock. Do this on the UI thread, outside both the callback and map lock.
   for (const auto& props : closed) {
+    if (UpdateSessionResume(props)) continue;  // Host báo sẽ quay lại: giữ cửa sổ và nối lại.
     if (props->polling_join_) PollIdJoin(props);
     if (props->join_error_) continue;
     if (props->remote_trust_rejected_) {

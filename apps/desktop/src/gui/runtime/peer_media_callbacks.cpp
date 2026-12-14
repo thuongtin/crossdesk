@@ -53,7 +53,11 @@ void PeerEventHandler::OnReceiveVideoBuffer(
   if (props->connection_established_) {
     const int selected = props->selected_display_.load();
     const auto source = src_id ? std::string_view(src_id, src_id_size) : std::string_view{};
-    if (!props->display_windows_.Deliver(source, selected, *video_frame)) return;
+    bool to_window = false;
+    const bool main_view = props->display_windows_.Deliver(source, selected, *video_frame, &to_window);
+    // A detached display window's frame says nothing about the host's main stream.
+    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);
+    if (!main_view) return;
     const auto timing_now = VideoLatencyFrame::Clock::now();
     // Pair the clocks before preview conversion so its cost is included.
     const auto local_now_us = MiniRtcGetSystemTimeMicros(
