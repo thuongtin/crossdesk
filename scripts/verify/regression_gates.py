@@ -1454,6 +1454,34 @@ def gate_version_order_cpp(context):
     return log.render()
 
 
+RICH_CAPABILITY_PROBE = "libs/wire/tests/rich_clipboard_capability_probe.cpp"
+REMOTE_ACTION_SOURCE = "libs/wire/src/remote_action.cpp"
+
+
+@gate("rich-clipboard-capability", 3)
+def gate_rich_clipboard_capability(context):
+    """Peer cũ không có rich_clipboard_formats (hoặc gửi giá trị hỏng) phải rơi về chỉ text."""
+    root = context.root
+    compiler = find_cxx()
+    include = find_nlohmann_include()
+    if not compiler or not include:
+        missing = "a C++ compiler" if not compiler else "nlohmann_json headers (CROSSDESK_NLOHMANN_INCLUDE)"
+        if sys.platform.startswith("linux"):
+            raise Skip(f"needs {missing}")
+        return [f"needs {missing}"]
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-probe-") as directory:
+        binary = Path(directory) / ("probe.exe" if os.name == "nt" else "probe")
+        error = compile_cxx(compiler, [root / RICH_CAPABILITY_PROBE, root / REMOTE_ACTION_SOURCE], binary,
+                            [root / "libs/wire/include", include])
+        if error:
+            return [f"cannot build {RICH_CAPABILITY_PROBE}: {error}"]
+        result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=120)
+    if result.returncode != 0 or "rich_clipboard_capability_probe passed" not in result.stdout:
+        lines = [line for line in result.stdout.splitlines() if line.startswith("FAIL")]
+        return lines[:20] or [f"{RICH_CAPABILITY_PROBE} exited {result.returncode}: {result.stderr.strip()[:300]}"]
+    return []
+
+
 # ---------------------------------------------------------------------------------------------
 # Trình biên dịch C++ và header phụ thuộc dùng chung cho cổng và cpp-unit-tests.
 # ---------------------------------------------------------------------------------------------

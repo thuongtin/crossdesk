@@ -1,0 +1,396 @@
+#ifndef _RICH_CLIPBOARD_FORMATS_H_
+#define _RICH_CLIPBOARD_FORMATS_H_
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "rich_clipboard_protocol.h"
+
+namespace crossdesk::rich_clipboard {
+
+// Chuyển đổi định dạng clipboard thuần (không gọi API hệ điều hành), để test
+// được trên mọi máy: CF_HTML của Windows, chuẩn hoá bảng mã HTML, DIB sang BMP.
+
+inline constexpr std::string_view kStartMarker = "<!--StartFragment-->";
+inline constexpr std::string_view kEndMarker = "<!--EndFragment-->";
+
+inline bool StartsWithNoCase(std::string_view text, size_t at, std::string_view prefix) {
+  if (at > text.size() || text.size() - at < prefix.size()) return false;
+  for (size_t i = 0; i < prefix.size(); ++i) {
+    char left = text[at + i], right = prefix[i];
+    if (left >= 'A' && left <= 'Z') left = char(left - 'A' + 'a');
+    if (right >= 'A' && right <= 'Z') right = char(right - 'A' + 'a');
+    if (left != right) return false;
+  }
+  return true;
+}
+
+inline size_t FindNoCase(std::string_view text, std::string_view needle, size_t from = 0) {
+  if (needle.empty() || text.size() < needle.size()) return std::string_view::npos;
+  for (size_t i = from; i + needle.size() <= text.size(); ++i)
+    if (StartsWithNoCase(text, i, needle)) return i;
+  return std::string_view::npos;
+}
+
+// Cắt tại NUL đầu tiên: dữ liệu clipboard Windows thường dư byte 0 ở cuối.
+inline std::string_view TrimAtNul(std::string_view data) {
+  const auto nul = data.find('\0');
+  return nul == std::string_view::npos ? data : data.substr(0, nul);
+}
+
+inline void AppendUtf8(std::string& out, uint32_t code) {
+  if (code < 0x80) {
+    out.push_back(char(code));
+  } else if (code < 0x800) {
+    out.push_back(char(0xc0 | (code >> 6)));
+    out.push_back(char(0x80 | (code & 0x3f)));
+  } else if (code < 0x10000) {
+    out.push_back(char(0xe0 | (code >> 12)));
+    out.push_back(char(0x80 | ((code >> 6) & 0x3f)));
+    out.push_back(char(0x80 | (code & 0x3f)));
+  } else {
+    out.push_back(char(0xf0 | (code >> 18)));
+    out.push_back(char(0x80 | ((code >> 12) & 0x3f)));
+    out.push_back(char(0x80 | ((code >> 6) & 0x3f)));
+    out.push_back(char(0x80 | (code & 0x3f)));
+  }
+}
+
+// UTF-16 (có BOM) sang UTF-8; cặp surrogate lỗi thì trả chuỗi rỗng.
+inline std::string Utf16ToUtf8(std::string_view data, bool big_endian) {
+  std::string out;
+  const auto unit = [&](size_t at) {
+    const auto first = static_cast<unsigned char>(data[at]);
+    const auto second = static_cast<unsigned char>(data[at + 1]);
+    return big_endian ? uint32_t((first << 8) | second) : uint32_t((second << 8) | first);
+  };
+  for (size_t i = 0; i + 1 < data.size(); i += 2) {
+    uint32_t code = unit(i);
+    if (!code) break;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 3 >= data.size()) return {};
+      const auto low = unit(i + 2);
+      if (low < 0xdc00 || low > 0xdfff) return {};
+      code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+      i += 2;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return {};
+    }
+    AppendUtf8(out, code);
+  }
+  return out;
+}
+
+// HTML từ clipboard Linux/macOS: Firefox trên X11 ghi text/html dạng UTF-16 có BOM.
+// Kết quả luôn là UTF-8 hợp lệ không NUL, hoặc rỗng nếu không dùng được.
+inline std::string NormalizeHtml(std::string_view data) {
+  std::string html;
+  if (data.size() >= 2 && static_cast<unsigned char>(data[0]) == 0xff &&
+      static_cast<unsigned char>(data[1]) == 0xfe) {
+    html = Utf16ToUtf8(data.substr(2), false);
+  } else if (data.size() >= 2 && static_cast<unsigned char>(data[0]) == 0xfe &&
+             static_cast<unsigned char>(data[1]) == 0xff) {
+    html = Utf16ToUtf8(data.substr(2), true);
+  } else {
+    if (data.size() >= 3 && data.substr(0, 3) == "\xef\xbb\xbf") data.remove_prefix(3);
+    html.assign(TrimAtNul(data));
+  }
+  return ValidUtf8(html, kMaxHtmlBytes) ? html : std::string{};
+}
+
+// Thêm khai báo UTF-8 cho ứng dụng nhận (TextEdit, trình duyệt) khi HTML chưa có.
+inline std::string WithUtf8Meta(std::string_view html) {
+  if (FindNoCase(html.substr(0, std::min<size_t>(html.size(), 1024)), "charset") !=
+      std::string_view::npos) return std::string(html);
+  return "<meta charset=\"utf-8\">" + std::string(html);
+}
+
+// Văn bản thuần rút từ HTML, dùng khi nguồn chỉ có HTML mà không có text.
+inline std::string HtmlToText(std::string_view html) {
+  std::string out;
+  bool in_tag = false;
+  size_t skip_until = std::string_view::npos;
+  for (size_t i = 0; i < html.size(); ++i) {
+    if (skip_until != std::string_view::npos) {
+      if (i < skip_until) continue;
+      skip_until = std::string_view::npos;
+    }
+    const char c = html[i];
+    if (in_tag) {
+      if (c == '>') in_tag = false;
+      continue;
+    }
+    if (c == '<') {
+      for (const auto block : {"<script", "<style"}) {
+        if (!StartsWithNoCase(html, i, block)) continue;
+        const std::string close = std::string("</") + (block + 1);
+        const auto end = FindNoCase(html, close, i);
+        skip_until = end == std::string_view::npos ? html.size() : end;
+      }
+      if (skip_until != std::string_view::npos) continue;
+      if (StartsWithNoCase(html, i, "<br") || StartsWithNoCase(html, i, "</p") ||
+          StartsWithNoCase(html, i, "</div") || StartsWithNoCase(html, i, "</li") ||
+          StartsWithNoCase(html, i, "</tr") || StartsWithNoCase(html, i, "</h")) {
+        if (!out.empty() && out.back() != '\n') out.push_back('\n');
+      }
+      in_tag = true;
+      continue;
+    }
+    if (c == '&') {
+      static constexpr std::pair<std::string_view, char> kEntities[] = {
+          {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'},
+          {"&#39;", '\''}, {"&nbsp;", ' '}};
+      bool matched = false;
+      for (const auto& [entity, value] : kEntities) {
+        if (!StartsWithNoCase(html, i, entity)) continue;
+        out.push_back(value);
+        i += entity.size() - 1;
+        matched = true;
+        break;
+      }
+      if (matched) continue;
+    }
+    if (c == '\r') continue;
+    if (c == '\n' || c == '\t') {
+      if (!out.empty() && out.back() != ' ' && out.back() != '\n') out.push_back(' ');
+      continue;
+    }
+    out.push_back(c);
+  }
+  while (!out.empty() && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
+  size_t start = 0;
+  while (start < out.size() && (out[start] == '\n' || out[start] == ' ')) ++start;
+  out.erase(0, start);
+  return ValidUtf8(out, kMaxTextBytes) ? out : std::string{};
+}
+
+// Bundle gửi đi từ một lần sao chép. Xét từng phần riêng: text hỏng thì bỏ; trang chỉ có
+// HTML thì rút text dự phòng từ HTML; HTML không có text dự phòng hoặc hỏng thì bỏ; PNG
+// hỏng thì bỏ. Phần hợp lệ còn lại vẫn được gửi; không còn gì thì trả bundle rỗng.
+inline Bundle MakeBundle(std::string text, std::string html, std::string png) {
+  Bundle bundle;
+  if (ValidUtf8(text, kMaxTextBytes)) bundle.text = std::move(text);
+  if (ValidUtf8(html, kMaxHtmlBytes)) bundle.html = std::move(html);
+  if (bundle.text.empty() && !bundle.html.empty()) bundle.text = HtmlToText(bundle.html);
+  if (bundle.text.empty()) bundle.html.clear();
+  if (ValidPng(png)) bundle.png = std::move(png);
+  return Valid(bundle) ? bundle : Bundle{};
+}
+
+// ---------------- CF_HTML ("HTML Format" của Windows) ----------------
+// Offset là vị trí byte UTF-8 tính từ đầu khối dữ liệu, ghi đủ 10 chữ số.
+
+inline std::string Digits10(size_t value) {
+  char buffer[16];
+  std::snprintf(buffer, sizeof(buffer), "%010zu", value);
+  return buffer;
+}
+
+// Đóng gói HTML thành CF_HTML. Nếu HTML đã có dấu StartFragment/EndFragment thì
+// giữ nguyên tài liệu; nếu có <body> thì chèn dấu quanh nội dung body (giữ CSS
+// trong head); còn lại bọc trong html/body tối thiểu.
+inline std::string EncodeCfHtml(std::string_view html) {
+  std::string document;
+  size_t fragment_start = 0, fragment_end = 0;
+  const auto start_marker = html.find(kStartMarker);
+  const auto end_marker = start_marker == std::string_view::npos
+                              ? std::string_view::npos
+                              : html.find(kEndMarker, start_marker + kStartMarker.size());
+  const auto body_open = FindNoCase(html, "<body");
+  const auto body_tag_end =
+      body_open == std::string_view::npos ? std::string_view::npos : html.find('>', body_open);
+  const auto body_close = body_tag_end == std::string_view::npos
+                              ? std::string_view::npos
+                              : FindNoCase(html, "</body", body_tag_end);
+  if (end_marker != std::string_view::npos) {
+    document.assign(html);
+    fragment_start = start_marker + kStartMarker.size();
+    fragment_end = end_marker;
+  } else if (body_close != std::string_view::npos) {
+    document.assign(html.substr(0, body_tag_end + 1));
+    document.append(kStartMarker);
+    fragment_start = document.size();
+    document.append(html.substr(body_tag_end + 1, body_close - body_tag_end - 1));
+    fragment_end = document.size();
+    document.append(kEndMarker);
+    document.append(html.substr(body_close));
+  } else {
+    document = "<html><body>";
+    document.append(kStartMarker);
+    fragment_start = document.size();
+    document.append(html);
+    fragment_end = document.size();
+    document.append(kEndMarker);
+    document.append("</body></html>");
+  }
+  const std::string zero = Digits10(0);
+  const std::string header_template = "Version:0.9\r\nStartHTML:" + zero + "\r\nEndHTML:" + zero +
+                                      "\r\nStartFragment:" + zero + "\r\nEndFragment:" + zero +
+                                      "\r\n";
+  const size_t base = header_template.size();
+  std::string result = "Version:0.9\r\nStartHTML:" + Digits10(base) +
+                       "\r\nEndHTML:" + Digits10(base + document.size()) +
+                       "\r\nStartFragment:" + Digits10(base + fragment_start) +
+                       "\r\nEndFragment:" + Digits10(base + fragment_end) + "\r\n";
+  result.append(document);
+  return result;
+}
+
+struct CfHtmlParts {
+  std::string document;  // StartHTML..EndHTML
+  std::string fragment;  // StartFragment..EndFragment
+};
+
+inline bool ReadHeaderNumber(std::string_view header, std::string_view key, size_t* value) {
+  size_t at = 0;
+  while ((at = header.find(key, at)) != std::string_view::npos) {
+    if (at == 0 || header[at - 1] == '\n' || header[at - 1] == '\r') break;
+    at += key.size();
+  }
+  if (at == std::string_view::npos) return false;
+  at += key.size();
+  if (at >= header.size() || header[at] != ':') return false;
+  ++at;
+  // Một số ứng dụng ghi -1 cho trường không dùng.
+  if (at < header.size() && header[at] == '-') return false;
+  size_t number = 0, digits = 0;
+  while (at < header.size() && header[at] >= '0' && header[at] <= '9' && digits < 12) {
+    number = number * 10 + size_t(header[at++] - '0');
+    ++digits;
+  }
+  if (!digits) return false;
+  *value = number;
+  return true;
+}
+
+// Đọc CF_HTML phòng thủ: offset sai thì dò dấu comment, rồi mới lấy phần sau header.
+inline CfHtmlParts DecodeCfHtml(std::string_view data) {
+  data = TrimAtNul(data);
+  CfHtmlParts parts;
+  const auto header_end = data.find('<');
+  const auto header = data.substr(0, header_end == std::string_view::npos ? 0 : header_end);
+  size_t start_html = 0, end_html = 0, start_fragment = 0, end_fragment = 0;
+  const bool has_html = ReadHeaderNumber(header, "StartHTML", &start_html) &&
+                        ReadHeaderNumber(header, "EndHTML", &end_html) &&
+                        start_html <= end_html && end_html <= data.size() &&
+                        start_html >= header.size();
+  const bool has_fragment = ReadHeaderNumber(header, "StartFragment", &start_fragment) &&
+                            ReadHeaderNumber(header, "EndFragment", &end_fragment) &&
+                            start_fragment <= end_fragment && end_fragment <= data.size() &&
+                            start_fragment >= header.size();
+  if (has_html) parts.document.assign(data.substr(start_html, end_html - start_html));
+  else if (header_end != std::string_view::npos) parts.document.assign(data.substr(header_end));
+  if (has_fragment) {
+    parts.fragment.assign(data.substr(start_fragment, end_fragment - start_fragment));
+  } else {
+    const auto marker = data.find(kStartMarker);
+    const auto end = marker == std::string_view::npos
+                         ? std::string_view::npos
+                         : data.find(kEndMarker, marker + kStartMarker.size());
+    if (end != std::string_view::npos)
+      parts.fragment.assign(data.substr(marker + kStartMarker.size(),
+                                        end - marker - kStartMarker.size()));
+    else parts.fragment = parts.document;
+  }
+  if (!ValidUtf8(parts.document, kMaxHtmlBytes)) parts.document.clear();
+  if (!ValidUtf8(parts.fragment, kMaxHtmlBytes)) parts.fragment.clear();
+  return parts;
+}
+
+// ---------------- DIB (CF_DIB/CF_DIBV5) ----------------
+
+inline uint32_t ReadLe32(std::string_view data, size_t at) {
+  return Read32(data.data() + at);
+}
+
+inline uint16_t ReadLe16(std::string_view data, size_t at) {
+  const auto* p = reinterpret_cast<const unsigned char*>(data.data() + at);
+  return uint16_t(p[0] | (p[1] << 8));
+}
+
+// Gắn BITMAPFILEHEADER 14 byte trước DIB để thư viện đọc BMP giải mã được.
+// bfOffBits tính đủ header, mặt nạ BI_BITFIELDS (khi header 40 byte) và bảng màu.
+inline std::string DibToBmp(std::string_view dib) {
+  if (dib.size() < 40) return {};
+  const uint32_t header = ReadLe32(dib, 0);
+  if (header != 40 && header != 52 && header != 56 && header != 108 && header != 124) return {};
+  if (dib.size() < header) return {};
+  const auto bits = ReadLe16(dib, 14);
+  const uint32_t compression = ReadLe32(dib, 16);
+  const uint32_t colors_used = ReadLe32(dib, 32);
+  if (bits != 1 && bits != 4 && bits != 8 && bits != 16 && bits != 24 && bits != 32) return {};
+  size_t masks = 0;
+  if (header == 40 && compression == 3) masks = 12;
+  else if (header == 40 && compression == 6) masks = 16;
+  if (colors_used > 256) return {};
+  const size_t palette =
+      size_t(colors_used ? colors_used : (bits <= 8 ? (1u << bits) : 0)) * 4;
+  const size_t offset = 14 + size_t(header) + masks + palette;
+  if (offset - 14 > dib.size()) return {};
+  std::string bmp;
+  bmp.reserve(14 + dib.size());
+  bmp.append("BM");
+  Append32(bmp, uint32_t(14 + dib.size()));
+  Append32(bmp, 0);
+  Append32(bmp, uint32_t(offset));
+  bmp.append(dib);
+  return bmp;
+}
+
+// RGBA 8 bit (hàng trên cùng trước) sang CF_DIBV5 32 bpp có kênh alpha, lưu từ
+// dưới lên như DIB chuẩn; Windows tự sinh CF_DIB/CF_BITMAP từ định dạng này.
+inline std::string RgbaToDibV5(const unsigned char* rgba, uint32_t width, uint32_t height) {
+  if (!rgba || !width || !height || uint64_t(width) * height > kMaxImagePixels) return {};
+  std::string dib;
+  const size_t stride = size_t(width) * 4;
+  dib.reserve(124 + stride * height);
+  const auto put16 = [&dib](uint16_t value) {
+    dib.push_back(char(value));
+    dib.push_back(char(value >> 8));
+  };
+  Append32(dib, 124);
+  Append32(dib, width);
+  Append32(dib, height);
+  put16(1);
+  put16(32);
+  Append32(dib, 3);  // BI_BITFIELDS
+  Append32(dib, uint32_t(stride * height));
+  Append32(dib, 2835);  // 72 DPI
+  Append32(dib, 2835);
+  Append32(dib, 0);
+  Append32(dib, 0);
+  Append32(dib, 0x00ff0000u);
+  Append32(dib, 0x0000ff00u);
+  Append32(dib, 0x000000ffu);
+  Append32(dib, 0xff000000u);
+  Append32(dib, 0x73524742u);  // LCS_sRGB
+  dib.append(36, '\0');        // CIEXYZTRIPLE
+  Append32(dib, 0);            // gamma đỏ, lục, lam
+  Append32(dib, 0);
+  Append32(dib, 0);
+  Append32(dib, 4);  // LCS_GM_IMAGES
+  Append32(dib, 0);
+  Append32(dib, 0);
+  Append32(dib, 0);
+  for (uint32_t row = height; row-- > 0;) {
+    const unsigned char* source = rgba + size_t(row) * stride;
+    for (uint32_t x = 0; x < width; ++x) {
+      const unsigned char* pixel = source + size_t(x) * 4;
+      dib.push_back(char(pixel[2]));
+      dib.push_back(char(pixel[1]));
+      dib.push_back(char(pixel[0]));
+      dib.push_back(char(pixel[3]));
+    }
+  }
+  return dib;
+}
+
+}  // namespace crossdesk::rich_clipboard
+
+#endif

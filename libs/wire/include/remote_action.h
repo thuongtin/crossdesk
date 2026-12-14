@@ -225,6 +225,8 @@ struct HostInfo {
   bool supports_clipboard_write_ack;
   bool supports_file_clipboard;
   int file_clipboard_version;
+  // Bit rich_clipboard::kFormat* mà peer nhận qua clipboard_files; 0 = chỉ text như cũ.
+  uint32_t rich_clipboard_formats;
   // A controller advertises this after its cursor receiver is ready.
   bool supports_cursor_image;
   bool wayland_share_ended;  // The host needs a new portal session to resume capture.

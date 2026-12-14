@@ -1,5 +1,6 @@
 #include <remote_action.h>
 #include <display_resolution_preferences.h>
+#include <rich_clipboard_protocol.h>
 
 #include <algorithm>
 #include <charconv>
@@ -147,6 +148,7 @@ void ResetHostInfo(HostInfo& info) {
   info.supports_clipboard_write_ack = false;
   info.supports_file_clipboard = false;
   info.file_clipboard_version = 0;
+  info.rich_clipboard_formats = 0;
   info.supports_capture_status = false;
   info.supports_cursor_image = false;
 }
@@ -505,6 +507,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_chunked_clipboard_text", action.i.supports_chunked_clipboard_text},
           {"supports_file_clipboard", action.i.supports_file_clipboard},
           {"file_clipboard_version", action.i.file_clipboard_version},
+          {"rich_clipboard_formats", action.i.rich_clipboard_formats},
           {"supports_cursor_image", action.i.supports_cursor_image},
           {"supports_capture_status", action.i.supports_capture_status}};
       if (action.lock_on_disconnect.has_value()) {
@@ -927,6 +930,12 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.i.supports_capture_status =
             host_info_object.value("supports_capture_status", false);
         output.i.file_clipboard_version = host_info_object.value("file_clipboard_version", 0);
+        // Peer cũ không gửi khoá này; giá trị sai kiểu cũng về 0 (chỉ text).
+        const auto rich_formats = host_info_object.find("rich_clipboard_formats");
+        output.i.rich_clipboard_formats =
+            rich_formats != host_info_object.end() && rich_formats->is_number_unsigned()
+                ? uint32_t(rich_formats->get<uint64_t>() & rich_clipboard::kKnownFormats)
+                : 0;
         output.i.supports_cursor_image = host_info_object.value("supports_cursor_image", false);
         const std::string host_name =
             host_info_object.at("host_name").get<std::string>();
