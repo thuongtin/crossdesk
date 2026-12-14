@@ -99,28 +99,38 @@ inline bool ValidDisplayResolutionPreference(
 inline constexpr int kMinDesktopLongSide = 1024;
 inline constexpr int kMinDesktopShortSide = 600;
 
-// Chế độ ngoài danh sách mà host dựng được: mật độ đúng 1x hoặc 2x, không quá giới hạn của màn hình ảo.
-inline bool SupportsCustomResolution(const DisplayResolutionInfo &display,
-                                     const DisplayResolution &size,
-                                     const DisplayResolution &pixels) {
+// Số pixel mà màn hình ảo dựng được cho một kích thước: mật độ đúng 1x hoặc 2x, không quá giới hạn của nó.
+inline bool SupportsCustomPixels(const DisplayResolutionInfo &display,
+                                 const DisplayResolution &size,
+                                 const DisplayResolution &pixels) {
   if (!display.custom_limit || !ValidDisplayResolution(size) || !ValidDisplayResolution(pixels))
     return false;
   const int density = pixels.width / size.width;
   return (density == 1 || density == 2) &&
          pixels == DisplayResolution{size.width * density, size.height * density} &&
-         pixels.width <= display.custom_limit->width && pixels.height <= display.custom_limit->height &&
+         pixels.width <= display.custom_limit->width && pixels.height <= display.custom_limit->height;
+}
+
+// Chế độ ngoài danh sách mà host dựng được.
+inline bool SupportsCustomResolution(const DisplayResolutionInfo &display,
+                                     const DisplayResolution &size,
+                                     const DisplayResolution &pixels) {
+  return SupportsCustomPixels(display, size, pixels) &&
          std::max(size.width, size.height) >= kMinDesktopLongSide &&
          std::min(size.width, size.height) >= kMinDesktopShortSide;
 }
 
 inline bool SupportsDisplayResolution(const DisplayResolutionInfo &display,
                                       const DisplayResolutionChange &change) {
-  return display.display_id == change.display_id &&
-         display.display_key == change.display_key &&
-         (std::find(display.modes.begin(), display.modes.end(),
-                    change.resolution) != display.modes.end() ||
-          (change.pixel_size &&
-           SupportsCustomResolution(display, change.resolution, *change.pixel_size)));
+  if (display.display_id != change.display_id || display.display_key != change.display_key)
+    return false;
+  const bool listed = std::find(display.modes.begin(), display.modes.end(),
+                                change.resolution) != display.modes.end();
+  if (!display.custom_limit || !change.pixel_size)
+    return listed;
+  // Số pixel đi thẳng vào danh sách chế độ của màn hình ảo, kể cả khi kích thước có trong danh sách.
+  return listed ? SupportsCustomPixels(display, change.resolution, *change.pixel_size)
+                : SupportsCustomResolution(display, change.resolution, *change.pixel_size);
 }
 
 } // namespace crossdesk

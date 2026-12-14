@@ -250,8 +250,14 @@ SCENARIOS = [
      [replace(WIRE_RESOLUTION, " &&\n         std::max(size.width, size.height) >= kMinDesktopLongSide &&\n"
               "         std::min(size.width, size.height) >= kMinDesktopShortSide;", ";")], None),
     ("cpp/exact_display_wire_test", 25, "size beyond the limit of the virtual display built on request",
-     [replace(WIRE_RESOLUTION, "         pixels.width <= display.custom_limit->width && "
-              "pixels.height <= display.custom_limit->height &&\n", "")], None),
+     [replace(WIRE_RESOLUTION, " &&\n         pixels.width <= display.custom_limit->width && "
+              "pixels.height <= display.custom_limit->height;", ";")], None),
+    ("cpp/exact_display_wire_test", 25, "listed size whose pixels the host never checks",
+     [replace(WIRE_RESOLUTION, "  if (!display.custom_limit || !change.pixel_size)\n    return listed;\n",
+              "  if (!display.custom_limit || !change.pixel_size || listed)\n    return listed;\n")], None),
+    ("cpp/match_screen_test", 25, "150% viewer that shrinks a desktop larger than its window",
+     [replace(MATCH_SCREEN, "Ideal({area.width, area.height, std::max(area.scale, double(density))}, density);",
+              "Ideal(area, density);")], None),
     ("cpp/match_screen_settings_test", 25, "request for an exact size that loses its pixels",
      [replace(RESOLUTION_STATE, "selection.reason, selection.pixel_size};", "selection.reason};")], None),
     ("cpp/match_screen_settings_test", 25, "wrong density reported as the size that was asked for",

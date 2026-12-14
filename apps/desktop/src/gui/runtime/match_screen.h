@@ -114,7 +114,9 @@ inline std::optional<Mode> ChooseExact(const DisplayResolutionInfo& display, con
   const auto fitted = [&](int density) -> std::pair<Mode, double> {
     const double limit_width = display.custom_limit->width / density;
     const double limit_height = display.custom_limit->height / density;
-    const auto ideal = Ideal(area, density);
+    // Khít từng pixel của cửa sổ quan trọng hơn cỡ chữ: viewer 150% nhận desktop 2x đúng số pixel của nó, không
+    // nhận một desktop lớn hơn rồi phải thu nhỏ lại.
+    const auto ideal = Ideal({area.width, area.height, std::max(area.scale, double(density))}, density);
     const double shrink = std::min({1.0, limit_width / ideal.first, limit_height / ideal.second});
     // Cửa sổ dẹt hơn mọi desktop dùng được: giữ cạnh ngắn ở mức tối thiểu và chịu viền đen.
     const bool wide = ideal.first >= ideal.second;

@@ -95,6 +95,8 @@ bool ExactExamples() {
   ok &= ChoosesExact({3024, 1964, 2}, {1512, 982}, 2, "full screen on a Retina laptop");
   ok &= ChoosesExact({2560, 1440, 2}, {1280, 720}, 2, "Retina window");
   ok &= ChoosesExact({2400, 1350, 1.25}, {2400, 1350}, 1, "125% viewer gets its own pixels");
+  ok &= ChoosesExact({2160, 1440, 1.5}, {1080, 720}, 2, "150% viewer gets its own pixels");
+  ok &= ChoosesExact({3840, 2160, 1.75}, {1920, 1080}, 2, "175% viewer gets its own pixels");
   // Full màn hình 5K: 2560x1440 điểm ở 2x vượt giới hạn, nên desktop nhỏ lại chứ chữ không mờ đi.
   ok &= ChoosesExact({5120, 2880, 2}, {1920, 1080}, 2, "full screen on a 5K viewer");
   ok &= ChoosesExact({6016, 3384, 2}, {3840, 2160}, 1, "6K viewer is too large for 2x");
@@ -201,8 +203,9 @@ bool ExactProperties(uint64_t seed) {
   ok &= Expect(size.width % 8 == 0 && size.height % 2 == 0, at + "not aligned");
   ok &= Expect(Usable(size.width, size.height), at + "not a usable desktop");
   ok &= Expect(density == 1 || scale >= 1.5, at + "2x for a viewer that is not Retina");
-  // Viewer nguyên hệ số 1x hay 2x, cửa sổ vừa trong giới hạn: pixel của host trùng pixel của cửa sổ.
-  const int whole = scale == 1 ? 1 : scale == 2 ? 2 : 0;
+  // Cửa sổ vừa trong giới hạn: pixel của host trùng pixel của cửa sổ. Viewer 3x thì không: host chỉ có tới 2x, lấy
+  // nguyên pixel thì chữ quá nhỏ.
+  const int whole = scale < 1.5 ? 1 : scale <= 2 ? 2 : 0;
   if (whole && area.width <= limit.width / whole * whole && area.height <= limit.height / whole * whole &&
       Usable(double(area.width) / whole, double(area.height) / whole)) {
     ok &= Expect(density == whole, at + "wrong density");

@@ -127,6 +127,13 @@ void HostRefusesWhatItCannotBuild() {
            {{800, 600}, {1600, 1200}},     // desktop quá nhỏ
            {{1024, 590}, {1024, 590}}})
     Check(!supports(size, pixels), "took the custom size " + std::to_string(size.width) + "x" + std::to_string(size.height));
+  // Kích thước có trong danh sách không làm cho số pixel kèm theo thành hợp lệ.
+  Check(supports({1920, 1080}, DisplayResolution{1920, 1080}) && supports({1920, 1080}, DisplayResolution{3840, 2160}),
+        "refused a listed size at 1x or 2x");
+  for (const auto& pixels : {DisplayResolution{32768, 32768}, DisplayResolution{5760, 3240}, DisplayResolution{2880, 1620},
+                             DisplayResolution{1920, 2160}, DisplayResolution{960, 540}})
+    Check(!supports({1920, 1080}, pixels),
+          "took a listed size with " + std::to_string(pixels.width) + "x" + std::to_string(pixels.height) + " pixels");
   auto other = display;
   other.display_key = "another";
   Check(!SupportsDisplayResolution(other, {0, "sample", {1440, 900}, 1, false, DisplayResolutionReason::kPicked,
