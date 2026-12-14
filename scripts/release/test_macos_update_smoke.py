@@ -8,7 +8,7 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import plistlib
 import tempfile
 import unittest
@@ -20,8 +20,9 @@ spec = importlib.util.spec_from_file_location("macos_update_smoke", SCRIPT)
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 
-# Đường dẫn và pid giả; không lấy từ máy thật.
-WORK = Path("/private/var/folders/zz/fake/T/crossdesk-update-smoke-abc123")
+# Đường dẫn và pid giả; không lấy từ máy thật. PurePosixPath giữ dấu "/" như log của macOS: trên
+# Windows, Path đổi nó thành dấu gạch ngược và test không còn giống log thật.
+WORK = PurePosixPath("/private/var/folders/zz/fake/T/crossdesk-update-smoke-abc123")
 TOKEN = "crossdesk-update-smoke-0011aabbccdd"
 
 
