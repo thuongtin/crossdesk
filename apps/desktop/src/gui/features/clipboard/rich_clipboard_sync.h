@@ -2,6 +2,8 @@
 #define _RICH_CLIPBOARD_SYNC_H_
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 
 namespace crossdesk::rich_clipboard {
@@ -57,6 +59,16 @@ inline uint64_t ChangeMarker(uint64_t os_change, uint64_t revision) {
 inline bool ShouldSampleRich(uint64_t change, bool baseline, bool external_change,
                              bool text_changed) {
   return change || baseline || external_change || text_changed;
+}
+
+// Text và nội dung giàu được đọc ở hai lần mở clipboard khác nhau; chỉ ghép thành một bundle
+// khi không có lần sao chép nào xen giữa, nếu không máy kia nhận text của lần này cùng HTML
+// hay ảnh của lần sau. Nơi có số đếm (change_before khác 0) thì số đếm không đổi là đủ. Linux
+// không có số đếm nên so text đọc lại sau phần giàu; text_after là nullopt khi chưa đọc được.
+inline bool SameCopy(uint64_t change_before, uint64_t change_after, std::string_view text_before,
+                     const std::optional<std::string>& text_after) {
+  if (change_before) return change_before == change_after;
+  return text_after && *text_after == text_before;
 }
 
 // Bundle từ xa mất nhiều giây để tới. Khi ráp xong, chỉ ghi nếu từ lúc bắt đầu nhận

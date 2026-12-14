@@ -14,6 +14,7 @@
 
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <shared_mutex>
 #include <thread>
 
@@ -47,6 +48,20 @@ uint64_t ChangeCount() {
   return Clipboard::ChangeCount();
 #endif
 }
+
+#ifndef __OHOS__
+// Text clipboard đọc lại giống HandleLocalUpdate; nullopt khi clipboard đang bận hay lỗi.
+std::optional<std::string> CurrentText() {
+#ifdef _WIN32
+  return Clipboard::TryGetText();
+#else
+  if (!SDL_HasClipboardText()) return std::string{};
+  std::unique_ptr<char, decltype(&SDL_free)> text(SDL_GetClipboardText(), SDL_free);
+  if (!text) return std::nullopt;
+  return std::string(text.get());
+#endif
+}
+#endif
 
 void Reject(const std::shared_ptr<ClipboardTextChannels::Receipt>& receipt) {
   if (!receipt) return;
@@ -136,7 +151,8 @@ struct ClipboardController::RichState : std::enable_shared_from_this<RichState> 
   struct Inbound {
     std::weak_ptr<PeerEventHandler> events;
     rc::Assembler assembler;
-    uint64_t start_marker = 0, input_generation = 0;
+    // Thế hệ đồng bộ, dấu thay đổi và input_generation lúc lần truyền đang ráp bắt đầu.
+    uint64_t generation = 0, start_marker = 0, input_generation = 0;
   };
   struct Outgoing {
     Target target;
@@ -157,7 +173,6 @@ struct ClipboardController::RichState : std::enable_shared_from_this<RichState> 
     std::string bundle;
   };
   struct Ack {
-    std::string remote;
     uint32_t id = 0, received = 0;
   };
   struct Transfer {
@@ -265,9 +280,10 @@ struct ClipboardController::RichState : std::enable_shared_from_this<RichState> 
   std::unordered_map<std::string, Outgoing> jobs;
   std::deque<Control> controls;
   std::deque<Incoming> incoming;
-  std::vector<Ack> acks;
-  std::vector<rc::Result> results;
-  std::vector<std::string> result_remotes;
+  // Mỗi peer chỉ giữ xác nhận và kết quả mới nhất: mỗi peer chỉ có một lần truyền đang chạy
+  // nên bản mới nhất là bản có ích, và peer gửi dồn dập không làm hàng đợi phình ra.
+  std::unordered_map<std::string, Ack> acks;
+  std::unordered_map<std::string, rc::Result> results;
   std::thread thread;
   bool stopping = false;
   // Chỉ worker dùng.
@@ -292,7 +308,7 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
     {
       std::lock_guard lock(mutex);
       if (!AcceptingLocked()) return;
-      acks.push_back({remote, id, received});
+      acks[remote] = Ack{id, received};
     }
     wake.notify_one();
     return;
@@ -306,8 +322,7 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
     {
       std::lock_guard lock(mutex);
       if (!AcceptingLocked()) return;
-      results.push_back(result);
-      result_remotes.push_back(remote);
+      results[remote] = result;
     }
     wake.notify_one();
     return;
@@ -348,7 +363,9 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
   const auto marker = first ? rc::ChangeMarker(ChangeCount(), owner.clipboard_revision_.load()) : 0;
   const auto input = viewer ? viewer->input_generation_.load() : 0;
   rc::Assembler::Event event;
-  uint64_t start_marker = 0, start_input = 0;
+  uint64_t start_marker = 0, start_input = 0, start_generation = 0;
+  bool stale = false;
+  uint32_t stale_request = chunk_request;
   {
     std::lock_guard lock(mutex);
     if (stopping) return;
@@ -359,13 +376,25 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
       slot = Inbound{};
       slot.events = events;
     }
-    event = slot.assembler.Receive(packet);
-    if (event.started) {
-      slot.start_marker = marker;
-      slot.input_generation = input;
+    // Lần truyền bắt đầu trước khi tắt rồi bật lại đồng bộ thuộc thế hệ cũ: huỷ thay vì ráp
+    // tiếp, để lần sao chép gửi trước khi tắt không được ghi sau khi bật lại.
+    if (!first && slot.generation != generation) {
+      stale = slot.assembler.Cancel(chunk_id, &stale_request);
+    } else {
+      event = slot.assembler.Receive(packet);
+      if (event.started) {
+        slot.generation = generation;
+        slot.start_marker = marker;
+        slot.input_generation = input;
+      }
     }
+    start_generation = slot.generation;
     start_marker = slot.start_marker;
     start_input = slot.input_generation;
+  }
+  if (stale) {
+    PushControl(target, rc::ResultPacket(chunk_id, stale_request, false));
+    return;
   }
   if (event.failed) {
     PushControl(target, rc::ResultPacket(event.id, event.request, false));
@@ -385,8 +414,8 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
       controls.push_back({stale->target, rc::ResultPacket(stale->id, stale->request, false)});
       incoming.erase(stale);
     }
-    incoming.push_back({target, generation, start_input, start_marker, event.id, event.request,
-                        std::move(event.bundle)});
+    incoming.push_back({target, start_generation, start_input, start_marker, event.id,
+                        event.request, std::move(event.bundle)});
   }
   wake.notify_one();
 }
@@ -398,7 +427,6 @@ void ClipboardController::RichState::Run() {
     auto new_controls = std::exchange(controls, {});
     auto new_acks = std::exchange(acks, {});
     auto new_results = std::exchange(results, {});
-    auto new_result_remotes = std::exchange(result_remotes, {});
     std::optional<Incoming> task;
     if (!incoming.empty()) {
       task = std::move(incoming.front());
@@ -408,17 +436,17 @@ void ClipboardController::RichState::Run() {
 
     for (auto& control : new_controls) retry_controls.push_back(std::move(control));
     const auto now = Clock::now();
-    for (const auto& ack : new_acks) {
-      const auto found = active.find(ack.remote);
+    for (const auto& [remote, ack] : new_acks) {
+      const auto found = active.find(remote);
       if (found != active.end() && found->second.sender.Acknowledge(ack.id, ack.received))
         found->second.progress_at = now;
     }
-    for (size_t i = 0; i < new_results.size(); ++i) {
-      const auto found = active.find(new_result_remotes[i]);
-      if (found == active.end() || found->second.sender.id() != new_results[i].id) continue;
+    for (const auto& [remote, result] : new_results) {
+      const auto found = active.find(remote);
+      if (found == active.end() || found->second.sender.id() != result.id) continue;
       CLIPBOARD_LOG("Rich clipboard delivered: bytes={} applied={}", found->second.sender.total(),
-                    new_results[i].applied);
-      if (!new_results[i].applied) Reject(found->second.job.receipt);
+                    result.applied);
+      if (!result.applied) Reject(found->second.job.receipt);
       active.erase(found);
     }
     for (auto& [_, job] : new_jobs) Install(std::move(job));
@@ -632,6 +660,12 @@ bool ClipboardController::SampleRich(LocalUpdate update, uint64_t change, bool b
   }
   auto content = rc::ReadLocal();
   if (!content) return false;
+  // Có lần sao chép xen giữa lúc đọc text và lúc đọc phần giàu: bỏ mẫu này, lượt sau đọc lại.
+  const auto text_after = change ? std::optional<std::string>{} : CurrentText();
+  if (!rc::SameCopy(change, ChangeCount(), text, text_after)) {
+    CLIPBOARD_LOG("Rich clipboard sample retried: clipboard changed while reading");
+    return false;
+  }
   if (content->dropped_image_bytes)
     CLIPBOARD_LOG("Rich clipboard image too large: {} bytes", content->dropped_image_bytes);
   const auto previous = last_rich_ ? last_rich_->digest : 0;
@@ -663,7 +697,8 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   const auto& bundle = rich->prepared.bundle;
   // Lấy mẫu lần sao chép cục bộ có thể chưa được báo, như ApplyPendingFiles.
   HandleLocalUpdate();
-  const auto current = rc::ChangeMarker(ChangeCount(), clipboard_revision_.load());
+  const auto change = ChangeCount();
+  const auto current = rc::ChangeMarker(change, clipboard_revision_.load());
   if (rc::LocalCopyIsNewer(rich->start_marker, current, last_remote_marker_)) {
     CLIPBOARD_LOG("Rich clipboard write dropped: newer local copy, formats={}", bundle.Formats());
     finish(false);
@@ -671,10 +706,11 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   }
   uint64_t sequence = 0;
 #ifdef _WIN32
-  const auto change = Clipboard::ChangeCount();
+  // Ghi có điều kiện ngay từ lần đầu theo đúng số đếm vừa kiểm: người dùng sao chép sau lần
+  // kiểm trên thì Write trả kSuperseded thay vì đè lên lần sao chép mới hơn đó.
+  if (!write->retry_change) write->retry_change = change;
   const auto result = WriteToClipboard(rich->prepared, write->retry_change, &sequence);
   if (result == rc::WriteResult::kBusy) {
-    if (!write->retry_change) write->retry_change = change;
     write->retry_at = Clock::now() + std::chrono::milliseconds(50);
     std::lock_guard lock(pending_mutex_);
     if (!pending_write_) {

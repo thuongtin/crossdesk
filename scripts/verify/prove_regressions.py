@@ -81,6 +81,7 @@ RICH_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_rich_contro
 RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
 RICH_FORMATS = "apps/desktop/src/tools/rich_clipboard_formats.h"
 RICH_IMAGE = "apps/desktop/src/tools/rich_clipboard_image.h"
+RICH_WINDOWS = "apps/desktop/src/platform/windows/rich_clipboard.cpp"
 REMOTE_ACTION = "libs/wire/src/remote_action.cpp"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
 SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
@@ -543,8 +544,41 @@ SCENARIOS = [
      [replace(CLIPBOARD_CONTROLLER, "if (text == last_text_ && same_rich && !repeated_copy",
               "if (text == last_text_ && !repeated_copy")], None),
     ("cpp/clipboard_flow_test", 3, "a remote rich write applied without sampling local copies first",
-     [replace(RICH_CONTROLLER, "  HandleLocalUpdate();\n  const auto current = rc::ChangeMarker(",
-              "  const auto current = rc::ChangeMarker(")], None),
+     [replace(RICH_CONTROLLER, "  HandleLocalUpdate();\n  const auto change = ChangeCount();\n",
+              "  const auto change = ChangeCount();\n")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a bundle mixing the text of one copy with the HTML or image of the next",
+     [replace(RICH_SYNC, "  if (change_before) return change_before == change_after;\n"
+              "  return text_after && *text_after == text_before;\n", "  return true;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "SampleRich keeps a sample taken across two copies (PR 39 Codex)",
+     [replace(RICH_CONTROLLER, "  if (!rc::SameCopy(change, ChangeCount(), text, text_after)) {",
+              "  if (false) {")], None),
+    ("cpp/rich_clipboard_property_test", 3, "CF_HTML text outside the selection sent with it (PR 39 Devin)",
+     [replace(RICH_FORMATS, "inline std::string SelectionHtml(const CfHtmlParts& parts) {\n",
+              "inline std::string SelectionHtml(const CfHtmlParts& parts) {\n  return parts.document;\n")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a CF_HTML selection sent without its head CSS and ancestor table",
+     [replace(RICH_FORMATS, "inline std::string SelectionHtml(const CfHtmlParts& parts) {\n",
+              "inline std::string SelectionHtml(const CfHtmlParts& parts) {\n  return parts.fragment;\n")], None),
+    ("cpp/rich_clipboard_property_test", 3, "'<' inside a script before the selection read as an ancestor tag",
+     [replace(RICH_FORMATS, "    } else if (name == \"script\" || name == \"style\"",
+              "    } else if (name == \"style\"")], None),
+    ("cpp/clipboard_flow_test", 3, "Windows sends the whole CF_HTML document (PR 39 Devin)",
+     [replace(RICH_WINDOWS, "NormalizeHtml(SelectionHtml(DecodeCfHtml(html)))",
+              "NormalizeHtml(DecodeCfHtml(html).document)")], None),
+    ("cpp/clipboard_flow_test", 3, "the first Windows rich write overwrites a copy made after the check (PR 39 Devin)",
+     [replace(RICH_CONTROLLER, "  if (!write->retry_change) write->retry_change = change;\n"
+              "  const auto result = WriteToClipboard(", "  const auto result = WriteToClipboard(")], None),
+    ("cpp/clipboard_flow_test", 3, "Windows empties the clipboard before it knows every format fits in memory",
+     [replace(RICH_WINDOWS, "  if (!ok || blocks.empty()) return WriteResult::kFailed;\n"
+              "  if (!OpenClipboard(owner)) return WriteResult::kBusy;\n",
+              "  if (!ok || blocks.empty()) return WriteResult::kFailed;\n"),
+      replace(RICH_WINDOWS, "  const auto& bundle = write.bundle;\n  std::vector<Block> blocks;\n",
+              "  if (!OpenClipboard(owner)) return WriteResult::kBusy;\n"
+              "  const auto& bundle = write.bundle;\n  std::vector<Block> blocks;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "a transfer from before a sync toggle applied after it (PR 39 Codex, Devin)",
+     [replace(RICH_CONTROLLER, "if (!first && slot.generation != generation) {", "if (false) {")], None),
+    ("cpp/clipboard_flow_test", 3, "acks and results queued without bound (PR 39 Devin)",
+     [replace(RICH_CONTROLLER, "acks[remote] = Ack{id, received};", "acks.push_back({remote, id, received});"),
+      replace(RICH_CONTROLLER, "results[remote] = result;", "results.push_back(result);")], None),
     ("cpp/clipboard_flow_test", 3, "rich formats advertised by unattended hosts",
      [replace(PEER_EVENT_HANDLER, "action.i.supports_file_clipboard && !unattended_host_ ? rich_clipboard::kKnownFormats : 0;",
               "rich_clipboard::kKnownFormats;")], None),

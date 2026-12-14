@@ -21,6 +21,10 @@ namespace sim {
 enum class Update { kCheck, kExternal };
 inline const std::string kRemote = "peer";
 inline std::mt19937* sim_random = nullptr;
+// Khác null khi người dùng được phép sao chép giữa lúc đọc text và lúc đọc HTML hay ảnh. Lần
+// sao chép xen giữa dùng bộ sinh riêng để các nhánh khác của mỗi seed vẫn chạy như trước.
+inline uint32_t* sim_next_tag = nullptr;
+inline std::mt19937* sim_race_random = nullptr;
 
 struct Clip {
   std::string text, html, image;
@@ -118,7 +122,7 @@ struct World {
 struct Stats {
   size_t copies = 0, rich_applied = 0, legacy_applied = 0, dropped_newer_local = 0;
   size_t aborted = 0, cancels = 0, superseded = 0, windowed = 0, old_peer_seeds = 0;
-  size_t linux_seeds = 0, exempt = 0, busy = 0;
+  size_t linux_seeds = 0, exempt = 0, busy = 0, mid_sample_copies = 0, resampled = 0;
 };
 inline Stats stats;
 
@@ -173,6 +177,8 @@ inline void Send(World& world, int from) {
   world.wire[from].push_back({true, text});
 }
 
+inline void UserCopy(World& world, int index, std::mt19937& random, uint32_t& next_tag, bool fresh);
+
 // ClipboardController::HandleLocalUpdate với SampleRich, phần liên quan tới text và nội dung giàu.
 inline void Sample(World& world, int index, Update update) {
   auto& machine = world.machines[index];
@@ -194,6 +200,16 @@ inline void Sample(World& world, int index, Update update) {
                                    text != machine.last_text)) {
     rich_content = machine.last_rich && machine.last_rich->formats;
   } else {
+    // Text và phần giàu được đọc ở hai lần mở clipboard: người dùng có thể sao chép xen giữa.
+    if (sim_next_tag && Chance(*sim_race_random, 5)) {
+      UserCopy(world, index, *sim_race_random, *sim_next_tag, false);
+      ++stats.mid_sample_copies;
+    }
+    const auto text_after = change ? std::optional<std::string>{} : std::optional<std::string>{machine.clip.text};
+    if (!rc::SameCopy(change, machine.counter ? machine.os_change : 0, text, text_after)) {
+      ++stats.resampled;
+      return;
+    }
     const uint64_t previous = machine.last_rich ? machine.last_rich->digest : 0;
     if (machine.clip.html.empty() && machine.clip.image.empty()) {
       machine.last_rich.reset();
@@ -474,8 +490,9 @@ inline Clip ExpectedAt(const Machine& source, const Machine& target, const Copy&
 }
 
 inline void RunSeed(uint32_t seed) {
-  std::mt19937 random(seed);
+  std::mt19937 random(seed), race_random(seed ^ 0x9e3779b9u);
   sim_random = &random;
+  sim_race_random = &race_random;
   context_label = "seed " + std::to_string(seed);
   World world;
   uint32_t next_tag = 0;
@@ -500,6 +517,7 @@ inline void RunSeed(uint32_t seed) {
     Sample(world, i, Update::kCheck);
   }
 
+  sim_next_tag = &next_tag;
   for (auto steps = Pick(random, 10, 80); steps; --steps) {
     const int i = int(Pick(random, 0, 1));
     auto& machine = world.machines[i];
@@ -524,6 +542,8 @@ inline void RunSeed(uint32_t seed) {
     }
   }
   Settle(world, random);
+  // Lần sao chép cuối phải là lần cuối, để kiểm được máy kia nhận đúng nó.
+  sim_next_tag = nullptr;
   for (int i = 0; i < 2; ++i)
     for (const auto& receipt : world.machines[i].receipts)
       CHECK(receipt->state.load() != WriteState::Pending, "S5 every paste receipt resolves");

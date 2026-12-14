@@ -3,8 +3,10 @@
 #include <windows.h>
 
 #include <cstring>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "rich_clipboard_formats.h"
 #include "rich_clipboard_image.h"
@@ -54,22 +56,29 @@ std::string ReadGlobal(UINT format, size_t limit, size_t* dropped) {
   return bytes;
 }
 
-// SetClipboardData nhận quyền sở hữu vùng nhớ khi thành công; lỗi thì tự giải phóng.
-bool SetGlobal(UINT format, std::string_view bytes, size_t trailing_zeros) {
-  HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes.size() + trailing_zeros);
+// Vùng nhớ chưa giao cho clipboard thì tự giải phóng; SetClipboardData thành công thì
+// hệ thống sở hữu nó nên phải release().
+struct GlobalFreeDeleter {
+  void operator()(void* memory) const { GlobalFree(memory); }
+};
+using GlobalMemory = std::unique_ptr<void, GlobalFreeDeleter>;
+
+struct Block {
+  UINT format = 0;
+  GlobalMemory memory;
+};
+
+bool AddBlock(std::vector<Block>& blocks, UINT format, std::string_view bytes,
+              size_t trailing_zeros) {
+  if (!format) return false;
+  GlobalMemory memory(GlobalAlloc(GMEM_MOVEABLE, bytes.size() + trailing_zeros));
   if (!memory) return false;
-  auto* output = static_cast<char*>(GlobalLock(memory));
-  if (!output) {
-    GlobalFree(memory);
-    return false;
-  }
+  auto* output = static_cast<char*>(GlobalLock(memory.get()));
+  if (!output) return false;
   if (!bytes.empty()) std::memcpy(output, bytes.data(), bytes.size());
   std::memset(output + bytes.size(), 0, trailing_zeros);
-  GlobalUnlock(memory);
-  if (!SetClipboardData(format, memory)) {
-    GlobalFree(memory);
-    return false;
-  }
+  GlobalUnlock(memory.get());
+  blocks.push_back({format, std::move(memory)});
   return true;
 }
 
@@ -90,7 +99,8 @@ std::optional<LocalContent> ReadLocal() {
   CloseOnExit close;
   LocalContent content;
   const auto html = ReadGlobal(HtmlFormat(), kMaxSourceHtmlBytes, nullptr);
-  if (!html.empty()) content.html = NormalizeHtml(DecodeCfHtml(html).document);
+  // Chỉ gửi vùng chọn (kèm head và thẻ tổ tiên), không gửi phần tài liệu ngoài vùng chọn.
+  if (!html.empty()) content.html = NormalizeHtml(SelectionHtml(DecodeCfHtml(html)));
   content.image = ReadGlobal(PngFormat(), kMaxSourceImageBytes, &content.dropped_image_bytes);
   if (!content.image.empty()) {
     content.image_kind = ImageKind::kPng;
@@ -120,33 +130,41 @@ WriteResult Write(const PreparedWrite& write, std::optional<uint64_t> expected_c
                   uint64_t* sequence) {
   const HWND owner = OwnerWindow();
   if (!owner) return WriteResult::kFailed;
+  // Dựng mọi khối trước khi mở clipboard: thiếu bộ nhớ thì clipboard của người dùng còn
+  // nguyên, thay vì bị EmptyClipboard xoá rồi mới biết không ghi được.
+  const auto& bundle = write.bundle;
+  std::vector<Block> blocks;
+  bool ok = true;
+  if (!bundle.text.empty()) {
+    const auto wide = Utf16(bundle.text);
+    ok = !wide.empty() &&
+         AddBlock(blocks, CF_UNICODETEXT,
+                  std::string_view(reinterpret_cast<const char*>(wide.data()),
+                                   wide.size() * sizeof(wchar_t)),
+                  sizeof(wchar_t));
+  }
+  if (ok && !bundle.html.empty()) {
+    const auto cf_html = EncodeCfHtml(bundle.html);
+    ok = !cf_html.empty() && AddBlock(blocks, HtmlFormat(), cf_html, 1);
+  }
+  if (ok && !bundle.png.empty()) {
+    ok = AddBlock(blocks, PngFormat(), bundle.png, 0);
+    if (ok && !write.native_image.empty()) ok = AddBlock(blocks, CF_DIBV5, write.native_image, 0);
+  }
+  if (!ok || blocks.empty()) return WriteResult::kFailed;
   if (!OpenClipboard(owner)) return WriteResult::kBusy;
   CloseOnExit close;
   if (expected_change && *expected_change != GetClipboardSequenceNumber())
     return WriteResult::kSuperseded;
   if (!EmptyClipboard()) return WriteResult::kFailed;
-  const auto& bundle = write.bundle;
-  bool ok = true;
-  if (!bundle.text.empty()) {
-    const auto wide = Utf16(bundle.text);
-    ok = !wide.empty() &&
-         SetGlobal(CF_UNICODETEXT,
-                   std::string_view(reinterpret_cast<const char*>(wide.data()),
-                                    wide.size() * sizeof(wchar_t)),
-                   sizeof(wchar_t));
-  }
-  if (ok && !bundle.html.empty()) {
-    const auto cf_html = EncodeCfHtml(bundle.html);
-    ok = !cf_html.empty() && HtmlFormat() && SetGlobal(HtmlFormat(), cf_html, 1);
-  }
-  if (ok && !bundle.png.empty()) {
-    ok = PngFormat() && SetGlobal(PngFormat(), bundle.png, 0);
-    if (ok && !write.native_image.empty()) ok = SetGlobal(CF_DIBV5, write.native_image, 0);
-  }
-  if (!ok) {
-    // Không để lại clipboard ghi dở (chỉ có một phần định dạng).
-    EmptyClipboard();
-    return WriteResult::kFailed;
+  for (auto& block : blocks) {
+    if (!SetClipboardData(block.format, block.memory.get())) {
+      // Không để lại clipboard ghi dở (chỉ có một phần định dạng).
+      EmptyClipboard();
+      return WriteResult::kFailed;
+    }
+    // Từ đây hệ thống sở hữu vùng nhớ.
+    static_cast<void>(block.memory.release());
   }
   if (sequence) {
     const auto before_close = GetClipboardSequenceNumber();

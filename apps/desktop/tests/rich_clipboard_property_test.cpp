@@ -23,6 +23,9 @@
 //       giá trị thuộc tính có ngoặc không lọt vào text; '<' không mở thẻ ("x < y") giữ nguyên;
 //       trong <pre> giữ nguyên xuống dòng, tab và thụt lề.
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
+//    F5 SelectionHtml của CF_HTML chỉ giữ phần đầu tài liệu tới thẻ body, thẻ tổ tiên còn mở
+//       quanh vùng chọn và vùng chọn; chữ và phần tử ngoài vùng chọn bị bỏ; cấu trúc quá sâu
+//       hay không rõ vị trí fragment thì chỉ trả fragment.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
 //       BI_BITFIELDS header 40, DIB 8 bit có bảng màu và DIB lưu từ trên xuống (chiều cao âm)
 //       đều đọc đúng.
@@ -40,7 +43,8 @@
 //    S3 Hội tụ: sau lần sao chép cuối, máy kia có đúng nội dung đó (peer cũ: đúng phần text).
 //    S4 Peer cũ chỉ nhận text như trước, không bao giờ nhận gói rich.
 //    S5 Mọi biên nhận phím dán đều kết thúc; lần sao chép cuối được xác nhận đã ghi.
-//    S6 Bundle gửi đi không trộn phần của hai lần sao chép khác nhau.
+//    S6 Bundle gửi đi không trộn phần của hai lần sao chép khác nhau, kể cả khi người dùng sao
+//       chép xen giữa lúc đọc text và lúc đọc HTML hay ảnh (SameCopy bắt lượt lấy mẫu đọc lại).
 //    S7 Lần ghi từ xa chỉ bị bỏ khi máy nhận thật sự có lần sao chép mới hơn, kể cả khi lượt
 //       lấy mẫu ngay trước lúc ghi thất bại vì clipboard đang bận. Riêng Linux: lần sao chép
 //       làm trước khi truyền nhưng chưa kịp lấy mẫu cũng thắng (rồi được gửi sang máy kia).
@@ -396,6 +400,68 @@ void TestCfHtml(std::mt19937& random) {
           "F1 garbage gives a valid document or nothing");
     CHECK(parts.fragment.empty() || rc::ValidUtf8(parts.fragment, rc::kMaxHtmlBytes),
           "F1 garbage gives a valid fragment or nothing");
+  }
+}
+
+std::string SelectionOf(std::string_view document) {
+  return rc::SelectionHtml(rc::DecodeCfHtml(rc::EncodeCfHtml(document)));
+}
+
+void TestSelectionHtml(std::mt19937& random) {
+  const std::string start(rc::kStartMarker), end(rc::kEndMarker);
+  CHECK(SelectionOf("<html><body>Draft: " + start + "<b>Final</b>" + end + " notes</body></html>") ==
+            "<html><body><b>Final</b></body></html>",
+        "F5 text outside the selection is dropped");
+  const std::string head = "<html><head><style>td{color:red}</style></head><body link=\"#0563C1\">";
+  CHECK(SelectionOf(head + "<table border=0>\r\n<col width=64>" + start + "<tr><td>a</td></tr>" + end +
+                    "</table></body></html>") ==
+            head + "<table border=0><tr><td>a</td></tr></table></body></html>",
+        "F5 the head and the ancestor table of an Excel-like selection are kept");
+  CHECK(SelectionOf("<p>x</p>") == "<html><body><p>x</p></body></html>", "F5 plain fragment");
+  CHECK(rc::SelectionHtml({"<html><body>a<b>c</b></body></html>", "<b>c</b>"}) == "<b>c</b>",
+        "F5 unknown fragment offset gives the fragment");
+  CHECK(rc::SelectionHtml(rc::DecodeCfHtml("Version:0.9\r\n<p>x</p>")) == "<p>x</p>",
+        "F5 CF_HTML without fragment markers gives the document");
+  for (const size_t depth : {rc::kMaxSelectionDepth, rc::kMaxSelectionDepth + 1}) {
+    std::string divs, closes;
+    for (size_t i = 0; i < depth; ++i) divs += "<div>", closes += "</div>";
+    const auto selection = SelectionOf("<body>" + divs + start + "x" + end + closes + "</body>");
+    CHECK(selection == (depth > rc::kMaxSelectionDepth ? "x" : "<body>" + divs + "x" + closes + "</body>"),
+          "F5 deep selections keep every ancestor up to the cap, then only the fragment");
+  }
+  static const char* const kNoise[] = {
+      "Draft: ", "<p>old</p>", "<!-- <div> -->", "<br>", "<img src=\"a>b.png\" />", "<hr/>",
+      "<script>if (a<b) x();</script>", "<STYLE>p{}</STYLE>", "<o:p></o:p>", "<span>x</SPAN>",
+      "<![if !supportLists]>", "<textarea><div></textarea>"};
+  static const std::pair<const char*, const char*> kAncestors[] = {
+      {"<div class=\"a\">", "div"}, {"<TD id='x>y'>", "td"}, {"<o:p>", "o:p"},
+      {"<span\nstyle=color:red>", "span"}, {"<ul>", "ul"}, {"<li>", "li"}};
+  for (int round = 0; round < 300; ++round) {
+    std::string prefix = Chance(random, 50) ? "<!DOCTYPE html>" : "";
+    prefix += "<html>";
+    if (Chance(random, 60))
+      prefix += "<head><meta charset=\"utf-8\"><title>a<b</title><style>p > b{}</style></head>";
+    prefix += Chance(random, 50) ? "<body>" : "<body class=\"x\" title=\"1 > 0\">";
+    std::string document = prefix, opened, closed;
+    for (auto depth = Pick(random, 0, 5); depth; --depth) {
+      for (auto noise = Pick(random, 0, 2); noise; --noise)
+        document += kNoise[Pick(random, 0, std::size(kNoise) - 1)] + SafeText(random, 6);
+      const auto& [tag, name] = kAncestors[Pick(random, 0, std::size(kAncestors) - 1)];
+      document += tag;
+      opened += tag;
+      closed = "</" + std::string(name) + ">" + closed;
+    }
+    const auto fragment = RandomFragment(random);
+    document += start + fragment + end + closed + SafeText(random, 8) + "</body></html>";
+    CHECK(SelectionOf(document) == prefix + opened + fragment + closed + "</body></html>",
+          "F5 a selection keeps the document head, its ancestors and the fragment only");
+    auto cf = rc::EncodeCfHtml(document);
+    Mutate(random, cf);
+    const auto parts = rc::DecodeCfHtml(cf);
+    const auto selection = rc::SelectionHtml(parts);
+    CHECK(selection.find(parts.fragment) != std::string::npos &&
+              (selection.empty() || rc::ValidUtf8(selection, rc::kMaxHtmlBytes)),
+          "F5 damaged CF_HTML gives a valid selection around the fragment");
   }
 }
 
@@ -771,6 +837,10 @@ void TestImages(std::mt19937& random) {
 
 
 void TestSync() {
+  CHECK(rc::SameCopy(7, 7, "a", std::nullopt) && !rc::SameCopy(7, 8, "a", std::string("a")) &&
+            rc::SameCopy(0, 0, "a", std::string("a")) && !rc::SameCopy(0, 0, "a", std::string("b")) &&
+            !rc::SameCopy(0, 0, "a", std::nullopt),
+        "S6 SameCopy trusts the counter where there is one, otherwise the text read again");
   for (uint32_t seed = 1; seed <= 400; ++seed) sim::RunSeed(seed);
   context_label.clear();
   const auto& stats = sim::stats;
@@ -780,11 +850,12 @@ void TestSync() {
             << " cancels=" << stats.cancels << " superseded=" << stats.superseded
             << " windowed=" << stats.windowed << " linux_limit=" << stats.exempt
             << " linux_machines=" << stats.linux_seeds << " old_peer_seeds=" << stats.old_peer_seeds
-            << " busy_samples=" << stats.busy << "\n";
+            << " busy_samples=" << stats.busy << " mid_sample_copies=" << stats.mid_sample_copies
+            << " resampled=" << stats.resampled << "\n";
   // Mô phỏng phải thật sự đi qua các nhánh khó, nếu không thì "pass" không chứng minh gì.
   CHECK(stats.rich_applied && stats.legacy_applied && stats.dropped_newer_local && stats.aborted &&
             stats.cancels && stats.superseded && stats.windowed && stats.linux_seeds &&
-            stats.old_peer_seeds && stats.busy,
+            stats.old_peer_seeds && stats.busy && stats.mid_sample_copies && stats.resampled,
         "simulation covers every branch");
 }
 
@@ -799,6 +870,7 @@ int main() {
   TestRoutes(random);
   TestMakeBundle(random);
   TestCfHtml(random);
+  TestSelectionHtml(random);
   TestUtf16AndText(random);
   TestImages(random);
   TestSync();

@@ -193,7 +193,8 @@ int main() {
     const auto rich = ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp");
     const auto files = ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_files_controller.cpp");
     const auto peer_data = ReadSource("apps/desktop/src/gui/runtime/peer_data_callbacks.cpp");
-    ok &= Expect(!rich.empty() && !files.empty() && !peer_data.empty(),
+    const auto windows = ReadSource("apps/desktop/src/platform/windows/rich_clipboard.cpp");
+    ok &= Expect(!rich.empty() && !files.empty() && !peer_data.empty() && !windows.empty(),
                  "rich clipboard sources must be readable from the repo");
     const auto receive_files = FunctionBody(files, "void ClipboardController::ReceiveFiles(");
     const auto dispatch = receive_files.find("if(ReceiveRich(data,size,remote,source))return;");
@@ -222,12 +223,22 @@ int main() {
     ok &= Expect(Contains(sample, "rc::ShouldSampleRich(change,baseline,update==LocalUpdate::ExternalChange,"
                                   "text!=last_text_)"),
                  "SampleRich must use ShouldSampleRich with the text change");
+    const auto read = sample.find("autocontent=rc::ReadLocal();");
+    const auto same_copy = sample.find("if(!rc::SameCopy(change,ChangeCount(),text,text_after)){");
+    ok &= Expect(read != std::string::npos && same_copy != std::string::npos && read < same_copy &&
+                     Contains(sample, "constautotext_after=change?std::optional<std::string>{}:CurrentText();") &&
+                     Contains(sample.substr(same_copy), "returnfalse;}"),
+                 "SampleRich must drop a sample when another copy lands between the text and rich reads");
     const auto apply = FunctionBody(rich, "void ClipboardController::ApplyRichWrite(");
     const auto sampled = apply.find("HandleLocalUpdate();");
     const auto newer = apply.find("if(rc::LocalCopyIsNewer(rich->start_marker,current,last_remote_marker_)){");
     ok &= Expect(sampled != std::string::npos && newer != std::string::npos && sampled < newer &&
-                     Contains(apply, "constautocurrent=rc::ChangeMarker(ChangeCount(),clipboard_revision_.load());"),
+                     Contains(apply, "constautochange=ChangeCount();"
+                                     "constautocurrent=rc::ChangeMarker(change,clipboard_revision_.load());"),
                  "ApplyRichWrite must sample local copies, then refuse to overwrite a newer one");
+    ok &= Expect(Contains(apply, "if(!write->retry_change)write->retry_change=change;"
+                                 "constautoresult=WriteToClipboard(rich->prepared,write->retry_change,&sequence);"),
+                 "the first Windows rich write must be conditional on the sequence just checked");
     ok &= Expect(Contains(apply, "last_remote_marker_=rc::ChangeMarker(sequence,clipboard_revision_.load());"),
                  "ApplyRichWrite must remember the marker of its own write");
     const auto install = FunctionBody(rich, "void ClipboardController::RichState::Install(");
@@ -236,6 +247,23 @@ int main() {
     const auto receive = FunctionBody(rich, "void ClipboardController::RichState::Receive(");
     ok &= Expect(Contains(receive, "first?rc::ChangeMarker(ChangeCount(),owner.clipboard_revision_.load()):0;"),
                  "a transfer must record the local change marker on its first chunk");
+    ok &= Expect(Contains(receive, "if(!first&&slot.generation!=generation){"
+                                   "stale=slot.assembler.Cancel(chunk_id,&stale_request);}") &&
+                     Contains(receive, "if(event.started){slot.generation=generation;") &&
+                     Contains(receive, "incoming.push_back({target,start_generation,"),
+                 "a transfer started before a sync toggle must be cancelled, not applied after it");
+    ok &= Expect(Contains(receive, "acks[remote]=Ack{id,received};") &&
+                     Contains(receive, "results[remote]=result;"),
+                 "acks and results must keep only the latest per peer");
+    const auto read_local = FunctionBody(windows, "std::optional<LocalContent> ReadLocal(");
+    ok &= Expect(Contains(read_local, "content.html=NormalizeHtml(SelectionHtml(DecodeCfHtml(html)));"),
+                 "Windows must send the selected HTML, not the whole CF_HTML document");
+    const auto write = FunctionBody(windows, "WriteResult Write(");
+    const auto allocated = write.find("if(!ok||blocks.empty())returnWriteResult::kFailed;");
+    const auto opened = write.find("if(!OpenClipboard(owner))");
+    ok &= Expect(allocated != std::string::npos && opened != std::string::npos && allocated < opened &&
+                     !Contains(windows, "SetGlobal("),
+                 "Windows must allocate every format before it empties the clipboard");
     const auto host_info = FunctionBody(peer_events, "nlohmann::json GuiRuntime::BuildHostInformation(");
     ok &= Expect(Contains(host_info, "action.i.rich_clipboard_formats=action.i.supports_file_clipboard&&"
                                      "!unattended_host_?rich_clipboard::kKnownFormats:0;"),

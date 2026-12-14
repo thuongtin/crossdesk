@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "rich_clipboard_protocol.h"
 
@@ -362,6 +364,8 @@ inline std::string EncodeCfHtml(std::string_view html) {
 struct CfHtmlParts {
   std::string document;  // StartHTML..EndHTML
   std::string fragment;  // StartFragment..EndFragment
+  // Vị trí đầu fragment trong document; npos khi fragment không nằm trọn trong document.
+  size_t fragment_offset = std::string::npos;
 };
 
 inline bool ReadHeaderNumber(std::string_view header, std::string_view key, size_t* value) {
@@ -401,23 +405,135 @@ inline CfHtmlParts DecodeCfHtml(std::string_view data) {
                             ReadHeaderNumber(header, "EndFragment", &end_fragment) &&
                             start_fragment <= end_fragment && end_fragment <= data.size() &&
                             start_fragment >= header.size();
-  if (has_html) parts.document.assign(data.substr(start_html, end_html - start_html));
-  else if (header_end != std::string_view::npos) parts.document.assign(data.substr(header_end));
+  size_t document_start = std::string_view::npos;
+  if (has_html) {
+    document_start = start_html;
+    parts.document.assign(data.substr(start_html, end_html - start_html));
+  } else if (header_end != std::string_view::npos) {
+    document_start = header_end;
+    parts.document.assign(data.substr(header_end));
+  }
+  size_t fragment_start = std::string_view::npos;
   if (has_fragment) {
+    fragment_start = start_fragment;
     parts.fragment.assign(data.substr(start_fragment, end_fragment - start_fragment));
   } else {
     const auto marker = data.find(kStartMarker);
     const auto end = marker == std::string_view::npos
                          ? std::string_view::npos
                          : data.find(kEndMarker, marker + kStartMarker.size());
-    if (end != std::string_view::npos)
-      parts.fragment.assign(data.substr(marker + kStartMarker.size(),
-                                        end - marker - kStartMarker.size()));
-    else parts.fragment = parts.document;
+    if (end != std::string_view::npos) {
+      fragment_start = marker + kStartMarker.size();
+      parts.fragment.assign(data.substr(fragment_start, end - fragment_start));
+    } else {
+      parts.fragment = parts.document;
+    }
   }
   if (!ValidUtf8(parts.document, kMaxHtmlBytes)) parts.document.clear();
   if (!ValidUtf8(parts.fragment, kMaxHtmlBytes)) parts.fragment.clear();
+  if (document_start != std::string_view::npos && fragment_start != std::string_view::npos &&
+      !parts.document.empty() && !parts.fragment.empty() && fragment_start >= document_start &&
+      fragment_start - document_start + parts.fragment.size() <= parts.document.size())
+    parts.fragment_offset = fragment_start - document_start;
   return parts;
+}
+
+// Tên thẻ viết thường bắt đầu tại html[at]; rỗng khi '<' chỉ là chữ thường trong văn bản.
+inline std::string TagName(std::string_view html, size_t at) {
+  std::string name;
+  for (; at < html.size(); ++at) {
+    char c = html[at];
+    if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    const bool letter = c >= 'a' && c <= 'z';
+    const bool tail = (c >= '0' && c <= '9') || c == '-' || c == ':' || c == '_' || c == '.';
+    if (!letter && (name.empty() || !tail)) break;
+    name.push_back(c);
+  }
+  return name;
+}
+
+inline bool VoidElement(std::string_view name) {
+  static constexpr std::string_view kVoid[] = {"area",  "base", "br",   "col",    "embed",
+                                                "hr",    "img",  "input", "link",  "meta",
+                                                "param", "source", "track", "wbr"};
+  return std::find(std::begin(kVoid), std::end(kVoid), name) != std::end(kVoid);
+}
+
+inline constexpr size_t kMaxSelectionDepth = 256;
+
+// HTML của đúng vùng chọn trong CF_HTML: giữ nguyên phần đầu tài liệu tới hết thẻ mở body
+// (head với CSS), các thẻ tổ tiên còn mở quanh fragment (ví dụ <table> của Excel), rồi
+// fragment và các thẻ đóng tương ứng. Nội dung ngoài vùng chọn bị bỏ, vì máy nhận dán cả
+// tài liệu. Không biết vị trí fragment hoặc cấu trúc quá sâu thì chỉ trả fragment.
+inline std::string SelectionHtml(const CfHtmlParts& parts) {
+  if (parts.fragment_offset == std::string::npos ||
+      parts.fragment_offset + parts.fragment.size() > parts.document.size())
+    return parts.fragment;
+  const std::string_view context(parts.document.data(), parts.fragment_offset);
+  struct OpenTag {
+    std::string name;
+    std::string_view tag;
+  };
+  std::vector<OpenTag> open;
+  size_t prefix_end = 0;
+  bool body = false, html = false;
+  // Thẻ mở body hoặc thẻ đóng head: mọi thứ tới đây là phần đầu giữ nguyên.
+  const auto keep_prefix = [&](size_t end) {
+    for (const auto& tag : open) html = html || tag.name == "html";
+    open.clear();
+    prefix_end = end;
+  };
+  for (size_t i = 0; i < context.size(); ++i) {
+    if (context[i] != '<') continue;
+    if (StartsWithNoCase(context, i, "<!--")) {
+      const auto end = context.find("-->", i + 4);
+      if (end == std::string_view::npos) break;
+      i = end + 2;
+      continue;
+    }
+    if (i + 1 < context.size() && (context[i + 1] == '!' || context[i + 1] == '?')) {
+      const auto end = context.find('>', i);
+      if (end == std::string_view::npos) break;
+      i = end;
+      continue;
+    }
+    const bool closing = i + 1 < context.size() && context[i + 1] == '/';
+    const auto name = TagName(context, i + (closing ? 2 : 1));
+    if (name.empty()) continue;
+    const auto end = TagEnd(context, i);
+    if (end == std::string_view::npos) break;
+    if (closing) {
+      if (name == "head") {
+        keep_prefix(end + 1);
+      } else {
+        for (size_t depth = open.size(); depth > 0; --depth) {
+          if (open[depth - 1].name != name) continue;
+          open.resize(depth - 1);
+          break;
+        }
+      }
+    } else if (name == "body") {
+      keep_prefix(end + 1);
+      body = true;
+    } else if (name == "script" || name == "style" || name == "textarea" || name == "title") {
+      // Nội dung thô: '<' bên trong không phải thẻ; bỏ qua tới thẻ đóng.
+      const auto close = FindNoCase(context, "</" + name, end + 1);
+      if (close == std::string_view::npos) break;
+      i = close;
+      continue;
+    } else if (!VoidElement(name) && context[end - 1] != '/') {
+      open.push_back({name, context.substr(i, end + 1 - i)});
+      if (open.size() > kMaxSelectionDepth) return parts.fragment;
+    }
+    i = end;
+  }
+  std::string out(context.substr(0, prefix_end));
+  for (const auto& tag : open) out.append(tag.tag);
+  out.append(parts.fragment);
+  for (auto tag = open.rbegin(); tag != open.rend(); ++tag) out.append("</" + tag->name + ">");
+  if (body) out.append("</body>");
+  if (html) out.append("</html>");
+  return ValidUtf8(out, kMaxHtmlBytes) ? out : parts.fragment;
 }
 
 // ---------------- DIB (CF_DIB/CF_DIBV5) ----------------
