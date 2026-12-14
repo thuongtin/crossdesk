@@ -239,6 +239,9 @@ bool InputMatchesItsScript(std::mt19937& random) {
   for (std::size_t index = 0; index < rs::InputLog::kCapacity + 10; ++index) log.Push(first);
   ok &= Expect(log.Snapshot().size() == rs::InputLog::kCapacity && log.Total() == rs::InputLog::kCapacity + 10,
                "the input log is unbounded or loses its count");
+  // Vết gõ dài chạy trước các vòng input: vòng tới sau khi nhật ký đã đầy vẫn phải được thấy.
+  for (const auto& event : rs::RoundInput(1)) log.Push(event);
+  ok &= Expect(rs::AnyRoundInOrder(log.Snapshot()), "a round after a full log was not recorded");
   return ok;
 }
 
@@ -404,7 +407,7 @@ bool ReportsStayParseable() {
   for (const char* key : {"listening", "connected", "frame_width", "frame_height", "input_events", "input_ok",
                           "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms",
                           "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok", "match_ok",
-                          "recover_ok", "restore_ok"})
+                          "recover_ok", "restore_ok", "typing_steps", "typing_events"})
     ok &= Expect(json.find(std::string("\"") + key + "\":") != std::string::npos, std::string("report missing ") + key);
   return ok;
 }

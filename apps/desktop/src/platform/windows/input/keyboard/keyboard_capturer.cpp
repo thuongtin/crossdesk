@@ -151,6 +151,7 @@ int PlatformKeyboardCapturer::Unhook() {
   local_keys_down_.fill(false);
   captured_keys_.fill({});
   text_keys_.reset();
+  packet_text_ = {};
   fullscreen_shortcut_.Reset();
   return 0;
 }
@@ -177,6 +178,15 @@ void PlatformKeyboardCapturer::ForwardKey(int code, bool down,
   const bool repeat = key.key_code != 0;
   key = down ? KeyboardKey{code, scan_code, extended} : KeyboardKey{};
   if (code == VK_CAPITAL && down && !repeat) caps_lock_ = !caps_lock_;
+  // An input tool such as a Vietnamese IME types its result as packet keys.
+  // Every press is a new character, even while the previous one is still down.
+  if (code == kPacketKey && UsesLayoutText() && on_text_) {
+    if (!down) return;
+    CancelDeadKey();
+    const auto text = packet_text_.Press(scan_code);
+    if (!text.empty()) on_text_(text);
+    return;
+  }
   // Keep both edges with the original handler if modifiers or mode change
   // while the physical key is held. Text commits have no remote held state.
   if (text_keys_.test(slot)) {

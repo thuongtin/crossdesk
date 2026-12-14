@@ -44,6 +44,8 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
                   CGEventFlags flags);
   bool HasCapturedKey(CGKeyCode key) const { return presses_.count(key) != 0; }
   bool CaptureLayoutText(CGKeyCode key, CGEventRef event, bool down);
+  // Text an input tool composed and posted on an arbitrary key.
+  bool CaptureToolText(CGKeyCode key, CGEventRef event);
   // Layout of the local keyboard, or null when it has no Unicode key data.
   const UCKeyboardLayout* CurrentLayout();
   void ObserveKeyRelease(CGKeyCode native, CGEventTimestamp time);

@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "packet_key_text.h"
+
 namespace crossdesk {
 
 using KeyboardKeyId = std::pair<int, bool>;
@@ -30,6 +32,9 @@ using PressedKeys = std::map<KeyboardKeyId, KeyboardKey>;
 
 inline void UpdatePressedKey(PressedKeys& pressed, const KeyboardKey& key,
                              bool down) {
+  // A packet key carries a character, not a key position. Tracking it as held
+  // would let a heartbeat press it again and repeat the character.
+  if (key.key_code == kPacketKey) return;
   if (down)
     pressed[key.Id()] = key;
   else
@@ -69,6 +74,7 @@ inline std::vector<KeyboardInput> ReconcileKeyboardState(
   });
   const auto releases = result.size();
   for (const auto& [id, key] : desired) {
+    if (key.key_code == kPacketKey) continue;  // Older peers report it as held.
     const auto it = current.find(id);
     if (it == current.end() || !same_key(key, it->second))
       result.push_back({key.key_code, true, key.scan_code, key.extended});

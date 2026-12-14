@@ -9,9 +9,11 @@
 
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 #include "runtime/test_release_smoke_core.h"
 #include "runtime/test_release_smoke_displays.h"
+#include "runtime/test_release_smoke_typing.h"
 
 namespace crossdesk {
 
@@ -28,6 +30,11 @@ bool Active();
 // Chỉ gọi khi Active() trả true.
 const Config& CurrentConfig();
 InputLog& Inputs();
+TypingLog& Typing();
+// Vết gõ trong hồ sơ của bên điều khiển: rỗng khi script không đặt tệp, nullopt khi tệp hỏng.
+std::optional<std::vector<TypingStep>> LoadTypingTrace();
+// Chỉ ghi khi host đã nhận phím hoặc chữ nào đó.
+bool WriteTypingLog();
 // Vùng hình của cửa sổ phiên, thay cho cỡ cửa sổ thật; chỉ đọc và ghi trên luồng GUI.
 VideoArea& SessionVideoArea();
 // Tab màn hình mà driver muốn bấm; GuiApplication gọi đúng callback của cửa sổ phiên rồi đặt lại -1.

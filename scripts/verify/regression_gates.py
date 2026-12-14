@@ -33,6 +33,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  22 Tab màn hình không khớp với hình đang thấy     -> display-switch-wiring (display_gates.py)
  23 Phím này thành phím khác ở máy kia            -> macos-key-events, windows-key-injection
                                                     (input_gates.py)
+ 24 Chữ có dấu gõ sang máy kia sai, mất, lặp      -> packet-key-text, remote-text-cancel,
+                                                    macos-typed-text, linux-x11-typing (typing_gates.py)
  25 Màn hình của host kẹt ở chế độ của viewer      -> match-screen-wiring (display_gates.py)
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
@@ -1996,8 +1998,10 @@ import wake_gates  # noqa: E402,F401
 import release_smoke_gates  # noqa: E402,F401
 # Cổng lớp 19, 21 và 22: giới hạn hình theo cửa sổ phiên, màn hình HDR của host Windows, đổi màn hình.
 import display_gates  # noqa: E402,F401
-# Các cổng lớp 20: khung input nhị phân và cách chọn nó theo từng máy.
+# Các cổng lớp 20 và 23: khung input nhị phân, và phím này thành phím khác ở máy kia.
 import input_gates  # noqa: E402,F401
+# Các cổng lớp 24: chữ có dấu gõ trong phiên.
+import typing_gates  # noqa: E402,F401
 
 
 def run_gate(name, context):

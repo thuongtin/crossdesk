@@ -9,7 +9,8 @@
 // nhỏ theo cửa sổ, rồi bấm tab màn hình 2 và giả một viewer khác đưa host về màn hình 1 để kiểm việc
 // đổi màn hình giữa phiên. Sau đó bật, tắt rồi bật lại "Match my screen" và rời đi khi màn hình của host
 // đang bị đổi; host chỉ đạt khi đã trả màn hình về chế độ gốc. Đạt khi xong các bước đó và nhận được câu
-// trả lời clipboard.
+// trả lời clipboard. Khi hồ sơ có vết gõ (test_release_smoke_typing.h), controller phát hết vết qua hàng đợi
+// của lớp bắt phím rồi mới gửi vòng input đầu, và host ghi lại phím cùng chữ nhận được để script dựng lại văn bản.
 //
 // Cả hai ghi smoke-report.json mỗi khi trạng thái đổi và tự thoát khi xong hoặc quá hạn.
 
@@ -21,6 +22,7 @@
 #include <optional>
 #include <shared_mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "features/clipboard/local_clipboard.h"
@@ -39,6 +41,7 @@ constexpr auto kInputInterval = seconds(2);
 constexpr auto kCopyInterval = seconds(3);
 constexpr auto kConnectInterval = seconds(4);
 constexpr auto kReportInterval = seconds(1);
+constexpr auto kTypingInterval = milliseconds(20);
 constexpr auto kStartupLimit = seconds(20);
 constexpr auto kListenLimit = seconds(10);
 constexpr auto kRestoreLimit = seconds(10);
@@ -67,6 +70,11 @@ struct DriverState {
   std::optional<release_smoke::ResizeCheck> resize;
   std::optional<release_smoke::SwitchCheck> display_switch;
   std::optional<release_smoke::MatchCheck> match;
+  bool typing_loaded = false;
+  std::optional<HostPlatform> typing_old_peer;  // Hệ điều hành của host bản cũ đang giả lập.
+  HostPlatform typing_real_platform = HostPlatform::Unknown;
+  std::vector<release_smoke::TypingStep> typing;
+  Clock::time_point next_typing{};
 };
 
 DriverState& SharedState() {
@@ -189,6 +197,7 @@ class TestReleaseSmoke::Driver {
     else if (connected && displays.Matched()) state_.display_matched = true;
 
     report.input_events = release_smoke::Inputs().Total();
+    report.typing_events = release_smoke::Typing().Total();
     // Nhật ký chỉ thêm chứ không bớt, nên một vòng đã đủ thì giữ nguyên kết quả.
     if (!report.input_ok) report.input_ok = release_smoke::AnyRoundInOrder(release_smoke::Inputs().Snapshot());
 
@@ -242,7 +251,23 @@ class TestReleaseSmoke::Driver {
     // Cửa sổ test không bao giờ nhận focus thật; coi phiên như đang được điều khiển.
     session->clipboard_focused_ = true;
 
-    if (report.input_rounds < release_smoke::kInputRounds && now >= state_.next_input) {
+    if (!state_.typing_loaded) {
+      auto steps = release_smoke::LoadTypingTrace();
+      if (!steps) {
+        Finish(now, "failed", "typing_trace");
+        return;
+      }
+      state_.typing = std::move(*steps);
+      state_.typing_loaded = true;
+    }
+    // Kênh bàn phím giữ thứ tự: host nhận đủ một vòng input nghĩa là đã nhận hết vết gõ trước đó.
+    if (report.typing_steps < state_.typing.size()) {
+      PlayTyping(now, *session);
+      state_.next_input = now;
+    }
+    const bool typing_done = report.typing_steps == state_.typing.size();
+
+    if (typing_done && report.input_rounds < release_smoke::kInputRounds && now >= state_.next_input) {
       state_.next_input = now + kInputInterval;
       SendInputScript(state_.session_key, report.input_rounds);
       ++report.input_rounds;
@@ -335,6 +360,65 @@ class TestReleaseSmoke::Driver {
     state_.report.follow_ok = check->Followed();
   }
 
+  void PlayTyping(Clock::time_point now, gui_detail::RemoteSession& session) {
+    {
+      // Trước khi host báo khả năng, mọi host trông như bản cũ.
+      std::lock_guard lock(session.remote_version_mutex_);
+      if (!session.remote_host_info_received_) return;
+    }
+    if (now < state_.next_typing) return;
+    state_.next_typing = now + kTypingInterval;
+    const auto previous = runtime_.controlled_remote_id_;
+    runtime_.controlled_remote_id_ = state_.session_key;
+    auto& played = state_.report.typing_steps;
+    for (std::size_t i = 0; i < release_smoke::kTypingStepsPerTick && played < state_.typing.size(); ++i)
+      PlayTypingStep(state_.typing[played++], session);
+    runtime_.controlled_remote_id_ = previous;
+  }
+
+  void PlayTypingStep(const release_smoke::TypingStep& step, gui_detail::RemoteSession& session) {
+    using Kind = release_smoke::TypingStep::Kind;
+    auto& devices = runtime_.devices_;
+    // Host có thể báo lại khả năng giữa chừng, nên đặt lại cờ trước từng bước.
+    if (state_.typing_old_peer) PretendOldPeer(session, *state_.typing_old_peer);
+    switch (step.kind) {
+      case Kind::kKey:
+        devices.captured_keyboard_inputs_.Push({step.key_code, step.key_down, step.scan_code, step.extended});
+        devices.DrainCapturedKeyboardInput();
+        return;
+      case Kind::kText:
+        devices.captured_keyboard_inputs_.PushText(step.text);
+        devices.DrainCapturedKeyboardInput();
+        return;
+      case Kind::kHeartbeat:
+        runtime_.keyboard_.SendHeartbeat(true);
+        return;
+      case Kind::kRelease:
+        runtime_.keyboard_.ForceReleasePressedKeys();
+        return;
+      case Kind::kPeerOldWindows:
+      case Kind::kPeerOldMac: {
+        std::lock_guard lock(session.remote_version_mutex_);
+        if (!state_.typing_old_peer) state_.typing_real_platform = session.remote_platform_;
+        state_.typing_old_peer = step.kind == Kind::kPeerOldMac ? HostPlatform::MacOS : HostPlatform::Windows;
+        return;
+      }
+      case Kind::kPeerNew: {
+        std::lock_guard lock(session.remote_version_mutex_);
+        if (state_.typing_old_peer) session.remote_platform_ = state_.typing_real_platform;
+        state_.typing_old_peer.reset();
+        session.text_input_supported_ = true;
+        return;
+      }
+    }
+  }
+
+  static void PretendOldPeer(gui_detail::RemoteSession& session, HostPlatform platform) {
+    std::lock_guard lock(session.remote_version_mutex_);
+    session.remote_platform_ = platform;
+    session.text_input_supported_ = false;
+  }
+
   void SendInputScript(const std::string& key, unsigned round) {
     // SendRemoteInput gửi cho phiên đang được điều khiển; đặt tạm phiên smoke rồi trả lại.
     const auto previous = runtime_.controlled_remote_id_;
@@ -384,6 +468,7 @@ class TestReleaseSmoke::Driver {
     if (config_.role == release_smoke::Role::kHost && state_.controller_left != Clock::time_point{} &&
         !report.restore_ok)
       add("restore");
+    if (report.typing_steps < state_.typing.size()) add("typing");
     if (!report.input_ok) add("input");
     if (!report.clipboard_ok) add("clipboard");
     return missing;
@@ -391,6 +476,9 @@ class TestReleaseSmoke::Driver {
 
   void Finish(Clock::time_point now, const char* result, const std::string& failure) {
     state_.finished = true;
+    // Ghi trước báo cáo cuối: script đọc nhật ký ngay khi thấy báo cáo đó.
+    if (config_.role == release_smoke::Role::kHost && !release_smoke::WriteTypingLog())
+      LOG_WARN("Release smoke typing log was not written");
     state_.report.state = result;
     state_.report.failure = release_smoke::ReportToken(failure);
     Publish(state_, now, true);

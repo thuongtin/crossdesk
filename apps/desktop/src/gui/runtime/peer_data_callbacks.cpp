@@ -24,6 +24,7 @@
 #include "file_transfer.h"
 #include "localization.h"
 #include "features/clipboard/clipboard_log_limiter.h"
+#include "features/input/typed_text_route.h"
 #include "filesystem_utf8.h"
 #include "platform.h"
 #include "rd_log.h"
@@ -665,6 +666,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
           if (platform == HostPlatform::MacOS) layout_mode = KeyboardLayoutMode::Text;
 #endif
         }
+        props->text_input_supported_ = TakesCommittedText(remote_action.i);
         props->keyboard_layout_mode_ = layout_mode;
         props->microphone_supported_ = remote_action.i.supports_microphone;
         props->remote_platform_ = remote_action.i.platform;

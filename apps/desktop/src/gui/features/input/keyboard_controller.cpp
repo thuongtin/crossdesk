@@ -495,6 +495,15 @@ InputOutcome KeyboardController::ApplyRemoteEvent(const std::string& remote_id,
                         action.k.extended};
   const bool is_down = action.k.flag == KeyFlag::key_down;
   auto& state = remote_states_[remote_id];
+#ifndef _WIN32
+  // Only Windows can replay its packet key. Elsewhere the character it carries
+  // is typed as text once; the key-up has nothing left to release.
+  if (key.key_code == kPacketKey) {
+    state.last_seen_tick = static_cast<uint32_t>(SDL_GetTicks());
+    const auto text = is_down ? state.packet_text.Press(key.scan_code) : std::string();
+    return text.empty() ? InputOutcome::applied : ApplyRemoteTextLocked(remote_id, text);
+  }
+#endif
 #ifdef __APPLE__
   // macOS toggles its HID lock explicitly. Deduplicate against this peer's
   // reconciled keys, which are also cleared on disconnect.
@@ -518,8 +527,20 @@ InputOutcome KeyboardController::ApplyRemoteEvent(const std::string& remote_id,
 InputOutcome KeyboardController::ApplyRemoteText(const std::string& remote_id,
                                          const std::string& text) {
   std::lock_guard input_lock(remote_input_mutex_);
+  return ApplyRemoteTextLocked(remote_id, text);
+}
+
+InputOutcome KeyboardController::ApplyRemoteTextLocked(const std::string& remote_id,
+                                               const std::string& text) {
   if (!owner_.IsAuthorizedController(remote_id)) return InputOutcome::ignored;
   if (!owner_.devices_.SupportsTextInput()) return InputOutcome::failed;
+  // Typing can wait for a free key or a permission prompt. The rest must not
+  // appear once the controller is gone.
+  TextInputContext context;
+  context.can_continue = [&] {
+    return owner_.remote_input_.CanContinueInput(remote_id) &&
+           owner_.IsAuthorizedController(remote_id);
+  };
 #if defined(__linux__) && !defined(__OHOS__)
   if (IsWaylandSession() && LinuxUnicodeHexInputEnabled()) {
     // The shortcut must not run with a key held by any remote peer.
@@ -527,11 +548,6 @@ InputOutcome KeyboardController::ApplyRemoteText(const std::string& remote_id,
     for (const auto& peer : remote_states_) {
       if (!peer.second.pressed_keys.empty()) return InputOutcome::failed;
     }
-    TextInputContext context;
-    context.can_continue = [&] {
-      return owner_.remote_input_.CanContinueInput(remote_id) &&
-             owner_.IsAuthorizedController(remote_id);
-    };
     context.defer_release = [&](int vk, std::function<bool()> retry) {
       pending_key_releases_.Queue(remote_id, KeyboardKey{vk}, std::move(retry));
     };
@@ -554,7 +570,7 @@ InputOutcome KeyboardController::ApplyRemoteText(const std::string& remote_id,
     }
     released.push_back(key);
   }
-  auto outcome = ready ? InjectRemoteText(text) : InputOutcome::failed;
+  auto outcome = ready ? InjectRemoteText(text, context) : InputOutcome::failed;
   for (const auto& key : released) {
     if (!InjectRemoteKey(key.key_code, true, key.scan_code, key.extended)) {
       state.pressed_keys.erase(key.Id());
@@ -563,17 +579,18 @@ InputOutcome KeyboardController::ApplyRemoteText(const std::string& remote_id,
   }
   return outcome;
 #else
-  return InjectRemoteText(text);
+  return InjectRemoteText(text, context);
 #endif
 }
 
-InputOutcome KeyboardController::InjectRemoteText(const std::string& text) {
+InputOutcome KeyboardController::InjectRemoteText(const std::string& text,
+                                                  const TextInputContext& context) {
 #if _WIN32
   // An isolated test profile keeps committed text away from the service and
   // the user desktop; only its own keyboard device may take it.
   if (platform::TestProfileActive())
-    return owner_.devices_.SendTextCommand(text) ? InputOutcome::applied
-                                                 : InputOutcome::failed;
+    return owner_.devices_.SendTextCommand(text, context) ? InputOutcome::applied
+                                                          : InputOutcome::failed;
   std::vector<INPUT> inputs;
   if (!BuildWindowsTextInputs(text, inputs)) return InputOutcome::failed;
   if (owner_.privacy_.Engaged() && !IsWindowsPrivacyDesktopAvailable())
@@ -611,7 +628,7 @@ InputOutcome KeyboardController::InjectRemoteText(const std::string& text) {
       });
   return injected ? InputOutcome::applied : InputOutcome::failed;
 #else
-  if (!owner_.devices_.SendTextCommand(text)) {
+  if (!owner_.devices_.SendTextCommand(text, context)) {
     LOG_WARN("Failed to inject committed remote text");
     return InputOutcome::failed;
   }

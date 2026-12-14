@@ -152,8 +152,8 @@ WIRING_SCENARIOS = [
               "    report.input_ok = release_smoke::ContainsInOrder(release_smoke::Inputs().Snapshot(), "
               "release_smoke::RoundInput(0));\n")], None),
     ("release-smoke-wiring", 18, "smoke controller that wraps around and repeats an earlier input round",
-     [replace(DRIVER, "if (report.input_rounds < release_smoke::kInputRounds && now >= state_.next_input) {",
-              "if (now >= state_.next_input) {")], None),
+     [replace(DRIVER, "if (typing_done && report.input_rounds < release_smoke::kInputRounds && now >= state_.next_input) {",
+              "if (typing_done && now >= state_.next_input) {")], None),
     ("release-smoke-wiring", 18, "smoke controller that sends the same input round every time",
      [replace(DRIVER, "for (const auto& event : release_smoke::RoundInput(round)) {",
               "for (const auto& event : release_smoke::RoundInput(0)) {")], None),

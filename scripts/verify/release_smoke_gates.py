@@ -107,7 +107,7 @@ REQUIRED = [
      r"if \(!report\.input_ok\) report\.input_ok = release_smoke::AnyRoundInOrder\("
      r"release_smoke::Inputs\(\)\.Snapshot\(\)\);"),
     (DRIVER, "the controller sends each distinct input round once and stops after the last",
-     r"if \(report\.input_rounds < release_smoke::kInputRounds && now >= state_\.next_input\) \{\s*"
+     r"if \(typing_done && report\.input_rounds < release_smoke::kInputRounds && now >= state_\.next_input\) \{\s*"
      r"state_\.next_input = now \+ kInputInterval;\s*SendInputScript\(state_\.session_key, report\.input_rounds\);"),
     (DRIVER, "the controller sends the script of the round it counts",
      r"for \(const auto& event : release_smoke::RoundInput\(round\)\) \{"),

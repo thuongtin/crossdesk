@@ -239,6 +239,8 @@ struct HostInfo {
   bool supports_session_resume;
   // Phiên bản khung input nhị phân mà host giải mã được (input_frame.h); 0 = chỉ nhận JSON.
   uint32_t input_frame_version;
+  // Host macOS đang bật bộ gõ tắt supports_text_input để xin phím vật lý, nhưng vẫn gõ được chữ đã ghép sẵn.
+  bool supports_committed_text;
 };
 
 struct ServiceStatus {

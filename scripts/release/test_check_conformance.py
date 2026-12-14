@@ -541,7 +541,7 @@ class ReleaseSmokeReportTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.dist = Path(self.directory.name)
         reports = {
-            "host": {"state": "passed", "input_events": 10, "input_ok": True, "clipboard_ok": True,
+            "host": {"state": "passed", "input_events": 10, "input_ok": True, "typing_ok": True, "clipboard_ok": True,
                      "recover_ok": True, "restore_ok": True},
             "controller": {"state": "passed", "frames": 60, "frame_width": 1280, "frame_height": 720,
                            "resize_ok": True, "switch_ok": True, "follow_ok": True, "match_ok": True,
@@ -622,7 +622,7 @@ class ReleaseSmokeReportTest(unittest.TestCase):
         flags = sorted(key for key, value in report.items() if value is True)
         self.assertEqual(flags, ["clipboard_round_trip_ok", "clipboard_to_host_ok", "firewall_checked", "follow_ok",
                                  "input_ok", "match_ok", "ok", "recover_ok", "resize_ok", "restore_ok",
-                                 "switch_ok"])
+                                 "switch_ok", "typing_ok"])
         for key in flags:
             for value in (False, None, "true"):
                 with self.subTest(key=key, value=value):
