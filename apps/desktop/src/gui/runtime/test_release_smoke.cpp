@@ -307,7 +307,7 @@ class TestReleaseSmoke::Driver {
     if (report.resize_ok && can_switch) CheckDisplaySwitch(*session, video.width, video.height, video.same_size);
     const bool switched = !can_switch || (report.switch_ok && report.follow_ok);
     const bool can_match = OffersSyntheticModes(*session);
-    if (report.follow_ok && can_match) CheckMatchScreen(video.width, video.height, video.same_size);
+    if (report.follow_ok && can_match) CheckMatchScreen(*session, video.width, video.height, video.same_size);
     const bool matched = !can_match || report.match_ok;
 
     if (report.frames_ok && report.resize_ok && switched && matched && report.clipboard_ok) Finish(now, "passed", "");
@@ -326,15 +326,24 @@ class TestReleaseSmoke::Driver {
     return !displays.empty() && displays.front().display_key == release_smoke::SyntheticDisplays::Key(0);
   }
 
-  void CheckMatchScreen(int width, int height, std::uint64_t same_size) {
+  // Chỉ gọi sau OffersSyntheticModes, nên màn hình đầu chắc chắn có.
+  static bool OffersExactSize(gui_detail::RemoteSession& session) {
+    std::lock_guard lock(session.display_resolution_mutex_);
+    const auto& displays = session.display_resolution_.displays;
+    return !displays.empty() && displays.front().custom_limit.has_value();
+  }
+
+  void CheckMatchScreen(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {
     auto& check = state_.match;
     const bool started = check.has_value();
     if (!started) check.emplace(config_.width, config_.height);
     const bool enabled = started && check->Enabled();
+    if (OffersExactSize(session)) check->OfferExact();
     check->Observe(width, height, same_size);
     if (check->Enabled() != enabled) release_smoke::WantedMatchScreen() = check->Enabled();
     release_smoke::SessionVideoArea() = check->Area();
     state_.report.match_ok = check->Done();
+    state_.report.exact_ok = check->ExactDone();
   }
 
   void CheckDisplaySwitch(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {

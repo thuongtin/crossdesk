@@ -276,6 +276,8 @@ Khi điều khiển macOS từ Windows hoặc Linux, bạn có thể bật **Ho�
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn còn có thể chọn độ phân giải màn hình nền được màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**. Điều chỉnh không cần kết nối lại; khi máy điều khiển cuối cùng ngắt kết nối, chế độ hiển thị trước lần điều chỉnh đầu tiên trong thời gian kết nối được khôi phục. Linux cần ghi hình X11 và máy chủ hiển thị hỗ trợ RandR; Wayland, XWayland và cấu hình hiển thị dùng thu phóng hoặc di chuyển khung nhìn tùy chỉnh hiện chưa được hỗ trợ. Độ phân giải khả dụng do màn hình hoặc máy chủ hiển thị ảo cung cấp; màn hình ảo chỉ có một chế độ sẽ không được tạo thêm chế độ.
 
+Bật **Cài đặt hình ảnh → Khớp với màn hình của tôi** để màn hình máy từ xa tự theo cửa sổ phiên, thay vì tự chọn độ phân giải. CrossDesk chọn chế độ được hỗ trợ gần với hình dạng và kích thước cửa sổ nhất, rồi chọn lại sau khi bạn đổi cỡ cửa sổ hoặc chuyển màn hình. Màn hình trở về chế độ trước đó khi bạn tắt công tắc, đóng cửa sổ phiên hoặc ngắt kết nối; nếu CrossDesk trên máy từ xa thoát đột ngột, nó khôi phục chế độ đó ở lần chạy kế tiếp. Công tắc mặc định tắt và được nhớ riêng cho từng thiết bị. Với máy Mac không cắm màn hình, dùng màn hình ảo do CrossDesk tạo, màn hình nền lấy đúng kích thước cửa sổ của bạn, sắc nét cả trên màn hình Retina và HiDPI, tối đa 3840 × 2160 pixel. Nếu máy Mac đó không dựng được kích thước này, CrossDesk dùng chế độ được hỗ trợ gần nhất.
+
 <p align="center">
   <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên từ xa hiện tại: độ phân giải, chất lượng hình ảnh, tốc độ khung hình ghi hình và tùy chọn hình ảnh; nền là ảnh minh họa trang công khai" />
 </p>

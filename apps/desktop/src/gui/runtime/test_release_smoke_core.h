@@ -350,15 +350,29 @@ class SwitchCheck {
 // theo cửa sổ không bao giờ ra đúng cỡ này; host phải đổi chế độ màn hình mới ra.
 inline VideoArea MatchedMode(int width, int height) { return {(width * 4 / 5) & ~1, height}; }
 
+// Cỡ cửa sổ cho lần bật thứ hai, khi host dựng được kích thước bất kỳ: không có trong danh sách chế độ của màn
+// hình tổng hợp, và cũng không phải cỡ mà một chế độ khác ra khi bị thu nhỏ cho vừa cửa sổ. Đúng bằng desktop nhỏ
+// nhất mà viewer xin, nên hệ số phóng của máy build không làm kết quả khác đi.
+inline constexpr VideoArea kExactArea{1024, 600};
+
 // "Match my screen": bật thì host phải đổi sang chế độ vừa cửa sổ, tắt thì phải về chế độ cũ, rồi bật lại
-// lần nữa để viewer rời đi khi màn hình của host đang bị đổi.
+// lần nữa để viewer rời đi khi màn hình của host đang bị đổi. Host có màn hình dựng được kích thước bất kỳ thì
+// lần sau cùng phải ra đúng cỡ cửa sổ, không phải cỡ gần nhất trong danh sách.
 class MatchCheck {
  public:
   MatchCheck(int width, int height) : full_{width, height}, matched_(MatchedMode(width, height)) {}
 
+  // Host vừa cho biết nó dựng được kích thước bất kỳ.
+  void OfferExact() {
+    if (step_ != Step::kDone) exact_ = true;
+  }
   bool Enabled() const { return step_ != Step::kOff; }
-  VideoArea Area() const { return Enabled() ? matched_ : full_; }
+  VideoArea Area() const {
+    if (step_ == Step::kOff) return full_;
+    return exact_ && step_ != Step::kOn ? kExactArea : matched_;
+  }
   bool Done() const { return step_ == Step::kDone; }
+  bool ExactDone() const { return Done() && exact_; }
 
   void Observe(int width, int height, std::uint64_t same_size) {
     const auto wanted = Area();
@@ -369,6 +383,7 @@ class MatchCheck {
  private:
   enum class Step { kOn, kOff, kAgain, kDone };
   VideoArea full_, matched_;
+  bool exact_ = false;
   Step step_ = Step::kOn;
 };
 
@@ -389,6 +404,7 @@ struct Report {
   bool switch_ok = false;
   bool follow_ok = false;
   bool match_ok = false;
+  bool exact_ok = false;
   // Host: màn hình của một lần chạy đã chết được trả về lúc khởi động, và của phiên này sau khi viewer rời đi.
   bool recover_ok = false;
   bool restore_ok = false;
@@ -440,6 +456,8 @@ inline std::string ReportJson(const Report& report) {
   out += flag(report.follow_ok);
   out += ",\"match_ok\":";
   out += flag(report.match_ok);
+  out += ",\"exact_ok\":";
+  out += flag(report.exact_ok);
   out += ",\"recover_ok\":";
   out += flag(report.recover_ok);
   out += ",\"restore_ok\":";

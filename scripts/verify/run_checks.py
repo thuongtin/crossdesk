@@ -79,6 +79,8 @@ CPP_TESTS = [
     ("match_screen_test", 25, ["apps/desktop/src", "apps/desktop/src/gui", "apps/desktop/tests", "libs/wire/include"],
      "match_screen_test passed"),
     ("display_resolution_wire_test", 25, ["libs/wire/include"], "display_resolution_wire_test passed"),
+    ("exact_display_wire_test", 25, ["libs/wire/include"], "exact_display_wire_test passed"),
+    ("virtual_display_modes_test", 25, ["apps/desktop/src", "libs/wire/include"], "virtual_display_modes_test passed"),
     ("match_screen_settings_test", 25, ["apps/desktop/src", "apps/desktop/src/gui", "libs/wire/include"],
      "match_screen_settings_test passed"),
     ("display_restore_record_test", 25,
@@ -99,6 +101,7 @@ CPP_TEST_SOURCES = {
     "transfer_pacer_test": ["libs/wire/src/file_transfer.cpp"],
     "bench_file_load_test": ["libs/wire/src/file_transfer.cpp"],
     "display_resolution_wire_test": ["libs/wire/src/remote_action.cpp"],
+    "exact_display_wire_test": ["libs/wire/src/remote_action.cpp"],
 }
 # --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
 LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"

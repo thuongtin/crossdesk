@@ -17,6 +17,10 @@
 
 namespace crossdesk::release_smoke {
 
+static_assert(kExactArea.width == kMinDesktopLongSide && kExactArea.height == kMinDesktopShortSide);
+
+// Màn hình đầu chỉ dựng được kích thước bất kỳ từ lúc một viewer đã đổi nó rồi trả lại, như màn hình headless của
+// CrossDesk trên macOS. Nhờ vậy một lượt chạy thử cả màn hình chỉ có danh sách lẫn màn hình dựng được mọi cỡ.
 class SyntheticDisplays {
  public:
   // left_over: màn hình đầu đang kẹt ở chế độ mà một lần chạy bị kill giữa phiên để lại. Script đặt sẵn
@@ -35,17 +39,25 @@ class SyntheticDisplays {
       info.display_key = Key(index);
       info.current = current_[index];
       info.modes = Modes(index);
+      if (index == 0 && exact_) {
+        info.pixel_size = current_[0];
+        info.custom_limit = original_[0];
+      }
       result.push_back(std::move(info));
     }
     return result;
   }
 
   bool Apply(const DisplayResolutionChange& change) {
+    const auto displays = Query();
+    if (std::none_of(displays.begin(), displays.end(),
+                     [&](const auto& display) { return SupportsDisplayResolution(display, change); }))
+      return false;
     std::lock_guard lock(mutex_);
-    if (change.display_id < 0 || change.display_id > 1 || change.display_key != Key(change.display_id)) return false;
-    const auto modes = Modes(change.display_id);
-    if (std::find(modes.begin(), modes.end(), change.resolution) == modes.end()) return false;
     current_[change.display_id] = change.resolution;
+    if (change.display_id != 0) return true;
+    if (change.resolution == matched_) asked_ = true;
+    else if (asked_) exact_ = true;
     return true;
   }
 
@@ -61,10 +73,10 @@ class SyntheticDisplays {
     std::lock_guard lock(mutex_);
     return {current_[index].width, current_[index].height};
   }
-  // Màn hình đầu đang ở chế độ mà viewer phải xin.
+  // Màn hình đầu đang ở một chế độ mà viewer phải xin.
   bool Matched() const {
     std::lock_guard lock(mutex_);
-    return current_[0] == matched_;
+    return current_[0] == matched_ || current_[0] == Size(kExactArea);
   }
   bool AtOriginal() const {
     std::lock_guard lock(mutex_);
@@ -85,6 +97,8 @@ class SyntheticDisplays {
   const DisplayResolution original_[2];
   const DisplayResolution matched_;
   DisplayResolution current_[2];
+  bool asked_ = false;  // đã có viewer xin chế độ vừa cửa sổ
+  bool exact_ = false;
 };
 
 }  // namespace crossdesk::release_smoke

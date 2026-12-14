@@ -545,6 +545,7 @@ class ReleaseSmokeReportTest(unittest.TestCase):
                      "recover_ok": True, "restore_ok": True},
             "controller": {"state": "passed", "frames": 60, "frame_width": 1280, "frame_height": 720,
                            "resize_ok": True, "switch_ok": True, "follow_ok": True, "match_ok": True,
+                           "exact_ok": True,
                            "input_ok": True, "clipboard_ok": True},
         }
         self.report = release_smoke.build_report(self.VERSION[1:], release_smoke.MIN_FRAMES, reports, [], True)
@@ -620,7 +621,8 @@ class ReleaseSmokeReportTest(unittest.TestCase):
         # này vẫn còn nguyên và phải đỏ.
         report = self.passing("windows")
         flags = sorted(key for key, value in report.items() if value is True)
-        self.assertEqual(flags, ["clipboard_round_trip_ok", "clipboard_to_host_ok", "firewall_checked", "follow_ok",
+        self.assertEqual(flags, ["clipboard_round_trip_ok", "clipboard_to_host_ok", "exact_ok", "firewall_checked",
+                                 "follow_ok",
                                  "input_ok", "match_ok", "ok", "recover_ok", "resize_ok", "restore_ok",
                                  "switch_ok", "typing_ok"])
         for key in flags:

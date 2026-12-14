@@ -104,10 +104,11 @@ REPORT_FORMAT = 1
 # Trường của báo cáo app được chép sang báo cáo phát hành (không trường nào chứa IP hay chuỗi clipboard).
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
                "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok",
-               "match_ok", "recover_ok", "restore_ok", "input_events", "input_ok", "input_rounds", "input_frame_version",
-               "typing_steps", "typing_events", "typing_ok", "clipboard_sent", "clipboard_ok", "elapsed_ms")
+               "match_ok", "exact_ok", "recover_ok", "restore_ok", "input_events", "input_ok", "input_rounds",
+               "input_frame_version", "typing_steps", "typing_events", "typing_ok", "clipboard_sent", "clipboard_ok",
+               "elapsed_ms")
 # Bước mà app bỏ qua khi bản ở đầu kia chưa hỗ trợ (xem skipped_step_problems).
-SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok", "match_ok"), "host": ("restore_ok",)}
+SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok", "match_ok", "exact_ok"), "host": ("restore_ok",)}
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
 # Hằng riêng (không đọc thẳng os.name trong main) để test chạy được nhánh kiểm tường lửa sau lượt chạy trên
 # mọi máy, với hai hàm PowerShell được giả lập.
@@ -454,7 +455,7 @@ def describe(report):
             f"{report.get('frame_width')}x{report.get('frame_height')}, resized to "
             f"{report.get('resized_width')}x{report.get('resized_height')} and back {report.get('resize_ok')}, "
             f"switched display {report.get('switch_ok')}, followed the host back {report.get('follow_ok')}, "
-            f"host display matched to the window {report.get('match_ok')}, "
+            f"host display matched to the window {report.get('match_ok')}, at its exact size {report.get('exact_ok')}, "
             f"{report.get('input_rounds')} input "
             f"rounds{encoding}, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
@@ -647,8 +648,8 @@ def build_report(version, min_frames, reports, problems, firewall_checked):
         "frames": controller.get("frames"), "frame_width": controller.get("frame_width"),
         "frame_height": controller.get("frame_height"), "resize_ok": controller.get("resize_ok"),
         "switch_ok": controller.get("switch_ok"), "follow_ok": controller.get("follow_ok"),
-        "match_ok": controller.get("match_ok"), "recover_ok": host.get("recover_ok"),
-        "restore_ok": host.get("restore_ok"),
+        "match_ok": controller.get("match_ok"), "exact_ok": controller.get("exact_ok"),
+        "recover_ok": host.get("recover_ok"), "restore_ok": host.get("restore_ok"),
         "input_ok": host.get("input_ok"), "typing_ok": host.get("typing_ok"),
         "clipboard_to_host_ok": host.get("clipboard_ok"), "clipboard_round_trip_ok": controller.get("clipboard_ok"),
         "firewall_checked": firewall_checked, "problems": problems,

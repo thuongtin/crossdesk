@@ -22,6 +22,10 @@ RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 PLACEMENT = f"{CAPTURE}/display_placement.h"
 RESOLUTION_WIN = f"{CAPTURE}/display_resolution_win.h"
 SETTINGS_STORE = f"{APP}/gui/features/settings/remote_display_settings_store.cpp"
+WIRE_RESOLUTION = "libs/wire/include/display_resolution.h"
+VIRTUAL_MODES = f"{APP}/platform/macos/virtual_display/virtual_display_modes.h"
+HEADLESS = f"{APP}/platform/macos/virtual_display/headless_display.mm"
+HEADLESS_RESOLUTION = f"{APP}/platform/macos/virtual_display/headless_display_resolution.h"
 
 
 def replace(path, old, new):
@@ -129,13 +133,13 @@ SCENARIOS = [
     ("cpp/match_screen_test", 25, "viewer that fights the host over its display mode",
      [replace(MATCH_SCREEN, "    handled_ = true;\n", "")], None),
     ("cpp/match_screen_test", 25, "switching off returns to a mode that somebody else had replaced",
-     [replace(MATCH_SCREEN, "    if (!changed.Owns(display->current)) changed.original = changed.applied = display->current;\n",
-              "    if (changed.original.width == 0) changed.original = changed.applied = display->current;\n")], None),
+     [replace(MATCH_SCREEN, "    if (!changed.Owns(current)) changed.original = changed.applied = current;\n",
+              "    if (changed.original.size.width == 0) changed.original = changed.applied = current;\n")], None),
     ("cpp/match_screen_test", 25, "switching off overrides the mode a person at the host picked",
-     [replace(MATCH_SCREEN, "(!changed.Owns(display.current) || display.current == changed.original)) continue;\n",
-              "display.current == changed.original) continue;\n")], None),
+     [replace(MATCH_SCREEN, "(!changed.Owns(current) || current.Is(changed.original))) continue;\n",
+              "current.Is(changed.original)) continue;\n")], None),
     ("cpp/match_screen_test", 25, "switching off does nothing after the host refused the last request",
-     [replace(MATCH_SCREEN, "return mode == applied || mode == asked; }", "return mode == asked; }")], None),
+     [replace(MATCH_SCREEN, "return mode.Is(applied) || mode.Is(asked); }", "return mode.Is(asked); }")], None),
     ("cpp/match_screen_test", 25, "original mode forgotten when the host refuses to give it back",
      [replace(MATCH_SCREEN, "      if (SupportsDisplayResolution(display, change)) return change;\n",
               "      changed_.erase(found);\n"
@@ -145,7 +149,8 @@ SCENARIOS = [
     ("cpp/match_screen_test", 25, "viewer that changes the display another viewer has just selected",
      [replace(MATCH_SCREEN, "      passive_ = !resized && followed_ == session.display;\n", "")], None),
     ("cpp/match_screen_test", 25, "wish of the user lost when the tab follows the host right after it",
-     [replace(MATCH_SCREEN, "      if (!passive_) handled_ = false;\n", "      handled_ = passive_;\n")], None),
+     [replace(MATCH_SCREEN, "      passive_ = !resized && followed_ == session.display;\n      if (!passive_) handled_ = false;\n",
+              "      passive_ = !resized && followed_ == session.display;\n      handled_ = passive_;\n")], None),
     ("cpp/match_screen_test", 25, "click on the tab that the window followed to changes nothing",
      [replace(MATCH_SCREEN, "    if (passive_) handled_ = passive_ = false;\n", "")], None),
     ("cpp/match_screen_test", 25, "click on a matched tab that overrides the mode picked at the host",
@@ -202,6 +207,63 @@ SCENARIOS = [
      [replace(MATCH_SCREEN, "kMaxExtraRoom = 4.0 / 3.0;", "kMaxExtraRoom = 4.0;")], None),
     ("cpp/match_screen_test", 25, "Retina host treated like a 1x host",
      [replace(MATCH_SCREEN, "Ideal(area, HostDensity(display));", "Ideal(area, 1.0);")], None),
+    ("cpp/match_screen_test", 25, "exact size asked from a display that only has its listed modes",
+     [replace(MATCH_SCREEN, "  if (!display.custom_limit || area.width <= 0", "  if (area.width <= 0"),
+      replace(MATCH_SCREEN, "display.custom_limit->width / density", "display.custom_limit.value_or("
+              "DisplayResolution{3840, 2160}).width / density"),
+      replace(MATCH_SCREEN, "display.custom_limit->height / density", "display.custom_limit.value_or("
+              "DisplayResolution{3840, 2160}).height / density"),
+      replace(MATCH_SCREEN, "  if (!SupportsCustomResolution(display, mode.size, *mode.pixels)) return std::nullopt;\n"
+              "  return mode;\n", "  return mode;\n")], None),
+    ("cpp/match_screen_test", 25, "virtual display that stays in the nearest listed mode",
+     [replace(MATCH_SCREEN, "  if (const auto exact = ChooseExact(display, area)) return exact;\n", "")], None),
+    ("cpp/match_screen_test", 25, "Retina viewer that gets a blurry 1x virtual desktop",
+     [replace(MATCH_SCREEN, "fitted(scale >= kRetinaScale ? 2 : 1);", "fitted(1);")], None),
+    ("cpp/match_screen_test", 25, "Retina desktop squeezed until nothing fits on it",
+     [replace(MATCH_SCREEN, "kLeastRetinaRoom = 0.75;", "kLeastRetinaRoom = 0.0;")], None),
+    ("cpp/match_screen_test", 25, "host that cannot build the exact size is never asked for a listed mode",
+     [replace(MATCH_SCREEN, "      target_->exact = false;\n      since_ = now;\n      if (!passive_) handled_ = false;\n",
+              "      target_->exact = false;\n")], None),
+    ("cpp/match_screen_test", 25, "host asked forever for a size that it cannot build",
+     [replace(MATCH_SCREEN, "      target_->exact = false;\n      since_ = now;\n", "      since_ = now - kSettleMs;\n")],
+     None),
+    ("cpp/match_screen_test", 25, "1x and 2x desktops of one size taken for the same mode",
+     [replace(MATCH_SCREEN, " && (!pixels || !other.pixels || *pixels == *other.pixels);", ";")], None),
+    ("cpp/match_screen_test", 25, "older host that receives pixels it never offered",
+     [replace(MATCH_SCREEN, "    if (display.custom_limit) change.pixel_size = mode.pixels;\n",
+              "    change.pixel_size = mode.pixels;\n")], None),
+    ("cpp/match_screen_test", 25, "exact size to go back to sent without its pixels",
+     [replace(MATCH_SCREEN, "    if (display.custom_limit) change.pixel_size = mode.pixels;\n",
+              "    if (display.custom_limit && reason == DisplayResolutionReason::kFitWindow) change.pixel_size = mode.pixels;\n")],
+     None),
+    ("cpp/exact_display_wire_test", 25, "older host that receives an empty pixel field",
+     [replace(REMOTE_ACTION, '      WriteOptionalResolution(object["display_resolution"], "pixel_size", change.pixel_size);\n',
+              '      WriteOptionalResolution(object["display_resolution"], "pixel_size",\n'
+              '                              change.pixel_size.value_or(change.resolution));\n')], None),
+    ("cpp/exact_display_wire_test", 25, "limit of the virtual display that never reaches the viewer",
+     [replace(REMOTE_ACTION, '    WriteOptionalResolution(value, "custom_limit", display.custom_limit);\n', "")], None),
+    ("cpp/exact_display_wire_test", 25, "desktop too small for a system dialog built on request",
+     [replace(WIRE_RESOLUTION, " &&\n         std::max(size.width, size.height) >= kMinDesktopLongSide &&\n"
+              "         std::min(size.width, size.height) >= kMinDesktopShortSide;", ";")], None),
+    ("cpp/exact_display_wire_test", 25, "size beyond the limit of the virtual display built on request",
+     [replace(WIRE_RESOLUTION, "         pixels.width <= display.custom_limit->width && "
+              "pixels.height <= display.custom_limit->height &&\n", "")], None),
+    ("cpp/match_screen_settings_test", 25, "request for an exact size that loses its pixels",
+     [replace(RESOLUTION_STATE, "selection.reason, selection.pixel_size};", "selection.reason};")], None),
+    ("cpp/match_screen_settings_test", 25, "wrong density reported as the size that was asked for",
+     [replace(RESOLUTION_STATE, " &&\n                   (!requested.pixel_size || display.pixel_size == requested.pixel_size);",
+              ";")], None),
+    ("cpp/virtual_display_modes_test", 25, "headless display that starts with other modes than before",
+     [replace(VIRTUAL_MODES, "{1920, kLimit.width, 2560, 1600, 1280}", "{kLimit.width, 1920, 2560, 1600, 1280}")], None),
+    ("cpp/virtual_display_modes_test", 25, "headless display stuck between modes after a size it cannot show",
+     [replace(VIRTUAL_MODES, "  if (before) Switch(backend, *before);\n", "")], None),
+    ("cpp/virtual_display_modes_test", 25, "mode list replaced although the mode was already listed",
+     [replace(VIRTUAL_MODES, "  if (backend.Select(mode)) return true;\n  if (!backend.Offer",
+              "  if (!backend.Offer")], None),
+    ("cpp/virtual_display_modes_test", 25, "new mode list that the system publishes late taken for a failure",
+     [replace(VIRTUAL_MODES, "  constexpr int kRounds = 20;\n", "  constexpr int kRounds = 1;\n")], None),
+    ("cpp/virtual_display_modes_test", 25, "Retina size never offered as a Retina mode",
+     [replace(VIRTUAL_MODES, "  list.hidpi = !(wanted.pixels == wanted.size);\n", "")], None),
     ("cpp/match_screen_settings_test", 25, "matched mode remembered as the resolution the user picked",
      [replace(RESOLUTION_STATE, "      else if (requested.reason == DisplayResolutionReason::kPicked)\n", "      else\n")],
      None),
@@ -303,6 +365,23 @@ SCENARIOS = [
     ("match-screen-wiring", 25, "shift by Windows that counts as a choice of the owner",
      [replace(RESOLUTION_WIN, "  return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {\n"
               "    return recover ?", "  return ([&] {\n    return recover ?")], None),
+    ("match-screen-wiring", 25, "real monitor offered as a display that takes any size",
+     [replace(HEADLESS_RESOLUTION, "MacHeadlessDisplay::CustomLimit(MacDisplayOf(displays, {info.display_id, "
+              "info.display_key}));", "virtual_display::kLimit;")], None),
+    ("match-screen-wiring", 25, "exact size offered but never built",
+     [replace(HEADLESS_RESOLUTION, "  return ApplyMacDisplayResolution(displays, change, pixel_size) ||\n"
+              "         ShowOnHeadlessDisplay(displays, change, pixel_size);\n",
+              "  return ApplyMacDisplayResolution(displays, change, pixel_size);\n")], None),
+    ("match-screen-wiring", 25, "headless display left in the size of the viewer when its old mode is no longer listed",
+     [replace(HEADLESS_RESOLUTION, "return restore() || ShowOnHeadlessDisplay(displays, original, pixels);",
+              "return restore();")], None),
+    ("match-screen-wiring", 25, "size that cannot be built offered again and again",
+     [replace(HEADLESS, "  exact_display = kCGNullDirectDisplay;\n  LOG_WARN(", "  LOG_WARN(")], None),
+    ("match-screen-wiring", 25, "exact sizes offered for a headless display that is gone",
+     [replace(HEADLESS, "    live_display = nullptr;\n    exact_display = kCGNullDirectDisplay;\n", "")], None),
+    ("match-screen-wiring", 25, "pixels of an exact size dropped by the host",
+     [replace(RESOLUTION_RUNTIME, "ApplyHostDisplayResolution(change, change.pixel_size)",
+              "ApplyHostDisplayResolution(change, std::nullopt)")], None),
     ("match-screen-wiring", 25, "release smoke that reads the modes of a real display",
      [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Query();\n", "")],
      None),
