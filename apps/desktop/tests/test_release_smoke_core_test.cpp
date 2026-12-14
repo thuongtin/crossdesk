@@ -1,4 +1,4 @@
-// Test lớp 17 trong docs/VERIFY.md: phần thuần của cổng smoke phát hành phải đúng đặc tả.
+// Test lớp 18 trong docs/VERIFY.md: phần thuần của cổng smoke phát hành phải đúng đặc tả.
 //
 // Cổng chỉ đáng tin khi cấu hình sai bị từ chối (loopback, cổng ngoài khoảng, token là tiền tố
 // của nhau), khung tổng hợp đúng kích thước NV12 và đổi theo số thứ tự, kiểm input không nhận

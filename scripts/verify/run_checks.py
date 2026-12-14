@@ -63,7 +63,7 @@ CPP_TESTS = [
     ("config_file_commit_test", 15, ["apps/desktop/src"], "config_file_commit_test passed"),
     ("still_frame_refresh_test", 17, ["apps/desktop/src/screen_capturer"], "still_frame_refresh_test passed"),
     ("lan_start_bitrate_test", 17, ["apps/desktop/src"], "lan_start_bitrate_test passed"),
-    ("test_release_smoke_core_test", 17, ["apps/desktop/src"], "test_release_smoke_core_test passed"),
+    ("test_release_smoke_core_test", 18, ["apps/desktop/src"], "test_release_smoke_core_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).

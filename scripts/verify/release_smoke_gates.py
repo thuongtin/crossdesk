@@ -1,4 +1,4 @@
-"""Cổng lớp 17: bản phát hành hai máy không nối được với nhau, không thấy hình, không nhận input hay clipboard.
+"""Cổng lớp 18: bản phát hành hai máy không nối được với nhau, không thấy hình, không nhận input hay clipboard.
 
 Smoke phát hành (scripts/verify/release_smoke.py) chạy hai bản CrossDesk kiểm thử trên cùng máy, nối
 qua IP LAN: host phát màn hình tổng hợp và ghi lại input thay vì tiêm vào hệ điều hành, bên điều khiển
@@ -237,7 +237,7 @@ def wiring_problems(root):
     return list(dict.fromkeys(problems))
 
 
-@gate("release-smoke-wiring", 17)
+@gate("release-smoke-wiring", 18)
 def gate_release_smoke_wiring(context):
     return wiring_problems(context.root)
 
@@ -248,7 +248,7 @@ RELEASE_SMOKE_TIMEOUT = 300
 RELEASE_SMOKE_STOP_GRACE = 90
 
 
-@gate("release-smoke", 17)
+@gate("release-smoke", 18)
 def gate_release_smoke(context):
     binary = context.gui_binary
     if binary is None:

@@ -1136,7 +1136,7 @@ SCENARIOS = [
     ("wake-packets", 16, "late answer from a relay that is no longer being asked",
      [replace(WAKE_ATTEMPT, "asking_.empty() || relay_id != asking_) return;", "relay_id.empty()) return;")], None),
 ]
-# Lớp 17 (smoke phát hành) giữ kịch bản trong tệp riêng để tệp này không dài thêm.
+# Lớp 18 (smoke phát hành) giữ kịch bản trong tệp riêng để tệp này không dài thêm.
 SCENARIOS += release_smoke_scenarios.SCENARIOS
 
 
