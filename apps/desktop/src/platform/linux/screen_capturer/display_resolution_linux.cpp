@@ -337,6 +337,7 @@ std::vector<DisplayResolutionInfo> QueryLinuxDisplayResolutions(
     if (!current) continue;
     info.current = ModeSize(*current, state.rotation);
     if (!ValidDisplayResolution(info.current)) continue;
+    info.refresh_rate = RefreshRate(*current);
     for (auto mode : Choices(session, state))
       info.modes.push_back(ModeSize(*session.FindMode(mode), state.rotation));
     result.push_back(std::move(info));

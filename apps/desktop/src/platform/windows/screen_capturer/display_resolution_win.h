@@ -273,6 +273,7 @@ QueryWindowsDisplayResolutions(const std::vector<DisplayInfo> &displays) {
     info.current = {int(current.dmPelsWidth), int(current.dmPelsHeight)};
     if (!ValidDisplayResolution(info.current))
       continue;
+    info.refresh_rate = current.dmDisplayFrequency;
     for (const auto &mode : WindowsResolutionModes(device.c_str(), current))
       info.modes.push_back({int(mode.dmPelsWidth), int(mode.dmPelsHeight)});
     result.push_back(std::move(info));

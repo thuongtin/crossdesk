@@ -21,6 +21,7 @@ RESOLUTION_STATE = f"{APP}/gui/runtime/display_resolution_state.h"
 RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 PLACEMENT = f"{CAPTURE}/display_placement.h"
 RESOLUTION_WIN = f"{CAPTURE}/display_resolution_win.h"
+RESOLUTION_MAC = f"{APP}/platform/macos/screen_capturer/display_resolution_mac.h"
 SETTINGS_STORE = f"{APP}/gui/features/settings/remote_display_settings_store.cpp"
 WIRE_RESOLUTION = "libs/wire/include/display_resolution.h"
 VIRTUAL_MODES = f"{APP}/platform/macos/virtual_display/virtual_display_modes.h"
@@ -178,14 +179,17 @@ SCENARIOS = [
     ("cpp/match_screen_test", 25, "host display left in the mode of a viewer who left while others watch",
      [replace(MATCHED_DISPLAYS, "return !claim.present(); });\n           });", "return false; });\n           });")], None),
     ("cpp/match_screen_test", 25, "viewer that still matches loses its mode when another one leaves",
-     [replace(MATCHED_DISPLAYS, "      if (keep && !Same(left.Top(), display.Top())) {\n",
-              "      left.claims.clear();\n      if (keep && !Same(left.Top(), display.Top())) {\n")], None),
+     [replace(MATCHED_DISPLAYS, "      if (keep && !left.Top().SameSize(display.Top())) {\n",
+              "      left.claims.clear();\n      if (keep && !left.Top().SameSize(display.Top())) {\n")], None),
     ("cpp/match_screen_test", 25, "person at the host overridden when a matching viewer leaves",
-     [replace(MATCHED_DISPLAYS, "bool keep = info && Same(info->CurrentPreference(), display.Top());", "bool keep = info;")],
-     None),
+     [replace(MATCHED_DISPLAYS, "bool keep = info && display.Top().Still(*info);", "bool keep = info;")], None),
+    ("cpp/match_screen_test", 25, "refresh rate picked at the host overridden when a matching viewer leaves",
+     [replace(MATCHED_DISPLAYS, "SameSize(Mode(info)) && std::abs(refresh_rate - info.refresh_rate) < 0.5;",
+              "SameSize(Mode(info));")], None),
+    ("cpp/match_screen_test", 25, "refresh rate that the system picked taken for a choice of the person at the host",
+     [replace(MATCHED_DISPLAYS, "left.Top().refresh_rate = shown->refresh_rate;", "(void)shown;")], None),
     ("cpp/match_screen_test", 25, "mode picked at the host forgotten by the next viewer that matches",
-     [replace(MATCHED_DISPLAYS, "    if (display.claims.empty() || !Same(display.Top(), from->CurrentPreference()))\n",
-              "    if (display.claims.empty())\n")], None),
+     [replace(MATCHED_DISPLAYS, "    if (display.claims.empty() || !display.Top().Still(*from)) ", "    if (display.claims.empty()) ")], None),
     ("cpp/match_screen_test", 25, "display that the system refuses to change once and is never given back",
      [replace(MATCHED_DISPLAYS, "} else if (++display.attempts < kMaxAttempts) {", "} else if (false) {")], None),
     ("cpp/match_screen_test", 25, "display that flashes forever because the system refuses its old mode",
@@ -371,6 +375,10 @@ SCENARIOS = [
      [replace(GUI_APPLICATION, "    view.session->screen_matcher_.Pick();\n", "")], None),
     ("match-screen-wiring", 25, "old position of a Windows display replayed over the choice of its owner",
      [replace(RESOLUTION_WIN, "placements.ChosenByOwner(device), api);", "std::nullopt, api);")], None),
+    ("match-screen-wiring", 25, "refresh rate that the host does not read from Windows",
+     [replace(RESOLUTION_WIN, "    info.refresh_rate = current.dmDisplayFrequency;\n", "")], None),
+    ("match-screen-wiring", 25, "refresh rate of the headless Mac display taken for a choice of its owner",
+     [replace(RESOLUTION_MAC, "    if (displays[index].name != kCrossDeskVirtualDisplayName)\n  ", "")], None),
     ("match-screen-wiring", 25, "shift by Windows that counts as a choice of the owner",
      [replace(RESOLUTION_WIN, "  return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {\n"
               "    return recover ?", "  return ([&] {\n    return recover ?")], None),

@@ -4,9 +4,11 @@
 #include <display_resolution.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,10 +34,9 @@ class MatchedDisplays {
     if (!from || !to) return;
     auto& display = displays_[display_key];
     // Màn hình không ở chế độ của viewer nào: người ngồi ở host đã tự chọn, và đó mới là chế độ phải trả về.
-    if (display.claims.empty() || !Same(display.Top(), from->CurrentPreference()))
-      display = {from->CurrentPreference(), {}, 0};
+    if (display.claims.empty() || !display.Top().Still(*from)) display = {Mode(*from), {}, 0};
     Remove(display, [&](const auto& claim) { return claim.viewer == viewer; });
-    display.claims.push_back({viewer, std::move(present), to->CurrentPreference()});
+    display.claims.push_back({viewer, std::move(present), Mode(*to)});
   }
 
   // Một người dùng vừa chọn độ phân giải cố định: màn hình này không còn theo cửa sổ nào nữa.
@@ -60,12 +61,13 @@ class MatchedDisplays {
            });
   }
 
-  // Trả những màn hình đó. apply(change, pixel_size) đổi một màn hình và trả về kết quả; thất bại thì thử
-  // lại vài lần rồi thôi, vì viewer cuối cùng rời đi thì host vẫn trả tất cả. Màn hình mà người khác đã đổi
-  // sang chế độ khác thì để yên. Trả về số màn hình vừa đổi.
-  template <typename Apply>
-  int Return(int64_t now, const Displays& displays, Apply apply) {
+  // Trả những màn hình đó. query() đọc các màn hình lúc này; apply(change, pixel_size) đổi một màn hình và trả
+  // về kết quả. Thất bại thì thử lại vài lần rồi thôi, vì viewer cuối cùng rời đi thì host vẫn trả tất cả. Màn
+  // hình mà người khác đã đổi sang chế độ khác thì để yên. Trả về số màn hình vừa đổi.
+  template <typename Query, typename Apply>
+  int Return(int64_t now, Query query, Apply apply) {
     int changed = 0;
+    const Displays displays = query();
     next_return_ = 0;
     for (auto entry = displays_.begin(); entry != displays_.end();) {
       auto& display = entry->second;
@@ -75,11 +77,14 @@ class MatchedDisplays {
         continue;
       }
       const auto* info = Find(displays, entry->first);
-      bool keep = info && Same(info->CurrentPreference(), display.Top());
-      if (keep && !Same(left.Top(), display.Top())) {
+      bool keep = info && display.Top().Still(*info);
+      if (keep && !left.Top().SameSize(display.Top())) {
         if (apply(DisplayResolutionChange{info->display_id, entry->first, left.Top().resolution},
                   left.Top().pixel_size)) {
           ++changed;
+          // Hệ điều hành có thể chọn một tần số quét khác với lần trước ở cùng kích thước.
+          const Displays after = query();
+          if (const auto* shown = Find(after, entry->first)) left.Top().refresh_rate = shown->refresh_rate;
         } else if (++display.attempts < kMaxAttempts) {
           next_return_ = now + kRetryMs;
           ++entry;
@@ -100,26 +105,37 @@ class MatchedDisplays {
   }
 
  private:
+  struct Mode {
+    DisplayResolution resolution;
+    std::optional<DisplayResolution> pixel_size;
+    double refresh_rate = 0;
+    Mode() = default;
+    explicit Mode(const DisplayResolutionInfo& info)
+        : resolution(info.current), pixel_size(info.pixel_size), refresh_rate(info.refresh_rate) {}
+    bool SameSize(const Mode& other) const {
+      return resolution == other.resolution && pixel_size == other.pixel_size;
+    }
+    // Màn hình vẫn đúng như lúc được đặt. Người ngồi ở host có thể chỉ đổi mỗi tần số quét, và đó cũng là ý của họ.
+    bool Still(const DisplayResolutionInfo& info) const {
+      return SameSize(Mode(info)) && std::abs(refresh_rate - info.refresh_rate) < 0.5;
+    }
+  };
   struct Holder {
     std::string viewer;
     std::function<bool()> present;
-    DisplayResolutionPreference mode;
+    Mode mode;
   };
   struct Display {
-    DisplayResolutionPreference base;  // chế độ trước khi có viewer nào xin
-    std::vector<Holder> claims;        // người xin sau cùng ở cuối, và màn hình đang ở chế độ của người đó
+    Mode base;                   // chế độ trước khi có viewer nào xin
+    std::vector<Holder> claims;  // người xin sau cùng ở cuối, và màn hình đang ở chế độ của người đó
     int attempts = 0;
-    const DisplayResolutionPreference& Top() const { return claims.empty() ? base : claims.back().mode; }
+    Mode& Top() { return claims.empty() ? base : claims.back().mode; }
   };
 
   static const DisplayResolutionInfo* Find(const Displays& displays, const std::string& display_key) {
     const auto found = std::find_if(displays.begin(), displays.end(),
                                     [&](const auto& display) { return display.display_key == display_key; });
     return found == displays.end() ? nullptr : &*found;
-  }
-
-  static bool Same(const DisplayResolutionPreference& one, const DisplayResolutionPreference& other) {
-    return one.resolution == other.resolution && one.pixel_size == other.pixel_size;
   }
 
   template <typename Predicate>

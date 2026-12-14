@@ -50,6 +50,9 @@ struct DisplayResolutionInfo {
   // Màn hình ảo do chính host tạo: dựng được cả chế độ không có trong modes, tới chừng này pixel vật lý.
   // Host không có khả năng này, và mọi host bản cũ, để trống.
   std::optional<DisplayResolution> custom_limit;
+  // Known to the host only: never sent and not part of the comparison below.
+  // 0 when unknown.
+  double refresh_rate = 0;
   DisplayResolutionPreference CurrentPreference() const {
     return {display_key, current, pixel_size};
   }
