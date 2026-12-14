@@ -50,6 +50,7 @@ CPP_TESTS = [
     ("window_fit_scale_test", 4, ["apps/desktop/src/gui"], "window_fit_scale_test passed"),
     ("session_return_policy_test", 2, ["apps/desktop/src"], "session_return_policy_test passed"),
     ("udp_impairment_test", 5, ["apps/desktop/tests"], "udp_impairment_test passed"),
+    ("bench_metrics_test", 5, ["apps/desktop/tests"], "bench_metrics_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).

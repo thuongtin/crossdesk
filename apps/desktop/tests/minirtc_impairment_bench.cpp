@@ -28,19 +28,24 @@
 
 #include "minirtc.h"
 
+#include "bench_metrics.h"
 #include "bench_screen_scene.h"
 #include "ice_candidate_rewrite.h"
 #include "udp_impairment_proxy.h"
 
 namespace {
 
+using crossdesk::impairment::DecodedFrame;
+using crossdesk::impairment::DeliveryMetrics;
 using crossdesk::impairment::Endpoint;
 using crossdesk::impairment::MakeEndpoint;
+using crossdesk::impairment::MeasureDelivery;
 using crossdesk::impairment::MonotonicMicros;
 using crossdesk::impairment::Profile;
 using crossdesk::impairment::Proxy;
 using crossdesk::impairment::RewriteCandidatePorts;
 using crossdesk::impairment::ScreenScene;
+using crossdesk::impairment::SendLog;
 using crossdesk::impairment::SocketRuntime;
 using crossdesk::impairment::UdpSocket;
 
@@ -154,12 +159,6 @@ struct StatsSample {
   MiniRtcNetTrafficStats stats;
 };
 
-struct DecodedFrame {
-  int64_t at_us = 0;
-  int version = -1;
-  double psnr = 0;
-};
-
 struct Bench;
 
 // Một peer với hộp thư tín hiệu và nhật ký sự kiện; callback MiniRTC chỉ ghi vào đây.
@@ -181,9 +180,13 @@ struct Bench {
   ScreenScene scene;
   int64_t start_us = 0;
   std::vector<std::atomic<int64_t>> first_sent_us;
+  // Lần gửi đầu tiên của mỗi phiên bản sau khi mạng nối lại, để đo hồi phục cả khi nội dung không đổi.
+  std::vector<std::atomic<int64_t>> sent_after_up_us;
   std::mutex frames_mutex;
   std::vector<DecodedFrame> frames;
   std::vector<int64_t> first_decoded_us;
+  // Mốc kết thúc quan sát (khác 0 khi vòng chính dừng); khung giải mã sau mốc này bị bỏ qua.
+  int64_t observe_end_us = 0;
   // Bitrate video thật sự đi qua proxy (chiều host tới viewer), mỗi phần tử là một giây sau khi nối.
   std::vector<double> media_kbps;
   Side host;
@@ -191,7 +194,7 @@ struct Bench {
 
   Bench(const Options& opts, int max_versions)
       : options(opts), scene(opts.width, opts.height, opts.seed), first_sent_us(max_versions),
-        first_decoded_us(max_versions, 0) {}
+        sent_after_up_us(max_versions), first_decoded_us(max_versions, 0) {}
 };
 
 int SendSignal(const char* message, size_t size, void* context) {
@@ -240,6 +243,7 @@ void OnVideoFrame(const MiniRtcVideoFrame* frame, const char*, size_t, const cha
   if (decoded.version >= 0 && decoded.version < static_cast<int>(bench.first_sent_us.size()))
     decoded.psnr = bench.scene.Psnr(luma, decoded.version);
   std::lock_guard lock(bench.frames_mutex);
+  if (bench.observe_end_us) return;
   bench.frames.push_back(decoded);
   if (decoded.version >= 0 && decoded.version < static_cast<int>(bench.first_decoded_us.size()) &&
       bench.first_decoded_us[decoded.version] == 0)
@@ -358,38 +362,37 @@ std::string Fixed(double value, int digits = 1) {
 void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_sent_us, int64_t link_up_us) {
   const Options& options = bench.options;
   const int64_t connect_us = bench.viewer.connected_us.load();
+  // Một snapshot duy nhất dưới mutex: callback giải mã vẫn có thể chạy cho tới khi đóng peer, nhưng
+  // không ghi gì sau mốc kết thúc quan sát.
   std::vector<DecodedFrame> frames;
+  std::vector<int64_t> first_decoded_us;
+  int64_t observe_end_us = 0;
   {
     std::lock_guard lock(bench.frames_mutex);
     frames = bench.frames;
+    first_decoded_us = bench.first_decoded_us;
+    observe_end_us = bench.observe_end_us;
   }
   const double sharp_db = options.sharp_db > 0 ? options.sharp_db : bench.scene.SharpThresholdDb();
   int64_t first_frame_us = 0;
   int64_t sharp_us = 0;
   std::vector<double> tail_psnr;
-  const int64_t end_us = frames.empty() ? 0 : frames.back().at_us;
+  // PSNR cuối tính trên các khung của giây cuối trước khung giải mã sau cùng: đó là hình còn lại trên
+  // màn hình viewer khi dừng, kể cả khi capturer chỉ gửi lại mỗi giây một khung.
+  const int64_t last_frame_us = frames.empty() ? 0 : frames.back().at_us;
   for (const auto& frame : frames) {
     if (!first_frame_us) first_frame_us = frame.at_us;
     if (frame.version == final_version && !sharp_us && frame.psnr >= sharp_db && frame.at_us >= final_sent_us)
       sharp_us = frame.at_us;
-    if (frame.version == final_version && frame.at_us + 1'000'000 >= end_us) tail_psnr.push_back(frame.psnr);
+    if (frame.version == final_version && frame.at_us + 1'000'000 >= last_frame_us) tail_psnr.push_back(frame.psnr);
   }
-  std::vector<double> latency_ms;
-  int sent_versions = 0;
-  int lost_versions = 0;
-  int64_t recover_us = 0;
-  for (int version = 0; version <= final_version; ++version) {
-    const int64_t sent = bench.first_sent_us[version].load();
-    if (!sent || sent + 1'000'000 > end_us) continue;
-    ++sent_versions;
-    const int64_t decoded = bench.first_decoded_us[version];
-    if (!decoded) {
-      ++lost_versions;
-      continue;
-    }
-    latency_ms.push_back(static_cast<double>(decoded - sent) / 1000.0);
-    if (link_up_us && sent >= link_up_us && (!recover_us || decoded < recover_us)) recover_us = decoded;
+  SendLog sends;
+  for (size_t version = 0; version < bench.first_sent_us.size(); ++version) {
+    sends.first_sent_us.push_back(bench.first_sent_us[version].load());
+    sends.sent_after_up_us.push_back(bench.sent_after_up_us[version].load());
   }
+  const DeliveryMetrics delivery =
+      MeasureDelivery(frames, sends, first_decoded_us, final_version, link_up_us, observe_end_us);
   const std::vector<double>& kbps = bench.media_kbps;
   std::ostringstream timeline;
   if (options.timeline) {
@@ -413,9 +416,6 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
                << " psnr=" << Fixed(last ? last->psnr : 0) << '\n';
     }
   }
-  int64_t max_gap_us = 0;
-  for (size_t index = 1; index < frames.size(); ++index)
-    max_gap_us = std::max(max_gap_us, frames[index].at_us - frames[index - 1].at_us);
   double early_kbps = 0;
   for (size_t index = 0; index < kbps.size() && index < 3; ++index) early_kbps += kbps[index] / std::min<size_t>(3, kbps.size());
   double mean_kbps = 0;
@@ -436,11 +436,12 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
             << " final_psnr=" << Fixed(Percentile(tail_psnr, 0.5)) << '\n'
             << "BENCH kbps_first3s=" << Fixed(early_kbps, 0) << " kbps_mean=" << Fixed(mean_kbps, 0)
             << " kbps_max=" << Fixed(kbps.empty() ? 0 : *std::max_element(kbps.begin(), kbps.end()), 0) << '\n'
-            << "BENCH latency_p50_ms=" << Fixed(Percentile(latency_ms, 0.5)) << " latency_p95_ms="
-            << Fixed(Percentile(latency_ms, 0.95)) << " versions=" << sent_versions << " lost_versions=" << lost_versions
-            << " frames=" << frames.size() << " max_gap_ms=" << Fixed(max_gap_us / 1000.0, 0)
-            << " recover_ms=" << ms(link_up_us, recover_us) << '\n'
-            << "BENCH proxy_media_delivered=" << proxy.stats(1).delivered << " dropped="
+            << "BENCH latency_p50_ms=" << Fixed(Percentile(delivery.latency_ms, 0.5)) << " latency_p95_ms="
+            << Fixed(Percentile(delivery.latency_ms, 0.95)) << " versions=" << delivery.sent_versions
+            << " lost_versions=" << delivery.lost_versions << " frames=" << frames.size()
+            << " max_gap_ms=" << Fixed(delivery.max_gap_us / 1000.0, 0)
+            << " recover_ms=" << ms(link_up_us, delivery.recover_us) << '\n'
+            << "BENCH proxy_media_delivered=" << proxy.forwarded(1).packets << " dropped="
             << proxy.stats(1).random_loss + proxy.stats(1).burst_loss + proxy.stats(1).queue_full + proxy.stats(1).link_down
             << " statuses=" << (statuses.empty() ? "-" : statuses) << " log_warnings=" << g_log_warnings
             << " log_errors=" << g_log_errors << '\n';
@@ -552,8 +553,14 @@ int main(int argc, char** argv) {
     }
     return port == host_port ? proxy.front_port() : -1;
   };
+  // Proxy chỉ nhận gói từ đúng cổng của hai peer, biết được qua candidate đầu tiên của mỗi bên.
   const auto viewer_map = [&](int port) {
-    if (!viewer_port) viewer_port = port;
+    if (!viewer_port) {
+      viewer_port = port;
+      Endpoint viewer_side;
+      MakeEndpoint(options.address, static_cast<uint16_t>(port), &viewer_side);
+      proxy.SetASide(viewer_side);
+    }
     return port == viewer_port ? proxy.back_port() : -1;
   };
 
@@ -591,11 +598,15 @@ int main(int argc, char** argv) {
     if (connected) {
       const int64_t since = now - connected;
       if (since >= static_cast<int64_t>(bench.media_kbps.size() + 1) * 1'000'000) {
-        const uint64_t bytes = proxy.stats(1).delivered_bytes;
+        const uint64_t bytes = proxy.forwarded(1).bytes;
         bench.media_kbps.push_back(static_cast<double>(bytes - media_bytes_mark) * 8 / 1000.0);
         media_bytes_mark = bytes;
       }
-      if (since >= static_cast<int64_t>(options.seconds) * 1'000'000) break;
+      if (since >= static_cast<int64_t>(options.seconds) * 1'000'000) {
+        std::lock_guard lock(bench.frames_mutex);
+        bench.observe_end_us = now;
+        break;
+      }
       if (options.outage_at_ms >= 0) {
         const bool should_be_down = since >= options.outage_at_ms * 1000LL &&
                                     since < (options.outage_at_ms + options.outage_ms) * 1000LL;
@@ -620,43 +631,53 @@ int main(int argc, char** argv) {
           ++keyframe_requests;
         }
       }
+      // Nhịp capture: mỗi 1/fps đọc lại "màn hình" (phiên bản nội dung theo thời gian) và vẽ lại khi đổi.
+      bool tick = false;
+      bool changed = false;
       if (now >= next_frame_us) {
+        tick = true;
+        next_frame_us = (next_frame_us ? next_frame_us : now) + 1'000'000 / options.fps;
         const int version = std::min(VersionAt(options, since), max_versions - 1);
         if (version != rendered_version) {
           bench.scene.Render(version, reinterpret_cast<uint8_t*>(nv12.data()));
           rendered_version = version;
+          version_since_us = now;
+          changed = true;
+          static_refreshed = false;
+          final_repeat_sent = false;
         }
+      }
+      // Các hạn gửi lại dưới đây có nhịp riêng, kiểm mỗi vòng 1 ms thay vì chờ nhịp capture kế tiếp.
+      // Mô phỏng chính sách phía host: màn hình đứng yên đủ lâu thì xin bộ mã hoá một keyframe.
+      bool refresh_now = false;
+      if (options.static_refresh_ms > 0 && rendered_version >= 0 && !static_refreshed &&
+          now - version_since_us >= options.static_refresh_ms * 1000LL) {
+        static_refreshed = MiniRtcRequestVideoKeyFrame(bench.host.peer, kStream) == 0;
+        static_refreshes += static_refreshed ? 1 : 0;
+        refresh_now = static_refreshed;
+      }
+      // constant gửi đúng mỗi nhịp capture. on-change giống capturer thật: chỉ đưa khung khi màn hình
+      // đổi, đưa lại khung cuối một lần sau 67 ms rồi mỗi giây một bản (ScreenCapturer::
+      // kFinalFrameRefreshDelay, kIdleRefreshInterval), cộng các lần gửi settling nếu có.
+      bool send = tick;
+      if (options.capture == "on-change" && rendered_version >= 0) {
+        const bool final_repeat = !final_repeat_sent && now - version_since_us >= 67'000;
+        const bool settling = options.settle_fps > 0 && now - version_since_us < options.settle_ms * 1000LL &&
+                              now - last_sent_us >= 1'000'000 / options.settle_fps;
+        send = changed || final_repeat || refresh_now || settling || now - last_sent_us >= 1'000'000;
+        if (final_repeat) final_repeat_sent = true;
+      }
+      if (send && rendered_version >= 0) {
+        const int version = rendered_version;
         int64_t expected = 0;
         bench.first_sent_us[version].compare_exchange_strong(expected, now);
+        if (link_up_us) {
+          expected = 0;
+          bench.sent_after_up_us[version].compare_exchange_strong(expected, now);
+        }
         if (version != final_version || !final_sent_us) {
           final_version = version;
           final_sent_us = bench.first_sent_us[version].load();
-          version_since_us = now;
-          static_refreshed = false;
-        }
-        // Mô phỏng chính sách phía host: màn hình đứng yên đủ lâu thì xin bộ mã hoá một keyframe.
-        bool refresh_now = false;
-        if (options.static_refresh_ms > 0 && !static_refreshed &&
-            now - version_since_us >= options.static_refresh_ms * 1000LL) {
-          static_refreshed = MiniRtcRequestVideoKeyFrame(bench.host.peer, kStream) == 0;
-          static_refreshes += static_refreshed ? 1 : 0;
-          refresh_now = static_refreshed;
-        }
-        // Capturer thật chỉ đưa khung khi màn hình đổi, đưa lại khung cuối một lần sau 67 ms
-        // rồi mỗi giây một bản (ScreenCapturer::kFinalFrameRefreshDelay, kIdleRefreshInterval).
-        bool send = true;
-        if (options.capture == "on-change") {
-          const bool changed = version_since_us == now;
-          const bool final_repeat = !final_repeat_sent && now - version_since_us >= 67'000;
-          const bool settling = options.settle_fps > 0 && now - version_since_us < options.settle_ms * 1000LL &&
-                                now - last_sent_us >= 1'000'000 / options.settle_fps;
-          send = changed || final_repeat || refresh_now || settling || now - last_sent_us >= 1'000'000;
-          if (changed) final_repeat_sent = false;
-          if (final_repeat) final_repeat_sent = true;
-        }
-        if (!send) {
-          next_frame_us = (next_frame_us ? next_frame_us : now) + 1'000'000 / options.fps;
-          continue;
         }
         last_sent_us = now;
         ++sent_frames;
@@ -667,7 +688,6 @@ int main(int argc, char** argv) {
         frame.height = static_cast<uint32_t>(options.height);
         frame.captured_timestamp = static_cast<uint64_t>(MiniRtcGetSystemTimeMicros(bench.host.peer));
         MiniRtcSendVideoFrame(bench.host.peer, &frame, kStream);
-        next_frame_us = (next_frame_us ? next_frame_us : now) + 1'000'000 / options.fps;
       }
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(1));

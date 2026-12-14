@@ -245,6 +245,7 @@ bool RealSocketsFollowTheModel(uint64_t seed, int packets) {
   options.seed = seed;
   options.a_to_b = forward;
   options.b_to_a = backward;
+  MakeEndpoint("127.0.0.1", a_socket.port(), &options.a_side);
   MakeEndpoint("127.0.0.1", b_socket.port(), &options.b_side);
   if (!Expect(proxy.Start(options), "proxy failed to start")) return false;
   Endpoint front;
@@ -294,7 +295,17 @@ bool RealSocketsFollowTheModel(uint64_t seed, int packets) {
   const int expected_b = PredictDelivered(forward, DirectionSeed(seed, 0), packets);
   const int expected_a = PredictDelivered(backward, DirectionSeed(seed, 1), received_by_b);
   const std::string tag = " (seed " + std::to_string(seed) + ")";
-  return Expect(received_by_b == expected_b,
+  // Bộ đếm chuyển tiếp của proxy phải khớp đúng số gói mỗi đầu nhận được (không gói nào còn chờ).
+  const Proxy::ForwardStats forward_count = proxy.forwarded(0);
+  const Proxy::ForwardStats backward_count = proxy.forwarded(1);
+  return Expect(forward_count.packets == static_cast<uint64_t>(received_by_b) &&
+                    forward_count.bytes == forward_count.packets * sizeof(Probe),
+                "proxy counted " + std::to_string(forward_count.packets) + " forwarded packets, B received " +
+                    std::to_string(received_by_b) + tag) &&
+         Expect(backward_count.packets == static_cast<uint64_t>(received_by_a),
+                "proxy counted " + std::to_string(backward_count.packets) + " forwarded packets, A received " +
+                    std::to_string(received_by_a) + tag) &&
+         Expect(received_by_b == expected_b,
                 "B received " + std::to_string(received_by_b) + ", model predicts " + std::to_string(expected_b) + tag) &&
          Expect(received_by_a == expected_a,
                 "A received " + std::to_string(received_by_a) + ", model predicts " + std::to_string(expected_a) + tag) &&
@@ -310,7 +321,9 @@ bool ProxyWaitsForLateBSide() {
   if (!Expect(a_socket.Bind("127.0.0.1", 0) && b_socket.Bind("127.0.0.1", 0), "cannot bind late-side sockets"))
     return false;
   Proxy proxy;
-  if (!Expect(proxy.Start(Proxy::Options{}), "proxy without B failed to start")) return false;
+  Proxy::Options options;
+  MakeEndpoint("127.0.0.1", a_socket.port(), &options.a_side);
+  if (!Expect(proxy.Start(options), "proxy without B failed to start")) return false;
   Endpoint front;
   Endpoint b_side;
   MakeEndpoint("127.0.0.1", proxy.front_port(), &front);
@@ -331,6 +344,86 @@ bool ProxyWaitsForLateBSide() {
   const int after = count_at_b(5);
   return Expect(before == 0, "proxy forwarded " + std::to_string(before) + " packets before it knew B") &&
          Expect(after == 5, "proxy forwarded " + std::to_string(after) + " of 5 packets after SetBSide");
+}
+
+// Một socket lạ gửi tới cổng front không chen được vào phiên: gói của nó không tới B, và trả lời
+// của B vẫn về đúng A. Trước khi biết A (SetASide muộn) thì proxy bỏ mọi gói ở front.
+bool ProxyIgnoresStrangers() {
+  UdpSocket a_socket;
+  UdpSocket b_socket;
+  UdpSocket stranger;
+  if (!Expect(a_socket.Bind("127.0.0.1", 0) && b_socket.Bind("127.0.0.1", 0) && stranger.Bind("127.0.0.1", 0),
+              "cannot bind stranger-test sockets"))
+    return false;
+  Proxy proxy;
+  Proxy::Options options;
+  MakeEndpoint("127.0.0.1", b_socket.port(), &options.b_side);
+  if (!Expect(proxy.Start(options), "proxy for the stranger test failed to start")) return false;
+  Endpoint front;
+  Endpoint a_side;
+  MakeEndpoint("127.0.0.1", proxy.front_port(), &front);
+  MakeEndpoint("127.0.0.1", a_socket.port(), &a_side);
+  struct Counts {
+    int at_b = 0;
+    int at_a = 0;
+    int at_stranger = 0;
+  };
+  // A và socket lạ gửi xen kẽ; B trả lời mọi gói nhận được, rồi đếm gói về tới từng đầu.
+  const auto exchange = [&](int rounds) {
+    Counts counts;
+    char buffer[16];
+    Endpoint from;
+    for (int index = 0; index < rounds; ++index) {
+      a_socket.SendTo(front, "a", 1);
+      stranger.SendTo(front, "s", 1);
+    }
+    for (int round = 0; round < 50; ++round) {
+      proxy.PumpOnce(1'000);
+      for (int size; (size = b_socket.ReceiveFrom(buffer, sizeof(buffer), &from)) > 0;) {
+        counts.at_b += buffer[0] == 'a' ? 1 : 1000;  // Gói của socket lạ tới B làm số đếm vọt lên.
+        b_socket.SendTo(from, buffer, static_cast<size_t>(size));
+      }
+      while (a_socket.ReceiveFrom(buffer, sizeof(buffer), &from) > 0) ++counts.at_a;
+      while (stranger.ReceiveFrom(buffer, sizeof(buffer), &from) > 0) ++counts.at_stranger;
+    }
+    return counts;
+  };
+  const Counts before = exchange(5);
+  proxy.SetASide(a_side);
+  const Counts after = exchange(5);
+  return Expect(before.at_b == 0 && before.at_a == 0 && before.at_stranger == 0,
+                "proxy forwarded front traffic before it knew A: B got " + std::to_string(before.at_b)) &&
+         Expect(after.at_b == 5, "B got " + std::to_string(after.at_b) + " (expected 5 packets, all from A)") &&
+         Expect(after.at_a == 5, "A got " + std::to_string(after.at_a) + " of 5 replies") &&
+         Expect(after.at_stranger == 0, "the stranger received " + std::to_string(after.at_stranger) + " replies");
+}
+
+// Gói đã được mô hình nhận nhưng chưa tới hạn thì chưa tính là đã chuyển; tới hạn rồi mới tính.
+bool ForwardedCountsOnlyDepartedPackets() {
+  UdpSocket a_socket;
+  UdpSocket b_socket;
+  if (!Expect(a_socket.Bind("127.0.0.1", 0) && b_socket.Bind("127.0.0.1", 0), "cannot bind forward-count sockets"))
+    return false;
+  Proxy proxy;
+  Proxy::Options options;
+  options.a_to_b.delay_us = 300'000;
+  MakeEndpoint("127.0.0.1", a_socket.port(), &options.a_side);
+  MakeEndpoint("127.0.0.1", b_socket.port(), &options.b_side);
+  if (!Expect(proxy.Start(options), "proxy for the forward-count test failed to start")) return false;
+  Endpoint front;
+  MakeEndpoint("127.0.0.1", proxy.front_port(), &front);
+  for (int index = 0; index < 4; ++index) a_socket.SendTo(front, "abcdefgh", 8);
+  for (int round = 0; round < 10; ++round) proxy.PumpOnce(1'000);
+  const uint64_t admitted = proxy.stats(0).delivered;
+  const Proxy::ForwardStats early = proxy.forwarded(0);
+  const int64_t deadline = MonotonicMicros() + 2'000'000;
+  while (proxy.forwarded(0).packets < 4 && MonotonicMicros() < deadline) proxy.PumpOnce(10'000);
+  const Proxy::ForwardStats late = proxy.forwarded(0);
+  return Expect(admitted == 4, "model admitted " + std::to_string(admitted) + " of 4 packets") &&
+         Expect(early.packets == 0 && early.bytes == 0,
+                "proxy counted " + std::to_string(early.packets) + " packets as forwarded before their 300 ms delay") &&
+         Expect(late.packets == 4 && late.bytes == 32,
+                "proxy counted " + std::to_string(late.packets) + " forwarded packets after the delay, expected 4");
 }
 
 // Đổi cổng candidate trong SDP thô và trong JSON trickle; địa chỉ mẫu thuộc dải TEST-NET.
@@ -371,6 +464,8 @@ int main() {
   bool ok = GoldenSequenceIsPortable();
   ok &= CandidatePortsAreRewritten();
   ok &= ProxyWaitsForLateBSide();
+  ok &= ProxyIgnoresStrangers();
+  ok &= ForwardedCountsOnlyDepartedPackets();
   for (int index = 0; index < seed_count; ++index) {
     const uint64_t seed = 1000 + static_cast<uint64_t>(index) * 7919;
     ok &= SameSeedRepeatsExactly(seed);

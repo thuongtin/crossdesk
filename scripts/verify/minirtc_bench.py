@@ -11,8 +11,8 @@ mã 1 khi một kiểm tra hỏng. Bench không in IP hay cổng.
 """
 
 import argparse
-import glob
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -38,6 +38,8 @@ SCENARIOS = [
     ("lan-outage-3s", ["--profile", "lan", "--scene", "scroll", "--seconds", "12",
                        "--outage-at-ms", "3000", "--outage-ms", "3000"]),
 ]
+SCENARIO_NAMES = [name for name, _ in SCENARIOS]
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 COLUMNS = ["connect_ms", "first_frame_ms", "sharp_ms", "final_psnr", "kbps_first3s",
            "latency_p95_ms", "lost_versions", "max_gap_ms", "recover_ms"]
 
@@ -93,10 +95,28 @@ def check_results(results):
     return problems
 
 
+def parse_target_file(text):
+    """Giá trị dòng "targetfile:" trong output của `xmake show -t`, hoặc None khi không có."""
+    for line in ANSI_ESCAPE.sub("", text).splitlines():
+        key, _, value = line.strip().partition(":")
+        if key == "targetfile" and value.strip():
+            return value.strip()
+    return None
+
+
 def find_binary():
-    pattern = os.path.join(ROOT, "build", "*", "*", "release", TARGET + "*")
-    found = [path for path in glob.glob(pattern) if os.access(path, os.X_OK) and not path.endswith(".pdb")]
-    return max(found, key=os.path.getmtime) if found else None
+    """Binary của cấu hình xmake đang dùng (mode, plat, arch), đúng file mà `xmake b` vừa build."""
+    try:
+        shown = subprocess.run(["xmake", "show", "-t", TARGET], cwd=ROOT, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               env=dict(os.environ, XMAKE_COLORTERM="nocolor"))
+    except OSError:
+        return None
+    target_file = parse_target_file(shown.stdout) if shown.returncode == 0 else None
+    if not target_file:
+        return None
+    path = os.path.join(ROOT, target_file)
+    return path if os.path.isfile(path) else None
 
 
 def render(results):
@@ -111,14 +131,15 @@ def render(results):
     return "\n".join("  ".join(cell.ljust(width) for cell, width in zip(row, widths)) for row in rows)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--no-build", action="store_true", help="use the existing bench binary")
     parser.add_argument("--hardware", action="store_true", help="use the platform hardware codec")
     parser.add_argument("--repeat", type=int, default=1, help="runs per scenario; the median is reported")
-    parser.add_argument("--only", action="append", help="run only this scenario (repeatable)")
+    parser.add_argument("--only", action="append", choices=SCENARIO_NAMES,
+                        help="run only this scenario (repeatable)")
     parser.add_argument("--binary", help="bench binary to run instead of the xmake output")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not args.no_build and not args.binary:
         build = subprocess.run(["xmake", "b", "-y", TARGET], cwd=ROOT, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -128,7 +149,7 @@ def main():
             return 1
     binary = args.binary or find_binary()
     if not binary:
-        print(f"MINIRTC-BENCH no {TARGET} binary under build/; run without --no-build")
+        print(f"MINIRTC-BENCH no {TARGET} binary for the active xmake configuration; run without --no-build")
         return 1
     results = {}
     for name, scenario_args in SCENARIOS:

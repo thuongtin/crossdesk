@@ -3,7 +3,9 @@
 // Proxy UDP cục bộ đặt giữa hai bên A và B, áp mô hình udp_impairment_model.h cho từng chiều.
 //
 // A gửi tới cổng "front" của proxy; proxy chuyển tiếp từ cổng "back" tới địa chỉ thật của B. B trả
-// lời về cổng back; proxy chuyển tiếp từ cổng front về địa chỉ A gửi gần nhất. Với hai peer ICE,
+// lời về cổng back; proxy chuyển tiếp từ cổng front về địa chỉ thật của A. Proxy chỉ nhận gói từ đúng
+// hai địa chỉ đã khai báo, nên một máy khác trong LAN gửi tới cổng proxy không chen được vào phiên
+// hay kéo gói của phiên về phía nó. Với hai peer ICE,
 // ứng viên của A đưa cho B được đổi cổng thành back, ứng viên của B đưa cho A đổi thành front, nên
 // cả hai chỉ thấy proxy và không có đường tắt nào vòng qua nó.
 
@@ -203,7 +205,9 @@ class Proxy {
  public:
   struct Options {
     std::string bind_ip = "127.0.0.1";
-    // Địa chỉ thật của B. Có thể để trống rồi gọi SetBSide khi biết cổng của B (ví dụ từ candidate ICE).
+    // Địa chỉ thật của A và B. Có thể để trống rồi gọi SetASide/SetBSide khi biết cổng (ví dụ từ
+    // candidate ICE); khi chưa biết một bên thì mọi gói từ phía đó bị bỏ.
+    Endpoint a_side;
     Endpoint b_side;
     Profile a_to_b;
     Profile b_to_a;
@@ -213,11 +217,23 @@ class Proxy {
   Proxy() = default;
   ~Proxy() { Stop(); }
 
+  // Bộ đếm gói đã thật sự rời proxy (sendto thành công), khác LinkStats chỉ đếm lúc mô hình nhận gói vào.
+  struct ForwardStats {
+    uint64_t packets = 0;
+    uint64_t bytes = 0;
+  };
+
   bool Start(const Options& options) {
+    a_side_ = options.a_side;
     b_side_ = options.b_side;
     links_[0] = Link(options.a_to_b, DirectionSeed(options.seed, 0));
     links_[1] = Link(options.b_to_a, DirectionSeed(options.seed, 1));
     return front_.Bind(options.bind_ip, 0) && back_.Bind(options.bind_ip, 0);
+  }
+
+  void SetASide(const Endpoint& a_side) {
+    std::lock_guard lock(mutex_);
+    a_side_ = a_side;
   }
 
   void SetBSide(const Endpoint& b_side) {
@@ -238,6 +254,11 @@ class Proxy {
   LinkStats stats(int direction) const {
     std::lock_guard lock(mutex_);
     return links_[direction == 0 ? 0 : 1].stats();
+  }
+
+  ForwardStats forwarded(int direction) const {
+    std::lock_guard lock(mutex_);
+    return forwarded_[direction == 0 ? 0 : 1];
   }
 
   // Chờ tối đa max_wait_us cho gói vào hoặc gói tới hạn, rồi xử lý mọi thứ đã sẵn sàng.
@@ -297,11 +318,8 @@ class Proxy {
       Endpoint from;
       const int size = socket.ReceiveFrom(buffer, sizeof(buffer), &from);
       if (size <= 0) return;
-      if (direction == 0) {
-        a_side_ = from;
-      } else if (!(from == b_side_)) {
-        continue;  // Gói lạ tới cổng back không thuộc phiên đang thử (B chưa biết thì không gói nào khớp).
-      }
+      // Gói lạ không thuộc phiên đang thử bị bỏ trước mô hình (bên chưa biết thì không gói nào khớp).
+      if (!(from == (direction == 0 ? a_side_ : b_side_))) continue;
       const int64_t now_us = MonotonicMicros();
       const Decision decision = links_[direction].Admit(now_us, static_cast<size_t>(size));
       if (decision.fate != Fate::kDelivered) continue;
@@ -313,10 +331,11 @@ class Proxy {
   void Deliver(int64_t now_us) {
     while (!pending_.empty() && pending_.top().due_us <= now_us) {
       const Pending& packet = pending_.top();
-      if (packet.direction == 0) {
-        if (b_side_.valid()) back_.SendTo(b_side_, packet.bytes.data(), packet.bytes.size());
-      } else if (a_side_.valid()) {
-        front_.SendTo(a_side_, packet.bytes.data(), packet.bytes.size());
+      const Endpoint& to = packet.direction == 0 ? b_side_ : a_side_;
+      const UdpSocket& socket = packet.direction == 0 ? back_ : front_;
+      if (to.valid() && socket.SendTo(to, packet.bytes.data(), packet.bytes.size())) {
+        ++forwarded_[packet.direction].packets;
+        forwarded_[packet.direction].bytes += packet.bytes.size();
       }
       pending_.pop();
     }
@@ -328,6 +347,7 @@ class Proxy {
   Endpoint b_side_;
   Endpoint a_side_;
   Link links_[2] = {Link(Profile{}, 1), Link(Profile{}, 2)};
+  ForwardStats forwarded_[2];
   std::priority_queue<Pending, std::vector<Pending>, Later> pending_;
   uint64_t next_order_ = 0;
   std::atomic<bool> running_{false};

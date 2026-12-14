@@ -1,8 +1,13 @@
 """Test phần đọc số đo và kiểm tra của scripts/verify/minirtc_bench.py (không cần build MiniRTC)."""
 
+import contextlib
+import io
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -62,6 +67,43 @@ class CheckResultsTest(unittest.TestCase):
         self.assertEqual(len(minirtc_bench.check_results(same)), 1)
         never = {"lan-default": healthy(), "lan-12mbps": healthy(sharp_ms=None)}
         self.assertEqual(len(minirtc_bench.check_results(never)), 1)
+
+
+class BinaryAndArgumentsTest(unittest.TestCase):
+    def test_target_file_is_read_from_xmake_show(self):
+        text = ("The information of target(minirtc_impairment_bench):\n"
+                "    kind: binary\n"
+                "    \x1b[1mtargetfile\x1b[0m: build/macosx/arm64/debug/minirtc_impairment_bench\n")
+        self.assertEqual(minirtc_bench.parse_target_file(text), "build/macosx/arm64/debug/minirtc_impairment_bench")
+        windows = "    targetfile: build\\windows\\x64\\release\\minirtc_impairment_bench.exe\n"
+        self.assertEqual(minirtc_bench.parse_target_file(windows),
+                         "build\\windows\\x64\\release\\minirtc_impairment_bench.exe")
+        self.assertIsNone(minirtc_bench.parse_target_file("    kind: binary\n"))
+
+    def test_find_binary_follows_the_active_configuration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            debug = os.path.join(directory, "minirtc_impairment_bench")
+            with open(debug, "w") as handle:
+                handle.write("")
+            shown = subprocess.CompletedProcess([], 0, stdout=f"    targetfile: {debug}\n")
+            with mock.patch.object(minirtc_bench.subprocess, "run", return_value=shown) as run:
+                self.assertEqual(minirtc_bench.find_binary(), debug)
+            self.assertEqual(run.call_args.args[0], ["xmake", "show", "-t", minirtc_bench.TARGET])
+            missing = subprocess.CompletedProcess([], 0, stdout=f"    targetfile: {debug}.gone\n")
+            with mock.patch.object(minirtc_bench.subprocess, "run", return_value=missing):
+                self.assertIsNone(minirtc_bench.find_binary())
+            failed = subprocess.CompletedProcess([], 1, stdout="error: unknown target\n")
+            with mock.patch.object(minirtc_bench.subprocess, "run", return_value=failed):
+                self.assertIsNone(minirtc_bench.find_binary())
+
+    def test_unknown_scenario_is_rejected_before_running(self):
+        with mock.patch.object(minirtc_bench.subprocess, "run") as run, \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(SystemExit) as raised:
+                minirtc_bench.main(["--binary", "unused", "--only", "wan-defaut"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("wan-defaut", errors.getvalue())
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

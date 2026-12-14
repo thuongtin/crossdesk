@@ -80,6 +80,7 @@ PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
 IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
+BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
@@ -212,8 +213,27 @@ SCENARIOS = [
      [replace(IMPAIRMENT_PROXY, "      if (decision.fate != Fate::kDelivered) continue;\n", "")], None),
     ("cpp/udp_impairment_test", 5, "UDP proxy that ignores a B side learned after start",
      [replace(IMPAIRMENT_PROXY, "    b_side_ = b_side;\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that learns its A side from any sender on the front port",
+     [replace(IMPAIRMENT_PROXY, "      if (!(from == (direction == 0 ? a_side_ : b_side_))) continue;\n",
+              "      if (direction == 0) a_side_ = from;\n      else if (!(from == b_side_)) continue;\n")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy whose forwarded counters report model admissions",
+     [replace(IMPAIRMENT_PROXY, "    return forwarded_[direction == 0 ? 0 : 1];\n",
+              "    const LinkStats admitted = links_[direction == 0 ? 0 : 1].stats();\n"
+              "    return ForwardStats{admitted.delivered, admitted.delivered_bytes};\n")], None),
     ("cpp/udp_impairment_test", 5, "candidate rewrite that accepts a port outside 1..65535",
      [replace(ICE_REWRITE, "    if (mapped < 1 || mapped > 65535) return -1;\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
+     [replace(BENCH_METRICS, "  if (!frames.empty()) metrics.max_gap_us = std::max(metrics.max_gap_us, "
+              "observe_end_us - frames.back().at_us);\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench loss count that ends at the last decoded frame instead of the run end",
+     [replace(BENCH_METRICS, "    if (!sent || sent + 1'000'000 > observe_end_us) continue;\n",
+              "    if (!sent || frames.empty() || sent + 1'000'000 > frames.back().at_us) continue;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench recovery that only counts versions first sent after the outage",
+     [replace(BENCH_METRICS, "      const int64_t resent = sends.sent_after_up_us[frame.version];\n",
+              "      const int64_t first = sends.first_sent_us[frame.version];\n"
+              "      const int64_t resent = first >= link_up_us ? first : 0;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench recovery that credits a frame decoded before the host resent it",
+     [replace(BENCH_METRICS, "      if (resent && resent <= frame.at_us) {\n", "      if (resent) {\n")], None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",
