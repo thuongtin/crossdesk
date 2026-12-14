@@ -43,6 +43,7 @@
 #include <string>
 #include <vector>
 
+#include "bench_private_directory.h"
 #include "file_transfer_core.h"
 #include "transfer_pacer.h"
 #include "transfer_pacing.h"
@@ -743,6 +744,24 @@ bool WorkerUsesPacing() {
   return true;
 }
 
+// Thư mục làm việc của test nằm trong thư mục tạm chung: phải là thư mục thật (không phải symlink người
+// khác đặt sẵn) và chỉ chủ sở hữu đọc ghi được, như thư mục tải file của bench.
+bool WorkspaceIsPrivate(const std::filesystem::path& root) {
+  std::error_code ec;
+  if (root.empty() || !std::filesystem::is_directory(std::filesystem::symlink_status(root, ec))) {
+    std::cerr << "FAIL: the pacer test workspace is not a fresh directory\n";
+    return false;
+  }
+#ifndef _WIN32
+  if ((std::filesystem::status(root, ec).permissions() & std::filesystem::perms::all) !=
+      std::filesystem::perms::owner_all) {
+    std::cerr << "FAIL: the pacer test workspace is open to other users\n";
+    return false;
+  }
+#endif
+  return true;
+}
+
 }  // namespace
 
 int main() {
@@ -762,10 +781,17 @@ int main() {
   if (!AppLimitedHolds()) ++failures;
   if (!WorkerUsesPacing()) ++failures;
   std::error_code ec;
-  const auto root = std::filesystem::temp_directory_path() / ("crossdesk-pacer-test-" + std::to_string(std::random_device{}()));
+  const auto root =
+      crossdesk::impairment::CreatePrivateDirectory(std::filesystem::temp_directory_path(), "crossdesk-pacer-test-");
+  // Không tạo được thư mục riêng thì dừng, để các seed không ghi tệp vào thư mục hiện tại.
+  if (root.empty()) {
+    std::cerr << "transfer_pacer_test: cannot create a private workspace\n";
+    return 1;
+  }
   for (uint64_t seed = 1; seed <= sessions; ++seed)
     if (!SessionSeed(seed, root)) ++failures;
   if (!RemoteChangeResets(root / "remote")) ++failures;
+  if (!WorkspaceIsPrivate(root)) ++failures;
   std::filesystem::remove_all(root, ec);
   if (failures) {
     std::cerr << "transfer_pacer_test: " << failures << " failing seeds\n";
