@@ -576,11 +576,20 @@ void SeededAttempt(Rng& rng) {
       CHECK(attempt.state() == before && attempt.sent_through() == through);
     }
     if (!asking.empty() && rng.Chance(40)) {
+      // Câu trả lời có thể tới giữa hai nhịp Tick, kể cả sau hạn chờ: khi đó nó như chưa từng tới.
+      now += rng.Chance(20) ? rng.In(0, 40'000) : rng.In(0, 1000);
+      const bool late = now - asked_at >= timing.relay_answer_ms || now - start >= timing.timeout_ms;
       const auto status = rng.Chance(50) ? RelayStatus::kSent : static_cast<RelayStatus>(rng.In(1, 5));
       const auto relay = asking;
+      const auto through = attempt.sent_through();
       attempt.OnRelayResult(relay, status, now);
       asking.clear();
-      if (status == RelayStatus::kSent) {
+      CHECK(attempt.asking().empty());
+      if (late) {
+        refused.insert(relay);
+        ++next_relay;
+        CHECK(attempt.sent_through() == through);
+      } else if (status == RelayStatus::kSent) {
         any_sent = true;
         CHECK(attempt.sent_through() == relay);
       } else {
@@ -625,6 +634,30 @@ void TestAttemptWithoutAnyWay() {
   CHECK(relayed.state() == WakeAttempt::State::kTimedOut);
 }
 
+// Hạn chờ máy nhờ không được phụ thuộc việc câu trả lời hay nhịp Tick chạy trước.
+void TestLateRelayResult() {
+  const std::vector<RelayChoice> relays{{IdOf(1), LanMatch::kSame}, {IdOf(2), LanMatch::kSame}};
+  WakeAttempt in_time(0, LanMatch::kNone, relays);
+  CHECK(in_time.Tick(0).size() == 1 && in_time.asking() == IdOf(1));
+  in_time.OnRelayResult(IdOf(1), RelayStatus::kSent, 29'999);
+  CHECK(in_time.sent_through() == IdOf(1));
+
+  WakeAttempt late(0, LanMatch::kNone, relays);
+  CHECK(late.Tick(0).size() == 1 && late.asking() == IdOf(1));
+  late.OnRelayResult(IdOf(1), RelayStatus::kSent, 30'000);
+  CHECK(late.sent_through().empty() && late.asking().empty());
+  const auto next = late.Tick(30'000);
+  CHECK(std::any_of(next.begin(), next.end(), [](const auto& action) { return action.relay_id == IdOf(2); }));
+
+  // Hết giờ chung của cả lần thử cũng vậy.
+  AttemptTiming timing;
+  timing.timeout_ms = 10'000;
+  WakeAttempt over(0, LanMatch::kNone, relays, timing);
+  CHECK(over.Tick(0).size() == 1);
+  over.OnRelayResult(IdOf(1), RelayStatus::kSent, 10'000);
+  CHECK(over.state() == WakeAttempt::State::kUnreachable && over.sent_through().empty());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -641,6 +674,7 @@ int main(int argc, char** argv) {
   TestRelayOrder();
   TestRecordBookLimit();
   TestAttemptWithoutAnyWay();
+  TestLateRelayResult();
   TestLanIo();
   Rng rng(g_seed);
   for (g_round = 0; g_round < rounds; ++g_round) {

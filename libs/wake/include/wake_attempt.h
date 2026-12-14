@@ -63,6 +63,7 @@ class WakeAttempt {
 
  private:
   bool Sent() const { return sent_direct_ || !sent_through_.empty(); }
+  void ExpireDeadlines(std::int64_t now_ms);
   void GiveUpIfStuck();
   void RejectRelay(RelayStatus status);
 
