@@ -854,7 +854,7 @@ bool LegacyAutostartEnabled(const CSimpleIniA& ini) {
 }
 
 bool MigrateLoginEntry(bool restore_missing) {
-  return platform::MigrateLegacyAutostart("CrossDesk") &&
+  return MigrateLegacyAutostart("CrossDesk") &&
          (!restore_missing || IsAutostartEnabled("CrossDesk") || EnableAutostart("CrossDesk"));
 }
 }  // namespace
@@ -917,7 +917,7 @@ int ConfigCenter::SetAutostart(bool enabled) {
     return value ? EnableAutostart("CrossDesk") : DisableAutostart("CrossDesk");
   };
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
-  if (enabled && previous && !platform::MigrateLegacyAutostart("CrossDesk")) {
+  if (enabled && previous && !MigrateLegacyAutostart("CrossDesk")) {
     LOG_ERROR("Failed to migrate the existing autostart entry");
     return -1;
   }

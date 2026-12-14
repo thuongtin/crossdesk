@@ -1,5 +1,8 @@
 #include "credential_store.h"
 
+#include "test_credential_store.h"
+#include "test_profile.h"
+
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 
@@ -166,6 +169,8 @@ void MigrateAccessibleConnections(Vault& vault, const std::vector<std::string>& 
 
 bool PrepareMacKeychain(const std::string& cache_directory,
                         const std::vector<std::string>& remembered_targets) {
+  // A test profile never opens the Keychain, so there is nothing to prepare.
+  if (platform::TestProfileActive()) return false;
   @autoreleasepool {
     std::lock_guard lock(vault_mutex);
     NSString* marker = [@(cache_directory.c_str()) stringByAppendingPathComponent:@"macos-keychain-access-v1"];
@@ -186,6 +191,7 @@ bool PrepareMacKeychain(const std::string& cache_directory,
 bool Available(Purpose) { return true; }
 
 bool Load(Purpose purpose, const std::string& target, Secret& result, bool* missing) {
+  if (platform::TestProfileActive()) return test_store::Load(purpose, target, result, missing);
   if (missing) *missing = false;
   @autoreleasepool {
     std::lock_guard lock(vault_mutex);
@@ -221,6 +227,7 @@ bool Load(Purpose purpose, const std::string& target, Secret& result, bool* miss
 
 bool Save(Purpose purpose, const std::string& target, const Secret& value) {
   if (value.text.empty() || value.text.size() > kMaxEntrySize) return false;
+  if (platform::TestProfileActive()) return test_store::Save(purpose, target, value);
   @autoreleasepool {
     std::lock_guard lock(vault_mutex);
     Interaction interaction(ScopedAccess::Current() == ScopedAccess::Mode::Background);
@@ -236,6 +243,7 @@ bool Save(Purpose purpose, const std::string& target, const Secret& value) {
 }
 
 bool Remove(Purpose purpose, const std::string& target) {
+  if (platform::TestProfileActive()) return test_store::Remove(purpose, target);
   @autoreleasepool {
     std::lock_guard lock(vault_mutex);
     Interaction interaction(ScopedAccess::Current() == ScopedAccess::Mode::Background);

@@ -1,5 +1,7 @@
 #include "platform/path_backend.h"
 
+#include "common/test_profile.h"
+
 #include <shlobj.h>
 #include <windows.h>
 
@@ -33,10 +35,12 @@ std::filesystem::path GetExecutableDirectory() {
 }
 
 std::filesystem::path GetConfigPath(const std::string& app_name) {
+  if (auto path = TestProfilePath("config"); !path.empty()) return path;
   return GetKnownFolder(FOLDERID_RoamingAppData) / app_name;
 }
 
 std::filesystem::path GetCachePath(const std::string& app_name) {
+  if (auto path = TestProfilePath("cache"); !path.empty()) return path;
 #ifdef CROSSDESK_DEBUG
   return "cache";
 #else
@@ -45,6 +49,7 @@ std::filesystem::path GetCachePath(const std::string& app_name) {
 }
 
 std::filesystem::path GetLogPath(const std::string& app_name) {
+  if (auto path = TestProfilePath("logs"); !path.empty()) return path;
   return GetKnownFolder(FOLDERID_LocalAppData) / app_name / "logs";
 }
 

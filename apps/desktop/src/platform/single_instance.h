@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <string>
 
+#include "common/test_profile.h"
+
 namespace crossdesk::platform {
 
 enum class InstanceRole { kLauncher, kClient, kServiceCli };
@@ -17,9 +19,10 @@ enum class InstanceResult { kAcquired, kAlreadyRunning, kError };
 
 // Per-user ownership, independent of the install/portable directory. The OS
 // releases ownership on process exit, including crashes; no PID files to age out.
+// A test profile gets its own name, so it never contends with the installed app.
 class SingleInstanceGuard {
  public:
-  explicit SingleInstanceGuard(std::string application = "CrossDesk");
+  explicit SingleInstanceGuard(std::string application = InstanceApplication());
   ~SingleInstanceGuard();
   SingleInstanceGuard(const SingleInstanceGuard&) = delete;
   SingleInstanceGuard& operator=(const SingleInstanceGuard&) = delete;

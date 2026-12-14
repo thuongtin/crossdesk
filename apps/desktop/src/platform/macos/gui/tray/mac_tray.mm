@@ -7,6 +7,7 @@
 #import <Cocoa/Cocoa.h>
 #import <CoreServices/CoreServices.h>
 
+#include "common/test_profile.h"
 #include "localization.h"
 
 #include <utility>
@@ -95,7 +96,10 @@ struct MacTrayImpl {
         break;
       }
     }
-    const NSApplicationActivationPolicy policy = has_window
+    // An isolated test build stays out of the Dock so it can never take the
+    // owner's app switcher slot or become the active application.
+    const NSApplicationActivationPolicy policy =
+        has_window && !platform::TestProfileActive()
         ? NSApplicationActivationPolicyRegular
         : NSApplicationActivationPolicyAccessory;
     if ([NSApp activationPolicy] != policy) {
@@ -126,15 +130,16 @@ struct MacTrayImpl {
   }
 
   void ShowWindow() {
+    const bool activate = !platform::TestProfileActive();
     // Restore normal application behavior before showing or focusing a window.
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    if (activate) [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     if (show_window) {
       show_window();
     } else if (app_window) {
       SDL_ShowWindow(app_window);
       SDL_RaiseWindow(app_window);
     }
-    [NSApp activateIgnoringOtherApps:YES];
+    if (activate) [NSApp activateIgnoringOtherApps:YES];
   }
 
   void ShowMenu() {
@@ -201,14 +206,15 @@ struct MacTrayImpl {
   }
 
   void OpenSettings() {
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    const bool activate = !platform::TestProfileActive();
+    if (activate) [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     if (open_settings) {
       open_settings();
     } else {
       ShowWindow();
       return;
     }
-    [NSApp activateIgnoringOtherApps:YES];
+    if (activate) [NSApp activateIgnoringOtherApps:YES];
   }
 
   void RequestReopen(NSAppleEventDescriptor *event) {
@@ -317,9 +323,15 @@ MacTray::~MacTray() = default;
 void MacActivateWindow(void *appkit_view) {
   // IPC/Finder activation bypasses the tray's ShowWindow(), including when
   // MinimizeToTray() previously removed the app from the Dock.
-  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   NSView *view = (__bridge NSView *)appkit_view;
   NSWindow *window = [view window];
+  if (platform::TestProfileActive()) {
+    // Show the test window without activating the app or taking key focus.
+    [window deminiaturize:nil];
+    [window orderFrontRegardless];
+    return;
+  }
+  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   [window deminiaturize:nil];
   [NSApp activateIgnoringOtherApps:YES];
   [window makeKeyAndOrderFront:nil];

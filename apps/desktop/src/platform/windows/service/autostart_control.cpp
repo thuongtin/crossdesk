@@ -6,6 +6,7 @@
 #include <filesystem>
 
 #include "SimpleIni.h"
+#include "common/test_profile.h"
 #include "config_center.h"
 #include "path_manager.h"
 #include "platform/autostart_backend.h"
@@ -21,7 +22,8 @@
 namespace crossdesk {
 
 bool SupportsServiceAutostart() {
-  return platform::kAutostartRequiresElevation;
+  // A test profile never attaches to, arms or reconfigures the machine service.
+  return platform::kAutostartRequiresElevation && !platform::TestProfileActive();
 }
 
 namespace {
@@ -39,6 +41,7 @@ bool ApplyServiceAutostart(StartupChange change, std::string& error,
       error = "Unattended startup requires the installed Release build";
       return false;
     }
+    if (platform::TestProfileActive()) return true;
   }
   if (!IsAdministratorProcess()) {
     error = "Administrator privileges are required to configure boot startup";

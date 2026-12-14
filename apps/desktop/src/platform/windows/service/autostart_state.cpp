@@ -1,5 +1,6 @@
 #include "platform/windows/service/autostart_control.h"
 
+#include "common/test_profile.h"
 #include "platform/autostart_backend.h"
 #include "platform/single_instance.h"
 #include "platform/windows/autostart_task.h"
@@ -24,6 +25,8 @@ bool SharedHostArmed() {
 }  // namespace
 
 bool IsServiceAutostartEnabled() {
+  // A test profile reports its own (always off) state, not the installed app's.
+  if (platform::TestProfileActive()) return false;
   DWORD start_type = SERVICE_DEMAND_START;
   return SharedHostArmed() &&
          QueryCrossDeskServiceRegistration(ServiceExecutable(), nullptr, &start_type) ==
