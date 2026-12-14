@@ -675,6 +675,7 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"控制 macOS 时互换 Ctrl 与 Command", {"控制 macOS 时互换 Ctrl 与 Command", "Swap Ctrl and Command on macOS", "Поменять Ctrl и Command для macOS", "控制 macOS 時互換 Ctrl 與 Command", "macOS 操作時に Ctrl と Command を入れ替える", "macOS 제어 시 Ctrl과 Command 맞바꾸기", "Ctrl und Command unter macOS tauschen", "Inverser Ctrl et Command sur macOS", "Intercambiar Ctrl y Command en macOS", "Trocar Ctrl e Command no macOS", "macOS kontrolünde Ctrl ve Command tuşlarını değiştir", "החלפת Ctrl ו-Command ב-macOS", "Hoán đổi Ctrl và Command khi điều khiển macOS"}},
   {"控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。", {"控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。", "When controlling macOS, Ctrl sends Command and Win or Super sends Control.", "При управлении macOS клавиша Ctrl отправляет Command, а Win или Super — Control.", "控制 macOS 時，Ctrl 對應 Command，Win 或 Super 對應 Control。", "macOS の操作時に、Ctrl を Command に、Win または Super を Control に割り当てます。", "macOS를 제어할 때 Ctrl은 Command로, Win 또는 Super는 Control로 매핑합니다.", "Bei der Steuerung von macOS sendet Strg die Befehlstaste und Win oder Super die Control-Taste.", "Lors du contrôle de macOS, Ctrl envoie Command et Win ou Super envoie Control.", "Al controlar macOS, Ctrl envía Command y Win o Super envía Control.", "Ao controlar o macOS, Ctrl envia Command e Win ou Super envia Control.", "macOS kontrol edilirken Ctrl tuşu Command, Win veya Super tuşu Control gönderir.", "בעת שליטה ב-macOS, המקש Ctrl שולח Command והמקש Win או Super שולח Control.", "Khi điều khiển macOS, Ctrl gửi Command còn Win hoặc Super gửi Control."}},
   {"互换 Ctrl 与 Command", {"互换 Ctrl 与 Command", "Swap Ctrl and Command", "Поменять Ctrl и Command", "互換 Ctrl 與 Command", "Ctrl と Command を入れ替える", "Ctrl과 Command 맞바꾸기", "Ctrl und Command tauschen", "Inverser Ctrl et Command", "Intercambiar Ctrl y Command", "Trocar Ctrl e Command", "Ctrl ve Command tuşlarını değiştir", "החלפת Ctrl ו-Command", "Hoán đổi Ctrl và Command"}},
+  {"匹配我的屏幕", {"匹配我的屏幕", "Match my screen", "Подогнать под мой экран", "符合我的螢幕", "自分の画面に合わせる", "내 화면에 맞추기", "An meinen Bildschirm anpassen", "Adapter à mon écran", "Ajustar a mi pantalla", "Ajustar à minha tela", "Ekranıma uydur", "התאמה למסך שלי", "Khớp với màn hình của tôi"}},
   {"读取本地配置时，以下无效的起始码率已回落到默认值。", {"读取本地配置时，以下无效的起始码率已回落到默认值。", "Invalid starting bitrates were reset to these defaults when loading config.ini.", "При чтении config.ini недопустимые начальные битрейты заменены значениями по умолчанию.", "讀取本機設定時，以下無效的起始位元率已還原為預設值。", "config.ini の読み込み時に、無効な開始ビットレートを以下の既定値に戻しました。", "config.ini를 읽을 때 잘못된 시작 비트레이트를 아래 기본값으로 재설정했습니다.", "Beim Laden von config.ini wurden ungültige Startbitraten auf diese Standardwerte zurückgesetzt.", "À la lecture de config.ini, les débits initiaux non valides ont été remplacés par ces valeurs par défaut.", "Al cargar config.ini, las tasas de bits iniciales no válidas se restablecieron a estos valores predeterminados.", "Ao carregar o config.ini, as taxas de bits iniciais inválidas foram redefinidas para estes valores padrão.", "config.ini yüklenirken geçersiz başlangıç bit hızları aşağıdaki varsayılan değerlere sıfırlandı.", "בעת טעינת config.ini הוחלפו קצבי הסיביות ההתחלתיים הלא תקינים בערכי ברירת המחדל הבאים.", "Khi đọc cấu hình cục bộ, các bitrate khởi đầu không hợp lệ dưới đây đã được đặt lại về mặc định."}},
   {"被控记录", {"被控记录", "Incoming", "Входящие", "被控記錄", "着信履歴", "받은 연결", "Eingehend", "Entrantes", "Entrantes", "Recebidas", "Gelen", "נכנסים", "Kết nối đến"}},
   {"上次连接", {"上次连接", "Last connected", "Последнее подключение", "上次連線", "前回の接続", "마지막 연결", "Letzte Verbindung", "Dernière connexion", "Última conexión", "Última conexão", "Son bağlantı", "חיבור אחרון", "Kết nối lần cuối"}},
@@ -1240,6 +1241,7 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"swap_macos_ctrl_cmd", "控制 macOS 时互换 Ctrl 与 Command"},
   {"swap_macos_ctrl_cmd_hint", "控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。"},
   {"stream_swap_ctrl_cmd", "互换 Ctrl 与 Command"},
+  {"match_screen", "匹配我的屏幕"},
   {"microphone_windows_enable", "共享麦克风。首次使用时，被控端会准备 VB-CABLE。"},
   {"receive_microphone", "接收远端麦克风"},
   {"microphone_enable", "共享麦克风"},
@@ -2013,6 +2015,7 @@ inline constexpr const char* kSlintLiterals[] = {
   X(swap_macos_ctrl_cmd) \
   X(swap_macos_ctrl_cmd_hint) \
   X(stream_swap_ctrl_cmd) \
+  X(match_screen) \
   X(microphone_windows_enable) \
   X(receive_microphone) \
   X(microphone_enable) \

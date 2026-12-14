@@ -289,6 +289,34 @@ function setup_targets()
         add_includedirs("apps/desktop/src", "apps/desktop/tests")
         add_files("apps/desktop/tests/display_switch_test.cpp")
 
+    target("match_screen_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/gui", "apps/desktop/tests")
+        add_files("apps/desktop/tests/match_screen_test.cpp")
+
+    target("match_screen_settings_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/gui")
+        add_files("apps/desktop/tests/match_screen_settings_test.cpp")
+
+    target("display_restore_record_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/common",
+            "apps/desktop/src/platform/windows/screen_capturer", "apps/desktop/tests")
+        if is_os("windows") then
+            add_syslinks("user32")
+        end
+        add_files("apps/desktop/tests/display_restore_record_test.cpp")
+
     target("diagnostic_sources_test")
         set_kind("binary")
         set_languages("c++20")

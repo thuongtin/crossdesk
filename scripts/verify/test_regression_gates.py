@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -419,7 +420,10 @@ class ProveScenariosTest(unittest.TestCase):
     def test_every_bug_class_has_a_scenario(self):
         # Bộ test Python không gắn với lớp lỗi nào (lớp "-"), nên kịch bản của chúng không tính vào đây.
         covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS if bug_class != "-"}
-        self.assertEqual(covered, set(range(1, 25)))
+        # Danh sách lớp là bảng trong docs/VERIFY.md, không phải một khoảng số: nhiều nhánh thêm lớp cùng lúc.
+        table = (prove_regressions.ROOT / "docs/VERIFY.md").read_text(encoding="utf-8")
+        documented = {int(number) for number in re.findall(r"^\| (\d+) \|", table, re.MULTILINE)}
+        self.assertEqual(covered, documented)
 
     @unittest.skipIf(os.environ.get(prove_regressions.MUTATION_ENV), "prove_regressions.py is applying a mutation")
     def test_every_mutation_matches_exactly_once(self):

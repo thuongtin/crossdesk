@@ -19,6 +19,8 @@ struct DisplayResolutionState {
   bool pending = false;
   bool failed = false;
   uint64_t request_tick = 0;
+  // Host nhắc lại lý do của yêu cầu, tức là nó nhớ viewer nào đang giữ màn hình nào (matched_displays.h).
+  bool host_tracks_viewers = false;
 
   bool Begin(const DisplayResolutionChange &selection, uint64_t now) {
     if (pending)
@@ -26,13 +28,13 @@ struct DisplayResolutionState {
     for (const auto &display : displays) {
       if (!SupportsDisplayResolution(display, selection))
         continue;
-      if (display.current == selection.resolution)
-        return false;
+      // Màn hình đang ở đúng chế độ đó rồi thì vẫn báo: host cần biết ai đang dùng nó, hay có người vừa
+      // muốn giữ cố định nó. Không báo thì viewer trước đó rời đi là host đổi mất chế độ vừa chọn.
       uint32_t next = requested.request_id + 1;
       if (next == 0)
         next = 1;
       requested = {display.display_id, display.display_key,
-                   selection.resolution, next, false};
+                   selection.resolution, next, false, selection.reason};
       pending = true;
       failed = false;
       request_tick = now;
@@ -51,15 +53,20 @@ struct DisplayResolutionState {
     displays = std::move(actual);
     pending = false;
     failed = !response.accepted;
-    if (response.accepted) {
+    if (requested.reason != DisplayResolutionReason::kPicked)
+      host_tracks_viewers = response.reason == requested.reason;
+    // Trả lại thì host tự chọn chế độ cần về: viewer khác có thể vẫn đang dùng màn hình này.
+    if (response.accepted &&
+        !(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease)) {
       const auto found = std::find_if(
           displays.begin(), displays.end(), [&](const auto &display) {
             return display.display_id == response.display_id &&
                    display.display_key == response.display_key &&
                    display.current == response.resolution;
           });
-      if (found != displays.end()) return found->CurrentPreference();
-      failed = true;
+      if (found == displays.end()) failed = true;
+      else if (requested.reason == DisplayResolutionReason::kPicked)
+        return found->CurrentPreference();
     }
     return std::nullopt;
   }

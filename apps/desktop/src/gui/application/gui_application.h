@@ -150,6 +150,10 @@ private:
   // Switches the viewer-side display (tab, resolution menu, cursor) without asking the host.
   void SelectStreamDisplay(StreamView& view, int slot);
   void FollowHostDisplay(StreamView& view, int count);
+  void SyncMatchScreen(StreamView& view);
+  void RequestMatchScreen(RemoteSession& session, match_screen::Session state);
+  void KeepPickedResolution(const std::string& device, const std::string& display_key);
+  void SendDisplayResolutionRequest(RemoteSession& session);
   void SyncSessionUnlock(StreamView& view);
   void SyncStreamCursor(StreamView& view);
   void ShowStreamWindow(const std::shared_ptr<RemoteSession>& session);

@@ -176,6 +176,9 @@ QueryMacDisplayResolutions(const std::vector<DisplayInfo> &displays) {
     info.pixel_size = MacDisplayPixelSize(modes.current);
     if (!ValidDisplayResolution(info.current))
       continue;
+    // Tần số quét của màn hình headless do chính CrossDesk đổi theo phiên, không nói lên ý của ai.
+    if (displays[index].name != kCrossDeskVirtualDisplayName)
+      info.refresh_rate = CGDisplayModeGetRefreshRate(modes.current);
     for (auto mode : modes.Choices())
       info.modes.push_back(MacDisplayResolution(mode));
     result.push_back(std::move(info));

@@ -10,6 +10,9 @@ kiểm thử, không phải clipboard thật. Lượt chạy đạt khi:
   - bên điều khiển thu vùng hình còn một nửa thì khung giải mã nhỏ theo, trả vùng hình về thì khung về cỡ gốc;
   - bên điều khiển bấm tab màn hình 2 thì nhận khung của màn hình 2; khi một viewer khác (giả lập) đưa host
     về màn hình 1 thì tab tự đi theo và nhận khung của màn hình 1;
+  - bên điều khiển bật "Match my screen" thì màn hình của host đổi sang chế độ vừa cửa sổ, tắt thì về chế độ cũ;
+  - host khởi động với một màn hình đang kẹt ở chế độ mà "lần chạy trước bị kill" để lại và tự trả nó về; sau khi
+    bên điều khiển rời đi lúc màn hình đang bị đổi, host lại trả nó về và bản ghi khôi phục trên đĩa thành rỗng;
   - host ghi nhận đủ một vòng input theo đúng thứ tự;
   - các vết gõ tiếng Việt (vietnamese_typing.py) phát trước vòng input tới host đủ và đúng thứ tự, dựng lại đúng
     câu mẫu và không để phím nào bị giữ;
@@ -71,6 +74,7 @@ import vietnamese_typing  # noqa: E402
 
 CONFIG_FILE = "release-smoke.conf"
 REPORT_FILE = "smoke-report.json"
+CHANGED_DISPLAYS_FILE = "changed_displays.json"
 ROLES = ("host", "controller")
 FINAL_STATES = ("passed", "failed", "timeout")
 # Màn hình tổng hợp: 1280x720 chia hết cho 16 nên mọi encoder nhận nguyên khung, không cắt lề.
@@ -100,10 +104,10 @@ REPORT_FORMAT = 1
 # Trường của báo cáo app được chép sang báo cáo phát hành (không trường nào chứa IP hay chuỗi clipboard).
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
                "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok",
-               "input_events", "input_ok", "input_rounds", "input_frame_version", "typing_steps", "typing_events",
-               "typing_ok", "clipboard_sent", "clipboard_ok", "elapsed_ms")
+               "match_ok", "recover_ok", "restore_ok", "input_events", "input_ok", "input_rounds", "input_frame_version",
+               "typing_steps", "typing_events", "typing_ok", "clipboard_sent", "clipboard_ok", "elapsed_ms")
 # Bước mà app bỏ qua khi bản ở đầu kia chưa hỗ trợ (xem skipped_step_problems).
-SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok")}
+SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok", "match_ok"), "host": ("restore_ok",)}
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
 # Hằng riêng (không đọc thẳng os.name trong main) để test chạy được nhánh kiểm tường lửa sau lượt chạy trên
 # mọi máy, với hai hàm PowerShell được giả lập.
@@ -219,6 +223,30 @@ def make_profile(root, config):
     with os.fdopen(descriptor, "w", encoding="ascii", newline="\n") as handle:
         handle.write(config)
     return root
+
+
+def leave_changed_display(profile):
+    """Để lại bản ghi của một lần chạy bị kill giữa phiên: màn hình 1 của host đã đổi và chưa được trả.
+
+    Màn hình tổng hợp của host khởi động ở đúng chế độ đó (SyntheticDisplays, left_over), nên host không đọc
+    bản ghi này thì khung hình không bao giờ ra cỡ gốc.
+    """
+    record = {"version": 1, "changed_to": [[[WIDTH * 4 // 5, HEIGHT]]],
+              "displays": [{"display_key": "synthetic-1", "width": WIDTH, "height": HEIGHT}]}
+    path = profile / "cache" / CHANGED_DISPLAYS_FILE
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+        json.dump(record, handle)
+
+
+def unrestored_displays(profile):
+    """Vấn đề của bản ghi khôi phục sau khi host đã thoát; None khi bản ghi rỗng."""
+    try:
+        record = json.loads((profile / "cache" / CHANGED_DISPLAYS_FILE).read_text(encoding="utf-8"))
+        kept = len(record["displays"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return f"host: the record of changed displays is unreadable ({type(error).__name__})"
+    return f"host: the record still lists {kept} changed display(s) after the session" if kept else None
 
 
 def macos_firewall_on():
@@ -418,12 +446,15 @@ def describe(report):
         return (f"listening {report.get('listening')}, controller connected {report.get('connected')}, "
                 f"{report.get('input_events')} input events, script complete {report.get('input_ok')}, "
                 f"{report.get('typing_events')} typed events, Vietnamese text correct {report.get('typing_ok')}, "
-                f"clipboard reply {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
+                f"clipboard reply {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies, display "
+                f"left by a killed run restored {report.get('recover_ok')}, display restored after the session "
+                f"{report.get('restore_ok')}")
     encoding = {None: "", 0: " as JSON"}.get(report.get("input_frame_version"), " as binary frames")
     return (f"connected {report.get('connected')}, {report.get('frames')} frames at "
             f"{report.get('frame_width')}x{report.get('frame_height')}, resized to "
             f"{report.get('resized_width')}x{report.get('resized_height')} and back {report.get('resize_ok')}, "
             f"switched display {report.get('switch_ok')}, followed the host back {report.get('follow_ok')}, "
+            f"host display matched to the window {report.get('match_ok')}, "
             f"{report.get('input_rounds')} input "
             f"rounds{encoding}, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
@@ -548,6 +579,8 @@ def run(binary, work, out, min_frames, deadline, host_binary=None):
         for role in ROLES:
             profile = make_profile(Path(work) / f"{role}-profile",
                                    config_text(role, address, port, password, tokens, min_frames, deadline))
+            if role == "host":
+                leave_changed_display(profile)
             role_work = Path(work) / role
             role_work.mkdir(mode=0o700)
             if role == "controller":
@@ -589,6 +622,10 @@ def run(binary, work, out, min_frames, deadline, host_binary=None):
         problems += [f"{role}: fatal log line {line}" for line in instance.fatal_lines()]
     problems += exit_problems + input_encoding_problems(reports.get("controller"), same_build)
     problems += skipped_step_problems(reports, same_build)
+    # Host bản cũ chưa có bản ghi màn hình đã đổi, nên chỉ kiểm khi hai bên cùng build.
+    if same_build and (reports["host"] or {}).get("state") == "passed":
+        kept = unrestored_displays(instances["host"].profile)
+        problems += [kept] if kept else []
     played = same_build or all(key in (reports.get(role) or {})
                                for role, key in (("host", "typing_events"), ("controller", "typing_steps")))
     typing_ok, typing_problems = check_typing(
@@ -610,6 +647,8 @@ def build_report(version, min_frames, reports, problems, firewall_checked):
         "frames": controller.get("frames"), "frame_width": controller.get("frame_width"),
         "frame_height": controller.get("frame_height"), "resize_ok": controller.get("resize_ok"),
         "switch_ok": controller.get("switch_ok"), "follow_ok": controller.get("follow_ok"),
+        "match_ok": controller.get("match_ok"), "recover_ok": host.get("recover_ok"),
+        "restore_ok": host.get("restore_ok"),
         "input_ok": host.get("input_ok"), "typing_ok": host.get("typing_ok"),
         "clipboard_to_host_ok": host.get("clipboard_ok"), "clipboard_round_trip_ok": controller.get("clipboard_ok"),
         "firewall_checked": firewall_checked, "problems": problems,

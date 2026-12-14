@@ -40,6 +40,15 @@ public:
     return accepted;
   }
 
+  // Trả riêng một màn hình về đúng chế độ gốc, kể cả tần số quét mà kích thước không nói lên.
+  bool RestoreOne(const std::string &key) {
+    const auto found = originals_.find(key);
+    if (found == originals_.end() || !found->second())
+      return false;
+    originals_.erase(found);
+    return true;
+  }
+
   bool RestoreAll() {
     for (auto it = originals_.begin(); it != originals_.end();) {
       if (it->second())
@@ -51,6 +60,7 @@ public:
   }
 
   bool Empty() const { return originals_.empty(); }
+  bool Holds(const std::string &key) const { return originals_.count(key) != 0; }
 
 private:
   std::map<std::string, Restore> originals_;

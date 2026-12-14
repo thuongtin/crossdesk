@@ -1384,6 +1384,18 @@ struct GuiApplication::StreamView {
       if (detached.frame->visible) add(detached.window, display);
     return views;
   }
+  // Vùng hình của cửa sổ phiên chính mà "Match my screen" đưa màn hình host theo.
+  match_screen::Area MatchArea() const {
+    if (release_smoke::Active()) {
+      const auto area = release_smoke::SessionVideoArea();
+      return {area.width, area.height, 1.0};
+    }
+    if (!Visible()) return {};
+    const double scale = window->window().scale_factor();
+    const auto area = session_viewport::Size::Viewport(window->get_video_area_width(),
+        window->get_video_area_height(), scale);
+    return {area.width, area.height, scale};
+  }
   std::vector<int> tab_displays;  // Visible tab index to negotiated display slot.
   auto_resume::DisplayKeeper display_keeper;  // Màn hình đã chọn, giữ qua lúc nối lại.
   display_switch::Tracker display_switch;     // Tab đi theo màn hình host đang chiếu.
@@ -2003,6 +2015,7 @@ bool GuiApplication::InitializeSettings() {
   if (!remote_display_settings_.Load(
           path_manager_->GetCachePath() / "remote_display_resolutions.json"))
     LOG_WARN("Could not load remembered remote display settings");
+  LoadChangedDisplays(path_manager_->GetCachePath() / "changed_displays.json");
   localization_language_index_ =
       localization::detail::ClampLanguageIndex(language_button_value_);
   localization_language_ =
@@ -3530,8 +3543,10 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
     SyncDisplayWindows(view);
   });
   stream->on_switch_display([this, &view](int tab) {
-    if (tab >= 0 && size_t(tab) < view.tab_displays.size())
-      SwitchStreamDisplay(view, view.tab_displays[tab]);
+    if (tab < 0 || size_t(tab) >= view.tab_displays.size() ||
+        !SwitchStreamDisplay(view, view.tab_displays[tab])) return;
+    std::lock_guard lock(view.session->display_resolution_mutex_);
+    view.session->screen_matcher_.Pick();
   });
   stream->on_send_shortcut([this, &view](slint::SharedString shortcut) {
     const auto& props = view.session;
@@ -3650,37 +3665,25 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
         props->connection_status_ != MiniRtcConnectionStatus::MiniRtcConnectionConnected ||
         view.resolution_choices.display_id != props->selected_display_ ||
         index >= int(view.resolution_choices.modes.size())) return;
-    RemoteAction action;
-    action.type = ControlType::display_resolution;
+    // Chọn một độ phân giải cố định là thôi không muốn nó đi theo cửa sổ nữa.
+    if (remote_display_settings_.MatchesScreen(props->device_preference_key_))
+      view.window->invoke_save_match_screen(false);
+    KeepPickedResolution(props->device_preference_key_, view.resolution_choices.display_key);
     {
       std::lock_guard lock(props->display_resolution_mutex_);
       auto& state = props->display_resolution_;
       const DisplayResolutionChange selection{props->selected_display_,
           view.resolution_choices.display_key, view.resolution_choices.modes[index]};
-      // Explicitly choosing the current mode also establishes a preference.
-      const auto current = std::find_if(state.displays.begin(), state.displays.end(),
-          [&](const auto& display) {
-            return SupportsDisplayResolution(display, selection) &&
-                   display.current == selection.resolution;
-          });
-      if (!state.pending && current != state.displays.end()) {
-        if (!remote_display_settings_.RememberResolution(props->device_preference_key_,
-                current->CurrentPreference()))
-          LOG_WARN("Could not save remote display resolution");
-        return;
-      }
+      // Chọn đúng chế độ đang có cũng gửi đi: host trả lời thì lựa chọn mới được lưu, như mọi lựa chọn khác.
       if (!state.Begin(selection, SDL_GetTicks())) return;
-      action.resolution_change = state.requested;
     }
-    const auto message = action.to_json();
-    if (MiniRtcSendReliableDataFrame(props->peer_, message.data(), message.size(),
-                                    props->control_data_label_.c_str()) != 0) {
-      std::lock_guard lock(props->display_resolution_mutex_);
-      if (props->display_resolution_.requested.request_id == action.resolution_change.request_id) {
-        props->display_resolution_.pending = false;
-        props->display_resolution_.failed = true;
-      }
-    }
+    SendDisplayResolutionRequest(*props);
+  });
+  stream->on_save_match_screen([this, &view](bool enabled) {
+    const bool saved = remote_display_settings_.RememberMatchScreen(view.session->device_preference_key_, enabled);
+    if (!saved) view.window->set_match_screen(!enabled);
+    view.window->set_sensitivity_error(saved ? slint::SharedString{} : UiText(localization::Literal(
+        "保存失败，请重试", localization_language_index_)));
   });
   stream->on_toggle_audio([this, &view] {
     const auto& props = view.session;
@@ -4034,6 +4037,8 @@ void GuiApplication::Tick() {
     TestReleaseSmoke::Poll(*this);
     if (const int tab = std::exchange(release_smoke::PickedDisplayTab(), -1); tab >= 0)
       for (auto& [_, view] : ui_->streams) view.window->invoke_switch_display(tab);
+    if (const auto match = std::exchange(release_smoke::WantedMatchScreen(), std::nullopt))
+      for (auto& [_, view] : ui_->streams) view.window->invoke_save_match_screen(*match);
   }
   if (ui_->proxy_check.valid() && ui_->proxy_check.wait_for(0ms) == std::future_status::ready) {
     const int code = ui_->proxy_check.get();
@@ -6040,11 +6045,15 @@ void GuiApplication::SyncStreamCursor(StreamView& view) {
 
 void GuiApplication::SyncStreamWindows() {
   std::map<std::string, std::shared_ptr<RemoteSession>> open;
+  std::vector<std::shared_ptr<RemoteSession>> windowless;
   {
     std::shared_lock lock(remote_sessions_mutex_);
-    for (const auto& [id, session] : remote_sessions_)
+    for (const auto& [id, session] : remote_sessions_) {
       if (!session->closing_ && session->stream_window_open_ && session->was_connected_)
         open.emplace(id, session);
+      else
+        windowless.push_back(session);
+    }
   }
   for (auto it = ui_->streams.begin(); it != ui_->streams.end();) {
     auto session = open.find(it->first);
@@ -6066,6 +6075,8 @@ void GuiApplication::SyncStreamWindows() {
     if (created) InitializeStreamWindow(it->second);
     SyncStreamWindow(it->second);
   }
+  // Đóng cửa sổ phiên mà thiết bị vẫn còn trong DeskHub thì kết nối còn nguyên: cũng phải trả lại màn hình.
+  for (const auto& session : windowless) RequestMatchScreen(*session, {});
 }
 
 void GuiApplication::InitializeStreamWindow(StreamView& view) {
@@ -6312,7 +6323,73 @@ void GuiApplication::FollowHostDisplay(StreamView& view, int count) {
                                                 props->display_windows_.RoutesByDisplay(), auto_resume::NowMs());
   if (shown < 0 || view.display_windows.contains(shown)) return;
   LOG_INFO("The host of {} shows display {}, not {}; following it", props->remote_id_, shown + 1, selected + 1);
+  {
+    std::lock_guard lock(props->display_resolution_mutex_);
+    props->screen_matcher_.Follow(shown);
+  }
   SelectStreamDisplay(view, shown);
+}
+
+// "Match my screen" (runtime/match_screen.h): xin host đổi độ phân giải theo vùng hình của cửa sổ phiên.
+void GuiApplication::SyncMatchScreen(StreamView& view) {
+  const auto& session = *view.session;
+  match_screen::Session state;
+  state.enabled = remote_display_settings_.MatchesScreen(session.device_preference_key_);
+  view.window->set_match_screen(state.enabled);
+  state.display = session.selected_display_;
+  state.area = view.MatchArea();
+  RequestMatchScreen(*view.session, state);
+}
+
+// Phiên không có cửa sổ thì state mặc định, tức là như vừa tắt công tắc: chỉ trả lại màn hình đã đổi.
+void GuiApplication::RequestMatchScreen(RemoteSession& session, match_screen::Session state) {
+  state.ready = session.peer_ && !session.closing_ &&
+                session.connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
+  state.control = !session.view_only_;
+  {
+    std::lock_guard lock(session.display_resolution_mutex_);
+    auto& resolution = session.display_resolution_;
+    const auto now = SDL_GetTicks();
+    resolution.Expire(now);
+    state.pending = resolution.pending;
+    state.tracked = resolution.host_tracks_viewers;
+    const auto change = session.screen_matcher_.Observe(state, resolution.displays, int64_t(now));
+    if (!change || !resolution.Begin(*change, now)) return;
+  }
+  SendDisplayResolutionRequest(session);
+}
+
+// Công tắc "Match my screen" là của thiết bị, nên người dùng chọn một độ phân giải cố định ở cửa sổ này thì
+// các phiên khác tới cùng thiết bị, kể cả phiên DeskHub không có cửa sổ, cũng không được trả về chế độ cũ.
+void GuiApplication::KeepPickedResolution(const std::string& device, const std::string& display_key) {
+  std::vector<std::shared_ptr<RemoteSession>> sessions;
+  {
+    std::shared_lock lock(remote_sessions_mutex_);
+    for (const auto& [_, session] : remote_sessions_)
+      if (session->device_preference_key_ == device) sessions.push_back(session);
+  }
+  for (const auto& session : sessions) {
+    std::lock_guard lock(session->display_resolution_mutex_);
+    session->screen_matcher_.Keep(display_key);
+  }
+}
+
+// Gửi yêu cầu mà DisplayResolutionState::Begin vừa nhận; gửi không được thì coi như host từ chối.
+void GuiApplication::SendDisplayResolutionRequest(RemoteSession& session) {
+  RemoteAction action;
+  action.type = ControlType::display_resolution;
+  {
+    std::lock_guard lock(session.display_resolution_mutex_);
+    if (!session.display_resolution_.pending) return;
+    action.resolution_change = session.display_resolution_.requested;
+  }
+  const auto message = action.to_json();
+  if (MiniRtcSendReliableDataFrame(session.peer_, message.data(), message.size(),
+                                  session.control_data_label_.c_str()) == 0) return;
+  std::lock_guard lock(session.display_resolution_mutex_);
+  if (session.display_resolution_.requested.request_id != action.resolution_change.request_id) return;
+  session.display_resolution_.pending = false;
+  session.display_resolution_.failed = true;
 }
 
 void GuiApplication::SelectStreamDisplay(StreamView& view, int slot) {
@@ -6438,7 +6515,7 @@ void GuiApplication::SyncDisplayWindows(StreamView& view) {
   }
   // Keep the main window's video subscribed: the host's primary capture moves to a
   // detached screen when another viewer selects it, or with input focus on an old host.
-  requested = display_switch::Subscriptions(std::move(requested), selected,
+  requested = display_switch::Subscriptions(std::move(requested), !view.display_windows.empty(), selected,
       std::min(int(count), int(kMaxResolutionDisplays)), view.Visible());
   if (!available) {
     view.subscribed_displays.clear();
@@ -6887,10 +6964,12 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
     ui::UpdateModelRows(*view.resolution_model, std::move(resolutions));
     stream->set_remote_resolution_visible(visible);
     stream->set_remote_resolution_enabled(visible && !props->view_only_ && !state.pending);
+    stream->set_match_screen_enabled(!props->view_only_);
     stream->set_remote_resolution_index(selected);
     stream->set_remote_resolution_feedback(UiText(
         state.failed ? localization::video_settings_failed[localization_language_index_] : ""));
   }
+  SyncMatchScreen(view);
 
   SyncStreamCursor(view);
 

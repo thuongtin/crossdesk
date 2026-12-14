@@ -909,6 +909,24 @@ class MacCaptureTest(unittest.TestCase):
             images = [run.result()[0] for run in runs]
         self.assertEqual({bytes(image.pixels) for image in images}, {bytes(self.pixels)})
 
+    def test_a_planted_lock_is_neither_followed_nor_truncated(self):
+        precious = self.root / "precious"
+        for plant in (os.symlink, os.link):
+            with self.subTest(plant=plant.__name__):
+                precious.write_text("keep me")
+                macos.CAPTURE_LOCK.unlink(missing_ok=True)
+                plant(precious, macos.CAPTURE_LOCK)
+                with self.assertRaisesRegex(fuzz.FuzzFailure, "capture lock"):
+                    self.backend("planted").captures()
+                self.assertEqual(precious.read_text(), "keep me")
+                self.assertFalse((self.root / "calls").exists())
+
+    def test_a_dangling_link_does_not_create_a_file(self):
+        os.symlink(self.root / "elsewhere", macos.CAPTURE_LOCK)
+        with self.assertRaisesRegex(fuzz.FuzzFailure, "capture lock"):
+            self.backend("planted").captures()
+        self.assertFalse((self.root / "elsewhere").exists())
+
     def test_a_capture_of_another_program_only_delays_the_image(self):
         (self.root / "failures").write_text("3")
         self.assertEqual(len(self.backend("late").captures()), 1)

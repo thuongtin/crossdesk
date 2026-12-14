@@ -1,4 +1,5 @@
-"""Cổng lớp 19, 21 và 22: hình của phiên vừa máy đang xem, đúng màu khi host dùng HDR, và đúng màn hình.
+"""Cổng lớp 19, 21, 22 và 25: hình của phiên vừa máy đang xem, đúng màu khi host dùng HDR, đúng màn hình, và
+màn hình của host đổi theo viewer thì luôn được trả lại.
 
 Lớp 19 (gửi dư pixel, hoặc giới hạn nhầm làm chữ mờ): phần tính toán nằm trong `gui/rendering/session_viewport.h` và có test C++ theo seed
 (`session_viewport_test`). Cổng tĩnh `session-viewport-wiring` giữ phần nối dây trong cửa sổ phiên mà
@@ -12,6 +13,12 @@ khi màn hình là HDR, và chỉ khi đó, để đường SDR không đổi.
 Lớp 22 (tab một đằng, hình một nẻo): quyết định nằm trong `gui/runtime/display_switch.h` và có test mô phỏng
 (`display_switch_test`). Cổng tĩnh `display-switch-wiring` giữ phần nối dây: thời điểm của từng màn hình được ghi
 khi nhận khung, yêu cầu đã gửi được báo cho tracker, và đi theo host không bao giờ gửi gì cho host.
+
+Lớp 25 ("Match my screen" chọn sai chế độ, hoặc để màn hình của host kẹt ở chế độ của một phiên đã mất): phần
+chọn chế độ, bản ghi khôi phục và phần nhớ công tắc có test C++ (`match_screen_test`, `display_restore_record_test`,
+`match_screen_settings_test`, `display_resolution_wire_test`). Cổng tĩnh `match-screen-wiring` giữ phần nối dây ở
+cả hai đầu: phiên chỉ xem không xin gì, màn hình của viewer đã rời đi được trả lại, bản ghi được nạp lúc khởi
+động, việc khôi phục chạy trước mọi yêu cầu đổi mới, và smoke phát hành không bao giờ chạm tới màn hình thật.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -69,8 +76,8 @@ DISPLAY_SWITCH_WIRING = {
          r"\n  SelectStreamDisplay\(view, shown\);\n\}"),
         ("a hidden main view next to detached windows is not judged",
          r"if \(!view\.display_windows\.empty\(\) && !view\.Visible\(\)\) return view\.display_switch\.Hold\(\);"),
-        ("the main view keeps its own stream next to detached windows",
-         r"requested = display_switch::Subscriptions\(std::move\(requested\), selected,\s*"
+        ("the main view keeps its own stream next to detached windows, also when all of them are minimized",
+         r"requested = display_switch::Subscriptions\(std::move\(requested\), !view\.display_windows\.empty\(\), selected,\s*"
          r"std::min\(int\(count\), int\(kMaxResolutionDisplays\)\), view\.Visible\(\)\);"),
         ("a new subscription restarts the wait",
          r"view\.subscribed_displays = std::move\(requested\);\s*view\.display_switch\.Hold\(\);"),
@@ -89,6 +96,119 @@ def wiring_problems(context, wiring):
 @gate("display-switch-wiring", 22)
 def gate_display_switch_wiring(context):
     return wiring_problems(context, DISPLAY_SWITCH_WIRING)
+
+
+RESOLUTION_RUNTIME = "apps/desktop/src/gui/runtime/display_resolution_runtime.cpp"
+MATCH_SCREEN_WIRING = {
+    GUI_APPLICATION: [
+        ("the session window matches the host display on every UI tick",
+         r"localization::video_settings_failed\[localization_language_index_\] : \"\"\)\);\s*\}\s*"
+         r"SyncMatchScreen\(view\);"),
+        ("the switch of this device decides whether the host display follows the window",
+         r"state\.enabled = remote_display_settings_\.MatchesScreen\(session\.device_preference_key_\);"),
+        ("a view-only session never changes the host display, but still gives it back",
+         r"state\.ready = session\.peer_ && !session\.closing_ &&\s*session\.connection_status_ == "
+         r"MiniRtcConnectionStatus::MiniRtcConnectionConnected;\s*state\.control = !session\.view_only_;"),
+        ("the viewer knows whether the host remembers who uses a display",
+         r"state\.tracked = resolution\.host_tracks_viewers;"),
+        ("a session without a window gives the host display back",
+         r"else\s*windowless\.push_back\(session\);[\s\S]*?"
+         r"for \(const auto& session : windowless\) RequestMatchScreen\(\*session, \{\}\);\n\}"),
+        ("a tab that followed the host is not a wish of this user",
+         r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
+         r"props->screen_matcher_\.Follow\(shown\);\s*\}\s*SelectStreamDisplay\(view, shown\);"),
+        ("picking a fixed resolution turns the switch off and keeps the picked mode",
+         r"view\.window->invoke_save_match_screen\(false\);\s*"
+         r"KeepPickedResolution\(props->device_preference_key_, view\.resolution_choices\.display_key\);"),
+        ("picking the mode in use reaches the host like any other choice",
+         r"const DisplayResolutionChange selection\{props->selected_display_,\s*"
+         r"view\.resolution_choices\.display_key, view\.resolution_choices\.modes\[index\]\};\s*"
+         r"(?://[^\n]*\s*)*if \(!state\.Begin\(selection, SDL_GetTicks\(\)\)\) return;\s*\}\s*"
+         r"SendDisplayResolutionRequest\(\*props\);"),
+        ("every session to the same device keeps the picked mode, also those without a window",
+         r"for \(const auto& \[_, session\] : remote_sessions_\)\s*"
+         r"if \(session->device_preference_key_ == device\) sessions\.push_back\(session\);\s*\}\s*"
+         r"for \(const auto& session : sessions\) \{\s*"
+         r"std::lock_guard lock\(session->display_resolution_mutex_\);\s*"
+         r"session->screen_matcher_\.Keep\(display_key\);"),
+        ("a click on a tab counts as a wish of this user, even when the tab was already selected",
+         r"!SwitchStreamDisplay\(view, view\.tab_displays\[tab\]\)\) return;\s*"
+         r"std::lock_guard lock\(view\.session->display_resolution_mutex_\);\s*"
+         r"view\.session->screen_matcher_\.Pick\(\);"),
+        ("the record of changed displays is loaded at startup",
+         r"LoadChangedDisplays\(path_manager_->GetCachePath\(\) / \"changed_displays\.json\"\);"),
+    ],
+    "apps/desktop/src/gui/runtime/peer_event_handler.cpp": [
+        ("a matching session does not ask for the remembered resolution first",
+         r"remote_display_settings_\.StartupResolutions\(props->device_preference_key_\)"),
+        ("a lost connection forgets what this viewer changed, as the host restores it by itself",
+         r"props->display_resolution_ = \{\};\s*props->screen_matcher_ = \{\};"),
+    ],
+    RESOLUTION_RUNTIME: [
+        ("a display left changed by a killed run is restored before any new request",
+         r"void GuiRuntime::HandleDisplayResolutionChanges\(\) \{\s*RecoverChangedDisplays\(\);\s*"
+         r"RestoreHostDisplayResolutions\(\);"),
+        ("every change of a display goes through the record on disk",
+         r"return display_resolution_restoration_\.Apply\(\s*selected->CurrentPreference\(\), change\.resolution, "
+         r"pixel_size,\s*"
+         r"\[&\] \{ return CaptureNative\(displays, change\); \},\s*"
+         r"\[&\] \{ return ApplyNative\(displays, change, pixel_size, false\); \}\);"),
+        ("a display that followed a viewer who left is given back while others still watch",
+         r"commands\.swap\(display_resolution_commands_\);\s*\}\s*ReturnMatchedDisplays\(\);"),
+        ("a viewer that stops matching gives up only its own claim",
+         r"if \(change\.reason == DisplayResolutionReason::kRelease\) \{\s*"
+         r"matched_displays_\.Release\(command\.remote_id, change\.display_key\);\s*ReturnMatchedDisplays\(\);"),
+        ("a claim ends with the connection that made it",
+         r"return source && source->IsActive\(\) && source == ControllerEvents\(id\) && "
+         r"IsAuthorizedController\(id\);\s*\};\s*matched_displays_\.Claim\("),
+        ("a resolution that somebody picked belongs to no window, at startup too",
+         r"matched_displays_\.Fix\(change\.display_key\);\s*return true;[\s\S]*?"
+         r"if \(ApplyHostDisplayResolution\(change, preference\.pixel_size\)\)\s*"
+         r"matched_displays_\.Fix\(change\.display_key\);"),
+        ("claims do not outlive the restoration after the last viewer",
+         r"if \(disconnected\) matched_displays_\.Clear\(\);"),
+        ("a recovery uses the mode that Windows keeps in its registry",
+         r"return ApplyNative\(displays, change, pixel_size, true\);"),
+    ],
+    "apps/desktop/src/platform/linux/screen_capturer/display_resolution_linux.cpp": [
+        ("an X11 display reports its refresh rate, which the person at the host may have picked",
+         r"info\.refresh_rate = RefreshRate\(\*current\);"),
+    ],
+    "apps/desktop/src/platform/macos/screen_capturer/display_resolution_mac.h": [
+        ("a Mac display reports its refresh rate, except the headless one whose rate CrossDesk itself changes",
+         r"if \(displays\[index\]\.name != kCrossDeskVirtualDisplayName\)\s*"
+         r"info\.refresh_rate = CGDisplayModeGetRefreshRate\(modes\.current\);"),
+    ],
+    "apps/desktop/src/platform/windows/screen_capturer/display_resolution_win.h": [
+        ("a Windows display reports its refresh rate, which the person at the host may have picked",
+         r"info\.refresh_rate = current\.dmDisplayFrequency;"),
+        ("the position of a Windows display is noted before the first change",
+         r"WindowsDisplayPlacements\(\)\.Hold\(device, \{original\.dmPosition\.x, original\.dmPosition\.y\}\);"),
+        ("a display that its owner moved stays where the owner put it",
+         r"placements\.Around\(LocateWindowsDisplay\(api\), \[&\] \{\s*"
+         r"return RestoreWindowsResolutionMode\(device\.c_str\(\), original,\s*"
+         r"placements\.ChosenByOwner\(device\), api\);"),
+        ("a shift that Windows makes during a change is not taken for a wish of the owner",
+         r"WindowsDisplayPlacements\(\)\.Around\(LocateWindowsDisplay\(\), \[&\] \{\s*"
+         r"return recover \? RecoverWindowsResolutionMode"),
+    ],
+}
+NATIVE_DISPLAY_CALL = re.compile(r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)DisplayResolutions?\(")
+NATIVE_WRAPPER = re.compile(
+    r"^[^\n]*\b(?:Query|Capture|Apply)Native\([^{]*\{\n  if \(release_smoke::Active\(\)\) return "
+    r"release_smoke::DisplayModes\(\)\.[\s\S]*?^\}\n", re.MULTILINE)
+
+
+@gate("match-screen-wiring", 25)
+def gate_match_screen_wiring(context):
+    problems = wiring_problems(context, MATCH_SCREEN_WIRING)
+    text = (context.root / RESOLUTION_RUNTIME).read_text(encoding="utf-8")
+    outside, wrappers = NATIVE_WRAPPER.subn("", text)
+    if wrappers != 3:
+        problems.append(f"{RESOLUTION_RUNTIME}: {wrappers} of 3 native display calls check for the release smoke first")
+    if NATIVE_DISPLAY_CALL.search(outside):
+        problems.append(f"{RESOLUTION_RUNTIME}: a real display is reachable without passing the release smoke check")
+    return problems
 
 
 CAPTURE = "apps/desktop/src/platform/windows/screen_capturer"

@@ -13,11 +13,13 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "display_info.h"
 #include "display_label.h"
+#include "display_placement.h"
 #include <display_resolution.h>
 
 namespace crossdesk {
@@ -106,6 +108,26 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
   return false;
 }
 
+// Trả về chế độ mà một tiến trình đã chết để lại chưa trả. Nó chỉ đổi chế độ tạm thời, nên registry vẫn giữ
+// chế độ gốc đủ cả tần số quét và vị trí: gọi với mode null là quay về đúng chế độ đó. Chế độ gốc vốn cũng
+// là chế độ tạm thời (registry ghi cỡ khác) thì chọn lại theo kích thước.
+inline bool RecoverWindowsResolutionMode(const wchar_t *device,
+                                         DisplayResolution original,
+                                         const WindowsResolutionApi &api = {}) {
+  const auto is_original = [&](DWORD which) {
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    return api.enumerate(device, which, &mode) &&
+           int(mode.dmPelsWidth) == original.width &&
+           int(mode.dmPelsHeight) == original.height;
+  };
+  if (is_original(ENUM_REGISTRY_SETTINGS) &&
+      api.change(device, nullptr, nullptr, 0, nullptr) == DISP_CHANGE_SUCCESSFUL &&
+      is_original(ENUM_CURRENT_SETTINGS))
+    return true;
+  return ApplyWindowsResolutionMode(device, original, api);
+}
+
 inline bool WindowsResolutionDeviceKey(const std::wstring &device,
                                        std::string &key) {
   DISPLAY_DEVICEW target{};
@@ -164,6 +186,43 @@ inline bool SameWindowsResolutionMode(const DEVMODEW &mode,
           mode.dmDisplayFixedOutput == original.dmDisplayFixedOutput);
 }
 
+// Chỗ của các màn hình mà ứng dụng đang đổi chế độ. Chỉ dùng khi đang giữ khoá đổi chế độ của host.
+inline DisplayPlacements &WindowsDisplayPlacements() {
+  static DisplayPlacements placements;
+  return placements;
+}
+
+inline DisplayPlacements::Locate
+LocateWindowsDisplay(const WindowsResolutionApi &api = {}) {
+  return [api](const std::wstring &device) -> std::optional<DisplayPosition> {
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &mode))
+      return std::nullopt;
+    return DisplayPosition{mode.dmPosition.x, mode.dmPosition.y};
+  };
+}
+
+// chosen: chỗ mà người ngồi ở host đã tự xếp màn hình này vào, thay cho vị trí gốc.
+inline bool RestoreWindowsResolutionMode(const wchar_t *device,
+                                         const DEVMODEW &original,
+                                         std::optional<DisplayPosition> chosen,
+                                         const WindowsResolutionApi &api = {}) {
+  DEVMODEW current{};
+  current.dmSize = sizeof(current);
+  if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &current)) return false;
+  if (SameWindowsResolutionMode(current, original)) return true;
+  auto mode = original;
+  if (chosen) mode.dmPosition = {chosen->x, chosen->y};
+  if (api.change(device, &mode, nullptr, CDS_TEST, nullptr) !=
+          DISP_CHANGE_SUCCESSFUL ||
+      api.change(device, &mode, nullptr, 0, nullptr) !=
+          DISP_CHANGE_SUCCESSFUL)
+    return false;
+  return api.enumerate(device, ENUM_CURRENT_SETTINGS, &current) &&
+         SameWindowsResolutionMode(current, original);
+}
+
 inline std::function<bool()> CaptureWindowsDisplayResolution(
     const std::vector<DisplayInfo> &displays,
     const DisplayResolutionChange &change,
@@ -178,24 +237,20 @@ inline std::function<bool()> CaptureWindowsDisplayResolution(
   DEVMODEW original{};
   original.dmSize = sizeof(original);
   if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &original)) return {};
+  WindowsDisplayPlacements().Hold(device, {original.dmPosition.x, original.dmPosition.y});
   return [device, key, original, api] {
     std::string current_key;
     // Resolve the native output, not a capture slot or stale HMONITOR. Never
     // apply a saved mode to a different monitor plugged into the same output.
     if (!WindowsResolutionDeviceKey(device, current_key) || current_key != key)
       return false;
-    DEVMODEW current{};
-    current.dmSize = sizeof(current);
-    if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &current)) return false;
-    if (SameWindowsResolutionMode(current, original)) return true;
-    auto mode = original;
-    if (api.change(device.c_str(), &mode, nullptr, CDS_TEST, nullptr) !=
-            DISP_CHANGE_SUCCESSFUL ||
-        api.change(device.c_str(), &mode, nullptr, 0, nullptr) !=
-            DISP_CHANGE_SUCCESSFUL)
-      return false;
-    return api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &current) &&
-           SameWindowsResolutionMode(current, original);
+    auto &placements = WindowsDisplayPlacements();
+    const bool restored = placements.Around(LocateWindowsDisplay(api), [&] {
+      return RestoreWindowsResolutionMode(device.c_str(), original,
+                                          placements.ChosenByOwner(device), api);
+    });
+    if (restored) placements.Release(device);
+    return restored;
   };
 }
 
@@ -218,6 +273,7 @@ QueryWindowsDisplayResolutions(const std::vector<DisplayInfo> &displays) {
     info.current = {int(current.dmPelsWidth), int(current.dmPelsHeight)};
     if (!ValidDisplayResolution(info.current))
       continue;
+    info.refresh_rate = current.dmDisplayFrequency;
     for (const auto &mode : WindowsResolutionModes(device.c_str(), current))
       info.modes.push_back({int(mode.dmPelsWidth), int(mode.dmPelsHeight)});
     result.push_back(std::move(info));
@@ -225,9 +281,11 @@ QueryWindowsDisplayResolutions(const std::vector<DisplayInfo> &displays) {
   return result;
 }
 
+// recover: trả chế độ gốc do một tiến trình đã chết để lại, thay vì đổi theo yêu cầu của viewer.
 inline bool
 ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
-                              const DisplayResolutionChange &change) {
+                              const DisplayResolutionChange &change,
+                              bool recover = false) {
   if (change.display_id < 0 || change.display_id >= int(displays.size()))
     return false;
   std::wstring device;
@@ -236,7 +294,10 @@ ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
                                        key) ||
       key != change.display_key)
     return false;
-  return ApplyWindowsResolutionMode(device.c_str(), change.resolution);
+  return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {
+    return recover ? RecoverWindowsResolutionMode(device.c_str(), change.resolution)
+                   : ApplyWindowsResolutionMode(device.c_str(), change.resolution);
+  });
 }
 
 } // namespace crossdesk

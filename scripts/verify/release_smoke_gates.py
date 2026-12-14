@@ -69,12 +69,31 @@ REQUIRED = [
     (DRIVER, "the controller passes only after the stream followed the window down and back up",
      r"release_smoke::SessionVideoArea\(\) = state_\.resize->Area\(\);(?:[^\n]*\n)*?"
      r"\s*report\.resize_ok = state_\.resize->Done\(\);\s*\}\s*(?:[^\n]*\n)*?\s*"
-     r"if \(report\.frames_ok && report\.resize_ok && switched && report\.clipboard_ok\)\s*Finish\("),
+     r"if \(report\.frames_ok && report\.resize_ok && switched && matched && report\.clipboard_ok\)\s*Finish\("),
     (DRIVER, "the controller skips the display switch only when the host offers a single display",
      r"return session\.display_info_list_\.size\(\) > 1;"),
     (DRIVER, "the controller passes a host with two displays only after the switch went both ways",
      r"const bool can_switch = OffersSecondDisplay\(\*session\);\s*(?:[^\n]*\n)??\s*"
      r"const bool switched = !can_switch \|\| \(report\.switch_ok && report\.follow_ok\);"),
+    (DRIVER, "the controller never asks a host for a mode of a real display",
+     r"const bool can_match = OffersSyntheticModes\(\*session\);\s*"
+     r"if \(report\.follow_ok && can_match\) CheckMatchScreen\((?:[^\n]*\n)*?"
+     r"[^\n]*displays\.front\(\)\.display_key == release_smoke::SyntheticDisplays::Key\(0\);"),
+    (DRIVER, "the controller passes a host with synthetic modes only after Match my screen worked",
+     r"const bool matched = !can_match \|\| report\.match_ok;"),
+    (DRIVER, "the controller leaves only after the host followed Match my screen on, off and on again",
+     r"check->Observe\(width, height, same_size\);\s*"
+     r"if \(check->Enabled\(\) != enabled\) release_smoke::WantedMatchScreen\(\) = check->Enabled\(\);\s*"
+     r"release_smoke::SessionVideoArea\(\) = check->Area\(\);\s*state_\.report\.match_ok = check->Done\(\);"),
+    (DRIVER, "the host passes only after it took back the display of a killed run and of this session",
+     r"if \(!report\.recover_ok\) report\.recover_ok = displays\.AtOriginal\(\);\s*"
+     r"else if \(connected && displays\.Matched\(\)\) state_\.display_matched = true;(?:[^\n]*\n)*?"
+     r"\s*report\.restore_ok = state_\.display_matched && displays\.AtOriginal\(\);(?:[^\n]*\n){1,4}?"
+     r"\s*const bool restored = !state_\.display_matched \|\| report\.restore_ok;\s*"
+     r"if \(report\.input_ok && report\.clipboard_ok && report\.recover_ok && restored\)\s*Finish\("),
+    (GUI_APPLICATION, "the smoke switches Match my screen through the session window's own callback",
+     r"std::exchange\(release_smoke::WantedMatchScreen\(\), std::nullopt\)\)\s*"
+     r"for \(auto& \[_, view\] : ui_->streams\) view\.window->invoke_save_match_screen\(\*match\);"),
     (DRIVER, "the controller checks which display its tab shows, not only the size of the frames",
      r"check->Observe\(session\.selected_display_\.load\(\), width, height, same_size\);"),
     (DRIVER, "the controller reports both halves of the display switch",

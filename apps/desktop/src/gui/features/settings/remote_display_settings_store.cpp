@@ -17,6 +17,7 @@ bool RemoteDisplaySettingsStore::Load(const std::filesystem::path &path) {
   path_ = path;
   resolutions_.clear();
   video_.clear();
+  match_screen_.clear();
   try {
     if (!std::filesystem::exists(path_)) return true;
     if (std::filesystem::file_size(path_) > kMaxStoreBytes) return false;
@@ -40,6 +41,12 @@ bool RemoteDisplaySettingsStore::Load(const std::filesystem::path &path) {
                                      value[2].get<int>()};
         if (ValidVideoSettings(settings)) video_.emplace(device, settings);
       }
+    }
+    const auto match_screen = json.find("match_screen");
+    if (match_screen != json.end() && match_screen->is_array()) {
+      for (const auto &device : *match_screen)
+        if (device.is_string() && !device.get_ref<const std::string &>().empty())
+          match_screen_.insert(device.get<std::string>());
     }
     return true;
   } catch (const std::exception &) {
@@ -73,9 +80,32 @@ bool RemoteDisplaySettingsStore::RememberResolution(
       preferences.erase(preferences.begin());
     preferences.push_back(preference);
   }
-  if (!Save(updated, video_)) return false;
+  if (!Save(updated, video_, match_screen_)) return false;
   resolutions_ = std::move(updated);
   return true;
+}
+
+bool RemoteDisplaySettingsStore::MatchesScreen(const std::string &device) const {
+  std::lock_guard lock(mutex_);
+  return match_screen_.count(device) != 0;
+}
+
+bool RemoteDisplaySettingsStore::RememberMatchScreen(const std::string &device, bool enabled) {
+  if (device.empty()) return false;
+  std::lock_guard lock(mutex_);
+  if ((match_screen_.count(device) != 0) == enabled) return true;
+  auto updated = match_screen_;
+  if (enabled) updated.insert(device);
+  else updated.erase(device);
+  if (!Save(resolutions_, video_, updated)) return false;
+  match_screen_ = std::move(updated);
+  return true;
+}
+
+std::vector<DisplayResolutionPreference>
+RemoteDisplaySettingsStore::StartupResolutions(const std::string &device) const {
+  if (MatchesScreen(device)) return {};
+  return GetResolutions(device);
 }
 
 std::optional<VideoSettings> RemoteDisplaySettingsStore::GetVideoSettings(
@@ -96,13 +126,14 @@ bool RemoteDisplaySettingsStore::RememberVideoSettings(
       it->second.preference == settings.preference) return true;
   auto updated = video_;
   updated[device] = {settings.quality, settings.frame_rate, settings.preference};
-  if (!Save(resolutions_, updated)) return false;
+  if (!Save(resolutions_, updated, match_screen_)) return false;
   video_ = std::move(updated);
   return true;
 }
 
 bool RemoteDisplaySettingsStore::Save(const Resolutions &resolutions,
-                                      const VideoPreferences &video) const {
+                                      const VideoPreferences &video,
+                                      const Devices &match_screen) const {
   if (path_.empty()) return false;
   try {
     nlohmann::json json{{"version", 1}, {"devices", nlohmann::json::object()}};
@@ -110,6 +141,7 @@ bool RemoteDisplaySettingsStore::Save(const Resolutions &resolutions,
       json["devices"][id] = DisplayResolutionPreferencesJson(saved);
     for (const auto &[id, settings] : video)
       json["video_settings"][id] = {settings.quality, settings.frame_rate, settings.preference};
+    if (!match_screen.empty()) json["match_screen"] = match_screen;
     const auto text = json.dump(2);
     if (text.size() > kMaxStoreBytes) return false;
     private_file::EnsureDirectory(path_.parent_path());
