@@ -889,6 +889,9 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) 
   if (screen_capturer_ && capture_needed) {
     capture_frame_rate_.store(capture_rate, std::memory_order_relaxed);
     screen_capturer_->SetCaptureFrameRate(capture_rate);
+    // Ảnh đứng yên thì capturer chỉ gửi lại sau tối đa 1 giây; gửi ngay rồi làm nét.
+    if (still_refresh_requested_.exchange(false) && owner_.screen_capturer_is_started_)
+      screen_capturer_->RefreshStillFrame();
   }
   if (capture_needed && allow_capture_start && !owner_.screen_capturer_is_started_) {
     const auto now = std::chrono::steady_clock::now();

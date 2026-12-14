@@ -33,6 +33,7 @@ class ScreenCapturerWgc : public ScreenCapturer,
   void SetPointerRefresh(bool enabled) {
     if (refresh_pointer_.exchange(enabled) != enabled) FrameAvailable();
   }
+  void RefreshStillFrame() override;
 
   int Pause(int monitor_index) override;
   int Resume(int monitor_index) override;

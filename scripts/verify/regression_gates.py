@@ -25,8 +25,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
     hoặc UI hỏng mà không ai biết                   gui-smoke-fuzz, gui-window-capture,
                                                     win-activation-guard (gui_smoke_gates.py)
  16 Gói đánh thức sai, máy nhờ bị lợi dụng        -> wake-packets (wake_gates.py)
-Lớp 3 (clipboard), 5 (kết nối treo) và 15 (lần chạy đầu không lưu config.ini) nằm ở các test C++ mà
-run_checks.py biên dịch và chạy.
+Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
+nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
 from __future__ import annotations

@@ -290,6 +290,14 @@ int ScreenCapturerWgc::StartSessions(bool show_cursor) {
   return 0;
 }
 
+void ScreenCapturerWgc::RefreshStillFrame() {
+  // Như Pause/Resume: sessions_ chỉ đổi trong Init/CleanUp, không đổi khi đang chạy.
+  for (auto& session : sessions_) {
+    if (session.running_ && !session.paused_) session.session_->RefreshStillFrame();
+  }
+  FrameAvailable();
+}
+
 int ScreenCapturerWgc::Pause(int monitor_index) {
   if (monitor_index >= sessions_.size() || monitor_index < 0) {
     LOG_ERROR("Invalid session index: {}", monitor_index);

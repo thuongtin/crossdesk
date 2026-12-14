@@ -68,6 +68,14 @@ class CheckResultsTest(unittest.TestCase):
         never = {"lan-default": healthy(), "lan-12mbps": healthy(sharp_ms=None)}
         self.assertEqual(len(minirtc_bench.check_results(never)), 1)
 
+    def test_app_cadence_must_not_blur_text(self):
+        better = {"wan-scroll-idle": healthy(final_psnr=35.4), "wan-scroll-app": healthy(final_psnr=48.6)}
+        self.assertEqual(minirtc_bench.check_results(better), [])
+        worse = {"wan-scroll-idle": healthy(final_psnr=48.0), "wan-scroll-app": healthy(final_psnr=35.0)}
+        problems = minirtc_bench.check_results(worse)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("blurrier", problems[0])
+
 
 class BinaryAndArgumentsTest(unittest.TestCase):
     def test_target_file_is_read_from_xmake_show(self):

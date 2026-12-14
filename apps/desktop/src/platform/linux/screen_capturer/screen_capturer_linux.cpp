@@ -301,6 +301,10 @@ void ScreenCapturerLinux::SetCaptureFrameRate(int fps) {
   if (impl_) impl_->SetCaptureFrameRate(fps);
 }
 
+void ScreenCapturerLinux::RefreshStillFrame() {
+  if (impl_) impl_->RefreshStillFrame();
+}
+
 void ScreenCapturerLinux::SetVideoWanted(bool wanted) {
 #if defined(CROSSDESK_HAS_WAYLAND_CAPTURER) && CROSSDESK_HAS_WAYLAND_CAPTURER
   if (UsesWaylandPortal()) {

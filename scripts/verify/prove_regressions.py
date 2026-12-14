@@ -98,6 +98,16 @@ ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
+STILL_FRAME_REFRESH = "apps/desktop/src/screen_capturer/still_frame_refresh.h"
+SCREEN_CAPTURER = "apps/desktop/src/screen_capturer/screen_capturer.h"
+DXGI_CAPTURER = "apps/desktop/src/platform/windows/screen_capturer/screen_capturer_dxgi.cpp"
+WGC_PLUGIN_CAPTURER = "apps/desktop/src/platform/windows/screen_capturer/wgc_plugin_capturer.h"
+PEER_DATA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp"
+LAN_START_BITRATE = "apps/desktop/src/network/lan/lan_start_bitrate.h"
+LAN_RUNTIME = "apps/desktop/src/gui/runtime/lan_runtime.cpp"
+LAN_IDENTITY = "apps/desktop/src/network/lan/lan_identity.cpp"
+# Đỉnh mcp trước lane 1: mã cũ của các tệp nối dây khi chưa có StillFrameRefresh và LAN start.
+BEFORE_LANE1 = "b560d91b"
 ICON_FONT_REGISTRATION = ("  if (const auto error = icon_font::RegisterBeforeFirstWindow<ui::MainWindow>(\n"
                           "          fa_solid_900_ttf, fa_solid_900_ttf_len)) {\n"
                           "    LOG_ERROR(\"Failed to register Font Awesome before the first Slint window: {}\",\n"
@@ -636,6 +646,39 @@ SCENARIOS = [
     ("cpp/bench_metrics_test", 5, "bench static refresh that requests a keyframe between constant-capture ticks",
      [replace(BENCH_METRICS, "  return !constant_capture || (capture_tick && !content_changed);\n",
               "  return true;\n")], None),
+    ("cpp/still_frame_refresh_test", 17, "still frame repeated only at the old 1 s idle pace",
+     [replace(STILL_FRAME_REFRESH, "kSettleInterval{100};", "kSettleInterval{1000};")], None),
+    ("cpp/still_frame_refresh_test", 17, "sharpening window that ends after 200 ms",
+     [replace(STILL_FRAME_REFRESH, "kSettleWindow{2000};", "kSettleWindow{200};")], None),
+    ("cpp/still_frame_refresh_test", 17, "refresh request that waits for the next idle repeat",
+     [replace(STILL_FRAME_REFRESH, "               ? last_change\n",
+              "               ? last_delivery + Duration(kIdleInterval)\n")], None),
+    ("cpp/still_frame_refresh_test", 17, "screen_capturer_dxgi.cpp before StillFrameRefresh (b560d91b)",
+     [overlay(BEFORE_LANE1, DXGI_CAPTURER)], None),
+    ("cpp/still_frame_refresh_test", 17, "peer_data_callbacks.cpp before the un-pause refresh (b560d91b)",
+     [overlay(BEFORE_LANE1, PEER_DATA_CALLBACKS)], None),
+    ("cpp/still_frame_refresh_test", 17, "old WGC plugin without the refresh export called anyway",
+     [replace(WGC_PLUGIN_CAPTURER, "if (still_refresh_fn_) still_refresh_fn_(impl_);", "still_refresh_fn_(impl_);")],
+     None),
+    ("cpp/still_frame_refresh_test", 17, "RefreshStillFrame inserted before older ScreenCapturer virtuals",
+     [replace(SCREEN_CAPTURER, "  virtual void RefreshStillFrame() {}\n};", "};"),
+      replace(SCREEN_CAPTURER, "  virtual const char* CaptureMethod() const { return \"\"; }\n",
+              "  virtual void RefreshStillFrame() {}\n  virtual const char* CaptureMethod() const { return \"\"; }\n")],
+     None),
+    ("cpp/lan_start_bitrate_test", 17, "LAN sessions that keep the 2.5 Mbps start",
+     [replace(LAN_START_BITRATE, "  return kSameSubnetStartBitrateBps;\n", "  return configured_direct_bps;\n")], None),
+    ("cpp/lan_start_bitrate_test", 17, "LAN start that overrides a user-set direct_start_bitrate_bps",
+     [replace(LAN_START_BITRATE, "if (!on_physical_subnet || configured_direct_bps != default_direct_bps)",
+              "if (!on_physical_subnet)")], None),
+    ("cpp/lan_start_bitrate_test", 17, "point-to-point or very wide prefix counted as the same LAN",
+     [replace(LAN_START_BITRATE, "if (prefix < (local->v6 ? 48u : 8u) || prefix >= bits) return false;",
+              "if (prefix > bits) return false;")], None),
+    ("cpp/lan_start_bitrate_test", 17, "IPv6 link-local on another link counted as the same LAN",
+     [replace(LAN_START_BITRATE, "  if (local->v6 && local->scope != remote->scope) return false;\n", "")], None),
+    ("cpp/lan_start_bitrate_test", 17, "lan_runtime.cpp before the LAN start bitrate (b560d91b)",
+     [overlay(BEFORE_LANE1, LAN_RUNTIME)], None),
+    ("cpp/lan_start_bitrate_test", 17, "lan_identity.cpp where physical interfaces have no prefix (b560d91b)",
+     [overlay(BEFORE_LANE1, LAN_IDENTITY)], None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",

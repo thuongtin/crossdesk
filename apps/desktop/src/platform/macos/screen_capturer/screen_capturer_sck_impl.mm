@@ -161,6 +161,7 @@ API_AVAILABLE(macos(14.0))
 - (void)releaseCapturer;
 - (void)privacyCoversChanged:(NSNotification*)notification;
 - (void)scheduleHealthCheck:(uint64_t)session;
+- (void)scheduleStillRefresh:(uint64_t)session afterNanoseconds:(int64_t)delay;
 - (void)requestedDisplayListed:(uint64_t)session;
 - (void)configurationFinished:(SCStream*)stream generation:(uint64_t)generation
                      revision:(uint64_t)revision complete:(BOOL)complete
@@ -205,6 +206,7 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSckImpl : public ScreenCapturer {
   int ResetToInitialMonitor() override;
   bool RefreshIdleDisplays(const std::function<bool(size_t)>& accept) override;
   ScreenCaptureHealth GetCaptureHealth() override;
+  void RefreshStillFrame() override;
 
  private:
   std::vector<DisplayInfo> display_info_list_;
@@ -234,6 +236,10 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSckImpl : public ScreenCapturer {
   // ARC holds one SCK surface for late viewers and receiver recovery.
   id __strong idle_image_ = nil;
   Clock::time_point last_delivery_{};
+  // SCK chỉ đưa khung khi ảnh đổi. Mốc đổi cuối và hẹn giờ làm nét theo StillFrameRefresh;
+  // sau khoảng làm nét, health check giữ nhịp nghỉ 1 giây.
+  Clock::time_point last_change_{};
+  bool still_timer_armed_ = false;
   void SetCaptureDisplays(const std::vector<CGDirectDisplayID>& display_ids);
   bool invalid_stream_id_logged_ = false;
   bool native_output_logged_ = false;
@@ -256,6 +262,9 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSckImpl : public ScreenCapturer {
                              NSError* error);
   void RetryPrivacyFilter();
   bool CheckCaptureHealth(uint64_t session);
+  // Chạy trên completion queue. Trả false khi khoảng làm nét đã hết; ngược lại ghi
+  // khoảng chờ tới lần kế tiếp vào |next_delay|.
+  bool RepeatStillFrame(uint64_t session, Clock::duration* next_delay);
   // A check started by a fallback found the slot's requested display listed.
   void RequestedDisplayListed(uint64_t session);
   void CaptureConfigurationChanged() { StartOrReconfigureCapturer(); }
@@ -578,6 +587,8 @@ int ScreenCapturerSckImpl::Start(bool show_cursor) {
     suspended_since_ = {};
     capture_attempt_started_ = Clock::now();
     session = ++capture_session_;
+    // Hẹn giờ của phiên cũ tự dừng vì khác session.
+    still_timer_armed_ = false;
     helper = helper_;
     invalid_stream_id_logged_ = false;
     native_output_logged_ = false;
@@ -1170,6 +1181,51 @@ static void DeliverPixelBuffer(const ScreenCapturer::cb_desktop_data& callback,
   callback(nullptr, static_cast<int>(size), frame.width, frame.height, stream_id.c_str(), &frame);
 }
 
+bool ScreenCapturerSckImpl::RepeatStillFrame(uint64_t session, Clock::duration* next_delay) {
+  __attribute__((objc_precise_lifetime)) id image = nil;
+  cb_desktop_data callback;
+  std::string stream_id;
+  {
+    std::lock_guard lock(lock_);
+    if (!capture_requested_ || session != capture_session_) return false;
+    const auto now = Clock::now();
+    if (now - last_change_ >= StillFrameRefresh::kSettleWindow) {
+      still_timer_armed_ = false;
+      return false;
+    }
+    auto due = StillFrameRefresh::NextRepeat(last_change_, last_delivery_);
+    if (now >= due && stream_running_ && !configuration_in_flight_ &&
+        !awaiting_recovery_filter_ && idle_image_ &&
+        applied_filter_revision_ == GetMacPrivacyCaptureState().revision) {
+      image = idle_image_;
+      callback = _on_data;
+      stream_id = current_stream_id_;
+      last_delivery_ = now;
+      due = StillFrameRefresh::NextRepeat(last_change_, now);
+    }
+    // Khung chưa gửi được (đang cấu hình lại) thì thử lại sau một nhịp làm nét.
+    *next_delay = due > now ? due - now : Clock::duration(StillFrameRefresh::kSettleInterval);
+  }
+  if (image) DeliverPixelBuffer(callback, stream_id, (__bridge CVPixelBufferRef)image);
+  return true;
+}
+
+void ScreenCapturerSckImpl::RefreshStillFrame() {
+  SckHelper* helper = nil;
+  uint64_t session = 0;
+  {
+    std::lock_guard lock(lock_);
+    if (!capture_requested_ || !idle_image_) return;
+    last_change_ = Clock::now();
+    // Hẹn giờ đang chạy sẽ thấy mốc mới ở nhịp kế tiếp (tối đa 100 ms).
+    if (still_timer_armed_) return;
+    still_timer_armed_ = true;
+    helper = helper_;
+    session = capture_session_;
+  }
+  [helper scheduleStillRefresh:session afterNanoseconds:0];
+}
+
 bool ScreenCapturerSckImpl::CheckCaptureHealth(uint64_t session) {
   uint64_t generation;
   bool retry = false;
@@ -1334,6 +1390,8 @@ void ScreenCapturerSckImpl::OnNewCVPixelBuffer(SCStream* source,
   std::string stream_id;
   bool log_native_output = false;
   bool restarted = false;
+  SckHelper* still_helper = nil;
+  uint64_t still_session = 0;
   {
     std::lock_guard<std::mutex> lock(lock_);
     if (!_on_data || !capture_requested_ || source != stream_ || awaiting_recovery_filter_) {
@@ -1367,6 +1425,13 @@ void ScreenCapturerSckImpl::OnNewCVPixelBuffer(SCStream* source,
     if (!configuration_in_flight_ || !applied_configuration_ || idle_image_)
       idle_image_ = (__bridge id)pixelBuffer;
     last_delivery_ = Clock::now();
+    // SCK chỉ gửi khung hoàn chỉnh khi ảnh đổi, nên mỗi khung là một lần đổi.
+    last_change_ = last_delivery_;
+    if (!still_timer_armed_) {
+      still_timer_armed_ = true;
+      still_helper = helper_;
+      still_session = capture_session_;
+    }
     if (!native_output_logged_) {
       native_output_logged_ = true;
       log_native_output = true;
@@ -1378,6 +1443,10 @@ void ScreenCapturerSckImpl::OnNewCVPixelBuffer(SCStream* source,
   }
   if (restarted) callback(nullptr, kBackendReset, 0, 0, "", nullptr);
   DeliverPixelBuffer(callback, stream_id, pixelBuffer);
+  if (still_helper) {
+    const auto delay = std::chrono::nanoseconds(StillFrameRefresh::kSettleInterval).count();
+    [still_helper scheduleStillRefresh:still_session afterNanoseconds:delay];
+  }
 }
 
 void ScreenCapturerSckImpl::StartOrReconfigureCapturer(bool return_check) {
@@ -1451,6 +1520,17 @@ void ScreenCapturerSckImpl::StartOrReconfigureCapturer(bool return_check) {
     std::lock_guard<std::mutex> lock(self->_capturer_lock);
     if (self->_capturer && self->_capturer->CheckCaptureHealth(session))
       [self scheduleHealthCheck:session];
+  });
+}
+- (void)scheduleStillRefresh:(uint64_t)session afterNanoseconds:(int64_t)delay {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), _completion_queue, ^{
+    std::lock_guard<std::mutex> lock(self->_capturer_lock);
+    std::chrono::steady_clock::duration next{};
+    if (self->_capturer && self->_capturer->RepeatStillFrame(session, &next)) {
+      [self scheduleStillRefresh:session
+                afterNanoseconds:std::chrono::duration_cast<std::chrono::nanoseconds>(next)
+                                     .count()];
+    }
   });
 }
 - (void)requestedDisplayListed:(uint64_t)session {

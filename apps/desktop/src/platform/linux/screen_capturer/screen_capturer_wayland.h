@@ -46,6 +46,8 @@ class ScreenCapturerWayland : public ScreenCapturer {
   int Start(bool show_cursor) override;
   int Stop() override;
   void SetVideoWanted(bool wanted) { video_wanted_ = wanted; }
+  // Luồng worker sở hữu PipeWire loop và nhận yêu cầu ở lượt poll kế tiếp (50 ms).
+  void RefreshStillFrame() override { still_refresh_requested_ = true; }
   bool WorkerExited() const { return worker_exited_.load(); }
 
   int Pause(int monitor_index) override;
@@ -77,6 +79,7 @@ class ScreenCapturerWayland : public ScreenCapturer {
   void DeliverPendingFrame();
   void OnDeliveryTimer();
   void ScheduleIdleRefresh();
+  void RestartStillRefresh();
   void SendCurrentFrame();
   void UpdateDisplayGeometry(int width, int height);
 
@@ -118,6 +121,9 @@ class ScreenCapturerWayland : public ScreenCapturer {
   pw_buffer* pending_frame_ = nullptr;
   bool stream_is_streaming_ = false;  // PipeWire loop only.
   std::chrono::steady_clock::time_point next_delivery_{};
+  // Lần ảnh đổi cuối; quyết định nhịp gửi lại khung cuối. PipeWire loop only.
+  std::chrono::steady_clock::time_point last_change_{};
+  std::atomic<bool> still_refresh_requested_{false};
   bool pipewire_initialized_ = false;
   bool pipewire_thread_loop_started_ = false;
   bool pointer_granted_ = false;

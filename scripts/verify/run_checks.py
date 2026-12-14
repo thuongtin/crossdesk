@@ -61,10 +61,15 @@ CPP_TESTS = [
     ("test_profile_test", 14, ["apps/desktop/src"], "test_profile_test passed"),
     ("test_frame_export_test", 14, ["apps/desktop/src"], "test_frame_export_test passed"),
     ("config_file_commit_test", 15, ["apps/desktop/src"], "config_file_commit_test passed"),
+    ("still_frame_refresh_test", 17, ["apps/desktop/src/screen_capturer"], "still_frame_refresh_test passed"),
+    ("lan_start_bitrate_test", 17, ["apps/desktop/src"], "lan_start_bitrate_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
-CPP_TEST_LIBRARIES = {"udp_impairment_test": {"windows": ["-lws2_32"]}}
+CPP_TEST_LIBRARIES = {
+    "udp_impairment_test": {"windows": ["-lws2_32"]},
+    "lan_start_bitrate_test": {"windows": ["-lws2_32"]},
+}
 # --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
 LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"
 

@@ -58,6 +58,7 @@ class WgcSessionImpl : public WgcSession {
   int Resume() override;
   std::chrono::steady_clock::time_point Sample(int fps,
                                                bool pointer_changed) override;
+  void RefreshStillFrame() override;
 
  private:
   auto CreateD3D11Device();
@@ -90,6 +91,8 @@ class WgcSessionImpl : public WgcSession {
   bool frame_failure_reported_ = false;
   int applied_fps_ = 0;
   std::chrono::steady_clock::time_point repeat_after_{};
+  // Lần cuối ảnh hoặc con trỏ đổi; quyết định nhịp gửi lại khung cuối.
+  std::chrono::steady_clock::time_point last_change_{};
   std::chrono::steady_clock::time_point next_hdr_check_{};
   float hdr_white_scale_ = 0;
   std::unique_ptr<HdrToneMapper> hdr_tone_mapper_;

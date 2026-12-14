@@ -1205,6 +1205,11 @@ int ScreenCapturerWin::Resume(int monitor_index) {
   return impl_->Resume(monitor_index);
 }
 
+void ScreenCapturerWin::RefreshStillFrame() {
+  std::lock_guard<std::mutex> lock(impl_mutex_);
+  if (impl_) impl_->RefreshStillFrame();
+}
+
 int ScreenCapturerWin::SwitchTo(int monitor_index) {
   std::lock_guard<std::mutex> impl_lock(impl_mutex_);
   if (!impl_) return -1;

@@ -259,6 +259,9 @@ void PeerEventHandler::OnReceiveDataBuffer(
         accepted =
             MiniRtcSetVideoSendPaused(bound_peer, wire_id.data(), wire_id.size(),
                                subscription->fps == 0) == 0;
+      // Viewer vừa bỏ tạm dừng (cửa sổ hết thu nhỏ): khung đầu tiên phải đến ngay và nét.
+      if (accepted && subscription->fps > 0 && previous && previous->fps == 0)
+        runtime->devices_.RequestStillFrameRefresh();
       if (accepted)
         accepted =
             MiniRtcSetAudioSendPaused(bound_peer, wire_id.data(), wire_id.size(),

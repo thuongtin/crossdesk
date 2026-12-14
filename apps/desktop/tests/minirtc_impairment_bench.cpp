@@ -31,6 +31,7 @@
 #include "bench_metrics.h"
 #include "bench_screen_scene.h"
 #include "ice_candidate_rewrite.h"
+#include "still_frame_refresh.h"
 #include "udp_impairment_proxy.h"
 
 namespace {
@@ -67,7 +68,8 @@ struct Options {
   int outage_ms = 0;
   int stall_keyframe_ms = 0;
   int static_refresh_ms = 0;
-  // constant: gửi đủ fps; on-change: như capturer của app (chỉ khi đổi, lặp khung cuối sau 67 ms rồi mỗi 1 s).
+  // constant: gửi đủ fps; on-change: như capturer của app trước đây (chỉ khi đổi, lặp khung cuối
+  // sau 67 ms rồi mỗi 1 s); app: như on-change nhưng nhịp lặp lấy từ StillFrameRefresh của app.
   std::string capture = "constant";
   // on-change: sau lần đổi cuối, lặp khung cuối ở settle_fps trong settle_ms để bộ mã hoá làm nét dần.
   int settle_fps = 0;
@@ -488,11 +490,11 @@ int main(int argc, char** argv) {
   Options options;
   if (!ParseOptions(argc, argv, &options) || options.width < ScreenScene::kMinWidth || options.height < 64 ||
       options.fps < 1 || options.seconds < 1 ||
-      (options.capture != "constant" && options.capture != "on-change")) {
+      (options.capture != "constant" && options.capture != "on-change" && options.capture != "app")) {
     std::cerr << "usage: minirtc_impairment_bench [--profile clean|lan|wan|lossy|capped|congested]\n"
                  "  [--scene static|scroll|scroll-stop] [--seconds N] [--size WxH] [--fps N] [--start-bitrate BPS]\n"
                  "  [--scroll-ms MS] [--outage-at-ms MS --outage-ms MS] [--stall-keyframe-ms MS] [--sharp-db DB]\n"
-                 "  [--capture constant|on-change [--settle-fps N --settle-ms MS]] [--static-refresh-ms MS] [--seed N] [--hardware]\n"
+                 "  [--capture constant|on-change|app [--settle-fps N --settle-ms MS]] [--static-refresh-ms MS] [--seed N] [--hardware]\n"
                  "  [--timeline] [--log] [--address IPV4]\n";
     return 2;
   }
@@ -658,15 +660,22 @@ int main(int argc, char** argv) {
         static_refreshes += static_refreshed ? 1 : 0;
         refresh_now = static_refreshed;
       }
-      // constant gửi đúng mỗi nhịp capture. on-change giống capturer thật: chỉ đưa khung khi màn hình
-      // đổi, đưa lại khung cuối một lần sau 67 ms rồi mỗi giây một bản (ScreenCapturer::
-      // kFinalFrameRefreshDelay, kIdleRefreshInterval), cộng các lần gửi settling nếu có.
+      // constant gửi đúng mỗi nhịp capture. on-change giống capturer của app trước đây: chỉ đưa khung
+      // khi màn hình đổi, đưa lại khung cuối một lần sau 67 ms rồi mỗi giây một bản, cộng các lần gửi
+      // settling nếu có. app: như on-change nhưng nhịp gửi lại lấy từ StillFrameRefresh mà capturer
+      // đang dùng (100 ms trong 2 s sau lần đổi cuối, rồi 1 s).
       bool send = tick;
-      if (options.capture == "on-change" && rendered_version >= 0) {
+      if (options.capture != "constant" && rendered_version >= 0) {
         const bool final_repeat = !final_repeat_sent && now - version_since_us >= 67'000;
         const bool settling = options.settle_fps > 0 && now - version_since_us < options.settle_ms * 1000LL &&
                               now - last_sent_us >= 1'000'000 / options.settle_fps;
-        send = changed || final_repeat || refresh_now || settling || now - last_sent_us >= 1'000'000;
+        const int64_t repeat_us =
+            options.capture == "app"
+                ? std::chrono::duration_cast<std::chrono::microseconds>(
+                      crossdesk::StillFrameRefresh::Interval(std::chrono::microseconds(now - version_since_us)))
+                      .count()
+                : 1'000'000;
+        send = changed || final_repeat || refresh_now || settling || now - last_sent_us >= repeat_us;
         if (final_repeat) final_repeat_sent = true;
       }
       if (send && rendered_version >= 0) {
