@@ -34,7 +34,7 @@ struct DisplayResolutionState {
       if (next == 0)
         next = 1;
       requested = {display.display_id, display.display_key,
-                   selection.resolution, next, false, selection.reason};
+                   selection.resolution, next, false, selection.reason, selection.pixel_size};
       pending = true;
       failed = false;
       request_tick = now;
@@ -62,7 +62,8 @@ struct DisplayResolutionState {
           displays.begin(), displays.end(), [&](const auto &display) {
             return display.display_id == response.display_id &&
                    display.display_key == response.display_key &&
-                   display.current == response.resolution;
+                   display.current == response.resolution &&
+                   (!requested.pixel_size || display.pixel_size == requested.pixel_size);
           });
       if (found == displays.end()) failed = true;
       else if (requested.reason == DisplayResolutionReason::kPicked)

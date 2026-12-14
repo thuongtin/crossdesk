@@ -47,12 +47,16 @@ struct DisplayResolutionInfo {
   DisplayResolution current;
   std::vector<DisplayResolution> modes;
   std::optional<DisplayResolution> pixel_size;
+  // Màn hình ảo do chính host tạo: dựng được cả chế độ không có trong modes, tới chừng này pixel vật lý.
+  // Host không có khả năng này, và mọi host bản cũ, để trống.
+  std::optional<DisplayResolution> custom_limit;
   DisplayResolutionPreference CurrentPreference() const {
     return {display_key, current, pixel_size};
   }
   bool operator==(const DisplayResolutionInfo &other) const {
     return display_id == other.display_id && display_key == other.display_key &&
-           current == other.current && modes == other.modes && pixel_size == other.pixel_size;
+           current == other.current && modes == other.modes && pixel_size == other.pixel_size &&
+           custom_limit == other.custom_limit;
   }
 };
 
@@ -71,6 +75,8 @@ struct DisplayResolutionChange {
   uint32_t request_id = 0;
   bool accepted = false;
   DisplayResolutionReason reason = DisplayResolutionReason::kPicked;
+  // Chỉ gửi cho màn hình có custom_limit, nên yêu cầu tới host bản cũ không đổi một byte nào.
+  std::optional<DisplayResolution> pixel_size;
 };
 
 // JSON-free boundary for native bridges that do not expose the JSON library.
@@ -86,12 +92,32 @@ inline bool ValidDisplayResolutionPreference(
          (!preference.pixel_size || ValidDisplayResolution(*preference.pixel_size));
 }
 
+// Desktop nhỏ hơn mức này thì hộp thoại của hệ điều hành không đủ chỗ.
+inline constexpr int kMinDesktopLongSide = 1024;
+inline constexpr int kMinDesktopShortSide = 600;
+
+// Chế độ ngoài danh sách mà host dựng được: mật độ đúng 1x hoặc 2x, không quá giới hạn của màn hình ảo.
+inline bool SupportsCustomResolution(const DisplayResolutionInfo &display,
+                                     const DisplayResolution &size,
+                                     const DisplayResolution &pixels) {
+  if (!display.custom_limit || !ValidDisplayResolution(size) || !ValidDisplayResolution(pixels))
+    return false;
+  const int density = pixels.width / size.width;
+  return (density == 1 || density == 2) &&
+         pixels == DisplayResolution{size.width * density, size.height * density} &&
+         pixels.width <= display.custom_limit->width && pixels.height <= display.custom_limit->height &&
+         std::max(size.width, size.height) >= kMinDesktopLongSide &&
+         std::min(size.width, size.height) >= kMinDesktopShortSide;
+}
+
 inline bool SupportsDisplayResolution(const DisplayResolutionInfo &display,
                                       const DisplayResolutionChange &change) {
   return display.display_id == change.display_id &&
          display.display_key == change.display_key &&
-         std::find(display.modes.begin(), display.modes.end(),
-                   change.resolution) != display.modes.end();
+         (std::find(display.modes.begin(), display.modes.end(),
+                    change.resolution) != display.modes.end() ||
+          (change.pixel_size &&
+           SupportsCustomResolution(display, change.resolution, *change.pixel_size)));
 }
 
 } // namespace crossdesk

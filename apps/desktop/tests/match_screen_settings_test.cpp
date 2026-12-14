@@ -167,6 +167,29 @@ void HostThatTracksItsViewersIsRecognized() {
     Check(state.host_tracks_viewers == tracks, "a picked mode changes what is known about the host");
   }
 }
+
+// Màn hình ảo giữ nguyên kích thước desktop mà đổi mật độ điểm ảnh: vẫn là một yêu cầu, và host phải làm
+// đúng cả số pixel thì mới coi là xong.
+void PixelDensityIsPartOfTheRequest() {
+  auto display = Display({1920, 1080});
+  display.pixel_size = DisplayResolution{1920, 1080};
+  display.custom_limit = DisplayResolution{3840, 2160};
+  DisplayResolutionChange retina{0, "display-a", {1920, 1080}};
+  retina.pixel_size = DisplayResolution{3840, 2160};
+  retina.reason = Reason::kFitWindow;
+  for (const bool obeyed : {false, true}) {
+    DisplayResolutionState state;
+    state.displays = {display};
+    Check(state.Begin(retina, 100) && state.requested.pixel_size == retina.pixel_size,
+          "another pixel density of the same size is a request");
+    auto reply = state.requested;
+    reply.accepted = true;
+    auto after = display;
+    if (obeyed) after.pixel_size = retina.pixel_size;
+    state.Complete(reply, {after});
+    Check(!state.pending && state.failed == !obeyed, "the pixels of the display decide whether the request worked");
+  }
+}
 }  // namespace
 
 int main() {
@@ -176,6 +199,7 @@ int main() {
   OnlyFixedChoicesAreRemembered();
   PickingTheModeInUseReachesTheHost();
   HostThatTracksItsViewersIsRecognized();
+  PixelDensityIsPartOfTheRequest();
   if (failures) return 1;
   std::puts("match_screen_settings_test passed");
 }
