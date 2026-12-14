@@ -728,6 +728,9 @@ SCENARIOS = [
     ("slint-layout", 4, "LAN invite code blocked by the 6-character password rule (v1.7.10 sync)",
      [replace(MAIN_WINDOW, "(root.lan-access-password.character-count == 6 || root.entering-invite)",
               "root.lan-access-password.character-count == 6")], None),
+    ("slint-layout", 4, "connection status hidden behind a held frame while the session resumes (2026-12-14 smoke)",
+     [replace(STREAM_WINDOW, "warning-text: root.has-frame && root.status-text != \"\" ? root.status-text\n"
+              "        : root.drop-error", "warning-text: root.drop-error")], None),
     ("slint-layout", 4, "Esc no longer cancels the password prompt",
      [replace(CONNECTION_PROMPT, "if root.show-cancel { root.cancel(); } else if root.show-acknowledge",
               "if root.show-acknowledge")], None),
