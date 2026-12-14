@@ -1,50 +1,50 @@
 {
-  "latest_version": "1.7.10-5-20261214",
-  "version": "1.7.10-5-20261214",
+  "latest_version": "1.7.10-6-20261214",
+  "version": "1.7.10-6-20261214",
   "releaseDate": "2026-12-14",
-  "patch": 5,
-  "releaseName": "CrossDesk v1.7.10-5-20261214",
-  "releaseNotes": "## Downloads\n\n- macOS 14 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`). It includes the CrossDesk virtual microphone.\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match) and prepares the Amyuni virtual display driver and VB-Audio's VB-CABLE.\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.10-5-20261214.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 or later: the in-app updater offers this release. The updater does not need the signaling server, so it also works while the app shows \"Disconnected from server\".\n- macOS: the installed version performs the update. Updating from v1.7.10-3 or later never asks for an administrator password. Updating from an older version still runs that version's updater, so the notes of v1.7.10-3 apply (it may ask once for an administrator password).\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once.\n- To wake a computer, install this release on that computer, on yours and on the computer that helps from its network, then connect to them once.\n\n## Changes\n\nThis release adds **Wake device** to the app: wake a sleeping Windows PC or Mac from the device list and then connect, also from another network.\n\n### Wake device\n\n- **Wake device** in the **…** menu of an offline device sends the Wake-on-LAN signal. On the same network your computer sends it. From another network, CrossDesk asks another of your computers that is online there, so no router port has to be opened.\n- A dialog shows who is sending the signal and how long it still waits, at most three minutes. It ends with **Connect** when the device comes online, or with what to check when it does not.\n- A computer shares its network card addresses only with devices on its trusted list that prove their identity. The addresses are never shown and never written to the log.\n- A helper sends only a wake signal, only to a computer it already knows, and only a limited number of times.\n- The [user guide](https://github.com/thuongtin/crossdesk/blob/mcp/docs/USER_GUIDE_EN.md#wake-on-lan) explains the settings for macOS (**Wake for network access**) and Windows (network card options and the Fast Startup limit).\n- Older versions and the mobile apps work as before. They do not offer **Wake device**, and they cannot help to wake a computer.\n\n### crossdesk-cli wake\n\n- `crossdesk-cli wake <device ID>` now wakes a device on your network with the information saved by the app. For a portable app, add `--data-dir <folder>` with its data folder. `--mac` works as in v1.7.10-4.\n\n### Fixes\n\n- A computer with very many display modes no longer looks like an old version without trusted devices.\n",
-  "tagName": "v1.7.10-5-20261214",
+  "patch": 6,
+  "releaseName": "CrossDesk v1.7.10-6-20261214",
+  "releaseNotes": "## Downloads\n\n- macOS 14 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`). It includes the CrossDesk virtual microphone.\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match) and prepares the Amyuni virtual display driver and VB-Audio's VB-CABLE.\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.10-6-20261214.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 or later: the in-app updater offers this release. The updater does not need the signaling server, so it also works while the app shows \"Disconnected from server\".\n- macOS: the installed version performs the update. Updating from v1.7.10-3 or later never asks for an administrator password. Updating from an older version still runs that version's updater, so the notes of v1.7.10-3 apply (it may ask once for an administrator password).\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once.\n- From v1.7.10-4 or earlier, the notes of v1.7.10-5 also apply (Wake device), and from v1.7.10-3 or earlier those of v1.7.10-4 (sessions that survive short outages, sharper text).\n\n## Changes\n\nThis release keeps the picture moving while you send files during a session on a slow link, and sends mouse and keyboard input in a lighter format.\n\n### File transfers that leave room for the picture\n\n- Sending a file or folder during a session on a slow link no longer freezes the video. The transfer slows down when the network starts to queue and speeds back up when the queue clears. On a 6 Mbps test link with a 64 MiB file, video delay stayed near 0.2 s instead of rising to 9-11 s, and the file still moved at about 85% of its old speed.\n- On a fast, clean link a transfer stays fast. On a link that keeps losing a few packets, a large file now moves more slowly than before (about 11-18 Mbps instead of about 120 Mbps on the test bench), because the transfer backs off while the network recovers lost packets.\n- Files pasted through the shared clipboard are not paced yet.\n- Only the sending computer changes, so this works with every version on the other side, including the mobile apps.\n\n### Lighter mouse and keyboard input\n\n- When the computer you control also runs this version, mouse moves, clicks, wheel steps and key presses travel as small fixed-size messages instead of text, so a fast mouse costs much less to send and to read.\n- A computer on an older version or an upstream build keeps receiving input exactly as before, and the mobile apps keep working with a computer on this version.\n",
+  "tagName": "v1.7.10-6-20261214",
   "downloads": {
     "macos-arm64": {
-      "version": "1.7.10-5-20261214",
+      "version": "1.7.10-6-20261214",
       "releaseDate": "2026-12-14",
-      "filename": "crossdesk-macos-arm64-v1.7.10-5-20261214.pkg",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-macos-arm64-v1.7.10-5-20261214.pkg",
+      "filename": "crossdesk-macos-arm64-v1.7.10-6-20261214.pkg",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-macos-arm64-v1.7.10-6-20261214.pkg",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.10-5-20261214.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"97f8233fdb71ec70106c828f41565acc03711ab457c51eea735dded8ecf476d2\",\"size\":29043262,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-macos-arm64-v1.7.10-5-20261214.pkg\",\"version\":\"1.7.10-5-20261214\"}",
-        "signature": "5f1ace2885ccc8acc1e9b39d2f9fdbd57f2e1520d30c01b84bdb5fa43bb9a96adc01b395d6e594acb25f81ae5dd0a7e117106f8b67b11ab411b89eeb56a26d03"
+        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.10-6-20261214.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"3c77e5a4b743990a2877a7d15ea7b3b390bceeff5194e5ee1acd31ee1b792e82\",\"size\":29050160,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-macos-arm64-v1.7.10-6-20261214.pkg\",\"version\":\"1.7.10-6-20261214\"}",
+        "signature": "c852d4ca0191fb5db0c378d560c79559cff1ad069eb7ced2e6cacbc9b97f0bb220a9a8903c3ebd7cfd0e1136ca976468bb9fabacf8b7a180ac53959b2ec56f0e"
       }
     },
     "windows-x64": {
-      "version": "1.7.10-5-20261214",
+      "version": "1.7.10-6-20261214",
       "releaseDate": "2026-12-14",
-      "filename": "crossdesk-win-x64-v1.7.10-5-20261214.exe",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-win-x64-v1.7.10-5-20261214.exe",
+      "filename": "crossdesk-win-x64-v1.7.10-6-20261214.exe",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-win-x64-v1.7.10-6-20261214.exe",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.10-5-20261214.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"09125b21c8d637043c18ac697df943fff349710fd2c79536a8e75f9b7e7eab41\",\"size\":23241241,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-win-x64-v1.7.10-5-20261214.exe\",\"version\":\"1.7.10-5-20261214\"}",
-        "signature": "3aa5c9c32bf4d0891f1f45523d40af920b4d92e7e18673c2e10182640214702779c5b0e923df82e4c4b96fed185ed7351a5d77375a758b0b83d99f64550be809"
+        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.10-6-20261214.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"953eb61fafd3c21e55b04b5b07c8c8fe4b384109eabde3cd3a2d6221bf901c09\",\"size\":23241629,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-win-x64-v1.7.10-6-20261214.exe\",\"version\":\"1.7.10-6-20261214\"}",
+        "signature": "8caf3c7c6e9ca82c6629f36e187c792ad0d4a173385091ef1a157296619bae5e36dd496d09370d34ade811adeba70a1c15114d5fa57d327914fc73f490c88b09"
       }
     },
     "linux-amd64": {
-      "version": "1.7.10-5-20261214",
+      "version": "1.7.10-6-20261214",
       "releaseDate": "2026-12-14",
-      "filename": "crossdesk-linux-amd64-v1.7.10-5-20261214.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-linux-amd64-v1.7.10-5-20261214.deb",
+      "filename": "crossdesk-linux-amd64-v1.7.10-6-20261214.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-linux-amd64-v1.7.10-6-20261214.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.10-5-20261214.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"2558cc80f5d37edd06d1027f6e1afb7761a0e1de1944cb2502b618ba8a5555ee\",\"size\":24707356,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-linux-amd64-v1.7.10-5-20261214.deb\",\"version\":\"1.7.10-5-20261214\"}",
-        "signature": "d4d8f846f5cf8e454c6c6f266a601b39295b97ba680863c330dbd49ef2790dd4dd68cb0723288770bf6e5b13a8bb0f7556a6365fccaf5ac2fd1ef6ef11a75704"
+        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.10-6-20261214.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"8ee1c6255ede6f86c6974b50c41fbd234ef9192d6cde1659c3210cb8098dce4d\",\"size\":24715988,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-linux-amd64-v1.7.10-6-20261214.deb\",\"version\":\"1.7.10-6-20261214\"}",
+        "signature": "7d1091a58bf7df1471fa9e0689a0c18d5e10c3571f91268fc2f14be455b2bf103041212e22838c3d5acf259b99403f69bb93e638e1ebb8d91230656a2020fc02"
       }
     },
     "linux-amd64-virtual-desktop-xfce": {
-      "version": "1.7.10-5-20261214",
+      "version": "1.7.10-6-20261214",
       "releaseDate": "2026-12-14",
-      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-5-20261214.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-5-20261214.deb",
+      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-6-20261214.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-6-20261214.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-5-20261214.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"050e6d3b187affb85b79e9f62fcd5b29e51a7f9bac76c29dba4e340949be19b6\",\"size\":24707404,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-5-20261214/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-5-20261214.deb\",\"version\":\"1.7.10-5-20261214\"}",
-        "signature": "38a7257e6c9a643cd6bc350cf4172b29119c4e6be8f3bfcacec95a57d437ad6108b0bf7b2e0e83633a4cd9a58baeba4d97894f2d012bc2efe0f0e4703790a901"
+        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-6-20261214.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"199ca3f08e705784ab81c23620fdc38a8ca8e06bfc03391de897abf4fbd08deb\",\"size\":24716028,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.10-6-20261214/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.10-6-20261214.deb\",\"version\":\"1.7.10-6-20261214\"}",
+        "signature": "f15ec947fae20affaef322512a2cf31f09de6f741a62cb64c5e5dcce61d656b06e210e2de00dc053481c1ecbce4596dcfb85ac4e4a62ee992f3e21d9aac26803"
       }
     }
   }
