@@ -135,6 +135,15 @@ def hidden_session_problems(text):
     return problems
 
 
+def opened_window_problems(root):
+    """Chỗ mở cửa sổ điều khiển mà quên trả chuột, phím và âm thanh cho phiên ẩn vừa thành của người dùng."""
+    problems = []
+    for path in sorted((root / "apps/desktop/src/gui").rglob("*.cpp")):
+        if "stream_window_open_ = true" in path.read_text(encoding="utf-8", errors="replace"):
+            problems.append(f"{path.relative_to(root).as_posix()}: open the control window with OpenControlWindow")
+    return problems
+
+
 def lost_transport_problems(root):
     """Chỗ bỏ một kết nối mà không báo cho bộ đánh thức: nó sẽ giữ con trỏ tới kết nối đã huỷ."""
     problems = []
@@ -182,7 +191,7 @@ def gate_wake_packets(context):
 def gate_wake_desktop(context):
     root = context.root
     problems = hidden_session_problems((root / APPLICATION).read_text(encoding="utf-8"))
-    problems += lost_transport_problems(root)
+    problems += opened_window_problems(root) + lost_transport_problems(root)
     compiler, include = find_tools()
     if not compiler:
         return [*problems, include]

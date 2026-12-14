@@ -23,4 +23,15 @@ inline bool OnlyHidden(const SessionStartMode* waiting, bool session_exists, boo
   return waiting ? waiting->hidden : session_exists && !session_shown;
 }
 
+// Mở cửa sổ điều khiển của một phiên. Phiên ẩn tới đây mới thành của người dùng, nên nó nhận chuột, bàn phím
+// và âm thanh như một kết nối vừa mở. Phiên đã ở DeskHub giữ lựa chọn âm thanh của người dùng.
+template <class Session>
+void OpenControlWindow(Session& session) {
+  if (!session.ShownToUser()) {
+    session.control_mouse_ = session.enable_mouse_control_ = !session.view_only_;
+    session.audio_capture_button_pressed_ = true;
+  }
+  session.stream_window_open_ = true;
+}
+
 }  // namespace crossdesk::gui_detail

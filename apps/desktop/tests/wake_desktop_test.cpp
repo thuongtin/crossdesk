@@ -22,6 +22,7 @@ namespace {
 using crossdesk::DescribeWake;
 using crossdesk::WakeDialogView;
 using crossdesk::gui_detail::OnlyHidden;
+using crossdesk::gui_detail::OpenControlWindow;
 using crossdesk::gui_detail::SessionStartMode;
 using crossdesk::gui_detail::WakeSessionFacts;
 using crossdesk::gui_detail::WakeSessionState;
@@ -214,6 +215,35 @@ void CheckStartMode() {
   Check(!OnlyHidden(nullptr, false, false), "a device without any connection has nothing hidden to keep");
 }
 
+// Các cờ của RemoteSession mà OpenControlWindow đụng tới.
+struct SessionFlags {
+  bool wall_managed_ = false, stream_window_open_ = false, view_only_ = false;
+  bool control_mouse_ = false, enable_mouse_control_ = false, audio_capture_button_pressed_ = false;
+  bool ShownToUser() const { return wall_managed_ || stream_window_open_; }
+};
+
+void CheckOpenControlWindow() {
+  for (int bits = 0; bits < 64; ++bits) {
+    const auto flag = [bits](int index) { return (bits >> index & 1) != 0; };
+    const SessionFlags before{flag(0), flag(1), flag(2), flag(3), flag(4), flag(5)};
+    auto after = before;
+    OpenControlWindow(after);
+    const auto label = "session flags " + std::to_string(bits) + ": ";
+    Check(after.stream_window_open_ && after.wall_managed_ == before.wall_managed_ &&
+              after.view_only_ == before.view_only_, label + "opening the window only opens the window");
+    if (before.ShownToUser()) {
+      Check(after.control_mouse_ == before.control_mouse_ &&
+                after.enable_mouse_control_ == before.enable_mouse_control_ &&
+                after.audio_capture_button_pressed_ == before.audio_capture_button_pressed_,
+            label + "a session the user already had keeps its input and sound");
+    } else {
+      Check(after.control_mouse_ == !before.view_only_ && after.enable_mouse_control_ == !before.view_only_,
+            label + "a hidden session the user takes over must accept input unless it is view only");
+      Check(after.audio_capture_button_pressed_, label + "a hidden session the user takes over must have sound");
+    }
+  }
+}
+
 void CheckSessionState() {
   // Cả 64 tổ hợp, so với luật phát biểu theo hướng ngược lại: điều gì phải đúng ở mỗi kết luận.
   for (int bits = 0; bits < 64; ++bits) {
@@ -327,6 +357,7 @@ int main() {
   CheckEmptyOutcome();
   CheckClock();
   CheckStartMode();
+  CheckOpenControlWindow();
   CheckSessionState();
   CheckMessageLimits();
   for (unsigned seed = 0; seed < 400; ++seed) CheckLongMessages(seed);

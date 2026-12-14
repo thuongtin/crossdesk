@@ -8378,7 +8378,7 @@ void GuiApplication::SetSessionViewOnly(const std::shared_ptr<RemoteSession>& se
 }
 
 void GuiApplication::ShowStreamWindow(const std::shared_ptr<RemoteSession>& session) {
-  session->stream_window_open_ = true;
+  gui_detail::OpenControlWindow(*session);
   if (auto* view = FindStreamView(session->remote_id_)) {
     // Let the initial presentation install the display tabs and position the window.
     if (view->position_attempts > 0) return;

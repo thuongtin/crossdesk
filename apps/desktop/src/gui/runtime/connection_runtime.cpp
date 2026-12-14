@@ -1088,7 +1088,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     if (mode.OnWall()) props->wall_managed_ = true;
     MuteRemoteAudio(props);
   } else {
-    props->stream_window_open_ = true;
+    gui_detail::OpenControlWindow(*props);
   }
   if (!props->connection_established_) {
     if (!background) show_connection_status_window_ = true;
