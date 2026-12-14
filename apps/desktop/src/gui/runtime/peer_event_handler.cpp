@@ -609,6 +609,7 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
         {
           std::lock_guard lock(props->display_resolution_mutex_);
           props->display_resolution_ = {};
+          props->screen_matcher_ = {};
         }
         {
           std::lock_guard lock(props->remote_cursor_state_mutex_);

@@ -57,6 +57,13 @@ class RecordedDisplayRestoration {
   // ngồi ở host sẽ kẹt với chế độ của một phiên đã mất.
   template <typename Capture, typename Change>
   bool Apply(const DisplayResolutionPreference& before, DisplayResolution next, Capture capture, Change change) {
+    // Viewer xin lại kích thước gốc: trả đúng chế độ gốc, vì nhiều chế độ cùng kích thước khác tần số quét.
+    const auto held = Find(before.display_key);
+    if (held != entries_.end() && !held->orphan && held->original.resolution == next &&
+        restoration_.RestoreOne(before.display_key)) {
+      Settle();
+      return true;
+    }
     if (!Remember(before, next)) return false;
     const bool accepted = restoration_.Apply(before.display_key, std::move(capture), std::move(change));
     Settle();
@@ -121,23 +128,30 @@ class RecordedDisplayRestoration {
     return std::find(modes.begin(), modes.end(), mode) != modes.end();
   }
 
+  std::vector<Entry>::iterator Find(const std::string& display_key) {
+    return std::find_if(entries_.begin(), entries_.end(),
+                        [&](const auto& entry) { return entry.original.display_key == display_key; });
+  }
+
   bool Remember(const DisplayResolutionPreference& before, DisplayResolution next) {
     const auto previous = entries_;
-    auto found = std::find_if(entries_.begin(), entries_.end(), [&](const auto& entry) {
-      return entry.original.display_key == before.display_key;
-    });
-    // Sau khi ứng dụng chết, người ngồi ở host đã tự chọn chế độ khác: đó mới là chế độ gốc.
+    auto found = Find(before.display_key);
+    // Sau khi ứng dụng chết, màn hình đã về chế độ gốc hoặc người ngồi ở host đã tự chọn chế độ khác: chế độ
+    // đang chạy mới là chế độ gốc.
     if (found != entries_.end() && found->orphan && !restoration_.Holds(before.display_key) &&
-        !Includes(found->ours, before.resolution)) {
+        (before.resolution == found->original.resolution || !Includes(found->ours, before.resolution))) {
       entries_.erase(found);
       found = entries_.end();
     }
     if (found != entries_.end()) {
+      // Chỉ nhớ chế độ ứng dụng đã đặt. Người ngồi ở host có thể vừa tự đổi sang before: chết lúc này rồi mở
+      // lại thì phải để yên chế độ đó.
+      auto& ours = found->ours;
+      const bool still_ours = Includes(ours, before.resolution);
       // Phiên này kết thúc thì màn hình về chế độ tiến trình chết để lại, nên với mục đó phải nhớ mọi chế
       // độ đã qua, không chỉ hai chế độ của lần đổi gần nhất.
-      if (!found->orphan) found->ours.clear();
-      for (const auto& mode : {before.resolution, next})
-        if (!Includes(found->ours, mode)) found->ours.push_back(mode);
+      if (!found->orphan) ours = still_ours ? std::vector{before.resolution} : std::vector<DisplayResolution>{};
+      if (!Includes(ours, next)) ours.push_back(next);
     } else {
       // Nhường chỗ cho màn hình đang dùng: mục cũ nhất chưa trả được là của một màn hình đã rút lâu rồi.
       if (entries_.size() >= kMaxResolutionDisplays) {
@@ -146,7 +160,7 @@ class RecordedDisplayRestoration {
         if (orphan == entries_.end()) return false;
         entries_.erase(orphan);
       }
-      entries_.push_back({before, {before.resolution, next}, false, 0});
+      entries_.push_back({before, {next}, false, 0});
     }
     if (Write()) return true;
     entries_ = previous;

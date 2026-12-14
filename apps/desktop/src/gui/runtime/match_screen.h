@@ -14,7 +14,8 @@
 
 // "Match my screen": viewer chọn trong các chế độ host quảng bá chế độ hợp với cửa sổ phiên nhất, rồi
 // xin host đổi bằng đúng thông điệp của menu Resolution. Không có gì mới trên đường truyền, nên host
-// bản cũ cũng dùng được. Chỉ chạy trên luồng UI.
+// bản cũ cũng dùng được. Matcher thuộc về kết nối chứ không thuộc về cửa sổ phiên, nên đóng cửa sổ mà
+// kết nối còn thì màn hình host vẫn được trả lại; RemoteSession::display_resolution_mutex_ bảo vệ nó.
 namespace crossdesk::match_screen {
 
 // Vùng hình của cửa sổ phiên, tính bằng pixel vật lý, và hệ số phóng của màn hình viewer.
@@ -89,11 +90,11 @@ inline std::optional<DisplayResolution> Choose(const DisplayResolutionInfo& disp
 
 // Điều UI biết trong một nhịp.
 struct Session {
-  bool enabled = false;  // công tắc của thiết bị này
-  bool ready = false;    // đang kết nối, được quyền điều khiển và cửa sổ phiên đang chiếu hình
+  bool enabled = false;  // công tắc của thiết bị này đang bật, và cửa sổ phiên đang mở
+  bool ready = false;    // đang kết nối và được quyền điều khiển
   bool pending = false;  // một yêu cầu đổi độ phân giải đang chờ host trả lời
   int display = 0;       // tab đang chọn
-  Area area;
+  Area area;             // rỗng khi cửa sổ phiên đang bị thu nhỏ hoặc bị ẩn
 };
 
 // Quyết định lúc nào xin host đổi chế độ. Chỉ xin khi đích của chính viewer này đổi (đổi cỡ cửa sổ, đổi
@@ -107,34 +108,46 @@ class Matcher {
   // Gọi mỗi nhịp UI. Trả về yêu cầu cần gửi, hoặc nullopt.
   std::optional<DisplayResolutionChange> Observe(const Session& session,
                                                  const std::vector<DisplayResolutionInfo>& displays, int64_t now) {
-    // Mất kết nối thì host đã tự trả lại chế độ gốc, nên kết nối lại phải xin lại từ đầu.
-    if (!session.enabled || displays.empty()) target_.reset();
+    // Mất kết nối thì host đã tự trả lại chế độ gốc: kết nối lại phải xin lại từ đầu, và chế độ của lần
+    // kết nối trước không còn là của viewer này nữa.
+    if (displays.empty()) *this = Matcher();
+    if (!session.enabled) ForgetTarget();
+    else for (auto& [_, changed] : changed_) changed.returned = false;
     if (!session.ready || session.pending || displays.empty()) {
       // Yêu cầu đang chờ không xoá đích mới: cửa sổ đổi cỡ trong lúc chờ vẫn được xử lý sau đó.
       if (session.enabled && session.ready) Aim(session, displays, now);
       return std::nullopt;
     }
+    Confirm(displays);
     if (!session.enabled) return Undo(displays);
     const auto* display = Aim(session, displays, now);
     if (!display || handled_ || now - since_ < kSettleMs) return std::nullopt;
     handled_ = true;
     const auto mode = Choose(*display, session.area);
     if (!mode || *mode == display->current) return std::nullopt;
-    // Màn hình không còn ở chế độ viewer này đã xin: host từ chối, đã tự trả lại, hoặc người khác vừa đổi.
-    // Chế độ cần trả về khi tắt là chế độ đang có, không phải chế độ của lần xin cũ.
+    // Màn hình không ở chế độ nào viewer này đã đặt: host đã tự trả lại, hoặc người khác vừa đổi. Chế độ
+    // cần trả về khi tắt là chế độ đang có, không phải chế độ trước chuỗi yêu cầu cũ.
     auto& changed = changed_[display->display_key];
-    if (!(changed.applied == display->current)) changed.original = display->current;
-    changed.applied = *mode;
+    if (!changed.Owns(display->current)) changed.original = changed.applied = display->current;
+    changed.asked = *mode;
     return DisplayResolutionChange{display->display_id, display->display_key, *mode};
   }
 
   // Người dùng tự chọn một độ phân giải cố định: đó là chế độ họ muốn, đừng trả về chế độ trước đó.
   void Keep(const std::string& display_key) { changed_.erase(display_key); }
 
+  // Tab vừa tự đi theo màn hình host đang chiếu, vì viewer khác chọn nó. Người dùng viewer này chưa muốn
+  // gì mới, nên không đổi chế độ của màn hình người kia đang dùng, cho tới khi cửa sổ đổi cỡ hoặc người
+  // dùng tự chọn tab. Điều họ vừa muốn mà chưa kịp xin thì vẫn được xin.
+  void Follow(int display) { followed_ = display; }
+
  private:
   struct Changed {
     DisplayResolution original;  // chế độ trước chuỗi yêu cầu của viewer này
-    DisplayResolution applied;   // chế độ viewer này xin gần nhất
+    DisplayResolution applied;   // chế độ gần nhất đã thấy trên màn hình
+    DisplayResolution asked;     // chế độ xin gần nhất; host từ chối thì màn hình còn ở applied
+    bool returned = false;       // đã xin trả lại từ lúc tắt
+    bool Owns(const DisplayResolution& mode) const { return mode == applied || mode == asked; }
   };
   struct Target {
     std::string display_key;
@@ -146,26 +159,45 @@ class Matcher {
     const auto found = std::find_if(displays.begin(), displays.end(),
                                     [&](const auto& display) { return display.display_id == session.display; });
     if (found == displays.end() || session.area.width <= 0 || session.area.height <= 0) return nullptr;
-    if (!target_ || target_->display_key != found->display_key || !(target_->area == session.area)) {
+    const bool resized = !target_ || !(target_->area == session.area);
+    if (resized || target_->display_key != found->display_key) {
       target_ = Target{found->display_key, session.area};
       since_ = now;
-      handled_ = false;
+      if (resized || followed_ != session.display) handled_ = false;
     }
+    followed_.reset();
     return &*found;
   }
 
-  // Vừa tắt giữa phiên: trả từng màn hình về chế độ cũ, mỗi màn hình xin đúng một lần. Màn hình mà người
-  // khác đã đổi sang chế độ khác thì để yên.
+  void ForgetTarget() {
+    target_.reset();
+    followed_.reset();
+    handled_ = false;
+  }
+
+  // Host đã nhận yêu cầu gần nhất: chế độ trước đó không còn là của viewer này nữa.
+  void Confirm(const std::vector<DisplayResolutionInfo>& displays) {
+    for (const auto& display : displays) {
+      const auto found = changed_.find(display.display_key);
+      if (found == changed_.end()) continue;
+      auto& changed = found->second;
+      if (changed.returned && display.current == changed.original) changed_.erase(found);
+      else if (display.current == changed.asked) changed.applied = display.current;
+    }
+  }
+
+  // Vừa tắt giữa phiên, hoặc vừa đóng cửa sổ phiên: trả từng màn hình về chế độ cũ, mỗi màn hình xin
+  // đúng một lần. Host từ chối thì vẫn nhớ chế độ cũ cho lần bật rồi tắt sau. Màn hình mà người khác đã
+  // đổi sang chế độ khác thì để yên.
   std::optional<DisplayResolutionChange> Undo(const std::vector<DisplayResolutionInfo>& displays) {
-    while (!changed_.empty()) {
-      const auto [key, changed] = *changed_.begin();
-      changed_.erase(changed_.begin());
-      const auto found = std::find_if(displays.begin(), displays.end(),
-                                      [&, &key = key](const auto& display) { return display.display_key == key; });
-      if (found == displays.end() || !(found->current == changed.applied) || found->current == changed.original)
-        continue;
-      const DisplayResolutionChange change{found->display_id, key, changed.original};
-      if (SupportsDisplayResolution(*found, change)) return change;
+    for (const auto& display : displays) {
+      const auto found = changed_.find(display.display_key);
+      if (found == changed_.end() || found->second.returned) continue;
+      auto& changed = found->second;
+      changed.returned = true;
+      if (!changed.Owns(display.current) || display.current == changed.original) continue;
+      const DisplayResolutionChange change{display.display_id, display.display_key, changed.original};
+      if (SupportsDisplayResolution(display, change)) return change;
     }
     return std::nullopt;
   }
@@ -173,6 +205,7 @@ class Matcher {
   std::optional<Target> target_;
   int64_t since_ = 0;
   bool handled_ = false;
+  std::optional<int> followed_;
   std::map<std::string, Changed> changed_;
 };
 

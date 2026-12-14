@@ -107,18 +107,27 @@ MATCH_SCREEN_WIRING = {
         ("the switch of this device decides whether the host display follows the window",
          r"state\.enabled = remote_display_settings_\.MatchesScreen\(session\.device_preference_key_\);"),
         ("a view-only session never changes the host display",
-         r"state\.ready = session\.peer_ && !session\.closing_ && !session\.view_only_ && state\.area\.width > 0 &&"),
+         r"state\.ready = session\.peer_ && !session\.closing_ && !session\.view_only_ &&"),
+        ("a session without a window gives the host display back",
+         r"else\s*windowless\.push_back\(session\);[\s\S]*?"
+         r"for \(const auto& session : windowless\) RequestMatchScreen\(\*session, \{\}\);\n\}"),
+        ("a tab that followed the host is not a wish of this user",
+         r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
+         r"props->screen_matcher_\.Follow\(shown\);\s*\}\s*SelectStreamDisplay\(view, shown\);"),
         ("an automatic request is marked, so it never replaces the resolution the user picked",
          r"if \(!change \|\| !resolution\.Begin\(\*change, now, true\)\) return;"),
         ("picking a fixed resolution turns the switch off and keeps the picked mode",
-         r"view\.screen_matcher\.Keep\(view\.resolution_choices\.display_key\);\s*"
-         r"view\.window->invoke_save_match_screen\(false\);"),
+         r"view\.window->invoke_save_match_screen\(false\);\s*\{\s*"
+         r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
+         r"props->screen_matcher_\.Keep\(view\.resolution_choices\.display_key\);"),
         ("the record of changed displays is loaded at startup",
          r"LoadChangedDisplays\(path_manager_->GetCachePath\(\) / \"changed_displays\.json\"\);"),
     ],
     "apps/desktop/src/gui/runtime/peer_event_handler.cpp": [
         ("a matching session does not ask for the remembered resolution first",
          r"remote_display_settings_\.StartupResolutions\(props->device_preference_key_\)"),
+        ("a lost connection forgets what this viewer changed, as the host restores it by itself",
+         r"props->display_resolution_ = \{\};\s*props->screen_matcher_ = \{\};"),
     ],
     RESOLUTION_RUNTIME: [
         ("a display left changed by a killed run is restored before any new request",

@@ -77,7 +77,6 @@
 #include "runtime/privacy_control_state.h"
 #include "runtime/display_switch.h"
 #include "runtime/display_window_frame.h"
-#include "runtime/match_screen.h"
 #include "runtime/test_frame_export.h"
 #include "runtime/test_release_smoke.h"
 #if _WIN32
@@ -1328,7 +1327,6 @@ struct GuiApplication::StreamView {
   std::shared_ptr<slint::VectorModel<slint::SharedString>> resolution_model =
       std::make_shared<slint::VectorModel<slint::SharedString>>();
   DisplayResolutionInfo resolution_choices;
-  match_screen::Matcher screen_matcher;  // "Match my screen" của cửa sổ phiên này.
   struct DisplayWindow {
     explicit DisplayWindow(std::shared_ptr<gui_detail::DisplayWindowFrame> frame)
         : frame(std::move(frame)), presenter(this->frame->renderer, this->frame->stream) {
@@ -3666,12 +3664,11 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
         view.resolution_choices.display_id != props->selected_display_ ||
         index >= int(view.resolution_choices.modes.size())) return;
     // Chọn một độ phân giải cố định là thôi không muốn nó đi theo cửa sổ nữa.
-    if (remote_display_settings_.MatchesScreen(props->device_preference_key_)) {
-      view.screen_matcher.Keep(view.resolution_choices.display_key);
+    if (remote_display_settings_.MatchesScreen(props->device_preference_key_))
       view.window->invoke_save_match_screen(false);
-    }
     {
       std::lock_guard lock(props->display_resolution_mutex_);
+      props->screen_matcher_.Keep(view.resolution_choices.display_key);
       auto& state = props->display_resolution_;
       const DisplayResolutionChange selection{props->selected_display_,
           view.resolution_choices.display_key, view.resolution_choices.modes[index]};
@@ -6057,11 +6054,15 @@ void GuiApplication::SyncStreamCursor(StreamView& view) {
 
 void GuiApplication::SyncStreamWindows() {
   std::map<std::string, std::shared_ptr<RemoteSession>> open;
+  std::vector<std::shared_ptr<RemoteSession>> windowless;
   {
     std::shared_lock lock(remote_sessions_mutex_);
-    for (const auto& [id, session] : remote_sessions_)
+    for (const auto& [id, session] : remote_sessions_) {
       if (!session->closing_ && session->stream_window_open_ && session->was_connected_)
         open.emplace(id, session);
+      else
+        windowless.push_back(session);
+    }
   }
   for (auto it = ui_->streams.begin(); it != ui_->streams.end();) {
     auto session = open.find(it->first);
@@ -6083,6 +6084,8 @@ void GuiApplication::SyncStreamWindows() {
     if (created) InitializeStreamWindow(it->second);
     SyncStreamWindow(it->second);
   }
+  // Đóng cửa sổ phiên mà thiết bị vẫn còn trong DeskHub thì kết nối còn nguyên: cũng phải trả lại màn hình.
+  for (const auto& session : windowless) RequestMatchScreen(*session, {});
 }
 
 void GuiApplication::InitializeStreamWindow(StreamView& view) {
@@ -6329,25 +6332,35 @@ void GuiApplication::FollowHostDisplay(StreamView& view, int count) {
                                                 props->display_windows_.RoutesByDisplay(), auto_resume::NowMs());
   if (shown < 0 || view.display_windows.contains(shown)) return;
   LOG_INFO("The host of {} shows display {}, not {}; following it", props->remote_id_, shown + 1, selected + 1);
+  {
+    std::lock_guard lock(props->display_resolution_mutex_);
+    props->screen_matcher_.Follow(shown);
+  }
   SelectStreamDisplay(view, shown);
 }
 
 // "Match my screen" (runtime/match_screen.h): xin host đổi độ phân giải theo vùng hình của cửa sổ phiên.
 void GuiApplication::SyncMatchScreen(StreamView& view) {
-  auto& session = *view.session;
+  const auto& session = *view.session;
   match_screen::Session state;
   state.enabled = remote_display_settings_.MatchesScreen(session.device_preference_key_);
   view.window->set_match_screen(state.enabled);
   state.display = session.selected_display_;
   state.area = view.MatchArea();
-  state.ready = session.peer_ && !session.closing_ && !session.view_only_ && state.area.width > 0 &&
+  RequestMatchScreen(*view.session, state);
+}
+
+// Phiên không có cửa sổ thì state mặc định, tức là như vừa tắt công tắc: chỉ trả lại màn hình đã đổi.
+void GuiApplication::RequestMatchScreen(RemoteSession& session, match_screen::Session state) {
+  state.ready = session.peer_ && !session.closing_ && !session.view_only_ &&
                 session.connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
   {
     std::lock_guard lock(session.display_resolution_mutex_);
     auto& resolution = session.display_resolution_;
-    state.pending = resolution.pending;
     const auto now = SDL_GetTicks();
-    const auto change = view.screen_matcher.Observe(state, resolution.displays, int64_t(now));
+    resolution.Expire(now);
+    state.pending = resolution.pending;
+    const auto change = session.screen_matcher_.Observe(state, resolution.displays, int64_t(now));
     if (!change || !resolution.Begin(*change, now, true)) return;
   }
   SendDisplayResolutionRequest(session);

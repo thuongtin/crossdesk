@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "display_keeper_checks.h"
@@ -49,9 +50,16 @@ bool Contains(const std::vector<DisplayResolution>& modes, const DisplayResoluti
   return std::find(modes.begin(), modes.end(), mode) != modes.end();
 }
 
+// Ứng dụng chỉ xin kích thước, nên hệ điều hành tự chọn tần số quét; người ngồi ở host có thể dùng tần số khác.
+constexpr int kSessionRate = 60;
+const std::vector<int> kOwnerRates{60, 120, 144};
+
 struct Monitor {
   std::string key;
   DisplayResolution mode, owner_mode;
+  int rate = kSessionRate;
+  // Chế độ (kể cả tần số quét) mà phiên đang giữ để trả lại.
+  std::optional<std::pair<DisplayResolution, int>> captured;
   int density = 0;  // khác 0: màn hình báo cả số pixel (macOS)
   bool present = true;
   bool touched = false;  // người ngồi ở host đã đổi chế độ ngay trong lúc phiên đang giữ màn hình này
@@ -65,6 +73,7 @@ class Host {
       Monitor monitor;
       monitor.key = "sample-monitor-" + std::to_string(index);
       monitor.mode = monitor.owner_mode = Pick(kOwnerModes);
+      monitor.rate = kOwnerRates[rng_.Range(0, 2)];
       monitor.density = rng_.Range(0, 1) ? 2 : 0;
       monitors_.push_back(monitor);
     }
@@ -110,7 +119,10 @@ class Host {
   // Tiến trình mới: bộ nhớ trống, chỉ còn file và màn hình như tiến trình cũ để lại.
   void Start() {
     app_ = std::make_unique<RecordedDisplayRestoration>();
-    for (auto& monitor : monitors_) monitor.refusals_left = trouble_ ? rng_.Range(0, 2) : 0;
+    for (auto& monitor : monitors_) {
+      monitor.refusals_left = trouble_ ? rng_.Range(0, 2) : 0;
+      monitor.captured.reset();
+    }
     app_->Load(disk_, [this](const std::string& text) {
       MaybeKill();
       if (Trouble(12)) return false;
@@ -120,7 +132,7 @@ class Host {
     });
   }
 
-  bool SetMode(std::size_t index, DisplayResolution mode, bool restoring) {
+  bool SetMode(std::size_t index, DisplayResolution mode, bool restoring, int rate = kSessionRate) {
     auto& monitor = monitors_[index];
     MaybeKill();
     if (!monitor.present) return false;
@@ -129,6 +141,7 @@ class Host {
       return false;
     }
     monitor.mode = mode;
+    monitor.rate = rate;
     MaybeKill();
     return true;
   }
@@ -159,7 +172,7 @@ class Host {
     app_->Recover(Displays(), [&](const DisplayResolutionChange& change, std::optional<DisplayResolution> pixel_size) {
       const auto index = Index(change.display_key);
       const auto& monitor = monitors_[index];
-      ok_ &= Expect(Contains(kSessionModes, monitor.mode) || monitor.touched,
+      ok_ &= Expect(Contains(kSessionModes, monitor.mode),
                     At() + "replaced " + Text(monitor.mode) + ", which the person at the host chose");
       ok_ &= Expect(pixel_size.has_value() == (monitor.density != 0) &&
                         (!pixel_size || pixel_size->width == change.resolution.width * monitor.density),
@@ -173,15 +186,25 @@ class Host {
     if (displays.empty()) return;
     const auto& display = displays[rng_.Range(0, int(displays.size()) - 1)];
     const auto index = Index(display.display_key);
-    const auto before = monitors_[index].mode;
-    const auto next = Pick(kSessionModes);
+    auto& monitor = monitors_[index];
+    const auto before = monitor.mode;
+    const int rate = monitor.rate;
+    // Viewer cũng có thể xin lại đúng kích thước gốc, như khi tắt "Match my screen".
+    const auto captured = monitor.captured;
+    const bool back = captured && rng_.Range(0, 3) == 0;
+    const bool refused = monitor.refusals_left > 0;
+    const auto next = back ? captured->first : Pick(kSessionModes);
     bool changed = false;
-    const auto saved = disk_;
     const bool accepted = app_->Apply(
         display.CurrentPreference(), next,
         [&]() -> DisplayResolutionRestoration::Restore {
           if (Trouble(20)) return {};
-          return [this, index, before] { return SetMode(index, before, true); };
+          monitors_[index].captured = {before, rate};
+          return [this, index, before, rate] {
+            if (!SetMode(index, before, true, rate)) return false;
+            monitors_[index].captured.reset();
+            return true;
+          };
         },
         [&] {
           ok_ &= Expect(disk_.find(display.display_key) != std::string::npos,
@@ -189,8 +212,12 @@ class Host {
           changed = SetMode(index, next, false);
           return changed;
         });
-    ok_ &= Expect(accepted == changed, At() + "reported the wrong result of a change");
-    held_ |= accepted;
+    const bool returned = captured && !monitor.captured;
+    ok_ &= Expect(accepted == (changed || (back && returned)), At() + "reported the wrong result of a change");
+    ok_ &= Expect(!accepted || monitor.mode == next, At() + "accepted a change that never happened");
+    ok_ &= Expect(!accepted || !back || refused || monitor.rate == captured->second,
+                  At() + "went back to " + Text(next) + " at " + std::to_string(monitor.rate) + " Hz instead of " +
+                      std::to_string(captured ? captured->second : 0) + " Hz");
   }
 
   void Step() {
@@ -205,6 +232,7 @@ class Host {
         if (!monitor.present) return;
         if (!app_->Empty() || app_->NeedsRecovery()) monitor.touched = true;
         monitor.mode = monitor.owner_mode = Pick(kOwnerModes);
+        monitor.rate = kOwnerRates[rng_.Range(0, 2)];
         return;
       case 6: monitor.present = !monitor.present; return;
       default: throw Killed{};
@@ -216,7 +244,7 @@ class Host {
   std::vector<Monitor> monitors_;
   std::string disk_;
   std::unique_ptr<RecordedDisplayRestoration> app_;
-  bool trouble_ = true, held_ = false, ok_ = true;
+  bool trouble_ = true, ok_ = true;
 };
 
 DisplayResolutionInfo Sample(const std::string& key, DisplayResolution mode) {
@@ -275,6 +303,47 @@ bool Examples() {
   }
   ok &= Expect(recover(disk, 3, true) == 1 && display.current == chosen,
                "a second crash brought back a mode that its owner had replaced: " + Text(display.current));
+  // Giữa phiên người đó chọn một chế độ, viewer lại đổi, rồi người đó chọn lại đúng chế độ ấy: đó không phải
+  // chế độ do phiên đặt, nên ứng dụng chết lúc này thì lần mở sau để yên.
+  display.current = original;
+  {
+    RecordedDisplayRestoration app;
+    app.Load("", save);
+    ok &= Expect(change(app), "the first change was refused");
+    display.current = chosen;
+    ok &= Expect(change(app), "the second change was refused");
+    display.current = chosen;
+  }
+  ok &= Expect(recover(disk, 3, true) == 0 && display.current == chosen,
+               "replaced the mode that the person at the host chose during the session");
+  // Hai chế độ cùng kích thước khác tần số quét: xin lại kích thước gốc phải về đúng tần số gốc.
+  display.current = original;
+  int rate = 144;
+  {
+    RecordedDisplayRestoration app;
+    app.Load("", save);
+    const auto resize = [&](DisplayResolution next) {
+      const auto before = display.current;
+      const int before_rate = rate;
+      return app.Apply(display.CurrentPreference(), next,
+                       [&] {
+                         return DisplayResolutionRestoration::Restore([&, before, before_rate] {
+                           display.current = before;
+                           rate = before_rate;
+                           return true;
+                         });
+                       },
+                       [&] {
+                         display.current = next;
+                         rate = kSessionRate;
+                         return true;
+                       });
+    };
+    ok &= Expect(resize(matched) && rate == kSessionRate && !app.Empty(), "the change to the viewer's size was refused");
+    ok &= Expect(resize(original) && display.current == original && rate == 144 && app.Empty(),
+                 "asking for the original size came back at " + std::to_string(rate) + " Hz");
+  }
+  ok &= Expect(recover(disk, 3, true) == 0, "the mode that was already given back is still on disk");
   // Chế độ gốc không đặt lại được nữa: thử vài lần rồi thôi, không làm chớp màn hình mãi.
   display.current = matched;
   ok &= Expect(recover(crashed, 100, false) == RecordedDisplayRestoration::kMaxAttempts, "kept retrying forever");
