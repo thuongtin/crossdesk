@@ -100,6 +100,8 @@ LEAKY_ARTEFACT = "build/prove/CrossDesk.leaky"
 MACOS_UPDATE_PLATFORM = "apps/desktop/src/platform/macos/updater/update_platform.cpp"
 MACOS_USER_INSTALL = "apps/desktop/src/platform/macos/updater/user_install.cpp"
 MACOS_BUNDLE_INSTALL = "apps/desktop/src/platform/macos/updater/bundle_install.cpp"
+UPDATER_POSIX = "apps/desktop/src/platform/common/updater_posix.cpp"
+MACOS_UPDATE_SMOKE = "scripts/release/macos_update_smoke.py"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -180,6 +182,32 @@ SCENARIOS = [
     ("macos-bundle-install", 1, "new app that fails to start is left in place (no rollback)",
      [replace(MACOS_BUNDLE_INSTALL, "  RollBackBundle(staged);\n  Fail(BundleFailure::kLaunchFailed",
               "  Fail(BundleFailure::kLaunchFailed")], None),
+    ("macos-bundle-install", 1, "update in place on a volume that cannot swap folders atomically",
+     [replace(MACOS_BUNDLE_INSTALL, "  if (!SupportsAtomicSwap(parent)) return parent.string() + "
+              '" (no atomic folder swap on this volume)";\n', "")], None),
+    ("macos-bundle-install", 1, "bundle replaced without taking the swap lock",
+     [replace(MACOS_BUNDLE_INSTALL, "    lock.emplace(staged.bundle);\n", "")], None),
+    ("macos-bundle-install", 1, "no last check for a CrossDesk started right before the swap",
+     [replace(MACOS_BUNDLE_INSTALL, "    if (BundleRunning(staged.bundle))\n", "    if (false)\n")], None),
+    ("macos-bundle-install", 1, "previous version restored under a running new version",
+     [replace(MACOS_BUNDLE_INSTALL, "  if (BundleRunning(staged.bundle)) return false;\n", "")], None),
+    ("macos-bundle-install", 1, "lock file left by a dead updater still blocks launches",
+     [replace(MACOS_BUNDLE_INSTALL,
+              "  if (flock(fd.get(), LOCK_SH | LOCK_NB) == 0) return false;\n  return errno == EWOULDBLOCK;\n",
+              "  return true;\n")], None),
+    ("macos-bundle-install", 1, "swap lock file left unreadable to other users under umask 077",
+     [replace(MACOS_BUNDLE_INSTALL,
+              "    if (opened.st_uid == geteuid() && (opened.st_mode & 0777) != 0644) fchmod(fd.get(), 0644);\n",
+              "")], None),
+    ("macos-no-admin-prompt", 1, "MaintenanceActive ignores the user-level update's swap lock",
+     [replace(UPDATER_POSIX, "  if (macos::SwapInProgress(application)) return true;\n", "")], None),
+    ("py/scripts/release", 1, "update smoke picks a newer release that has no macOS package",
+     [replace(MACOS_UPDATE_SMOKE,
+              '        return any(asset.get("name") == mac_asset(tag) for asset in item.get("assets") or [])\n',
+              "        return True\n")], None),
+    ("py/scripts/release", 1, "update smoke picks a draft or pre-release",
+     [replace(MACOS_UPDATE_SMOKE, 'if not tag or tag in current or item.get("draft") or item.get("prerelease"):',
+              "if not tag or tag in current:")], None),
     ("build-path-wiring", 8, "build_macos.sh before the build-path scan (91756bd4^)",
      [overlay("91756bd4^", BUILD_MACOS)], None),
     ("build-path-wiring", 8, "remap flag that keeps debug info paths (-fmacro-prefix-map)",

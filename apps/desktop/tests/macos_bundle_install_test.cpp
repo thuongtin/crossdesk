@@ -7,7 +7,9 @@
 //
 // Cách chạy:
 //   macos_bundle_install_test [--seed <n>] [--rounds <n>]
-//       Mọi đường lỗi, rồi một vòng hoán vị có seed trên ma trận lỗi.
+//       Mọi đường lỗi, rồi một vòng hoán vị có seed trên ma trận lỗi. Test về volume không đổi chỗ
+//       nguyên tử được gắn một ảnh đĩa FAT nhỏ bằng hdiutil (không cần quyền quản trị, -nobrowse
+//       nên Finder không hiện gì).
 //   macos_bundle_install_test --smoke <bản trước.app> <gói mới.pkg> <phiên bản> [--sha256 <hex>]
 //       Cập nhật một bản sao của bản phát hành trước lên gói mới bằng đúng engine này, trong thư mục
 //       tạm, với Team ID đọc từ chữ ký của bản trước; rồi diễn tập rollback. Không đụng /Applications.
@@ -141,10 +143,110 @@ std::vector<fs::path> StagingDirectories(const fs::path& parent) {
   std::vector<fs::path> found;
   for (const auto& entry : fs::directory_iterator(parent)) {
     const auto name = entry.path().filename().string();
-    if (name.rfind(kStagingPrefix, 0) == 0 || name.find(".parked") != std::string::npos)
-      found.push_back(entry.path());
+    if (name.rfind(kStagingPrefix, 0) == 0) found.push_back(entry.path());
   }
   return found;
+}
+
+// Một tiến trình chạy từ executable của bundle, như CrossDesk của một phiên khác vừa được mở.
+class RunningApp {
+ public:
+  explicit RunningApp(const fs::path& bundle) {
+    std::string program = (bundle / "Contents" / "MacOS" / bundle.stem()).string();
+    std::string argument = "--fixture-wait";
+    char* argv[] = {program.data(), argument.data(), nullptr};
+    if (posix_spawn(&pid_, program.c_str(), nullptr, nullptr, argv, environ) != 0) {
+      pid_ = -1;
+      return;
+    }
+    const auto deadline = Clock::now() + std::chrono::seconds(10);
+    while (!(running_ = BundleRunning(bundle)) && Clock::now() < deadline)
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  ~RunningApp() {
+    if (pid_ <= 0) return;
+    kill(pid_, SIGKILL);
+    int status = 0;
+    while (waitpid(pid_, &status, 0) < 0 && errno == EINTR) {}
+  }
+  RunningApp(const RunningApp&) = delete;
+  RunningApp& operator=(const RunningApp&) = delete;
+  bool running() const { return running_; }
+
+ private:
+  pid_t pid_ = -1;
+  bool running_ = false;
+};
+
+// Một tiến trình khác giữ SwapLock của bundle, như một lần cập nhật đang chạy. Release() để nó
+// nhả khoá đàng hoàng; Crash() giết nó bằng SIGKILL, để lại tệp khoá như khi trình cập nhật chết.
+class LockHolder {
+ public:
+  explicit LockHolder(const fs::path& bundle) {
+    int ready[2];
+    int release[2];
+    if (pipe(ready) != 0) return;
+    if (pipe(release) != 0) {
+      close(ready[0]);
+      close(ready[1]);
+      return;
+    }
+    pid_ = fork();
+    if (pid_ == 0) {
+      close(ready[0]);
+      close(release[1]);
+      char state = '0';
+      try {
+        SwapLock lock(bundle, std::chrono::milliseconds(0));
+        state = '1';
+        (void)!write(ready[1], &state, 1);
+        char ignored = 0;
+        (void)!read(release[0], &ignored, 1);
+      } catch (const std::exception&) {
+        (void)!write(ready[1], &state, 1);
+      }
+      _exit(0);
+    }
+    close(ready[1]);
+    close(release[0]);
+    release_ = release[1];
+    char state = 0;
+    if (pid_ > 0 && read(ready[0], &state, 1) == 1) held_ = state == '1';
+    close(ready[0]);
+  }
+  ~LockHolder() { Release(); }
+  LockHolder(const LockHolder&) = delete;
+  LockHolder& operator=(const LockHolder&) = delete;
+  bool held() const { return held_; }
+  void Release() { Stop(false); }
+  void Crash() { Stop(true); }
+
+ private:
+  void Stop(bool crash) {
+    if (release_ >= 0) {
+      if (crash && pid_ > 0) kill(pid_, SIGKILL);
+      close(release_);
+      release_ = -1;
+    }
+    if (pid_ > 0) {
+      int status = 0;
+      while (waitpid(pid_, &status, 0) < 0 && errno == EINTR) {}
+      pid_ = -1;
+    }
+  }
+  pid_t pid_ = -1;
+  int release_ = -1;
+  bool held_ = false;
+};
+
+// Hỏi từ một tiến trình khác, như lần mở CrossDesk của người dùng khác hỏi MaintenanceActive.
+bool OtherProcessSeesLock(const fs::path& bundle) {
+  const pid_t child = fork();
+  if (child == 0) _exit(SwapLockHeld(bundle) ? 0 : 1);
+  if (child < 0) return false;
+  int status = 0;
+  while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+  return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 struct AppSpec {
@@ -267,11 +369,12 @@ bool SignatureValid(const fs::path& bundle, const fs::path& log) {
   return Tool({"/usr/bin/codesign", "--verify", "--strict", bundle.string()}, log);
 }
 
-// Bất biến sau mọi lần cập nhật hỏng: bản cũ còn nguyên, ký hợp lệ, không sót thư mục tạm.
+// Bất biến sau mọi lần cập nhật hỏng: bản cũ còn nguyên, ký hợp lệ, không sót thư mục tạm hay khoá.
 void ExpectUntouched(const fs::path& bundle, const fs::path& log, const std::string& name) {
   Expect(BundleVersion(bundle) == kOldVersion, name + ": the previous version stays installed");
   Expect(SignatureValid(bundle, log), name + ": the installed bundle keeps a valid signature");
   Expect(StagingDirectories(bundle.parent_path()).empty(), name + ": no staging folder is left behind");
+  Expect(!fs::exists(SwapLockPath(bundle)) && !SwapLockHeld(bundle), name + ": the swap lock is released");
 }
 
 struct Packages {
@@ -359,6 +462,32 @@ void TestSuccessAndRollback(Fixture& fixture, const Packages& packages) {
     Expect(!Update(packages.good, expected, bundle, TeamChecks(), &staged),
            "an upper-case SHA-256 from the feed is accepted");
     if (staged) DiscardBackup(*staged);
+  }
+  {
+    // Khoá giữ từ trước lúc đổi chỗ tới hết bước chạy thử, và tiến trình khác thấy nó: lần mở
+    // CrossDesk thường nào trong khoảng đó đều tự thoát thay vì chạy bản đang bị thay.
+    const auto bundle = fixture.Install(packages.old_app);
+    auto checks = TeamChecks();
+    bool seen_during_check = false;
+    checks.launch_check = [&seen_during_check](const fs::path& path, const std::string& version) {
+      seen_during_check = OtherProcessSeesLock(path);
+      return RunLaunchCheck(path, version);
+    };
+    std::optional<StagedBundle> staged;
+    Expect(!Update(packages.good, Expected(packages.good), bundle, checks, &staged), "a locked update installs");
+    Expect(seen_during_check, "another process sees the swap lock during the launch check");
+    Expect(!SwapLockHeld(bundle) && !fs::exists(SwapLockPath(bundle)),
+           "the swap lock is released and its file removed after the commit");
+    if (staged) {
+      {
+        // Bản mới đang chạy mà chưa xác nhận: không đưa bản cũ về dưới chân nó.
+        RunningApp app(bundle);
+        Expect(app.running() && !RestorePreviousVersion(*staged) && BundleVersion(bundle) == kNewVersion,
+               "RestorePreviousVersion leaves a running new version in place");
+      }
+      Expect(RestorePreviousVersion(*staged), "RestorePreviousVersion rolls back once the new version exits");
+      ExpectUntouched(bundle, fixture.log(), "RestorePreviousVersion");
+    }
   }
   {
     // Huỷ sau khi chuẩn bị (người dùng bấm Later): bản mới bị bỏ, bản cũ không bị đụng tới.
@@ -455,6 +584,20 @@ std::vector<Fault> Faults() {
                return c;
              }),
        F::kLaunchFailed},
+      {"another update holds the swap lock",
+       [](Fixture&, const Packages& packages, const fs::path& bundle) {
+         LockHolder holder(bundle);
+         Expect(holder.held(), "the other update holds the swap lock");
+         return Update(packages.good, Expected(packages.good), bundle, TeamChecks());
+       },
+       F::kSwapFailed},
+      {"CrossDesk starts again after the exit wait, before the swap",
+       [](Fixture&, const Packages& packages, const fs::path& bundle) {
+         RunningApp app(bundle);
+         Expect(app.running(), "the installed fixture app is running");
+         return Update(packages.good, Expected(packages.good), bundle, TeamChecks());
+       },
+       F::kSwapFailed},
       {"launch check throws",
        plain(good, expected,
              [] {
@@ -532,35 +675,120 @@ void TestBundleRunning(Fixture& fixture) {
   Expect(!BundleRunning(app), "BundleRunning is false after the app exits");
 }
 
+bool SwapFails(const fs::path& first, const fs::path& second) {
+  try {
+    SwapDirectories(first, second);
+  } catch (const BundleInstallError& error) {
+    return error.failure() == BundleFailure::kSwapFailed;
+  }
+  return false;
+}
+
 void TestSwap(Fixture& fixture) {
   const auto parent = fixture.work() / "swap";
   const auto first = parent / "staging" / "CrossDesk.app";
   const auto second = parent / "CrossDesk.app";
   WriteFile(first / "marker", "first");
   WriteFile(second / "marker", "second");
-  SwapDirectories(first, second, false);
+  Expect(SupportsAtomicSwap(parent), "the fixture volume (APFS) swaps folders atomically");
+  SwapDirectories(first, second);
   Expect(ReadFile(second / "marker") == "first" && ReadFile(first / "marker") == "second",
-         "the three-rename swap exchanges the folders");
-  Expect(!fs::exists(first.string() + ".parked"), "the three-rename swap leaves no parked folder");
-  SwapDirectories(first, second, true);
+         "the atomic swap exchanges the folders");
+  SwapDirectories(first, second);
   Expect(ReadFile(second / "marker") == "second", "the atomic swap exchanges the folders back");
+  Expect(SwapFails(parent / "staging" / "Missing.app", second) && ReadFile(second / "marker") == "second",
+         "a failed swap reports kSwapFailed and moves nothing");
+}
 
-  const auto missing = parent / "staging" / "Missing.app";
-  bool threw = false;
-  try {
-    SwapDirectories(missing, second, true);
-  } catch (const BundleInstallError& error) {
-    threw = error.failure() == BundleFailure::kSwapFailed;
+// Volume không đổi chỗ nguyên tử được (FAT trong ảnh đĩa; HFS+ và exFAT cũng vậy): không cập nhật
+// tại chỗ, và nếu vẫn bị gọi thì không dời gì, nên đường cài không bao giờ vắng app.
+void TestVolumeWithoutAtomicSwap(Fixture& fixture) {
+  const auto image = fixture.work() / "fat.dmg";
+  const auto mount = fixture.work() / "fat";
+  fs::create_directories(mount);
+  if (!Tool({"/usr/bin/hdiutil", "create", "-quiet", "-size", "8m", "-fs", "MS-DOS", "-volname", "FIXTURE",
+             "-layout", "NONE", image.string()}, fixture.log()) ||
+      !Tool({"/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-noverify", "-mountpoint", mount.string(),
+             image.string()}, fixture.log())) {
+    Expect(false, "cannot mount the FAT fixture image; see " + fixture.log().string());
+    return;
   }
-  Expect(threw, "the atomic swap reports a missing folder as kSwapFailed");
-  threw = false;
-  try {
-    SwapDirectories(missing, second, false);
-  } catch (const BundleInstallError& error) {
-    threw = error.failure() == BundleFailure::kSwapFailed;
+  struct Detach {
+    fs::path mount;
+    fs::path log;
+    ~Detach() { Tool({"/usr/bin/hdiutil", "detach", "-quiet", "-force", mount.string()}, log); }
+  } detach{mount, fixture.log()};
+  const auto bundle = mount / "CrossDesk.app";
+  const auto incoming = mount / "staging" / "CrossDesk.app";
+  WriteFile(bundle / "marker", "installed");
+  WriteFile(incoming / "marker", "new");
+  Expect(!SupportsAtomicSwap(mount), "a FAT volume does not offer atomic folder swaps");
+  const auto blocker = InstallBlocker(bundle);
+  Expect(blocker.rfind(mount.string(), 0) == 0 && blocker.find("atomic") != std::string::npos,
+         "InstallBlocker refuses a volume without atomic swaps (got '" + blocker + "')");
+  Expect(SwapFails(incoming, bundle) && ReadFile(bundle / "marker") == "installed" &&
+             ReadFile(incoming / "marker") == "new",
+         "a swap on a FAT volume fails and moves neither folder");
+}
+
+void TestSwapLock(Fixture& fixture) {
+  const auto bundle = fixture.work() / "lock" / "CrossDesk.app";
+  fs::create_directories(bundle);
+  const auto lock_path = SwapLockPath(bundle);
+  Expect(lock_path.parent_path() == bundle.parent_path(), "the swap lock sits next to the bundle");
+  Expect(!SwapLockHeld(bundle), "no swap lock before an update");
+  const auto executable = bundle / "Contents" / "MacOS" / "CrossDesk";
+  Expect(!SwapInProgress(executable), "no swap in progress before an update");
+  {
+    SwapLock lock(bundle);
+    Expect(SwapLockHeld(bundle) && OtherProcessSeesLock(bundle), "a held swap lock is seen by every process");
+    // Đường MaintenanceActive dùng: từ executable bên trong bundle, như lúc CrossDesk khởi động.
+    Expect(SwapInProgress(executable), "a launch from inside the bundle sees the swap in progress");
+    Expect(!SwapInProgress(bundle / "Contents" / "Helpers" / "CrossDesk") &&
+               !SwapInProgress(bundle.parent_path() / "CrossDesk"),
+           "a path outside Contents/MacOS of a bundle never reports a swap");
+    bool refused = false;
+    try {
+      SwapLock second(bundle, std::chrono::milliseconds(200));
+    } catch (const BundleInstallError& error) {
+      refused = error.failure() == BundleFailure::kSwapFailed;
+    }
+    Expect(refused, "a second update cannot take a held swap lock");
   }
-  Expect(threw && ReadFile(second / "marker") == "second",
-         "a failed three-rename swap puts the installed folder back");
+  Expect(!SwapLockHeld(bundle) && !fs::exists(lock_path), "releasing the swap lock removes its file");
+  {
+    // Người dùng khác phải đọc được tệp khoá để lần mở CrossDesk của họ thấy nó, kể cả khi người
+    // cập nhật có umask 077.
+    const mode_t previous = umask(077);
+    SwapLock lock(bundle);
+    umask(previous);
+    struct stat info {};
+    Expect(stat(lock_path.c_str(), &info) == 0 && (info.st_mode & 0777) == 0644,
+           "the swap lock file is readable by every user even under umask 077");
+  }
+  {
+    LockHolder holder(bundle);
+    Expect(holder.held() && SwapLockHeld(bundle), "a lock held by another updater blocks launches");
+    holder.Crash();
+    Expect(fs::exists(lock_path) && !SwapLockHeld(bundle),
+           "an updater that dies releases its lock; the file it leaves blocks nothing");
+  }
+  {
+    SwapLock lock(bundle);
+    Expect(SwapLockHeld(bundle), "a new update takes over a lock file left by a dead updater");
+  }
+  Expect(!fs::exists(lock_path), "the taken-over lock file is removed on release");
+  // Một FIFO đặt sẵn ở tên khoá không được làm lần mở app bị treo, cũng không được coi là khoá.
+  Expect(mkfifo(lock_path.c_str(), 0644) == 0, "create a FIFO at the lock path");
+  Expect(!SwapLockHeld(bundle), "a FIFO at the lock path is not a held lock and does not hang");
+  bool refused = false;
+  try {
+    SwapLock lock(bundle);
+  } catch (const BundleInstallError& error) {
+    refused = error.failure() == BundleFailure::kSwapFailed;
+  }
+  Expect(refused, "an update refuses a FIFO at the lock path");
+  fs::remove(lock_path);
 }
 
 void TestStaleStaging(Fixture& fixture) {
@@ -615,7 +843,7 @@ void TestSeededPermutations(Fixture& fixture, const Packages& packages, unsigned
     if (staging.size() != 1) continue;
     StagedBundle staged{bundle, staging.front(), staging.front() / bundle.filename(), kNewVersion};
     if (random() % 2) {
-      RollBackBundle(staged);
+      Expect(RestorePreviousVersion(staged), label + ": the previous version is restored");
       ExpectUntouched(bundle, fixture.log(), label + " then rolled back");
     } else {
       DiscardBackup(staged);
@@ -634,6 +862,8 @@ int RunTests(unsigned seed, int rounds) {
   TestLaunchCheck(fixture, packages);
   TestBundleRunning(fixture);
   TestSwap(fixture);
+  TestVolumeWithoutAtomicSwap(fixture);
+  TestSwapLock(fixture);
   TestStaleStaging(fixture);
   TestSeededPermutations(fixture, packages, seed, rounds);
   if (g_failures != 0) {
@@ -683,7 +913,10 @@ int RunSmoke(const fs::path& previous, const fs::path& package, const std::strin
   ok = ok && BundleFingerprint(bundle) != old_fingerprint && SignedTeam(bundle) == team &&
        SignatureValid(bundle, fixture.log());
   std::cout << "smoke: installed after update " << BundleVersion(bundle) << " build " << BundleBuild(bundle) << '\n';
-  ok = ok && step("rollback rehearsal", [&] { RollBackBundle(staged); }) &&
+  // Quay lui qua đúng đường FinishWithoutPrivileges dùng: lấy khoá đổi chỗ, kiểm bản mới không chạy.
+  ok = ok && step("rollback rehearsal", [&] {
+         if (!RestorePreviousVersion(staged)) throw std::runtime_error("the new version is still running");
+       }) &&
        BundleFingerprint(bundle) == old_fingerprint && SignatureValid(bundle, fixture.log());
   std::cout << "smoke: installed after rollback " << BundleVersion(bundle) << " build " << BundleBuild(bundle)
             << '\n';
@@ -692,8 +925,8 @@ int RunSmoke(const fs::path& previous, const fs::path& package, const std::strin
          CommitBundle(staged, checks);
          DiscardBackup(staged);
        });
-  ok = ok && StagingDirectories(parent).empty() && BundleFingerprint(bundle) != old_fingerprint &&
-       SignedTeam(bundle) == team;
+  ok = ok && StagingDirectories(parent).empty() && !fs::exists(SwapLockPath(bundle)) &&
+       BundleFingerprint(bundle) != old_fingerprint && SignedTeam(bundle) == team;
   std::cout << "smoke: final " << BundleVersion(bundle) << " build " << BundleBuild(bundle) << ", team "
             << (SignedTeam(bundle) == team ? "matches" : "differs") << '\n';
   std::cout << (ok ? "SMOKE OK" : "SMOKE FAILED") << std::endl;
@@ -704,6 +937,11 @@ int RunSmoke(const fs::path& previous, const fs::path& package, const std::strin
 int main(int argc, char* argv[]) {
   if (argc == 2 && std::strcmp(argv[1], crossdesk::updater::kUpdateLaunchCheckArgument) == 0)
     return ActAsFixtureApplication();
+  // Vai CrossDesk đang mở trong một phiên khác: chạy tới khi bị giết.
+  if (argc == 2 && std::strcmp(argv[1], "--fixture-wait") == 0) {
+    std::this_thread::sleep_for(std::chrono::minutes(10));
+    return 0;
+  }
   try {
     if (argc >= 5 && std::strcmp(argv[1], "--smoke") == 0) {
       std::string sha256;

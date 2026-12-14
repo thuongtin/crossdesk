@@ -4,13 +4,15 @@
 macos-no-admin-prompt (tĩnh, mọi nền tảng): mã cập nhật không còn đường nào mở hộp thoại mật khẩu
 (osascript "with administrator privileges", Authorization Services, SMJobBless, sudo). Khi helper
 root không có, trình cập nhật phải đi đường không cần quyền quản trị, và khi thư mục cài khoá thì
-báo người dùng cách tự sửa bằng chuỗi đã dịch thay vì hỏi mật khẩu.
+báo người dùng cách tự sửa bằng chuỗi đã dịch thay vì hỏi mật khẩu. MaintenanceActive phải tôn
+trọng khoá đổi chỗ của đường không quyền quản trị, để CrossDesk không mở từ bundle đang bị thay.
 
 macos-bundle-install (chỉ macOS): biên dịch và chạy apps/desktop/tests/macos_bundle_install_test.cpp
 với seed cố định. Test dựng gói .pkg thật bằng pkgbuild, ký ad-hoc, rồi đi qua mọi đường lỗi của
 bundle_install.cpp (SHA-256 và kích thước lệch feed đã ký, chữ ký hỏng, Team ID thiếu hay lệch,
-signing identifier lệch, thư mục cài không ghi được, bản mới không chạy được) và một vòng hoán vị
-có seed; bất biến là bản đang cài luôn còn nguyên và không sót thư mục tạm.
+signing identifier lệch, thư mục cài không ghi được, volume không đổi chỗ nguyên tử được, lần cập
+nhật khác đang giữ khoá, CrossDesk mở lại ngay trước lúc đổi chỗ, bản mới không chạy được) và một
+vòng hoán vị có seed; bất biến là bản đang cài luôn còn nguyên, không sót thư mục tạm hay khoá.
 
 Smoke từ bản phát hành trước lên bản mới với chữ ký Developer ID thật nằm ở
 scripts/release/macos_update_smoke.py, chạy trong build_macos.sh khi ký.
@@ -35,6 +37,7 @@ MACOS_UPDATE_PLATFORM = f"{MACOS_UPDATER_DIR}/update_platform.cpp"
 USER_INSTALL = f"{MACOS_UPDATER_DIR}/user_install.cpp"
 BUNDLE_INSTALL = f"{MACOS_UPDATER_DIR}/bundle_install.cpp"
 BUNDLE_TEST = "apps/desktop/tests/macos_bundle_install_test.cpp"
+UPDATER_POSIX = "apps/desktop/src/platform/common/updater_posix.cpp"
 GUI_APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
 CATALOG = "localization/catalog.json"
 LOCKED_KEY = "update_install_location_locked"
@@ -110,6 +113,14 @@ def gate_macos_no_admin_prompt(context):
                         "so the app tells the user how to fix it")
     if not re.search(r"expected_team\s*=\s*CurrentTeamIdentifier\(\)", user_install):
         problems.append(f"{USER_INSTALL}: the expected Team ID must be read at runtime from the running app")
+
+    posix = strip_cxx_comments(gates.read_text(root, UPDATER_POSIX))
+    body = function_body(posix, "MaintenanceActive")
+    if body is None:
+        problems.append(f"{UPDATER_POSIX}: cannot find MaintenanceActive; update this gate")
+    elif "macos::SwapInProgress(application)" not in body:
+        problems.append(f"{UPDATER_POSIX}: MaintenanceActive ignores the user-level update's swap lock, so "
+                        "CrossDesk can start from a bundle that is being replaced")
 
     gui = gates.read_text(root, GUI_APPLICATION)
     if "kInstallLocationLocked" not in gui or LOCKED_KEY not in gui:

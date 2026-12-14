@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import plistlib
+import random
 import tempfile
 import unittest
 from unittest import mock
@@ -146,12 +147,20 @@ class ForbiddenImportsTest(unittest.TestCase):
         self.assertEqual(smoke.forbidden_imports("", smoke.PROMPT_IMPORTS), [])
 
 
+def release(tag, published, assets=None, **flags):
+    """Một release giả theo dạng của REST API; mặc định kèm gói Mac và gói Windows."""
+    if assets is None:
+        assets = [smoke.mac_asset(tag), f"crossdesk-windows-x64-{tag}.exe"]
+    return {"tag_name": tag, "published_at": published, "assets": [{"name": name} for name in assets],
+            "draft": False, "prerelease": False, **flags}
+
+
 class PickPreviousTest(unittest.TestCase):
     RELEASES = [
-        {"tagName": "v9.9.9-1-20991231", "publishedAt": "2099-12-31T00:00:00Z"},
-        {"tagName": "v9.9.8-2-20991230", "publishedAt": "2099-12-30T00:00:00Z"},
-        {"tagName": "v9.9.8-1-20991201", "publishedAt": "2099-12-01T00:00:00Z"},
-        {"tagName": "", "publishedAt": "2100-01-01T00:00:00Z"},
+        release("v9.9.9-1-20991231", "2099-12-31T00:00:00Z"),
+        release("v9.9.8-2-20991230", "2099-12-30T00:00:00Z"),
+        release("v9.9.8-1-20991201", "2099-12-01T00:00:00Z"),
+        release("", "2100-01-01T00:00:00Z"),
     ]
 
     def test_skips_the_release_being_built(self):
@@ -165,6 +174,38 @@ class PickPreviousTest(unittest.TestCase):
     def test_nothing_to_update_from(self):
         self.assertIsNone(smoke.pick_previous(self.RELEASES[:1], "9.9.9-1-20991231"))
         self.assertIsNone(smoke.pick_previous([], "1.0.0"))
+
+    def test_skips_a_newer_release_without_a_mac_package(self):
+        # Một bản chỉ phát hành cho Windows không được chặn smoke của bản Mac kế tiếp.
+        windows_only = release("v9.9.9-2-21000101", "2100-01-01T00:00:00Z",
+                               assets=["crossdesk-windows-x64-v9.9.9-2-21000101.exe"])
+        other_mac_name = release("v9.9.9-3-21000102", "2100-01-02T00:00:00Z",
+                                 assets=["crossdesk-macos-arm64-v9.9.9-1-20991231.pkg"])
+        releases = [other_mac_name, windows_only, *self.RELEASES]
+        self.assertEqual(smoke.pick_previous(releases, "10.0.0"), "v9.9.9-1-20991231")
+        self.assertIsNone(smoke.pick_previous([windows_only], "10.0.0"))
+
+    def test_skips_drafts_and_prereleases(self):
+        draft = release("v9.9.9-4-21000103", "2100-01-03T00:00:00Z", draft=True)
+        prerelease = release("v9.9.9-5-21000104", "2100-01-04T00:00:00Z", prerelease=True)
+        self.assertEqual(smoke.pick_previous([draft, prerelease, *self.RELEASES], "10.0.0"), "v9.9.9-1-20991231")
+
+    def test_seeded_releases_always_pick_the_newest_usable_one(self):
+        # Ma trận có seed: kết quả luôn là release mới nhất có đủ điều kiện, bất kể thứ tự danh sách.
+        rng = random.Random(20261214)
+        for _ in range(200):
+            releases = []
+            for index in range(rng.randint(0, 8)):
+                tag = f"v1.{index}.0-1-2099{index + 1:02d}01"
+                assets = [smoke.mac_asset(tag)] if rng.random() < 0.6 else [f"crossdesk-linux-x64-{tag}.deb"]
+                releases.append(release(tag, f"2099-{index + 1:02d}-01T00:00:00Z", assets=assets,
+                                        draft=rng.random() < 0.15, prerelease=rng.random() < 0.15))
+            rng.shuffle(releases)
+            current = rng.choice([item["tag_name"] for item in releases] or ["v0.0.0"])
+            usable = [item for item in releases if item["tag_name"] != current and not item["draft"]
+                      and not item["prerelease"] and item["assets"][0]["name"] == smoke.mac_asset(item["tag_name"])]
+            expected = max(usable, key=lambda item: item["published_at"])["tag_name"] if usable else None
+            self.assertEqual(smoke.pick_previous(releases, current), expected)
 
 
 class SnapshotTest(unittest.TestCase):

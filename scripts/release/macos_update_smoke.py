@@ -145,12 +145,26 @@ def forbidden_imports(nm_output, forbidden):
     return sorted(name for name in forbidden if name in symbols)
 
 
+def mac_asset(tag):
+    return f"crossdesk-macos-arm64-{tag}.pkg"
+
+
 def pick_previous(releases, version):
-    """Tag phát hành mới nhất khác bản đang build, từ `gh release list --json tagName,publishedAt`."""
+    """Tag phát hành mới nhất khác bản đang build và thật sự có gói macOS.
+
+    `releases` là JSON của REST API (`gh api repos/<repo>/releases`). Bỏ bản nháp, bản pre-release và
+    release không kèm gói Mac (ví dụ một bản chỉ phát hành cho Windows), vì smoke tải đúng gói đó.
+    """
     current = {version, "v" + version.lstrip("v")}
-    candidates = [item for item in releases if item.get("tagName") and item["tagName"] not in current]
-    candidates.sort(key=lambda item: item.get("publishedAt") or "", reverse=True)
-    return candidates[0]["tagName"] if candidates else None
+
+    def usable(item):
+        tag = item.get("tag_name")
+        if not tag or tag in current or item.get("draft") or item.get("prerelease"):
+            return False
+        return any(asset.get("name") == mac_asset(tag) for asset in item.get("assets") or [])
+
+    candidates = sorted(filter(usable, releases), key=lambda item: item.get("published_at") or "", reverse=True)
+    return candidates[0]["tag_name"] if candidates else None
 
 
 def snapshot(app):
@@ -189,7 +203,7 @@ def expand_app(package, directory):
 
 
 def previous_package(tag, cache):
-    asset = f"crossdesk-macos-arm64-{tag}.pkg"
+    asset = mac_asset(tag)
     target = cache / tag / asset
     if not target.is_file():
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -201,13 +215,12 @@ def previous_package(tag, cache):
 
 
 def latest_tag(version):
-    result = run(["gh", "release", "list", "-R", REPOSITORY, "--exclude-drafts", "--exclude-pre-releases",
-                  "--limit", "20", "--json", "tagName,publishedAt"], timeout=120)
+    result = run(["gh", "api", f"repos/{REPOSITORY}/releases?per_page=50"], timeout=120)
     if result.returncode != 0:
         raise RuntimeError(f"cannot list releases: {result.stderr.strip()[:200]}")
     tag = pick_previous(json.loads(result.stdout or "[]"), version)
     if not tag:
-        raise RuntimeError("no earlier release to update from")
+        raise RuntimeError("no earlier release with a crossdesk-macos-arm64 package to update from")
     return tag
 
 
@@ -384,7 +397,8 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--previous-app", help="an installed-style CrossDesk.app of the previous release")
     group.add_argument("--previous-pkg", help="the previous release .pkg")
-    group.add_argument("--previous-tag", help=f"a release tag of {REPOSITORY} (default: the latest)")
+    group.add_argument("--previous-tag",
+                       help=f"a release tag of {REPOSITORY} (default: the latest one with a macOS package)")
     parser.add_argument("--cache", default="~/build/crossdesk/previous-releases",
                         help="where downloaded previous releases are kept")
     parser.add_argument("--report", help="write the JSON report here")

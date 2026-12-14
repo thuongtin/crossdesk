@@ -64,13 +64,15 @@ int InstallWithoutPrivileges(const fs::path& job) {
   try {
     PublishReadyAndWait(job);
     // Phiên của người dùng khác có thể vẫn chạy bản đang cài; không thay bundle dưới chân nó.
+    // CommitBundle giữ SwapLock và kiểm lại lần cuối, nên lần mở nào chen vào sau bước này cũng
+    // không chạy bản đang bị thay.
     WaitForApplicationExit(application);
     committing = true;
     CommitBundle(staged, checks);
   } catch (const std::exception& error) {
     Log(std::string("user-level update failed: ") + error.what());
-    // Trước khi đổi chỗ thì bỏ bản mới. CommitBundle tự đưa bản cũ về khi bản mới không chạy; nếu
-    // chính việc đổi chỗ hỏng thì không xoá gì, vì thư mục tạm có thể đang giữ bản cũ.
+    // Trước CommitBundle thì bỏ bản mới ở đây. CommitBundle tự dọn khi hỏng trước lúc đổi chỗ, và
+    // tự đưa bản cũ về khi bản mới không chạy.
     if (!committing) DiscardBackup(staged);
     throw;
   }
@@ -103,11 +105,10 @@ bool FinishWithoutPrivileges(const fs::path& job, bool started) {
     return false;
   }
   // Bản mới vẫn đang chạy dù chưa xác nhận: không thay bundle dưới chân nó, giữ bản cũ để dọn sau.
-  if (BundleRunning(staged.bundle)) {
+  if (!RestorePreviousVersion(staged)) {
     Log("the new version is running but did not confirm startup; keeping " + staged.root.string());
     return false;
   }
-  RollBackBundle(staged);
   Log("the new version did not start; the previous version was restored");
   return true;
 }

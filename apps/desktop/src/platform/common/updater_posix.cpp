@@ -12,6 +12,10 @@
 #include <charconv>
 #endif
 
+#ifdef __APPLE__
+#include "platform/macos/updater/bundle_install.h"
+#endif
+
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -189,6 +193,11 @@ MaintenanceLock::~MaintenanceLock() {
 }
 
 bool MaintenanceActive(const fs::path& application) {
+#ifdef __APPLE__
+  // The user-level macOS update cannot publish the root-owned FIFO. Its lock
+  // sits next to the bundle, so launches by every user on this Mac honor it too.
+  if (macos::SwapInProgress(application)) return true;
+#endif
   const auto path = LockPrefix(application) + ".active";
   ScopedFd writer(open(path.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW));
   if (writer.value < 0) {

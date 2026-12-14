@@ -319,12 +319,14 @@ khi thử đường này.
 
 Các bước, theo thứ tự; bước nào không qua thì dừng trước khi đụng vào bản đang cài:
 
-1. **Vị trí ghi được**: chỉ nhận `/Applications/CrossDesk.app`. `InstallBlocker` đòi `/Applications` ghi được
-   (kể cả luật sticky bit), mọi thư mục trong bundle ghi được và không mục nào có cờ immutable hay append-only.
-   Không thỏa thì trình nâng cấp dừng và ứng dụng hiện thông báo `update_install_location_locked`: bật CrossDesk
-   trong **System Settings > General > Login Items & Extensions > Allow in the Background** rồi thử lại, hoặc tải
-   gói cài và mở nó. Gói PKG cài bundle thuộc `root:wheel`, nên với bản cài bằng PKG đường này gần như luôn dừng
-   ở đây; nó dành cho bundle mà người dùng tự kéo vào `/Applications`. Không bao giờ hỏi mật khẩu thay cho việc này.
+1. **Vị trí ghi được**: chỉ nhận `/Applications/CrossDesk.app`. `InstallBlocker` đòi `/Applications` ghi được (kể
+   cả luật sticky bit), mọi thư mục trong bundle ghi được và không mục nào có cờ immutable hay append-only. Volume
+   chứa nó phải đổi chỗ hai thư mục được trong một bước (`VOL_CAP_INT_RENAME_SWAP`, APFS có; HFS+, FAT và exFAT
+   không), vì không có cách đổi nào khác mà đường cài không vắng ứng dụng trong chốc lát. Không thỏa thì trình nâng
+   cấp dừng và ứng dụng hiện thông báo `update_install_location_locked`: bật CrossDesk trong **System Settings >
+   General > Login Items & Extensions > Allow in the Background** rồi thử lại, hoặc tải gói cài và mở nó. Gói PKG
+   cài bundle thuộc `root:wheel`, nên với bản cài bằng PKG đường này gần như luôn dừng ở đây; nó dành cho bundle mà
+   người dùng tự kéo vào `/Applications`. Không bao giờ hỏi mật khẩu thay cho việc này.
 2. **Feed**: envelope Ed25519 được kiểm lại; gói được chép vào thư mục tạm `.crossdesk-update-XXXXXX` cạnh bundle
    (`mkdtemp`, 0700, cùng volume) và kích thước cùng SHA-256 được so trên chính bản chép đó với envelope.
 3. **Chữ ký**: `pkgutil --expand-full` bung gói, `ditto --noqtn` dựng bundle mới trong thư mục tạm, rồi
@@ -333,13 +335,18 @@ Các bước, theo thứ tự; bước nào không qua thì dừng trước khi 
    nâng cấp đang chạy (không hardcode, không ghi vào kho mã), và cùng signing identifier với bản đang cài. Trình
    nâng cấp không có chữ ký Developer ID thì không cập nhật được bằng đường này.
 5. **Đổi chỗ**: sau khi chương trình chính xác nhận cài và thoát (`ready` rồi `commit` như helper) và không còn
-   phiên người dùng nào chạy bản cũ (chờ tối đa 45 giây), `renamex_np(RENAME_SWAP)` đổi bundle cũ và mới trong
-   một bước; volume không hỗ trợ thì dùng ba lần rename. Bản cũ nằm lại trong thư mục tạm làm bản dự phòng.
-6. **Chạy thử và quay lui**: bản mới được chạy với `--update-launch-check` và phải in đúng phiên bản trong
-   envelope trong 30 giây, không thì bản cũ được đổi về ngay. Sau khi trình nâng cấp mở lại ứng dụng, nếu bản mới
-   không xác nhận khởi động trong 90 giây và cũng không còn chạy thì `FinishWithoutPrivileges` đưa bản cũ về;
-   xác nhận được thì bản dự phòng bị xóa. Thư mục `.crossdesk-update-*` của người dùng bị bỏ lại quá một giờ được
-   dọn ở lần cập nhật sau.
+   phiên người dùng nào chạy bản cũ (chờ tối đa 45 giây), trình nâng cấp giữ khóa `flock` trên tệp
+   `/Applications/.CrossDesk.app.update-lock`, kiểm lại lần cuối rằng không ai vừa mở CrossDesk, rồi
+   `renamex_np(RENAME_SWAP)` đổi bundle cũ và mới trong một bước; đổi không được thì không dời gì cả. Bản cũ nằm
+   lại trong thư mục tạm làm bản dự phòng. Khóa này thay cho khóa bảo trì gốc root mà đường không quyền không tạo
+   được: `MaintenanceActive` thấy nó, nên lần mở CrossDesk thường của mọi người dùng trên máy tự thoát cho tới khi
+   chạy thử xong. Khóa nhả theo tiến trình, nên trình nâng cấp chết giữa chừng không chặn lần mở sau; tệp còn sót
+   lại không chặn gì và lần cập nhật sau dùng lại nó.
+6. **Chạy thử và quay lui**: bản mới được chạy với `--update-launch-check` (vẫn trong khóa) và phải in đúng phiên
+   bản trong envelope trong 30 giây, không thì bản cũ được đổi về ngay. Sau khi trình nâng cấp mở lại ứng dụng, nếu
+   bản mới không xác nhận khởi động trong 90 giây và cũng không còn chạy thì `FinishWithoutPrivileges` lấy lại
+   khóa, kiểm bản mới vẫn không chạy rồi mới đưa bản cũ về; xác nhận được thì bản dự phòng bị xóa. Thư mục
+   `.crossdesk-update-*` của người dùng bị bỏ lại quá một giờ được dọn ở lần cập nhật sau.
 
 Đường này chỉ thay bundle: helper, driver micrô ảo và LaunchAgent chỉ đổi khi cài PKG (bằng helper hoặc tay).
 

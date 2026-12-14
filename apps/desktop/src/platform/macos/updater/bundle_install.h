@@ -68,8 +68,11 @@ struct StagedBundle {
 inline constexpr char kStagingPrefix[] = ".crossdesk-update-";
 
 // Chuỗi rỗng khi đổi chỗ bundle được bằng quyền hiện tại; ngược lại là đường dẫn đầu tiên chặn
-// việc đó (thư mục cha hay thư mục con không ghi được, cờ immutable, sticky bit).
+// việc đó (thư mục cha hay thư mục con không ghi được, cờ immutable, sticky bit, hoặc volume không
+// đổi chỗ hai thư mục nguyên tử được, như HFS+, FAT hay exFAT).
 std::string InstallBlocker(const fs::path& bundle);
+// Volume chứa directory có hỗ trợ renamex_np(RENAME_SWAP) hay không (APFS có).
+bool SupportsAtomicSwap(const fs::path& directory);
 std::string FileSha256(const fs::path& file);
 // Team ID trong chữ ký Developer ID còn hợp lệ của bundle, rỗng với bản chưa ký hay ký ad-hoc.
 std::string SignedTeam(const fs::path& bundle);
@@ -78,17 +81,48 @@ std::string SigningIdentifier(const fs::path& bundle);
 // Chạy bản mới với --update-launch-check, chờ tối đa timeout, so phiên bản in ra.
 bool RunLaunchCheck(const fs::path& bundle, const std::string& version,
                     std::chrono::milliseconds timeout = std::chrono::seconds(30));
-// Đổi chỗ hai thư mục. atomic=false dùng ba lần rename, cho volume không hỗ trợ RENAME_SWAP.
-void SwapDirectories(const fs::path& first, const fs::path& second, bool atomic = true);
+// Đổi chỗ hai thư mục bằng một lần renamex_np(RENAME_SWAP). Không có đường dự phòng: hỏng thì
+// chưa có gì bị dời, và đường cài không bao giờ vắng app, kể cả khi máy tắt giữa chừng.
+void SwapDirectories(const fs::path& first, const fs::path& second);
+
+// Khoá báo rằng một lần cập nhật không cần quyền đang thay bundle. Tệp khoá nằm cạnh bundle
+// (.<tên bundle>.update-lock) nên mọi người dùng trên máy đều thấy; MaintenanceActive đọc nó, và
+// lần mở CrossDesk thường nào thấy khoá đang giữ đều tự thoát. Khoá là flock, tự nhả khi tiến
+// trình chết; tệp bị xoá khi nhả khoá.
+class SwapLock {
+ public:
+  // Chờ tối đa wait khi người khác đang giữ hay đang đọc khoá; hết hạn thì ném kSwapFailed.
+  explicit SwapLock(const fs::path& bundle, std::chrono::milliseconds wait = std::chrono::seconds(2));
+  ~SwapLock();
+  SwapLock(const SwapLock&) = delete;
+  SwapLock& operator=(const SwapLock&) = delete;
+
+ private:
+  fs::path path_;
+  int fd_ = -1;
+};
+fs::path SwapLockPath(const fs::path& bundle);
+// Có lần cập nhật nào đang giữ khoá của bundle hay không. Không có tệp khoá, hay tệp còn sót lại
+// từ một tiến trình đã chết, đều là không.
+bool SwapLockHeld(const fs::path& bundle);
+// Có lần cập nhật nào đang thay bundle chứa executable này (.../X.app/Contents/MacOS/X) không.
+// MaintenanceActive hỏi hàm này, nên lần mở CrossDesk thường của mọi người dùng trên máy đều tự
+// thoát trong lúc đổi chỗ. Đường dẫn không nằm trong một bundle thì luôn là không.
+bool SwapInProgress(const fs::path& executable);
 
 // Kiểm quyền ghi, sao chép và kiểm gói, bung payload, kiểm chữ ký và Team ID. Bản đang cài chưa
 // bị đụng tới. Lỗi nào cũng xoá sạch thư mục tạm rồi ném BundleInstallError.
 StagedBundle PrepareBundle(const fs::path& package, const ExpectedPackage& expected,
                            const fs::path& bundle, const BundleChecks& checks);
-// Đổi chỗ rồi chạy thử bản mới. Bản mới không chạy được thì đổi lại, xoá bản mới và ném lỗi.
+// Giữ SwapLock, kiểm lần cuối rằng không tiến trình nào chạy từ bundle, đổi chỗ rồi chạy thử bản
+// mới. Hỏng trước khi đổi chỗ thì xoá thư mục tạm, bản đang cài còn nguyên. Bản mới không chạy
+// được thì đổi lại, xoá bản mới và ném lỗi.
 void CommitBundle(const StagedBundle& staged, const BundleChecks& checks);
-// Đưa bản cũ về chỗ sau một lần CommitBundle thành công, rồi xoá thư mục tạm.
+// Đưa bản cũ về chỗ sau một lần CommitBundle thành công, rồi xoá thư mục tạm. Không lấy khoá.
 void RollBackBundle(const StagedBundle& staged);
+// RollBackBundle trong SwapLock, sau khi chắc không tiến trình nào chạy từ bundle. Trả false và
+// không đụng gì khi bản mới đang chạy.
+bool RestorePreviousVersion(const StagedBundle& staged);
 // Bản mới đã chạy: xoá bản cũ đang giữ trong thư mục tạm.
 void DiscardBackup(const StagedBundle& staged);
 // Xoá thư mục tạm cũ hơn max_age do lần cập nhật trước bỏ lại.

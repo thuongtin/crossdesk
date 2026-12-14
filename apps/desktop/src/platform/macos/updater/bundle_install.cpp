@@ -11,6 +11,8 @@
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/attr.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -19,6 +21,8 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <optional>
+#include <thread>
 #include <vector>
 
 extern char** environ;
@@ -45,6 +49,11 @@ class ScopedFd {
   ScopedFd(const ScopedFd&) = delete;
   ScopedFd& operator=(const ScopedFd&) = delete;
   int get() const { return value_; }
+  int release() {
+    const int value = value_;
+    value_ = -1;
+    return value;
+  }
   void reset() {
     if (value_ >= 0) close(value_);
     value_ = -1;
@@ -223,6 +232,9 @@ std::string InstallBlocker(const fs::path& bundle) {
   struct stat bundle_info {};
   if (lstat(parent.c_str(), &parent_info) != 0 || access(parent.c_str(), W_OK) != 0)
     return parent.string();
+  // Không đổi chỗ nguyên tử được thì không cập nhật tại chỗ: dời bản cũ đi rồi mới đưa bản mới vào
+  // sẽ để đường cài trống, và máy tắt đúng lúc đó thì CrossDesk biến mất.
+  if (!SupportsAtomicSwap(parent)) return parent.string() + " (no atomic folder swap on this volume)";
   if (lstat(bundle.c_str(), &bundle_info) != 0 || !S_ISDIR(bundle_info.st_mode))
     return bundle.string();
   // Trong thư mục có sticky bit, chỉ chủ sở hữu của mục hoặc của thư mục mới đổi tên được.
@@ -244,6 +256,78 @@ std::string InstallBlocker(const fs::path& bundle) {
       return it->path().string();
   }
   return error ? bundle.string() : std::string();
+}
+
+bool SupportsAtomicSwap(const fs::path& directory) {
+  struct attrlist request {};
+  request.bitmapcount = ATTR_BIT_MAP_COUNT;
+  request.volattr = ATTR_VOL_INFO | ATTR_VOL_CAPABILITIES;
+  struct {
+    u_int32_t length;
+    vol_capabilities_attr_t capabilities;
+  } __attribute__((aligned(4), packed)) reply {};
+  if (getattrlist(directory.c_str(), &request, &reply, sizeof(reply), 0) != 0) return false;
+  // HFS+ không khai báo bit này (valid = 0) và từ chối RENAME_SWAP, nên phải đòi cả hai mặt nạ.
+  const auto valid = reply.capabilities.valid[VOL_CAPABILITIES_INTERFACES];
+  const auto supported = reply.capabilities.capabilities[VOL_CAPABILITIES_INTERFACES];
+  return (valid & supported & VOL_CAP_INT_RENAME_SWAP) != 0;
+}
+
+fs::path SwapLockPath(const fs::path& bundle) {
+  return bundle.parent_path() / ("." + bundle.filename().string() + ".update-lock");
+}
+
+SwapLock::SwapLock(const fs::path& bundle, std::chrono::milliseconds wait) : path_(SwapLockPath(bundle)) {
+  const auto deadline = Clock::now() + wait;
+  while (true) {
+    // Mở chỉ đọc vẫn flock được, nên tệp do người dùng khác để lại không chặn ta.
+    ScopedFd fd(open(path_.c_str(), O_RDONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644));
+    struct stat opened {};
+    if (fd.get() < 0 || fstat(fd.get(), &opened) != 0 || !S_ISREG(opened.st_mode))
+      Fail(BundleFailure::kSwapFailed, "Cannot open the update lock " + path_.string());
+    // umask 077 của người tạo sẽ khiến người dùng khác không mở được tệp để hỏi khoá, và lần mở
+    // CrossDesk của họ không thấy lần cập nhật này. Chỉ chủ tệp đổi được quyền.
+    if (opened.st_uid == geteuid() && (opened.st_mode & 0777) != 0644) fchmod(fd.get(), 0644);
+    if (flock(fd.get(), LOCK_EX | LOCK_NB) == 0) {
+      // Lần cập nhật trước có thể đã xoá tệp sau khi ta mở nó: chỉ nhận khoá trên đúng tệp đang
+      // mang tên này, nếu không thì mở lại.
+      struct stat current {};
+      if (lstat(path_.c_str(), &current) == 0 && current.st_dev == opened.st_dev &&
+          current.st_ino == opened.st_ino) {
+        fd_ = fd.release();
+        return;
+      }
+      continue;
+    }
+    if (errno != EWOULDBLOCK || Clock::now() >= deadline)
+      Fail(BundleFailure::kSwapFailed, "Another CrossDesk update is replacing " + bundle.string());
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+}
+
+SwapLock::~SwapLock() {
+  if (fd_ < 0) return;
+  // Xoá trước khi nhả: ai mở được tên này sau đó đều gặp tệp mới hoặc không gặp gì.
+  unlink(path_.c_str());
+  close(fd_);
+}
+
+bool SwapLockHeld(const fs::path& bundle) {
+  // O_NONBLOCK: một FIFO đặt sẵn ở tên này không làm lần mở app bị treo.
+  ScopedFd fd(open(SwapLockPath(bundle).c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
+  struct stat info {};
+  if (fd.get() < 0 || fstat(fd.get(), &info) != 0 || !S_ISREG(info.st_mode)) return false;
+  if (flock(fd.get(), LOCK_SH | LOCK_NB) == 0) return false;
+  return errno == EWOULDBLOCK;
+}
+
+bool SwapInProgress(const fs::path& executable) {
+  const auto macos = executable.parent_path();
+  const auto contents = macos.parent_path();
+  const auto bundle = contents.parent_path();
+  if (macos.filename() != "MacOS" || contents.filename() != "Contents" || bundle.extension() != ".app")
+    return false;
+  return SwapLockHeld(bundle);
 }
 
 std::string FileSha256(const fs::path& file) {
@@ -302,25 +386,10 @@ bool RunLaunchCheck(const fs::path& bundle, const std::string& version,
   }
 }
 
-void SwapDirectories(const fs::path& first, const fs::path& second, bool atomic) {
-  if (atomic) {
-    if (renamex_np(first.c_str(), second.c_str(), RENAME_SWAP) == 0) return;
-    if (errno != ENOTSUP && errno != EINVAL)
-      Fail(BundleFailure::kSwapFailed, "Cannot replace " + second.string() + ": " + std::strerror(errno));
-  }
-  // Volume không hỗ trợ RENAME_SWAP: dời bản thứ hai sang chỗ đỗ, đưa bản thứ nhất vào, rồi đưa
-  // bản đang đỗ về chỗ của bản thứ nhất. Mỗi bước hỏng đều được hoàn tác nếu còn hoàn tác được.
-  const auto parking = first.parent_path() / (first.filename().string() + ".parked");
-  if (rename(second.c_str(), parking.c_str()) != 0)
-    Fail(BundleFailure::kSwapFailed, "Cannot move " + second.string() + ": " + std::strerror(errno));
-  if (rename(first.c_str(), second.c_str()) != 0) {
-    const int saved = errno;
-    rename(parking.c_str(), second.c_str());
-    Fail(BundleFailure::kSwapFailed, "Cannot replace " + second.string() + ": " + std::strerror(saved));
-  }
-  if (rename(parking.c_str(), first.c_str()) != 0)
-    Fail(BundleFailure::kSwapFailed, "Cannot keep the previous version at " + first.string() +
-                                         ": " + std::strerror(errno));
+void SwapDirectories(const fs::path& first, const fs::path& second) {
+  if (renamex_np(first.c_str(), second.c_str(), RENAME_SWAP) == 0) return;
+  const int saved = errno;
+  Fail(BundleFailure::kSwapFailed, "Cannot replace " + second.string() + ": " + std::strerror(saved));
 }
 
 StagedBundle PrepareBundle(const fs::path& package, const ExpectedPackage& expected,
@@ -380,7 +449,19 @@ StagedBundle PrepareBundle(const fs::path& package, const ExpectedPackage& expec
 }
 
 void CommitBundle(const StagedBundle& staged, const BundleChecks& checks) {
-  SwapDirectories(staged.incoming, staged.bundle);
+  std::optional<SwapLock> lock;
+  try {
+    // Khoá trước rồi mới kiểm: lần mở nào sau khi có khoá đều tự thoát, lần mở nào lọt trước đó
+    // (kể cả của người dùng khác) thì BundleRunning thấy.
+    lock.emplace(staged.bundle);
+    if (BundleRunning(staged.bundle))
+      Fail(BundleFailure::kSwapFailed, "CrossDesk started again before the update could replace it");
+    SwapDirectories(staged.incoming, staged.bundle);
+  } catch (const std::exception&) {
+    // Chưa có gì bị dời: bỏ bản mới đang dựng, bản đang cài còn nguyên.
+    RemoveTree(staged.root);
+    throw;
+  }
   bool started = false;
   try {
     started = checks.launch_check ? checks.launch_check(staged.bundle, staged.version)
@@ -396,6 +477,13 @@ void CommitBundle(const StagedBundle& staged, const BundleChecks& checks) {
 void RollBackBundle(const StagedBundle& staged) {
   SwapDirectories(staged.incoming, staged.bundle);
   RemoveTree(staged.root);
+}
+
+bool RestorePreviousVersion(const StagedBundle& staged) {
+  SwapLock lock(staged.bundle);
+  if (BundleRunning(staged.bundle)) return false;
+  RollBackBundle(staged);
+  return true;
 }
 
 void DiscardBackup(const StagedBundle& staged) { RemoveTree(staged.root); }
