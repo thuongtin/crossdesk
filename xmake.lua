@@ -114,6 +114,34 @@ if os.isdir(path.join(diagnostics_dir, "tests")) then
     target_end()
 end
 
+-- Wake-on-LAN: magic packet, signed wake records and the choice of a relay. The
+-- desktop app and the CLI share it. It has no crypto; callers pass sign and verify.
+local wake_dir = path.join(source_dir, "libs/wake")
+
+target("crossdesk_wake")
+    set_kind("static")
+    set_languages("c++20")
+    add_packages("nlohmann_json")
+    add_includedirs(path.join(wake_dir, "include"), {public = true})
+    add_files(path.join(wake_dir, "src/*.cpp"))
+    if is_plat("windows") then
+        add_syslinks("iphlpapi", "ws2_32", {public = true})
+    elseif is_plat("macosx") then
+        add_frameworks("CoreFoundation", "SystemConfiguration", {public = true})
+    end
+target_end()
+
+if os.isdir(path.join(wake_dir, "tests")) then
+    target("crossdesk_wake_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wake")
+        add_packages("nlohmann_json")
+        add_files(path.join(wake_dir, "tests/*.cpp"))
+    target_end()
+end
+
 -- CLI source packages omit tests; full checkouts retain these existing targets.
 if os.isdir(path.join(wire_dir, "tests")) then
     target("crossdesk_wire_test")

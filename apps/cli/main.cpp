@@ -1,6 +1,7 @@
 #include "terminal_io.h"
 #include "agent.h"
 #include "diagnostic_summary.h"
+#include "wake_command.h"
 #include <algorithm>
 #include <cerrno>
 #include <clocale>
@@ -1089,6 +1090,7 @@ crossdesk-cli view <9-digit-device-id> [options] (compatibility alias)
 crossdesk-cli doctor [--json]
 crossdesk-cli diagnostics [--server host] [--port 9099] [--last-failure]
 crossdesk-cli status [--server host] [--port 9099] [--lang en|vi]
+crossdesk-cli wake --mac AA:BB:CC:DD:EE:FF [--broadcast 192.0.2.255]
 crossdesk-cli bridge --stdio [--password-fd 3] [--server host] [--port 9099]
 crossdesk-cli agent --stdio [--password-fd 3] [--video-ws] [--server host] [--port 9099]
 
@@ -1113,6 +1115,7 @@ Preview requests above 15 use the negotiated interactive 30 FPS stream; lower re
 bridge: private NDJSON v1, default 8 FPS, credentials on a separate inherited descriptor.
 agent: crossdesk-automation/1, structured actions and PNG screenshots; no terminal required.
 status: plain-language summary for bug reports; IDs, passwords, tokens, IPs and host names are hidden.
+wake: sends a Wake-on-LAN packet on this computer's own networks (UDP 9 and 7).
 No IP direct connection, audio playback, clipboard or file transfer support.
 )";
 } // namespace
@@ -1125,6 +1128,7 @@ int main(int argc, char **argv) {
       return 0;
     }
     std::string command = argv[1];
+    if (command == "wake") return WakeCommand({argv + 2, argv + argc});
     if (command == "doctor") {
       if (argc > 3 || (argc == 3 && std::string(argv[2]) != "--json"))
         throw std::invalid_argument("doctor accepts only --json");

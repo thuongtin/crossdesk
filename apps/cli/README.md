@@ -72,6 +72,17 @@ Trên terminal chỉ ra Internet được qua proxy, có thể dùng `crossdesk-
 
 Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080) và ưu tiên độ rõ nét; chỉ số `--display` bắt đầu từ `0`. CLI tương tác mặc định nhắm đầu ra cục bộ 30 FPS, nguồn khung từ xa thích ứng theo thời gian xuất; `--fps` tường minh cố định mục tiêu và yêu cầu xem trước tương ứng. Ở mọi tốc độ khung hình đều ưu tiên giữ độ phân giải; chất lượng và tốc độ thực tế vẫn tùy thiết bị, terminal và đường truyền. Xem thêm tham số trong [README chính](../../README.md#cli) và [hướng dẫn terminal](docs/terminal-client.md).
 
+### Đánh thức máy đang ngủ trong cùng mạng LAN
+
+`crossdesk-cli wake` gửi gói Wake-on-LAN từ máy đang chạy lệnh, qua mọi card mạng vật lý, tới broadcast của mạng LAN ở cổng UDP 9 và 7:
+
+```sh
+crossdesk-cli wake --mac 02:00:5e:00:53:01
+crossdesk-cli wake --mac 02:00:5e:00:53:01 --broadcast 192.0.2.255
+```
+
+Thay địa chỉ MAC mẫu bằng MAC của card mạng trên máy cần đánh thức. `--broadcast` chỉ gửi tới địa chỉ IPv4 bạn nêu, dùng khi máy có nhiều mạng hoặc router cho phép broadcast theo subnet. Lệnh chỉ xác nhận gói đã được gửi, vì Wake-on-LAN không có phản hồi: máy đích phải bật sẵn tính năng này trong BIOS và hệ điều hành.
+
 ## Xem, điều khiển và thoát
 
 | Thao tác | Phím |
