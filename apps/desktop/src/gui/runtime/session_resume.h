@@ -180,11 +180,15 @@ class Tracker {
     return std::min(delay, policy_.max_backoff_ms);
   }
 
+  // Phiên vừa nối lại. Gợi ý nhận trong lúc hồi phục chỉ có thể do peer vừa Connected gửi (peer cũ
+  // đã mất kết nối, peer của lần thử chưa có kênh dữ liệu), và ConsumeLink có thể đưa nó tới ngay
+  // trước Connected trong cùng một tick: giữ nó cho lần Closed kế tiếp. Gợi ý nhận trước lúc mất
+  // kết nối thuộc về lần mất kết nối đó, không áp cho phiên mới.
   void Reset(Phase phase) {
     phase_ = phase;
     in_flight_ = false;
     attempts_ = 0;
-    has_hint_ = false;
+    if (hint_at_ < lost_at_) has_hint_ = false;
   }
 
   Policy policy_;

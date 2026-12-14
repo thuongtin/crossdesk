@@ -525,6 +525,11 @@ SCENARIOS = [
               "  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };\n",
               "  if (const auto hint = props->resume_hint_at_.exchange(0)) resume.OnResumeHint(hint);\n"
               "  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that drops the restart hint the resumed peer sent with Connected",
+     [replace(SESSION_RESUME, "    if (hint_at_ < lost_at_) has_hint_ = false;\n",
+              "    has_hint_ = false;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that keeps a restart hint from before the outage after it reconnects",
+     [replace(SESSION_RESUME, "    if (hint_at_ < lost_at_) has_hint_ = false;\n", "")], None),
     ("cpp/session_resume_test", 5, "viewer that drops back to the first display after reconnecting",
      [replace(SESSION_RESUME, "        if (target > 0 && (host_display == 0 || host_display == target)) return {target, -1};\n",
               "")], None),

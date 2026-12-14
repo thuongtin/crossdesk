@@ -136,6 +136,31 @@ bool HintIsConsumed() {
   return ok;
 }
 
+bool ResumedPeerKeepsItsHint() {
+  // Lỗi Codex tìm ra: host vừa được nối lại đã báo sắp khởi động lại, và gợi ý tới tracker ngay
+  // trước Connected trong cùng một tick. Connected không được xoá gợi ý đó, nếu không lần Closed
+  // kế tiếp đóng cửa sổ trong lúc host sẽ quay lại.
+  auto resumed = ConnectedTracker();
+  resumed.OnLink(Link::failed, true, 1000);
+  resumed.Tick(1000);
+  resumed.OnResumeHint(2500);
+  resumed.OnLink(Link::connected, true, 2500);
+  resumed.OnLink(Link::closed, true, 2600);
+  bool ok = Expect(resumed.phase() == Phase::recovering, "hint from the resumed peer was dropped");
+  ok &= Expect(resumed.Tick(4599) == Action::none && resumed.Tick(4600) == Action::start_attempt,
+               "hinted close after a resume did not wait for the host to restart");
+  // Gợi ý nhận trước lúc mất kết nối thuộc về lần mất đó: host ngắt viewer sau khi đã nối lại thì
+  // cửa sổ vẫn đóng như trước.
+  auto kicked = ConnectedTracker();
+  kicked.OnResumeHint(900);
+  kicked.OnLink(Link::failed, true, 1000);
+  kicked.Tick(1000);
+  kicked.OnLink(Link::connected, true, 2500);
+  kicked.OnLink(Link::closed, true, 3000);
+  ok &= Expect(kicked.phase() == Phase::closed, "hint from before the outage resumed a later kick");
+  return ok;
+}
+
 bool CloseDuringSettleNeedsHint() {
   // Đang chờ ICE tự hồi thì host ngắt viewer: vẫn phải đóng như trước.
   auto kicked = ConnectedTracker();
@@ -855,6 +880,7 @@ int main() {
   ok &= CloseWithoutHintClosesWindow();
   ok &= StaleHintIgnored();
   ok &= HintIsConsumed();
+  ok &= ResumedPeerKeepsItsHint();
   ok &= CloseDuringSettleNeedsHint();
   ok &= LateReportFromFailedAttemptIgnored();
   ok &= NotEligibleNeverRetries();

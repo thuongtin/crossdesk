@@ -19,6 +19,9 @@
 namespace close_notice_checks {
 
 using crossdesk::auto_resume::ConsumeLink;
+using crossdesk::auto_resume::Link;
+using crossdesk::auto_resume::Phase;
+using crossdesk::auto_resume::Tracker;
 using display_keeper_checks::Check;
 using display_keeper_checks::SeededRng;
 
@@ -59,20 +62,28 @@ struct HintView {
   int64_t exchange(int64_t value) const;
 };
 
-// Mô hình một phiên: tracker rút gọn cùng hai bước UI thật mỗi tick (TickSessionResumes rồi
-// CloseDisconnectedSessions), cả hai gọi ConsumeLink như UpdateSessionResume. Như tracker thật,
-// Closed chỉ được giữ khi tracker đã nhận gợi ý trước đó.
+inline Link ToLink(Wire wire) {
+  return wire == Wire::connected      ? Link::connected
+         : wire == Wire::disconnected ? Link::disconnected
+                                      : Link::closed;
+}
+
+// Mô hình một phiên: tracker thật cùng hai bước UI mỗi tick (TickSessionResumes rồi
+// CloseDisconnectedSessions), cả hai gọi ConsumeLink như UpdateSessionResume. Đồng hồ chỉ tiến ở
+// đầu mỗi tick; gợi ý mang thời điểm callback ghi nó, như peer_data_callbacks.cpp.
 struct Session {
-  enum class Phase { live, recovering, closed };
   std::atomic<bool> pending{false};
   std::atomic<Wire> status{Wire::connected};
   std::atomic<int64_t> hint{0};
   Wire seen = Wire::connected;
-  Phase phase = Phase::live;
-  bool has_hint = false;
+  Tracker tracker;
+  int64_t now = 1000;
   bool window_closed = false;
   std::deque<Write> writes;
   Slots slots;
+
+  Session() { tracker.OnLink(Link::connected, true, now); }
+  bool recovering() const { return tracker.phase() == Phase::recovering; }
 
   // hinted: host báo sắp khởi động lại ngay trước khi đóng (peer_data_callbacks.cpp ghi gợi ý
   // khi nhận tin đó, trước lần Closed của peer).
@@ -88,7 +99,7 @@ struct Session {
       const Write next = writes.front();
       writes.pop_front();
       if (next.kind == Write::Kind::flag) pending.store(true);
-      else if (next.kind == Write::Kind::hint) hint.store(1);
+      else if (next.kind == Write::Kind::hint) hint.store(now);
       else status.store(next.status);
     }
   }
@@ -97,21 +108,19 @@ struct Session {
     const StatusView cell{this};
     HintView hint_cell{this};
     return ConsumeLink(
-        flag, cell, hint_cell, seen, [&](int64_t) { has_hint = true; },
+        flag, cell, hint_cell, seen, [&](int64_t at) { tracker.OnResumeHint(at); },
         [&](Wire wire) {
-          if (wire == Wire::connected) phase = Phase::live;
-          else if (wire == Wire::disconnected) phase = Phase::recovering;
-          else phase = has_hint ? Phase::recovering : Phase::closed;
-          if (wire == Wire::closed) has_hint = false;
+          tracker.OnLink(ToLink(wire), true, now);
           Flush(slots.in_change);
         },
         [&] {
           Flush(slots.in_keep);
-          return phase == Phase::recovering;
+          return recovering();
         });
   }
   void Tick(const Slots& at) {
     if (window_closed) return;
+    now += 10;
     Flush(at.before);
     slots = at;
     Update();
@@ -147,7 +156,7 @@ inline bool CloseNoticeSurvivesRace() {
   };
   {
     auto session = recovering();
-    ok &= Check(session->phase == Session::Phase::recovering, "Disconnected must start recovery");
+    ok &= Check(session->recovering(), "Disconnected must start recovery");
     session->Publish(Wire::closed);
     session->Tick({.in_keep = 2});
     session->Tick({});
@@ -184,7 +193,7 @@ inline bool CloseNoticeSurvivesRace() {
     session->Publish(Wire::closed, true);
     session->Tick({.in_keep = 3});
     session->Tick({});
-    ok &= Check(!session->window_closed && session->phase == Session::Phase::recovering &&
+    ok &= Check(!session->window_closed && session->recovering() &&
                     !session->pending.load(),
                 "a close with a restart hint must keep the window and consume the flag");
   }
@@ -201,7 +210,7 @@ inline bool RestartHintTravelsWithClose() {
     session.Publish(Wire::closed, true);
     session.Tick({.at_load = 3});
     session.Tick({});
-    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering &&
+    ok &= Check(!session.window_closed && session.recovering() &&
                     !session.pending.load() && session.hint.load() == 0,
                 "a hint and close that land just before the status is read must keep the window");
   }
@@ -210,7 +219,7 @@ inline bool RestartHintTravelsWithClose() {
     session.Publish(Wire::closed, true);
     session.Tick({.at_exchange = 3});
     session.Tick({});
-    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering,
+    ok &= Check(!session.window_closed && session.recovering(),
                 "a hint and close that land before the flag is taken must keep the window");
   }
   {
@@ -220,7 +229,7 @@ inline bool RestartHintTravelsWithClose() {
     session.Publish(Wire::closed, true);
     session.Tick({.at_hint = 3});
     session.Tick({});
-    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering,
+    ok &= Check(!session.window_closed && session.recovering(),
                 "a hint and close that land while the hint is taken must keep the window");
   }
   {
@@ -229,8 +238,21 @@ inline bool RestartHintTravelsWithClose() {
     session.Publish(Wire::closed, true);
     session.Tick({.at_load = 1});
     session.Tick({.before = 2});
-    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering,
+    ok &= Check(!session.window_closed && session.recovering(),
                 "a hint taken one tick before its close must still keep the window");
+  }
+  {
+    // Lỗi Codex tìm ra: phiên đang hồi phục đọc Connected cùng gợi ý của host vừa nối lại trong một
+    // tick, Closed đến ở tick sau. Connected không được xoá gợi ý đó.
+    Session session;
+    session.Publish(Wire::disconnected);
+    session.Tick({.before = 1});
+    session.Publish(Wire::connected);
+    session.Publish(Wire::closed, true);
+    session.Tick({.before = 1, .at_hint = 1});
+    session.Tick({.before = 2});
+    ok &= Check(!session.window_closed && session.recovering(),
+                "a hint read with the resumed Connected must keep the window at the next close");
   }
   return ok;
 }
