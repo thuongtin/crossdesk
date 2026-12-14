@@ -1,6 +1,7 @@
 #include "updater/update_platform.h"
 
 #include "platform/macos/updater/privileged_helper.h"
+#include "platform/macos/updater/user_install.h"
 
 #include <libproc.h>
 #include <mach-o/dyld.h>
@@ -10,21 +11,6 @@
 #include <thread>
 
 namespace crossdesk::updater {
-namespace {
-std::string ShellQuote(const std::string& value) {
-  std::string result = "'";
-  for (char c : value) result += c == '\'' ? "'\\''" : std::string(1, c);
-  return result + "'";
-}
-std::string AppleScriptString(const std::string& value) {
-  std::string result = "\"";
-  for (char c : value) {
-    if (c == '\\' || c == '"') result += '\\';
-    result += c;
-  }
-  return result + "\"";
-}
-}  // namespace
 fs::path ExecutablePath() {
   uint32_t size = 0;
   _NSGetExecutablePath(nullptr, &size);
@@ -36,16 +22,15 @@ bool SupportedInstallation(const fs::path& application) {
   return application == fs::path("/Applications/CrossDesk.app/Contents/MacOS/CrossDesk") &&
          fs::is_regular_file(HelperPath(application));
 }
-int RunElevated(const fs::path& executable, const fs::path& job) {
-  // Helper do gói .pkg cài sẵn cập nhật mà không hỏi mật khẩu. Thiếu helper, helper bị tắt
-  // hoặc chữ ký không khớp thì mới dùng hộp thoại quản trị của osascript như trước.
+int RunElevated(const fs::path&, const fs::path& job) {
+  // Helper do gói .pkg cài sẵn cài lại cả gói (app, helper, driver micrô, LaunchAgent) mà không
+  // hỏi mật khẩu.
   if (const auto code = macos::InstallWithHelper(job)) return *code;
-  // Người dùng có thể đã bấm Later trong lúc chờ helper; khi đó không hỏi mật khẩu cho một lần
-  // cập nhật đã bị hủy.
+  // Người dùng có thể đã bấm Later trong lúc chờ helper.
   if (fs::exists(job / "cancel")) throw std::runtime_error("Update cancelled before application exit");
-  const auto command = ShellQuote(executable.string()) + " --install " + ShellQuote(job.string());
-  return Run("/usr/bin/osascript", {"-e", "do shell script " +
-             AppleScriptString(command) + " with administrator privileges"});
+  // Không có helper thì chỉ thay bundle khi thư mục cài ghi được bằng quyền người dùng. Không bao
+  // giờ mở hộp thoại mật khẩu quản trị: không ghi được thì báo cách sửa qua UpdateBlocked.
+  return macos::InstallWithoutPrivileges(job);
 }
 void WaitForApplicationExit(const fs::path& application) {
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
@@ -75,6 +60,9 @@ void WaitForApplicationExit(const fs::path& application) {
 void InstallPackage(const fs::path& package, const fs::path&) {
   if (Run("/usr/sbin/installer", {"-pkg", package.string(), "-target", "/"}) != 0)
     throw std::runtime_error("The macOS installer could not install the update");
+}
+bool FinishInstall(const fs::path& job, bool started) {
+  return macos::FinishWithoutPrivileges(job, started);
 }
 std::vector<std::string> RestartArguments() { return {}; }
 void Restart(const fs::path&, const std::vector<std::string>&) {

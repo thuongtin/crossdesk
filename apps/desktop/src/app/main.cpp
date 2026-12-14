@@ -43,6 +43,7 @@
 #include "render.h"
 #include "runtime/signaling_check.h"
 #if CROSSDESK_HAS_UPDATER
+#include "updater/launch_check.h"
 #include "updater/update_platform.h"
 #endif
 
@@ -367,6 +368,15 @@ int main(int argc, char* argv[]) {
   if (argc == 3 && std::strcmp(argv[1], crossdesk::kSignalingCheckArgument) == 0) {
     return crossdesk::RunSignalingCheck(argv[2]);
   }
+#if CROSSDESK_HAS_UPDATER && defined(__APPLE__)
+  // Trình cập nhật chạy bản vừa đổi vào chỗ với đối số này để biết nó khởi động được, trước khi
+  // xoá bản cũ. Chỉ in phiên bản rồi thoát, không đụng GUI, daemon hay khoá một phiên bản.
+  if (argc == 2 && std::strcmp(argv[1], crossdesk::updater::kUpdateLaunchCheckArgument) == 0) {
+    std::cout << crossdesk::updater::LaunchCheckLine(crossdesk::updater::BuildVersion())
+              << std::endl;
+    return 0;
+  }
+#endif
 #ifdef _WIN32
   if (argc > 1 && std::strcmp(argv[1], "--windows-privacy-display-guard") == 0) {
     crossdesk::PathManager paths("CrossDesk");

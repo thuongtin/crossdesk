@@ -436,6 +436,29 @@ if [[ "$SIGNED" == 1 && "$NOTARY_METHOD" != "none" ]]; then
 fi
 [[ "$MODE" != "publish" || "$NOTARIZED" == 1 ]] || die "--publish needs a notarized and stapled pkg"
 
+# Cập nhật từ bản phát hành trước lên đúng gói này phải xong mà không hỏi mật khẩu quản trị (lớp lỗi
+# 2026-11-29, 2026-12-02; docs/UPDATER.md). Driver biên dịch từ chính commit release và cài vào thư
+# mục tạm, không đụng /Applications/CrossDesk.app; app mới chỉ chạy với --update-launch-check.
+# Gói chưa ký thì không có Team ID để so với bản trước: ghi báo cáo "chưa chạy" để gate trượt đúng lý do.
+UPDATE_SMOKE_REPORT="$DIST_DIR/gate/macos-update-smoke.json"
+rm -f "$UPDATE_SMOKE_REPORT" "$DIST_DIR/gate/macos-update-smoke.log"
+if [[ "$SIGNED" == 1 ]]; then
+    log "Updating from the previous release to this package without admin rights"
+    update_smoke_status=0
+    python3 -I "$SCRIPT_DIR/macos_update_smoke.py" --package "$PACKAGE" --version "$APP_VERSION" \
+        --source "$SRC_DIR" --cache "$BUILD_ROOT/previous-releases" --report "$UPDATE_SMOKE_REPORT" 2>&1 |
+        redact | tee "$DIST_DIR/gate/macos-update-smoke.log" || update_smoke_status=$?
+    if [[ "$update_smoke_status" -ne 0 ]]; then
+        [[ "$MODE" == "publish" ]] &&
+            die "Updating from the previous release failed or asked for authorization; see gate/macos-update-smoke.log"
+        log "WARNING: the macOS update smoke failed; see gate/macos-update-smoke.log"
+    fi
+else
+    log "WARNING: the pkg is not signed, so the update smoke did not run"
+    printf '{"format": 1, "ok": false, "skipped": true, "error": "the package is not signed"}\n' \
+        >"$UPDATE_SMOKE_REPORT"
+fi
+
 cp "$PACKAGE" "$DIST_DIR/"
 printf 'signed=%s\nsign_status=%s\nteam_check=%s\nnotarized=%s\nnotary_method=%s\nsdk=%s\nbundle_version=%s\nshort_version=%s\nbundle_check=%s\nbuild_path_check=%s\n' \
     "$SIGNED" "$SIGN_STATUS" "$TEAM_CHECK" "$NOTARIZED" "$NOTARY_METHOD" \

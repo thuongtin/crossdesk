@@ -16,9 +16,20 @@ inline constexpr const char* kInstalledApplication =
     "/Applications/CrossDesk.app/Contents/MacOS/CrossDesk";
 inline constexpr std::int64_t kHelperProtocol = 1;
 
+// Chuỗi Developer ID: chứng chỉ trung gian Developer ID của Apple và chứng chỉ lá loại
+// Developer ID Application. Hai OID này là định nghĩa công khai của Apple, không phải bí mật.
+inline constexpr char kDeveloperIdApplication[] =
+    "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
+    "certificate leaf[field.1.2.840.113635.100.6.1.13] exists";
+
 // Team ID của Apple luôn gồm đúng 10 ký tự chữ in hoa hoặc số. Kiểm trước khi chèn vào
 // chuỗi requirement để không có ký tự nào thay đổi được cú pháp của requirement.
-bool IsTeamIdentifier(const std::string& value);
+inline bool IsTeamIdentifier(const std::string& value) {
+  if (value.size() != 10) return false;
+  for (const char c : value)
+    if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
+  return true;
+}
 
 // Team của chính tiến trình đang chạy, chỉ khi chữ ký Developer ID còn hợp lệ.
 // Trả về chuỗi rỗng với bản chưa ký, ký ad-hoc hoặc ký bằng chứng chỉ khác.
@@ -29,8 +40,8 @@ std::string CurrentTeamIdentifier();
 std::string DeveloperIdRequirement(const std::string& identifier, const std::string& team);
 
 // Nhờ helper cài gói của job. Trả về std::nullopt khi helper không dùng được (chưa cài,
-// bị tắt, chữ ký không khớp, khác giao thức hoặc ứng dụng chưa ký) để gọi lại đường
-// osascript cũ. Ném std::runtime_error khi helper từ chối rõ ràng hoặc khi job bị hủy.
+// bị tắt, chữ ký không khớp, khác giao thức hoặc ứng dụng chưa ký) để thử đường cập nhật bằng
+// quyền người dùng. Ném std::runtime_error khi helper từ chối rõ ràng hoặc khi job bị hủy.
 std::optional<int> InstallWithHelper(const std::filesystem::path& job);
 }  // namespace crossdesk::updater::macos
 

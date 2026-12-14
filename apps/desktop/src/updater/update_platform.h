@@ -40,6 +40,10 @@ void InstallPackage(const fs::path& package, const fs::path& application);
 std::vector<std::string> RestartArguments();
 void Restart(const fs::path& application, const std::vector<std::string>& arguments);
 void RestoreServices();
+// Called after the coordinator waited for the new version to confirm startup.
+// macOS removes the previous bundle it kept, or puts it back when the new one
+// did not start; returns true when it rolled back. Other platforms do nothing.
+bool FinishInstall(const fs::path& job, bool started);
 // Pin relocated helper files against changes during elevation (Windows).
 std::shared_ptr<void> PinHelper(const fs::path& helper);
 

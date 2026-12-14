@@ -12,7 +12,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace crossdesk::updater {
 namespace fs = std::filesystem;
@@ -52,6 +54,18 @@ fs::path PrivateDirectory();
 std::string RandomId();
 // ABI boundary between the C++17 core and C++20 GUI (char8_t).
 std::string PathUtf8(const fs::path& path);
+
+// A failure with a stable reason code, written to result.json so the GUI can
+// show translated guidance instead of the technical message.
+inline constexpr char kInstallLocationLocked[] = "install-location-not-writable";
+class UpdateBlocked : public std::runtime_error {
+ public:
+  UpdateBlocked(std::string reason, const std::string& message)
+      : std::runtime_error(message), reason_(std::move(reason)) {}
+  const std::string& reason() const { return reason_; }
+ private:
+  std::string reason_;
+};
 
 // Files and installation operations are injectable so failure ordering is tested
 // without invoking an actual installer.

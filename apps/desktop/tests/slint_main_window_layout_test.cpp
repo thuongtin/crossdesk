@@ -4,7 +4,8 @@
 // quanh chữ; placeholder và lời gợi ý không được chạm mép khung (Text của Slint cắt
 // chữ ở mép khung), nhãn địa chỉ từ xa nằm trong khung và còn xuống dòng; tiêu đề và
 // phụ đề thẻ máy này cùng tiêu đề danh sách gần đây (chung hàng với thanh
-// Outgoing/Incoming) không bị rút gọn bằng dấu "…". Khi đặt
+// Outgoing/Incoming) không bị rút gọn bằng dấu "…"; lời hướng dẫn trong hộp thoại cập nhật
+// khi macOS không cho cập nhật tại chỗ nằm gọn trong ô 64px dành cho nó. Khi đặt
 // CROSSDESK_MAIN_WINDOW_EVIDENCE_DIR, test xuất thêm ảnh PPM của cửa sổ chính ở các
 // trạng thái thường gặp để soát chữ tràn bằng mắt.
 #include "slint_layout_test_support.h"
@@ -892,6 +893,91 @@ bool VerifyToolbar(Fixture& fixture, bool lan_mode, const std::string& label) {
   return ok;
 }
 
+// Hộp thoại cập nhật (khớp main_window.slint): rộng tối đa 480px, cao tối đa 488px, căn giữa
+// cửa sổ, đệm 24px. Hàng nút cao 34px nằm sát đáy; ô trạng thái ngay trên hàng nút, cách 16px,
+// dành tối đa 64px (bốn dòng chữ 12px). max-height đó hiện không chặn được chữ dài hơn: ô cứ
+// cao thêm và đẩy khung ghi chú phát hành co lại, nên test đo chiều cao thật của ô.
+constexpr float kUpdateDialogWidth = 480.0f;
+constexpr float kUpdateDialogHeight = 488.0f;
+constexpr float kUpdateDialogPadding = 24.0f;
+constexpr float kUpdateButtonHeight = 34.0f;
+constexpr float kUpdateFooterSpacing = 16.0f;
+constexpr float kUpdateStatusMaxHeight = 64.0f;
+
+// Trạng thái thật khi macOS không cho CrossDesk tự thay bản cài mà không có mật khẩu quản trị:
+// cập nhật thất bại, gói vẫn tải tay được, ô trạng thái là lời hướng dẫn cách bật lại.
+void ShowLockedUpdate(crossdesk::ui::MainWindow& main, const std::string& status) {
+  main.set_latest_version("1.7.11");
+  main.set_update_install_available(true);
+  main.set_update_install_failed(true);
+  main.set_update_install_status(crossdesk::ui_localization::Text(status));
+  main.set_update_available(true);
+  main.set_update_open(true);
+}
+
+// Khối chữ trong ô trạng thái, đo bằng pixel vật lý. Vùng quét cao gấp ba ô để chứa cả lời
+// lặp hai lần; đường kẻ phía trên ô cách chữ 16px nên khối chữ là dải nét cuối cùng khi tách
+// theo khoảng trống 8px. `clipped` báo khối chữ chạm mép trên vùng quét: số đo khi đó thiếu.
+struct UpdateStatusInk {
+  int height = 0;
+  bool clipped = false;
+};
+
+UpdateStatusInk MeasureUpdateStatus(Fixture& fixture) {
+  auto& screen = fixture.screen();
+  const float width = fixture.main().get_minimum_window_width();
+  const float height = fixture.main().get_minimum_window_height();
+  const float dialog_width = std::min(kUpdateDialogWidth, width - 40.0f);
+  const float dialog_left = (width - dialog_width) / 2.0f;
+  const float dialog_height = std::min(kUpdateDialogHeight, height - 32.0f);
+  const float status_bottom = (height + dialog_height) / 2.0f - kUpdateDialogPadding -
+                              kUpdateButtonHeight - kUpdateFooterSpacing;
+  // Hộp thoại nằm ngoài canvas thiết kế nên đổi sang pixel vật lý bằng đúng hệ số của cửa sổ.
+  const auto px = [&screen](float logical) { return int(std::lround(logical * screen.scale)); };
+  const auto background = screen.At(px(dialog_left + kUpdateDialogPadding / 2), px(status_bottom - 4.0f));
+  const int top = px(status_bottom - 3.0f * kUpdateStatusMaxHeight - kUpdateFooterSpacing);
+  const auto bands = InkRowBands(screen, px(dialog_left + kUpdateDialogPadding),
+                                 px(dialog_left + dialog_width - kUpdateDialogPadding) - 1, top,
+                                 px(status_bottom) - 1, background, px(8.0f));
+  if (bands.empty()) return {};
+  return {bands.back().Width(), bands.back().begin <= top};
+}
+
+// Lời hướng dẫn khi không cập nhật được tại chỗ trên macOS phải nằm gọn trong 64px dành cho ô
+// trạng thái ở mọi ngôn ngữ, không chiếm chỗ của ghi chú phát hành. Chiều cao ô là số dòng nhân
+// khoảng cách dòng, khác chiều cao nét chữ và tuỳ font của từng ngôn ngữ. Lời lặp hai lần
+// (xuống dòng ở giữa) có thêm đúng số dòng của lời thật, nên hiệu hai khối nét chính là chiều
+// cao ô của lời thật, không phụ thuộc font hay dấu chồng cao.
+bool VerifyUpdateLockedNotice(Fixture& fixture, const std::string& label, int language) {
+  const std::string notice = crossdesk::localization::update_install_location_locked[language];
+  ShowLockedUpdate(fixture.main(), notice);
+  fixture.screen().Settle();
+  const UpdateStatusInk single = MeasureUpdateStatus(fixture);
+  ShowLockedUpdate(fixture.main(), notice + "\n" + notice);
+  fixture.screen().Settle();
+  const UpdateStatusInk doubled = MeasureUpdateStatus(fixture);
+  const int box_height = doubled.height - single.height;
+  const int limit = int(std::lround(kUpdateStatusMaxHeight * fixture.screen().scale));
+  const std::string where = label + ": the update notice for a locked install location";
+  bool ok = Check(single.height > 0 && doubled.height > single.height && !doubled.clipped,
+                  where + " must be visible and measurable (notice " +
+                      std::to_string(single.height) + "px, doubled " +
+                      std::to_string(doubled.height) + "px)");
+  // Sai số làm tròn một pixel khi đổi tỉ lệ không nguyên.
+  ok &= Check(box_height <= limit + 1, where + " must fit its " + std::to_string(limit) +
+                                            "px box (it takes " + std::to_string(box_height) +
+                                            "px)");
+  if (!ok) {
+    ShowLockedUpdate(fixture.main(), notice);
+    fixture.screen().Settle();
+    WriteFailureFrame(fixture.screen(), kEvidenceEnv, label + "-update-locked");
+  }
+  fixture.main().set_update_open(false);
+  fixture.main().set_update_available(false);
+  fixture.screen().Settle();
+  return ok;
+}
+
 // Cửa sổ chính đầu tiên của tiến trình phải vẽ giống hệt một cửa sổ tạo sau nó. Slint đo
 // chữ ngay khi tạo component và không đo lại khi font được đăng ký sau đó, nên nếu Font
 // Awesome chưa có trong kho font lúc tạo cửa sổ đầu tiên thì các nút PostcardButton của
@@ -967,6 +1053,10 @@ const std::vector<EvidenceState>& EvidenceStates() {
          f.main().set_connection_input_error(
              "The device ID must have 9 digits. Check the ID and try again.");
        }},
+      {"update-location-locked", [](Fixture& f) {
+         ShowLockedUpdate(f.main(), crossdesk::localization::update_install_location_locked[
+                                        f.main().get_language_index()]);
+       }},
       {"controlled-menu", [](Fixture& f) {
          f.main().set_controllers(
              std::make_shared<slint::VectorModel<crossdesk::ui::ControllerEntry>>(
@@ -1030,6 +1120,7 @@ int main() {
       ok &= VerifyEmptyState(fixture, false, 0, label);
       ok &= VerifyEmptyState(fixture, false, 1, label);
       ok &= VerifyEmptyState(fixture, true, 0, label);
+      ok &= VerifyUpdateLockedNotice(fixture, label, language.index);
     }
   }
   if (ok)

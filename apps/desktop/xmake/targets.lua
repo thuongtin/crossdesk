@@ -875,6 +875,16 @@ function setup_targets()
                 add_files("apps/desktop/tests/macos_update_helper_test.cpp",
                     "apps/desktop/src/platform/macos/update_helper/package_signature.cpp")
                 add_syslinks("xar")
+
+            -- Đường cập nhật không cần quyền quản trị; cổng macos-bundle-install biên dịch cùng
+            -- hai tệp này bằng clang, target này để chạy tay và cho smoke phát hành.
+            target("macos_bundle_install_test")
+                set_kind("binary")
+                set_default(false)
+                add_includedirs("apps/desktop/src")
+                add_files("apps/desktop/tests/macos_bundle_install_test.cpp",
+                    "apps/desktop/src/platform/macos/updater/bundle_install.cpp")
+                add_frameworks("Security", "CoreFoundation")
         end
     end
 

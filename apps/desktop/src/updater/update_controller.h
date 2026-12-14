@@ -25,11 +25,14 @@ class Controller {
   State state() const { return state_; }
   int progress() const { return progress_.load(); }
   const std::string& error() const { return error_; }
+  // Stable reason code from result.json, e.g. kInstallLocationLocked.
+  const std::string& reason() const { return reason_; }
   bool busy() const { return state_ == State::Downloading || state_ == State::Preparing; }
  private:
   fs::path cache_, job_;
   State state_ = State::Idle;
   std::string error_;
+  std::string reason_;
   mutable std::string checked_envelope_;
   mutable bool checked_ = false;
   mutable bool available_ = false;
