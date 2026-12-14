@@ -18,6 +18,7 @@
 #include <web_clipboard_protocol.h>
 #include "localization.h"
 #include "rd_log.h"
+#include "features/input/typed_text_route.h"
 #ifdef _WIN32
 #include "platform/single_instance.h"
 #include "platform/windows/executable_path.h"
@@ -91,12 +92,26 @@ GuiRuntime::~GuiRuntime() {
   RestoreHostDisplayResolutions(true);
 }
 
+namespace {
+void SendPacketKeys(gui_detail::RemoteSession& session, const std::string& text) {
+  for (const auto& key : PacketKeyActions(text)) {
+    input_frame::Payload payload(key);
+    const auto& message = payload.For(session.input_frame_version_);
+    if (MiniRtcSendReliableDataFrame(session.peer_, message.data(), message.size(),
+                                     session.keyboard_label_.c_str()) == 0) continue;
+    LOG_WARN("Send typed text as keys failed");
+    return;
+  }
+}
+}  // namespace
+
 void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool precise_scroll) {
   const bool mouse = action.type == ControlType::mouse;
   if (mouse && keyboard_.DeferPointerForPaste(action, wheel_delta, precise_scroll)) return;
   const bool text = action.type == ControlType::text_input;
   const bool keyboard = action.type == ControlType::keyboard ||
                         action.type == ControlType::keyboard_state;
+  const bool packet_key = action.type == ControlType::keyboard && action.k.key_value == kPacketKey;
   const bool mouse_move = mouse && action.m.flag == MouseFlag::move;
   if (!mouse && !keyboard && !text) return;
   const std::string& target_id = controlled_remote_id_;
@@ -129,7 +144,18 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
       config_center_->IsSwapMacosCtrlCmd();
   for (const auto& [id, props] : remote_sessions_) {
     if ((!group && id != target_id) || !available(props) || props->view_only_ || !props->ShownToUser()) continue;
-    if (text && props->keyboard_layout_mode_ == KeyboardLayoutMode::Physical) continue;
+    auto text_route = TypedTextRoute::kText;
+    if ((text || packet_key) && !props->text_input_supported_) {
+      std::lock_guard version_lock(props->remote_version_mutex_);
+      if (text) text_route = RouteTypedText(false, props->remote_platform_);
+      else if (!AcceptsPacketKey(false, props->remote_platform_)) text_route = TypedTextRoute::kNone;
+    }
+    if (text_route == TypedTextRoute::kNone) {
+      // Say it once per session, and never which characters were typed.
+      if (!props->typed_text_dropped_.exchange(true))
+        LOG_WARN("Composed text is not sent: this version of the remote app cannot type it. Update the remote app");
+      continue;
+    }
     if (mouse && action.m.relative && !props->relative_mouse_supported_) continue;
     std::optional<RemoteAction> own;  // This peer's wheel step or swapped modifier.
     if (wheel) {
@@ -190,8 +216,18 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
         position.pointer_sequence = ++pointer_sequence_;
         if (legacy.Send(props->peer_, position.to_json(), false, true) != 0) continue;
       }
+      if (text_route == TypedTextRoute::kPacketKeys) {
+        for (const auto& key : PacketKeyActions(action.text)) {
+          if (legacy.Send(props->peer_, key.to_json(), false, false) != 0) break;
+        }
+        continue;
+      }
       // This path travels inside the host's JSON control stream.
       legacy.Send(props->peer_, payload.Json(), text, mouse_move && !action.m.relative);
+      continue;
+    }
+    if (text_route == TypedTextRoute::kPacketKeys) {
+      SendPacketKeys(*props, action.text);
       continue;
     }
     const std::string& message = payload.For(props->input_frame_version_);

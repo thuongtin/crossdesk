@@ -214,7 +214,39 @@ function setup_targets()
                 "apps/desktop/src/log", "libs/wire/include")
             add_files("apps/desktop/tests/macos_key_event_test.cpp")
             add_frameworks("ApplicationServices", "Carbon", "IOKit")
+
+        target("macos_typed_text_test")
+            set_kind("binary")
+            set_default(false)
+            add_includedirs("apps/desktop/src/platform/macos/input",
+                "apps/desktop/src/platform/common/input",
+                "apps/desktop/src/device_controller", "apps/desktop/src/common",
+                "apps/desktop/src/log", "libs/wire/include")
+            add_files("apps/desktop/tests/macos_typed_text_test.cpp")
+            add_frameworks("ApplicationServices", "Carbon", "IOKit")
     end
+
+    target("packet_key_text_test")
+        set_kind("binary")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_includedirs("apps/desktop/src/platform/common/input",
+            "apps/desktop/src/gui/features/input")
+        add_files("apps/desktop/tests/packet_key_text_test.cpp")
+
+    target("remote_text_cancel_test")
+        set_kind("binary")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_includedirs("apps/desktop/src/gui/features/input")
+        add_files("apps/desktop/tests/remote_text_cancel_test.cpp",
+            "apps/desktop/src/gui/features/input/remote_input_dispatcher.cpp")
+
+    target("test_release_smoke_typing_test")
+        set_kind("binary")
+        set_default(false)
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/tests/test_release_smoke_typing_test.cpp")
 
     target("cursor_position_test")
         set_kind("binary")
@@ -495,6 +527,20 @@ function setup_targets()
                 "deps/submodules/minirtc/src/api")
             add_syslinks("X11", "Xext", "Xrandr", "Xfixes", "Xtst", "pthread")
             add_files("apps/desktop/tests/linux_x11_capture_recovery_test.cpp")
+
+        -- Types into a window: run it only through the linux-x11-typing gate,
+        -- which gives it a private Xvfb.
+        target("linux_x11_typing_test")
+            set_kind("binary")
+            set_default(false)
+            add_includedirs("apps/desktop/src/platform/linux/input",
+                "apps/desktop/src/platform/linux/input/keyboard",
+                "apps/desktop/src/platform/linux", "apps/desktop/src/platform/linux/common",
+                "apps/desktop/src/platform", "apps/desktop/src/platform/common/input",
+                "apps/desktop/src/common", "apps/desktop/src/device_controller",
+                "apps/desktop/src/log", "libs/wire/include")
+            add_syslinks("X11", "Xtst", "Xi", "xkbcommon", "pthread")
+            add_files("apps/desktop/tests/linux_x11_typing_test.cpp")
     end
 
     if is_os("linux") and is_arch("x86_64") and is_config("USE_CUDA", true) then

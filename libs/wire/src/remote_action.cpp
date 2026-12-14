@@ -152,6 +152,7 @@ void ResetHostInfo(HostInfo& info) {
   info.supports_capture_status = false;
   info.supports_session_resume = false;
   info.input_frame_version = 0;
+  info.supports_committed_text = false;
   info.supports_cursor_image = false;
 }
 
@@ -520,6 +521,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
       }
       if (action.i.uses_wayland_pointer) object["host_info"]["uses_wayland_pointer"] = true;
       if (action.i.input_frame_version) object["host_info"]["input_frame_version"] = action.i.input_frame_version;
+      if (action.i.supports_committed_text) object["host_info"]["supports_committed_text"] = true;
       if (action.i.wayland_share_ended) object["host_info"]["wayland_share_ended"] = true;
       if (!action.display_resolutions.empty())
         object["host_info"]["display_resolutions"] =
@@ -944,6 +946,9 @@ bool RemoteAction::FromJson(const std::string& json_string,
                     input_frames->get<uint64_t>() <= UINT32_MAX
                 ? input_frames->get<uint32_t>()
                 : 0;
+        const auto committed_text = host_info_object.find("supports_committed_text");
+        output.i.supports_committed_text =
+            committed_text != host_info_object.end() && committed_text->is_boolean() && committed_text->get<bool>();
         output.i.file_clipboard_version = host_info_object.value("file_clipboard_version", 0);
         // Peer cũ không gửi khoá này; giá trị sai kiểu cũng về 0 (chỉ text).
         const auto rich_formats = host_info_object.find("rich_clipboard_formats");

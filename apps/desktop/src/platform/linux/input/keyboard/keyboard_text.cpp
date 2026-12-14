@@ -18,6 +18,14 @@
 namespace crossdesk {
 namespace {
 
+// A client reads the keyboard map again only when it gets to the change, so a
+// mapping that is reused too soon turns keys it has not read yet into another
+// symbol. Wait out kBurstGap between bursts. One long text that needs more
+// symbols than there are free keys waits kReuseGap instead of losing its tail.
+constexpr std::chrono::milliseconds kBurstGap{1000};
+constexpr std::chrono::milliseconds kReuseGap{300};
+constexpr std::chrono::milliseconds kReusePoll{20};
+
 bool DecodeText(const std::string& text, std::vector<KeySym>& symbols) {
   if (text.empty() || text.size() > kMaxTextInputBytes) return false;
   iconv_t converter = iconv_open("WCHAR_T", "UTF-8");
@@ -46,6 +54,11 @@ bool DecodeText(const std::string& text, std::vector<KeySym>& symbols) {
   return true;
 }
 
+// The controller can disconnect while the host waits for a key or a portal prompt.
+bool SessionClosed(const TextInputContext& context) {
+  return context.can_continue && !context.can_continue();
+}
+
 struct ServerGrab {
   explicit ServerGrab(Display* dpy) : display(dpy) { XGrabServer(display); }
   ~ServerGrab() { XUngrabServer(display); XFlush(display); }
@@ -58,9 +71,22 @@ bool RowContainsOnly(const KeySym* row, int width, KeySym sym) {
          std::all_of(row, row + width, [sym](KeySym v) { return !v || v == sym; });
 }
 
+// Clients disagree on whether Caps Lock changes a key that carries one symbol
+// (GTK upper-cases it), so a locked Caps Lock is off while text is typed.
+struct CapsLockPause {
+  CapsLockPause(Display* dpy, bool locked) : display(locked ? dpy : nullptr) { Set(0); }
+  ~CapsLockPause() { Set(LockMask); }
+  void Set(unsigned int value) {
+    if (!display) return;
+    XkbLockModifiers(display, XkbUseCoreKbd, LockMask, value);
+    XFlush(display);
+  }
+  Display* display;
+};
+
 }  // namespace
 
-unsigned int PlatformKeyboardCapturer::AssignTextKeycode(KeySym sym) {
+unsigned int PlatformKeyboardCapturer::AssignTextKeycode(KeySym sym, std::chrono::milliseconds min_age) {
   auto* display = display_;
   ServerGrab grab(display);
   int low, high, width;
@@ -75,7 +101,7 @@ unsigned int PlatformKeyboardCapturer::AssignTextKeycode(KeySym sym) {
   const auto* mods = modifiers->modifiermap;
   const auto* end = mods + 8 * modifiers->max_keypermod;
   int selected = 0;
-  auto oldest = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+  auto oldest = std::chrono::steady_clock::now() - min_age;
   for (int code = high; code >= low; --code) {
     const auto* row = rows.get() + (code - low) * width;
     if (pressed[code / 8] & (1 << (code % 8)) ||
@@ -84,8 +110,8 @@ unsigned int PlatformKeyboardCapturer::AssignTextKeycode(KeySym sym) {
       selected = code;
       break;
     }
-    // Prefer unused rows. Reclaim our least recently used mapping between
-    // bursts, after clients have had a chance to consume the preceding keys.
+    // Prefer unused rows. Reclaim our least recently used mapping once clients
+    // have had a chance to consume the preceding keys.
     auto owned = assigned_text_symbols_.find(code);
     if (owned != assigned_text_symbols_.end() && owned->second.last_use < oldest &&
         RowContainsOnly(row, width, owned->second.symbol)) {
@@ -99,6 +125,19 @@ unsigned int PlatformKeyboardCapturer::AssignTextKeycode(KeySym sym) {
     assigned_text_symbols_[selected] = {sym, std::chrono::steady_clock::now()};
   }
   return selected;
+}
+
+unsigned int PlatformKeyboardCapturer::WaitForTextKeycode(KeySym sym, const TextInputContext& context) {
+  if (const auto code = AssignTextKeycode(sym, kBurstGap)) return code;
+  if (assigned_text_symbols_.empty()) return 0;  // Nothing of ours will come free.
+  XSync(display_, False);
+  const auto deadline = std::chrono::steady_clock::now() + 2 * kReuseGap;
+  do {
+    std::this_thread::sleep_for(kReusePoll);
+    if (SessionClosed(context)) return 0;
+    if (const auto code = AssignTextKeycode(sym, kReuseGap)) return code;
+  } while (std::chrono::steady_clock::now() < deadline);
+  return 0;
 }
 
 void PlatformKeyboardCapturer::ReleaseTextKeycodes() {
@@ -146,7 +185,7 @@ int PlatformKeyboardCapturer::SendTextCommand(const std::string& text,
         [&] {
           // Validation precedes the portal prompt. Recheck the session after
           // the prompt in case the controller disconnected while it was open.
-          return UseWaylandPortal() && (!context.can_continue || context.can_continue());
+          return UseWaylandPortal() && !SessionClosed(context);
         },
         [&](int vk) {
           if (context.defer_release)
@@ -157,17 +196,17 @@ int PlatformKeyboardCapturer::SendTextCommand(const std::string& text,
 
   std::vector<KeySym> symbols;
   if (!DecodeText(text, symbols)) return -1;
-  if (!wayland) return SendX11Text(symbols);
+  if (!wayland) return SendX11Text(symbols, context);
   if (!UseWaylandPortal()) {
 #if defined(CROSSDESK_HAS_WAYLAND_CAPTURER) && CROSSDESK_HAS_WAYLAND_CAPTURER
     // wlroots compositors can expose the virtual keyboard protocol without
     // implementing RemoteDesktop. A denied portal request stays denied.
-    if (wayland_portal_unavailable_) return SendVirtualKeyboardText(symbols);
+    if (wayland_portal_unavailable_ && !SessionClosed(context)) return SendVirtualKeyboardText(symbols);
 #endif
     return -1;
   }
   for (const auto sym : symbols) {
-    if (!NotifyWaylandKeyboardKeysym(sym, 1)) return -1;
+    if (SessionClosed(context) || !NotifyWaylandKeyboardKeysym(sym, 1)) return -1;
     if (!NotifyWaylandKeyboardKeysym(sym, 0)) {
       NotifyWaylandKeyboardKeysym(sym, 0);
       return -1;
@@ -176,19 +215,26 @@ int PlatformKeyboardCapturer::SendTextCommand(const std::string& text,
   return 0;
 }
 
-int PlatformKeyboardCapturer::SendX11Text(const std::vector<KeySym>& symbols) {
+int PlatformKeyboardCapturer::SendX11Text(const std::vector<KeySym>& symbols,
+                                          const TextInputContext& context) {
   std::lock_guard lock(x11_injection_mutex_);
   if (!display_ || !x11_xtest_available_) return -1;
   XkbStateRec state{};
   if (XkbGetState(display_, XkbUseCoreKbd, &state) != Success ||
       (state.mods & (ControlMask | Mod1Mask | Mod4Mask))) return -1;
-  const unsigned int mods = XkbBuildCoreState(state.mods, state.group);
+  const CapsLockPause caps_lock(display_, (state.locked_mods & LockMask) != 0);
+  const unsigned int mods = XkbBuildCoreState(
+      state.base_mods | state.latched_mods | (state.locked_mods & ~LockMask), state.group);
   auto free_map = [](XkbDescPtr map) { XkbFreeKeyboard(map, XkbAllComponentsMask, True); };
   std::unique_ptr<XkbDescRec, decltype(free_map)> map(
       XkbGetMap(display_, XkbAllClientInfoMask, XkbUseCoreKbd), free_map);
   if (!map) return -1;
   const auto shift = XKeysymToKeycode(display_, XK_Shift_L);
   for (const auto sym : symbols) {
+    if (SessionClosed(context)) {
+      XSync(display_, False);
+      return -1;
+    }
     KeyCode code = 0;
     bool add_shift = false;
     const auto unicode = xkb_keysym_to_utf32(sym);
@@ -207,7 +253,7 @@ int PlatformKeyboardCapturer::SendX11Text(const std::vector<KeySym>& symbols) {
       if (code) { add_shift = shifted; break; }
     }
     if (!code) {
-      code = AssignTextKeycode(sym);
+      code = WaitForTextKeycode(sym, context);
       if (!code) return -1;
       map.reset(XkbGetMap(display_, XkbAllClientInfoMask, XkbUseCoreKbd));
       if (!map) return -1;

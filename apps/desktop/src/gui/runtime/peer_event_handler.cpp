@@ -21,6 +21,7 @@
 
 #include "device_controller.h"
 #include "drop_directory.h"
+#include "features/input/typed_text_route.h"
 #include "file_transfer.h"
 #include "localization.h"
 #include "platform.h"
@@ -557,6 +558,7 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
           props->relative_mouse_supported_ = false;
           props->precise_wheel_supported_ = false;
           props->input_frame_version_ = 0;
+          props->text_input_supported_ = false;
           props->keyboard_layout_mode_ = KeyboardLayoutMode::Physical;
           props->remote_app_version_.clear();
           props->remote_platform_ = HostPlatform::Unknown;
@@ -989,7 +991,7 @@ void GuiRuntime::SendHostInformation(const std::string& id, nlohmann::json infor
   }
   // Desktop controllers use this bit to choose layout text or key events.
   // Mobile controllers also need it for text already committed by their IME.
-  if (key_events) information["host_info"]["supports_text_input"] = false;
+  if (key_events) AskForKeyEvents(information["host_info"]);
 #endif
   const auto message = information.dump();
   const int ret = SendControllerData(id, message.data(), message.size(), control_data_label_.c_str());

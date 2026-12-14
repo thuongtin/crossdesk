@@ -14,7 +14,9 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -46,19 +48,44 @@ void WriteConfigFailure() {
   WriteReport(report);
 }
 
+// Nội dung tệp trong hồ sơ kiểm thử, cắt ở limit + 1 byte để nơi đọc biết tệp quá lớn; nullopt khi không có.
+std::optional<std::string> ReadProfileFile(std::string_view name, std::size_t limit) {
+  const auto path = platform::TestProfilePath(std::string(name).c_str());
+  std::error_code error;
+  if (path.empty() || !std::filesystem::is_regular_file(path, error)) return std::nullopt;
+  std::ifstream file(path, std::ios::binary);
+  std::string text;
+  text.resize(limit + 1);
+  file.read(text.data(), static_cast<std::streamsize>(text.size()));
+  text.resize(static_cast<std::size_t>(file.gcount()));
+  return text;
+}
+
+// Ghi tạm rồi đổi tên, nên script không bao giờ đọc phải tệp viết dở.
+bool WriteProfileFile(std::string_view name, const std::string& text) {
+  const auto path = platform::TestProfilePath(std::string(name).c_str());
+  if (path.empty()) return false;
+  auto temporary = path;
+  temporary += ".tmp";
+  {
+    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+    if (!file) return false;
+    file << text;
+    if (!file.flush()) return false;
+  }
+  std::error_code error;
+  std::filesystem::rename(temporary, path, error);
+  if (error) LOG_WARN("Release smoke {} write failed: {}", name, error.message());
+  return !error;
+}
+
 State LoadState() {
   State state;
   if (!kSupported || !platform::TestProfileActive()) return state;
-  const auto path = platform::TestProfilePath(std::string(kConfigFile).c_str());
-  std::error_code error;
-  if (!std::filesystem::is_regular_file(path, error)) return state;
-  std::ifstream file(path, std::ios::binary);
-  std::string text;
-  text.resize(kMaxConfigBytes + 1);
-  file.read(text.data(), static_cast<std::streamsize>(text.size()));
-  text.resize(static_cast<std::size_t>(file.gcount()));
+  const auto text = ReadProfileFile(kConfigFile, kMaxConfigBytes);
+  if (!text) return state;
   std::string reason;
-  auto parsed = ParseConfig(text, &reason);
+  auto parsed = ParseConfig(*text, &reason);
   if (!parsed) {
     LOG_ERROR("Release smoke config rejected: {}", reason);
     WriteConfigFailure();
@@ -194,12 +221,20 @@ class RecordingKeyboardCapturer final : public KeyboardCapturer {
   // Không cài hook: bên điều khiển của smoke gửi phím bằng driver, không đọc bàn phím thật.
   int Hook(OnKeyAction, void*) override { return 0; }
   int Unhook() override { return 0; }
-  int SendKeyboardCommand(int key_code, bool is_down, uint32_t, bool) override {
+  int SendKeyboardCommand(int key_code, bool is_down, uint32_t scan_code, bool extended) override {
     InputEvent event;
     event.kind = InputEvent::Kind::kKey;
     event.key_code = key_code;
     event.key_down = is_down;
     Inputs().Push(event);
+    Typing().PushKey(key_code, is_down, scan_code, extended);
+    return 0;
+  }
+  bool SupportsTextInput() const override { return true; }
+  int SendTextCommand(const std::string& text, const TextInputContext& context) override {
+    // Chữ không kèm phiên của nó thì host vẫn gõ nốt sau khi bên điều khiển ngắt: từ chối để phép chấm báo mất chữ.
+    if (!context.can_continue || !context.can_continue()) return -1;
+    Typing().PushText(text);
     return 0;
   }
 };
@@ -225,21 +260,22 @@ int& PickedDisplayTab() {
   return tab;
 }
 
-void WriteReport(const Report& report) {
-  const auto path = platform::TestProfilePath(std::string(kReportFile).c_str());
-  if (path.empty()) return;
-  auto temporary = path;
-  temporary += ".tmp";
-  {
-    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-    if (!file) return;
-    file << ReportJson(report);
-    if (!file.flush()) return;
-  }
-  std::error_code error;
-  std::filesystem::rename(temporary, path, error);
-  if (error) LOG_WARN("Release smoke report write failed: {}", error.message());
+TypingLog& Typing() {
+  static TypingLog log;
+  return log;
 }
+
+std::optional<std::vector<TypingStep>> LoadTypingTrace() {
+  const auto text = ReadProfileFile(kTypingTraceFile, kMaxTypingTraceBytes);
+  return text ? ParseTypingTrace(*text) : std::vector<TypingStep>{};
+}
+
+bool WriteTypingLog() {
+  const auto text = Typing().Text();
+  return text.empty() || WriteProfileFile(kTypingLogFile, text);
+}
+
+void WriteReport(const Report& report) { WriteProfileFile(kReportFile, ReportJson(report)); }
 
 void Prepare(const std::filesystem::path& lan_directory) {
   if (!Active()) return;

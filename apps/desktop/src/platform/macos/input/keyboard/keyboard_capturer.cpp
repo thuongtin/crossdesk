@@ -12,6 +12,7 @@
 #include "../macos_modifier_keys.h"
 #include "macos_key_event.h"
 #include "macos_key_position.h"
+#include "macos_typed_text.h"
 #include "rd_log.h"
 
 namespace crossdesk {
@@ -197,23 +198,31 @@ bool PlatformKeyboardCapturer::CaptureLayoutText(CGKeyCode key, CGEventRef event
   UniChar chars[32];
   UniCharCount count = 0;
   const auto status = UCKeyTranslate(
-      layout, key, kUCKeyActionDown, (flags >> 16) & 0xff,
+      layout, key, kUCKeyActionDown, MacLayoutModifiers(flags),
       CGEventGetIntegerValueField(event, kCGKeyboardEventKeyboardType),
       0, &dead_key_state_, 32, &count, chars);
   if (status != noErr || (!count && !dead_key_state_)) return owns_text;
   if (count) {
-    if (chars[0] <= 0x20 || (chars[0] >= 0x7f && chars[0] < 0xa0) ||
-        (chars[0] >= 0xf700 && chars[0] <= 0xf8ff)) return owns_text;
-    auto string = CFStringCreateWithCharacters(nullptr, chars, count);
-    if (!string) return owns_text;
-    char utf8[sizeof(chars) * 2 + 1];
-    const bool valid = CFStringGetCString(string, utf8, sizeof(utf8), kCFStringEncodingUTF8);
-    CFRelease(string);
-    if (!valid) return owns_text;
+    const auto utf8 = chars[0] == ' ' ? std::string() : MacTypedUtf8(chars, count);
+    if (utf8.empty()) return owns_text;
     if (forwarded_modifier_sides_) SyncModifiers(ModifierSides(flags));
     on_text_(utf8);
   }
   presses_.insert_or_assign(key, KeyPress{{}, CGEventGetTimestamp(event)});
+  return true;
+}
+
+bool PlatformKeyboardCapturer::CaptureToolText(CGKeyCode key, CGEventRef event) {
+  if (!on_text_) return false;
+  const auto text = MacToolText(event, key, CurrentLayout());
+  if (text.empty()) return false;
+  dead_key_state_ = 0;
+  if (forwarded_modifier_sides_) SyncModifiers(ModifierSides(CGEventGetFlags(event)));
+  on_text_(text);
+  // The tool's key-up has nothing to release, unless the user holds that very key.
+  const auto held = presses_.find(key);
+  if (held == presses_.end() || !held->second.key.key_code)
+    presses_.insert_or_assign(key, KeyPress{{}, CGEventGetTimestamp(event)});
   return true;
 }
 
@@ -328,6 +337,7 @@ CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type,
     }
     if (is_key_down && !was_captured &&
         CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat)) return event;
+    if (is_key_down && keyboard_capturer->CaptureToolText(key_code, event)) return nullptr;
     if (keyboard_capturer->CaptureLayoutText(key_code, event, is_key_down)) return nullptr;
     if (key_code == kVK_ANSI_KeypadEnter) {
       // Keypad Enter shares VK_RETURN; the extended scan code keeps it

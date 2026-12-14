@@ -582,6 +582,7 @@ RELEASE_SMOKE_FLAGS = (
     ("switch_ok", "the second display never arrived after the controller picked it"),
     ("follow_ok", "the session tab did not follow the host to another display"),
     ("input_ok", "the host did not receive the controller's input"),
+    ("typing_ok", "Vietnamese text typed in the session did not reach the host intact"),
     ("clipboard_to_host_ok", "the controller's clipboard text did not reach the host"),
     ("clipboard_round_trip_ok", "the host's clipboard reply did not reach the controller"),
     ("firewall_checked", "the smoke did not check the firewall around the run"),

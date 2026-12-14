@@ -68,6 +68,7 @@ CPP_TESTS = [
     ("still_frame_refresh_test", 17, ["apps/desktop/src/screen_capturer"], "still_frame_refresh_test passed"),
     ("lan_start_bitrate_test", 17, ["apps/desktop/src"], "lan_start_bitrate_test passed"),
     ("test_release_smoke_core_test", 18, ["apps/desktop/src"], "test_release_smoke_core_test passed"),
+    ("test_release_smoke_typing_test", 24, ["apps/desktop/src/gui"], "test_release_smoke_typing_test passed"),
     ("transfer_pacer_test", 5,
      ["apps/desktop/src/gui/features/file_transfer", "libs/controller/include", "libs/wire/include"],
      "transfer_pacer_test passed"),
@@ -112,6 +113,11 @@ ALLOWED_SKIPS = {
     # Mã bắt phím và tiêm phím dựng sự kiện bằng API và bảng layout của đúng hệ điều hành đó.
     "macos-key-events": {"windows", "wsl", "linux"},
     "windows-key-injection": {"macos", "wsl", "linux"},
+    "packet-key-text": {"linux"},
+    "remote-text-cancel": {"linux"},
+    "macos-typed-text": {"windows", "wsl", "linux"},
+    # WSL có đủ Xvfb và gói dev nên không được bỏ qua; máy Linux khác có thể thiếu.
+    "linux-x11-typing": {"macos", "windows", "linux"},
 }
 # Cổng chỉ có trong kế hoạch khi lượt chạy được giao bản build GUI (--gui-binary / --expect-gui);
 # cổng ở GUI_PLATFORM_ONLY chỉ có trên các nền tảng đã nêu.

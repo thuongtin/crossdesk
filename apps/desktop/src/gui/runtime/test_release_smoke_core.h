@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -235,7 +236,8 @@ inline bool AnyRoundInOrder(const std::vector<InputEvent>& seen) {
   return false;
 }
 
-// Thiết bị ghi lại đẩy từ luồng mạng, driver đọc từ luồng GUI.
+// Thiết bị ghi lại đẩy từ luồng mạng, driver đọc từ luồng GUI. Giữ các sự kiện mới nhất: vết gõ
+// chạy trước các vòng input và dài hơn sức chứa.
 class InputLog {
  public:
   static constexpr std::size_t kCapacity = 512;
@@ -243,11 +245,12 @@ class InputLog {
   void Push(const InputEvent& event) {
     std::lock_guard lock(mutex_);
     ++total_;
-    if (events_.size() < kCapacity) events_.push_back(event);
+    events_.push_back(event);
+    if (events_.size() > kCapacity) events_.pop_front();
   }
   std::vector<InputEvent> Snapshot() const {
     std::lock_guard lock(mutex_);
-    return events_;
+    return {events_.begin(), events_.end()};
   }
   std::size_t Total() const {
     std::lock_guard lock(mutex_);
@@ -256,7 +259,7 @@ class InputLog {
 
  private:
   mutable std::mutex mutex_;
-  std::vector<InputEvent> events_;
+  std::deque<InputEvent> events_;
   std::size_t total_ = 0;
 };
 
@@ -362,6 +365,9 @@ struct Report {
   std::uint64_t input_events = 0;
   bool input_ok = false;
   unsigned input_rounds = 0;
+  // Số bước vết gõ đã phát (bên điều khiển) và số phím, chữ host đã ghi.
+  std::uint64_t typing_steps = 0;
+  std::uint64_t typing_events = 0;
   // Phiên bản khung input nhị phân mà bên controller đang gửi; 0 nghĩa là gửi JSON.
   unsigned input_frame_version = 0;
   unsigned clipboard_sent = 0;
@@ -407,6 +413,8 @@ inline std::string ReportJson(const Report& report) {
   out += flag(report.input_ok);
   out += ",\"input_rounds\":" + std::to_string(report.input_rounds);
   out += ",\"input_frame_version\":" + std::to_string(report.input_frame_version);
+  out += ",\"typing_steps\":" + std::to_string(report.typing_steps);
+  out += ",\"typing_events\":" + std::to_string(report.typing_events);
   out += ",\"clipboard_sent\":" + std::to_string(report.clipboard_sent);
   out += ",\"clipboard_ok\":";
   out += flag(report.clipboard_ok);

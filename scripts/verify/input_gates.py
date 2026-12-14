@@ -129,7 +129,7 @@ def run_key_tests(root, tests, includes, libraries):
     return problems
 
 
-def run_wire_test(root, source, marker, extra=()):
+def run_wire_test(root, source, marker, extra=(), includes=()):
     """Biên dịch một test của libs/wire cùng remote_action.cpp rồi chạy; trả về danh sách vấn đề."""
     compiler = gates.find_cxx()
     include = gates.find_nlohmann_include()
@@ -141,20 +141,27 @@ def run_wire_test(root, source, marker, extra=()):
     with tempfile.TemporaryDirectory(prefix="crossdesk-verify-input-") as directory:
         binary = Path(directory) / ("test.exe" if os.name == "nt" else "test")
         sources = [root / item for item in (source, gates.REMOTE_ACTION_SOURCE, *extra)]
-        error = gates.compile_cxx(compiler, sources, binary, [root / "libs/wire/include", include])
+        error = gates.compile_cxx(compiler, sources, binary,
+                                  [root / "libs/wire/include", include, *(root / item for item in includes)])
         if error:
             return [f"cannot build {source}: {error}"]
         return run_test_binary(binary, source, marker)
 
 
-def wiring_problems(root):
+def pattern_problems(root, wiring):
+    """Các dòng nối không còn khớp đúng một lần trong hàm của chúng; `wiring` có dạng như WIRING."""
     problems = []
-    for path, signature, rule, pattern in WIRING:
+    for path, signature, rule, pattern in wiring:
         text = (root / path).read_text(encoding="utf-8")
         body = gates.function_body(text, signature) if signature else text
         found = len(re.findall(pattern, body or ""))
         if found != 1:
             problems.append(f"{path}: {rule} (expected one match, found {found})")
+    return problems
+
+
+def wiring_problems(root):
+    problems = pattern_problems(root, WIRING)
     # Chỗ thứ hai quảng bá sẽ đi vòng qua điều kiện ở trên, ví dụ frontend Windows nối với service bản cũ.
     for path in sorted((root / "apps/desktop/src").rglob("*.cpp")):
         text = path.read_text(encoding="utf-8", errors="replace")
