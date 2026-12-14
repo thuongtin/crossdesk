@@ -75,6 +75,20 @@ def gate(name, bug_class):
 # Thư mục không bao giờ quét khi cây mã không phải kho git (bản sao tạm, bản giải nén trên máy xa).
 EXCLUDED_DIRS = frozenset({".git", ".xmake", "build", "node_modules", "dist", "__pycache__", ".venv", ".verify-deps"})
 EXCLUDED_PREFIXES = ("deps/submodules/",)
+# Thư mục header công khai của submodule mà test C++ trong run_checks.py include. git ls-files không
+# liệt kê tệp bên trong submodule, nên verify_local.sh và prove_regressions.py chép thêm các tệp này.
+SUBMODULE_HEADER_DIRS = ("deps/submodules/minirtc/src/api",)
+
+
+def submodule_headers(root):
+    """Đường dẫn tương đối (dạng posix) của các header .h có thật trong SUBMODULE_HEADER_DIRS."""
+    found = []
+    for directory in SUBMODULE_HEADER_DIRS:
+        for source in sorted((Path(root) / directory).glob("*.h")):
+            if source.is_file() and not source.is_symlink():
+                found.append(f"{directory}/{source.name}")
+    return found
+
 
 _FILE_CACHE = {}
 

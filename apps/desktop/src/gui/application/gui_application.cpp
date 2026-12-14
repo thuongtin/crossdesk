@@ -9,6 +9,7 @@
 #include <tinyfiledialogs.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -43,6 +44,7 @@
 #include "application/frame_wait_hint.h"
 #include "application/icon_font_registration.h"
 #include "crossdesk_ui.h"
+#include "diagnostic_summary.h"
 #include "fa_solid_900.h"
 #include "features/about/about_catalog.h"
 #include "features/clipboard/clipboard_log_limiter.h"
@@ -136,6 +138,9 @@ namespace crossdesk {
 namespace {
 
 using namespace std::chrono_literals;
+
+// en-US in localization::GetSupportedLanguages(); stable for config files.
+constexpr int kDiagnosticEnglish = 1;
 
 void RequestDisplayKeyFrame(gui_detail::RemoteSession& session, int display) {
   {
@@ -1658,6 +1663,8 @@ struct GuiApplication::SlintUi {
       std::make_shared<slint::VectorModel<ui::TrustedDeviceEntry>>();
   std::string connection_dialog_remote_id;
   bool connection_password_initialized = false;
+  // Latest connection error in English and Vietnamese, for diagnostics.
+  std::array<std::string, 2> last_connection_error;
   bool connection_dialog_gallery = false;
   bool portable_service_dialog_initialized = false;
   std::string recent_model_signature;
@@ -1861,6 +1868,7 @@ int GuiApplication::Run(bool login_launch) {
       }, [this](SettingEffect effect) {
         ApplySettingsFromConfig(effect == SettingEffect::reconnect);
       });
+  HeadlessConsole::Instance().BindDiagnostics([this] { return DiagnosticReport(); });
 #endif
 #ifdef __APPLE__
   if (login_launch) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
@@ -3082,10 +3090,8 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     StartVbCableSetupLocked();
 #endif
   });
-  main->on_copy_diagnostics([this](bool failure) {
-    const auto text = DiagnosticReport(failure);
-    if (text.empty()) return false;
-    return SDL_SetClipboardText(text.c_str());
+  main->on_copy_diagnostics([this] {
+    return SDL_SetClipboardText(DiagnosticReport().c_str());
   });
   main->on_export_diagnostic_logs([this] { ExportDiagnosticLogs(); });
   main->on_dismiss_release_welcome([this] {
@@ -5443,43 +5449,49 @@ void GuiApplication::SyncConnectionDialog() {
       (status == MiniRtcConnectionIncorrectPassword && auth.validating));
   const bool pending = waiting_cleanup || (!error && !password_required &&
       (status == MiniRtcConnectionConnecting || status == MiniRtcConnectionGathering));
-  std::string text;
-  if (waiting_cleanup) {
-    text = localization::Literal("正在清理上一次连接…", localization_language_index_);
-  } else if (error) {
-    text = localization::Literal(error, localization_language_index_);
-  } else if (password_required) {
-    text = auth.validating
-               ? localization::validate_password[localization_language_index_]
-           : auth.incorrect_password
-               ? localization::reinput_password[localization_language_index_]
-               : localization::Literal("请输入对方的固定密码或临时密码", localization_language_index_);
-  } else if (auth.unresponsive) {
-    text = localization::join_unresponsive[localization_language_index_];
-  } else if (pending && props->join_handed_off_) {
-    text = localization::p2p_connecting[localization_language_index_];
-  } else if (pending && auth.checking_delivery) {
-    text = localization::join_checking[localization_language_index_];
-  } else if (pending && auth.received) {
-    text = localization::join_received[localization_language_index_];
-  } else if (auth.error == MiniRtcJoinFailureKind::Throttled) {
-    text = localization::connection_auth_throttled[localization_language_index_];
-  } else if (auth.error == MiniRtcJoinFailureKind::Busy) {
-    text = localization::connection_service_busy[localization_language_index_];
-  } else if (auth.error == MiniRtcJoinFailureKind::NotAuthenticated) {
-    text = localization::connection_not_authenticated[localization_language_index_];
-  } else {
-    text = props->lan_session_ && !props->lan_session_->error.empty()
-               ? props->lan_session_->error
-               : ConnectionStatusText(status, localization_language_index_);
-  }
-  if (auth.retry_after > 0) {
-    char retry_text[256];
-    std::snprintf(retry_text, sizeof(retry_text),
-        localization::connection_retry_after[localization_language_index_].c_str(),
-        auth.retry_after);
-    text += "\n" + std::string(retry_text);
-  }
+  // Rendered per language so "Copy diagnostics" can quote the error in
+  // English or Vietnamese whatever the UI language is.
+  const auto describe = [&](int language) {
+    std::string text;
+    if (waiting_cleanup) {
+      text = localization::Literal("正在清理上一次连接…", language);
+    } else if (error) {
+      text = localization::Literal(error, language);
+    } else if (password_required) {
+      text = auth.validating
+                 ? localization::validate_password[language]
+             : auth.incorrect_password
+                 ? localization::reinput_password[language]
+                 : localization::Literal("请输入对方的固定密码或临时密码", language);
+    } else if (auth.unresponsive) {
+      text = localization::join_unresponsive[language];
+    } else if (pending && props->join_handed_off_) {
+      text = localization::p2p_connecting[language];
+    } else if (pending && auth.checking_delivery) {
+      text = localization::join_checking[language];
+    } else if (pending && auth.received) {
+      text = localization::join_received[language];
+    } else if (auth.error == MiniRtcJoinFailureKind::Throttled) {
+      text = localization::connection_auth_throttled[language];
+    } else if (auth.error == MiniRtcJoinFailureKind::Busy) {
+      text = localization::connection_service_busy[language];
+    } else if (auth.error == MiniRtcJoinFailureKind::NotAuthenticated) {
+      text = localization::connection_not_authenticated[language];
+    } else {
+      text = props->lan_session_ && !props->lan_session_->error.empty()
+                 ? props->lan_session_->error
+                 : ConnectionStatusText(status, language);
+    }
+    if (auth.retry_after > 0) {
+      char retry_text[256];
+      std::snprintf(retry_text, sizeof(retry_text),
+          localization::connection_retry_after[language].c_str(),
+          auth.retry_after);
+      text += "\n" + std::string(retry_text);
+    }
+    return text;
+  };
+  const auto text = describe(localization_language_index_);
 
   dialog->set_connection_dialog_open(true);
   dialog->set_connection_status_text(UiText(text));
@@ -5491,8 +5503,10 @@ void GuiApplication::SyncConnectionDialog() {
   dialog->set_connection_target(UiText(props ? SessionTarget(*props) : FormatPeerId(id.c_str())));
   // Chỉ mời sao chép chi tiết lỗi khi lần thử gần nhất đã thất bại: sai mật khẩu
   // hoặc kết nối đã dừng; lúc đang chờ hay lần nhập đầu thì chưa có lỗi để gửi.
-  dialog->set_connection_has_error(
-      password_required ? auth.incorrect_password && !auth.validating : !pending);
+  const bool has_error = password_required ? auth.incorrect_password && !auth.validating : !pending;
+  dialog->set_connection_has_error(has_error);
+  if (has_error)
+    ui_->last_connection_error = {describe(kDiagnosticEnglish), describe(localization::kVietnameseLanguage)};
   if (password_required && !auth.validating &&
       !ui_->connection_password_initialized) {
     dialog->set_connection_password(props->remote_password_);
@@ -9023,14 +9037,14 @@ void GuiApplication::PollReceiveFolderDialog() {
 }
 #endif
 
-std::string GuiApplication::DiagnosticReport(bool failure) const {
-  const bool custom = config_center_->IsSelfHosted();
-  const auto host = custom ? config_center_->GetSignalServerHost() : config_center_->GetDefaultServerHost();
-  const int port = custom ? config_center_->GetSignalServerPort() : config_center_->GetDefaultSignalServerPort();
-  char report[2048]{};
-  if (MiniRtcReadDiagnosticReport(DiagnosticDirectory().c_str(), host.c_str(), port,
-                                  failure, report, sizeof(report)) != 0) return {};
-  return std::string("CrossDesk ") + CROSSDESK_VERSION + " (" + SDL_GetPlatform() + ")\n" + report;
+std::string GuiApplication::DiagnosticReport() {
+  auto snapshot = DiagnosticSnapshot();
+  snapshot.app_version = CROSSDESK_VERSION;
+  // The summary is written in Vietnamese for Vietnamese UIs, English otherwise.
+  const bool vietnamese = localization_language_index_ == localization::kVietnameseLanguage;
+  if (ui_) snapshot.last_error = ui_->last_connection_error[vietnamese ? 1 : 0];
+  return diagnostics::Format(snapshot, vietnamese ? diagnostics::Language::kVietnamese
+                                                  : diagnostics::Language::kEnglish);
 }
 
 void GuiApplication::ExportDiagnosticLogs() {
@@ -10924,6 +10938,7 @@ void GuiApplication::Cleanup() {
 #endif
 #if defined(__linux__) && !defined(__OHOS__)
   HeadlessConsole::Instance().BindSettings(nullptr, {}, {});
+  HeadlessConsole::Instance().BindDiagnostics({});
 #endif
   if (!ui_) {
     SDL_Quit();

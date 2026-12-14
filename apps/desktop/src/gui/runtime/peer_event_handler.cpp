@@ -804,6 +804,10 @@ void PeerEventHandler::OnNetStatusReport(
       report_codecs = runtime->codec_status_controllers_.count(remote_id) != 0 &&
           status != runtime->connection_status_.end() &&
           status->second == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
+      // Stored under this lock and forgotten under the disconnect's unique
+      // lock, so a late report cannot outlive its controller.
+      if (net_traffic_stats && status != runtime->connection_status_.end())
+        runtime->controller_links_.Store(remote_id, mode, *net_traffic_stats);
     }
     if (net_traffic_stats && report_codecs) {
       RemoteAction action{};

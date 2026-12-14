@@ -221,6 +221,14 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/window_fit_scale_test.cpp")
 
+    target("diagnostic_sources_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src/gui", "libs/diagnostics/include",
+            "deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/diagnostic_sources_test.cpp")
+
     target("lan_hosts_file_test")
         set_kind("binary")
         set_languages("c++20")

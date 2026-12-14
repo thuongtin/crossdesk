@@ -35,6 +35,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "runtime/disconnect_lock_policy.h"
 #include "runtime/display_resolution_restoration.h"
 #include "runtime/announcement_inbox.h"
+#include "runtime/diagnostic_sources.h"
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
 #include "runtime/privacy_session_policy.h"
@@ -111,6 +112,12 @@ class GuiRuntime : protected gui_detail::GuiState {
   // before releasing that lock, so removal cannot race a raw Peer use.
   std::map<std::string, LanController> lan_controllers_;
   std::string DiagnosticDirectory() const;
+  // Redaction-ready facts for "Copy diagnostics" and the console status.
+  // Not const: it takes the session locks, which are not mutable.
+  diagnostics::Snapshot DiagnosticSnapshot();
+  // Latest network report per controller; the host side has no
+  // RemoteSession that could hold it.
+  gui_detail::ControllerLinkStats controller_links_;
   int CreateConnectionPeer();
   // Called only on the owning GUI/host thread. A managed frontend may keep
   // its local IPC proxy but must not start independent ID viewer peers.

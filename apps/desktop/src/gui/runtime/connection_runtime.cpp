@@ -352,6 +352,7 @@ void GuiRuntime::HandleServerControllerDisconnected(
     devices_.OnControllerConnectionsChanged();
     controller_hosts_.erase(remote_id);
     controller_history_.erase(remote_id);
+    controller_links_.Forget(remote_id);
     codec_status_controllers_.erase(remote_id);
     privacy_sessions_.Disconnected(remote_id);
     for (const auto& [id, status] : connection_status_) {

@@ -391,6 +391,8 @@ Open **☰ → Feedback & suggestions → Export diagnostic logs** in the main w
 
 The archive includes current logs and up to three rotated files per log. The newest backup ends in `.1.log`. Log contents are limited to 24 MiB in total. Larger collections retain the end of each file, with more space for current logs and newer backups. `environment.txt` lists the version, source revisions, each exported log’s time range, and any truncation or read failures.
 
+To report a problem from a remote machine without sending logs, open **☰ → About → Copy diagnostics**, or click **Copy diagnostics** on the connection error card. CrossDesk copies a short plain-language summary to the clipboard: app version, system and architecture, displays, the diagnostic ID, the last error, and for each open session its direction, connection type (direct, local network or TURN relay), connection state, video packets and frames decoded, picture size, capture method, encoder and decoder, and round-trip time. Device IDs, passwords, tokens, IP addresses and host names are replaced by `[ID]`, `[hidden]`, `[IP]` and `[host]`, so the summary can be pasted into a message as is. It is written in Vietnamese when the app is in Vietnamese and in English otherwise. On a Linux headless host, type `status` in the console to print the same summary; the terminal client prints its own with `crossdesk-cli status`.
+
 The archive contains unredacted logs. Review them before sending the archive to your CrossDesk administrator. Include the time of the issue, both operating systems and versions, the client versions, the connection mode and the reproduction steps. CrossDesk Postcard has no GitHub feedback button, so the screenshot below (taken from upstream) still shows it.
 
 <p align="center">

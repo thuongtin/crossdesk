@@ -98,7 +98,7 @@ private:
   void RedrawAfterDisplayWake();
 #endif
   void PollUpdateCheck();
-  std::string DiagnosticReport(bool failure) const;
+  std::string DiagnosticReport();
   void ExportDiagnosticLogs();
   void PollDiagnosticExport();
   void ShareLocalCursorState();

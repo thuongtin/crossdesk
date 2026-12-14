@@ -1050,9 +1050,9 @@ export component MainWindow inherits Window {
     in property <string> about-source-url;
     in property <string> about-build-url;
     callback open-about-link(string);
-    callback copy-diagnostics(bool) -> bool;
-    function copy-diagnostic-report(failure: bool) {
-        root.diagnostic-copy-status = root.copy-diagnostics(failure) ? FeedbackStrings.copied : FeedbackStrings.copy-failed;
+    callback copy-diagnostics() -> bool;
+    function copy-diagnostic-report() {
+        root.diagnostic-copy-status = root.copy-diagnostics() ? FeedbackStrings.copied : FeedbackStrings.copy-failed;
     }
     private property <string> diagnostic-copy-status;
     callback export-diagnostic-logs;
@@ -3375,7 +3375,7 @@ export component MainWindow inherits Window {
         remember-text: UiStrings.remember-password;
         notice: root.entering-invite ? GalleryStrings.texts[269] : "";
         link-text: !root.connection-has-error ? ""
-            : root.diagnostic-copy-status != "" ? root.diagnostic-copy-status : FeedbackStrings.copy-failure;
+            : root.diagnostic-copy-status != "" ? root.diagnostic-copy-status : FeedbackStrings.copy-diagnostics;
         link-icon: root.diagnostic-copy-status == FeedbackStrings.copied ? FontAwesomeIcons.check : FontAwesomeIcons.copy;
         show-cancel: root.connection-password-required || root.connection-pending;
         show-submit: root.connection-password-required && !root.connection-validating;
@@ -3392,7 +3392,7 @@ export component MainWindow inherits Window {
         cancel => { root.cancel-connection-prompt(); }
         acknowledge => { root.connection-acknowledge(); }
         retry => { root.connection-retry(); }
-        link-clicked => { root.copy-diagnostic-report(true); }
+        link-clicked => { root.copy-diagnostic-report(); }
     }
     if root.lan-open: ConnectionPromptDialog {
         width: parent.width; height: parent.height; z: 48;
@@ -4283,13 +4283,8 @@ export component MainWindow inherits Window {
                     }
                     AboutNavigationGroup {
                         AboutNavigationRow {
-                            grouped: true; title: FeedbackStrings.copy-current;
-                            clicked => { root.copy-diagnostic-report(false); }
-                        }
-                        AboutRowSeparator {}
-                        AboutNavigationRow {
-                            grouped: true; title: FeedbackStrings.copy-failure;
-                            clicked => { root.copy-diagnostic-report(true); }
+                            grouped: true; title: FeedbackStrings.copy-diagnostics;
+                            clicked => { root.copy-diagnostic-report(); }
                         }
                     }
                     if root.diagnostic-copy-status != "": Text { text: root.diagnostic-copy-status; color: Palette.text; }

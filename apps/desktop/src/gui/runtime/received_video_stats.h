@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <mutex>
 #include <optional>
 
@@ -22,11 +23,14 @@ class ReceivedVideoStats {
     int width = 0;
     int height = 0;
     std::optional<int> fps;
+    // Frames with a picture delivered since the last Reset, for diagnostics.
+    std::uint64_t decoded = 0;
   };
 
   void Record(int width, int height, Clock::time_point now = Clock::now()) {
     if (width <= 0 || height <= 0) return;
     std::lock_guard lock(mutex_);
+    ++snapshot_.decoded;
     const bool restart = snapshot_.width == 0 ||
                          now - last_frame_ >= std::chrono::seconds(3);
     snapshot_.width = width;

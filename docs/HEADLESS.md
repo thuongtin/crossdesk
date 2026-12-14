@@ -51,7 +51,7 @@ Sau khi chương trình chạy, nhập lệnh trong cùng terminal rồi nhấn 
 
 | Lệnh | Tác dụng |
 | --- | --- |
-| `status` | Hiện ID máy này, mật khẩu kết nối hiện tại và trạng thái trực tuyến |
+| `status` | Hiện ID máy này, mật khẩu kết nối hiện tại và trạng thái trực tuyến, rồi bản tóm tắt chẩn đoán để báo lỗi (chỉ chép từ dòng `Chẩn đoán CrossDesk` hoặc `CrossDesk diagnostics` trở xuống: phần đó đã che ID, mật khẩu, địa chỉ IP và tên máy, các dòng phía trên thì không) |
 | `settings` | Mở menu cài đặt, nhập số hoặc tên để sửa; `back` quay lại |
 | `settings show` | Chỉ xem cài đặt |
 | `settings set tên giá-trị` | Sửa trực tiếp một cài đặt |

@@ -28,6 +28,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RUN_CHECKS = HERE / "run_checks.py"
+sys.path.insert(0, str(HERE))
+
+import regression_gates as gates  # noqa: E402
 
 
 def overlay(revision, path):
@@ -104,6 +107,8 @@ UPDATER_POSIX = "apps/desktop/src/platform/common/updater_posix.cpp"
 MACOS_UPDATE_SMOKE = "scripts/release/macos_update_smoke.py"
 REDACTION = "libs/diagnostics/src/redaction.cpp"
 DIAGNOSTIC_SUMMARY = "libs/diagnostics/src/diagnostic_summary.cpp"
+DIAGNOSTIC_SOURCES = "apps/desktop/src/gui/runtime/diagnostic_sources.h"
+RECEIVED_VIDEO_STATS = "apps/desktop/src/gui/runtime/received_video_stats.h"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -288,6 +293,24 @@ SCENARIOS = [
     ("diagnostic-redaction", 13, "summary that prints the last error without redaction",
      [replace(DIAGNOSTIC_SUMMARY, "  const auto last_error = Clean(snapshot.last_error, snapshot);\n",
               "  const auto last_error = snapshot.last_error;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "frames decoded that also counts empty frames",
+     [replace(RECEIVED_VIDEO_STATS, "    if (width <= 0 || height <= 0) return;\n    std::lock_guard lock(mutex_);\n"
+              "    ++snapshot_.decoded;\n",
+              "    std::lock_guard lock(mutex_);\n    ++snapshot_.decoded;\n"
+              "    if (width <= 0 || height <= 0) return;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "wrong password reported as an unknown ICE state",
+     [replace(DIAGNOSTIC_SOURCES, "    case MiniRtcConnectionIncorrectPassword:\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "LAN session reported by the stale MiniRTC traversal mode",
+     [replace(DIAGNOSTIC_SOURCES, "  if (lan) return diagnostics::Path::kLan;\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "MiniRTC's -1 \"no RTT sample\" printed as a round trip",
+     [replace(DIAGNOSTIC_SOURCES, "if (!std::isfinite(rtt_ms) || rtt_ms < 0) return std::nullopt;",
+              "if (!std::isfinite(rtt_ms)) return std::nullopt;")], None),
+    ("cpp/diagnostic_sources_test", 13, "per-controller link table that grows without a limit",
+     [replace(DIAGNOSTIC_SOURCES,
+              "    if (entries_.size() >= kMaxEntries && entries_.count(remote_id) == 0) entries_.clear();\n",
+              "")], None),
+    ("cpp/diagnostic_sources_test", 13, "controller link kept after the controller disconnects",
+     [replace(DIAGNOSTIC_SOURCES, "    entries_.erase(remote_id);\n", "    (void)remote_id;\n")], None),
     ("cpp/join_tracking_test", 5, "ConnectTo back to the untracked Join (stuck at P2P Connecting, kunkundi issue 598)",
      [replace(CONNECTION_RUNTIME,
               "MiniRtcStartTrackedJoin(props->peer_, remote_id_with_pwd.c_str(), props->join_attempt_, 30000);",
@@ -526,6 +549,12 @@ def copy_tree(target):
         destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
+        count += 1
+    # git ls-files không liệt kê tệp trong submodule; test C++ chỉ cần header công khai của nó.
+    for name in gates.submodule_headers(ROOT):
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, destination)
         count += 1
     return count
 

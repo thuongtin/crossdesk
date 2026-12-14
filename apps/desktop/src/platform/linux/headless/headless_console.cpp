@@ -158,6 +158,10 @@ void HeadlessConsole::BindSettings(ConfigCenter* config,
   if (config_) SetLanguage(static_cast<int>(config_->GetLanguage()));
 }
 
+void HeadlessConsole::BindDiagnostics(std::function<std::string()> report) {
+  diagnostics_ = std::move(report);
+}
+
 void HeadlessConsole::Help() { NotifyKey("console_help"); }
 
 void HeadlessConsole::ShowSettings() {
@@ -280,6 +284,8 @@ void HeadlessConsole::Command(
     }
   } else if (line == "status") {
     ShowStatus(connected);
+    // Only on request: the automatic status refresh stays short.
+    if (diagnostics_) Write("\n" + diagnostics_());
   } else if (line == "help" || line == "?") {
     Help();
   } else if (line == "password" || line == "passwd") {

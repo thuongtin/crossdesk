@@ -51,6 +51,9 @@ CPP_TESTS = [
     ("session_return_policy_test", 2, ["apps/desktop/src"], "session_return_policy_test passed"),
     ("udp_impairment_test", 5, ["apps/desktop/tests"], "udp_impairment_test passed"),
     ("bench_metrics_test", 5, ["apps/desktop/tests"], "bench_metrics_test passed"),
+    ("diagnostic_sources_test", 13,
+     ["apps/desktop/src/gui", "libs/diagnostics/include", "deps/submodules/minirtc/src/api"],
+     "diagnostic_sources_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
