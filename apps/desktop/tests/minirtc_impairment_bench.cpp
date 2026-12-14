@@ -45,6 +45,7 @@ using crossdesk::impairment::Profile;
 using crossdesk::impairment::Proxy;
 using crossdesk::impairment::RewriteCandidatePorts;
 using crossdesk::impairment::ScreenScene;
+using crossdesk::impairment::StaticRefreshDue;
 using crossdesk::impairment::SendLog;
 using crossdesk::impairment::SocketRuntime;
 using crossdesk::impairment::UdpSocket;
@@ -647,11 +648,12 @@ int main(int argc, char** argv) {
           final_repeat_sent = false;
         }
       }
-      // Các hạn gửi lại dưới đây có nhịp riêng, kiểm mỗi vòng 1 ms thay vì chờ nhịp capture kế tiếp.
-      // Mô phỏng chính sách phía host: màn hình đứng yên đủ lâu thì xin bộ mã hoá một keyframe.
+      // Các hạn gửi lại của on-change dưới đây có nhịp riêng, kiểm mỗi vòng 1 ms thay vì chờ nhịp capture
+      // kế tiếp. Mô phỏng chính sách phía host: màn hình đứng yên đủ lâu thì xin bộ mã hoá một keyframe,
+      // chỉ ở vòng đưa lại đúng phiên bản đứng yên đó (StaticRefreshDue trong bench_metrics.h).
       bool refresh_now = false;
-      if (options.static_refresh_ms > 0 && rendered_version >= 0 && !static_refreshed &&
-          now - version_since_us >= options.static_refresh_ms * 1000LL) {
+      if (rendered_version >= 0 && StaticRefreshDue(options.capture == "constant", tick, changed, static_refreshed,
+                                                    now - version_since_us, options.static_refresh_ms * 1000LL)) {
         static_refreshed = MiniRtcRequestVideoKeyFrame(bench.host.peer, kStream) == 0;
         static_refreshes += static_refreshed ? 1 : 0;
         refresh_now = static_refreshed;

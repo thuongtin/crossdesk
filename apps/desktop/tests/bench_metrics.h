@@ -72,4 +72,15 @@ inline DeliveryMetrics MeasureDelivery(const std::vector<DecodedFrame>& frames, 
   return metrics;
 }
 
+// Bench có xin keyframe "làm mới khi đứng yên" (--static-refresh-ms) ở vòng 1 ms này không.
+// MiniRTC giữ yêu cầu keyframe tới khung kế tiếp được đưa vào bộ mã hoá. Capture constant chỉ đưa khung
+// ở nhịp capture: xin giữa hai nhịp thì khung kế tiếp, có thể đã là nội dung cuộn mới, dùng mất keyframe.
+// Vì vậy constant chỉ xin ở đúng nhịp capture đưa lại phiên bản đang đứng yên. Capture theo thay đổi đưa
+// lại khung cuối ngay trong vòng xin nên được xin ở bất kỳ vòng nào.
+inline bool StaticRefreshDue(bool constant_capture, bool capture_tick, bool content_changed, bool already_refreshed,
+                             int64_t still_us, int64_t refresh_after_us) {
+  if (refresh_after_us <= 0 || already_refreshed || still_us < refresh_after_us) return false;
+  return !constant_capture || (capture_tick && !content_changed);
+}
+
 }  // namespace crossdesk::impairment

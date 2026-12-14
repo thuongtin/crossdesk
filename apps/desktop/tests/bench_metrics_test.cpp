@@ -1,9 +1,12 @@
 // Test số đo giao khung của bench MiniRTC (bench_metrics.h) bằng nhật ký gửi/giải mã dựng tay.
 // Mỗi ca ứng với một lỗi đo đã gặp: khoảng đứng hình ở cuối phiên bị bỏ sót, phiên bản mất sau khung
-// cuối không bị tính, hồi phục không đo được khi màn hình đứng yên, và khung cũ bị tính là hồi phục.
+// cuối không bị tính, hồi phục không đo được khi màn hình đứng yên, khung cũ bị tính là hồi phục, và
+// keyframe làm mới khi đứng yên rơi vào khung cuộn kế tiếp thay vì khung đứng yên.
 
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -13,6 +16,7 @@ using crossdesk::impairment::DecodedFrame;
 using crossdesk::impairment::DeliveryMetrics;
 using crossdesk::impairment::MeasureDelivery;
 using crossdesk::impairment::SendLog;
+using crossdesk::impairment::StaticRefreshDue;
 
 namespace {
 
@@ -117,6 +121,95 @@ bool ScrollRecoveryIgnoresStaleVersions() {
   return ok && Expect(steady.recover_us == 0, "recovery reported without an outage");
 }
 
+struct RefreshOutcome {
+  int keyframes_on_still = 0;  // Keyframe rơi vào đúng phiên bản đang đứng yên lúc xin.
+  int keyframes_on_other = 0;  // Keyframe rơi vào một phiên bản khác (khung cuộn kế tiếp).
+};
+
+// Vòng 1 ms của bench: nội dung đổi ở mỗi nhịp capture cho tới scroll_us rồi đứng yên tới run_us.
+// Yêu cầu keyframe được giữ tới lần đưa khung kế tiếp như MiniRTC. on-change đưa khung khi nội dung
+// đổi, khi vừa xin keyframe và mỗi giây; constant đưa khung ở mọi nhịp capture.
+RefreshOutcome SimulateStaticRefresh(bool constant_capture, int fps, int64_t refresh_after_us, int64_t scroll_us,
+                                     int64_t run_us) {
+  RefreshOutcome outcome;
+  const int64_t period_us = 1'000'000 / fps;
+  int64_t next_tick_us = 0;
+  int64_t version_since_us = 0;
+  int64_t last_sent_us = 0;
+  int rendered = -1;
+  int pending_for = -1;  // Phiên bản đang đứng yên lúc xin keyframe; -1 khi không có yêu cầu chờ.
+  bool refreshed = false;
+  for (int64_t now = 0; now < run_us; now += kMs) {
+    bool tick = false;
+    bool changed = false;
+    if (now >= next_tick_us) {
+      tick = true;
+      next_tick_us += period_us;
+      const int version = static_cast<int>(std::min(now, scroll_us) / period_us);
+      if (version != rendered) {
+        rendered = version;
+        version_since_us = now;
+        changed = true;
+        refreshed = false;
+      }
+    }
+    bool refresh_now = false;
+    if (rendered >= 0 &&
+        StaticRefreshDue(constant_capture, tick, changed, refreshed, now - version_since_us, refresh_after_us)) {
+      refreshed = refresh_now = true;
+      pending_for = rendered;
+    }
+    const bool send = constant_capture ? tick : changed || refresh_now || now - last_sent_us >= 1'000'000;
+    if (!send || rendered < 0) continue;
+    last_sent_us = now;
+    if (pending_for >= 0) {
+      ++(pending_for == rendered ? outcome.keyframes_on_still : outcome.keyframes_on_other);
+      pending_for = -1;
+    }
+  }
+  return outcome;
+}
+
+// Keyframe làm mới chỉ được rơi vào phiên bản đứng yên đã kích nó, và khung cuối sau khi dừng có keyframe.
+// Ca đầu là ví dụ đã gặp: capture constant 10 khung/s, làm mới sau 50 ms, cuộn 1 s; cũ thì cứ 50 ms sau mỗi
+// nhịp lại xin một keyframe và khung cuộn kế tiếp dùng mất nó. Sau đó là các tham số sinh theo seed.
+bool StaticRefreshLandsOnTheStillFrame() {
+  struct Case {
+    bool constant_capture;
+    int fps;
+    int64_t refresh_after_us;
+    int64_t scroll_us;
+  };
+  std::vector<Case> cases = {{true, 10, 50 * kMs, 1'000 * kMs}, {false, 10, 50 * kMs, 1'000 * kMs}};
+  std::mt19937 random(20261214);
+  const int fps_choices[] = {5, 10, 15, 24, 30, 60};
+  for (int index = 0; index < 200; ++index) {
+    const int fps = fps_choices[std::uniform_int_distribution<int>(0, 5)(random)];
+    const int64_t refresh_ms = std::uniform_int_distribution<int64_t>(1, 1'500)(random);
+    const int64_t scroll_ms = std::uniform_int_distribution<int64_t>(0, 3'000)(random);
+    cases.push_back({index % 2 == 0, fps, refresh_ms * kMs, scroll_ms * kMs});
+  }
+  bool ok = true;
+  for (const Case& run : cases) {
+    // Sau khi dừng còn đủ lâu cho hạn làm mới cộng hai nhịp capture và một nhịp lặp 1 s.
+    const int64_t run_us = run.scroll_us + run.refresh_after_us + 2'000 * kMs;
+    const RefreshOutcome outcome =
+        SimulateStaticRefresh(run.constant_capture, run.fps, run.refresh_after_us, run.scroll_us, run_us);
+    // Constant đổi nội dung ở mọi nhịp khi cuộn nên chỉ có một khung đứng yên đủ lâu: khung cuối. On-change
+    // đưa lại khung ngay khi xin, nên mỗi phiên bản đứng yên quá hạn làm mới trong lúc cuộn cũng được một keyframe.
+    const bool still_count_ok =
+        run.constant_capture ? outcome.keyframes_on_still == 1 : outcome.keyframes_on_still >= 1;
+    if (outcome.keyframes_on_other == 0 && still_count_ok) continue;
+    ok = Expect(false, std::string(run.constant_capture ? "constant" : "on-change") + " fps=" + std::to_string(run.fps) +
+                           " refresh_ms=" + std::to_string(run.refresh_after_us / kMs) +
+                           " scroll_ms=" + std::to_string(run.scroll_us / kMs) + ": " +
+                           std::to_string(outcome.keyframes_on_other) + " keyframes on a later version, " +
+                           std::to_string(outcome.keyframes_on_still) + " on the still frame");
+    break;
+  }
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -125,6 +218,7 @@ int main() {
   ok &= LateSendsAreNotYetLost();
   ok &= StaticScreenRecoveryUsesResends();
   ok &= ScrollRecoveryIgnoresStaleVersions();
+  ok &= StaticRefreshLandsOnTheStillFrame();
   if (!ok) return 1;
   std::cout << "bench_metrics_test passed\n";
   return 0;
