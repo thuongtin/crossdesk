@@ -102,6 +102,18 @@ inline bool KeeperRestoresDisplay() {
   fresh.Observe(Displays{}, 0, none);
   ok &= Check(fresh.Observe(three, 0, none).follow == -1 && fresh.Observe(three, 0, 2).follow == 2,
               "a new viewer kept the default tab while the host showed another display");
+  // Cửa sổ mở trên phiên đã có danh sách màn hình (không đi qua danh sách trống): vẫn chờ khung
+  // đầu tiên rồi đi theo màn hình host đang chiếu, và không xin gì vì chưa giữ màn hình nào.
+  DisplayKeeper opened;
+  ok &= Check(opened.Observe(three, 0, none).follow == -1 && opened.Observe(three, 0, 2).follow == 2,
+              "a window opened on a running session kept the default tab while the host showed another display");
+  DisplayKeeper opened_default;
+  const auto stay = opened_default.Observe(three, 0, 0);
+  ok &= Check(stay.request == -1 && stay.follow == -1 && opened_default.Observe(three, 0, 2).follow == -1,
+              "a window opened on the default display asked for or followed a display later");
+  DisplayKeeper opened_picked;
+  ok &= Check(opened_picked.Observe(three, 1, 2).follow == -1,
+              "a window opened with a picked display followed the host over it");
   // Host cũ không đặt số màn hình vào tên luồng: không biết host đang ở đâu thì không đổi.
   keeper.Observe(three, 1, 1);
   keeper.Observe(Displays{}, 0, none);
@@ -149,7 +161,8 @@ inline bool KeeperRestoresDisplay() {
 // (mặc định, màn hình đã giữ, màn hình viewer khác chọn, hoặc tên luồng của host cũ), khung hình
 // đầu tiên đến sớm hay muộn vài nhịp. Oracle chỉ dựa vào tên và chỉ số người dùng đã chọn ngay
 // trước khi mất kết nối và màn hình host đang chiếu, không đọc trạng thái bên trong keeper.
-// Lần đầu kết nối cũng đi qua danh sách trống, nên cũng đi theo màn hình viewer khác đã chọn.
+// Keeper mới chờ như sau khi mất kết nối, dù danh sách màn hình đã có ngay từ nhịp đầu (cửa sổ mở
+// trên phiên đang chạy), nên lần đầu kết nối cũng đi theo màn hình viewer khác đã chọn.
 inline bool KeeperProperty(uint64_t seed) {
   SeededRng rng{seed * 0x9E3779B97F4A7C15ull + 3};
   const bool unnamed = rng.Range(0, 99) < 20;
@@ -164,7 +177,7 @@ inline bool KeeperProperty(uint64_t seed) {
   DisplayKeeper keeper;
   Displays list;
   int selected = 0;
-  bool had_list = false, outage = false, pending = false, saw_empty = false;
+  bool had_list = false, outage = false, pending = false, saw_empty = true;
   int kept_index = -1, expected = -1, connecting = 0;
   int host = kNoHostFrame, host_plan = kNoHostFrame, host_delay = 0;
   std::string kept_name;

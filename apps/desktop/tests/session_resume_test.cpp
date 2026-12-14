@@ -17,6 +17,7 @@
 #include "gui/runtime/session_resume.h"
 #include "close_notice_checks.h"
 #include "display_keeper_checks.h"
+#include "manual_connect_checks.h"
 #include "session_resume_source_checks.h"
 
 namespace {
@@ -885,6 +886,8 @@ int main() {
   }
   ok &= session_resume_sources::ResumeRuntimeOrder();
   ok &= session_resume_sources::ViewerRestoresDisplay();
+  ok &= manual_connect_checks::PlanCoversEveryCase();
+  ok &= manual_connect_checks::ConnectToUsesPlan();
   if (!ok) return 1;
   std::cout << "session_resume_test passed\n";
   return 0;

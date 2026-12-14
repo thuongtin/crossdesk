@@ -905,8 +905,21 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   const bool background = mode.background;
   if (!IdConnectionsAllowed()) return -1;
   const auto stale = FindRemoteSession(remote_id);
-  if (stale && !stale->closing_ && stale->resume_.attempts() > 0) {
-    if (stale->resume_.phase() == auto_resume::Phase::recovering) return 0;
+  using auto_resume::ReconnectStep;
+  const auto step = stale ? auto_resume::PlanManualConnect(stale->closing_, stale->resume_.attempts(),
+                                                           stale->resume_.phase(),
+                                                           stale->connection_auth_.Get().retry_after)
+                          : ReconnectStep::proceed;
+  if (step == ReconnectStep::keep_resuming) return 0;
+  // Do not recreate a failed peer, replace a given-up resume or send another
+  // probe during a server cooldown.
+  if (step == ReconnectStep::wait_cooldown) {
+    if (!background) connection_dialog_target_ = remote_id;
+    if (!background) show_connection_status_window_ = true;
+    stale->rejoin_ = false;
+    return 0;
+  }
+  if (step == ReconnectStep::replace_session) {
     // Lần nối lại đã bỏ cuộc: đóng hẳn rồi kết nối lại như một lần bấm mới.
     pending_reconnects_[remote_id] = {password && *password ? std::string(password)
                                           : std::string(stale->remote_password_),
@@ -920,13 +933,6 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     std::lock_guard lock(pending_presence_probe_mutex_);
     mode.view_only = mode.view_only || (stale && stale->view_only_) ||
         (pending_presence_probe_ && pending_presence_remote_id_ == remote_id && pending_presence_mode_.view_only);
-  }
-  // Do not recreate a failed peer or send another probe during a server cooldown.
-  if (stale && stale->connection_auth_.Get().retry_after > 0) {
-    if (!background) connection_dialog_target_ = remote_id;
-    if (!background) show_connection_status_window_ = true;
-    stale->rejoin_ = false;
-    return 0;
   }
   // A failed peer teardown is retained even after its session cleanup future is consumed.
   auto* close = FindIdPeerClose(remote_id);

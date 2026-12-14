@@ -233,6 +233,8 @@ struct DisplayStep {
 // Host chỉ có một luồng chụp chung cho mọi viewer, nên chỉ xin lại khi host đang ở màn hình mặc
 // định hoặc đã ở đúng màn hình cần giữ: màn hình khác nghĩa là một viewer khác vừa chọn nó, và
 // viewer này đi theo màn hình đó để tab, menu độ phân giải và input khớp với hình đang thấy.
+// Keeper mới cũng chờ như vừa nối lại: cửa sổ có thể mở trên một phiên đã có danh sách màn hình
+// trong khi host đang chiếu màn hình viewer khác chọn.
 // Chỉ chạy trên luồng UI; Displays là danh sách có size() và phần tử có trường name.
 class DisplayKeeper {
  public:
@@ -279,10 +281,25 @@ class DisplayKeeper {
   void Done() { waiting_ = false; }
 
  private:
-  bool waiting_ = false;
+  bool waiting_ = true;
   int wanted_ = -1;
   std::string wanted_name_;
 };
+
+// Việc ConnectTo làm khi người dùng bấm kết nối tới thiết bị đã có phiên. Phiên đang tự nối lại
+// thì để nó chạy tiếp. Server đang bắt chờ (retry_after > 0, thường sau khi sai mật khẩu) thì chỉ
+// hiện trạng thái, kể cả khi phiên đã bỏ cuộc nối lại: phiên thay thế mang trạng thái xác thực
+// mới nên sẽ quên thời gian chờ và gửi lời join ngay trong lúc server đang chặn. Hết chờ thì
+// phiên đã bỏ cuộc được đóng hẳn rồi nối như một lần bấm mới.
+enum class ReconnectStep { proceed, keep_resuming, wait_cooldown, replace_session };
+
+inline ReconnectStep PlanManualConnect(bool closing, int resume_attempts, Phase phase, int retry_after) {
+  const bool resumed = !closing && resume_attempts > 0;
+  if (resumed && phase == Phase::recovering) return ReconnectStep::keep_resuming;
+  if (retry_after > 0) return ReconnectStep::wait_cooldown;
+  if (resumed) return ReconnectStep::replace_session;
+  return ReconnectStep::proceed;
+}
 
 // Đọc trạng thái kết nối mới nhất cùng cờ "host vừa đóng phiên" mô tả nó. Callback ghi trạng
 // thái trước rồi mới bật cờ, nên lấy cờ trước: thấy cờ thì trạng thái đọc ngay sau chắc chắn đã
