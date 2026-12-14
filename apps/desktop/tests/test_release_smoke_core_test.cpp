@@ -289,6 +289,32 @@ bool ClipboardTokensStayApart(std::mt19937& random) {
   return ok;
 }
 
+// Chỉ đạt khi luồng đã nhỏ theo cửa sổ rồi về lại cỡ gốc, mỗi bước đủ khung liền nhau.
+bool ResizeNeedsBothSizes(std::mt19937& random) {
+  bool ok = true;
+  const std::uint64_t enough = rs::kResizedFrames;
+  for (int round = 0; round < 200; ++round) {
+    rs::ResizeCheck check(1280, 720);
+    bool shrunk = false, grown = false;
+    for (int step = 0; step < 12; ++step) {
+      const bool small = std::uniform_int_distribution<int>(0, 1)(random) == 1;
+      const std::uint64_t frames = std::uniform_int_distribution<std::uint64_t>(1, enough * 2)(random);
+      if (shrunk && !small && frames >= enough) grown = true;
+      if (small && frames >= enough) shrunk = true;
+      check.Observe(small ? 640 : 1280, small ? 360 : 720, frames);
+      ok &= Expect(check.Done() == grown, "the resize check finished without seeing both sizes");
+      const bool wants_small = !shrunk;
+      ok &= Expect(check.Area().width == (wants_small ? 640 : 1280) && check.Area().height == (wants_small ? 360 : 720),
+                   "the resize check asks for the wrong window size");
+      ok &= Expect(check.Seen().width == (shrunk ? 640 : 0), "the report names a size that never arrived");
+    }
+  }
+  rs::ResizeCheck half_height(1280, 720);
+  half_height.Observe(1280, 360, enough);
+  ok &= Expect(half_height.Seen().width == 0, "a frame of another shape passed for the small window");
+  return ok;
+}
+
 bool ReportsStayParseable() {
   bool ok = true;
   rs::Report report;
@@ -305,7 +331,8 @@ bool ReportsStayParseable() {
   ok &= Expect(json.find("\"frames\":42") != std::string::npos && json.find("\"frames_ok\":true") != std::string::npos,
                "the report lost its frame counters");
   for (const char* key : {"listening", "connected", "frame_width", "frame_height", "input_events", "input_ok",
-                          "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms"})
+                          "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms",
+                          "resized_width", "resized_height", "resize_ok"})
     ok &= Expect(json.find(std::string("\"") + key + "\":") != std::string::npos, std::string("report missing ") + key);
   return ok;
 }
@@ -319,6 +346,7 @@ int main(int argc, char** argv) {
   ok &= FramesFollowTheirSpec(random);
   ok &= InputMatchesItsScript(random);
   ok &= FramesCountAtOneSize(random);
+  ok &= ResizeNeedsBothSizes(random);
   ok &= ClipboardTokensStayApart(random);
   ok &= ReportsStayParseable();
   if (!ok) {

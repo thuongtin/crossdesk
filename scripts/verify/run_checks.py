@@ -71,6 +71,7 @@ CPP_TESTS = [
     ("transfer_pacer_test", 5,
      ["apps/desktop/src/gui/features/file_transfer", "libs/controller/include", "libs/wire/include"],
      "transfer_pacer_test passed"),
+    ("session_viewport_test", 19, ["apps/desktop/src/gui", "libs/wire/include"], "session_viewport_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
@@ -269,9 +270,12 @@ def compile_cpp_test(root, compiler, work, entry, platform_name):
     if not source.is_file():
         return f"missing source {gates.relative(root, source)}"
     output = work / (name + (".exe" if os.name == "nt" else ""))
+    # Vài header của libs/wire dùng nlohmann_json; test nào không cần thì có thêm đường include cũng vô hại.
+    nlohmann = gates.find_nlohmann_include()
+    paths = [root / item for item in includes] + ([nlohmann] if nlohmann else [])
     try:
         sources = [source] + [root / item for item in CPP_TEST_SOURCES.get(name, [])]
-        error = gates.compile_cxx(compiler, sources, output, [root / item for item in includes],
+        error = gates.compile_cxx(compiler, sources, output, paths,
                                   libraries=cpp_libraries(name, platform_name))
     except subprocess.TimeoutExpired:
         return "compile timed out"

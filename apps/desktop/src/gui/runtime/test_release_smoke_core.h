@@ -274,6 +274,38 @@ inline bool ClipboardMatches(std::string_view seen, std::string_view token) {
   return rest.size() > 2 && rest.substr(0, 2) == " #" && detail::AllOf(rest.substr(2), detail::kDigits);
 }
 
+// Vùng hình mà cửa sổ phiên của smoke khai báo, tính bằng pixel vật lý. Cỡ cửa sổ thật khác nhau
+// giữa các máy build (Windows chạy trong session 0 có màn hình rất nhỏ), nên driver đặt sẵn.
+struct VideoArea {
+  int width = 0;
+  int height = 0;
+};
+
+// Thu cửa sổ còn nửa mỗi cạnh rồi phóng lại: luồng nhận được phải nhỏ theo rồi về cỡ gốc. Mỗi bước
+// cần một số khung liền nhau đúng cỡ, nên vài khung cũ còn trên đường không bị tính là đạt.
+inline constexpr std::uint64_t kResizedFrames = 15;
+
+class ResizeCheck {
+ public:
+  ResizeCheck(int width, int height) : full_{width, height}, small_{(width / 2) & ~1, (height / 2) & ~1} {}
+
+  VideoArea Area() const { return step_ == Step::kShrink ? small_ : full_; }
+  bool Done() const { return step_ == Step::kDone; }
+  // Cỡ nhỏ đã thấy; 0x0 khi luồng chưa từng nhỏ theo cửa sổ.
+  VideoArea Seen() const { return step_ == Step::kShrink ? VideoArea{} : small_; }
+
+  void Observe(int width, int height, std::uint64_t same_size) {
+    const auto wanted = Area();
+    if (Done() || width != wanted.width || height != wanted.height || same_size < kResizedFrames) return;
+    step_ = step_ == Step::kShrink ? Step::kGrow : Step::kDone;
+  }
+
+ private:
+  enum class Step { kShrink, kGrow, kDone };
+  VideoArea full_, small_;
+  Step step_ = Step::kShrink;
+};
+
 struct Report {
   Role role = Role::kHost;
   // Trạng thái và lý do hỏng chỉ dùng chữ thường và gạch nối.
@@ -285,6 +317,9 @@ struct Report {
   int frame_width = 0;
   int frame_height = 0;
   bool frames_ok = false;
+  int resized_width = 0;
+  int resized_height = 0;
+  bool resize_ok = false;
   std::uint64_t input_events = 0;
   bool input_ok = false;
   unsigned input_rounds = 0;
@@ -320,6 +355,10 @@ inline std::string ReportJson(const Report& report) {
   out += ",\"frame_height\":" + std::to_string(report.frame_height);
   out += ",\"frames_ok\":";
   out += flag(report.frames_ok);
+  out += ",\"resized_width\":" + std::to_string(report.resized_width);
+  out += ",\"resized_height\":" + std::to_string(report.resized_height);
+  out += ",\"resize_ok\":";
+  out += flag(report.resize_ok);
   out += ",\"input_events\":" + std::to_string(report.input_events);
   out += ",\"input_ok\":";
   out += flag(report.input_ok);

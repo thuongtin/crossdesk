@@ -39,6 +39,7 @@
 #include "cursor_presentation.h"
 #include "cursor_image.h"
 #include "minirtc.h"
+#include "rendering/session_viewport.h"
 #include "rendering/video_latency.h"
 #include "runtime/net_traffic_stats_cache.h"
 #include "runtime/received_video_stats.h"
@@ -142,6 +143,7 @@ struct RemoteSession {
   uint32_t preview_request_ = 0;
   PreviewSubscription preview_requested_;
   gallery::PreviewResolutionDebouncer preview_resolution_;
+  session_viewport::Limiter session_viewport_;
   std::chrono::steady_clock::time_point preview_request_at_{};
   std::atomic<bool> clipboard_sync_enabled_{true};
   std::atomic<bool> clipboard_focused_{false};

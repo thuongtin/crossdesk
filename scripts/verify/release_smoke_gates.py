@@ -66,6 +66,12 @@ REQUIRED = [
     (DRIVER, "the controller counts only frames in a row at the configured size toward its threshold",
      r"report\.frames = video\.same_size;\s*(?:report\.frame_\w+ = video\.\w+;\s*)*"
      r"report\.frames_ok = video\.same_size >= "),
+    (DRIVER, "the controller passes only after the stream followed the window down and back up",
+     r"release_smoke::SessionVideoArea\(\) = state_\.resize->Area\(\);(?:[^\n]*\n)*?"
+     r"\s*report\.resize_ok = state_\.resize->Done\(\);\s*\}\s*"
+     r"if \(report\.frames_ok && report\.resize_ok && report\.clipboard_ok\) Finish\("),
+    (GUI_APPLICATION, "the smoke session uses the configured video area, not the size of a window on this machine",
+     r"if \(release_smoke::Active\(\)\) \{\s*const auto area = release_smoke::SessionVideoArea\(\);\s*return "),
     (DRIVER, "the host accepts input only as one complete round (each round has its own key and click)",
      r"if \(!report\.input_ok\) report\.input_ok = release_smoke::AnyRoundInOrder\("
      r"release_smoke::Inputs\(\)\.Snapshot\(\)\);"),

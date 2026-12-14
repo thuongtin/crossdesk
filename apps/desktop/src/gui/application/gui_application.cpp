@@ -1360,6 +1360,29 @@ struct GuiApplication::StreamView {
     return Visible() || std::any_of(display_windows.begin(), display_windows.end(),
         [](const auto& entry) { return entry.second.frame->visible.load(); });
   }
+  // Cỡ khung host chụp của từng màn hình, theo chỉ số trong danh sách host gửi.
+  std::vector<session_viewport::Size> display_sources;
+  session_viewport::Size DisplaySource(int display) const {
+    return display >= 0 && display < int(display_sources.size()) ? display_sources[display]
+                                                                 : session_viewport::Size{};
+  }
+  // Mọi vùng đang hiện video của phiên, tính bằng pixel vật lý của máy này.
+  std::vector<session_viewport::View> VideoViews() const {
+    if (release_smoke::Active()) {
+      const auto area = release_smoke::SessionVideoArea();
+      return {{{area.width, area.height}, DisplaySource(session->selected_display_.load())}};
+    }
+    std::vector<session_viewport::View> views;
+    const auto add = [&](const auto& component, int display) {
+      views.push_back({session_viewport::Size::Viewport(component->get_video_area_width(),
+                           component->get_video_area_height(), component->window().scale_factor()),
+                       DisplaySource(display)});
+    };
+    if (Visible()) add(window, session->selected_display_.load());
+    for (const auto& [display, detached] : display_windows)
+      if (detached.frame->visible) add(detached.window, display);
+    return views;
+  }
   std::vector<int> tab_displays;  // Visible tab index to negotiated display slot.
   auto_resume::DisplayKeeper display_keeper;  // Màn hình đã chọn, giữ qua lúc nối lại.
   std::vector<int> subscribed_displays;
@@ -6422,6 +6445,7 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
   int selected = -1;
   auto_resume::DisplayStep restore_display;
   std::vector<DisplayInfo> display_info;
+  HostPlatform platform;
   {
     std::lock_guard lock(props->remote_version_mutex_);
     const char* reason = props->display_windows_reported_ ? "设备不支持" : "被控端版本过低，请升级到最新版本。";
@@ -6431,6 +6455,20 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
                                                   props->host_display_.load());
     if (props->selected_display_ >= int(props->display_info_list_.size())) props->selected_display_ = 0;
     display_info = props->display_info_list_;
+    platform = props->remote_platform_;
+  }
+  view.display_sources.clear();
+  {
+    std::lock_guard lock(props->display_resolution_mutex_);
+    const auto& known = props->display_resolution_.displays;
+    for (size_t index = 0; index < display_info.size(); ++index) {
+      const auto found = std::find_if(known.begin(), known.end(),
+          [&](const auto& item) { return item.display_id == int(index); });
+      view.display_sources.push_back(session_viewport::SourceSize(
+          found == known.end() ? nullptr : &*found,
+          {display_info[index].width, display_info[index].height},
+          platform == HostPlatform::MacOS, platform == HostPlatform::Windows));
+    }
   }
   // Danh sách vừa quay lại sau khi nối lại: peer mới bắt đầu ở màn hình mặc định.
   if (restore_display.request >= 0 && connected) {
@@ -10951,22 +10989,26 @@ void GuiApplication::SyncGallery() {
         const bool needs_sync = props->preview_needs_sync_.exchange(false);
         const bool stream_needs_video = view && props->stream_window_open_ &&
             (stream_visible || !view->subscribed_displays.empty() || !config_center_->IsPauseVideoWhenMinimized());
-        if (props->preview_resolution_supported_) {
-          const auto wall_viewport = !preview_ids.count(gallery_id)
-              ? gallery::PreviewResolution{}
-              : ui_->gallery_focus == gallery_id ? gallery_viewport
-                                        : gallery_preview_viewport;
-          const auto resolution = props->preview_resolution_.Update(
-              wall.stream_settings.Resolution(
-                  props->wall_managed_, wall_viewport,
-                  stream_visible ? gallery::PreviewResolution::Viewport(
-                      view->window->get_video_area_width(), view->window->get_video_area_height(),
-                      view->window->window().scale_factor()) : gallery::PreviewResolution{}),
-              now, needs_sync);
-          demand.version = 2;
-          demand.width = resolution.width;
-          demand.height = resolution.height;
+        const auto wall_viewport = !preview_ids.count(gallery_id)
+            ? gallery::PreviewResolution{}
+            : ui_->gallery_focus == gallery_id ? gallery_viewport
+                                      : gallery_preview_viewport;
+        auto views = view && props->stream_window_open_ ? view->VideoViews()
+                                                        : std::vector<session_viewport::View>{};
+        gallery::PreviewResolution resolution;
+        if (props->wall_managed_) {
+          gallery::PreviewResolution windows;
+          for (const auto& item : views)
+            windows = {std::max(windows.width, item.area.width), std::max(windows.height, item.area.height)};
+          resolution = props->preview_resolution_.Update(
+              wall.stream_settings.Resolution(true, wall_viewport, windows), now, needs_sync);
+        } else {
+          // Phiên thường chỉ xin đủ số pixel mà các cửa sổ của nó (và ô DeskHub) hiện được.
+          views.push_back({wall_viewport, view ? view->DisplaySource(props->selected_display_.load())
+                                               : session_viewport::Size{}});
+          resolution = props->session_viewport_.Update(views, now, needs_sync);
         }
+        session_viewport::ApplyBound(demand, props->preview_resolution_supported_, resolution);
         if (!preview_ids.count(gallery_id) && !stream_needs_video)
           demand.fps = 0;
         gallery::PreviewBandwidthDemand bandwidth;
