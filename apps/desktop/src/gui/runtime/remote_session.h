@@ -241,6 +241,9 @@ struct RemoteSession {
   int video_height_ = 0;
   std::atomic<int> selected_display_{0};
   std::atomic<int> received_display_{-1};
+  // Display the host's main stream carries (auto_resume::StreamDisplayIndex). A
+  // reconnect must not take back a display another viewer has just chosen.
+  std::atomic<int> host_display_{auto_resume::kNoHostFrame};
   FirstFrameRetry first_frame_retry_;
   bool primary_video_expected_ = false;  // UI thread, including wall previews.
   std::atomic<bool> display_windows_supported_{false};

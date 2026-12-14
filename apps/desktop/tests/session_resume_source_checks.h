@@ -96,6 +96,20 @@ inline bool ViewerRestoresDisplay() {
                   "SyncStreamDisplayTabs must show the selection to the keeper before the clamp");
   ok &= Check(request != npos && done != npos && request < done,
               "SyncStreamDisplayTabs must ask the host for the kept display after reconnecting");
+  // Host có một luồng chụp chung: keeper phải biết host đang chiếu màn hình nào để không giành
+  // màn hình của viewer khác. Giá trị đó đọc từ tên luồng của khung hình chính, xoá khi mất kết
+  // nối, và khung của cửa sổ màn hình tách riêng không được tính.
+  ok &= Check(At(sync, "props->selected_display_.load(),props->host_display_.load());") != npos,
+              "SyncStreamDisplayTabs must tell the keeper which display the host shows");
+  const auto media = Body(ReadSource("apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"),
+                          "void PeerEventHandler::OnReceiveVideoBuffer(");
+  const auto record = At(media, "if(!to_window)props->host_display_=auto_resume::StreamDisplayIndex(source);");
+  const auto drop = At(media, "if(!main_view)return;");
+  ok &= Check(record != npos && drop != npos && record < drop,
+              "frames must record the host display before frames for other displays are dropped");
+  const auto events = Squash(ReadSource("apps/desktop/src/gui/runtime/peer_event_handler.cpp"));
+  ok &= Check(At(events, "props->received_display_=-1;props->host_display_=auto_resume::kNoHostFrame;") != npos,
+              "a lost connection must forget which display the host showed");
   return ok;
 }
 

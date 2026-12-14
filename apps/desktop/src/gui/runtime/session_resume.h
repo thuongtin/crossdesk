@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace crossdesk::auto_resume {
 
@@ -200,15 +201,37 @@ class Tracker {
   int64_t attempt_started_at_ = 0;
 };
 
+// Màn hình mà luồng chính của host đang chụp, đọc từ tên luồng của khung hình gần nhất.
+inline constexpr int kNoHostFrame = -1;          // chưa có khung nào kể từ lúc mất kết nối
+inline constexpr int kUnlabeledHostStream = -2;  // host cũ: luồng không mang số màn hình
+
+// "Display<N>" (N tính từ 1, như MakeDisplayStreamId) thành chỉ số N - 1; tên khác thì không
+// biết host đang chụp màn hình nào.
+inline int StreamDisplayIndex(std::string_view source) {
+  constexpr std::string_view prefix = "Display";
+  if (!source.starts_with(prefix) || source.size() == prefix.size() ||
+      source.size() > prefix.size() + 4 || source[prefix.size()] == '0')
+    return kUnlabeledHostStream;
+  int number = 0;
+  for (const char digit : source.substr(prefix.size())) {
+    if (digit < '0' || digit > '9') return kUnlabeledHostStream;
+    number = number * 10 + (digit - '0');
+  }
+  return number - 1;
+}
+
 // Giữ màn hình người dùng đã chọn qua lúc mất kết nối. Khi mất kết nối, danh sách màn hình bị
 // xoá và lựa chọn về 0; peer mới (hoặc host vừa khởi động lại) cũng bắt đầu ở màn hình mặc định.
+// Host chỉ có một luồng chụp chung cho mọi viewer, nên chỉ xin lại khi host đang ở màn hình mặc
+// định hoặc đã ở đúng màn hình cần giữ: màn hình khác nghĩa là một viewer khác vừa chọn nó.
 // Chỉ chạy trên luồng UI; Displays là danh sách có size() và phần tử có trường name.
 class DisplayKeeper {
  public:
-  // Gọi mỗi nhịp UI, trước khi kẹp lựa chọn vào danh sách. Trả về màn hình cần xin lại host
-  // khi danh sách vừa quay lại, hoặc -1. Kết quả giữ nguyên tới khi gọi Done().
+  // Gọi mỗi nhịp UI, trước khi kẹp lựa chọn vào danh sách; host_display lấy từ
+  // StreamDisplayIndex hoặc kNoHostFrame. Trả về màn hình cần xin lại host khi danh sách vừa
+  // quay lại, hoặc -1. Kết quả giữ nguyên tới khi gọi Done().
   template <class Displays>
-  int Observe(const Displays& displays, int selected) {
+  int Observe(const Displays& displays, int selected, int host_display) {
     const int count = static_cast<int>(displays.size());
     if (count <= 0) {
       waiting_ = true;
@@ -222,8 +245,13 @@ class DisplayKeeper {
         for (int index = 0; index < count && target < 0; ++index)
           if (displays[index].name == wanted_name_) target = index;
       }
-      if (target > 0) return target;
-      // Màn hình 0 là mặc định của host; màn hình đã mất thì để người dùng tự chọn.
+      // Người dùng đã chọn tab khác sau khi nối lại thì lựa chọn mới thắng.
+      if (target > 0 && selected == 0) {
+        if (host_display == kNoHostFrame) return -1;
+        if (host_display == 0 || host_display == target) return target;
+      }
+      // Màn hình 0 là mặc định của host; màn hình đã mất hay đã có viewer khác chọn màn hình
+      // khác thì để người dùng tự chọn.
       waiting_ = false;
     }
     // Nhớ cả tên: sau khi host khởi động lại, thứ tự màn hình có thể đổi. Lựa chọn nằm ngoài

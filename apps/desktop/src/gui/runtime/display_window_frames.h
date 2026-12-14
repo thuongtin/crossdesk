@@ -31,7 +31,9 @@ class DisplayWindowFrames {
 
   // Legacy sessions receive one unnamed or host-selected stream. After a
   // subscription, route by wire ID, including late packets from closed views.
-  bool Deliver(std::string_view stream, int selected, const MiniRtcVideoFrame& frame);
+  // to_window reports whether an open display window took the frame.
+  bool Deliver(std::string_view stream, int selected, const MiniRtcVideoFrame& frame,
+               bool* to_window = nullptr);
 
  private:
   std::atomic<bool> routing_{false};

@@ -15,12 +15,12 @@
 #include <vector>
 
 #include "gui/runtime/session_resume.h"
+#include "display_keeper_checks.h"
 #include "session_resume_source_checks.h"
 
 namespace {
 
 using crossdesk::auto_resume::Action;
-using crossdesk::auto_resume::DisplayKeeper;
 using crossdesk::auto_resume::Link;
 using crossdesk::auto_resume::Phase;
 using crossdesk::auto_resume::Policy;
@@ -308,47 +308,6 @@ bool RevokeStopsRecovery() {
   ok &= Expect(idle.phase() == Phase::idle, "revoke changed a healthy session");
   return ok;
 }
-
-struct FakeDisplay {
-  std::string name;
-};
-using Displays = std::vector<FakeDisplay>;
-
-bool KeeperRestoresDisplay() {
-  DisplayKeeper keeper;
-  const Displays two = {{"Left"}, {"Right"}};
-  bool ok = Expect(keeper.Observe(Displays{}, 0) == -1 && keeper.Observe(two, 0) == -1,
-                   "first connection asked for a display");
-  ok &= Expect(keeper.Observe(two, 1) == -1, "a user choice must only be remembered");
-  // Mất kết nối: danh sách trống và dòng kẹp đưa lựa chọn về 0.
-  ok &= Expect(keeper.Observe(Displays{}, 1) == -1 && keeper.Observe(Displays{}, 0) == -1,
-               "asked for a display while disconnected");
-  ok &= Expect(keeper.Observe(two, 0) == 1, "reconnected viewer lost the selected display");
-  ok &= Expect(keeper.Observe(two, 0) == 1, "request dropped before it was sent");
-  keeper.Done();
-  ok &= Expect(keeper.Observe(two, 1) == -1, "asked twice for the same display");
-  // Host khởi động lại với thứ tự khác: đi theo tên, không theo chỉ số.
-  keeper.Observe(Displays{}, 0);
-  ok &= Expect(keeper.Observe(Displays{{"Left"}, {"Center"}, {"Right"}}, 0) == 2,
-               "kept display was not found by name");
-  keeper.Done();
-  keeper.Observe(Displays{{"Left"}, {"Center"}, {"Right"}}, 2);
-  keeper.Observe(Displays{}, 0);
-  ok &= Expect(keeper.Observe(Displays{{"Left"}}, 0) == -1, "asked for an unplugged display");
-  ok &= Expect(keeper.Observe(Displays{{"Left"}, {"Right"}}, 0) == -1, "request outlived its outage");
-  // Host không đặt tên màn hình: chỉ dựa vào chỉ số.
-  DisplayKeeper unnamed;
-  unnamed.Observe(Displays{{""}, {""}}, 1);
-  unnamed.Observe(Displays{}, 0);
-  ok &= Expect(unnamed.Observe(Displays{{""}, {""}}, 0) == 1, "unnamed display lost");
-  unnamed.Done();
-  unnamed.Observe(Displays{{"A"}, {""}, {""}}, 2);
-  unnamed.Observe(Displays{}, 0);
-  ok &= Expect(unnamed.Observe(Displays{{"A"}, {""}}, 0) == -1, "matched a display by an empty name");
-  return ok;
-}
-
-bool KeeperProperty(uint64_t seed);
 
 // ---------------------------------------------------------------------------------------------
 // Hoán vị trạng thái theo seed.
@@ -882,76 +841,6 @@ bool SeededPermutations() {
   return ok;
 }
 
-// Thuộc tính của DisplayKeeper qua chuỗi khung UI ngẫu nhiên: người dùng chọn màn hình, mất kết
-// nối (danh sách trống), host quay lại với bố cục khác. Oracle chỉ dựa vào tên và chỉ số người
-// dùng đã chọn ngay trước khi mất kết nối, không đọc trạng thái bên trong keeper.
-bool KeeperProperty(uint64_t seed) {
-  Rng rng{seed * 0x9E3779B97F4A7C15ull + 3};
-  const bool unnamed = rng.Chance(20);
-  auto topology = [&] {
-    std::array<std::string, 4> names = {"A", "B", "C", "D"};
-    for (int i = 3; i > 0; --i) std::swap(names[i], names[rng.Range(0, i)]);
-    Displays next;
-    for (int i = 0, count = static_cast<int>(rng.Range(1, 4)); i < count; ++i)
-      next.push_back({unnamed ? std::string() : names[i]});
-    return next;
-  };
-  DisplayKeeper keeper;
-  Displays list;
-  int selected = 0;
-  bool had_list = false, outage = false, pending = false;
-  int kept_index = -1, expected = -1, connecting = 0;
-  std::string kept_name;
-  for (int step = 0; step < 80; ++step) {
-    const int roll = static_cast<int>(rng.Range(0, 99));
-    if (list.empty()) {
-      if (roll < 40) {
-        list = topology();
-        connecting = static_cast<int>(rng.Range(0, 2));
-        pending = outage;
-        if (pending) {
-          expected = -1;
-          for (int i = 0; i < static_cast<int>(list.size()); ++i)
-            if (unnamed ? i == kept_index : list[i].name == kept_name) expected = i;
-          if (expected == 0) expected = -1;  // màn hình mặc định của host: không cần xin
-        }
-        outage = false;
-      }
-    } else if (connecting == 0 && roll < 25) {
-      selected = static_cast<int>(rng.Range(0, static_cast<int64_t>(list.size()) - 1));
-    } else if (roll < 40) {
-      // Mất kết nối lần nữa trước khi kịp xin lại: vẫn giữ màn hình của lần trước.
-      if (!pending) {
-        kept_index = selected;
-        kept_name = list[selected].name;
-      }
-      list.clear();
-      outage = had_list;
-    }
-    // Một khung UI, đúng thứ tự của SyncStreamDisplayTabs.
-    const int restore = keeper.Observe(list, selected);
-    if (selected >= static_cast<int>(list.size())) selected = 0;
-    if (!list.empty()) had_list = true;
-    const int want = pending && !list.empty() ? expected : -1;
-    if (restore != want) {
-      std::cerr << "seed " << seed << " step " << step << ": keeper asked for " << restore
-                << ", expected " << want << '\n';
-      return false;
-    }
-    if (!list.empty() && want < 0) pending = false;  // không có gì để xin lại
-    if (connecting > 0) {
-      --connecting;  // chưa Connected: yêu cầu chờ khung sau
-      continue;
-    }
-    if (restore >= 0) {
-      selected = restore;
-      keeper.Done();
-    }
-    if (!list.empty()) pending = false;
-  }
-  return true;
-}
-
 }  // namespace
 
 int main() {
@@ -976,9 +865,10 @@ int main() {
   ok &= FirstJoinFailuresKeepOldBehavior();
   ok &= SeededPermutations();
   ok &= RevokeStopsRecovery();
-  ok &= KeeperRestoresDisplay();
+  ok &= display_keeper_checks::StreamNamesMapToDisplays();
+  ok &= display_keeper_checks::KeeperRestoresDisplay();
   for (uint64_t seed = 1; seed <= (LongMode() ? 200000u : 4000u); ++seed) {
-    if (!KeeperProperty(seed)) {
+    if (!display_keeper_checks::KeeperProperty(seed)) {
       std::cerr << "display keeper property failed, seed=" << seed << '\n';
       ok = false;
       break;

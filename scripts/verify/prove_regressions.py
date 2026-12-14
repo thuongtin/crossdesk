@@ -93,6 +93,7 @@ IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
 BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
 SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
 SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cpp"
+PEER_MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
@@ -485,14 +486,37 @@ SCENARIOS = [
      [replace(SESSION_RESUME, "    eligible_ = false;\n    if (phase_ != Phase::recovering) return;\n"
               "    in_flight_ = false;\n    phase_ = Phase::gave_up;\n", "    eligible_ = false;\n")], None),
     ("cpp/session_resume_test", 5, "viewer that drops back to the first display after reconnecting",
-     [replace(SESSION_RESUME, "      if (target > 0) return target;\n", "      (void)target;\n")], None),
+     [replace(SESSION_RESUME, "      if (target > 0 && selected == 0) {\n", "      if (false) {\n")], None),
     ("cpp/session_resume_test", 5, "viewer that follows the display index, not its name, after the host restarts",
      [replace(SESSION_RESUME, "      } else if (wanted_ >= 0 && !wanted_name_.empty()) {\n",
               "      } else if (false) {\n")], None),
     ("cpp/session_resume_test", 5, "viewer that remembers the display only after clamping it to the empty list",
      [replace(GUI_APPLICATION,
-              "    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load());\n",
+              "    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load(),\n"
+              "                                                  props->host_display_.load());\n",
               "")], None),
+    ("cpp/session_resume_test", 5, "viewer that takes the shared host display back from another viewer after reconnecting",
+     [replace(SESSION_RESUME, "        if (host_display == 0 || host_display == target) return target;\n",
+              "        return target;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that switches the host display before the first frame shows where it is",
+     [replace(SESSION_RESUME, "        if (host_display == kNoHostFrame) return -1;\n", "")], None),
+    ("cpp/session_resume_test", 5, "viewer that overrides a display the user picked after reconnecting",
+     [replace(SESSION_RESUME, "      if (target > 0 && selected == 0) {\n", "      if (target > 0) {\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that reads the host display one off from the stream name",
+     [replace(SESSION_RESUME, "  return number - 1;\n", "  return number;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that never tells the display keeper which display the host shows",
+     [replace(GUI_APPLICATION, "                                                  props->host_display_.load());\n",
+              "                                                  0);\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that takes a detached display window frame for the host main stream",
+     [replace(PEER_MEDIA_CALLBACKS, "    if (!to_window) props->host_display_ =", "    props->host_display_ =")], None),
+    ("cpp/session_resume_test", 5, "viewer that records the host display only for frames it shows",
+     [replace(PEER_MEDIA_CALLBACKS,
+              "    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);\n"
+              "    if (!main_view) return;\n",
+              "    if (!main_view) return;\n"
+              "    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that remembers the host display across a lost connection",
+     [replace(PEER_EVENT_HANDLER, "        props->host_display_ = auto_resume::kNoHostFrame;\n", "")], None),
     ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
      [replace(BENCH_METRICS, "  if (!frames.empty()) metrics.max_gap_us = std::max(metrics.max_gap_us, "
               "observe_end_us - frames.back().at_us);\n", "")], None),

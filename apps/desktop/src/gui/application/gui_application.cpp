@@ -6343,7 +6343,8 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
     const char* reason = props->display_windows_reported_ ? "设备不支持" : "被控端版本过低，请升级到最新版本。";
     if (!connected || props->closing_) reason = "未连接";
     stream->set_display_window_disabled_hint(UiText(localization::Literal(reason, localization_language_index_)));
-    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load());
+    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load(),
+                                                  props->host_display_.load());
     if (props->selected_display_ >= int(props->display_info_list_.size())) props->selected_display_ = 0;
     display_info = props->display_info_list_;
   }
