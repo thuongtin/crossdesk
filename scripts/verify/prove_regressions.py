@@ -135,6 +135,11 @@ GROUP_FILTER = "apps/desktop/src/gui/ui/group_filter.slint"
 CONFIG_FILE_COMMIT = "apps/desktop/src/config_center/config_file_commit.h"
 GUI_SMOKE_FUZZ = "scripts/verify/gui_smoke_fuzz.py"
 GUI_SMOKE_WINDOWS = "scripts/verify/gui_smoke_windows.py"
+GUI_SMOKE_TYPES = "scripts/verify/gui_smoke_types.py"
+GUI_SMOKE_MACOS = "scripts/verify/gui_smoke_macos.py"
+GUI_SMOKE_GATES = "scripts/verify/gui_smoke_gates.py"
+PORTABLE_SERVICE = "apps/desktop/src/platform/windows/gui/application/portable_service_integration.cpp"
+WIN_ACTIVATION_GUARD = "apps/desktop/src/platform/windows/gui/runtime/win_test_activation_guard.h"
 
 
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
@@ -752,6 +757,16 @@ SCENARIOS = [
      [replace(FRAME_EXPORT, "  if (!profile.active()) return;\n", "")], None),
     ("test-profile-wiring", 14, f"first launch that saves defaults over config.ini ({BEFORE_TEST_PROFILE})",
      [overlay(BEFORE_TEST_PROFILE, SETTINGS_MANAGER)], None),
+    ("test-profile-wiring", 14, "Windows test build that starts without the activation guard",
+     [replace(GUI_APPLICATION, "  if (platform::TestProfileActive() && !SuppressWindowActivationForTestProfile()) {\n",
+              "  if (false) {\n")], None),
+    ("test-profile-wiring", 14, "Windows activation guard that lets programmatic activation through",
+     [replace(WIN_ACTIVATION_GUARD, "    if (activation == nullptr || !activation->fMouse) return 1;\n", "")], None),
+    ("test-profile-wiring", 14, f"portable build that checks and repairs the machine service ({BEFORE_TEST_PROFILE})",
+     [overlay(BEFORE_TEST_PROFILE, PORTABLE_SERVICE)], None),
+    ("test-profile-wiring", 14, "portable test build that shows the service settings in DeskHub",
+     [replace(GUI_APPLICATION, "ui_->wall->set_portable_service_settings_visible(!platform::TestProfileActive());",
+              "ui_->wall->set_portable_service_settings_visible(true);")], None),
     ("cpp/test_profile_test", 14, "test profile that accepts a relative path",
      [replace(TEST_PROFILE, "  if (!value.is_absolute()) {\n", "  if (false) {\n")], None),
     ("cpp/test_profile_test", 14, "test profile that follows a symbolic link",
@@ -799,9 +814,36 @@ SCENARIOS = [
     ("py/scripts/verify", "-", "GUI fuzzer whose action choice ignores the seed",
      [replace(GUI_SMOKE_FUZZ, "Labels(language), random.Random(seed)", "Labels(language), random.Random()")], None),
     ("py/scripts/verify", "-", "rendered BMP frames read upside down (bottom-up rows not flipped)",
-     [replace(GUI_SMOKE_FUZZ, "    if height > 0:\n", "    if False:\n")], None),
+     [replace(GUI_SMOKE_TYPES, "    if height > 0:\n", "    if False:\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that declares its own FuzzFailure (backend errors escape a script run)",
+     [replace(GUI_SMOKE_FUZZ, "    MIN_WINDOW_POINTS, POLL_SECONDS, Capture, Element, FuzzFailure, Window, read_bmp)\n",
+              "    MIN_WINDOW_POINTS, POLL_SECONDS, Capture, Element, Window, read_bmp)\n\n\n"
+              "class FuzzFailure(Exception):\n    pass\n")], None),
     ("py/scripts/verify", "-", "real window capture that runs in session 0 and checks flat captures",
      [replace(GUI_SMOKE_WINDOWS, "    if real_window_capture and api().session_id() == 0:\n", "    if False:\n")], None),
+    ("py/scripts/verify", "-", "GUI gate that only kills the fuzzer on a timeout (the app and UIA helper keep running)",
+     [replace(GUI_SMOKE_GATES, "            timed_out = True\n",
+              "            timed_out = True\n            process.kill()\n"
+              "            stdout, stderr = process.communicate()\n"
+              "            return process.returncode, stdout, stderr, True\n")], None),
+    ("py/scripts/verify", "-", "GUI gate that never asks a timed-out fuzzer to stop its app",
+     [replace(GUI_SMOKE_GATES, "            with contextlib.suppress(OSError):\n                if os.name == \"nt\":\n"
+              "                    process.send_signal(signal.CTRL_BREAK_EVENT)\n                else:\n"
+              "                    os.killpg(process.pid, signal.SIGTERM)\n", "")], None),
+    ("py/scripts/verify", "-", "GUI gate that leaves a macOS app from the work root running (own session, no killpg)",
+     [replace(GUI_SMOKE_GATES, "        if pid.isdigit() and args.lstrip().startswith(prefix):\n", "        if False:\n")], None),
+    ("py/scripts/verify", "-", "GUI gate that runs the fuzzer without the work root it sweeps",
+     [replace(GUI_SMOKE_GATES, ', "--work-root", str(work_root)]', "]")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that dies on SIGTERM without stopping the app",
+     [replace(GUI_SMOKE_FUZZ, "    previous_handlers = stop_on_signals()\n", "    previous_handlers = {}\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that keeps run profiles outside the gate's work root",
+     [replace(GUI_SMOKE_FUZZ, 'prefix="crossdesk-gui-smoke-", dir=work_root)', 'prefix="crossdesk-gui-smoke-")')], None),
+    ("py/scripts/verify", "-", "macOS GUI backend that leaks every copied Accessibility value",
+     [replace(GUI_SMOKE_MACOS, "        value = self.take(out.value)\n", "        value = self.to_python(out.value)\n")],
+     None),
+    ("py/scripts/verify", "-", "macOS GUI backend that frees AXChildren while the snapshot still uses its elements",
+     [replace(GUI_SMOKE_MACOS, "            items = [_Owned(self.CFRetain(self.CFArrayGetValueAtIndex(ref, index)))\n",
+              "            items = [_Owned(self.CFArrayGetValueAtIndex(ref, index))\n")], None),
 ]
 
 

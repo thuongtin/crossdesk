@@ -90,6 +90,7 @@
 #include "platform/windows/gui/window_fullscreen_shortcut.h"
 #include "platform/windows/gui/window_icons.h"
 #include "platform/windows/gui/window_taskbar.h"
+#include "platform/windows/gui/runtime/win_test_activation_guard.h"
 #include "platform/windows/runtime_daemon.h"
 #include "platform/windows/service/autostart_control.h"
 #include "platform/windows/service/interactive_desktop.h"
@@ -1877,6 +1878,12 @@ int GuiApplication::Run(bool login_launch) {
     SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "0");
     // Winit activates the app on launch; the guard turns that into a no-op.
     SuppressAppActivationForTestProfile();
+  }
+#elif defined(_WIN32)
+  // Same rule on Windows: test windows never take the foreground on their own.
+  if (platform::TestProfileActive() && !SuppressWindowActivationForTestProfile()) {
+    LOG_ERROR("Cannot install the test profile activation guard, error={}", GetLastError());
+    return -1;
   }
 #endif
   if (!InitializeSDL()) {
@@ -5554,13 +5561,13 @@ void GuiApplication::SyncPlatformDialogs() {
   if (state == PortableServiceInstallState::succeeded) {
     portable_service_installed_ = true;
   }
-  ui_->main->set_portable_service_settings_visible(true);
+  ui_->main->set_portable_service_settings_visible(!platform::TestProfileActive());
   ui_->main->set_portable_service_dialog_open(
       show_portable_service_install_window_);
   ui_->main->set_portable_service_suppressed_notice_open(
       show_portable_service_prompt_suppressed_window_);
   ui_->main->set_portable_service_installed(portable_service_installed_);
-  ui_->wall->set_portable_service_settings_visible(true);
+  ui_->wall->set_portable_service_settings_visible(!platform::TestProfileActive());
   ui_->wall->set_portable_service_installed(portable_service_installed_);
   ui_->main->set_portable_service_needs_repair(portable_service_needs_repair_);
   ui_->wall->set_portable_service_needs_repair(portable_service_needs_repair_);

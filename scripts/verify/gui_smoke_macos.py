@@ -19,7 +19,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from gui_smoke_fuzz import (MIN_WINDOW_POINTS, Capture, Element, FuzzFailure, Window, read_bmp)
+from gui_smoke_types import (MIN_WINDOW_POINTS, Capture, Element, FuzzFailure, Window, read_bmp)
 
 _void = ctypes.c_void_p
 UTF8 = 0x08000100
@@ -57,6 +57,24 @@ def _bind(library, name, restype, argtypes):
     return function
 
 
+class _Owned:
+    """Một tham chiếu CF mà fuzzer giữ (+1); đối tượng Python bị thu hồi thì CFRelease theo.
+
+    Truyền thẳng vào hàm ctypes được nhờ _as_parameter_. Phần tử của một ảnh chụp cây AX sống
+    đúng bằng thời gian ảnh chụp đó còn được dùng, nên bộ nhớ native không tăng theo số bước.
+    """
+
+    __slots__ = ("_as_parameter_",)
+
+    def __init__(self, ref):
+        self._as_parameter_ = ref
+
+    def __del__(self):
+        if self._as_parameter_ and _API is not None:
+            _API.CFRelease(self._as_parameter_)
+            self._as_parameter_ = None
+
+
 class _Api:
     """Các hàm C cần dùng, nạp một lần."""
 
@@ -76,6 +94,7 @@ class _Api:
         self.CFBooleanGetValue = _bind(cf, "CFBooleanGetValue", ctypes.c_bool, [_void])
         self.CFNumberGetValue = _bind(cf, "CFNumberGetValue", ctypes.c_bool, [_void, ctypes.c_int, _void])
         self.CFRelease = _bind(cf, "CFRelease", None, [_void])
+        self.CFRetain = _bind(cf, "CFRetain", _void, [_void])
         self.string_type = _bind(cf, "CFStringGetTypeID", ctypes.c_ulong, [])()
         self.array_type = _bind(cf, "CFArrayGetTypeID", ctypes.c_ulong, [])()
         self.boolean_type = _bind(cf, "CFBooleanGetTypeID", ctypes.c_ulong, [])()
@@ -105,6 +124,7 @@ class _Api:
         return self.keys[text]
 
     def to_python(self, ref):
+        """Đọc một giá trị CF mượn (quy tắc Get): không đổi quyền sở hữu, mảng ra con trỏ mượn."""
         if not ref:
             return None
         kind = self.CFGetTypeID(ref)
@@ -122,11 +142,32 @@ class _Api:
             return [self.CFArrayGetValueAtIndex(ref, index) for index in range(self.CFArrayGetCount(ref))]
         return ref
 
+    def take(self, ref):
+        """Nhận một giá trị CF đã sở hữu (+1, từ hàm Copy hay Create) và không để rò nó.
+
+        Chuỗi, số, bool thành giá trị Python rồi CFRelease ngay. Mảng được CFRelease sau khi
+        CFRetain từng phần tử vào _Owned; tham chiếu loại khác (AXUIElement) thành _Owned.
+        """
+        if not ref:
+            return None
+        kind = self.CFGetTypeID(ref)
+        if kind == self.array_type:
+            items = [_Owned(self.CFRetain(self.CFArrayGetValueAtIndex(ref, index)))
+                     for index in range(self.CFArrayGetCount(ref))]
+            self.CFRelease(ref)
+            return items
+        if kind in (self.string_type, self.boolean_type, self.number_type):
+            value = self.to_python(ref)
+            self.CFRelease(ref)
+            return value
+        return _Owned(ref)
+
     def attribute(self, element, name):
-        """(mã lỗi AX, giá trị Python); giá trị None khi lỗi."""
+        """(mã lỗi AX, giá trị Python); giá trị None khi lỗi. Giá trị copy ra không bị rò."""
         out = _void()
         error = self.AXUIElementCopyAttributeValue(element, self.key(name), ctypes.byref(out))
-        return error, (self.to_python(out.value) if error == 0 else None)
+        value = self.take(out.value)
+        return error, (value if error == 0 else None)
 
     def dictionary_value(self, dictionary, name):
         return self.to_python(self.CFDictionaryGetValue(dictionary, self.key(name)))
@@ -180,7 +221,7 @@ class Backend:
             self.process = subprocess.Popen([str(copy)], cwd=str(self.work), env=env, stdin=subprocess.DEVNULL,
                                             stdout=stdout, stderr=stderr, start_new_session=True)
         self.pid = self.process.pid
-        self.app = api().AXUIElementCreateApplication(self.pid)
+        self.app = _Owned(api().AXUIElementCreateApplication(self.pid))
         api().AXUIElementSetMessagingTimeout(self.app, AX_MESSAGING_TIMEOUT)
         self.capture_path = self.work / "capture.bmp"
 
@@ -282,7 +323,7 @@ class Backend:
         _, frontmost = api().attribute(self.app, "AXFrontmost")
         if frontmost:
             return True
-        error, focused = api().attribute(api().AXUIElementCreateSystemWide(), "AXFocusedApplication")
+        error, focused = api().attribute(_Owned(api().AXUIElementCreateSystemWide()), "AXFocusedApplication")
         if error != 0 or not focused:
             return False
         pid = ctypes.c_int()

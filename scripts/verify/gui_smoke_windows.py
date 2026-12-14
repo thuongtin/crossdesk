@@ -28,7 +28,7 @@ import threading
 import time
 from pathlib import Path
 
-from gui_smoke_fuzz import (MIN_WINDOW_POINTS, POLL_SECONDS, Capture, Element, FuzzFailure, Window, read_bmp)
+from gui_smoke_types import (MIN_WINDOW_POINTS, POLL_SECONDS, Capture, Element, FuzzFailure, Window, read_bmp)
 
 HELPER = Path(__file__).with_name("gui_smoke_windows_uia.ps1")
 # Trợ lý biên dịch C# lúc khởi động (vài giây); sau đó mỗi lệnh UIA chỉ vài chục ms.
@@ -257,7 +257,14 @@ class _Helper:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.lines = queue.Queue()
         threading.Thread(target=self._pump, daemon=True).start()
-        self._read(HELPER_START_TIMEOUT, "start")
+        try:
+            self._read(HELPER_START_TIMEOUT, "start")
+        except BaseException:
+            # Helper không lên (hay lượt bị dừng giữa chừng): không để powershell chạy mồ côi.
+            self.process.kill()
+            self.process.wait(timeout=10)
+            self.log.close()
+            raise
 
     def _pump(self):
         for raw in self.process.stdout:
@@ -306,23 +313,32 @@ class Backend:
         self.profile = Path(profile)
         self.real_window_capture = real_window_capture
         self.frame_token = 0
-        self.locked_foreground = False
         env = dict(os.environ)
         env["CROSSDESK_TEST_PROFILE"] = str(profile)
         info = subprocess.STARTUPINFO()
         # Cửa sổ đầu tiên hiện mà không được kích hoạt; check_health vẫn bắt nếu app tự giành focus.
         info.dwFlags |= STARTF_USESHOWWINDOW
         info.wShowWindow = SW_SHOWNOACTIVATE
-        if real_window_capture:
-            # Khi fuzzer chạy từ console đang đứng trước, tiến trình con được quyền SetForegroundWindow;
-            # khoá lại để bản kiểm thử không lấy focus của người dùng trong lúc chạy.
-            self.locked_foreground = bool(api().LockSetForegroundWindow(LSFW_LOCK))
-        self.helper = _Helper(Path(work) / "uia-helper.log")
-        self.started = time.time()
-        with open(self.stdout_path, "wb") as stdout, open(self.stderr_path, "wb") as stderr:
-            self.process = subprocess.Popen([str(self.binary)], cwd=str(self.binary.parent), env=env,
-                                            stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
-                                            startupinfo=info, creationflags=CREATE_NEW_PROCESS_GROUP)
+        # Khi fuzzer chạy từ console đang đứng trước, tiến trình con được quyền SetForegroundWindow;
+        # khoá lại ở mọi chế độ chụp để bản kiểm thử không lấy focus của người dùng. Lớp chặn chính nằm
+        # trong app (hook WH_CBT của hồ sơ kiểm thử); khoá này chỉ là lớp thứ hai, và ở session 0
+        # không có tiến trình nào đứng trước nên lời gọi trả về 0 mà không hại gì.
+        self.locked_foreground = bool(api().LockSetForegroundWindow(LSFW_LOCK))
+        self.helper = None
+        try:
+            self.helper = _Helper(Path(work) / "uia-helper.log")
+            self.started = time.time()
+            with open(self.stdout_path, "wb") as stdout, open(self.stderr_path, "wb") as stderr:
+                self.process = subprocess.Popen([str(self.binary)], cwd=str(self.binary.parent), env=env,
+                                                stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                                                startupinfo=info, creationflags=CREATE_NEW_PROCESS_GROUP)
+        except BaseException:
+            # Khởi động hỏng thì run_language không có backend để stop(): tự trả helper và khoá focus.
+            if self.helper is not None:
+                self.helper.close()
+            if self.locked_foreground:
+                api().LockSetForegroundWindow(LSFW_UNLOCK)
+            raise
         self.pid = self.process.pid
 
     def exit_status(self):

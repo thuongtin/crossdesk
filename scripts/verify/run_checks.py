@@ -79,6 +79,8 @@ ALLOWED_SKIPS = {
     "macos-bundle-install": {"windows", "wsl", "linux"},
     # Ảnh cửa sổ thật trên Windows là việc làm tay trong phiên có màn hình (docs/VERIFY.md, Chưa phủ).
     "gui-window-capture": {"windows"},
+    # Hook CBT chặn cửa sổ test tự lấy foreground chỉ có trên Windows; macOS dùng test-profile-wiring.
+    "win-activation-guard": {"macos", "wsl", "linux"},
 }
 # Cổng chỉ có trong kế hoạch khi lượt chạy được giao bản build GUI (--gui-binary / --expect-gui);
 # cổng ở GUI_PLATFORM_ONLY chỉ có trên các nền tảng đã nêu.

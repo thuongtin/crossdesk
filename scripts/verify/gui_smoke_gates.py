@@ -16,6 +16,10 @@ Cổng gui-window-capture luôn là SKIP: ảnh cửa sổ thật trên Windows 
 đăng nhập, còn lượt verify qua ssh chạy trong session 0. Cách chạy tay nằm ở docs/VERIFY.md, mục
 "Chưa phủ"; run_checks.py in nó thành SKIPPED, không bao giờ tính là đạt.
 
+Cổng win-activation-guard biên dịch và chạy test win_test_activation_guard_test trên Windows: cửa sổ
+của bản build kiểm thử không được tự lấy foreground (bản macOS là mac_test_activation_guard.mm). Máy
+khác SKIP vì hook CBT chỉ có trên Windows.
+
 Cổng slint-expand-action giữ lỗi a11y mà fuzzer tìm ra: phần tử khai accessible-expandable nhưng
 thiếu accessible-action-expand thì UI Automation chỉ thấy mẫu ExpandCollapse, và Expand không mở gì.
 
@@ -24,8 +28,11 @@ Module được `regression_gates.py` nhập ở cuối tệp để các cổng 
 
 from __future__ import annotations
 
+import contextlib
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,6 +43,8 @@ from regression_gates import gate
 APP = "apps/desktop/src"
 MAIN = f"{APP}/app/main.cpp"
 GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
+PORTABLE_SERVICE = f"{APP}/platform/windows/gui/application/portable_service_integration.cpp"
+ACTIVATION_GUARD_TEST = "apps/desktop/tests/win_test_activation_guard_test.cpp"
 
 # Mỗi dòng: tệp, điều phải đúng (in ra khi hỏng), regex phải khớp ít nhất một lần.
 REQUIRED = [
@@ -73,6 +82,19 @@ REQUIRED = [
      r"IsServiceAutostartEnabled\(\) \{\s*(?://[^\n]*\n\s*)*if \(platform::TestProfileActive\(\)\) return false;"),
     (f"{APP}/autostart/autostart.cpp", "a test build never migrates the real login item",
      r"return platform::TestProfileActive\(\) \|\| platform::MigrateLegacyAutostart\(app_name\);"),
+    (GUI_APPLICATION, "a test build on Windows installs the activation guard or stops",
+     r"if \(platform::TestProfileActive\(\) && !SuppressWindowActivationForTestProfile\(\)\) \{\s*LOG_ERROR\([^;]*\);\s*return -1;"),
+    (f"{APP}/platform/windows/gui/runtime/win_test_activation_guard.h",
+     "the Windows activation guard cancels programmatic activation",
+     r"if \(code == HCBT_ACTIVATE\) \{[^{}]*if \(activation == nullptr \|\| !activation->fMouse\) return 1;"),
+    (PORTABLE_SERVICE, "a portable test build never compares or repairs the machine service",
+     r"portable_service_prompt_checked_ = true;\s*(?://[^\n]*\n\s*)*if \(platform::TestProfileActive\(\)\) return;"),
+    (PORTABLE_SERVICE, "a portable test build never installs the machine service",
+     r"StartPortableWindowsServiceInstall\(\) \{\s*(?://[^\n]*\n\s*)*if \(platform::TestProfileActive\(\)\) return;"),
+    (GUI_APPLICATION, "a portable test build hides the service settings in the main window",
+     r"ui_->main->set_portable_service_settings_visible\(!platform::TestProfileActive\(\)\);"),
+    (GUI_APPLICATION, "a portable test build hides the service settings in DeskHub",
+     r"ui_->wall->set_portable_service_settings_visible\(!platform::TestProfileActive\(\)\);"),
     (GUI_APPLICATION, "only a test build polls for rendered frame requests",
      r"if \(platform::TestProfileActive\(\)\) test_frame_export::Poll\(ui_->main->window\(\), ui_->wall->window\(\)\);"),
     (f"{APP}/gui/features/settings/settings_manager.cpp",
@@ -199,6 +221,86 @@ GUI_SMOKE_SEEDS = (1, 2, 3)
 GUI_SMOKE_LANGUAGES = "en,vi"
 GUI_SMOKE_STEPS = 40
 GUI_SMOKE_TIMEOUT = 1800
+# Quá giờ thì fuzzer có chừng này giây để tự dừng app, helper và xoá hồ sơ trước khi bị giết cả cây.
+GUI_SMOKE_STOP_GRACE = 60
+
+
+def kill_tree(process):
+    """Giết tiến trình và mọi tiến trình con cháu cùng cây của nó."""
+    if os.name == "nt":
+        # taskkill /T đi theo quan hệ cha con, nên tới được cả app (nhóm tiến trình riêng) lẫn helper UIA.
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=60)
+    else:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
+    with contextlib.suppress(OSError):
+        process.kill()
+
+
+def kill_launched_from(root):
+    """POSIX: giết mọi tiến trình chạy một binary nằm dưới root.
+
+    App macOS chạy ở session riêng nên killpg không tới; nó chạy từ bản sao binary trong thư mục
+    làm việc của fuzzer, nên đường dẫn đó chỉ ra đúng app của lượt này, không đụng app đã cài.
+    """
+    if os.name == "nt":
+        return
+    try:
+        listing = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True, errors="replace",
+                                 stdin=subprocess.DEVNULL, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    prefix = str(root) + os.sep
+    for line in listing.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if pid.isdigit() and args.lstrip().startswith(prefix):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(int(pid), signal.SIGKILL)
+
+
+def run_reaped(command, cwd, timeout, grace, work_root):
+    """Chạy fuzzer có hạn giờ; quá hạn thì không để lại app, helper hay hồ sơ tạm nào.
+
+    Trả về (mã thoát, stdout, stderr, có quá giờ không). Quá giờ thì trước hết xin fuzzer dừng
+    (SIGTERM, trên Windows là CTRL_BREAK) để nó tự dừng app và helper như cuối một lượt thường;
+    hết grace mà chưa xong thì giết cả cây, rồi mọi tiến trình còn chạy từ work_root.
+    """
+    if os.name == "nt":
+        group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        group = {"start_new_session": True}
+    process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, text=True, errors="replace", **group)
+    timed_out = False
+    try:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            with contextlib.suppress(OSError):
+                if os.name == "nt":
+                    process.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    os.killpg(process.pid, signal.SIGTERM)
+            try:
+                stdout, stderr = process.communicate(timeout=grace)
+            except subprocess.TimeoutExpired:
+                kill_tree(process)
+                kill_launched_from(work_root)
+                try:
+                    stdout, stderr = process.communicate(timeout=30)
+                except subprocess.TimeoutExpired:
+                    stdout, stderr = "", "output lost: a process kept the fuzzer's pipes open after the kill"
+    finally:
+        if os.name != "nt":
+            # Fuzzer đã thoát thì nhóm của nó không còn ai cần chờ; tiến trình sót lại (screencapture...) đi theo.
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
+        kill_launched_from(work_root)
+        shutil.rmtree(work_root, ignore_errors=True)
+    return process.returncode, stdout, stderr, timed_out
 
 
 @gate("gui-smoke-fuzz", 14)
@@ -210,23 +312,24 @@ def gate_gui_smoke_fuzz(context):
         return [f"the GUI fuzzer drives macOS and Windows accessibility only, not {sys.platform}"]
     script = context.root / "scripts" / "verify" / "gui_smoke_fuzz.py"
     out = Path(tempfile.mkdtemp(prefix="crossdesk-gui-smoke-gate-"))
+    # Hồ sơ và bản sao binary của mọi lượt nằm dưới work_root, để quá giờ thì dọn được hết.
+    work_root = Path(tempfile.mkdtemp(prefix="crossdesk-gui-smoke-work-")).resolve()
     command = [sys.executable, "-B", str(script), "--binary", str(binary), "--steps", str(GUI_SMOKE_STEPS),
-               "--languages", GUI_SMOKE_LANGUAGES, "--out", str(out)]
+               "--languages", GUI_SMOKE_LANGUAGES, "--out", str(out), "--work-root", str(work_root)]
     for seed in GUI_SMOKE_SEEDS:
         command += ["--seed", str(seed)]
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, errors="replace",
-                                timeout=GUI_SMOKE_TIMEOUT, stdin=subprocess.DEVNULL, cwd=context.root)
-    except subprocess.TimeoutExpired:
-        return [f"timed out after {GUI_SMOKE_TIMEOUT}s; traces in {out}"]
-    lines = result.stdout.splitlines()
+    returncode, stdout, stderr, timed_out = run_reaped(command, context.root, GUI_SMOKE_TIMEOUT,
+                                                       GUI_SMOKE_STOP_GRACE, work_root)
+    if timed_out:
+        return [f"timed out after {GUI_SMOKE_TIMEOUT}s; the app and its helpers were stopped; traces in {out}"]
+    lines = stdout.splitlines()
     problems = [line.removeprefix("GUI-SMOKE FAIL ") for line in lines if line.startswith("GUI-SMOKE FAIL ")]
     passed = [line for line in lines if line.startswith("GUI-SMOKE PASS ")]
     expected = len(GUI_SMOKE_SEEDS) * len(GUI_SMOKE_LANGUAGES.split(","))
-    if result.returncode != 0 or "GUI-SMOKE OK" not in lines or len(passed) != expected:
+    if returncode != 0 or "GUI-SMOKE OK" not in lines or len(passed) != expected:
         if not problems:
-            tail = (result.stdout + result.stderr).strip().splitlines()[-5:]
-            problems.append(f"exit {result.returncode}, {len(passed)}/{expected} runs passed: " + " | ".join(tail))
+            tail = (stdout + stderr).strip().splitlines()[-5:]
+            problems.append(f"exit {returncode}, {len(passed)}/{expected} runs passed: " + " | ".join(tail))
         problems.append(f"screenshots, traces and logs kept in {out}")
         return problems
     for line in passed:
@@ -244,6 +347,31 @@ WINDOW_CAPTURE_SKIP = ("SKIPPED, not a pass: real window capture on Windows need
 def gate_gui_window_capture(context):
     from regression_gates import Skip
     raise Skip(WINDOW_CAPTURE_SKIP)
+
+
+@gate("win-activation-guard", 14)
+def gate_win_activation_guard(context):
+    from regression_gates import Skip, compile_cxx, find_cxx
+    if sys.platform != "win32":
+        raise Skip("Windows only: the activation guard is a Win32 CBT hook (macOS: test-profile-wiring)")
+    compiler = find_cxx()
+    if not compiler:
+        return ["needs a C++ compiler (set CXX)"]
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-activation-") as directory:
+        binary = Path(directory) / "win_test_activation_guard_test.exe"
+        error = compile_cxx(compiler, [context.root / ACTIVATION_GUARD_TEST], binary,
+                            [context.root / APP], libraries=["-luser32"])
+        if error:
+            return [f"cannot build {ACTIVATION_GUARD_TEST}: {error}"]
+        try:
+            result = subprocess.run([str(binary)], capture_output=True, text=True, errors="replace",
+                                    timeout=120, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return ["win_test_activation_guard_test timed out after 120s"]
+    if result.returncode != 0 or "win_test_activation_guard_test passed" not in result.stdout.splitlines():
+        lines = (result.stdout + result.stderr).strip().splitlines()
+        return [f"win_test_activation_guard_test exited {result.returncode}"] + lines[-20:]
+    return []
 
 
 SLINT_ROOT = f"{APP}/gui/ui"

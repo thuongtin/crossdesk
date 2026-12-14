@@ -22,7 +22,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
  13 Bản chẩn đoán sao chép lộ ID, mật khẩu, IP    -> diagnostic-redaction (diagnostics_gates.py)
  14 Bản build kiểm thử đụng CrossDesk đã cài,     -> test-profile-wiring, slint-expand-action,
-    hoặc UI hỏng mà không ai biết                   gui-smoke-fuzz, gui-window-capture (gui_smoke_gates.py)
+    hoặc UI hỏng mà không ai biết                   gui-smoke-fuzz, gui-window-capture,
+                                                    win-activation-guard (gui_smoke_gates.py)
 Lớp 3 (clipboard), 5 (kết nối treo) và 15 (lần chạy đầu không lưu config.ini) nằm ở các test C++ mà
 run_checks.py biên dịch và chạy.
 """

@@ -26,6 +26,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import struct
 import sys
 import tempfile
@@ -33,6 +34,11 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# Kiểu dữ liệu dùng chung với hai backend nằm ở gui_smoke_types: chạy theo tên tệp thì module này là
+# __main__, nên một FuzzFailure khai ở đây sẽ khác lớp FuzzFailure mà backend import về.
+from gui_smoke_types import (  # noqa: F401
+    MIN_WINDOW_POINTS, POLL_SECONDS, Capture, Element, FuzzFailure, Window, read_bmp)
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "localization" / "catalog.json"
@@ -54,49 +60,15 @@ BLANK_DOMINANT_FRACTION = 0.999
 BLANK_MIN_COLOURS = 12
 # Bỏ thanh tiêu đề do hệ điều hành vẽ (đơn vị điểm), để cửa sổ trắng có tiêu đề vẫn bị bắt.
 TITLE_BAR_POINTS = 40
-# Cửa sổ nhỏ hơn mức này là biểu tượng khay hay cửa sổ phụ, không phải màn hình của app.
-MIN_WINDOW_POINTS = (200, 150)
 
 EXPECT_TIMEOUT = 4.0
 START_TIMEOUT = 40.0
 SETTLE_SECONDS = 0.5
-POLL_SECONDS = 0.1
 
 MAIN_WINDOW = "main"
 HUB_WINDOW = "hub"
 ANY_SCREEN = "*"
 CLOSED = "closed"
-
-
-class FuzzFailure(Exception):
-    """Lỗi làm lượt fuzz hỏng; thông điệp là một dòng tiếng Anh in vào transcript."""
-
-
-@dataclass
-class Element:
-    role: str  # button, switch, tab, field, text, popup, close
-    name: str
-    enabled: bool = True
-    handle: object = None
-
-
-@dataclass
-class Window:
-    title: str
-    elements: list
-    handle: object = None
-
-
-@dataclass
-class Capture:
-    """Ảnh một cửa sổ: điểm ảnh BGRA, từ trên xuống, mỗi hàng width * 4 byte."""
-
-    label: str
-    width: int
-    height: int
-    pixels: bytes
-    scale: float = 1.0
-    alpha: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -371,28 +343,6 @@ def write_png(path, capture):
                            + chunk(b"IEND", b""))
 
 
-def read_bmp(data):
-    """Đọc BMP 32 bit (BI_BITFIELDS hoặc BI_RGB) thành (width, height, BGRA từ trên xuống)."""
-    if data[:2] != b"BM" or len(data) < 54:
-        raise ValueError("not a BMP file")
-    offset = struct.unpack_from("<I", data, 10)[0]
-    width, height, _, bits, compression = struct.unpack_from("<iiHHI", data, 18)
-    if bits != 32 or compression not in (0, 3):
-        raise ValueError(f"unsupported BMP: {bits} bits, compression {compression}")
-    rows = abs(height)
-    stride = width * 4
-    body = data[offset:offset + stride * rows]
-    if len(body) < stride * rows:
-        raise ValueError("BMP pixel data is truncated")
-    if compression == 3:
-        masks = struct.unpack_from("<III", data, 54)
-        if masks != (0xFF0000, 0xFF00, 0xFF):
-            raise ValueError(f"unsupported BMP channel masks {[hex(mask) for mask in masks]}")
-    if height > 0:
-        body = b"".join(body[(rows - 1 - row) * stride:(rows - row) * stride] for row in range(rows))
-    return width, rows, bytes(body)
-
-
 def make_profile(root, language):
     """Tạo thư mục hồ sơ kiểm thử 0700 với cấu hình không ra mạng và ngôn ngữ đã chọn."""
     root = Path(root)
@@ -579,6 +529,26 @@ def safe_name(text):
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", text).strip("-") or "window"
 
 
+class FuzzStopped(BaseException):
+    """Lượt fuzz bị dừng từ ngoài (cổng quá giờ). BaseException để không bị nuốt như một lỗi thường."""
+
+
+def stop_on_signals():
+    """SIGTERM (CTRL_BREAK trên Windows) thành FuzzStopped, để các khối finally dừng app và helper.
+
+    Trả về handler cũ theo số tín hiệu để main() đặt lại khi xong.
+    """
+    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGBREAK") if hasattr(signal, name)]
+
+    def stop(number, frame):
+        # Tín hiệu lặp lại không được cắt ngang việc dọn dẹp đang chạy.
+        for other in numbers:
+            signal.signal(other, signal.SIG_IGN)
+        raise FuzzStopped(signal.Signals(number).name)
+
+    return {number: signal.signal(number, stop) for number in numbers}
+
+
 def load_backend(platform=None):
     platform = platform or sys.platform
     if platform == "darwin":
@@ -590,9 +560,9 @@ def load_backend(platform=None):
     raise FuzzFailure(f"no GUI backend for {platform}: the fuzzer runs on macOS and Windows (see docs/VERIFY.md)")
 
 
-def run_language(binary, language, seed, steps, out, backend_module, options=None):
+def run_language(binary, language, seed, steps, out, backend_module, options=None, work_root=None):
     """Một lượt: dựng hồ sơ, khởi động app, fuzz, rồi dừng app và xoá hồ sơ. Trả về (vết, lỗi hoặc None)."""
-    work = Path(tempfile.mkdtemp(prefix="crossdesk-gui-smoke-")).resolve()
+    work = Path(tempfile.mkdtemp(prefix="crossdesk-gui-smoke-", dir=work_root)).resolve()
     trace = [f"language {language} seed {seed}"]
     print(trace[0], flush=True)
     backend = None
@@ -630,6 +600,8 @@ def main(argv=None):
     parser.add_argument("--steps", type=int, default=40, help="UI actions per language and seed")
     parser.add_argument("--languages", default="en,vi", help="comma-separated: " + ", ".join(LANGUAGE_SETTINGS))
     parser.add_argument("--out", help="directory for traces, screenshots and logs (default: a new temp dir)")
+    parser.add_argument("--work-root", help="directory for each run's profile and app copy (default: the temp "
+                                            "dir); the release gate sweeps it when a run times out")
     parser.add_argument("--real-window-capture", action="store_true",
                         help="Windows, manual only: also capture the real window with PrintWindow; needs a "
                              "signed-in desktop session and refuses to run in session 0")
@@ -655,15 +627,25 @@ def main(argv=None):
         print(f"GUI-SMOKE FAIL {error}")
         return 1
     failures = []
-    for seed in args.seed or [1]:
-        for language in languages:
-            trace, failure = run_language(binary, language, seed, args.steps, out, backend_module, options)
-            (out / f"trace-{language}-seed{seed}.txt").write_text("\n".join(trace) + "\n", encoding="utf-8")
-            if failure:
-                failures.append(f"{language} seed {seed} after {len(trace) - 1} step(s): {failure}")
-                print(f"GUI-SMOKE FAIL {failures[-1]}", flush=True)
-            else:
-                print(f"GUI-SMOKE PASS {language} seed {seed}: {len(trace) - 1} step(s)", flush=True)
+    previous_handlers = stop_on_signals()
+    try:
+        for seed in args.seed or [1]:
+            for language in languages:
+                trace, failure = run_language(binary, language, seed, args.steps, out, backend_module, options,
+                                              args.work_root)
+                (out / f"trace-{language}-seed{seed}.txt").write_text("\n".join(trace) + "\n", encoding="utf-8")
+                if failure:
+                    failures.append(f"{language} seed {seed} after {len(trace) - 1} step(s): {failure}")
+                    print(f"GUI-SMOKE FAIL {failures[-1]}", flush=True)
+                else:
+                    print(f"GUI-SMOKE PASS {language} seed {seed}: {len(trace) - 1} step(s)", flush=True)
+    except FuzzStopped as stopped:
+        failures.append(f"stopped by {stopped} before the runs finished; the app was stopped and its profile removed")
+        print(f"GUI-SMOKE FAIL {failures[-1]}", flush=True)
+    finally:
+        for number, handler in previous_handlers.items():
+            if handler is not None:
+                signal.signal(number, handler)
     print(f"GUI-SMOKE OUT {out}")
     print("GUI-SMOKE " + ("FAILED" if failures else "OK"))
     return 1 if failures else 0

@@ -7,12 +7,21 @@ sau một số lần bấm để chứng minh lượt fuzz bắt được nó.
 """
 
 import contextlib
+import ctypes
+import ctypes.util
+import gc
 import io
 import os
 import random
+import runpy
+import shutil
+import signal
 import struct
+import subprocess
 import sys
 import tempfile
+import textwrap
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -22,6 +31,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gui_smoke_fuzz as fuzz  # noqa: E402
+import gui_smoke_gates as smoke_gates  # noqa: E402
+import gui_smoke_macos as macos  # noqa: E402
 import gui_smoke_windows as windows  # noqa: E402
 
 # Bản dịch giả: mọi nhãn tiếng Anh dùng trong bảng màn hình thành "vi:" + nhãn, trừ một nhãn
@@ -422,6 +433,283 @@ class BackendSelectionTest(unittest.TestCase):
                 fuzz.main(["--binary", binary.name, "--real-window-capture"])
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("Windows only", errors.getvalue())
+
+
+class ScriptEntryTest(unittest.TestCase):
+    """Chạy gui_smoke_fuzz.py theo tên tệp: module là __main__, còn backend import một bản khác của nó.
+
+    runpy.run_path dựng lại đúng tình huống đó trong tiến trình test: mã của tệp chạy trong một
+    namespace mới, không phải module gui_smoke_fuzz mà backend đã import.
+    """
+
+    def script(self):
+        return runpy.run_path(str(Path(fuzz.__file__)), run_name="crossdesk_gui_smoke_script")
+
+    def test_script_and_backends_share_the_same_types(self):
+        namespace = self.script()
+        for backend in (windows, macos):
+            for name in ("FuzzFailure", "Element", "Window", "Capture"):
+                self.assertIs(getattr(backend, name), namespace[name], f"{backend.__name__}.{name}")
+
+    def test_script_catches_a_backend_failure_and_stops_the_app(self):
+        namespace = self.script()
+
+        class BrokenBackend:
+            stopped = False
+
+            def __init__(self, binary, profile, work, out):
+                self.out = Path(out)
+                self.out.mkdir(parents=True, exist_ok=True)
+                self.stdout_path = self.out / "stdout.txt"
+                self.stderr_path = self.out / "stderr.txt"
+                for path in (self.stdout_path, self.stderr_path):
+                    path.write_text("", encoding="utf-8")
+
+            def exit_status(self):
+                # Lỗi do backend thật ném ra: lớp FuzzFailure mà gui_smoke_windows đã import.
+                raise windows.FuzzFailure("UI Automation helper exited")
+
+            def stop(self):
+                BrokenBackend.stopped = True
+                return None
+
+            def keep_logs(self, logs):
+                pass
+
+        module = SimpleNamespace(Backend=BrokenBackend, ROLE_ALIASES=None)
+        with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
+            trace, failure = namespace["run_language"](Path("crossdesk"), "en", 1, 1, Path(out), module)
+        self.assertEqual(failure, "UI Automation helper exited")
+        self.assertEqual(trace, ["language en seed 1"])
+        self.assertTrue(BrokenBackend.stopped)
+
+
+class StopSignalTest(unittest.TestCase):
+    """Cổng quá giờ gửi SIGTERM (CTRL_BREAK trên Windows): lượt đang chạy phải dừng app và xoá hồ sơ."""
+
+    def setUp(self):
+        previous = fuzz.stop_on_signals()
+        self.addCleanup(lambda: [signal.signal(number, handler) for number, handler in previous.items()])
+
+    def test_a_stop_signal_stops_the_app_and_removes_the_profile(self):
+        # Handler phải là của fuzzer; với handler mặc định, SIGTERM giết luôn tiến trình test.
+        self.assertNotIn(signal.getsignal(signal.SIGTERM), (signal.SIG_DFL, signal.SIG_IGN, None))
+        stopped = []
+        works = []
+
+        class HungBackend:
+            def __init__(self, binary, profile, work, out):
+                works.append(Path(work))
+                self.out = Path(out)
+                self.out.mkdir(parents=True, exist_ok=True)
+                self.stdout_path = self.out / "stdout.txt"
+                self.stderr_path = self.out / "stderr.txt"
+                for path in (self.stdout_path, self.stderr_path):
+                    path.write_text("", encoding="utf-8")
+
+            def exit_status(self):
+                signal.raise_signal(signal.SIGTERM)
+                return None
+
+            def stop(self):
+                stopped.append(True)
+                return None
+
+            def keep_logs(self, logs):
+                pass
+
+        module = SimpleNamespace(Backend=HungBackend, ROLE_ALIASES=None)
+        with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as work_root, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(fuzz.FuzzStopped):
+                fuzz.run_language(Path("crossdesk"), "en", 1, 3, Path(out), module, work_root=work_root)
+            # Hồ sơ nằm dưới work_root mà cổng sẽ quét, và đã bị xoá khi lượt dừng.
+            self.assertEqual([work.parent for work in works], [Path(work_root).resolve()])
+            self.assertEqual(os.listdir(work_root), [])
+        self.assertEqual(stopped, [True])
+        # Tín hiệu lặp lại trong lúc dọn dẹp bị bỏ qua.
+        self.assertIs(signal.getsignal(signal.SIGTERM), signal.SIG_IGN)
+
+    def test_main_reports_a_stop_and_restores_the_signal_handlers(self):
+        def outside(number, frame):
+            raise AssertionError("main() did not install its stop handler")
+
+        signal.signal(signal.SIGTERM, outside)
+
+        def stopped_run(*args, **kwargs):
+            signal.raise_signal(signal.SIGTERM)
+
+        backend = SimpleNamespace(preflight=lambda **options: None)
+        with tempfile.NamedTemporaryFile() as binary, tempfile.TemporaryDirectory() as out, \
+                mock.patch.object(fuzz, "load_backend", return_value=backend), \
+                mock.patch.object(fuzz, "run_language", side_effect=stopped_run), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            code = fuzz.main(["--binary", binary.name, "--out", out])
+        self.assertEqual(code, 1)
+        self.assertIn("GUI-SMOKE FAIL stopped by SIGTERM", printed.getvalue())
+        self.assertIn("GUI-SMOKE FAILED", printed.getvalue())
+        self.assertIs(signal.getsignal(signal.SIGTERM), outside)
+
+
+def process_alive(pid):
+    if os.name == "nt":
+        listing = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True,
+                                 text=True, stdin=subprocess.DEVNULL).stdout
+        return f'"{pid}"' in listing
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def wait_dead(pid, seconds=10):
+    deadline = time.time() + seconds
+    while process_alive(pid) and time.time() < deadline:
+        time.sleep(0.1)
+    return not process_alive(pid)
+
+
+class GateReaperTest(unittest.TestCase):
+    """Cổng gui-smoke-fuzz quá giờ không được để lại app, helper hay hồ sơ tạm của fuzzer."""
+
+    def run_fake(self, body, *args, timeout=3, grace=3):
+        with tempfile.TemporaryDirectory() as scripts:
+            script = Path(scripts) / "fake_fuzzer.py"
+            script.write_text(textwrap.dedent(body), encoding="utf-8")
+            work_root = Path(tempfile.mkdtemp(prefix="crossdesk-gui-smoke-work-test-")).resolve()
+            command = [sys.executable, "-B", str(script), str(work_root), *map(str, args)]
+            result = smoke_gates.run_reaped(command, scripts, timeout, grace, work_root)
+        self.assertFalse(work_root.exists(), "the work root outlived the gate")
+        return result
+
+    def test_a_timed_out_fuzzer_is_asked_to_stop_first(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            marker = Path(scratch) / "stopped"
+            code, stdout, _, timed_out = self.run_fake("""
+                import pathlib, signal, sys, time
+                marker = pathlib.Path(sys.argv[2])
+                def stop(number, frame):
+                    marker.write_text("stopped")
+                    sys.exit(3)
+                for name in ("SIGTERM", "SIGBREAK"):
+                    if hasattr(signal, name):
+                        signal.signal(getattr(signal, name), stop)
+                print("ready", flush=True)
+                while True:
+                    time.sleep(0.1)
+                """, marker)
+            self.assertTrue(timed_out)
+            self.assertEqual(stdout.strip(), "ready")
+            self.assertTrue(marker.is_file(), "the fuzzer never got the polite stop, so it could not stop the app")
+            self.assertEqual(code, 3)
+
+    def test_a_stuck_fuzzer_takes_its_app_down_with_it(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            pid_file = Path(scratch) / "app.pid"
+            code, _, _, timed_out = self.run_fake("""
+                import os, pathlib, signal, subprocess, sys, time
+                root, pid_file = sys.argv[1], pathlib.Path(sys.argv[2])
+                for name in ("SIGTERM", "SIGBREAK"):
+                    if hasattr(signal, name):
+                        signal.signal(getattr(signal, name), signal.SIG_IGN)
+                quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if os.name == "nt":
+                    # Như app thật trên Windows: tiến trình con ở nhóm tiến trình riêng.
+                    app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"],
+                                           creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **quiet)
+                else:
+                    # Như app thật trên macOS: chạy từ bản sao trong thư mục làm việc, ở session riêng.
+                    copy = os.path.join(root, "run", "FakeApp")
+                    os.makedirs(os.path.dirname(copy))
+                    os.symlink("/bin/sleep", copy)
+                    app = subprocess.Popen([copy, "600"], start_new_session=True, **quiet)
+                pid_file.write_text(str(app.pid))
+                while True:
+                    time.sleep(0.1)
+                """, pid_file)
+            self.assertTrue(timed_out)
+            self.assertNotEqual(code, 0)
+            app = int(pid_file.read_text())
+            self.addCleanup(lambda: process_alive(app) and os.kill(app, signal.SIGKILL if os.name != "nt" else 9))
+            self.assertTrue(wait_dead(app), "the app outlived the timed-out gate")
+
+    def test_the_gate_runs_the_fuzzer_under_the_work_root_it_sweeps(self):
+        context = SimpleNamespace(gui_binary=Path("crossdesk"), root=Path(smoke_gates.__file__).parents[2],
+                                  note=lambda line: None)
+        with mock.patch.object(smoke_gates, "run_reaped", return_value=(None, "", "", True)) as reaped, \
+                mock.patch.object(smoke_gates.sys, "platform", "darwin"):
+            problems = smoke_gates.gate_gui_smoke_fuzz(context)
+        command, _, timeout, grace, work_root = reaped.call_args.args
+        self.addCleanup(shutil.rmtree, work_root, True)
+        self.addCleanup(shutil.rmtree, problems[0].rsplit("traces in ", 1)[1], True)
+        self.assertEqual(command[command.index("--work-root") + 1], str(work_root))
+        self.assertEqual((timeout, grace), (smoke_gates.GUI_SMOKE_TIMEOUT, smoke_gates.GUI_SMOKE_STOP_GRACE))
+        self.assertIn("the app and its helpers were stopped", problems[0])
+
+    def test_a_finished_run_is_not_reported_as_a_timeout(self):
+        code, stdout, _, timed_out = self.run_fake("print('GUI-SMOKE OK')\n")
+        self.assertEqual((code, stdout.strip(), timed_out), (0, "GUI-SMOKE OK", False))
+
+
+@unittest.skipUnless(sys.platform == "darwin", "CoreFoundation is macOS only")
+class MacAccessibilityMemoryTest(unittest.TestCase):
+    """Giá trị copy từ AXUIElementCopyAttributeValue phải được trả lại, nếu không bộ nhớ tăng theo mỗi bước."""
+
+    def setUp(self):
+        self.api = macos.api()
+        cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
+        callbacks = ctypes.addressof(ctypes.c_char.in_dll(cf, "kCFTypeArrayCallBacks"))
+        create = macos._bind(cf, "CFArrayCreateMutable", ctypes.c_void_p,
+                             [ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p])
+        self.new_array = lambda: create(None, 0, callbacks)
+        self.append = macos._bind(cf, "CFArrayAppendValue", None, [ctypes.c_void_p, ctypes.c_void_p])
+        self.count = macos._bind(cf, "CFGetRetainCount", ctypes.c_long, [ctypes.c_void_p])
+        self.new_data = macos._bind(cf, "CFDataCreateMutable", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_long])
+
+    def copied(self, value):
+        """AXUIElementCopyAttributeValue giả: trao người gọi một tham chiếu +1 tới value."""
+        def copy(element, key, out):
+            out._obj.value = self.api.CFRetain(value)
+            return 0
+        return mock.patch.object(self.api, "AXUIElementCopyAttributeValue", copy)
+
+    def test_children_array_is_released_and_children_live_as_long_as_the_snapshot(self):
+        child, children = self.new_array(), self.new_array()
+        self.append(children, child)
+        self.addCleanup(self.api.CFRelease, child)
+        self.addCleanup(self.api.CFRelease, children)
+        # Một tham chiếu cố ý không trả: bản thiếu CFRetain sẽ nhả thừa một lần, test báo lỗi chứ không crash.
+        self.api.CFRetain(child)
+        array_before, child_before = self.count(children), self.count(child)
+        with self.copied(children):
+            error, items = self.api.attribute(None, "AXChildren")
+        self.assertEqual(error, 0)
+        self.assertEqual(self.count(children), array_before, "the copied AXChildren array leaked")
+        self.assertEqual(self.count(child), child_before + 1, "a child must stay valid while the snapshot lives")
+        self.assertEqual(self.api.CFArrayGetCount(items[0]), 0)
+        del items
+        gc.collect()
+        self.assertEqual(self.count(child), child_before, "a child outlived its snapshot")
+
+    def test_copied_strings_and_elements_are_released(self):
+        text = self.api.CFStringCreateWithCString(None, "Remote ID, long enough not to be tagged".encode(),
+                                                  macos.UTF8)
+        self.addCleanup(self.api.CFRelease, text)
+        before = self.count(text)
+        with self.copied(text):
+            _, value = self.api.attribute(None, "AXTitle")
+        self.assertEqual(value, "Remote ID, long enough not to be tagged")
+        self.assertEqual(self.count(text), before, "the copied AXTitle string leaked")
+        element = self.new_data(None, 0)  # đứng thay một AXUIElement: kiểu CF không đổi được sang Python
+        self.addCleanup(self.api.CFRelease, element)
+        before = self.count(element)
+        with self.copied(element):
+            _, handle = self.api.attribute(None, "AXFocusedApplication")
+        self.assertEqual(self.count(element), before + 1)
+        del handle
+        gc.collect()
+        self.assertEqual(self.count(element), before, "the copied element leaked")
 
 
 class WindowsBackendTest(unittest.TestCase):

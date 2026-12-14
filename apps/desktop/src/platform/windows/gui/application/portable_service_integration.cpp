@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <vector>
 
+#include "common/test_profile.h"
 #include "rd_log.h"
 #include "service_host.h"
 
@@ -96,6 +97,9 @@ void GuiApplication::CheckPortableWindowsService() {
     return;
   }
   portable_service_prompt_checked_ = true;
+  // A test build runs next to the installed CrossDesk: never compare the machine
+  // service with this build and never offer to install or repair it.
+  if (platform::TestProfileActive()) return;
   const auto executable_path = GetCurrentExecutablePath();
   DWORD error = ERROR_SUCCESS;
   const auto registration = QueryCrossDeskServiceRegistration(
@@ -127,6 +131,7 @@ void GuiApplication::CheckPortableWindowsService() {
 }
 
 void GuiApplication::StartPortableWindowsServiceInstall() {
+  if (platform::TestProfileActive()) return;
   portable_service_do_not_remind_ = false;
   PortableServiceInstallState expected = PortableServiceInstallState::idle;
   if (!portable_service_install_state_.compare_exchange_strong(
