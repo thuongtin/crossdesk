@@ -209,7 +209,9 @@ Hit HomeUser(std::string_view text, std::size_t pos) {
 
 Hit Mac(std::string_view text, std::size_t pos) {
   const char previous = Before(text, pos);
-  if (Alnum(previous) || previous == ':' || previous == '-' || pos + 17 > text.size()) return {};
+  // Dấu ':' hay '-' đứng trước là dấu phân cách trường ("nic:a4:83:e7:01:02:03"); nhóm hex nối dài
+  // phía sau vẫn bị loại ở cuối hàm.
+  if (Alnum(previous) || pos + 17 > text.size()) return {};
   const char separator = text[pos + 2];
   if (separator != ':' && separator != '-') return {};
   for (std::size_t group = 0; group < 6; ++group) {
@@ -269,19 +271,43 @@ bool LooksIpv6(std::string_view run) {
   return compressed != std::string_view::npos ? groups <= 7 : groups == 8;
 }
 
+bool Ipv6Char(char c) { return Hex(c) || c == ':' || c == '.'; }
+
+// Quét một dãy liền các ký tự hex, ':' và '.'. Dấu ':' có thể vừa là dấu phân cách trường vừa
+// là một phần địa chỉ ("codec:fd00::1", "addr:::1"), nên mọi điểm ngay sau một dấu ':' đều được
+// thử như chỗ bắt đầu địa chỉ; có một chỗ khớp thì che từ đầu dãy tới hết dãy.
 Hit Ipv6(std::string_view text, std::size_t pos) {
   const char previous = Before(text, pos);
-  if (Alnum(previous) || previous == '_' || previous == ':' || previous == '.') return {};
+  if (Ipv6Char(previous) || !Ipv6Char(At(text, pos))) return {};
+  std::size_t first = pos;
   std::size_t index = pos;
-  while (Hex(At(text, index)) || At(text, index) == ':' || At(text, index) == '.') ++index;
-  while (index > pos && text[index - 1] == '.') --index;
-  // Dấu hai chấm cuối là dấu câu ("không tới được 2001:db8::1: hết giờ", "2001::: hết giờ"),
-  // trừ khi nó là nửa sau của "::" trong địa chỉ.
-  if (index > pos + 1 && text[index - 1] == ':' &&
-      (text[index - 2] != ':' || (index > pos + 2 && text[index - 3] == ':')))
-    --index;
-  if (Alnum(At(text, index)) || At(text, index) == '_') return {};
-  if (!LooksIpv6(text.substr(pos, index - pos))) return {};
+  while (Ipv6Char(At(text, index))) ++index;
+  if (Alpha(previous)) {
+    // Dãy dính sau một chữ cái bắt đầu giữa một từ: "codec:" hay "std::bad_alloc". Phần tới dấu
+    // ':' đầu tiên là đuôi của từ đó; chỉ phần sau nó mới có thể là địa chỉ.
+    while (first < index && text[first] != ':') ++first;
+    if (first == index) return {};
+    ++first;
+  } else {
+    while (first < index && text[first] == '.') ++first;
+    if (At(text, first) == ':' && At(text, first + 1) != ':') ++first;
+  }
+  // Dấu chấm và dấu hai chấm ở cuối là dấu câu ("không tới được 2001:db8::1: hết giờ",
+  // "2001::: hết giờ", "fd00::1.: lỗi"), trừ khi dấu hai chấm là nửa sau của "::" trong địa chỉ.
+  while (index > first) {
+    if (text[index - 1] == '.' ||
+        (index > first + 1 && text[index - 1] == ':' &&
+         (text[index - 2] != ':' || (index > first + 2 && text[index - 3] == ':'))))
+      --index;
+    else
+      break;
+  }
+  // Chữ cái dính ngay sau là phần còn lại của một từ: "D3D11::CreateDevice".
+  if (index <= first || Alpha(At(text, index))) return {};
+  bool found = LooksIpv6(text.substr(first, index - first));
+  for (std::size_t start = first; !found && start < index; ++start)
+    if (text[start] == ':') found = LooksIpv6(text.substr(start + 1, index - start - 1));
+  if (!found) return {};
   // Zone ID của địa chỉ link-local (fe80::1%en0) là tên giao diện mạng của máy.
   if (At(text, index) == '%') {
     ++index;
@@ -289,12 +315,13 @@ Hit Ipv6(std::string_view text, std::size_t pos) {
            At(text, index) == '.')
       ++index;
   }
-  return {0, index - pos};
+  return {first - pos, index - pos};
 }
 
 Hit Ipv4(std::string_view text, std::size_t pos) {
   const char previous = Before(text, pos);
-  if (Alnum(previous) || previous == '.' || previous == '_' || !Digit(At(text, pos))) return {};
+  // '_' đứng trước là dấu phân cách ("ip_203.0.113.7"), không phải một phần của số.
+  if (Alnum(previous) || previous == '.' || !Digit(At(text, pos))) return {};
   std::size_t index = pos;
   for (int octet = 0; octet < 4; ++octet) {
     if (octet) {

@@ -72,6 +72,16 @@ void TestRules() {
   ExpectRedacted("full 2001:0db8:0000:0000:0000:ff00:0042:8329.", "ff00:0042", "[IP]");
   ExpectRedacted("loopback ::1 refused", "::1", "[IP]");
   ExpectRedacted("adapter a4:83:e7:01:02:03 up", "a4:83:e7:01:02:03", "[MAC]");
+  // Địa chỉ dán liền vào dấu phân cách trường: tên trường đứng trước vẫn được giữ.
+  Check(diag::Redact("codec:fd00::1", {}) == "codec:[IP]", "IPv6 after \"codec:\" is hidden");
+  Check(diag::Redact("H.264:fd00::1", {}) == "H.264:[IP]", "IPv6 after \"H.264:\" is hidden");
+  Check(diag::Redact("bind addr:::1 refused", {}) == "bind addr:[IP] refused", "\"::1\" after \"addr:\" is hidden");
+  Check(diag::Redact("fd00::1_hw", {}) == "[IP]_hw", "IPv6 before \"_hw\" is hidden");
+  Check(diag::Redact("to fd00::1.: timed out", {}) == "to [IP].: timed out", "IPv6 before \".:\" is hidden");
+  Check(diag::Redact("ip_2001:db8::1|up", {}) == "ip_[IP]|up", "IPv6 after \"ip_\" is hidden");
+  Check(diag::Redact("peer=fe80::1%en0;x", {}) == "peer=[IP];x", "zoned IPv6 after \"=\" is hidden");
+  Check(diag::Redact("ip_203.0.113.7", {}) == "ip_[IP]", "IPv4 after \"ip_\" is hidden");
+  Check(diag::Redact("nic:a4:83:e7:01:02:03", {}) == "nic:[MAC]", "MAC after \"nic:\" is hidden");
   ExpectRedacted("cannot resolve relay.example.com.", "example", "[host]");
   ExpectRedacted("cannot resolve studio.local", "studio", "[host]");
   ExpectRedacted("[IP].nip.io", "nip.io", "[host]");
@@ -98,6 +108,11 @@ void TestRules() {
   ExpectKept("failed to read config.json");
   ExpectKept("Ubuntu 24.04.1 LTS");
   ExpectKept("Incorrect password, please try again");
+  // Tên phạm vi C++ trông giống IPv6 nén ("d::bad", "D3D11::C") nhưng nằm trong một từ.
+  ExpectKept("std::bad_alloc");
+  ExpectKept("D3D11::CreateDevice failed");
+  ExpectKept("Foo::Bar");
+  ExpectKept("Note:: retry");
 }
 
 void TestParsing() {
@@ -183,6 +198,18 @@ class Generator {
     return join(groups, 0, start) + "::" + join(groups, start + length, 8);
   }
 
+  // Một nửa số địa chỉ được dán liền vào dấu phân cách trường hay một tên trường, như
+  // "codec:fd00::1", "ip_203.0.113.7" hay "fe80::1_hw": luật che phải tự tìm ranh giới của địa
+  // chỉ mà không cần khoảng trắng. Chữ cái dán liền vào địa chỉ không có ở đây: "D3D11::Create"
+  // cho thấy khi đó nó là một phần của từ.
+  std::string Glued(const std::string& address) {
+    if (Below(2)) return address;
+    const auto before = Pick({"", ":", "=", "_", "|", "/", "(", "[", "<", "'", "\"", "@", "codec:", "H.264:", "addr=",
+                              "ip_", "peer|", "dec:", "x:"});
+    return before + address + Pick({"", ":", "=", "_", "|", "/", ",", ";", ")", "]", ">", "'", "\"", "-", ".", "!",
+                                    "?", "_hw", ":hw", "-x", "/24"});
+  }
+
   std::string Hostname() {
     std::string result = Chars("abcdefghijklmnopqrstuvwxyz", 1) + Chars("abcdefghijklmnopqrstuvwxyz0123456789-", 3 + Below(8));
     result += Chars("abcdefghijklmnopqrstuvwxyz", 1);
@@ -202,13 +229,13 @@ class Generator {
       case 3: return {"pass=" + password, password};
       case 4: {
         const auto ip = Ipv4();
-        return {Below(2) ? ip : ip + ":" + std::to_string(1024 + Below(60000)), ip};
+        return {Glued(Below(2) ? ip : ip + ":" + std::to_string(1024 + Below(60000))), ip};
       }
       case 5: {
         const auto ip = Ipv6();
-        if (Below(3) == 0) return {"[" + ip + "]:" + std::to_string(1024 + Below(60000)), ip};
-        if (Below(3) == 0) return {ip + "%" + Pick({"en0", "eth1", "wlan0"}), ip};
-        return {ip, ip};
+        if (Below(3) == 0) return {Glued("[" + ip + "]:" + std::to_string(1024 + Below(60000))), ip};
+        if (Below(3) == 0) return {Glued(ip + "%" + Pick({"en0", "eth1", "wlan0"})), ip};
+        return {Glued(ip), ip};
       }
       case 6: {
         const auto host = Hostname();
@@ -246,7 +273,7 @@ class Generator {
         const auto mac = Chars("0123456789abcdef", 2) + ":" + Chars("0123456789abcdef", 2) + ":" +
                          Chars("0123456789abcdef", 2) + ":" + Chars("0123456789abcdef", 2) + ":" +
                          Chars("0123456789abcdef", 2) + ":" + Chars("0123456789abcdef", 2);
-        return {mac, mac};
+        return {Glued(mac), mac};
       }
     }
   }
