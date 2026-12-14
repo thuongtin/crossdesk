@@ -128,12 +128,25 @@ void OnlyFixedChoicesAreRemembered() {
   }
 }
 
+// Người dùng chọn cố định đúng chế độ đang có, có khi do một viewer khác vừa đặt: host phải được báo, nếu không
+// thì viewer kia rời đi là host trả màn hình về chế độ cũ. Lựa chọn đó vẫn được nhớ cho lần kết nối sau.
+void PickingTheModeInUseReachesTheHost() {
+  DisplayResolutionState state;
+  state.displays = {Display({1280, 720})};
+  Check(state.Begin(Wish({1280, 720}), 100) && state.requested.reason == Reason::kPicked,
+        "the host is not told that the mode in use was picked");
+  auto reply = state.requested;
+  reply.accepted = true;
+  const auto remembered = state.Complete(reply, {Display({1280, 720})});
+  Check(remembered && remembered->resolution == DisplayResolution{1280, 720} && !state.failed,
+        "the picked mode in use is not remembered");
+}
+
 // Host mới nhắc lại lý do, và tự chọn chế độ khi một viewer thôi dùng màn hình. Host cũ làm đúng điều được xin.
 void HostThatTracksItsViewersIsRecognized() {
   for (const bool tracks : {false, true}) {
     DisplayResolutionState state;
     state.displays = {Display({1280, 720})};
-    Check(!state.Begin(Wish({1280, 720}), 100), "picking the current mode sends nothing");
     Check(state.Begin(Wish({1280, 720}, Reason::kFitWindow), 100), "a window that fits already is still announced");
     const auto answer = [&](DisplayResolution shown) {
       auto reply = state.requested;
@@ -161,6 +174,7 @@ int main() {
   SwitchIsRememberedPerDevice(directory.path / "settings.json");
   DamagedSectionKeepsTheRest(directory.path / "damaged.json");
   OnlyFixedChoicesAreRemembered();
+  PickingTheModeInUseReachesTheHost();
   HostThatTracksItsViewersIsRecognized();
   if (failures) return 1;
   std::puts("match_screen_settings_test passed");

@@ -205,6 +205,10 @@ SCENARIOS = [
     ("cpp/match_screen_settings_test", 25, "matched mode remembered as the resolution the user picked",
      [replace(RESOLUTION_STATE, "      else if (requested.reason == DisplayResolutionReason::kPicked)\n", "      else\n")],
      None),
+    ("cpp/match_screen_settings_test", 25, "picking the mode in use kept from the host",
+     [replace(RESOLUTION_STATE, "        continue;\n      // M",
+              "        continue;\n      if (display.current == selection.resolution &&\n"
+              "          selection.reason == DisplayResolutionReason::kPicked)\n        return false;\n      // M")], None),
     ("cpp/match_screen_settings_test", 25, "failure shown because another viewer still uses the display",
      [replace(RESOLUTION_STATE, "!(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease)", "true")],
      None),
@@ -257,6 +261,10 @@ SCENARIOS = [
     ("match-screen-wiring", 25, "picked resolution replaced by the mode from before the session",
      [replace(GUI_APPLICATION,
               "    KeepPickedResolution(props->device_preference_key_, view.resolution_choices.display_key);\n", "")], None),
+    ("match-screen-wiring", 25, "picking the mode in use kept from the host",
+     [replace(GUI_APPLICATION, "      if (!state.Begin(selection, SDL_GetTicks())) return;\n",
+              "      if (view.resolution_choices.current == selection.resolution) return;\n"
+              "      if (!state.Begin(selection, SDL_GetTicks())) return;\n")], None),
     ("match-screen-wiring", 25, "picked resolution undone by another window to the same device",
      [replace(GUI_APPLICATION, "  for (const auto& session : sessions) {\n"
               "    std::lock_guard lock(session->display_resolution_mutex_);\n"

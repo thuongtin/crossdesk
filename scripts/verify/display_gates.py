@@ -120,6 +120,11 @@ MATCH_SCREEN_WIRING = {
         ("picking a fixed resolution turns the switch off and keeps the picked mode",
          r"view\.window->invoke_save_match_screen\(false\);\s*"
          r"KeepPickedResolution\(props->device_preference_key_, view\.resolution_choices\.display_key\);"),
+        ("picking the mode in use reaches the host like any other choice",
+         r"const DisplayResolutionChange selection\{props->selected_display_,\s*"
+         r"view\.resolution_choices\.display_key, view\.resolution_choices\.modes\[index\]\};\s*"
+         r"(?://[^\n]*\s*)*if \(!state\.Begin\(selection, SDL_GetTicks\(\)\)\) return;\s*\}\s*"
+         r"SendDisplayResolutionRequest\(\*props\);"),
         ("every session to the same device keeps the picked mode, also those without a window",
          r"for \(const auto& \[_, session\] : remote_sessions_\)\s*"
          r"if \(session->device_preference_key_ == device\) sessions\.push_back\(session\);\s*\}\s*"

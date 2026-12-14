@@ -28,10 +28,8 @@ struct DisplayResolutionState {
     for (const auto &display : displays) {
       if (!SupportsDisplayResolution(display, selection))
         continue;
-      // Cửa sổ đã vừa với chế độ đang có thì vẫn báo: host cần biết ai đang dùng chế độ đó.
-      if (display.current == selection.resolution &&
-          selection.reason == DisplayResolutionReason::kPicked)
-        return false;
+      // Màn hình đang ở đúng chế độ đó rồi thì vẫn báo: host cần biết ai đang dùng nó, hay có người vừa
+      // muốn giữ cố định nó. Không báo thì viewer trước đó rời đi là host đổi mất chế độ vừa chọn.
       uint32_t next = requested.request_id + 1;
       if (next == 0)
         next = 1;

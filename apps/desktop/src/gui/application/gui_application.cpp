@@ -3674,18 +3674,7 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
       auto& state = props->display_resolution_;
       const DisplayResolutionChange selection{props->selected_display_,
           view.resolution_choices.display_key, view.resolution_choices.modes[index]};
-      // Explicitly choosing the current mode also establishes a preference.
-      const auto current = std::find_if(state.displays.begin(), state.displays.end(),
-          [&](const auto& display) {
-            return SupportsDisplayResolution(display, selection) &&
-                   display.current == selection.resolution;
-          });
-      if (!state.pending && current != state.displays.end()) {
-        if (!remote_display_settings_.RememberResolution(props->device_preference_key_,
-                current->CurrentPreference()))
-          LOG_WARN("Could not save remote display resolution");
-        return;
-      }
+      // Chọn đúng chế độ đang có cũng gửi đi: host trả lời thì lựa chọn mới được lưu, như mọi lựa chọn khác.
       if (!state.Begin(selection, SDL_GetTicks())) return;
     }
     SendDisplayResolutionRequest(*props);
