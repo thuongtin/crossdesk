@@ -76,6 +76,10 @@ UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
+RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
+RICH_FORMATS = "apps/desktop/src/tools/rich_clipboard_formats.h"
+RICH_IMAGE = "apps/desktop/src/tools/rich_clipboard_image.h"
+REMOTE_ACTION = "libs/wire/src/remote_action.cpp"
 WINDOW_GEOMETRY = "apps/desktop/src/gui/application/window_geometry.h"
 SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_policy.h"
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
@@ -491,6 +495,38 @@ SCENARIOS = [
      [replace(GUI_APPLICATION, "  for (const auto& id : ConnectedControllers())\n"
               "    if (IsAuthorizedController(id)) AnnounceHostCapabilities(id);\n  for (const auto& window : {ui_->main, ui_->wall})",
               "  for (const auto& window : {ui_->main, ui_->wall})")], None),
+    ("cpp/rich_clipboard_property_test", 3, "old peers sent the rich bundle instead of plain text",
+     [replace(RICH_PROTOCOL, "return has_text ? Route::kText : Route::kNone;", "return Route::kRich;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "HTML kept without its plain-text fallback",
+     [replace(RICH_FORMATS, "  if (bundle.text.empty()) bundle.html.clear();\n", "")], None),
+    ("cpp/rich_clipboard_property_test", 3, "top-down DIB rejected for its negative height",
+     [replace(RICH_IMAGE, "const int64_t rows = height < 0 ? -int64_t(height) : int64_t(height);",
+              "const int64_t rows = height;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a quoted '>' in an HTML attribute ends the tag",
+     [replace(RICH_FORMATS, "    if (quote) {\n      if (c == quote) quote = 0;\n    } else if (c == '>') {",
+              "    if (c == '>') {")], None),
+    ("cpp/rich_clipboard_property_test", 3, "CF_HTML fragment markers inserted inside a quoted body attribute",
+     [replace(RICH_FORMATS, ": TagEnd(html, body_open);", ": html.find('>', body_open);")], None),
+    ("cpp/rich_clipboard_property_test", 3, "52/56-byte and BI_ALPHABITFIELDS DIB headers handed to stb as they are",
+     [replace(RICH_FORMATS, "const bool widen = header == 52 || header == 56 || (header == 40 && compression == 6);",
+              "const bool widen = false;")], None),
+    ("cpp/rich_clipboard_property_test", 3, "numeric character references left encoded in the HTML text fallback (PR 38 Codex)",
+     [replace(RICH_FORMATS, "      if (const auto used = DecodeNumericRef(html, i, out)) {\n        i += used - 1;\n        continue;\n      }\n", "")],
+     None),
+    ("cpp/rich_clipboard_property_test", 3, "a surrogate or out-of-range numeric reference written into the text fallback",
+     [replace(RICH_FORMATS, "  if (code == 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return 0xfffd;\n", "")],
+     None),
+    ("cpp/rich_clipboard_property_test", 3, "a literal '<' in the text read as a tag and dropped from the fallback (PR 38 Codex)",
+     [replace(RICH_FORMATS, "    if (OpensMarkup(html, i)) {\n", "    if (c == '<') {\n")], None),
+    ("cpp/rich_clipboard_property_test", 3, "line breaks and indentation inside <pre> folded into spaces in the fallback (PR 38 Codex)",
+     [replace(RICH_FORMATS, "    if (pre_depth > 0) {\n      out.push_back(c);", "    if (false) {\n      out.push_back(c);")],
+     None),
+    ("cpp/rich_clipboard_property_test", 3, "a trailing line break inside the last <pre> trimmed from the fallback (PR 38 Devin)",
+     [replace(RICH_FORMATS, "while (out.size() > pre_end && (out.back()", "while (!out.empty() && (out.back()")],
+     None),
+    ("rich-clipboard-capability", 3, "a HostInfo without rich_clipboard_formats read as a rich peer",
+     [replace(REMOTE_ACTION, "                : 0;\n        output.i.supports_cursor_image",
+              "                : rich_clipboard::kKnownFormats;\n        output.i.supports_cursor_image")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale that ignores the window frame (window overflows the screen)",
      [replace(WINDOW_GEOMETRY, "std::min((usable_width - frame_width) / design_width,\n"
               "               (usable_height - frame_height) / design_height)",
