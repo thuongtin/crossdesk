@@ -149,6 +149,7 @@ private:
   bool SwitchStreamDisplay(StreamView& view, int slot);
   // Switches the viewer-side display (tab, resolution menu, cursor) without asking the host.
   void SelectStreamDisplay(StreamView& view, int slot);
+  void FollowHostDisplay(StreamView& view, int count);
   void SyncSessionUnlock(StreamView& view);
   void SyncStreamCursor(StreamView& view);
   void ShowStreamWindow(const std::shared_ptr<RemoteSession>& session);

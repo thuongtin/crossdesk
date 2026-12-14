@@ -60,7 +60,8 @@ def passing_reports():
                  "input_ok": True, "clipboard_sent": 2, "clipboard_ok": True, **secret},
         "controller": {"role": "controller", "state": "passed", "connected": True, "frames": 60,
                        "frame_width": 1280, "frame_height": 720, "frames_ok": True, "resized_width": 640,
-                       "resized_height": 360, "resize_ok": True, "input_rounds": 2,
+                       "resized_height": 360, "resize_ok": True, "switch_ok": True, "follow_ok": True,
+                       "input_rounds": 2,
                        "clipboard_sent": 1, "clipboard_ok": True, **secret},
     }
 
@@ -126,7 +127,8 @@ class ScrubAndReportTest(unittest.TestCase):
             self.assertNotIn(secret, text)
         self.assertEqual(set(report["host"]), set(smoke.REPORT_KEYS))
         self.assertEqual((report["ok"], report["frames"], report["input_ok"], report["clipboard_to_host_ok"],
-                          report["clipboard_round_trip_ok"], report["resize_ok"]), (True, 60, True, True, True, True))
+                          report["clipboard_round_trip_ok"], report["resize_ok"], report["switch_ok"],
+                          report["follow_ok"]), (True, 60, True, True, True, True, True, True))
         for role in smoke.ROLES:
             self.assertNotRegex(smoke.describe(reports[role]), "|".join([re.escape(FAKE_ADDRESS), *FAKE_TOKENS]))
 

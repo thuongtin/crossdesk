@@ -115,12 +115,18 @@ class SyntheticScreenCapturer final : public ScreenCapturer {
     return 0;
   }
   std::vector<DisplayInfo> GetDisplayInfoList() override {
-    DisplayInfo display("Synthetic", 0, 0, width_, height_);
-    display.is_primary = true;
-    return {display};
+    // Không gán handle: các đường đọc hay đổi màn hình thật đều bỏ qua màn hình không có handle.
+    const VideoArea second = SecondDisplay(width_, height_);
+    DisplayInfo first("Synthetic 1", 0, 0, width_, height_);
+    first.is_primary = true;
+    return {first, DisplayInfo("Synthetic 2", width_, 0, width_ + second.width, second.height)};
   }
-  int SwitchTo(int index) override { return index == 0 ? 0 : -1; }
-  int ResetToInitialMonitor() override { return 0; }
+  int SwitchTo(int index) override {
+    if (index != 0 && index != 1) return -1;
+    display_ = index;
+    return 0;
+  }
+  int ResetToInitialMonitor() override { return SwitchTo(0); }
   const char* CaptureMethod() const override { return "synthetic"; }
   ScreenCaptureHealth GetCaptureHealth() override {
     std::lock_guard lock(mutex_);
@@ -130,7 +136,7 @@ class SyntheticScreenCapturer final : public ScreenCapturer {
  private:
   void Run() {
     const auto interval = std::chrono::microseconds(1000000 / fps_);
-    const std::string stream_id = MakeDisplayStreamId(0);
+    const VideoArea sizes[] = {{width_, height_}, SecondDisplay(width_, height_)};
     std::vector<std::uint8_t> frame;
     std::uint64_t index = 0;
     auto next = std::chrono::steady_clock::now();
@@ -141,8 +147,11 @@ class SyntheticScreenCapturer final : public ScreenCapturer {
       if (paused_ || !callback_) continue;
       const auto callback = callback_;
       lock.unlock();
-      FillFrame(index++, width_, height_, frame);
-      callback(frame.data(), static_cast<int>(frame.size()), width_, height_, stream_id.c_str(), nullptr);
+      const int display = display_;
+      const auto [width, height] = sizes[display];
+      FillFrame(index++, width, height, frame);
+      callback(frame.data(), static_cast<int>(frame.size()), width, height,
+               MakeDisplayStreamId(display).c_str(), nullptr);
       lock.lock();
     }
   }
@@ -156,6 +165,7 @@ class SyntheticScreenCapturer final : public ScreenCapturer {
   cb_desktop_data callback_;
   bool stopping_ = false;
   std::atomic<bool> paused_{false};
+  std::atomic<int> display_{0};
 };
 
 class RecordingMouseController final : public MouseController {
@@ -208,6 +218,11 @@ InputLog& Inputs() {
 VideoArea& SessionVideoArea() {
   static VideoArea area{CurrentConfig().width, CurrentConfig().height};
   return area;
+}
+
+int& PickedDisplayTab() {
+  static int tab = -1;
+  return tab;
 }
 
 void WriteReport(const Report& report) {

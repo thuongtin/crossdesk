@@ -52,7 +52,7 @@ REQUIRED = [
     (GUI_APPLICATION, "the LAN address is pinned before the LAN listener is created",
      r"release_smoke::Prepare\(LanDirectory\(\)\);\s*InitializeLan\(\);"),
     (GUI_APPLICATION, "the smoke driver only runs in release smoke mode",
-     r"if \(release_smoke::Active\(\)\) TestReleaseSmoke::Poll\(\*this\);"),
+     r"if \(release_smoke::Active\(\)\) \{\s*TestReleaseSmoke::Poll\(\*this\);"),
     (LAN_RUNTIME, "the smoke host does not accept connections until the driver has checked its devices",
      r"lan_ = std::make_unique<lan::SessionManager>\(\s*LanDirectory\(\), std::move\(hooks\)\);\s*"
      r"(?://[^\n]*\n\s*)*if \(release_smoke::Active\(\)\) lan_->SetAccepting\(false\);"),
@@ -68,8 +68,16 @@ REQUIRED = [
      r"report\.frames_ok = video\.same_size >= "),
     (DRIVER, "the controller passes only after the stream followed the window down and back up",
      r"release_smoke::SessionVideoArea\(\) = state_\.resize->Area\(\);(?:[^\n]*\n)*?"
-     r"\s*report\.resize_ok = state_\.resize->Done\(\);\s*\}\s*"
-     r"if \(report\.frames_ok && report\.resize_ok && report\.clipboard_ok\) Finish\("),
+     r"\s*report\.resize_ok = state_\.resize->Done\(\);\s*\}\s*(?:[^\n]*\n)??\s*"
+     r"if \(report\.frames_ok && report\.resize_ok && report\.switch_ok && report\.follow_ok && "
+     r"report\.clipboard_ok\)\s*Finish\("),
+    (DRIVER, "the controller checks which display its tab shows, not only the size of the frames",
+     r"check->Observe\(session\.selected_display_\.load\(\), width, height, same_size\);"),
+    (DRIVER, "the controller reports both halves of the display switch",
+     r"state_\.report\.switch_ok = check->Switched\(\);\s*state_\.report\.follow_ok = check->Followed\(\);"),
+    (GUI_APPLICATION, "the smoke picks a display through the session window's own callback",
+     r"std::exchange\(release_smoke::PickedDisplayTab\(\), -1\); tab >= 0\)\s*"
+     r"for \(auto& \[_, view\] : ui_->streams\) view\.window->invoke_switch_display\(tab\);"),
     (GUI_APPLICATION, "the smoke session uses the configured video area, not the size of a window on this machine",
      r"if \(release_smoke::Active\(\)\) \{\s*const auto area = release_smoke::SessionVideoArea\(\);\s*return "),
     (DRIVER, "the host accepts input only as one complete round (each round has its own key and click)",

@@ -8,6 +8,8 @@ qua clipboard với host theo cả hai chiều. Clipboard của cả hai bản l
 kiểm thử, không phải clipboard thật. Lượt chạy đạt khi:
   - bên điều khiển giải mã được ít nhất --min-frames khung liền nhau đúng kích thước đã cấu hình;
   - bên điều khiển thu vùng hình còn một nửa thì khung giải mã nhỏ theo, trả vùng hình về thì khung về cỡ gốc;
+  - bên điều khiển bấm tab màn hình 2 thì nhận khung của màn hình 2; khi một viewer khác (giả lập) đưa host
+    về màn hình 1 thì tab tự đi theo và nhận khung của màn hình 1;
   - host ghi nhận đủ một vòng input theo đúng thứ tự;
   - chuỗi clipboard đi từ điều khiển sang host và chuỗi trả lời đi từ host về điều khiển;
   - mỗi app tự thoát với mã 0 trong EXIT_GRACE giây sau báo cáo cuối của chính nó.
@@ -91,7 +93,7 @@ ROUTE_PROBE = ("192.0.2.1", 9)
 REPORT_FORMAT = 1
 # Trường của báo cáo app được chép sang báo cáo phát hành (không trường nào chứa IP hay chuỗi clipboard).
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
-               "resized_width", "resized_height", "resize_ok",
+               "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok",
                "input_events", "input_ok", "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms")
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
 # Hằng riêng (không đọc thẳng os.name trong main) để test chạy được nhánh kiểm tường lửa sau lượt chạy trên
@@ -410,6 +412,7 @@ def describe(report):
     return (f"connected {report.get('connected')}, {report.get('frames')} frames at "
             f"{report.get('frame_width')}x{report.get('frame_height')}, resized to "
             f"{report.get('resized_width')}x{report.get('resized_height')} and back {report.get('resize_ok')}, "
+            f"switched display {report.get('switch_ok')}, followed the host back {report.get('follow_ok')}, "
             f"{report.get('input_rounds')} input "
             f"rounds{encoding}, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
@@ -561,6 +564,7 @@ def build_report(version, min_frames, reports, problems, firewall_checked):
         "width": WIDTH, "height": HEIGHT, "min_frames": min_frames,
         "frames": controller.get("frames"), "frame_width": controller.get("frame_width"),
         "frame_height": controller.get("frame_height"), "resize_ok": controller.get("resize_ok"),
+        "switch_ok": controller.get("switch_ok"), "follow_ok": controller.get("follow_ok"),
         "input_ok": host.get("input_ok"),
         "clipboard_to_host_ok": host.get("clipboard_ok"), "clipboard_round_trip_ok": controller.get("clipboard_ok"),
         "firewall_checked": firewall_checked, "problems": problems,
