@@ -88,12 +88,58 @@ Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵ
 
 `prove_regressions.py` chép cây mã vào thư mục tạm, chạy từng kiểm tra trên bản sạch (phải PASS), rồi áp mã cũ hoặc đột biến và đòi kiểm tra đó FAIL. Mã cũ lấy bằng `git show <commit sửa lỗi>^:<tệp>`. Đột biến phải khớp đúng một chỗ, nên khi mã đổi thì kịch bản báo lỗi thay vì lặng lẽ thành no-op. Test C++ chạy với thư mục làm việc là cây đang kiểm, vì vài test đọc mã nguồn bằng cách đi ngược từ thư mục làm việc lên gốc repo. Với test C++, mã cũ thường không còn biên dịch được với test hiện tại vì API đã đổi, mà lỗi biên dịch không chứng minh được hành vi, nên các kịch bản C++ dùng đột biến hành vi.
 
+## Bench MiniRTC hai peer
+
+`apps/desktop/tests/minirtc_impairment_bench.cpp` (target xmake `minirtc_impairment_bench`, không build mặc định) mở hai peer MiniRTC thật trong một tiến trình bằng phiên direct như đường LAN của app (tín hiệu bọc lại giống `lan_session_manager.cpp`), rồi đặt proxy UDP có seed vào giữa bằng cách đổi cổng trong candidate ICE (`ice_candidate_rewrite.h`). Peer host gửi một trang "chữ" 1920x1080 sinh theo seed (`bench_screen_scene.h`, nét 1 px tối trên nền trắng, dải mã vạch ở trên ghi số phiên bản nội dung); peer viewer giải mã, đọc phiên bản và tính PSNR với ảnh gốc. Bench in các dòng `BENCH` (không có IP hay cổng): thời gian nối, tới khung hình đầu, tới chữ nét (PSNR từ 38 dB trở lên), bitrate video đi qua proxy mỗi giây, độ trễ p95, số phiên bản nội dung mất, khoảng đứng hình dài nhất, thời gian hồi hình sau khi đứt mạng và chuỗi trạng thái kết nối của viewer.
+
+```sh
+python3 scripts/verify/minirtc_bench.py --hardware   # build bằng xmake rồi chạy ma trận; Mac dùng VideoToolbox như app
+python3 scripts/verify/minirtc_bench.py --repeat 3   # trung vị 3 lần, bộ mã hoá phần mềm (OpenH264)
+build/<os>/<arch>/release/minirtc_impairment_bench --profile wan --scene scroll-stop --timeline
+build/<os>/<arch>/release/minirtc_impairment_bench --profile wan --scene scroll-stop --capture on-change \
+    --settle-fps 10 --settle-ms 2000 --hardware --timeline
+```
+
+`--capture constant` (mặc định) gửi đủ 30 khung/s; `--capture on-change` gửi như capturer của app: khung mới khi nội dung đổi, một khung lặp sau 67 ms, rồi 1 khung/s. `--settle-fps N --settle-ms MS` gửi lại khung cuối N khung/s trong MS ms sau lần đổi cuối; `--static-refresh-ms MS` xin một keyframe khi nội dung đứng yên MS ms. Dòng `TIMELINE` theo từng giây có số khung giải mã, phiên bản nội dung và PSNR của khung cuối trong giây đó. Ma trận có thêm `wan-scroll-idle` (capture như app) và `wan-scroll-settle` (capture như app cộng nhịp gửi lại 10 khung/s trong 2 s).
+
+Hồ sơ mạng (chiều video; chiều ngược lại cùng trễ và mất gói, không giới hạn băng thông): `lan` 0.5 ms, `wan` 20 ms jitter 5 ms mất 0.2%, `lossy` như wan nhưng mất 2% cộng chùm, `capped` 6 Mbps hàng đợi 60 KB, `congested` 3 Mbps hàng đợi 150 KB. Script đòi: mọi kịch bản nối trong 5 s và có khung hình đầu trong 8 s, hình hồi trong 3 s sau khi đứt 3 s, và start 12 Mbps cho chữ nét sớm hơn start mặc định trên LAN. `scripts/verify/test_minirtc_bench.py` (chạy trong `py/scripts/verify`) kiểm phần đọc số đo và các điều kiện đó.
+
+Số đo trên Mac Studio (2026-12-14, ms, một lần chạy trừ khi ghi khác):
+
+| Kịch bản | Mã hoá | Khung đầu | Chữ nét | Đứng hình dài nhất |
+| --- | --- | --- | --- | --- |
+| lan, start mặc định 2.5 Mbps | VideoToolbox | 627 | 1547 | 180 |
+| lan, start 12 Mbps | VideoToolbox | 427 | 428 | 48 |
+| capped 6 Mbps, start mặc định | VideoToolbox | 723 | 1536 | 155 |
+| capped 6 Mbps, start 12 Mbps | VideoToolbox | 2168 | 2480 | 214 |
+| congested 3 Mbps, start mặc định | VideoToolbox | 2017 | 5237 | 450 |
+| wan, cuộn 3 s rồi dừng (chữ nét tính từ lúc dừng) | VideoToolbox | 695 | 427 | 234 |
+| wan, cuộn rồi dừng, capture theo thay đổi như app (khung lặp sau 67 ms rồi 1 khung/s), trung vị 3 lần | VideoToolbox | 707 | không đạt trong 7 s (35.4 dB) | 1050 |
+| như trên, sau khi dừng gửi lại khung cuối 10 khung/s trong 2 s, 5 lần | VideoToolbox | 691 đến 724 | 431, 456, 1033; 2 lần không đạt | 1040 |
+| lan, start mặc định 2.5 Mbps | OpenH264 | 2865 | 5257 | 531 |
+| lan, start 12 Mbps | OpenH264 | 1198 | 1516 | 119 |
+| capped 6 Mbps, start mặc định | OpenH264 | 2864 | 5264 | 532 |
+| capped 6 Mbps, start 12 Mbps | OpenH264 | 1876 | không đạt (37.4 dB) | 998 |
+| congested 3 Mbps, start mặc định | OpenH264 | 3568 | 6053 | 550 |
+| wan, cuộn 3 s rồi dừng, trung vị 3 lần | OpenH264 | 3403 | 5053 | 1378 |
+| wan, cuộn rồi dừng, capture theo thay đổi như app, trung vị 3 lần | OpenH264 | 3385 | không đạt (hầu như không giải mã được khung nào sau khi dừng) | - |
+
+Điều bench cho thấy:
+
+- Start cao chỉ có lợi khi đường thật sự rộng. Trên LAN, 12 Mbps cho chữ nét sớm gấp 3 (VideoToolbox) đến gấp 3.5 (OpenH264). Trên đường hẹp 6 Mbps với hàng đợi nông, cùng start 12 Mbps làm chữ nét muộn hơn và mất gói nhiều hơn; với OpenH264 phiên còn đứng hình gần 10 s vì keyframe đầu của trang chữ rất lớn (khoảng 390 KB), ước lượng băng thông tụt sau khi mất gói và bộ mã hoá bỏ khung cho tới khi trả xong phần bit vượt. Vì vậy start cao chỉ nên dùng khi biết chắc hai máy cùng mạng LAN, không nâng start direct chung.
+- Khi mất hẳn mạng, viewer không nhận trạng thái `Disconnected` nào; nếu mất lâu hơn khoảng 27 s, trạng thái nhảy thẳng sang `Failed` (bench đứt 60 s: `Failed` ở giây 30, đứt từ giây 3). Đứt 3 s, 8 s hay 20 s thì không có sự kiện nào và hình tự hồi sau khoảng 0.5 đến 0.8 s khi mạng về. Viewer xin keyframe khi đứng hình (`--stall-keyframe-ms 1000`) chỉ rút ngắn thời gian hồi khoảng 0.2 s.
+- MiniRTC báo `video_outbound_stats.bitrate` của host bằng 0 trong phiên direct, nên bench đo bitrate bằng byte đi qua proxy.
+- Chữ mờ sau khi cuộn đến từ cách capture của app, không phải từ mạng. Capturer của app chỉ giao khung khi màn hình đổi, thêm một khung lặp sau 67 ms rồi 1 khung/s. Bộ mã hoá cần nhiều khung liên tiếp của cùng một ảnh tĩnh để nâng chất lượng, nên với 1 khung/s chữ vẫn mờ (35 dB) sau 7 s; khi capture đều 30 khung/s thì chữ nét sau khoảng 0.5 s (VideoToolbox). Gửi lại khung cuối 10 khung/s trong 2 s sau khi màn hình đứng yên (`--settle-fps 10 --settle-ms 2000`) cho chữ nét sau 0.4 đến 1 s, giá chỉ là 20 khung thêm cho mỗi lần dừng. Ép một keyframe sau khi dừng (`--static-refresh-ms`) giúp OpenH264 khoảng 1 s khi capture đều, không giúp VideoToolbox, và khi đã có nhịp gửi lại thì làm ảnh cuối kém đi (41 đến 43 dB thay vì 47 đến 49 dB) vì keyframe thay một ảnh đã tinh chỉnh bằng một ảnh thô hơn.
+- Có lúc (2 trong 11 lần chạy nhịp gửi lại với VideoToolbox) viewer gần như ngừng giải mã ngay trong lúc cuộn (2 đến 3 khung/s dù bitrate vẫn khoảng 2 Mbps) và không hồi lại trong 7 s sau khi dừng. Cùng seed chạy lại thì hết, nên lỗi phụ thuộc thời điểm chứ không theo dãy mất gói; cần tìm tiếp ở đường xin keyframe của MiniRTC.
+- Với OpenH264 và capture theo thay đổi, sau khi dừng cuộn gần như không còn khung nào tới viewer (khoảng 1 kbps): bộ mã hoá bỏ khung khi nhịp vào tụt từ 30 xuống 1 khung/s. Nhịp gửi lại 10 khung/s cũng không cứu được. App trên Mac dùng VideoToolbox; máy dùng OpenH264 cần kiểm riêng.
+
 ## Chưa phủ
 
 | Phần | Lý do |
 | --- | --- |
 | Chụp màn hình cửa sổ Windows sau khi mở khoá | Cần chạy CrossDesk, khoá và mở khoá phiên, giành foreground. Thay bằng `session-return-wiring` và `cpp/session_return_policy_test`. |
 | `connection_status_protocol_test` | Test đọc mã nguồn submodule MiniRTC, mà cây mã gửi sang máy xa và cây tạm của `prove_regressions.py` không chứa submodule. Trước đây binary treo khi không tìm thấy submodule; giờ nó báo lỗi ngay. Chạy tay trên Mac: build target `connection_status_protocol_test` rồi chạy từ gốc repo. |
+| Bench MiniRTC hai peer (`minirtc_impairment_bench`) | Cần thư viện MiniRTC build bằng xmake với cả cây package, một địa chỉ IPv4 LAN không phải loopback và khoảng 80 s cho ma trận; `verify_local.sh` chỉ biên dịch test header-only bằng trình biên dịch của máy. Chạy tay bằng `scripts/verify/minirtc_bench.py` (mục "Bench MiniRTC hai peer"); proxy và mô hình của nó vẫn được kiểm trong `cpp/udp_impairment_test`. |
 | `macos_update_helper_test`, cài gói macOS thật | Cần xmake, OpenSSL, `xar`, quyền root và có thể hiện hộp thoại mật khẩu. |
 | Test bố cục Slint trên Windows và WSL | Xem bảng SKIP được phép: chỉ Mac chạy `slint-layout`. |
 | Toạ độ và kích thước viết cứng (`x`, `y`, `width`, `height`, `min-width`...), `font-weight`, `stroke-width`, `letter-spacing`, `opacity` trong tệp `.slint` | `slint-tokens` chỉ chặn màu, bán kính, độ dày viền, cỡ chữ và khoảng cách. Hình học riêng của từng màn hình (ví dụ chiều rộng một cột) không có token chung có nghĩa, nên do `slint-layout` kiểm bằng ảnh render thay vì kiểm tĩnh. |

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "ice_candidate_rewrite.h"
 #include "udp_impairment_proxy.h"
 
 namespace {
@@ -23,6 +24,7 @@ using crossdesk::impairment::MakeEndpoint;
 using crossdesk::impairment::MonotonicMicros;
 using crossdesk::impairment::Profile;
 using crossdesk::impairment::Proxy;
+using crossdesk::impairment::RewriteCandidatePorts;
 using crossdesk::impairment::SocketRuntime;
 using crossdesk::impairment::UdpSocket;
 
@@ -301,6 +303,63 @@ bool RealSocketsFollowTheModel(uint64_t seed, int packets) {
          Expect(min_round_trip >= 20'000, "an echo beat the 20 ms round trip: " + std::to_string(min_round_trip) + tag);
 }
 
+// Proxy chưa biết B thì bỏ gói chiều A tới B; sau SetBSide thì chuyển như thường.
+bool ProxyWaitsForLateBSide() {
+  UdpSocket a_socket;
+  UdpSocket b_socket;
+  if (!Expect(a_socket.Bind("127.0.0.1", 0) && b_socket.Bind("127.0.0.1", 0), "cannot bind late-side sockets"))
+    return false;
+  Proxy proxy;
+  if (!Expect(proxy.Start(Proxy::Options{}), "proxy without B failed to start")) return false;
+  Endpoint front;
+  Endpoint b_side;
+  MakeEndpoint("127.0.0.1", proxy.front_port(), &front);
+  MakeEndpoint("127.0.0.1", b_socket.port(), &b_side);
+  const auto count_at_b = [&](int sends) {
+    for (int index = 0; index < sends; ++index) a_socket.SendTo(front, "x", 1);
+    int received = 0;
+    char buffer[16];
+    Endpoint from;
+    for (int round = 0; round < 50; ++round) {
+      proxy.PumpOnce(1'000);
+      while (b_socket.ReceiveFrom(buffer, sizeof(buffer), &from) > 0) ++received;
+    }
+    return received;
+  };
+  const int before = count_at_b(5);
+  proxy.SetBSide(b_side);
+  const int after = count_at_b(5);
+  return Expect(before == 0, "proxy forwarded " + std::to_string(before) + " packets before it knew B") &&
+         Expect(after == 5, "proxy forwarded " + std::to_string(after) + " of 5 packets after SetBSide");
+}
+
+// Đổi cổng candidate trong SDP thô và trong JSON trickle; địa chỉ mẫu thuộc dải TEST-NET.
+bool CandidatePortsAreRewritten() {
+  const auto shift = [](int port) { return port + 1; };
+  std::string sdp =
+      "v=0\r\na=ice-ufrag:abcd\r\na=candidate:1 1 UDP 2015363327 192.0.2.10 50000 typ host\r\n"
+      "a=candidate:2 1 UDP 2015363326 192.0.2.10 50002 typ host\r\n";
+  bool ok = Expect(RewriteCandidatePorts(sdp, shift) == 2, "SDP candidates not rewritten") &&
+            Expect(sdp.find(" 50001 typ host") != std::string::npos && sdp.find(" 50003 typ host") != std::string::npos,
+                   "SDP ports not shifted: " + sdp);
+  std::string trickle =
+      "{\"candidate\":\"candidate:7 1 UDP 2015363327 192.0.2.10 61000 typ host\",\"type\":\"candidate\",\"ufrag\":\"abcd\"}";
+  ok &= Expect(RewriteCandidatePorts(trickle, [](int) { return 40000; }) == 1 &&
+                   trickle.find("192.0.2.10 40000 typ host") != std::string::npos,
+               "trickle candidate not rewritten: " + trickle);
+  std::string end = "{\"end_of_candidates\":true,\"type\":\"candidate\",\"ufrag\":\"abcd\"}";
+  ok &= Expect(RewriteCandidatePorts(end, shift) == 0 && end.find("end_of_candidates") != std::string::npos,
+               "end-of-candidates message changed");
+  std::string escaped = "{\"sdp\":\"a=ice-ufrag:x\\r\\na=candidate:1 1 UDP 1 192.0.2.10 1234 typ host\\r\\n\"}";
+  ok &= Expect(RewriteCandidatePorts(escaped, shift) == 1 && escaped.find(" 1235 typ host\\r\\n") != std::string::npos,
+               "JSON-escaped SDP candidate not rewritten: " + escaped);
+  std::string truncated = "a=candidate:1 1 UDP 2015363327 192.0.2.10";
+  ok &= Expect(RewriteCandidatePorts(truncated, shift) == -1, "truncated candidate accepted");
+  std::string refused = "a=candidate:1 1 UDP 1 192.0.2.10 1234 typ host";
+  ok &= Expect(RewriteCandidatePorts(refused, [](int) { return 0; }) == -1, "unmapped port accepted");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -310,6 +369,8 @@ int main() {
   const int seed_count = long_mode ? 200 : 4;
   const int socket_runs = long_mode ? 4 : 1;
   bool ok = GoldenSequenceIsPortable();
+  ok &= CandidatePortsAreRewritten();
+  ok &= ProxyWaitsForLateBSide();
   for (int index = 0; index < seed_count; ++index) {
     const uint64_t seed = 1000 + static_cast<uint64_t>(index) * 7919;
     ok &= SameSeedRepeatsExactly(seed);

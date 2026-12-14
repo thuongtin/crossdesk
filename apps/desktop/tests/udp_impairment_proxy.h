@@ -203,7 +203,7 @@ class Proxy {
  public:
   struct Options {
     std::string bind_ip = "127.0.0.1";
-    // Địa chỉ thật của B.
+    // Địa chỉ thật của B. Có thể để trống rồi gọi SetBSide khi biết cổng của B (ví dụ từ candidate ICE).
     Endpoint b_side;
     Profile a_to_b;
     Profile b_to_a;
@@ -214,11 +214,15 @@ class Proxy {
   ~Proxy() { Stop(); }
 
   bool Start(const Options& options) {
-    if (!options.b_side.valid()) return false;
     b_side_ = options.b_side;
     links_[0] = Link(options.a_to_b, DirectionSeed(options.seed, 0));
     links_[1] = Link(options.b_to_a, DirectionSeed(options.seed, 1));
     return front_.Bind(options.bind_ip, 0) && back_.Bind(options.bind_ip, 0);
+  }
+
+  void SetBSide(const Endpoint& b_side) {
+    std::lock_guard lock(mutex_);
+    b_side_ = b_side;
   }
 
   uint16_t front_port() const { return front_.port(); }
@@ -296,7 +300,7 @@ class Proxy {
       if (direction == 0) {
         a_side_ = from;
       } else if (!(from == b_side_)) {
-        continue;  // Gói lạ tới cổng back không thuộc phiên đang thử.
+        continue;  // Gói lạ tới cổng back không thuộc phiên đang thử (B chưa biết thì không gói nào khớp).
       }
       const int64_t now_us = MonotonicMicros();
       const Decision decision = links_[direction].Admit(now_us, static_cast<size_t>(size));
@@ -310,7 +314,7 @@ class Proxy {
     while (!pending_.empty() && pending_.top().due_us <= now_us) {
       const Pending& packet = pending_.top();
       if (packet.direction == 0) {
-        back_.SendTo(b_side_, packet.bytes.data(), packet.bytes.size());
+        if (b_side_.valid()) back_.SendTo(b_side_, packet.bytes.data(), packet.bytes.size());
       } else if (a_side_.valid()) {
         front_.SendTo(a_side_, packet.bytes.data(), packet.bytes.size());
       }
