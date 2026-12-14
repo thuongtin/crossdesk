@@ -20,7 +20,7 @@
 //    F2 HTML UTF-16 (LE, BE có BOM) sang UTF-8 đúng; surrogate lẻ cho chuỗi rỗng.
 //    F3 HtmlToText rút đúng các đoạn văn, giải mã entity có tên và tham chiếu số (thập phân,
 //       thập lục phân, mã không hợp lệ thành U+FFFD), bỏ script, style và comment; '>' trong
-//       giá trị thuộc tính có ngoặc không lọt vào text.
+//       giá trị thuộc tính có ngoặc không lọt vào text; '<' không mở thẻ ("x < y") giữ nguyên.
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
 //       BI_BITFIELDS header 40, DIB 8 bit có bảng màu và DIB lưu từ trên xuống (chiều cao âm)
@@ -464,6 +464,14 @@ void TestUtf16AndText(std::mt19937& random) {
           segment += ' ';
           encoded += ' ';
         }
+        if (Chance(random, 8)) {
+          // '<' viết thẳng mà không mở thẻ: theo sau là dấu cách, chữ số, '=' hoặc chữ ngoài ASCII.
+          static const char* const kLiteralLess[] = {"< 7", "<7", "<=7", "<ệ"};
+          const char* piece = kLiteralLess[Pick(random, 0, 3)];
+          segment += piece;
+          encoded += piece;
+          continue;
+        }
         const auto letter = Pick(random, 0, 11);
         segment += kAlphabet[letter];
         encoded += encode_letter(letter);
@@ -511,6 +519,11 @@ void TestUtf16AndText(std::mt19937& random) {
             rc::HtmlToText("a&#160;b") == "a b" &&
             rc::HtmlToText("&#; &#x; &#xg; &amp;#65;") == "&#; &#x; &#xg; &#65;",
         "F3 numeric character references decode to UTF-8");
+  CHECK(rc::HtmlToText("<p>Use x < y</p>") == "Use x < y" &&
+            rc::HtmlToText("<p>1 < 2 and 3 > 2</p>") == "1 < 2 and 3 > 2" &&
+            rc::HtmlToText("a <3 b<=c <") == "a <3 b<=c <" &&
+            rc::HtmlToText("a<b>b</b><?xml x?><!DOCTYPE html>c") == "abc",
+        "F3 a '<' that opens no markup stays in the text");
 
   for (const auto* valid : {"a", "Tiếng Việt", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf"})
     CHECK(rc::ValidUtf8(valid, 100), std::string("F4 valid UTF-8 accepted: ") + valid);

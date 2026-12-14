@@ -175,6 +175,15 @@ inline size_t DecodeNumericRef(std::string_view html, size_t i, std::string& out
   return pos - i;
 }
 
+// '<' chỉ mở thẻ khi theo sau là chữ cái ASCII, '/', '!' hoặc '?', như bộ tách token HTML;
+// "x < y", "a <3" hay "<=" giữ nguyên '<' trong chữ.
+inline bool OpensMarkup(std::string_view html, size_t at) {
+  if (at + 1 >= html.size() || html[at] != '<') return false;
+  const char next = html[at + 1];
+  return (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || next == '/' ||
+         next == '!' || next == '?';
+}
+
 // Văn bản thuần rút từ HTML, dùng khi nguồn chỉ có HTML mà không có text.
 inline std::string HtmlToText(std::string_view html) {
   std::string out;
@@ -191,7 +200,7 @@ inline std::string HtmlToText(std::string_view html) {
       skip_until = end == std::string_view::npos ? html.size() : end + 3;
       continue;
     }
-    if (c == '<') {
+    if (OpensMarkup(html, i)) {
       for (const auto block : {"<script", "<style"}) {
         if (!StartsWithNoCase(html, i, block)) continue;
         const std::string close = std::string("</") + (block + 1);

@@ -516,6 +516,8 @@ SCENARIOS = [
     ("cpp/rich_clipboard_property_test", 3, "a surrogate or out-of-range numeric reference written into the text fallback",
      [replace(RICH_FORMATS, "  if (code == 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return 0xfffd;\n", "")],
      None),
+    ("cpp/rich_clipboard_property_test", 3, "a literal '<' in the text read as a tag and dropped from the fallback (PR 38 Codex)",
+     [replace(RICH_FORMATS, "    if (OpensMarkup(html, i)) {\n", "    if (c == '<') {\n")], None),
     ("rich-clipboard-capability", 3, "a HostInfo without rich_clipboard_formats read as a rich peer",
      [replace(REMOTE_ACTION, "                : 0;\n        output.i.supports_cursor_image",
               "                : rich_clipboard::kKnownFormats;\n        output.i.supports_cursor_image")], None),
