@@ -3,6 +3,7 @@
 #include "runtime/peer_event_handler.h"
 
 #include <app_version.h>
+#include <input_frame.h>
 #include <remote_action.h>
 #include <stream_names.h>
 #include <nlohmann/json.hpp>
@@ -194,7 +195,9 @@ void PeerEventHandler::OnReceiveDataBuffer(
   const std::string wire_id = handler->WireId(remote_id);
   MiniRtcPeerPtr* bound_peer =
       handler->IsDirect() ? handler->DirectPeer() : runtime->peer_;
-  std::string json_str(data, size);
+  // Khung input nhị phân đi chung kênh với JSON; chuỗi rỗng bỏ qua mọi phép tìm bên dưới.
+  const bool is_input_frame = input_frame::IsFrame(data, size);
+  std::string json_str(data, is_input_frame ? 0 : size);
   if (viewer && source_id == viewer->control_data_label_ &&
       json_str.find("\"automation_result\"") != std::string::npos) {
     const auto reply = nlohmann::json::parse(json_str, nullptr, false);
@@ -308,9 +311,12 @@ void PeerEventHandler::OnReceiveDataBuffer(
     return;
   }
   RemoteAction remote_action{};
-  if (!remote_action.from_json(json_str)) {
+  if (is_input_frame ? !input_frame::Decode(data, size, remote_action)
+                     : !remote_action.from_json(json_str)) {
     if (remote_action.type == ControlType::cursor_image)
       LOG_WARN("Invalid cursor image packet");
+    else if (is_input_frame)
+      LOG_WARN("Invalid input frame, size={}", size);
     else
       LOG_ERROR("Failed to parse RemoteAction JSON payload");
     return;
@@ -647,6 +653,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
         props->display_windows_reported_ = remote_action.i.display_windows_reported;
         props->relative_mouse_supported_ = remote_action.i.supports_relative_mouse;
         props->precise_wheel_supported_ = remote_action.i.supports_precise_wheel;
+        props->input_frame_version_ = remote_action.i.input_frame_version;
         const auto platform = remote_action.i.platform;
         auto layout_mode = KeyboardLayoutMode::Physical;
         if (remote_action.i.supports_text_input) {

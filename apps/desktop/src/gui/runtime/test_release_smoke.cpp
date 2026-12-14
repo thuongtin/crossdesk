@@ -223,6 +223,7 @@ class TestReleaseSmoke::Driver {
       state_.next_input = now + kInputInterval;
       SendInputScript(state_.session_key, report.input_rounds);
       ++report.input_rounds;
+      report.input_frame_version = session->input_frame_version_.load();
     }
     if (now >= state_.next_copy) {
       state_.next_copy = now + kCopyInterval;

@@ -23,6 +23,11 @@ vào). Windows chụp danh sách rule tường lửa gắn với đúng đườn
 tường lửa trước và sau lượt chạy: rule mới cho exe này bị xoá (chỉ rule đó) và lượt chạy hỏng. Script
 không bao giờ thêm, sửa hay tắt rule hoặc cấu hình tường lửa.
 
+Hai vai cùng một bản build thì bên điều khiển phải gửi chuột và phím bằng khung nhị phân (libs/wire/include/
+input_frame.h), không phải JSON. --host-binary cho host chạy một bản build khác, ví dụ bản phát hành trước:
+khi đó hai bên tự thoả thuận cách mã hoá và báo cáo cho biết đã dùng cách nào. Đổi chỗ hai đường dẫn để
+thử chiều ngược lại.
+
 --binary nhận bản dev (file thực thi cạnh các thư viện của nó) hoặc file thực thi trong một bundle
 .app đã ký: bundle được chép nguyên bằng ditto cho từng vai, nên chữ ký vẫn đúng.
 --report ghi báo cáo JSON cho cổng phát hành (scripts/release/check_conformance.py); báo cáo không
@@ -85,7 +90,7 @@ ROUTE_PROBE = ("192.0.2.1", 9)
 REPORT_FORMAT = 1
 # Trường của báo cáo app được chép sang báo cáo phát hành (không trường nào chứa IP hay chuỗi clipboard).
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
-               "input_events", "input_ok", "input_rounds", "clipboard_sent", "clipboard_ok", "elapsed_ms")
+               "input_events", "input_ok", "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms")
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
 # Hằng riêng (không đọc thẳng os.name trong main) để test chạy được nhánh kiểm tường lửa sau lượt chạy trên
 # mọi máy, với hai hàm PowerShell được giả lập.
@@ -399,9 +404,10 @@ def describe(report):
         return (f"listening {report.get('listening')}, controller connected {report.get('connected')}, "
                 f"{report.get('input_events')} input events, script complete {report.get('input_ok')}, "
                 f"clipboard reply {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
+    encoding = {None: "", 0: " as JSON"}.get(report.get("input_frame_version"), " as binary frames")
     return (f"connected {report.get('connected')}, {report.get('frames')} frames at "
             f"{report.get('frame_width')}x{report.get('frame_height')}, {report.get('input_rounds')} input "
-            f"rounds, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
+            f"rounds{encoding}, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
 
 def wait_for(instances, predicate, timeout, focus_pids, reported_at=None, alive_at=None):
@@ -475,7 +481,14 @@ def await_exits(instances, grace, reported_at=None, alive_at=None):
     return problems
 
 
-def run(binary, work, out, min_frames, deadline):
+def input_encoding_problems(controller, same_build):
+    """Hai bản cùng build mà vẫn gửi JSON nghĩa là capability không tới nơi; bản cũ không ghi trường này."""
+    if same_build and controller is not None and controller.get("input_frame_version") == 0:
+        return ["controller: sent mouse and keyboard as JSON to a host of the same build"]
+    return []
+
+
+def run(binary, work, out, min_frames, deadline, host_binary=None):
     """Một lượt smoke; trả về (báo cáo theo vai, danh sách vấn đề đã che bí mật).
 
     Ném SmokeFailure khi lượt chạy không bắt đầu được hoặc một bên thoát giữa chừng.
@@ -507,7 +520,8 @@ def run(binary, work, out, min_frames, deadline):
                 if not host.get("listening"):
                     raise SmokeFailure(f"host never listened ({host.get('failure') or 'no failure reported'}); "
                                        f"last report: {describe(reports['host'])}")
-            instances[role] = Instance(role, binary, profile, role_work, out)
+            instances[role] = Instance(role, host_binary if role == "host" and host_binary else binary,
+                                       profile, role_work, out)
         reported_at, alive_at = {}, {}
         reports = wait_for(instances, lambda found: all((report or {}).get("state") in FINAL_STATES
                                                         for report in found.values()),
@@ -529,7 +543,7 @@ def run(binary, work, out, min_frames, deadline):
             failure = "" if report is None else report.get("failure")
             problems.append(f"{role}: {state} {failure}".rstrip() + f"; {describe(report)}")
         problems += [f"{role}: fatal log line {line}" for line in instance.fatal_lines()]
-    problems += exit_problems
+    problems += exit_problems + input_encoding_problems(reports.get("controller"), host_binary is None)
     return reports, [scrub(problem, hidden) for problem in problems]
 
 
@@ -561,6 +575,7 @@ def write_report(path, report):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--binary", required=True, help="CrossDesk binary to test (dev build or bundle binary)")
+    parser.add_argument("--host-binary", help="run the host role from this other build (default: --binary)")
     parser.add_argument("--out", help="directory for reports and logs (default: a new temporary directory)")
     parser.add_argument("--work-root", help="parent directory for the profiles and binary copies; the run creates "
                         "its own child there and removes only that child")
@@ -571,14 +586,17 @@ def main(argv=None):
     args = parser.parse_args(argv)
     version = args.version[1:] if args.version.startswith("v") else args.version
     binary = Path(args.binary).resolve()
+    host_binary = Path(args.host_binary).resolve() if args.host_binary else None
+    binaries = [item for item in (binary, host_binary) if item]
     problems = []
     reports = {}
     firewall_checked = False
     out = work = created_parent = None
     stop_on_signals()
     try:
-        if not binary.is_file():
-            raise SmokeFailure(f"setup: no binary at {binary}")
+        for item in binaries:
+            if not item.is_file():
+                raise SmokeFailure(f"setup: no binary at {item}")
         if sys.platform not in PLATFORM_NAMES:
             raise SmokeFailure(f"setup: the synthetic screen and input exist on macOS and Windows only, "
                                f"not {sys.platform}")
@@ -595,17 +613,21 @@ def main(argv=None):
         if sys.platform == "darwin" and macos_firewall_on() is not False:
             raise SmokeFailure("refused: the macOS application firewall is on (or unreadable); an unsigned "
                                "test build listening on the LAN would raise its allow-incoming dialog")
-        firewall_before = windows_firewall_snapshot(binary) if CHECK_WINDOWS_FIREWALL else None
+        firewall_before = ({item: windows_firewall_snapshot(item) for item in binaries}
+                           if CHECK_WINDOWS_FIREWALL else None)
         try:
-            reports, problems = run(binary, work, out, args.min_frames, args.deadline)
+            reports, problems = run(binary, work, out, args.min_frames, args.deadline,
+                                    **({"host_binary": host_binary} if host_binary else {}))
         finally:
             # Kiểm sau lượt chạy cả khi lượt chạy hỏng hay bị dừng: rule mới phải được gỡ trong mọi trường hợp.
             if firewall_before is not None:
-                try:
-                    problems += windows_firewall_changes(binary, firewall_before)
-                    firewall_checked = True
-                except (SmokeFailure, OSError, subprocess.TimeoutExpired, ValueError) as error:
-                    problems.append(f"cannot check the firewall after the run: {error}")
+                firewall_checked = True
+                for item, before in firewall_before.items():
+                    try:
+                        problems += windows_firewall_changes(item, before)
+                    except (SmokeFailure, OSError, subprocess.TimeoutExpired, ValueError) as error:
+                        problems.append(f"cannot check the firewall after the run: {error}")
+                        firewall_checked = False
             elif sys.platform == "darwin":
                 firewall_checked = True
     except SmokeFailure as error:

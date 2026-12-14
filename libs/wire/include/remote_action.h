@@ -237,6 +237,8 @@ struct HostInfo {
   bool supports_capture_status;
   // A controller advertises this when it understands session_resume.
   bool supports_session_resume;
+  // Phiên bản khung input nhị phân mà host giải mã được (input_frame.h); 0 = chỉ nhận JSON.
+  uint32_t input_frame_version;
 };
 
 struct ServiceStatus {

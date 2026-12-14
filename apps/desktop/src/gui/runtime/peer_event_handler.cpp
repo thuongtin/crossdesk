@@ -1,5 +1,6 @@
 #include "runtime/peer_event_handler.h"
 
+#include <input_frame.h>
 #include <remote_action.h>
 #include <rich_clipboard_protocol.h>
 #include <nlohmann/json.hpp>
@@ -555,6 +556,7 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
           props->wayland_share_ended_ = false;
           props->relative_mouse_supported_ = false;
           props->precise_wheel_supported_ = false;
+          props->input_frame_version_ = 0;
           props->keyboard_layout_mode_ = KeyboardLayoutMode::Physical;
           props->remote_app_version_.clear();
           props->remote_platform_ = HostPlatform::Unknown;
@@ -963,6 +965,10 @@ void GuiRuntime::SendHostInformation(const std::string& id, nlohmann::json infor
   std::lock_guard publish(host_information_mutex_);
   // The frontend's copy passes through the service, which answers for both.
   if (wake_ && !managed_host_frontend_ && id.rfind("lan/", 0) != 0) wake::AddCapability(information);
+  // Chỉ tiến trình giữ kết nối mới giải mã input, nên chỉ nó được quảng bá khung nhị phân. Frontend
+  // Windows mới đi cùng service cũ mà tự quảng bá thì service cũ sẽ bỏ hết input của máy điều khiển.
+  if (!managed_host_frontend_ || id.rfind("lan/", 0) == 0)
+    information["host_info"]["input_frame_version"] = input_frame::kVersion;
 #if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   // A mirrored frontend passes its metadata through the transport owner.
   if (!managed_host_frontend_ || id.rfind("lan/", 0) == 0) {

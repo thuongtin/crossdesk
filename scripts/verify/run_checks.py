@@ -84,6 +84,7 @@ ALLOWED_SKIPS = {
     "wake-packets": {"linux"},
     "wake-desktop": {"linux"},
     "rich-clipboard-capability": {"linux"},
+    "input-frames": {"linux"},
     "slint-layout": {"windows", "wsl", "linux"},
     "macos-bundle-install": {"windows", "wsl", "linux"},
     # Ảnh cửa sổ thật trên Windows là việc làm tay trong phiên có màn hình (docs/VERIFY.md, Chưa phủ).

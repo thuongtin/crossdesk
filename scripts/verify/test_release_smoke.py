@@ -352,19 +352,32 @@ class RunTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def run_with(self, statuses):
+    def run_with(self, statuses, input_frame_version=None, **options):
         created = {}
+        self.binaries = {}
         reports = passing_reports()
+        if input_frame_version is not None:
+            reports["controller"]["input_frame_version"] = input_frame_version
 
-        def instance(role, *_):
+        def instance(role, binary, *_):
+            self.binaries[role] = Path(binary).name
             created[role] = ExitingInstance(statuses[role], report=reports[role])
             return created[role]
 
         work = Path(tempfile.mkdtemp(dir=self.root))
         with mock.patch.object(smoke, "Instance", side_effect=instance):
-            _, problems = smoke.run(self.root / "crossdesk", work, self.root / "out", 60, 90)
+            _, problems = smoke.run(self.root / "crossdesk", work, self.root / "out", 60, 90, **options)
         self.assertTrue(all(fake.stopped for fake in created.values()), "an instance was left running")
         return problems
+
+    def test_same_build_must_send_input_as_frames(self):
+        clean = {"host": "exit code 0", "controller": "exit code 0"}
+        self.assertEqual(self.run_with(clean, input_frame_version=1), [])
+        self.assertEqual(self.run_with(clean, input_frame_version=0),
+                         ["controller: sent mouse and keyboard as JSON to a host of the same build"])
+        # Host là bản khác: JSON là cách đúng khi bản đó không quảng bá khung.
+        self.assertEqual(self.run_with(clean, input_frame_version=0, host_binary=self.root / "older"), [])
+        self.assertEqual(self.binaries, {"host": "older", "controller": "crossdesk"})
 
     def test_clean_exits_pass(self):
         self.assertEqual(self.run_with({"host": "exit code 0", "controller": "exit code 0"}), [])
@@ -566,9 +579,10 @@ class MainTest(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def main(self, binary=None, work_root=None):
+    def main(self, binary=None, work_root=None, extra=()):
         argv = ["--binary", str(binary or self.binary), "--out", str(self.root / "out"), "--work-root",
-                str(work_root or self.work), "--report", str(self.report), "--version", "v9.9.9-1-20991231"]
+                str(work_root or self.work), "--report", str(self.report), "--version", "v9.9.9-1-20991231",
+                *extra]
         output = io.StringIO()
         with saved_signal_handlers(), contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
             code = smoke.main(argv)
@@ -633,6 +647,24 @@ class MainTest(unittest.TestCase):
             code, _, _ = self.main()
         self.assertEqual(code, 0)
         self.assertFalse(self.work.exists())
+
+    @SMOKE_PLATFORM
+    def test_host_binary_is_a_second_build_for_the_host_only(self):
+        other = self.root / "older"
+        other.write_bytes(b"older build")
+        seen = []
+
+        def fake_run(binary, work, out, min_frames, deadline, host_binary=None):
+            seen.append((Path(binary).name, host_binary and Path(host_binary).name))
+            return passing_reports(), []
+
+        with self.firewall(), mock.patch.object(smoke, "run", side_effect=fake_run):
+            code, _, _ = self.main(extra=["--host-binary", str(other)])
+            self.assertEqual(code, 0)
+            code, _, report = self.main(extra=["--host-binary", str(self.root / "missing")])
+        self.assertEqual(seen, [(self.binary.name, "older")])
+        self.assertEqual(code, 1)
+        self.assertTrue(report["error"].startswith("setup: no binary at"))
 
     @SMOKE_PLATFORM
     def test_relative_work_root_reaches_the_apps_as_an_absolute_path(self):

@@ -7,12 +7,14 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <system_error>
 #include <thread>
 #include <vector>
 
+#include <input_frame.h>
 #include <web_clipboard_protocol.h>
 #include "localization.h"
 #include "rd_log.h"
@@ -121,7 +123,7 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
   const bool wheel = mouse && (action.m.flag == MouseFlag::wheel_vertical ||
                                action.m.flag == MouseFlag::wheel_horizontal);
   if (mouse && !wheel) action.pointer_sequence = ++pointer_sequence_;
-  auto message = wheel ? std::string{} : action.to_json();
+  input_frame::Payload shared_payload(action);
   const bool swap_macos_ctrl_cmd =
       MacosModifierSwap::kSupported && keyboard && config_center_ &&
       config_center_->IsSwapMacosCtrlCmd();
@@ -129,13 +131,14 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
     if ((!group && id != target_id) || !available(props) || props->view_only_ || !props->ShownToUser()) continue;
     if (text && props->keyboard_layout_mode_ == KeyboardLayoutMode::Physical) continue;
     if (mouse && action.m.relative && !props->relative_mouse_supported_) continue;
+    std::optional<RemoteAction> own;  // This peer's wheel step or swapped modifier.
     if (wheel) {
       const bool precise = precise_scroll && props->precise_wheel_supported_;
       const int amount = props->scroll_.Consume(action.m.flag == MouseFlag::wheel_vertical,
           wheel_delta, config_center_->GetWheelSensitivityPercent(props->device_preference_key_),
           ScrollAccumulator::Clock::now(), precise);
       if (amount == 0) continue;
-      RemoteAction scaled{};
+      RemoteAction& scaled = own.emplace();
       scaled.type = ControlType::mouse;
       scaled.m = action.m;
       scaled.mouse_display = action.mouse_display;
@@ -150,9 +153,7 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
         }
       }
 #endif
-      message = scaled.to_json();
     }
-    std::string remapped_message;
     if (MacosModifierSwap::kSupported && keyboard) {
       RemoteAction remapped = action;
       bool changed;
@@ -162,10 +163,11 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
             swap_macos_ctrl_cmd &&
                 MacosModifierSwap::AppliesTo(props->remote_platform_));
       }
-      if (changed) remapped_message = remapped.to_json();
+      if (changed) own = std::move(remapped);
     }
-    const std::string& payload =
-        remapped_message.empty() ? message : remapped_message;
+    std::optional<input_frame::Payload> own_payload;
+    if (own) own_payload.emplace(*own);
+    auto& payload = own_payload ? *own_payload : shared_payload;
     if (mouse) {
       std::lock_guard cursor_lock(props->remote_cursor_state_mutex_);
       props->cursor_presentation_.NoteInput(SDL_GetTicks());
@@ -188,14 +190,16 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
         position.pointer_sequence = ++pointer_sequence_;
         if (legacy.Send(props->peer_, position.to_json(), false, true) != 0) continue;
       }
-      legacy.Send(props->peer_, payload, text, mouse_move && !action.m.relative);
+      // This path travels inside the host's JSON control stream.
+      legacy.Send(props->peer_, payload.Json(), text, mouse_move && !action.m.relative);
       continue;
     }
+    const std::string& message = payload.For(props->input_frame_version_);
     const int result = mouse_move && !action.m.relative
-        ? MiniRtcSendDataFrame(props->peer_, payload.data(), payload.size(),
+        ? MiniRtcSendDataFrame(props->peer_, message.data(), message.size(),
                         props->data_label_.c_str())
         : MiniRtcSendReliableDataFrame(
-              props->peer_, payload.data(), payload.size(),
+              props->peer_, message.data(), message.size(),
               props->keyboard_label_.c_str());
     if (result != 0) LOG_WARN("Send remote input failed, ret={}", result);
     if (result == 0 && mouse && !action.m.relative && !releasing) {
