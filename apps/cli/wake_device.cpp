@@ -24,7 +24,8 @@ std::filesystem::path AbsoluteEnv(const char* name) {
 
 }  // namespace
 
-std::filesystem::path WakeBookPath() {
+std::filesystem::path WakeBookPath(const std::filesystem::path& data_directory) {
+  if (!data_directory.empty()) return data_directory / "wake" / "devices.json";
 #ifdef _WIN32
   const wchar_t* roaming = _wgetenv(L"APPDATA");
   std::filesystem::path config = roaming ? roaming : L"";

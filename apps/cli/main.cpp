@@ -1090,7 +1090,7 @@ crossdesk-cli view <9-digit-device-id> [options] (compatibility alias)
 crossdesk-cli doctor [--json]
 crossdesk-cli diagnostics [--server host] [--port 9099] [--last-failure]
 crossdesk-cli status [--server host] [--port 9099] [--lang en|vi]
-crossdesk-cli wake <9-digit-device-id>
+crossdesk-cli wake <9-digit-device-id> [--data-dir <folder>]
 crossdesk-cli wake --mac AA:BB:CC:DD:EE:FF [--broadcast 192.0.2.255]
 crossdesk-cli bridge --stdio [--password-fd 3] [--server host] [--port 9099]
 crossdesk-cli agent --stdio [--password-fd 3] [--video-ws] [--server host] [--port 9099]
@@ -1118,6 +1118,7 @@ agent: crossdesk-automation/1, structured actions and PNG screenshots; no termin
 status: plain-language summary for bug reports; IDs, passwords, tokens, IPs and host names are hidden.
 wake: sends a Wake-on-LAN packet on this computer's own networks (UDP 9 and 7). A device ID works
 after the CrossDesk app on this computer connected to that device once and the device trusts it.
+For a portable app, --data-dir names the data folder next to the program.
 No IP direct connection, audio playback, clipboard or file transfer support.
 )";
 } // namespace

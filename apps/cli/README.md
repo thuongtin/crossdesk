@@ -78,11 +78,12 @@ Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080) và ưu
 
 ```sh
 crossdesk-cli wake 100000001
+crossdesk-cli wake 100000001 --data-dir /path/to/CrossDesk/data
 crossdesk-cli wake --mac 02:00:5e:00:53:01
 crossdesk-cli wake --mac 02:00:5e:00:53:01 --broadcast 192.0.2.255
 ```
 
-Với ID thiết bị, lệnh dùng thông tin mà ứng dụng CrossDesk trên máy này đã lưu khi kết nối tới thiết bị đó (xem [cách chuẩn bị](../../docs/USER_GUIDE.md#wake-on-lan)), chỉ gửi khi thiết bị cùng mạng với máy này, và không in địa chỉ MAC. CLI không nhờ được máy khác gửi hộ; việc đó do mục **Đánh thức máy** trong ứng dụng làm.
+Với ID thiết bị, lệnh dùng thông tin mà ứng dụng CrossDesk trên máy này đã lưu khi kết nối tới thiết bị đó (xem [cách chuẩn bị](../../docs/USER_GUIDE.md#wake-on-lan)), chỉ gửi khi thiết bị cùng mạng với máy này, và không in địa chỉ MAC. CLI không nhờ được máy khác gửi hộ; việc đó do mục **Đánh thức máy** trong ứng dụng làm. Bản portable lưu thông tin trong thư mục `data` cạnh tệp chạy, nên khi dùng bản đó hãy nêu thư mục bằng `--data-dir`.
 
 Nếu chưa có thông tin đó, dùng `--mac` và thay địa chỉ mẫu bằng MAC của card mạng trên máy cần đánh thức. `--broadcast` chỉ gửi tới địa chỉ IPv4 bạn nêu, dùng khi máy có nhiều mạng hoặc router cho phép broadcast theo subnet. Lệnh chỉ xác nhận gói đã được gửi, vì Wake-on-LAN không có phản hồi: máy đích phải bật sẵn tính năng này trong BIOS và hệ điều hành.
 

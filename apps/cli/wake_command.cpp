@@ -28,18 +28,21 @@ bool IsDeviceId(const std::string& text) {
 int WakeCommand(const std::vector<std::string>& arguments) {
   std::optional<wake::MacAddress> mac;
   std::optional<wake::Ipv4Address> destination;
-  std::string device_id;
+  std::string device_id, data_directory;
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const auto& option = arguments[i];
     if (device_id.empty() && IsDeviceId(option)) {
       device_id = option;
       continue;
     }
-    if (option != "--mac" && option != "--broadcast")
-      throw std::invalid_argument("wake accepts a 9-digit device ID, or --mac and --broadcast");
+    if (option != "--mac" && option != "--broadcast" && option != "--data-dir")
+      throw std::invalid_argument("wake accepts a 9-digit device ID with --data-dir, or --mac with --broadcast");
     if (i + 1 >= arguments.size()) throw std::invalid_argument("option value missing");
     const auto& value = arguments[++i];
-    if (option == "--mac") {
+    if (option == "--data-dir") {
+      if (value.empty()) throw std::invalid_argument("--data-dir needs the data folder of the CrossDesk app");
+      data_directory = value;
+    } else if (option == "--mac") {
       mac = wake::ParseMac(value);
       if (!mac || !wake::IsWakeableMac(*mac))
         throw std::invalid_argument("--mac needs the address of one network card, for example 02:00:5e:00:53:01");
@@ -52,6 +55,8 @@ int WakeCommand(const std::vector<std::string>& arguments) {
   if (!device_id.empty() && (mac || destination))
     throw std::invalid_argument("wake needs either a device ID or --mac, not both");
   if (device_id.empty() && !mac) throw std::invalid_argument("wake needs a 9-digit device ID or --mac");
+  if (device_id.empty() && !data_directory.empty())
+    throw std::invalid_argument("--data-dir is used with a device ID, --mac needs no saved information");
 
   std::vector<wake::LocalSend> sends;
   if (!destination) {
@@ -61,7 +66,7 @@ int WakeCommand(const std::vector<std::string>& arguments) {
     if (mac)
       for (const auto& item : interfaces) sends.push_back({item, *mac});
     else
-      sends = PlanDeviceWake(device_id, ReadWakeBook(WakeBookPath()), interfaces);
+      sends = PlanDeviceWake(device_id, ReadWakeBook(WakeBookPath(data_directory)), interfaces);
   }
   wake::SendReport total;
   for (int burst = 0; burst < kBursts; ++burst) {

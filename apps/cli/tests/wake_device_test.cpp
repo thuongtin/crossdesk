@@ -105,6 +105,14 @@ void CheckStorage(const std::filesystem::path& directory) {
   const auto write = [&](const std::string& text) { std::ofstream(path, std::ios::binary) << text; };
   write(Book());
   Check(ReadWakeBook(path) == Book(), "the stored book must be read unchanged");
+  // Bản portable: cùng tệp nhưng trong thư mục `data` mà người dùng nêu, không phải thư mục cấu hình.
+  const auto portable = directory / "portable" / "data";
+  Check(WakeBookPath(portable) == portable / "wake" / "devices.json", "a portable app keeps the file in its data folder");
+  // Danh sách hỏng ở thư mục được nêu phải gây lỗi đọc: lệnh không được lặng lẽ dùng danh sách của bản cài đặt.
+  std::filesystem::create_directories(portable / "wake");
+  std::ofstream(portable / "wake" / "devices.json", std::ios::binary) << "not a book";
+  const auto chosen = ErrorOf<std::runtime_error>([&] { WakeCommand({"100000003", "--data-dir", portable.string()}); });
+  Check(Has(chosen, "cannot be read") || Has(chosen, "no active"), "--data-dir must name the list that is read");
   write(Book() + std::string(wake::kMaxBookSize, ' '));
   Check(ReadWakeBook(path).size() == wake::kMaxBookSize + 1, "an oversized file must not be read whole");
   Check(Has(ErrorOf<std::runtime_error>([&] { PlanDeviceWake("100000001", ReadWakeBook(path), {}); }), "cannot be read"),
@@ -132,6 +140,9 @@ void CheckArguments() {
   Check(refused({"--mac"}) && refused({"--mac", "01:00:5e:00:53:01"}) && refused({"--mac", "zz"}),
         "--mac needs the address of one network card");
   Check(refused({"--broadcast", "192.0.2.255"}), "--broadcast alone names no device");
+  Check(refused({"100000001", "--data-dir"}) && refused({"100000001", "--data-dir", ""}), "--data-dir needs a folder");
+  Check(refused({"--data-dir", "data"}) && refused({"--mac", "02:00:5e:00:53:01", "--data-dir", "data"}),
+        "--data-dir only says where the information of a device ID is");
 }
 
 }  // namespace

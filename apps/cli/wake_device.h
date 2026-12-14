@@ -9,8 +9,9 @@
 #include "wake_record.h"
 
 // Tệp danh sách của ứng dụng, cùng chỗ với PathManager::GetConfigPath; rỗng khi hệ điều hành không cho
-// biết thư mục của người dùng.
-std::filesystem::path WakeBookPath();
+// biết thư mục của người dùng. Bản portable giữ dữ liệu cạnh tệp chạy, nơi CLI không tự biết được, nên người
+// dùng phải nêu thư mục đó.
+std::filesystem::path WakeBookPath(const std::filesystem::path& data_directory = {});
 
 // Nội dung tệp; ném std::runtime_error kèm việc cần làm khi chưa có tệp hoặc tệp không đọc được.
 std::string ReadWakeBook(const std::filesystem::path& path);

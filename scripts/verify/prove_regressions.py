@@ -1176,6 +1176,8 @@ SCENARIOS = [
               "\"CrossDesk on this computer has no wake information that it could use for this device yet; ")], None),
     ("wake-packets", 16, "CLI that takes a device ID and a MAC address together",
      [replace(CLI_WAKE_COMMAND, "  if (!device_id.empty() && (mac || destination))\n", "  if (false)\n")], None),
+    ("wake-packets", 16, "CLI that ignores the data folder of a portable app (PR 46 Codex)",
+     [replace(CLI_WAKE_COMMAND, "ReadWakeBook(WakeBookPath(data_directory))", "ReadWakeBook(WakeBookPath())")], None),
     ("wake-desktop", 16, "host information over 4 KiB dropped, so the peer looks like an old version",
      [replace(DEVICE_TRUST_MESSAGE, "  if (text.size() > kMaxHostInformation) return {};\n", "  if (true) return {};\n")],
      None),
