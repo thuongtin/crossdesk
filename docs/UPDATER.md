@@ -335,15 +335,21 @@ Các bước, theo thứ tự; bước nào không qua thì dừng trước khi 
    nâng cấp đang chạy (không hardcode, không ghi vào kho mã), và cùng signing identifier với bản đang cài. Trình
    nâng cấp không có chữ ký Developer ID thì không cập nhật được bằng đường này.
 5. **Đổi chỗ**: sau khi chương trình chính xác nhận cài và thoát (`ready` rồi `commit` như helper) và không còn
-   phiên người dùng nào chạy bản cũ (chờ tối đa 45 giây), trình nâng cấp giữ khóa `flock` trên tệp
-   `/Applications/.CrossDesk.app.update-lock`, kiểm lại lần cuối rằng không ai vừa mở CrossDesk, rồi
+   phiên người dùng nào chạy bản cũ (chờ tối đa 45 giây), trình nâng cấp giữ khóa ghi `fcntl` trên một tệp riêng
+   `/Applications/.CrossDesk.app.update-lock.<pid>.<số>`, kiểm lại lần cuối rằng không ai vừa mở CrossDesk, rồi
    `renamex_np(RENAME_SWAP)` đổi bundle cũ và mới trong một bước; đổi không được thì không dời gì cả. Bản cũ nằm
    lại trong thư mục tạm làm bản dự phòng. Khóa này thay cho khóa bảo trì gốc root mà đường không quyền không tạo
    được: `MaintenanceActive` thấy nó, nên lần mở CrossDesk thường của mọi người dùng trên máy tự thoát cho tới khi
-   chạy thử xong. Khóa nhả theo tiến trình, nên trình nâng cấp chết giữa chừng không chặn lần mở sau; tệp còn sót
-   lại không chặn gì và lần cập nhật sau dùng lại nó.
+   chạy thử xong. Tệp khóa được tạo và khóa trong một thư mục tạm 0700 rồi mới đổi tên ra cạnh bundle, quyền 0644
+   kể cả dưới umask 077, và bị xóa trước khi nhả. Chỉ khóa ghi `fcntl` của một tiến trình còn sống mới tính: khóa
+   đó đòi quyền ghi tệp, nên người dùng không ghi được `/Applications` chỉ mở được tệp để đọc, và `flock` hay khóa
+   đọc của họ (macOS báo `flock` qua `F_GETLK` với `l_pid = -1`) không chặn được lần mở CrossDesk nào; tệp mà nhóm
+   hay người khác ghi được cũng bị bỏ qua. Hai lần cập nhật cùng lúc: mỗi bên để lộ khóa của mình trước khi tìm
+   khóa của bên kia, nên ít nhất một bên lùi lại. Khóa nhả theo tiến trình, nên trình nâng cấp chết giữa chừng
+   không chặn lần mở sau; tệp còn sót lại không chặn gì và lần cập nhật sau của cùng người dùng xóa nó.
 6. **Chạy thử và quay lui**: bản mới được chạy với `--update-launch-check` (vẫn trong khóa) và phải in đúng phiên
-   bản trong envelope trong 30 giây, không thì bản cũ được đổi về ngay. Sau khi trình nâng cấp mở lại ứng dụng, nếu
+   bản trong envelope trong 30 giây (hạn này tính cả lúc chờ tiến trình thoát sau khi nó đóng stdout), không thì bản
+   cũ được đổi về ngay. Sau khi trình nâng cấp mở lại ứng dụng, nếu
    bản mới không xác nhận khởi động trong 90 giây và cũng không còn chạy thì `FinishWithoutPrivileges` lấy lại
    khóa, kiểm bản mới vẫn không chạy rồi mới đưa bản cũ về; xác nhận được thì bản dự phòng bị xóa. Thư mục
    `.crossdesk-update-*` của người dùng bị bỏ lại quá một giờ được dọn ở lần cập nhật sau.

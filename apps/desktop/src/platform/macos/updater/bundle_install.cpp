@@ -6,21 +6,24 @@
 
 #include <CommonCrypto/CommonDigest.h>
 #include <Security/Security.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <libproc.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/attr.h>
-#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <mutex>
 #include <optional>
 #include <thread>
 #include <vector>
@@ -108,13 +111,16 @@ ProcessResult Spawn(const fs::path& program, const std::vector<std::string>& arg
 
   ProcessResult result;
   const auto deadline = Clock::now() + timeout;
+  const auto terminate = [&] {
+    result.timed_out = true;
+    kill(-pid, SIGKILL);
+    kill(pid, SIGKILL);
+  };
   char buffer[4096];
   while (true) {
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now());
     if (left.count() <= 0) {
-      result.timed_out = true;
-      kill(-pid, SIGKILL);
-      kill(pid, SIGKILL);
+      terminate();
       break;
     }
     pollfd item{reader.get(), POLLIN, 0};
@@ -126,6 +132,18 @@ ProcessResult Spawn(const fs::path& program, const std::vector<std::string>& arg
     if (count <= 0) break;
     if (result.output.size() < kOutputLimit)
       result.output.append(buffer, std::min<std::size_t>(count, kOutputLimit - result.output.size()));
+  }
+  // Tiến trình có thể đóng stdout rồi vẫn chạy tiếp (hoặc poll hỏng), nên việc chờ nó thoát cũng
+  // phải theo hạn chót: waitpid chặn ở đây sẽ treo updater đang giữ khoá hoán đổi vô thời hạn.
+  while (!result.timed_out) {
+    const pid_t reaped = waitpid(pid, &result.status, WNOHANG);
+    if (reaped == pid) return result;
+    if (reaped < 0 && errno != EINTR) return result;
+    if (Clock::now() >= deadline) {
+      terminate();
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
   while (waitpid(pid, &result.status, 0) < 0 && errno == EINTR) {}
   return result;
@@ -273,52 +291,167 @@ bool SupportsAtomicSwap(const fs::path& directory) {
   return (valid & supported & VOL_CAP_INT_RENAME_SWAP) != 0;
 }
 
-fs::path SwapLockPath(const fs::path& bundle) {
-  return bundle.parent_path() / ("." + bundle.filename().string() + ".update-lock");
+namespace {
+std::string SwapLockPrefix(const fs::path& bundle) {
+  return "." + bundle.filename().string() + ".update-lock.";
 }
 
-SwapLock::SwapLock(const fs::path& bundle, std::chrono::milliseconds wait) : path_(SwapLockPath(bundle)) {
+// Khoá mà chính tiến trình này đang giữ (hay đang lấy), theo bundle. Khoá fcntl không loại trừ
+// trong cùng một tiến trình, và đóng bất kỳ descriptor nào của tệp cũng nhả khoá, nên tiến trình
+// đang giữ khoá phải trả lời từ đây mà không mở tệp. Ghi kèm pid: tiến trình con sinh bằng fork
+// không thừa kế khoá fcntl, nên nó không được coi bản sao của bảng này là của mình.
+std::mutex& HeldMutex() {
+  static std::mutex value;
+  return value;
+}
+
+std::map<std::string, pid_t>& HeldLocks() {
+  static std::map<std::string, pid_t> value;
+  return value;
+}
+
+std::string HeldKey(const fs::path& bundle) { return (bundle.parent_path() / SwapLockPrefix(bundle)).string(); }
+
+bool HeldHere(const std::string& key) {
+  std::lock_guard guard(HeldMutex());
+  const auto found = HeldLocks().find(key);
+  return found != HeldLocks().end() && found->second == getpid();
+}
+
+// Có tiến trình nào đang giữ khoá ghi fcntl trên tệp không. Chỉ khoá đó mới tính: nó đòi quyền ghi
+// tệp, nên người chỉ đọc được tệp không giả được. flock (chỉ cần quyền đọc) của bất kỳ ai cũng hiện
+// ra qua F_GETLK với l_pid = -1, và bị bỏ qua.
+bool WriteLocked(int fd) {
+  struct flock query {};
+  query.l_type = F_RDLCK;
+  query.l_whence = SEEK_SET;
+  return fcntl(fd, F_GETLK, &query) == 0 && query.l_type == F_WRLCK && query.l_pid > 0;
+}
+
+// Duyệt các tệp khoá của bundle trong thư mục cha; true nếu có tệp đang được giữ. Bỏ qua tệp tên
+// own (của chính ta: mở rồi đóng nó sẽ nhả khoá của ta), tệp không phải tệp thường, và tệp mà nhóm
+// hay người khác ghi được (ai cũng khoá ghi được tệp đó). remove_stale: xoá tệp còn sót của chính
+// người dùng này từ một lần cập nhật đã chết.
+bool ScanSwapLocks(const fs::path& bundle, const std::string& own, bool remove_stale) {
+  DIR* listing = opendir(bundle.parent_path().c_str());
+  if (!listing) return false;
+  const auto prefix = SwapLockPrefix(bundle);
+  bool held = false;
+  while (!held) {
+    const dirent* entry = readdir(listing);
+    if (!entry) break;
+    const std::string name = entry->d_name;
+    if (name.rfind(prefix, 0) != 0 || name == own) continue;
+    // O_NONBLOCK: một FIFO đặt sẵn ở tên này không làm lần mở app bị treo.
+    ScopedFd fd(openat(dirfd(listing), name.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
+    struct stat info {};
+    if (fd.get() < 0 || fstat(fd.get(), &info) != 0 || !S_ISREG(info.st_mode) || (info.st_mode & 022) != 0)
+      continue;
+    if (WriteLocked(fd.get())) {
+      held = true;
+    } else if (remove_stale && info.st_uid == geteuid()) {
+      struct stat current {};
+      if (fstatat(dirfd(listing), name.c_str(), &current, AT_SYMLINK_NOFOLLOW) == 0 &&
+          current.st_dev == info.st_dev && current.st_ino == info.st_ino)
+        unlinkat(dirfd(listing), name.c_str(), 0);
+    }
+  }
+  closedir(listing);
+  return held;
+}
+}  // namespace
+
+std::vector<fs::path> SwapLockFiles(const fs::path& bundle) {
+  std::vector<fs::path> found;
+  std::error_code error;
+  const auto prefix = SwapLockPrefix(bundle);
+  for (const auto& entry : fs::directory_iterator(bundle.parent_path(), error))
+    if (entry.path().filename().string().rfind(prefix, 0) == 0) found.push_back(entry.path());
+  return found;
+}
+
+SwapLock::SwapLock(const fs::path& bundle, std::chrono::milliseconds wait) : key_(HeldKey(bundle)) {
   const auto deadline = Clock::now() + wait;
   while (true) {
-    // Mở chỉ đọc vẫn flock được, nên tệp do người dùng khác để lại không chặn ta.
-    ScopedFd fd(open(path_.c_str(), O_RDONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644));
-    struct stat opened {};
-    if (fd.get() < 0 || fstat(fd.get(), &opened) != 0 || !S_ISREG(opened.st_mode))
-      Fail(BundleFailure::kSwapFailed, "Cannot open the update lock " + path_.string());
-    // umask 077 của người tạo sẽ khiến người dùng khác không mở được tệp để hỏi khoá, và lần mở
-    // CrossDesk của họ không thấy lần cập nhật này. Chỉ chủ tệp đổi được quyền.
-    if (opened.st_uid == geteuid() && (opened.st_mode & 0777) != 0644) fchmod(fd.get(), 0644);
-    if (flock(fd.get(), LOCK_EX | LOCK_NB) == 0) {
-      // Lần cập nhật trước có thể đã xoá tệp sau khi ta mở nó: chỉ nhận khoá trên đúng tệp đang
-      // mang tên này, nếu không thì mở lại.
-      struct stat current {};
-      if (lstat(path_.c_str(), &current) == 0 && current.st_dev == opened.st_dev &&
-          current.st_ino == opened.st_ino) {
-        fd_ = fd.release();
-        return;
+    {
+      std::lock_guard guard(HeldMutex());
+      const auto found = HeldLocks().find(key_);
+      if (found == HeldLocks().end() || found->second != getpid()) {
+        HeldLocks()[key_] = getpid();
+        break;
       }
-      continue;
     }
-    if (errno != EWOULDBLOCK || Clock::now() >= deadline)
+    if (Clock::now() >= deadline)
       Fail(BundleFailure::kSwapFailed, "Another CrossDesk update is replacing " + bundle.string());
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
+  try {
+    Acquire(bundle, deadline);
+  } catch (...) {
+    Forget();
+    throw;
+  }
+}
+
+void SwapLock::Acquire(const fs::path& bundle, std::chrono::steady_clock::time_point deadline) {
+  static std::atomic<unsigned> counter{0};
+  const auto parent = bundle.parent_path();
+  while (true) {
+    // Tạo và khoá tệp trong một thư mục tạm 0700 rồi mới đưa nó ra cạnh bundle: không ai kịp mở tệp
+    // để chặn khoá ghi, và tên khoá không bao giờ trỏ tới một tệp chưa khoá. Thư mục mang tiền tố
+    // staging nên RemoveStaleStaging dọn nó nếu ta chết giữa chừng.
+    const auto scratch = MakeStagingRoot(bundle);
+    const auto fresh = scratch / "lock";
+    ScopedFd fd(open(fresh.c_str(), O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644));
+    struct flock request {};
+    request.l_type = F_WRLCK;
+    request.l_whence = SEEK_SET;
+    // umask 077 của người cập nhật sẽ khiến người dùng khác không mở được tệp để hỏi khoá, và lần
+    // mở CrossDesk của họ không thấy lần cập nhật này.
+    bool ready = fd.get() >= 0 && fchmod(fd.get(), 0644) == 0 && fcntl(fd.get(), F_SETLK, &request) == 0;
+    std::string name;
+    while (ready) {
+      name = SwapLockPrefix(bundle) + std::to_string(getpid()) + "." + std::to_string(counter++);
+      if (renamex_np(fresh.c_str(), (parent / name).c_str(), RENAME_EXCL) == 0) break;
+      ready = errno == EEXIST;
+    }
+    if (!ready) unlink(fresh.c_str());
+    rmdir(scratch.c_str());
+    if (!ready) Fail(BundleFailure::kSwapFailed, "Cannot create the update lock next to " + bundle.string());
+    path_ = parent / name;
+    // Hai lần cập nhật cùng lúc: mỗi bên đã để lộ khoá của mình trước khi tìm khoá của bên kia, nên
+    // ít nhất một bên thấy bên kia và lùi lại. Cả hai cùng lùi thì thử lại sau một quãng ngẫu nhiên.
+    if (!ScanSwapLocks(bundle, name, true)) {
+      fd_ = fd.release();
+      return;
+    }
+    unlink(path_.c_str());
+    fd.reset();
+    path_.clear();
+    if (Clock::now() >= deadline)
+      Fail(BundleFailure::kSwapFailed, "Another CrossDesk update is replacing " + bundle.string());
+    std::this_thread::sleep_for(std::chrono::milliseconds(20 + arc4random_uniform(60)));
+  }
+}
+
+void SwapLock::Forget() {
+  std::lock_guard guard(HeldMutex());
+  const auto found = HeldLocks().find(key_);
+  if (found != HeldLocks().end() && found->second == getpid()) HeldLocks().erase(found);
 }
 
 SwapLock::~SwapLock() {
-  if (fd_ < 0) return;
-  // Xoá trước khi nhả: ai mở được tên này sau đó đều gặp tệp mới hoặc không gặp gì.
-  unlink(path_.c_str());
-  close(fd_);
+  if (fd_ >= 0) {
+    // Xoá trước khi nhả: tên khoá không bao giờ trỏ tới một tệp đã nhả mà chưa bị xoá.
+    unlink(path_.c_str());
+    close(fd_);
+  }
+  Forget();
 }
 
 bool SwapLockHeld(const fs::path& bundle) {
-  // O_NONBLOCK: một FIFO đặt sẵn ở tên này không làm lần mở app bị treo.
-  ScopedFd fd(open(SwapLockPath(bundle).c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
-  struct stat info {};
-  if (fd.get() < 0 || fstat(fd.get(), &info) != 0 || !S_ISREG(info.st_mode)) return false;
-  if (flock(fd.get(), LOCK_SH | LOCK_NB) == 0) return false;
-  return errno == EWOULDBLOCK;
+  if (HeldHere(HeldKey(bundle))) return true;
+  return ScanSwapLocks(bundle, {}, false);
 }
 
 bool SwapInProgress(const fs::path& executable) {

@@ -7,6 +7,7 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 // Cập nhật macOS không cần quyền quản trị. Khi thư mục cài ghi được bằng quyền của chính người
 // dùng, bản mới được dựng cạnh bản đang cài (cùng volume), kiểm SHA-256, chữ ký và Team ID, rồi
@@ -85,25 +86,32 @@ bool RunLaunchCheck(const fs::path& bundle, const std::string& version,
 // chưa có gì bị dời, và đường cài không bao giờ vắng app, kể cả khi máy tắt giữa chừng.
 void SwapDirectories(const fs::path& first, const fs::path& second);
 
-// Khoá báo rằng một lần cập nhật không cần quyền đang thay bundle. Tệp khoá nằm cạnh bundle
-// (.<tên bundle>.update-lock) nên mọi người dùng trên máy đều thấy; MaintenanceActive đọc nó, và
-// lần mở CrossDesk thường nào thấy khoá đang giữ đều tự thoát. Khoá là flock, tự nhả khi tiến
-// trình chết; tệp bị xoá khi nhả khoá.
+// Khoá báo rằng một lần cập nhật không cần quyền đang thay bundle. Mỗi lần cập nhật giữ một tệp
+// riêng cạnh bundle (.<tên bundle>.update-lock.<pid>.<số>) bằng khoá ghi fcntl trên toàn tệp; tệp chỉ
+// mang tên đó khi đã khoá xong và bị xoá trước khi nhả. Mọi người dùng trên máy thấy các tệp này;
+// MaintenanceActive đọc chúng, và lần mở CrossDesk thường nào thấy một khoá đang giữ đều tự thoát.
+// Khoá tự nhả khi tiến trình chết. Chỉ khoá ghi fcntl mới tính: nó đòi quyền ghi tệp (0644), nên
+// người dùng không ghi được thư mục cha không giả được khoá để chặn mọi lần mở app.
 class SwapLock {
  public:
-  // Chờ tối đa wait khi người khác đang giữ hay đang đọc khoá; hết hạn thì ném kSwapFailed.
+  // Chờ tối đa wait khi một lần cập nhật khác đang giữ khoá; hết hạn thì ném kSwapFailed.
   explicit SwapLock(const fs::path& bundle, std::chrono::milliseconds wait = std::chrono::seconds(2));
   ~SwapLock();
   SwapLock(const SwapLock&) = delete;
   SwapLock& operator=(const SwapLock&) = delete;
+  const fs::path& path() const { return path_; }
 
  private:
+  void Acquire(const fs::path& bundle, std::chrono::steady_clock::time_point deadline);
+  void Forget();
+  std::string key_;
   fs::path path_;
   int fd_ = -1;
 };
-fs::path SwapLockPath(const fs::path& bundle);
-// Có lần cập nhật nào đang giữ khoá của bundle hay không. Không có tệp khoá, hay tệp còn sót lại
-// từ một tiến trình đã chết, đều là không.
+// Các tệp khoá của bundle trong thư mục cha, đang giữ hay còn sót lại.
+std::vector<fs::path> SwapLockFiles(const fs::path& bundle);
+// Có lần cập nhật nào đang giữ khoá của bundle hay không. Tệp còn sót lại từ một tiến trình đã
+// chết, hay tệp chỉ bị flock hoặc khoá đọc, đều là không.
 bool SwapLockHeld(const fs::path& bundle);
 // Có lần cập nhật nào đang thay bundle chứa executable này (.../X.app/Contents/MacOS/X) không.
 // MaintenanceActive hỏi hàm này, nên lần mở CrossDesk thường của mọi người dùng trên máy đều tự

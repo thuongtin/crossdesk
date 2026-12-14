@@ -3,7 +3,7 @@
 // Fixture dựng lúc chạy trong thư mục tạm: CrossDesk.app giả ký ad-hoc (codesign -s -, không --deep),
 // đóng thành product archive bằng pkgbuild và productbuild như gói thật. Executable của app giả là
 // bản sao của chính chương trình này: với --update-launch-check nó đọc Info.plist cạnh nó và trả
-// lời theo khoá CrossDeskTestBehavior (ok, wrong, exit, hang), nên bước chạy thử là thật.
+// lời theo khoá CrossDeskTestBehavior (ok, wrong, exit, hang, silent-hang), nên bước chạy thử là thật.
 //
 // Cách chạy:
 //   macos_bundle_install_test [--seed <n>] [--rounds <n>]
@@ -21,6 +21,7 @@
 #include <mach-o/dyld.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -114,6 +115,14 @@ int ActAsFixtureApplication() {
     std::this_thread::sleep_for(std::chrono::minutes(10));
     return 0;
   }
+  // Đóng stdout rồi chạy tiếp: trình cập nhật thấy EOF ngay mà tiến trình vẫn sống. Chỉ treo 40 giây
+  // để một trình cập nhật chờ không hạn chót lộ ra qua thời gian, thay vì treo cả lượt test.
+  if (behavior == "silent-hang") {
+    close(STDOUT_FILENO);
+    close(STDERR_FILENO);
+    std::this_thread::sleep_for(std::chrono::seconds(40));
+    return 0;
+  }
   const auto version = behavior == "wrong" ? std::string("0.0.1") : PlistValue(plist, "CFBundleShortVersionString");
   std::cout << crossdesk::updater::LaunchCheckLine(version) << std::endl;
   return 0;
@@ -178,11 +187,13 @@ class RunningApp {
   bool running_ = false;
 };
 
-// Một tiến trình khác giữ SwapLock của bundle, như một lần cập nhật đang chạy. Release() để nó
-// nhả khoá đàng hoàng; Crash() giết nó bằng SIGKILL, để lại tệp khoá như khi trình cập nhật chết.
-class LockHolder {
+// Một tiến trình con giữ một thứ (khoá, tệp đang mở) tới khi được thả. body chạy trong tiến trình con
+// và gọi hold(true) khi đã giữ được, hold(false) khi không; hold(true) chờ tới lúc Release().
+// Release() để nó nhả đàng hoàng; Crash() giết nó bằng SIGKILL, như khi trình cập nhật chết.
+class ChildHolder {
  public:
-  explicit LockHolder(const fs::path& bundle) {
+  using Hold = std::function<void(bool)>;
+  explicit ChildHolder(const std::function<void(const Hold&)>& body) {
     int ready[2];
     int release[2];
     if (pipe(ready) != 0) return;
@@ -195,16 +206,12 @@ class LockHolder {
     if (pid_ == 0) {
       close(ready[0]);
       close(release[1]);
-      char state = '0';
-      try {
-        SwapLock lock(bundle, std::chrono::milliseconds(0));
-        state = '1';
+      body([&](bool held) {
+        const char state = held ? '1' : '0';
         (void)!write(ready[1], &state, 1);
         char ignored = 0;
-        (void)!read(release[0], &ignored, 1);
-      } catch (const std::exception&) {
-        (void)!write(ready[1], &state, 1);
-      }
+        if (held) (void)!read(release[0], &ignored, 1);
+      });
       _exit(0);
     }
     close(ready[1]);
@@ -214,9 +221,9 @@ class LockHolder {
     if (pid_ > 0 && read(ready[0], &state, 1) == 1) held_ = state == '1';
     close(ready[0]);
   }
-  ~LockHolder() { Release(); }
-  LockHolder(const LockHolder&) = delete;
-  LockHolder& operator=(const LockHolder&) = delete;
+  ~ChildHolder() { Release(); }
+  ChildHolder(const ChildHolder&) = delete;
+  ChildHolder& operator=(const ChildHolder&) = delete;
   bool held() const { return held_; }
   void Release() { Stop(false); }
   void Crash() { Stop(true); }
@@ -237,6 +244,41 @@ class LockHolder {
   pid_t pid_ = -1;
   int release_ = -1;
   bool held_ = false;
+};
+
+// Một tiến trình khác giữ SwapLock của bundle, như một lần cập nhật đang chạy.
+class LockHolder : public ChildHolder {
+ public:
+  explicit LockHolder(const fs::path& bundle, std::chrono::milliseconds wait = std::chrono::milliseconds(0))
+      : ChildHolder([&](const Hold& hold) {
+          try {
+            SwapLock lock(bundle, wait);
+            hold(true);
+          } catch (const std::exception&) {
+            hold(false);
+          }
+        }) {}
+};
+
+// Một tiến trình khác mở tệp rồi khoá nó, như một người dùng khác trên máy muốn chặn mọi lần mở
+// CrossDesk. kFlock và kReadLock chỉ cần quyền đọc tệp; kWriteLock mở tệp để ghi.
+enum class Grab { kFlock, kReadLock, kWriteLock };
+class FileGrabber : public ChildHolder {
+ public:
+  FileGrabber(const fs::path& file, Grab kind)
+      : ChildHolder([&](const Hold& hold) {
+          const int fd = open(file.c_str(), (kind == Grab::kWriteLock ? O_RDWR : O_RDONLY) | O_NONBLOCK);
+          bool held = fd >= 0;
+          if (held && kind == Grab::kFlock) {
+            held = flock(fd, LOCK_EX | LOCK_NB) == 0;
+          } else if (held) {
+            struct flock request {};
+            request.l_type = kind == Grab::kReadLock ? F_RDLCK : F_WRLCK;
+            request.l_whence = SEEK_SET;
+            held = fcntl(fd, F_SETLK, &request) == 0;
+          }
+          hold(held);
+        }) {}
 };
 
 // Hỏi từ một tiến trình khác, như lần mở CrossDesk của người dùng khác hỏi MaintenanceActive.
@@ -374,7 +416,7 @@ void ExpectUntouched(const fs::path& bundle, const fs::path& log, const std::str
   Expect(BundleVersion(bundle) == kOldVersion, name + ": the previous version stays installed");
   Expect(SignatureValid(bundle, log), name + ": the installed bundle keeps a valid signature");
   Expect(StagingDirectories(bundle.parent_path()).empty(), name + ": no staging folder is left behind");
-  Expect(!fs::exists(SwapLockPath(bundle)) && !SwapLockHeld(bundle), name + ": the swap lock is released");
+  Expect(SwapLockFiles(bundle).empty() && !SwapLockHeld(bundle), name + ": the swap lock is released");
 }
 
 struct Packages {
@@ -386,6 +428,7 @@ struct Packages {
   fs::path wrong;         // Chạy được nhưng in phiên bản khác.
   fs::path exits;         // Thoát với mã lỗi.
   fs::path hangs;         // Treo.
+  fs::path silent_hang;   // Đóng stdout rồi treo.
   fs::path no_app;        // Không có CrossDesk.app.
   fs::path not_package;   // Không phải gói .pkg.
 };
@@ -414,6 +457,8 @@ Packages BuildPackages(Fixture& fixture) {
   result.exits = fixture.MakePackage("exits", spec);
   spec.behavior = "hang";
   result.hangs = fixture.MakePackage("hangs", spec);
+  spec.behavior = "silent-hang";
+  result.silent_hang = fixture.MakePackage("silent-hang", spec);
   spec = next;
   spec.name = "Other.app";
   result.no_app = fixture.MakePackage("no-app", spec);
@@ -476,7 +521,7 @@ void TestSuccessAndRollback(Fixture& fixture, const Packages& packages) {
     std::optional<StagedBundle> staged;
     Expect(!Update(packages.good, Expected(packages.good), bundle, checks, &staged), "a locked update installs");
     Expect(seen_during_check, "another process sees the swap lock during the launch check");
-    Expect(!SwapLockHeld(bundle) && !fs::exists(SwapLockPath(bundle)),
+    Expect(!SwapLockHeld(bundle) && SwapLockFiles(bundle).empty(),
            "the swap lock is released and its file removed after the commit");
     if (staged) {
       {
@@ -500,89 +545,111 @@ void TestSuccessAndRollback(Fixture& fixture, const Packages& packages) {
 }
 
 // Mỗi lỗi: tên, cách gây lỗi, lỗi mong đợi. Dùng chung cho test từng đường lỗi và vòng hoán vị.
+using FaultRun = std::function<std::optional<BundleFailure>(Fixture&, const Packages&, const fs::path&)>;
+
 struct Fault {
   std::string name;
-  std::function<std::optional<BundleFailure>(Fixture&, const Packages&, const fs::path&)> run;
+  FaultRun run;
   std::optional<BundleFailure> expected;
 };
 
-std::vector<Fault> Faults() {
-  using F = BundleFailure;
-  const auto plain = [](auto package_of, auto expected_of, auto checks_of) {
-    return [=](Fixture&, const Packages& packages, const fs::path& bundle) {
-      const auto& package = package_of(packages);
-      return Update(package, expected_of(package), bundle, checks_of());
-    };
+// Cập nhật bằng gói do package_of chọn, envelope do expected_of dựng và kiểm tra do checks_of dựng.
+template <typename PackageOf, typename ExpectedOf, typename ChecksOf>
+FaultRun Plain(PackageOf package_of, ExpectedOf expected_of, ChecksOf checks_of) {
+  return [=](Fixture&, const Packages& packages, const fs::path& bundle) {
+    const auto& package = package_of(packages);
+    return Update(package, expected_of(package), bundle, checks_of());
   };
+}
+
+// Chmod hay chflags một mục của bản đang cài rồi cập nhật; mở lại trước khi kiểm bất biến.
+FaultRun Locked(std::vector<std::string> lock, std::vector<std::string> unlock, std::string relative) {
+  return [=](Fixture& fixture, const Packages& packages, const fs::path& bundle) {
+    const auto target = relative.empty() ? bundle.parent_path() : bundle / relative;
+    auto with_target = [&](std::vector<std::string> command) {
+      command.push_back(target.string());
+      return command;
+    };
+    Tool(with_target(lock), fixture.log());
+    const auto result = Update(packages.good, Expected(packages.good), bundle, TeamChecks());
+    Tool(with_target(unlock), fixture.log());
+    return result;
+  };
+}
+
+// Hạn chạy thử 2 giây, để các ca bản mới treo không phải chờ đủ 30 giây.
+BundleChecks ShortLaunchCheck() {
+  auto checks = TeamChecks();
+  checks.launch_check = [](const fs::path& bundle, const std::string& version) {
+    return RunLaunchCheck(bundle, version, std::chrono::seconds(2));
+  };
+  return checks;
+}
+
+// Các lỗi của gói tải về: feed đã ký, cấu trúc gói, chữ ký, Team ID và signing identifier.
+std::vector<Fault> VerificationFaults() {
+  using F = BundleFailure;
   const auto good = [](const Packages& p) -> const fs::path& { return p.good; };
   const auto expected = [](const fs::path& package) { return Expected(package); };
   const auto team = [] { return TeamChecks(); };
-  // Chmod hay chflags một mục của bản đang cài rồi cập nhật; mở lại trước khi kiểm bất biến.
-  const auto locked = [](std::vector<std::string> lock, std::vector<std::string> unlock, std::string relative) {
-    return [=](Fixture& fixture, const Packages& packages, const fs::path& bundle) {
-      const auto target = relative.empty() ? bundle.parent_path() : bundle / relative;
-      auto with_target = [&](std::vector<std::string> command) {
-        command.push_back(target.string());
-        return command;
-      };
-      Tool(with_target(lock), fixture.log());
-      const auto result = Update(packages.good, Expected(packages.good), bundle, TeamChecks());
-      Tool(with_target(unlock), fixture.log());
-      return result;
-    };
-  };
   return {
-      {"valid update", plain(good, expected, team), std::nullopt},
+      {"valid update", Plain(good, expected, team), std::nullopt},
       {"size differs from the signed feed",
-       plain(good, [](const fs::path& p) { auto e = Expected(p); ++e.size; return e; }, team),
+       Plain(good, [](const fs::path& p) { auto e = Expected(p); ++e.size; return e; }, team),
        F::kPackageMismatch},
       {"SHA-256 differs from the signed feed",
-       plain(good, [](const fs::path& p) {
+       Plain(good, [](const fs::path& p) {
                auto e = Expected(p);
                e.sha256[7] = e.sha256[7] == '0' ? '1' : '0';
                return e;
              }, team),
        F::kPackageMismatch},
       {"download is not a package",
-       plain([](const Packages& p) -> const fs::path& { return p.not_package; }, expected, team),
+       Plain([](const Packages& p) -> const fs::path& { return p.not_package; }, expected, team),
        F::kPackageLayout},
       {"package without CrossDesk.app",
-       plain([](const Packages& p) -> const fs::path& { return p.no_app; }, expected, team), F::kPackageLayout},
+       Plain([](const Packages& p) -> const fs::path& { return p.no_app; }, expected, team), F::kPackageLayout},
       {"code signature broken after signing",
-       plain([](const Packages& p) -> const fs::path& { return p.tampered; }, expected, team),
+       Plain([](const Packages& p) -> const fs::path& { return p.tampered; }, expected, team),
        F::kSignatureInvalid},
       {"symbolic link pointing outside the bundle (only --strict rejects it)",
-       plain([](const Packages& p) -> const fs::path& { return p.outside_link; }, expected, team),
+       Plain([](const Packages& p) -> const fs::path& { return p.outside_link; }, expected, team),
        F::kSignatureInvalid},
       {"new app has no Developer ID team (real SignedTeam on ad-hoc code)",
-       plain(good, expected, [] { BundleChecks c; c.expected_team = kTeam; return c; }), F::kTeamMissing},
+       Plain(good, expected, [] { BundleChecks c; c.expected_team = kTeam; return c; }), F::kTeamMissing},
       {"running app has no Team ID",
-       plain(good, expected, [] { auto c = TeamChecks(); c.expected_team.clear(); return c; }), F::kTeamMissing},
-      {"new app signed by another team", plain(good, expected, [] { return TeamChecks(kOtherTeam); }),
+       Plain(good, expected, [] { auto c = TeamChecks(); c.expected_team.clear(); return c; }), F::kTeamMissing},
+      {"new app signed by another team", Plain(good, expected, [] { return TeamChecks(kOtherTeam); }),
        F::kTeamMismatch},
       {"new app has another signing identifier",
-       plain([](const Packages& p) -> const fs::path& { return p.other_id; }, expected, team),
+       Plain([](const Packages& p) -> const fs::path& { return p.other_id; }, expected, team),
        F::kIdentifierMismatch},
-      {"install folder not writable", locked({"/bin/chmod", "0555"}, {"/bin/chmod", "0755"}, ""),
+  };
+}
+
+// Các lỗi sau khi gói đã qua kiểm tra: thư mục cài, chạy thử bản mới, khoá đổi chỗ và CrossDesk mở lại.
+std::vector<Fault> InstallFaults() {
+  using F = BundleFailure;
+  const auto good = [](const Packages& p) -> const fs::path& { return p.good; };
+  const auto expected = [](const fs::path& package) { return Expected(package); };
+  const auto team = [] { return TeamChecks(); };
+  return {
+      {"install folder not writable", Locked({"/bin/chmod", "0555"}, {"/bin/chmod", "0755"}, ""),
        F::kNotWritable},
       {"folder inside the bundle not writable",
-       locked({"/bin/chmod", "0555"}, {"/bin/chmod", "0755"}, "Contents/Resources"), F::kNotWritable},
+       Locked({"/bin/chmod", "0555"}, {"/bin/chmod", "0755"}, "Contents/Resources"), F::kNotWritable},
       {"immutable file inside the bundle",
-       locked({"/usr/bin/chflags", "uchg"}, {"/usr/bin/chflags", "nouchg"}, "Contents/Info.plist"),
+       Locked({"/usr/bin/chflags", "uchg"}, {"/usr/bin/chflags", "nouchg"}, "Contents/Info.plist"),
        F::kNotWritable},
       {"new app reports another version",
-       plain([](const Packages& p) -> const fs::path& { return p.wrong; }, expected, team), F::kLaunchFailed},
+       Plain([](const Packages& p) -> const fs::path& { return p.wrong; }, expected, team), F::kLaunchFailed},
       {"new app exits with an error",
-       plain([](const Packages& p) -> const fs::path& { return p.exits; }, expected, team), F::kLaunchFailed},
+       Plain([](const Packages& p) -> const fs::path& { return p.exits; }, expected, team), F::kLaunchFailed},
       {"new app hangs",
-       plain([](const Packages& p) -> const fs::path& { return p.hangs; }, expected,
-             [] {
-               auto c = TeamChecks();
-               c.launch_check = [](const fs::path& b, const std::string& v) {
-                 return RunLaunchCheck(b, v, std::chrono::seconds(2));
-               };
-               return c;
-             }),
+       Plain([](const Packages& p) -> const fs::path& { return p.hangs; }, expected, ShortLaunchCheck),
+       F::kLaunchFailed},
+      {"new app closes its output and hangs",
+       Plain([](const Packages& p) -> const fs::path& { return p.silent_hang; }, expected, ShortLaunchCheck),
        F::kLaunchFailed},
       {"another update holds the swap lock",
        [](Fixture&, const Packages& packages, const fs::path& bundle) {
@@ -599,7 +666,7 @@ std::vector<Fault> Faults() {
        },
        F::kSwapFailed},
       {"launch check throws",
-       plain(good, expected,
+       Plain(good, expected,
              [] {
                auto c = TeamChecks();
                c.launch_check = [](const fs::path&, const std::string&) -> bool {
@@ -609,6 +676,12 @@ std::vector<Fault> Faults() {
              }),
        F::kLaunchFailed},
   };
+}
+
+std::vector<Fault> Faults() {
+  auto faults = VerificationFaults();
+  for (auto& fault : InstallFaults()) faults.push_back(std::move(fault));
+  return faults;
 }
 
 std::string FailureName(const std::optional<BundleFailure>& failure) {
@@ -633,8 +706,8 @@ void TestEachFailurePath(Fixture& fixture, const Packages& packages) {
     const auto started = Clock::now();
     const auto got = fault.run(fixture, packages, bundle);
     CheckOutcome(fixture, fault, bundle, got, fault.name);
-    if (fault.name == "new app hangs")
-      Expect(Clock::now() - started < std::chrono::seconds(20), "a hanging new app is stopped at the deadline");
+    if (fault.name.find("hangs") != std::string::npos)
+      Expect(Clock::now() - started < std::chrono::seconds(20), fault.name + ": stopped at the deadline");
     // Khi một đột biến để lọt cập nhật, thư mục tạm có thể giữ mục bị khoá: dọn không được thì bỏ qua.
     std::error_code ignored;
     for (const auto& staging : StagingDirectories(bundle.parent_path())) fs::remove_all(staging, ignored);
@@ -731,31 +804,136 @@ void TestVolumeWithoutAtomicSwap(Fixture& fixture) {
          "a swap on a FAT volume fails and moves neither folder");
 }
 
+bool SwapLockRefused(const fs::path& bundle, std::chrono::milliseconds wait) {
+  try {
+    SwapLock lock(bundle, wait);
+  } catch (const BundleInstallError& error) {
+    return error.failure() == BundleFailure::kSwapFailed;
+  }
+  return false;
+}
+
+// Tệp khoá người khác đặt sẵn: tệp ai cũng ghi được và FIFO không được tính là khoá.
+void TestPlantedLockFiles(const fs::path& bundle) {
+  const auto prefix = bundle.parent_path() / ("." + bundle.filename().string() + ".update-lock.");
+  {
+    // Tệp khoá mà nhóm hay người khác ghi được thì ai cũng khoá ghi được: không tính.
+    const auto planted = prefix.string() + "planted";
+    WriteFile(planted, "");
+    chmod(planted.c_str(), 0666);
+    FileGrabber grabber(planted, Grab::kWriteLock);
+    Expect(grabber.held() && !SwapLockHeld(bundle),
+           "a write lock on a lock file other users can write does not block launches");
+    SwapLock lock(bundle);
+    Expect(SwapLockHeld(bundle), "an update is not blocked by a lock file other users can write");
+    fs::remove(planted);
+  }
+  // Một FIFO đặt sẵn ở tên khoá không được làm lần mở app bị treo, cũng không được coi là khoá.
+  const auto fifo = prefix.string() + "fifo";
+  Expect(mkfifo(fifo.c_str(), 0644) == 0, "create a FIFO among the lock files");
+  Expect(!SwapLockHeld(bundle), "a FIFO among the lock files is not a held lock and does not hang");
+  Expect(!SwapLockRefused(bundle, std::chrono::milliseconds(200)), "an update is not blocked by a FIFO");
+  fs::remove(fifo);
+}
+
+// Tệp khoá do updater chết để lại: không chặn gì, kể cả khi người khác giữ flock hay khoá đọc trên
+// nó, và lần cập nhật sau xoá nó.
+void TestLeftoverLockFiles(const fs::path& bundle) {
+  const auto prefix = bundle.parent_path() / ("." + bundle.filename().string() + ".update-lock.");
+  {
+    LockHolder holder(bundle);
+    Expect(holder.held() && SwapLockHeld(bundle), "a lock held by another updater blocks launches");
+    holder.Crash();
+    Expect(SwapLockFiles(bundle).size() == 1 && !SwapLockHeld(bundle),
+           "an updater that dies releases its lock; the file it leaves blocks nothing");
+  }
+  const auto files = SwapLockFiles(bundle);
+  const auto leftover = files.empty() ? prefix.string() + "missing" : files.front().string();
+  // Mọi người dùng mở được tệp sót lại để đọc. flock hay khoá đọc của họ không được chặn lần mở
+  // CrossDesk nào, cũng không được chặn lần cập nhật sau.
+  for (const auto kind : {Grab::kFlock, Grab::kReadLock}) {
+    const std::string label = kind == Grab::kFlock ? "flock" : "fcntl read lock";
+    FileGrabber grabber(leftover, kind);
+    Expect(grabber.held(), "another user takes a " + label + " on the leftover lock file");
+    Expect(!SwapLockHeld(bundle) && !OtherProcessSeesLock(bundle),
+           "a " + label + " on a leftover lock file does not block launches");
+  }
+  {
+    FileGrabber grabber(leftover, Grab::kFlock);
+    SwapLock lock(bundle);
+    Expect(SwapLockHeld(bundle) && SwapLockFiles(bundle) == std::vector<fs::path>{lock.path()},
+           "a new update removes the leftover lock file, even while another user holds it open");
+  }
+  Expect(SwapLockFiles(bundle).empty(), "the new update's lock file is removed on release");
+}
+
+// Bốn tiến trình cập nhật cùng lấy khoá: mỗi lúc chỉ một bên giữ, và không sót tệp nào.
+void TestSwapLockRace(const fs::path& bundle) {
+  // Bên giữ khoá tạo một tệp đánh dấu bằng O_EXCL; bên thứ hai cùng giữ sẽ gặp EEXIST.
+  const auto marker = bundle.parent_path() / "inside";
+  std::vector<pid_t> children;
+  for (int i = 0; i < 4; ++i) {
+    const pid_t child = fork();
+    if (child == 0) {
+      // _exit bỏ qua destructor, nên khoá phải được nhả (và tệp của nó bị xoá) trước khi thoát.
+      int code = 3;
+      try {
+        SwapLock lock(bundle, std::chrono::seconds(10));
+        const int fd = open(marker.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+        code = fd < 0 ? 2 : 0;
+        if (fd >= 0) {
+          close(fd);
+          std::this_thread::sleep_for(std::chrono::milliseconds(40));
+          unlink(marker.c_str());
+        }
+      } catch (const std::exception&) {
+      }
+      _exit(code);
+    }
+    if (child > 0) children.push_back(child);
+  }
+  int exclusive = 0;
+  for (const pid_t child : children) {
+    int status = 0;
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) ++exclusive;
+  }
+  Expect(children.size() == 4 && exclusive == 4,
+         "concurrent updates in four processes each hold the swap lock alone (" + std::to_string(exclusive) + "/4)");
+  Expect(SwapLockFiles(bundle).empty(), "concurrent updates leave no lock file behind");
+}
+
 void TestSwapLock(Fixture& fixture) {
   const auto bundle = fixture.work() / "lock" / "CrossDesk.app";
   fs::create_directories(bundle);
-  const auto lock_path = SwapLockPath(bundle);
-  Expect(lock_path.parent_path() == bundle.parent_path(), "the swap lock sits next to the bundle");
-  Expect(!SwapLockHeld(bundle), "no swap lock before an update");
+  Expect(!SwapLockHeld(bundle) && SwapLockFiles(bundle).empty(), "no swap lock before an update");
   const auto executable = bundle / "Contents" / "MacOS" / "CrossDesk";
   Expect(!SwapInProgress(executable), "no swap in progress before an update");
   {
     SwapLock lock(bundle);
+    Expect(lock.path().parent_path() == bundle.parent_path() && SwapLockFiles(bundle).size() == 1,
+           "the swap lock sits next to the bundle");
     Expect(SwapLockHeld(bundle) && OtherProcessSeesLock(bundle), "a held swap lock is seen by every process");
     // Đường MaintenanceActive dùng: từ executable bên trong bundle, như lúc CrossDesk khởi động.
     Expect(SwapInProgress(executable), "a launch from inside the bundle sees the swap in progress");
     Expect(!SwapInProgress(bundle / "Contents" / "Helpers" / "CrossDesk") &&
                !SwapInProgress(bundle.parent_path() / "CrossDesk"),
            "a path outside Contents/MacOS of a bundle never reports a swap");
-    bool refused = false;
-    try {
-      SwapLock second(bundle, std::chrono::milliseconds(200));
-    } catch (const BundleInstallError& error) {
-      refused = error.failure() == BundleFailure::kSwapFailed;
-    }
-    Expect(refused, "a second update cannot take a held swap lock");
+    Expect(SwapLockRefused(bundle, std::chrono::milliseconds(200)), "a second update cannot take a held swap lock");
+    LockHolder other(bundle, std::chrono::milliseconds(300));
+    Expect(!other.held(), "an update in another process cannot take a held swap lock");
+    Expect(SwapLockHeld(bundle) && OtherProcessSeesLock(bundle) && SwapLockFiles(bundle).size() == 1,
+           "the lock stays held, and the refused update leaves no file behind");
   }
-  Expect(!SwapLockHeld(bundle) && !fs::exists(lock_path), "releasing the swap lock removes its file");
+  Expect(!SwapLockHeld(bundle) && SwapLockFiles(bundle).empty(), "releasing the swap lock removes its file");
+  {
+    // Tiến trình con sinh bằng fork không thừa kế khoá fcntl: nó phải hỏi tệp, không hỏi bảng khoá
+    // trong bộ nhớ chép từ cha. Xoá tệp khoá đi thì nó không còn thấy gì.
+    SwapLock lock(bundle);
+    fs::remove(lock.path());
+    Expect(SwapLockHeld(bundle) && !OtherProcessSeesLock(bundle),
+           "a forked child asks the lock files, not the lock table it copied from its parent");
+  }
   {
     // Người dùng khác phải đọc được tệp khoá để lần mở CrossDesk của họ thấy nó, kể cả khi người
     // cập nhật có umask 077.
@@ -763,32 +941,12 @@ void TestSwapLock(Fixture& fixture) {
     SwapLock lock(bundle);
     umask(previous);
     struct stat info {};
-    Expect(stat(lock_path.c_str(), &info) == 0 && (info.st_mode & 0777) == 0644,
+    Expect(stat(lock.path().c_str(), &info) == 0 && (info.st_mode & 0777) == 0644,
            "the swap lock file is readable by every user even under umask 077");
   }
-  {
-    LockHolder holder(bundle);
-    Expect(holder.held() && SwapLockHeld(bundle), "a lock held by another updater blocks launches");
-    holder.Crash();
-    Expect(fs::exists(lock_path) && !SwapLockHeld(bundle),
-           "an updater that dies releases its lock; the file it leaves blocks nothing");
-  }
-  {
-    SwapLock lock(bundle);
-    Expect(SwapLockHeld(bundle), "a new update takes over a lock file left by a dead updater");
-  }
-  Expect(!fs::exists(lock_path), "the taken-over lock file is removed on release");
-  // Một FIFO đặt sẵn ở tên khoá không được làm lần mở app bị treo, cũng không được coi là khoá.
-  Expect(mkfifo(lock_path.c_str(), 0644) == 0, "create a FIFO at the lock path");
-  Expect(!SwapLockHeld(bundle), "a FIFO at the lock path is not a held lock and does not hang");
-  bool refused = false;
-  try {
-    SwapLock lock(bundle);
-  } catch (const BundleInstallError& error) {
-    refused = error.failure() == BundleFailure::kSwapFailed;
-  }
-  Expect(refused, "an update refuses a FIFO at the lock path");
-  fs::remove(lock_path);
+  TestLeftoverLockFiles(bundle);
+  TestPlantedLockFiles(bundle);
+  TestSwapLockRace(bundle);
 }
 
 void TestStaleStaging(Fixture& fixture) {
@@ -925,7 +1083,7 @@ int RunSmoke(const fs::path& previous, const fs::path& package, const std::strin
          CommitBundle(staged, checks);
          DiscardBackup(staged);
        });
-  ok = ok && StagingDirectories(parent).empty() && !fs::exists(SwapLockPath(bundle)) &&
+  ok = ok && StagingDirectories(parent).empty() && SwapLockFiles(bundle).empty() &&
        BundleFingerprint(bundle) != old_fingerprint && SignedTeam(bundle) == team;
   std::cout << "smoke: final " << BundleVersion(bundle) << " build " << BundleBuild(bundle) << ", team "
             << (SignedTeam(bundle) == team ? "matches" : "differs") << '\n';

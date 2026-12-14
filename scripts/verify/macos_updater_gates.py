@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Cổng lớp 1 (cập nhật macOS hỏi mật khẩu admin, 2026-11-29 và 2026-12-02).
 
 macos-no-admin-prompt (tĩnh, mọi nền tảng): mã cập nhật không còn đường nào mở hộp thoại mật khẩu
@@ -57,7 +56,7 @@ BUNDLE_SEED = 20261214
 BUNDLE_ROUNDS = 24
 
 # Chuỗi và chú thích C/C++: chú thích bị xoá (giữ xuống dòng cho số dòng), chuỗi giữ nguyên.
-CXX_TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.S)
+CXX_TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.DOTALL)
 
 
 def strip_cxx_comments(text):
@@ -147,11 +146,12 @@ def gate_macos_bundle_install(context):
         command = [compiler, "-std=c++20", "-O1", "-w", f"-I{root / 'apps/desktop/src'}",
                    str(root / BUNDLE_TEST), str(root / BUNDLE_INSTALL),
                    "-framework", "Security", "-framework", "CoreFoundation", "-o", str(binary)]
-        built = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600)
+        built = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600,
+                               check=False)
         if built.returncode != 0:
             return [f"cannot build {BUNDLE_TEST}: " + "\n".join(built.stderr.strip().splitlines()[:25])]
         result = subprocess.run([str(binary), "--seed", str(BUNDLE_SEED), "--rounds", str(BUNDLE_ROUNDS)],
-                                capture_output=True, text=True, errors="replace", timeout=900)
+                                capture_output=True, text=True, errors="replace", timeout=900, check=False)
     if result.returncode != 0:
         lines = (result.stderr or result.stdout).strip().splitlines()
         return [f"{BUNDLE_TEST} exited {result.returncode}"] + lines[:40]
