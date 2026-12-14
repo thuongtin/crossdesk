@@ -17,6 +17,7 @@
 #include "bench_metrics.h"
 #include "bench_private_directory.h"
 
+using crossdesk::impairment::CreateOwnerOnlyDirectory;
 using crossdesk::impairment::CreatePrivateDirectory;
 using crossdesk::impairment::DecodedFrame;
 using crossdesk::impairment::DeliveryMetrics;
@@ -233,6 +234,17 @@ bool PrivateDirectoryNeverReusesAPath() {
 #ifndef _WIN32
   ok &= Expect((fs::status(root).permissions() & fs::perms::all) == fs::perms::owner_all,
                "private directory is readable or writable by other users");
+#endif
+#ifndef _WIN32
+  // Thư mục phải riêng tư ngay lúc tạo chứ không đợi lần đổi quyền sau đó; umask 0 là ca xấu nhất.
+  const mode_t old_mask = ::umask(0);
+  const fs::path early = root / "early";
+  const bool early_made = CreateOwnerOnlyDirectory(early);
+  const auto early_mode = fs::status(early).permissions() & fs::perms::all;
+  ::umask(old_mask);
+  ok &= Expect(early_made && early_mode == fs::perms::owner_all,
+               "private directory is open to other users between mkdir and chmod");
+  ok &= Expect(!CreateOwnerOnlyDirectory(early), "an existing directory was taken as new");
 #endif
   const fs::path decoy = root / "decoy";
   fs::create_directory(decoy);

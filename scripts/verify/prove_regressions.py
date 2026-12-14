@@ -670,8 +670,12 @@ SCENARIOS = [
      [replace(BENCH_METRICS, "  return !constant_capture || (capture_tick && !content_changed);\n",
               "  return true;\n")], None),
     ("cpp/bench_metrics_test", 5, "bench file-load directory that reuses a path another user planted",
-     [replace(BENCH_PRIVATE_DIRECTORY, "    if (!std::filesystem::create_directory(candidate, ec) || ec) continue;\n",
-              "    std::filesystem::create_directories(candidate, ec);\n    if (ec) continue;\n")], None),
+     [replace(BENCH_PRIVATE_DIRECTORY, "    if (!CreateOwnerOnlyDirectory(candidate)) continue;\n",
+              "    std::error_code made;\n    std::filesystem::create_directories(candidate, made);\n"
+              "    if (made) continue;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load directory created open and narrowed afterwards (symlink window)",
+     [replace(BENCH_PRIVATE_DIRECTORY, "  return ::mkdir(path.c_str(), S_IRWXU) == 0;\n",
+              "  std::error_code ec;\n  return std::filesystem::create_directory(path, ec) && !ec;\n")], None),
     ("cpp/bench_metrics_test", 5, "bench that puts the file load under the fixed log directory",
      [replace(IMPAIRMENT_BENCH, "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,\n",
               "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer,\n"
