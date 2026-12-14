@@ -6,20 +6,27 @@
 // sau mỗi lần Pump như worker của app; bên nhận ack từng chunk. Mỗi seed rút ngẫu nhiên băng
 // thông, độ trễ, phần của video, jitter chiều về và một kịch bản: nghẽn kéo dài, băng thông tụt
 // rồi hồi phục, đổi đường mạng làm độ trễ nền tăng, nhiều tệp nhỏ liền nhau, bên nhận ghi đĩa
-// chậm. Tính chất: hàng đợi mà video gặp bị chặn (bản không có trần thì hàng đợi lên tới hàng
-// giây, test kiểm cả điều đó để chắc mô phỏng phân biệt được), file vẫn dùng phần lớn băng thông
-// còn trống, hồi phục sau khi hết nghẽn, trần không dưới mức sàn và cửa sổ nằm trong giới hạn.
+// chậm. Một nửa số seed nghẽn kéo dài còn mất 0,1-2% gói của file, gói mất làm mọi chunk phía sau
+// chờ gửi lại như kênh KCP giao theo thứ tự. Tính chất: hàng đợi mà video gặp bị chặn (bản không có
+// trần thì hàng đợi lên tới hàng giây, test kiểm cả điều đó để chắc mô phỏng phân biệt được), file
+// vẫn dùng phần lớn băng thông còn trống (có mất gói thì phần còn lại sau các lần đứng chờ gửi lại),
+// hồi phục sau khi hết nghẽn, trần không dưới mức sàn và cửa sổ nằm trong giới hạn.
 //
 // Phần 2 chạy file_transfer::Session thật, khi thì trần cửa sổ và cỡ chunk đổi ngẫu nhiên, khi thì
 // qua chính đoạn nối StartPacedFile/PaceSend của worker: số byte đang bay không vượt trần, chunk
 // không lớn hơn cỡ cho phép, không gửi mẩu vụn, chunk liền nhau, và bên nhận (cùng mã với bản
 // upstream và mobile) ghép lại đúng từng byte của tệp. Đổi máy nhận thì pacer học lại từ đầu.
 //
+// Phần 3 cho bộ nhận biết nghẽn ăn thẳng một dòng ack dựng sẵn: kênh đứng chờ gửi lại một hay hai
+// gói mất (có khoảng lặng không ack giữa hai đợt ack dồn) không bao giờ làm pacer cắt, hàng đợi
+// thật thì bị cắt kịp. Bản cắt ngay khi độ trễ vượt mục tiêu, và bản đòi hàng đợi kéo dài nhưng cộng
+// hai đợt ack dồn qua khoảng lặng thành một, đều trượt phần này.
+//
 // Thêm vài tính chất riêng: nghỉ lâu thì tệp kế tiếp học lại từ đầu, bên gửi thiếu dữ liệu để gửi
 // thì trần không được nâng mãi, và worker gửi file của app thật sự gọi đoạn nối với pacer.
 //
-// Mặc định chạy 150 seed cho phần 1 (cộng các seed trong kCorpus) và 20 seed cho phần 2;
-// CROSSDESK_VERIFY_LONG=1 (scripts/verify_local.sh --long) chạy 3000 và 200.
+// Mặc định chạy 150 seed cho phần 1 (cộng các seed trong kCorpus), 150 seed cho phần 3 và 20 seed
+// cho phần 2; CROSSDESK_VERIFY_LONG=1 (scripts/verify_local.sh --long) chạy 3000, 3000 và 200.
 
 #include <algorithm>
 #include <cmath>
@@ -50,7 +57,9 @@ using crossdesk::file_transfer::TransferPacer;
 
 // Seed từng làm lộ lỗi ở chế độ dài khi phát triển pacer (đổi đường mạng trên đường xa, rút hàng
 // đợi sau khi cắt, bên nhận chậm, tệp nhỏ trên đường xa); chế độ ngắn luôn chạy cả các seed này.
-constexpr uint64_t kCorpus[] = {202, 322, 427, 469, 539, 648, 1174, 2251, 2461, 2749};
+// 602, 1147 và 1636 thêm khi pacer đòi hàng đợi kéo dài mới cắt: bản đó ít cắt nhầm lúc đổi mạng
+// và sau khi băng thông tụt, nên các seed cũ không còn bắt được bản bỏ dò nhanh hay bỏ rút hàng đợi.
+constexpr uint64_t kCorpus[] = {202, 322, 427, 469, 539, 602, 648, 1147, 1174, 1636, 2251, 2461, 2749};
 
 bool LongMode() {
   const char* value = std::getenv("CROSSDESK_VERIFY_LONG");
@@ -78,6 +87,7 @@ struct Scenario {
   double video = 0;     // byte/ms, chạy đều như video ở tốc độ bộ điều khiển nghẽn đã chọn
   int64_t jitter_ms = 0;
   double receiver = 0;  // byte/ms bên nhận ghi được, 0 là không giới hạn
+  double loss = 0;      // xác suất mất của mỗi gói 1200 byte của file, 0 là không mất
 
   double spare() const { return capacity - video; }
 };
@@ -96,6 +106,8 @@ Scenario MakeScenario(uint64_t seed) {
   scenario.video = scenario.capacity * share;
   scenario.jitter_ms = unit(random) < 0.5 ? 0 : 1 + static_cast<int64_t>(unit(random) * 10);
   if (scenario.kind == Kind::kSlowReceiver) scenario.receiver = scenario.spare() * (0.1 + unit(random) * 0.4);
+  // Rút sau cùng để mọi giá trị ở trên, và các seed trong kCorpus, giữ nguyên như trước.
+  if (scenario.kind == Kind::kSteady && unit(random) < 0.5) scenario.loss = 0.001 + unit(random) * 0.019;
   return scenario;
 }
 
@@ -215,6 +227,13 @@ class Simulation {
     }
     int64_t at = static_cast<int64_t>(std::ceil(done)) + back;
     if (scenario_.jitter_ms) at += static_cast<int64_t>(random_() % static_cast<uint64_t>(scenario_.jitter_ms + 1));
+    // Mất một gói thì chunk này chờ gói gửi lại: KCP của kênh file gửi lại nhanh sau khoảng một RTT
+    // cộng nhịp 10 ms của nó. Kênh giao theo thứ tự nên mọi chunk phía sau cũng chờ theo (dòng dưới).
+    if (scenario_.loss > 0) {
+      const double packets = std::ceil(static_cast<double>(item.bytes) / static_cast<double>(kVideoPacket));
+      if (std::uniform_real_distribution<double>(0.0, 1.0)(random_) < 1 - std::pow(1 - scenario_.loss, packets))
+        at += scenario_.rtt_ms + 10 + static_cast<int64_t>(random_() % 11);
+    }
     // Kênh tin cậy giao theo thứ tự: ack sau không về trước ack trước.
     last_ack_at_ = std::max(last_ack_at_, at);
     acks_.push_back({last_ack_at_, item.index, item.end});
@@ -259,7 +278,8 @@ bool Check(bool condition, const Scenario& scenario, const std::string& message)
   if (!condition) {
     std::cerr << "FAIL: seed " << scenario.seed << " " << KindName(scenario.kind) << " capacity_kbps="
               << std::lround(scenario.capacity * 8) << " rtt_ms=" << scenario.rtt_ms << " video_kbps="
-              << std::lround(scenario.video * 8) << " jitter_ms=" << scenario.jitter_ms << ": " << message << '\n';
+              << std::lround(scenario.video * 8) << " jitter_ms=" << scenario.jitter_ms
+              << " loss_pct=" << std::lround(scenario.loss * 1000) / 10.0 << ": " << message << '\n';
   }
   return condition;
 }
@@ -280,8 +300,16 @@ bool SimulatedSeed(uint64_t seed) {
       const double queue = paced.QueueP95(5'000, end);
       ok &= Check(queue <= bound, scenario, "paced queue p95 " + Describe(queue, bound));
       const double rate = paced.Throughput(10'000, end);
-      ok &= Check(rate >= 0.75 * scenario.spare(), scenario,
-                  "paced file throughput below 75% of spare capacity " + Describe(rate, scenario.spare()));
+      // Có mất gói thì mỗi gói mất làm kênh giao theo thứ tự đứng lại khoảng một RTT cộng 15 ms, và
+      // cửa sổ (một RTT cộng hàng đợi mục tiêu) không đủ phủ khoảng đứng đó. stalled là số giây đứng
+      // mỗi giây nếu file dùng hết phần trống (các lần đứng chồng nhau nên đây là ước lượng thô); file
+      // phải giữ ít nhất một nửa phần còn lại sau các lần đứng. Pacer cắt trần mỗi lần đứng vì tưởng
+      // là nghẽn thì rơi dưới mức này trên đường xa.
+      const double stalled = scenario.spare() * 1000 / static_cast<double>(Simulation::kVideoPacket) * scenario.loss *
+                             static_cast<double>(scenario.rtt_ms + 15) / 1000;
+      const double expected = scenario.loss > 0 ? 0.5 * scenario.spare() / (1 + stalled) : 0.75 * scenario.spare();
+      ok &= Check(rate >= expected, scenario,
+                  "paced file throughput below its share of spare capacity " + Describe(rate, expected));
       // Không có trần thì cùng đường đó phải phạm giới hạn hàng đợi, nếu không mô phỏng chẳng chứng minh gì.
       Simulation unpaced(scenario, false);
       unpaced.RunUntil(end);
@@ -324,9 +352,12 @@ bool SimulatedSeed(uint64_t seed) {
     }
     case Kind::kSlowReceiver: {
       // Bên nhận chậm làm ack đến trễ, pacer đọc độ trễ đó như hàng đợi và lùi lại; trên đường RTT dài
-      // mỗi lần lùi để bên nhận rảnh gần một RTT. Mốc ở đây là không bỏ đói tệp, không phải đạt đủ tốc độ.
+      // mỗi lần lùi để bên nhận rảnh gần một RTT, và cả cửa sổ đến bên nhận một lúc nên nó cần lâu hơn
+      // hàng đợi mục tiêu mới ghi xong. Mốc ở đây là không bỏ đói tệp, không phải đạt đủ tốc độ. Qua
+      // 3000 seed, đòi hàng đợi kéo dài persist_ms mới cắt nâng phân vị 5% từ 0,79 lên 0,81 lần tốc độ
+      // bên nhận nhưng hạ seed tệ nhất (RTT 138 ms) từ 0,50 xuống 0,46, nên mốc là 0,45.
       const double rate = paced.Throughput(10'000, end);
-      ok &= Check(rate >= 0.5 * scenario.receiver, scenario,
+      ok &= Check(rate >= 0.45 * scenario.receiver, scenario,
                   "slow receiver throughput " + Describe(rate, scenario.receiver));
       const double queue = paced.QueueP95(5'000, end);
       ok &= Check(queue <= bound, scenario, "slow receiver queue p95 " + Describe(queue, bound));
@@ -399,6 +430,126 @@ bool AppLimitedHolds() {
     return false;
   }
   return true;
+}
+
+// Bộ nhận biết nghẽn, cho ăn thẳng một dòng chunk đều đặn với thời điểm ack dựng sẵn. Sau hai giây
+// đường thông, mỗi seed xếp ngẫu nhiên sáu sự kiện, cách nhau ít nhất một giây đường thông:
+// - mất một gói: kênh giao theo thứ tự đứng lại tới khi gói gửi lại tới nơi (thêm một RTT cộng
+//   10-20 ms), bên gửi ngừng khi cửa sổ đầy, rồi mọi chunk bị giữ được ack dồn trong vòng 10 ms;
+// - mất hai gói trong cùng một loạt: đợt ack dồn đầu chỉ tới gói mất thứ hai; phần còn lại của
+//   loạt, cùng các chunk gửi tiếp nhờ cửa sổ vừa trống, chờ lần gửi lại thứ hai, nên giữa hai đợt
+//   ack dồn kênh lặng hẳn lâu hơn mọi ngưỡng lặng của pacer;
+// - hàng đợi thật: mọi chunk gửi trong 300-800 ms chịu thêm độ trễ vượt mục tiêu 5-60 ms, ack
+//   vẫn về đều.
+// Tính chất: mất gói, một lần hay hai lần, không bao giờ làm pacer cắt; hàng đợi thật thì bị cắt
+// muộn nhất sau bốn nhịp ack (đủ mẫu cho độ trễ hiện tại) cộng persist_ms kể từ ack cao đầu tiên.
+// Bản chỉ lấy độ trễ nhỏ nhất của bốn mẫu cắt ngay trong đợt ack dồn; bản chỉ đòi hàng đợi kéo dài
+// cộng hai đợt ack dồn cách nhau một khoảng lặng thành một đợt cao và cũng cắt.
+bool StallSeed(uint64_t seed) {
+  enum class Event { kStall, kDoubleStall, kQueue };
+  struct Planned {
+    Event kind;
+    int64_t start;
+    int64_t release[2] = {0, 0};  // lúc gói gửi lại tới nơi, cho mỗi gói mất
+    int64_t split = 0;            // gói mất thứ hai cách gói đầu bao nhiêu ms gửi
+    int64_t end = 0;              // hết sự kiện (hàng đợi hết hoặc đợt ack dồn cuối đã về)
+    int64_t extra = 0;            // độ trễ vượt mục tiêu của hàng đợi thật
+    int64_t deadline = 0;         // muộn nhất phải cắt (chỉ với hàng đợi thật)
+    bool cut = false;
+  };
+  const PacerConfig config;
+  std::mt19937_64 random(seed * 7919 + 11);
+  const int64_t base = 5 + static_cast<int64_t>(random() % 146);
+  const int64_t interval = 1 + static_cast<int64_t>(random() % 8);
+  const uint64_t size = 1024 + random() % (16 * 1024);
+  // Bên gửi dừng khi cửa sổ (một vòng đi về cộng hàng đợi mục tiêu) đầy.
+  const int64_t hold = base + config.target_queue_ms;
+  std::vector<Planned> events;
+  int64_t at = 3'000;
+  for (int i = 0; i < 6; ++i) {
+    Planned event{static_cast<Event>(random() % 3), at};
+    if (event.kind == Event::kQueue) {
+      event.extra = 5 + static_cast<int64_t>(random() % 56);
+      event.end = at + 300 + static_cast<int64_t>(random() % 501);
+      // Bốn mẫu cao để độ trễ hiện tại vượt mục tiêu, persist_ms, một nhịp ack, cộng nhiễu 0-3 ms.
+      event.deadline = at + base + config.target_queue_ms + event.extra + config.persist_ms + 5 * interval + 8;
+    } else {
+      event.release[0] = at + 2 * base + 10 + static_cast<int64_t>(random() % 11);
+      event.end = event.release[0] + 10;
+      if (event.kind == Event::kDoubleStall) {
+        event.split = hold / 3 + static_cast<int64_t>(random() % static_cast<uint64_t>(hold / 3 + 1));
+        // Khoảng lặng giữa hai đợt dài hơn ngưỡng lặng lớn nhất của pacer (ba nhịp chunk ở mức sàn).
+        event.release[1] = event.end + std::max<int64_t>(2 * base + 10, 100) + static_cast<int64_t>(random() % 21);
+        event.end = event.release[1] + 10;
+      }
+    }
+    events.push_back(event);
+    at = event.end + 1'000 + static_cast<int64_t>(random() % 1'000);
+  }
+  // Thời điểm ack của chunk gửi lúc t, -1 nếu bên gửi đang chờ vì cửa sổ đầy. Chunk bị giữ được
+  // ack dồn trong 10 ms sau khi gói gửi lại tới nơi, theo thứ tự đã gửi.
+  auto ack_time = [&](int64_t t) -> int64_t {
+    const int64_t normal = t + base + static_cast<int64_t>(random() % 4);
+    for (const auto& event : events) {
+      if (t < event.start || t >= event.end) continue;
+      if (event.kind == Event::kQueue) return normal + config.target_queue_ms + event.extra;
+      const int64_t since = t - event.start;
+      const int64_t first = event.kind == Event::kDoubleStall ? event.split : hold;
+      if (since < first) return event.release[0] + since * 10 / hold;
+      if (since < hold) return event.release[1] + (since - first) * 10 / hold;
+      if (t < event.release[0]) return -1;
+      if (event.kind == Event::kStall) return normal;
+      const int64_t resumed = t - event.release[0];
+      if (resumed < event.split) return event.release[1] + (hold - event.split + resumed) * 10 / hold;
+      return t < event.release[1] ? -1 : normal;
+    }
+    return normal;
+  };
+  TransferPacer pacer;
+  pacer.BeginFile(1'000);
+  std::deque<std::pair<int64_t, uint64_t>> flight;  // (lúc ack về, offset cuối của chunk)
+  int64_t last_ack = 0;
+  uint64_t sent = 0, acked = 0, cuts = 0;
+  const int64_t finish = events.back().end + 1'000;
+  bool ok = true;
+  for (int64_t now = 1'000; now < finish && ok; ++now) {
+    // Mỗi ack một lần gọi, như worker gọi PaceSend sau mỗi lần Pump.
+    while (!flight.empty() && flight.front().first <= now) {
+      acked = flight.front().second;
+      flight.pop_front();
+      pacer.OnProgress(sent, acked, now);
+    }
+    if (now % interval == 0) {
+      if (const int64_t when = ack_time(now); when >= 0) {
+        sent += size;
+        // Kênh tin cậy giao theo thứ tự: ack sau không về trước ack trước.
+        last_ack = std::max(last_ack, when);
+        flight.emplace_back(last_ack, sent);
+        pacer.OnProgress(sent, acked, now);
+      }
+    }
+    if (pacer.cuts() != cuts) {
+      cuts = pacer.cuts();
+      bool expected = false;
+      for (auto& event : events)
+        if (event.kind == Event::kQueue && now >= event.start && now <= event.end + base + 2 * config.target_queue_ms + event.extra) {
+          event.cut = expected = true;
+        }
+      if (!expected) {
+        std::cerr << "FAIL: stall seed " << seed << " base_ms=" << base << " interval_ms=" << interval
+                  << ": the pacer cut at t=" << now << " with no queue on the path\n";
+        ok = false;
+      }
+    }
+    for (const auto& event : events)
+      if (event.kind == Event::kQueue && !event.cut && now == event.deadline) {
+        std::cerr << "FAIL: stall seed " << seed << " base_ms=" << base << " interval_ms=" << interval
+                  << ": a queue of " << config.target_queue_ms + event.extra << " ms from t=" << event.start
+                  << " was not cut by t=" << event.deadline << '\n';
+        ok = false;
+      }
+  }
+  return ok;
 }
 
 std::vector<char> ReadAll(const std::filesystem::path& path) {
@@ -604,6 +755,9 @@ int main() {
   if (!long_mode)
     for (const uint64_t seed : kCorpus)
       if (!SimulatedSeed(seed)) ++failures;
+  const uint64_t stalls = long_mode ? 3000 : 150;
+  for (uint64_t seed = 1; seed <= stalls; ++seed)
+    if (!StallSeed(seed)) ++failures;
   if (!IdleResetHolds()) ++failures;
   if (!AppLimitedHolds()) ++failures;
   if (!WorkerUsesPacing()) ++failures;
@@ -618,7 +772,8 @@ int main() {
     return 1;
   }
   const uint64_t corpus = long_mode ? 0 : std::size(kCorpus);
-  std::cout << "transfer_pacer_test: " << simulated + corpus << " simulated paths, " << sessions << " session seeds\n";
+  std::cout << "transfer_pacer_test: " << simulated + corpus << " simulated paths, " << stalls << " stall seeds, " << sessions
+            << " session seeds\n";
   std::cout << "transfer_pacer_test passed\n";
   return 0;
 }

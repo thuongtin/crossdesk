@@ -18,12 +18,19 @@
 // bao giờ nhảy thẳng lên cửa sổ 6 MiB: byte đã đưa cho MiniRTC không lấy lại được, và bench cho thấy
 // một đợt dồn như vậy trên đường hẹp làm bộ điều khiển nghẽn của video sập rồi không hồi phục.
 //
+// Kênh file giao theo thứ tự, nên mất gói cũng làm độ trễ của chunk tăng vọt: các chunk sau gói mất
+// chờ gói gửi lại rồi được ack dồn một lúc. Vì vậy hàng đợi phải cao liên tục một khoảng mới tính là
+// nghẽn, và một khoảng lặng không có ack dài hơn hẳn nhịp ack thường lệ cắt đứt chuỗi đó: hai loạt
+// ack dồn sau hai lần mất gói không được cộng thành một hàng đợi kéo dài.
+//
 // Không đổi giao thức: mọi bên nhận đều ack từng chunk và nhận chunk mọi kích thước (kể cả bản
 // upstream và mobile), nên chỉ bên gửi thay đổi. Trần không xuống dưới mức sàn để file luôn tiến.
 //
 // Không có khoá: mỗi phiên chỉ có một luồng gửi file, và luồng đó gọi mọi hàm của pacer.
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <utility>
@@ -34,6 +41,13 @@ struct PacerConfig {
   // Hàng đợi được phép thêm vào trên độ trễ nền trước khi coi là nghẽn. Bộ điều khiển nghẽn của
   // video lùi khi độ trễ tăng vài chục ms, nên file phải lùi trước nó.
   int64_t target_queue_ms = 20;
+  // Hàng đợi phải vượt mục tiêu liên tục trong khoảng này mới tính là nghẽn. Kênh file giao theo
+  // thứ tự, nên một gói mất làm mọi chunk phía sau chờ gói gửi lại rồi được ack dồn một lúc: cả loạt
+  // ack đó mang độ trễ cao nhưng đến gần như cùng lúc, và vòng kế tiếp lại bình thường. Hàng đợi
+  // thật thì kéo dài, các ack đến sau vẫn mang độ trễ cao. Bench đo được, cùng quy tắc khoảng lặng
+  // trong OnDelay: hồ sơ wan (mất 0,2% gói, RTT 40 ms) tăng từ khoảng 8,2 lên 12,5 Mbps, hồ sơ lossy
+  // (mất 2% gói theo chùm) từ khoảng 1,3 lên 3,2-4,6 Mbps, độ trễ video không tăng.
+  int64_t persist_ms = 20;
   // Mức nền là độ trễ nhỏ nhất trong khoảng này. Khoảng ngắn để theo kịp khi đổi đường mạng (Wi-Fi
   // sang 4G làm độ trễ nền tăng hẳn); hàng đợi do chính file gây ra vẫn được đo đúng vì mỗi lần cắt
   // trần thì hàng đợi rút hết và độ trễ về lại mức nền.
@@ -85,6 +99,7 @@ class TransferPacer {
     last_sent_ = last_acked_ = 0;
     cut_guard_ = grow_guard_ = 0;
     draining_ = false;
+    high_since_ms_ = -1;
     ramp_start_ms_ = now_ms_ = now_ms;
   }
 
@@ -99,6 +114,8 @@ class TransferPacer {
     if (acked <= last_acked_) return;
     total_acked_ += acked - last_acked_;
     last_acked_ = acked;
+    if (last_ack_ms_ >= 0) gaps_[gap_count_++ % gaps_.size()] = now_ms - last_ack_ms_;
+    last_ack_ms_ = now_ms;
     // Đếm cộng dồn qua các tệp để tốc độ đo được không mất khi sang tệp kế tiếp của thư mục. Giữ
     // lại mốc mới nhất còn cũ hơn khoảng đo, để ack thưa (đường hẹp, bên nhận chậm) vẫn đo được.
     acks_.emplace_back(now_ms, total_acked_);
@@ -160,6 +177,14 @@ class TransferPacer {
     queue_ms_ = *std::min_element(recent_.begin(), recent_.end()) - base_ms_;
     const uint64_t delivered = DeliveredRate();
     if (queue_ms_ > config_.target_queue_ms) {
+      // Khoảng lặng không có ack nào dài hơn hẳn nhịp ack thường lệ là kênh đang chờ gửi lại một gói
+      // mất, không phải hàng đợi: nút cổ chai có hàng đợi, kể cả bên nhận ghi đĩa chậm, vẫn trả ack
+      // đều theo tốc độ của nó. Mẫu cao trước và sau khoảng lặng thuộc hai loạt ack dồn khác nhau nên
+      // không cộng thành một đợt.
+      const int64_t stall_ms = std::max(config_.persist_ms, 3 * TypicalAckGapMs());
+      if (high_since_ms_ < 0 || now_ms - last_sample_ms_ > stall_ms) high_since_ms_ = now_ms;
+      last_sample_ms_ = now_ms;
+      if (now_ms - high_since_ms_ < config_.persist_ms) return;
       congested_ = true;
       // Mỗi vòng ack chỉ cắt một lần: các ack còn lại của vòng đó mang cùng hàng đợi cũ.
       if (acked < cut_guard_) return;
@@ -172,6 +197,8 @@ class TransferPacer {
       ++cuts_;
       return;
     }
+    high_since_ms_ = -1;
+    last_sample_ms_ = now_ms;
     if (queue_ms_ * 2 > config_.target_queue_ms) return;
     congested_ = false;
     if (acked < grow_guard_) return;
@@ -187,6 +214,17 @@ class TransferPacer {
       step = std::min(step, static_cast<double>(delivered) * half / static_cast<double>(base_ms_ + config_.target_queue_ms));
     }
     rate_ = std::min(config_.max_rate, rate_ + std::max<uint64_t>(config_.floor_rate / 4, static_cast<uint64_t>(step)));
+  }
+
+  // Nhịp ack thường lệ: trung vị các khoảng cách gần nhất giữa hai lần nhận ack, 0 khi chưa có.
+  // Trung vị chứ không phải trung bình, để chính các khoảng lặng chờ gửi lại không kéo nhịp lên.
+  int64_t TypicalAckGapMs() const {
+    const size_t count = std::min(gap_count_, gaps_.size());
+    if (count == 0) return 0;
+    auto sorted = gaps_;
+    std::nth_element(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(count / 2),
+                     sorted.begin() + static_cast<std::ptrdiff_t>(count));
+    return sorted[count / 2];
   }
 
   uint64_t DeliveredRate() const {
@@ -205,6 +243,14 @@ class TransferPacer {
   bool slow_start_ = true;
   int64_t last_activity_ms_ = 0;
   int64_t delay_ms_ = 0;
+  // Lúc hàng đợi bắt đầu vượt mục tiêu trong đợt cao hiện tại, -1 khi hàng đợi đang thấp.
+  int64_t high_since_ms_ = -1;
+  // Lúc nhận mẫu độ trễ gần nhất, để nhận ra khoảng lặng không có ack.
+  int64_t last_sample_ms_ = 0;
+  // Lúc nhận ack gần nhất (-1 khi chưa có) và vòng các khoảng cách gần nhất giữa hai lần nhận ack.
+  int64_t last_ack_ms_ = -1;
+  std::array<int64_t, 16> gaps_{};
+  size_t gap_count_ = 0;
   // Lúc bắt đầu tệp hiện tại khi chưa có ack nào của tệp đó (-1 khi đã có), và lần gọi gần nhất.
   int64_t ramp_start_ms_ = -1, now_ms_ = 0;
   uint64_t total_acked_ = 0;
