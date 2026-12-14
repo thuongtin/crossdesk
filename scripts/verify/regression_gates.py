@@ -29,6 +29,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
     thấy hình, input hay clipboard                   (release_smoke_gates.py)
  19 Hình của phiên không vừa máy đang xem         -> session-viewport-wiring (display_gates.py)
  20 Input sang máy kia sai hoặc mất               -> input-frames, input-frame-wiring (input_gates.py)
+ 21 Màn hình HDR của host Windows bị bạc màu      -> hdr-capture-wiring (display_gates.py)
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
@@ -1989,7 +1990,7 @@ import gui_smoke_gates  # noqa: E402,F401
 import wake_gates  # noqa: E402,F401
 # Các cổng lớp 18: smoke phát hành hai bản app nối với nhau và các chốt giữ nó khỏi thiết bị thật.
 import release_smoke_gates  # noqa: E402,F401
-# Cổng lớp 19 giữ phần nối dây giới hạn hình theo cửa sổ phiên.
+# Cổng lớp 19 và 21: giới hạn hình theo cửa sổ phiên, quy đổi màn hình HDR của host Windows.
 import display_gates  # noqa: E402,F401
 # Các cổng lớp 20: khung input nhị phân và cách chọn nó theo từng máy.
 import input_gates  # noqa: E402,F401

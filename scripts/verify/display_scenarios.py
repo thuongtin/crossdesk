@@ -1,8 +1,13 @@
-"""Kịch bản chứng minh đỏ của lớp 19 (hình không vừa máy đang xem), nằm riêng như release_smoke_scenarios.py."""
+"""Kịch bản chứng minh đỏ của lớp 19 (hình không vừa máy đang xem) và 21 (màn hình HDR bạc màu).
+
+Nằm riêng như release_smoke_scenarios.py.
+"""
 
 APP = "apps/desktop/src"
 VIEWPORT = f"{APP}/gui/rendering/session_viewport.h"
 GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
+CAPTURE = f"{APP}/platform/windows/screen_capturer"
+TONE_MAP = f"{CAPTURE}/hdr_tone_map_math.h"
 
 
 def replace(path, old, new):
@@ -47,4 +52,29 @@ SCENARIOS = [
     ("session-viewport-wiring", 19, "bound sent to hosts that do not support it",
      [replace(GUI_APPLICATION, "session_viewport::ApplyBound(demand, props->preview_resolution_supported_, resolution);",
               "session_viewport::ApplyBound(demand, true, resolution);")], None),
+    ("cpp/hdr_tone_map_test", 21, "half decoder that only builds on Windows (before this change)",
+     [replace(TONE_MAP, "#include <algorithm>\n", "#include <DirectXPackedVector.h>\n#include <algorithm>\n")], None),
+    ("cpp/hdr_tone_map_test", 21, "half decoder that drops subnormal shadows",
+     [replace(TONE_MAP, "static_cast<float>(mantissa) * 0x1p-24f", "0.0f")], None),
+    ("cpp/hdr_tone_map_test", 21, "NaN pixels that turn into highlights",
+     [replace(TONE_MAP, "return bits == 0x7c00u ? 1000.0f : 0.0f;", "return 1000.0f;")], None),
+    ("cpp/hdr_tone_map_test", 21, "HDR white level ignored (SDR content washed out)",
+     [replace(TONE_MAP, "    for (float& channel : rgb) channel *= inverse_white;\n",
+              "    static_cast<void>(inverse_white);\n")], None),
+    ("cpp/hdr_tone_map_test", 21, "highlights clipped one channel at a time (hue shifts)",
+     [replace(TONE_MAP, "    if (peak > knee) {", "    if (false && peak > knee) {")], None),
+    ("cpp/hdr_tone_map_test", 21, "wide colors clipped instead of moved into BT.709",
+     [replace(TONE_MAP, "    if (lowest < 0.0f) {", "    if (false) {")], None),
+    ("cpp/hdr_tone_map_test", 21, "shoulder that starts inside the SDR midtones",
+     [replace(TONE_MAP, "constexpr float knee = 0.8f;", "constexpr float knee = 0.7f;")], None),
+    ("cpp/hdr_tone_map_test", 21, "red and blue swapped",
+     [replace(TONE_MAP, "bgra8[0] = EncodeSrgbByte(rgb[2]);", "bgra8[0] = EncodeSrgbByte(rgb[0]);")], None),
+    ("hdr-capture-wiring", 21, "DXGI capture that submits the FP16 frame as it is",
+     [replace(f"{CAPTURE}/screen_capturer_dxgi.cpp", "      sdr_texture = hdr_tone_mapper_->Output();\n", "")], None),
+    ("hdr-capture-wiring", 21, "WGC capture that always asks for 8 bit frames",
+     [replace(f"{CAPTURE}/wgc_session_impl.cpp", "return hdr_white_scale_ > 0 ? DirectXPixelFormat::R16G16B16A16Float",
+              "return false ? DirectXPixelFormat::R16G16B16A16Float")], None),
+    ("hdr-capture-wiring", 21, "secure desktop that skips the tone mapping",
+     [replace(f"{CAPTURE}/secure_desktop_dxgi_capture.h", "      sdr_texture = hdr_tone_mapper_.Output();\n", "")],
+     None),
 ]

@@ -7,20 +7,34 @@
 #ifndef _HDR_TONE_MAP_MATH_H_
 #define _HDR_TONE_MAP_MATH_H_
 
-#include <DirectXPackedVector.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace crossdesk {
+
+// Giải mã half float hữu hạn không qua DirectXMath: cùng kết quả từng bit, nhưng dịch được ngoài Windows
+// nên test của phép quy đổi này chạy trên cả ba máy.
+inline float DecodeFiniteHalf(uint16_t bits) noexcept {
+  const uint32_t exponent = (bits >> 10) & 0x1fu;
+  const uint32_t mantissa = bits & 0x3ffu;
+  const uint32_t sign = static_cast<uint32_t>(bits & 0x8000u) << 16;
+  // Số dưới chuẩn là bội của 2^-24, float32 biểu diễn được chính xác.
+  if (exponent == 0) return std::copysign(static_cast<float>(mantissa) * 0x1p-24f, sign ? -1.0f : 1.0f);
+  // App Windows dịch bằng C++17 nên chưa có std::bit_cast.
+  const uint32_t single = sign | ((exponent + 112u) << 23) | (mantissa << 13);
+  float value;
+  std::memcpy(&value, &single, sizeof(value));
+  return value;
+}
 
 // Mirror the FP16 input policy of the capture shader. Positive infinity
 // represents a bright highlight. NaNs and negative infinity contribute zero.
 inline float DecodeScRgbChannel(uint16_t bits) noexcept {
   if ((bits & 0x7c00u) == 0x7c00u)
     return bits == 0x7c00u ? 1000.0f : 0.0f;
-  return DirectX::PackedVector::XMConvertHalfToFloat(bits);
+  return DecodeFiniteHalf(bits);
 }
 
 inline uint8_t EncodeSrgbByte(float linear) noexcept {
