@@ -423,6 +423,11 @@ void TestOmittedEndTags(std::mt19937& random) {
             SelectionOf("<html><body><p>a<table><tr><td>" + start + "x" + end) ==
                 "<html><body><p><table><tr><td>x</td></tr></table></p></body></html>",
         "F5 <table> closes an open <p> only outside quirks mode");
+  const std::string list = "<html><body><ul><li>a", list_end = "<li>x" + end + "</ul></body></html>";
+  CHECK(SelectionOf(list + "<div>b" + start + list_end) == "<html><body><ul><li>x</ul></body></html>" &&
+            SelectionOf(list + "<section>" + start + list_end) ==
+                "<html><body><ul><li><section><li>x</section></li></ul></body></html>",
+        "F5 <li> closes an open item across <div> but not across <section>");
   const auto maybe = [&](const std::string& close) { return Chance(random, 50) ? close : ""; };
   for (int round = 0; round < 300; ++round) {
     const int kind = Pick(random, 0, 2);
@@ -441,7 +446,8 @@ void TestOmittedEndTags(std::mt19937& random) {
         document += "<tr>";
         for (auto cells = Pick(random, 1, 3); cells; --cells) {
           const bool header = Chance(random, 50);
-          document += (header ? "<th>" : "<td>") + SafeText(random, 6) + maybe(header ? "</th>" : "</td>");
+          document += (header ? "<th>" : "<td>") + SafeText(random, 6);
+          document += maybe(header ? "</th>" : "</td>");
         }
         document += maybe("</tr>");
       }
@@ -471,7 +477,8 @@ void TestOmittedEndTags(std::mt19937& random) {
       fragment = (Chance(random, 30) ? " <!-- x -->" : "") + lead + text;
     }
     document += start + fragment + end + closes + "</body></html>";
-    CHECK(SelectionOf(document) == "<html><body>" + ancestors + fragment + closes + "</body></html>",
+    const auto expected = "<html><body>" + ancestors + fragment + closes + "</body></html>";
+    CHECK(SelectionOf(document) == expected,
           "F5 omitted end tags are closed before the selection: " + document);
   }
 }

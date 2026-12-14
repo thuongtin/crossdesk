@@ -482,11 +482,21 @@ inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::stri
   const auto close = [&](Names closes, Names stops) {
     size_t depth = open.size();
     for (size_t i = open.size(); i > 0; --i) {
-      if (in(open[i - 1].name, stops)) break;
       if (in(open[i - 1].name, closes)) depth = i - 1;
+      else if (in(open[i - 1].name, stops)) break;
     }
     return depth;
   };
+  // Phần tử "đặc biệt" của HTML trừ address, div và p (bỏ các thẻ rỗng): <li>, <dt>, <dd> không
+  // đóng ngầm mục bên ngoài chúng.
+  const Names special = {
+      "applet", "article", "aside", "blockquote", "body", "button", "caption", "center", "colgroup",
+      "dd", "details", "dir", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form",
+      "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "html", "iframe",
+      "li", "listing", "main", "marquee", "menu", "nav", "noembed", "noframes", "noscript",
+      "object", "ol", "plaintext", "pre", "script", "search", "section", "select", "style",
+      "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title",
+      "tr", "ul", "xmp"};
   const Names table_sections = {"table", "tbody", "thead", "tfoot"};
   if (in(name, {"td", "th"}))
     return close({"td", "th", "colgroup", "caption"}, {"tr", "table", "tbody", "thead", "tfoot"});
@@ -496,9 +506,8 @@ inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::stri
   if (name == "option") return close({"option"}, {"select", "datalist", "optgroup"});
   if (name == "optgroup") return close({"optgroup", "option"}, {"select", "datalist"});
   size_t depth = open.size();
-  if (name == "li") depth = close({"li"}, {"ul", "ol", "menu", "table", "td", "th", "blockquote"});
-  if (in(name, {"dt", "dd"}))
-    depth = close({"dt", "dd"}, {"dl", "table", "td", "th", "blockquote"});
+  if (name == "li") depth = close({"li"}, special);
+  if (in(name, {"dt", "dd"})) depth = close({"dt", "dd"}, special);
   const bool closes_paragraph =
       in(name, {"address", "article", "aside", "blockquote", "center", "dd", "details", "dialog",
                 "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form",
