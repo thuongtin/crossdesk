@@ -28,6 +28,7 @@
 #include <nlohmann/json.hpp>
 
 #include "minirtc.h"
+#include "rtp_defines.h"
 
 #include "bench_file_load.h"
 #include "bench_private_directory.h"
@@ -36,6 +37,11 @@
 #include "ice_candidate_rewrite.h"
 #include "still_frame_refresh.h"
 #include "udp_impairment_proxy.h"
+
+// Proxy tách byte video khỏi byte kênh dữ liệu theo payload type; hai số này phải đúng như MiniRTC dùng.
+static_assert(crossdesk::impairment::kRtpDataPayloadType == minirtc::rtp::DATA &&
+                  crossdesk::impairment::kRtpKcpPayloadType == minirtc::rtp::KCP,
+              "udp_impairment_proxy.h data payload types differ from MiniRTC rtp_defines.h");
 
 namespace {
 
@@ -201,8 +207,10 @@ struct Bench {
   std::vector<int64_t> first_decoded_us;
   // Mốc kết thúc quan sát (khác 0 khi vòng chính dừng); khung giải mã sau mốc này bị bỏ qua.
   int64_t observe_end_us = 0;
-  // Bitrate video thật sự đi qua proxy (chiều host tới viewer), mỗi phần tử là một giây sau khi nối.
+  // Bitrate mọi gói đi qua proxy (chiều host tới viewer), mỗi phần tử là một giây sau khi nối; video_kbps
+  // chỉ gồm gói RTP video ở cùng chỗ đo (ClassifyDatagram), không gồm kênh dữ liệu và tải file.
   std::vector<double> media_kbps;
+  std::vector<double> video_kbps;
   // Tải file theo từng giây: byte file viewer nhận, trần tốc độ (kbps) và cửa sổ (KiB) của pacer
   // (0 là không giới hạn), độ trễ hàng đợi pacer ước lượng.
   std::unique_ptr<FileLoad> files;
@@ -452,7 +460,8 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
                << " decoded=" << decoded << " version=" << (last ? last->version : -1)
                << " psnr=" << Fixed(last ? last->psnr : 0);
       if (options.file_mb > 0 && second < bench.file_kbps.size())
-        timeline << " file_kbps=" << Fixed(bench.file_kbps[second], 0)
+        timeline << " video_kbps=" << Fixed(bench.video_kbps[second], 0)
+                 << " file_kbps=" << Fixed(bench.file_kbps[second], 0)
                  << " rate_kbps=" << bench.rate_kbps[second] << " window_kib=" << bench.window_kib[second]
                  << " queue_ms=" << bench.queue_ms[second];
       timeline << '\n';
@@ -490,7 +499,7 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
   if (options.file_mb > 0 && bench.files) {
     // Trung bình trên khoảng tải thật, từ lúc bắt đầu tới lúc hoàn tất hoặc hết giờ đo.
     const FileLoadMetrics load =
-        MeasureFileLoad(bench.file_kbps, kbps, bench.file_start_us, bench.file_done_us);
+        MeasureFileLoad(bench.file_kbps, bench.video_kbps, bench.file_start_us, bench.file_done_us);
     std::cout << "BENCH file_mb=" << options.file_mb << " pacing=" << (options.file_pacing ? 1 : 0)
               << " file_received_mb=" << Fixed(bench.files->received() / 1048576.0)
               << " file_kbps_mean=" << Fixed(load.file_kbps, 0)
@@ -656,6 +665,7 @@ int main(int argc, char** argv) {
   int sent_frames = 0;
   int static_refreshes = 0;
   uint64_t media_bytes_mark = 0;
+  uint64_t video_bytes_mark = 0;
   uint64_t file_bytes_mark = 0;
   bool file_started = false;
   int exit_code = 0;
@@ -677,9 +687,11 @@ int main(int argc, char** argv) {
       const int64_t since = now - connected;
       if (file_started && bench.file_done_us < 0 && bench.files->completed()) bench.file_done_us = since;
       if (since >= static_cast<int64_t>(bench.media_kbps.size() + 1) * 1'000'000) {
-        const uint64_t bytes = proxy.forwarded(1).bytes;
-        bench.media_kbps.push_back(static_cast<double>(bytes - media_bytes_mark) * 8 / 1000.0);
-        media_bytes_mark = bytes;
+        const Proxy::ForwardStats forwarded = proxy.forwarded(1);
+        bench.media_kbps.push_back(static_cast<double>(forwarded.bytes - media_bytes_mark) * 8 / 1000.0);
+        bench.video_kbps.push_back(static_cast<double>(forwarded.rtp_media_bytes - video_bytes_mark) * 8 / 1000.0);
+        media_bytes_mark = forwarded.bytes;
+        video_bytes_mark = forwarded.rtp_media_bytes;
         if (bench.files) {
           const uint64_t file_bytes = bench.files->received();
           bench.file_kbps.push_back(static_cast<double>(file_bytes - file_bytes_mark) * 8 / 1000.0);

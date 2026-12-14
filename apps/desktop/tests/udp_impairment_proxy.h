@@ -201,6 +201,26 @@ class UdpSocket {
   Endpoint local_;
 };
 
+// Loại của một datagram nhìn trên dây, tách theo đúng cách MiniRTC tách gói nhận (ice_transport.cpp):
+// RTP và RTCP có phiên bản 2 ở hai bit đầu; byte thứ hai 192..223 là RTCP (RFC 5761), còn lại là RTP
+// với payload type ở 7 bit thấp. SRTP chỉ mã hoá phần payload nên header vẫn đọc được. Kênh dữ liệu
+// (gồm cả tải file) đi bằng payload type DATA = 120 và KCP = 121 trong rtp_defines.h của MiniRTC;
+// mọi RTP khác ở bench này là video, kể cả gói phát lại (RTX), FEC và gói dò băng thông.
+enum class WireKind { kOther, kRtcp, kRtpData, kRtpMedia };
+
+inline constexpr uint8_t kRtpDataPayloadType = 120;
+inline constexpr uint8_t kRtpKcpPayloadType = 121;
+
+inline WireKind ClassifyDatagram(const char* data, size_t size) {
+  if (!data || size < 2 || (static_cast<uint8_t>(data[0]) >> 6) != 2) return WireKind::kOther;
+  const uint8_t second = static_cast<uint8_t>(data[1]);
+  if (second >= 192 && second <= 223) return WireKind::kRtcp;
+  if (size < 12) return WireKind::kOther;  // Ngắn hơn header RTP cố định.
+  const uint8_t payload_type = second & 0x7f;
+  return payload_type == kRtpDataPayloadType || payload_type == kRtpKcpPayloadType ? WireKind::kRtpData
+                                                                                  : WireKind::kRtpMedia;
+}
+
 class Proxy {
  public:
   struct Options {
@@ -218,9 +238,12 @@ class Proxy {
   ~Proxy() { Stop(); }
 
   // Bộ đếm gói đã thật sự rời proxy (sendto thành công), khác LinkStats chỉ đếm lúc mô hình nhận gói vào.
+  // rtp_media_bytes và rtp_data_bytes tách bytes theo ClassifyDatagram, đếm cùng chỗ và cùng lúc.
   struct ForwardStats {
     uint64_t packets = 0;
     uint64_t bytes = 0;
+    uint64_t rtp_media_bytes = 0;
+    uint64_t rtp_data_bytes = 0;
   };
 
   bool Start(const Options& options) {
@@ -334,8 +357,12 @@ class Proxy {
       const Endpoint& to = packet.direction == 0 ? b_side_ : a_side_;
       const UdpSocket& socket = packet.direction == 0 ? back_ : front_;
       if (to.valid() && socket.SendTo(to, packet.bytes.data(), packet.bytes.size())) {
-        ++forwarded_[packet.direction].packets;
-        forwarded_[packet.direction].bytes += packet.bytes.size();
+        ForwardStats& counted = forwarded_[packet.direction];
+        ++counted.packets;
+        counted.bytes += packet.bytes.size();
+        const WireKind kind = ClassifyDatagram(packet.bytes.data(), packet.bytes.size());
+        if (kind == WireKind::kRtpMedia) counted.rtp_media_bytes += packet.bytes.size();
+        if (kind == WireKind::kRtpData) counted.rtp_data_bytes += packet.bytes.size();
       }
       pending_.pop();
     }

@@ -282,26 +282,36 @@ bool PrivateDirectoryNeverReusesAPath() {
 bool FileLoadCountsTrafficAfterAStall() {
   // Giây 0 và 1 chưa tải; tải từ 2,0 s tới 7,0 s, giây 4 đứng hẳn; video 1000 kbps suốt phiên.
   const std::vector<double> file = {0, 0, 4000, 4000, 0, 4000, 4000, 0, 0, 0};
-  std::vector<double> media(file.size());
-  for (size_t second = 0; second < file.size(); ++second) media[second] = file[second] + 1000;
-  const FileLoadMetrics stalled = MeasureFileLoad(file, media, 2'000 * kMs, 7'000 * kMs);
+  const std::vector<double> video(file.size(), 1000);
+  const FileLoadMetrics stalled = MeasureFileLoad(file, video, 2'000 * kMs, 7'000 * kMs);
   bool ok = Expect(stalled.file_kbps == 3200 && stalled.video_kbps == 1000 && stalled.seconds == 5,
                    "file load after a stall: file=" + std::to_string(stalled.file_kbps) +
                        " video=" + std::to_string(stalled.video_kbps) + " s=" + std::to_string(stalled.seconds));
   // Mốc bắt đầu và xong rơi giữa giây: giây 2 tính một nửa, giây 4 tính một phần tư.
   const std::vector<double> edge_file = {0, 0, 2000, 4000, 1000, 0};
-  const std::vector<double> edge_media = {500, 500, 2500, 6000, 1100, 500};
-  const FileLoadMetrics edges = MeasureFileLoad(edge_file, edge_media, 2'500 * kMs, 4'250 * kMs);
+  const std::vector<double> edge_video = {500, 500, 500, 2000, 100, 500};
+  const FileLoadMetrics edges = MeasureFileLoad(edge_file, edge_video, 2'500 * kMs, 4'250 * kMs);
   ok &= Expect(edges.file_kbps == 4000 && edges.video_kbps == 1300 && edges.seconds == 1.75,
                "file load with partial seconds: file=" + std::to_string(edges.file_kbps) +
                    " video=" + std::to_string(edges.video_kbps));
   // Chưa xong lúc dừng đo: khoảng tải kéo tới hết giây cuối đã đo, kể cả các giây đứng.
-  const FileLoadMetrics unfinished = MeasureFileLoad(file, media, 2'000 * kMs, -1);
+  const FileLoadMetrics unfinished = MeasureFileLoad(file, video, 2'000 * kMs, -1);
   ok &= Expect(unfinished.seconds == 8 && unfinished.file_kbps == 2000,
                "unfinished file load: s=" + std::to_string(unfinished.seconds));
-  const FileLoadMetrics never = MeasureFileLoad(file, media, -1, -1);
+  const FileLoadMetrics never = MeasureFileLoad(file, video, -1, -1);
   ok &= Expect(never.seconds == 0 && never.file_kbps == 0 && never.video_kbps == 0, "file load that never started");
   return ok;
+}
+
+// Video đo riêng trên đường truyền được lấy nguyên, không trừ byte file (lỗi Codex tìm ra). Byte file
+// viewer nhận là dữ liệu đã ráp lại: KCP giữ phần sau gói mất rồi trả một lượt, và header hay gói phát
+// lại không có trong đó, nên giây có đợt trả dồn lớn hơn cả video mà phép trừ cũ cho video bằng 0.
+bool FileLoadTakesVideoAsMeasured() {
+  const std::vector<double> file = {0, 1000, 9000, 1000, 0};
+  const std::vector<double> video = {2000, 1500, 1500, 1500, 2000};
+  const FileLoadMetrics load = MeasureFileLoad(file, video, 1'000 * kMs, 4'000 * kMs);
+  return Expect(load.seconds == 3 && load.file_kbps == 11000.0 / 3 && load.video_kbps == 1500,
+                "file load video: video=" + std::to_string(load.video_kbps) + " (expected the measured 1500)");
 }
 
 // Dựng tải file theo từng mili giây (tốc độ ngẫu nhiên, đứng ngẫu nhiên dài tới 3 s, có khi chưa xong
@@ -338,10 +348,8 @@ bool FileLoadMatchesMillisecondTrace(uint64_t seed) {
       video_bits += video[second] / 1000;
     }
   }
-  std::vector<double> media(file.size());
-  for (size_t second = 0; second < file.size(); ++second) media[second] = file[second] + video[second];
   const double span = static_cast<double>(window_end_ms - start_ms) / 1000;
-  const FileLoadMetrics got = MeasureFileLoad(file, media, start_ms * kMs, done_ms < 0 ? -1 : done_ms * kMs);
+  const FileLoadMetrics got = MeasureFileLoad(file, video, start_ms * kMs, done_ms < 0 ? -1 : done_ms * kMs);
   const auto near = [](double left, double right) { return std::abs(left - right) <= 1e-6 * std::max(1.0, right); };
   return Expect(near(got.seconds, span) && near(got.file_kbps, file_bits / span) &&
                     near(got.video_kbps, video_bits / span),
@@ -369,9 +377,24 @@ bool BenchPassesRealFileLoadTimes() {
                         "        if (!bench.files->Start()) {") &&
                     has("if (file_started && bench.file_done_us < 0 && bench.files->completed()) "
                         "bench.file_done_us = since;") &&
-                    has("MeasureFileLoad(bench.file_kbps, kbps, bench.file_start_us, bench.file_done_us);") &&
+                    has("MeasureFileLoad(bench.file_kbps, bench.video_kbps, bench.file_start_us, bench.file_done_us);") &&
                     !has("bench.file_kbps[second] <= 0"),
                 "minirtc_impairment_bench no longer measures the file load between its real start and completion");
+}
+
+// Bench lấy video từ byte RTP video proxy đã chuyển, cùng chỗ và cùng lúc với tổng. Hai payload type kênh
+// dữ liệu proxy tách ra được bench đối chiếu với rtp_defines.h của MiniRTC lúc biên dịch (verify chỉ chép
+// header API của submodule nên test này không đọc thẳng tệp đó).
+bool BenchTakesVideoFromTheProxy() {
+  const std::string bench = ReadText("apps/desktop/tests/minirtc_impairment_bench.cpp");
+  const auto has = [&bench](const std::string& text) { return bench.find(text) != std::string::npos; };
+  return Expect(has("bench.video_kbps.push_back(static_cast<double>(forwarded.rtp_media_bytes - video_bytes_mark)"
+                    " * 8 / 1000.0);") &&
+                    has("video_bytes_mark = forwarded.rtp_media_bytes;"),
+                "minirtc_impairment_bench no longer takes video from the proxy's RTP media bytes") &&
+         Expect(has("static_assert(crossdesk::impairment::kRtpDataPayloadType == minirtc::rtp::DATA &&\n"
+                    "                  crossdesk::impairment::kRtpKcpPayloadType == minirtc::rtp::KCP,"),
+                "minirtc_impairment_bench no longer checks the proxy's data payload types against MiniRTC");
 }
 
 }  // namespace
@@ -385,10 +408,12 @@ int main() {
   ok &= StaticRefreshLandsOnTheStillFrame();
   ok &= PrivateDirectoryNeverReusesAPath();
   ok &= FileLoadCountsTrafficAfterAStall();
+  ok &= FileLoadTakesVideoAsMeasured();
   const char* long_mode = std::getenv("CROSSDESK_VERIFY_LONG");
   const uint64_t seeds = long_mode && std::string(long_mode) == "1" ? 20000 : 2000;
   for (uint64_t seed = 1; seed <= seeds && ok; ++seed) ok &= FileLoadMatchesMillisecondTrace(seed);
   ok &= BenchPassesRealFileLoadTimes();
+  ok &= BenchTakesVideoFromTheProxy();
   if (!ok) return 1;
   std::cout << "bench_metrics_test passed\n";
   return 0;

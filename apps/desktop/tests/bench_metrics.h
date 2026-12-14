@@ -90,15 +90,18 @@ struct FileLoadMetrics {
   double seconds = 0;  // Độ dài khoảng tải nằm trong các giây đã đo.
 };
 
-// file_kbps và media_kbps là số đo từng giây kể từ lúc nối (phần tử i là giây i tới i + 1), media gồm
-// cả byte file. start_us và done_us là mốc bắt đầu và hoàn tất thật của tải, cùng gốc là lúc nối;
-// done_us < 0 khi tải chưa xong lúc dừng đo thì khoảng tải kéo tới hết giây cuối đã đo. Không đoán lúc
-// xong từ giây không có byte file: tải đứng vì mất mạng rồi chạy tiếp vẫn được tính trọn. Giây chỉ nằm
-// một phần trong khoảng tải được tính theo đúng phần đó; byte file chỉ tới trong khoảng tải nên lấy trọn.
-inline FileLoadMetrics MeasureFileLoad(const std::vector<double>& file_kbps, const std::vector<double>& media_kbps,
+// file_kbps và video_kbps là số đo từng giây kể từ lúc nối (phần tử i là giây i tới i + 1). video_kbps
+// phải đo riêng ở cùng chỗ trên đường truyền (byte RTP video proxy đã chuyển), không lấy tổng trừ byte
+// file: byte file viewer nhận là dữ liệu đã ráp lại, không gồm header, gói phát lại của KCP, và tới trễ
+// hơn gói khi KCP chờ gói mất, nên phép trừ đẩy phần đó sang video. start_us và done_us là mốc bắt đầu
+// và hoàn tất thật của tải, cùng gốc là lúc nối; done_us < 0 khi tải chưa xong lúc dừng đo thì khoảng
+// tải kéo tới hết giây cuối đã đo. Không đoán lúc xong từ giây không có byte file: tải đứng vì mất mạng
+// rồi chạy tiếp vẫn được tính trọn. Giây chỉ nằm một phần trong khoảng tải được tính theo đúng phần đó;
+// byte file chỉ tới trong khoảng tải nên lấy trọn.
+inline FileLoadMetrics MeasureFileLoad(const std::vector<double>& file_kbps, const std::vector<double>& video_kbps,
                                        int64_t start_us, int64_t done_us) {
   FileLoadMetrics metrics;
-  const size_t count = std::min(file_kbps.size(), media_kbps.size());
+  const size_t count = std::min(file_kbps.size(), video_kbps.size());
   const int64_t measured_end_us = static_cast<int64_t>(count) * 1'000'000;
   const int64_t end_us = done_us >= 0 ? std::min(done_us, measured_end_us) : measured_end_us;
   if (start_us < 0 || end_us <= start_us) return metrics;
@@ -109,7 +112,7 @@ inline FileLoadMetrics MeasureFileLoad(const std::vector<double>& file_kbps, con
     const int64_t overlap_us = std::min(end_us, from_us + 1'000'000) - std::max(start_us, from_us);
     if (overlap_us <= 0) continue;
     file_kilobits += file_kbps[second];
-    video_kilobits += static_cast<double>(overlap_us) / 1e6 * std::max(0.0, media_kbps[second] - file_kbps[second]);
+    video_kilobits += static_cast<double>(overlap_us) / 1e6 * video_kbps[second];
   }
   metrics.seconds = static_cast<double>(end_us - start_us) / 1e6;
   metrics.file_kbps = file_kilobits / metrics.seconds;
