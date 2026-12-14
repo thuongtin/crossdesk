@@ -59,9 +59,7 @@ bool GuiRuntime::UpdateSessionResume(const std::shared_ptr<RemoteSession>& props
   auto& resume = props->resume_;
   // Gợi ý phải vào trước trạng thái Closed mà nó giải thích.
   if (const auto hint = props->resume_hint_at_.exchange(0)) resume.OnResumeHint(hint);
-  const auto status = props->connection_status_.load();
-  if (status != props->resume_seen_status_) {
-    props->resume_seen_status_ = status;
+  const auto on_change = [&](MiniRtcConnectionStatus status) {
     const auto before = resume.phase();
     resume.OnLink(ToLink(status), ResumeEligible(*props), auto_resume::NowMs());
     if (before != resume.phase()) {
@@ -71,12 +69,14 @@ bool GuiRuntime::UpdateSessionResume(const std::shared_ptr<RemoteSession>& props
           resume.phase() == auto_resume::Phase::gave_up)
         GiveUpResume(props);
     }
-  }
-  const bool keep = resume.phase() == auto_resume::Phase::recovering ||
-                    (resume.phase() == auto_resume::Phase::gave_up && resume.attempts() > 0);
-  // Cửa sổ ở lại: lần Closed này đã được tracker xử lý, CloseDisconnectedSessions bỏ qua nó.
-  if (keep) props->remote_close_pending_.store(false);
-  return keep;
+  };
+  const auto keep = [&] {
+    return resume.phase() == auto_resume::Phase::recovering ||
+           (resume.phase() == auto_resume::Phase::gave_up && resume.attempts() > 0);
+  };
+  // Cửa sổ ở lại: lần Closed đi kèm cờ đã được tracker xử lý, CloseDisconnectedSessions bỏ qua nó.
+  return auto_resume::ConsumeLink(props->remote_close_pending_, props->connection_status_,
+                                  props->resume_seen_status_, on_change, keep);
 }
 
 void GuiRuntime::TickSessionResumes() {

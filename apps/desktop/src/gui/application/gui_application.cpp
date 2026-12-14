@@ -6186,6 +6186,12 @@ bool GuiApplication::SwitchStreamDisplay(StreamView& view, int slot) {
     if (send(props->peer_, message.data(), message.size(), channel.c_str()) != 0) return false;
   }
   LOG_DEBUG("Requested display {} for {} on {}", slot + 1, props->remote_id_, channel);
+  SelectStreamDisplay(view, slot);
+  return true;
+}
+
+void GuiApplication::SelectStreamDisplay(StreamView& view, int slot) {
+  const auto& props = view.session;
   props->received_display_ = -1;
   props->selected_display_ = slot;
   props->first_frame_retry_ = {};
@@ -6196,7 +6202,6 @@ bool GuiApplication::SwitchStreamDisplay(StreamView& view, int slot) {
     std::lock_guard lock(props->remote_cursor_state_mutex_);
     props->cursor_presentation_ = {};
   }
-  return true;
 }
 
 void GuiApplication::SyncDisplayWindows(StreamView& view) {
@@ -6336,7 +6341,7 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
   std::vector<slint::SharedString> tab_labels;
   view.tab_displays.clear();
   int selected = -1;
-  int restore_display = -1;
+  auto_resume::DisplayStep restore_display;
   std::vector<DisplayInfo> display_info;
   {
     std::lock_guard lock(props->remote_version_mutex_);
@@ -6349,11 +6354,14 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
     display_info = props->display_info_list_;
   }
   // Danh sách vừa quay lại sau khi nối lại: peer mới bắt đầu ở màn hình mặc định.
-  if (restore_display >= 0 && connected) {
-    if (!SwitchStreamDisplay(view, restore_display))
-      LOG_WARN("Could not restore display {} after reconnecting", restore_display + 1);
+  if (restore_display.request >= 0 && connected) {
+    if (!SwitchStreamDisplay(view, restore_display.request))
+      LOG_WARN("Could not restore display {} after reconnecting", restore_display.request + 1);
     view.display_keeper.Done();
   }
+  // Viewer khác đã chọn màn hình host đang chiếu: chỉ đổi tab ở đây, không gửi gì cho host, nên
+  // không cần chờ Connected. Keeper đã nhớ màn hình này, lựa chọn phải khớp với nó.
+  if (restore_display.follow >= 0) SelectStreamDisplay(view, restore_display.follow);
   displays.reserve(display_info.size());
   tab_labels.reserve(display_info.size());
   for (size_t index = 0; index < display_info.size(); ++index) {

@@ -220,23 +220,33 @@ inline int StreamDisplayIndex(std::string_view source) {
   return number - 1;
 }
 
+// Việc cần làm sau một nhịp DisplayKeeper::Observe. request: màn hình cần xin host chuyển tới.
+// follow: màn hình host đang chiếu do viewer khác chọn; chỉ đổi lựa chọn cục bộ theo nó, không
+// gửi gì cho host. Cả hai là -1 khi không có gì để làm.
+struct DisplayStep {
+  int request = -1;
+  int follow = -1;
+};
+
 // Giữ màn hình người dùng đã chọn qua lúc mất kết nối. Khi mất kết nối, danh sách màn hình bị
 // xoá và lựa chọn về 0; peer mới (hoặc host vừa khởi động lại) cũng bắt đầu ở màn hình mặc định.
 // Host chỉ có một luồng chụp chung cho mọi viewer, nên chỉ xin lại khi host đang ở màn hình mặc
-// định hoặc đã ở đúng màn hình cần giữ: màn hình khác nghĩa là một viewer khác vừa chọn nó.
+// định hoặc đã ở đúng màn hình cần giữ: màn hình khác nghĩa là một viewer khác vừa chọn nó, và
+// viewer này đi theo màn hình đó để tab, menu độ phân giải và input khớp với hình đang thấy.
 // Chỉ chạy trên luồng UI; Displays là danh sách có size() và phần tử có trường name.
 class DisplayKeeper {
  public:
   // Gọi mỗi nhịp UI, trước khi kẹp lựa chọn vào danh sách; host_display lấy từ
-  // StreamDisplayIndex hoặc kNoHostFrame. Trả về màn hình cần xin lại host khi danh sách vừa
-  // quay lại, hoặc -1. Kết quả giữ nguyên tới khi gọi Done().
+  // StreamDisplayIndex hoặc kNoHostFrame. Khi danh sách vừa quay lại, request giữ nguyên tới khi
+  // gọi Done(); follow chỉ trả về một lần.
   template <class Displays>
-  int Observe(const Displays& displays, int selected, int host_display) {
+  DisplayStep Observe(const Displays& displays, int selected, int host_display) {
     const int count = static_cast<int>(displays.size());
     if (count <= 0) {
       waiting_ = true;
-      return -1;
+      return {};
     }
+    DisplayStep step;
     if (waiting_) {
       int target = -1;
       if (wanted_ >= 0 && wanted_ < count && displays[wanted_].name == wanted_name_) {
@@ -246,19 +256,23 @@ class DisplayKeeper {
           if (displays[index].name == wanted_name_) target = index;
       }
       // Người dùng đã chọn tab khác sau khi nối lại thì lựa chọn mới thắng.
-      if (target > 0 && selected == 0) {
-        if (host_display == kNoHostFrame) return -1;
-        if (host_display == 0 || host_display == target) return target;
+      if (selected == 0) {
+        if (host_display == kNoHostFrame) return {};
+        if (target > 0 && (host_display == 0 || host_display == target)) return {target, -1};
+        // Viewer khác đã đưa host sang màn hình khác: không giành lại, đi theo nó.
+        if (host_display > 0 && host_display < count) step.follow = host_display;
       }
-      // Màn hình 0 là mặc định của host; màn hình đã mất hay đã có viewer khác chọn màn hình
-      // khác thì để người dùng tự chọn.
+      // Màn hình 0 là mặc định của host; màn hình đã mất hoặc host cũ không cho biết đang chiếu
+      // màn hình nào thì để người dùng tự chọn.
       waiting_ = false;
     }
     // Nhớ cả tên: sau khi host khởi động lại, thứ tự màn hình có thể đổi. Lựa chọn nằm ngoài
-    // danh sách sẽ bị kẹp về 0 ngay sau lời gọi này.
-    wanted_ = selected >= 0 && selected < count ? selected : 0;
+    // danh sách sẽ bị kẹp về 0 ngay sau lời gọi này. Màn hình vừa đi theo được nhớ ngay, phòng
+    // khi kết nối mất lần nữa trước nhịp sau.
+    const int chosen = step.follow >= 0 ? step.follow : selected;
+    wanted_ = chosen >= 0 && chosen < count ? chosen : 0;
     if (wanted_name_ != displays[wanted_].name) wanted_name_ = displays[wanted_].name;
-    return -1;
+    return step;
   }
 
   // Đã gửi yêu cầu, thành công hay không: không xin lại lần nữa.
@@ -269,6 +283,26 @@ class DisplayKeeper {
   int wanted_ = -1;
   std::string wanted_name_;
 };
+
+// Đọc trạng thái kết nối mới nhất cùng cờ "host vừa đóng phiên" mô tả nó. Callback ghi trạng
+// thái trước rồi mới bật cờ, nên lấy cờ trước: thấy cờ thì trạng thái đọc ngay sau chắc chắn đã
+// gồm lần đóng đó. on_change xử lý trạng thái khác lần trước; keep cho biết tracker còn giữ
+// cửa sổ không. Cờ chỉ bị tiêu khi tracker giữ cửa sổ sau khi đã thấy lần đóng; nếu không, cờ
+// được trả lại để CloseDisconnectedSessions đóng cửa sổ như trước. Flag và Cell thường là
+// std::atomic; test truyền ô giả để chen lần ghi của callback vào giữa hai lần đọc.
+template <class Flag, class Cell, class Status, class OnChange, class Keep>
+bool ConsumeLink(Flag& close_pending, const Cell& status, Status& seen, OnChange&& on_change,
+                 Keep&& keep) {
+  const bool close_noticed = close_pending.exchange(false);
+  const Status current = status.load();
+  if (current != seen) {
+    seen = current;
+    on_change(current);
+  }
+  const bool kept = keep();
+  if (close_noticed && !kept) close_pending.store(true);
+  return kept;
+}
 
 }  // namespace crossdesk::auto_resume
 

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "gui/runtime/session_resume.h"
+#include "close_notice_checks.h"
 #include "display_keeper_checks.h"
 #include "session_resume_source_checks.h"
 
@@ -870,6 +871,14 @@ int main() {
   for (uint64_t seed = 1; seed <= (LongMode() ? 200000u : 4000u); ++seed) {
     if (!display_keeper_checks::KeeperProperty(seed)) {
       std::cerr << "display keeper property failed, seed=" << seed << '\n';
+      ok = false;
+      break;
+    }
+  }
+  ok &= close_notice_checks::CloseNoticeSurvivesRace();
+  for (uint64_t seed = 1; seed <= (LongMode() ? 200000u : 4000u); ++seed) {
+    if (!close_notice_checks::CloseNoticeProperty(seed)) {
+      std::cerr << "close notice property failed, seed=" << seed << '\n';
       ok = false;
       break;
     }

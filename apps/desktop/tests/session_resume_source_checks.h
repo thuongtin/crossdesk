@@ -57,9 +57,17 @@ inline bool ResumeRuntimeOrder() {
   const auto release = Body(runtime, "void GuiRuntime::ReleaseResumePeer(");
   const auto next = Body(runtime, "void GuiRuntime::ContinueResumeAttempt(");
   const auto eligible = Body(runtime, "bool GuiRuntime::ResumeEligible(");
-  bool ok = Check(!release.empty() && !next.empty() && !eligible.empty(),
+  const auto update = Body(runtime, "bool GuiRuntime::UpdateSessionResume(");
+  bool ok = Check(!release.empty() && !next.empty() && !eligible.empty() && !update.empty(),
                   "resume runtime functions not found");
   constexpr auto npos = std::string::npos;
+  // Cờ đóng phiên phải được lấy cùng trạng thái nó mô tả: xoá thẳng cờ khi tracker đang hồi phục
+  // làm mất lần Closed đến sau lúc đọc trạng thái, và cửa sổ kẹt mở.
+  ok &= Check(At(update, "returnauto_resume::ConsumeLink(props->remote_close_pending_,"
+                         "props->connection_status_,props->resume_seen_status_,on_change,keep);") != npos &&
+                  At(update, "remote_close_pending_.store(") == npos &&
+                  At(update, "connection_status_.load(") == npos,
+              "UpdateSessionResume must take the close flag together with the status it describes");
   // Callback cũ đã giữ lease vẫn đọc peer_events_ sau khi FindRemoteSession nhả khoá: thay
   // handler lúc nhả peer cũ là ghi đè shared_ptr trong khi luồng khác đang đọc nó.
   ok &= Check(At(release, "peer_events_=") == npos && At(release, "PeerEventHandler>(") == npos,
@@ -89,13 +97,26 @@ inline bool ViewerRestoresDisplay() {
   constexpr auto npos = std::string::npos;
   const auto observe = At(sync, "view.display_keeper.Observe(props->display_info_list_,");
   const auto clamp = At(sync, "if(props->selected_display_>=int(props->display_info_list_.size()))");
-  const auto request = At(sync, "SwitchStreamDisplay(view,restore_display)");
+  const auto request = At(sync, "SwitchStreamDisplay(view,restore_display.request)");
   const auto done = At(sync, "view.display_keeper.Done();");
   // Keeper phải thấy lựa chọn trước khi dòng kẹp đưa nó về 0 lúc danh sách trống.
   bool ok = Check(observe != npos && clamp != npos && observe < clamp,
                   "SyncStreamDisplayTabs must show the selection to the keeper before the clamp");
   ok &= Check(request != npos && done != npos && request < done,
               "SyncStreamDisplayTabs must ask the host for the kept display after reconnecting");
+  // Đi theo màn hình viewer khác đã chọn chỉ đổi lựa chọn cục bộ: gửi display_id sẽ chuyển host
+  // của mọi viewer. SwitchStreamDisplay dùng chung phần cục bộ đó sau khi gửi.
+  ok &= Check(At(sync, "if(restore_display.follow>=0)SelectStreamDisplay(view,restore_display.follow);") !=
+                      npos &&
+                  At(sync, "SwitchStreamDisplay(view,restore_display.follow)") == npos,
+              "SyncStreamDisplayTabs must follow the host display locally without a display request");
+  const auto select = Body(app, "void GuiApplication::SelectStreamDisplay(");
+  const auto local = Body(app, "bool GuiApplication::SwitchStreamDisplay(");
+  ok &= Check(At(select, "props->selected_display_=slot;") != npos &&
+                  At(select, "view.resolution_choices={};") != npos &&
+                  At(select, "MiniRtcSend") == npos && At(select, "legacy_display_input_") == npos &&
+                  At(local, "SelectStreamDisplay(view,slot);returntrue;") != npos,
+              "SelectStreamDisplay must reset the local display state and send nothing");
   // Host có một luồng chụp chung: keeper phải biết host đang chiếu màn hình nào để không giành
   // màn hình của viewer khác. Giá trị đó đọc từ tên luồng của khung hình chính, xoá khi mất kết
   // nối, và khung của cửa sổ màn hình tách riêng không được tính.
