@@ -339,6 +339,13 @@ void TestCfHtml(std::mt19937& random) {
     CHECK(parts.document == head + start + fragment + end + "</body></html>",
           "F1 body document keeps the head");
 
+    // '>' trong giá trị thuộc tính có ngoặc của body: dấu fragment nằm sau thẻ mở body.
+    const std::string quoted_body = "<html><body title=\"1 > 0\" data-x='a>b' id = \"c>\">";
+    parts = rc::DecodeCfHtml(rc::EncodeCfHtml(quoted_body + fragment + "</body></html>"));
+    CHECK(parts.fragment == fragment &&
+              parts.document == quoted_body + start + fragment + end + "</body></html>",
+          "F1 quoted '>' in a body attribute stays out of the fragment");
+
     const auto marked = "<html><body>" + SafeText(random, 8) + start + fragment + end +
                         SafeText(random, 8) + "</body></html>";
     parts = rc::DecodeCfHtml(rc::EncodeCfHtml(marked));
@@ -552,6 +559,32 @@ void TestImages(std::mt19937& random) {
       }
     }
     CHECK(Pixels(rc::DibToPng(dib32)) == opaque, "I1 32-bit BI_BITFIELDS DIB converts");
+
+    // Mặt nạ trong header 52/56 byte (BITMAPV2/V3INFOHEADER) hoặc 4 mặt nạ sau header 40
+    // (BI_ALPHABITFIELDS); có mặt nạ alpha thì giữ alpha, không có thì ảnh đục.
+    struct Layout {
+      uint32_t header, compression;
+      bool alpha_mask;
+    };
+    for (const auto layout : {Layout{52, 3, false}, Layout{56, 3, true}, Layout{40, 6, true}}) {
+      auto masked = DibHeader40(width, height, 32, layout.compression, 0);
+      std::string size_field;
+      rc::Append32(size_field, layout.header);
+      masked.replace(0, 4, size_field);
+      rc::Append32(masked, 0x00ff0000u);
+      rc::Append32(masked, 0x0000ff00u);
+      rc::Append32(masked, 0x000000ffu);
+      if (layout.alpha_mask) rc::Append32(masked, 0xff000000u);
+      for (uint32_t row = height; row-- > 0;) {
+        for (uint32_t x = 0; x < width; ++x) {
+          const auto* pixel = &rgba[(size_t(row) * width + x) * 4];
+          masked += {char(pixel[2]), char(pixel[1]), char(pixel[0]), char(pixel[3])};
+        }
+      }
+      CHECK(Pixels(rc::DibToPng(masked)) == (layout.alpha_mask ? rgba : opaque),
+            "I1 DIB with " + std::to_string(layout.header) + "-byte header and compression " +
+                std::to_string(layout.compression) + " converts");
+    }
 
     // DIB lưu từ trên xuống: chiều cao âm, hàng đầu tiên là hàng trên cùng.
     const auto negative_height = uint32_t(-int64_t(height));

@@ -111,14 +111,33 @@ inline std::string WithUtf8Meta(std::string_view html) {
   return "<meta charset=\"utf-8\">" + std::string(html);
 }
 
+// Vị trí '>' kết thúc thẻ bắt đầu ở `open` (html[open] là '<'), npos nếu thẻ không đóng.
+// '>' trong giá trị thuộc tính có ngoặc không kết thúc thẻ; chỉ ngoặc đứng ngay sau '='
+// (bỏ qua khoảng trắng) mới mở giá trị có ngoặc, như bộ tách token của HTML.
+inline size_t TagEnd(std::string_view html, size_t open) {
+  char quote = 0;
+  bool after_equals = false;
+  for (size_t i = open + 1; i < html.size(); ++i) {
+    const char c = html[i];
+    if (quote) {
+      if (c == quote) quote = 0;
+    } else if (c == '>') {
+      return i;
+    } else if ((c == '"' || c == '\'') && after_equals) {
+      quote = c;
+      after_equals = false;
+    } else if (c == '=') {
+      after_equals = true;
+    } else if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\f') {
+      after_equals = false;
+    }
+  }
+  return std::string_view::npos;
+}
+
 // Văn bản thuần rút từ HTML, dùng khi nguồn chỉ có HTML mà không có text.
 inline std::string HtmlToText(std::string_view html) {
   std::string out;
-  bool in_tag = false;
-  // Trong thẻ: dấu ngoặc của giá trị thuộc tính đang mở, và vừa gặp '=' (chỉ ngoặc đứng ngay
-  // sau '=' mới mở giá trị có ngoặc, như bộ tách token của HTML).
-  char quote = 0;
-  bool after_equals = false;
   size_t skip_until = std::string_view::npos;
   for (size_t i = 0; i < html.size(); ++i) {
     if (skip_until != std::string_view::npos) {
@@ -126,22 +145,6 @@ inline std::string HtmlToText(std::string_view html) {
       skip_until = std::string_view::npos;
     }
     const char c = html[i];
-    if (in_tag) {
-      // '>' trong giá trị thuộc tính có ngoặc không kết thúc thẻ.
-      if (quote) {
-        if (c == quote) quote = 0;
-      } else if (c == '>') {
-        in_tag = false;
-      } else if ((c == '"' || c == '\'') && after_equals) {
-        quote = c;
-        after_equals = false;
-      } else if (c == '=') {
-        after_equals = true;
-      } else if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\f') {
-        after_equals = false;
-      }
-      continue;
-    }
     if (c == '<' && StartsWithNoCase(html, i, "<!--")) {
       // Comment có thể chứa '>' (ví dụ comment điều kiện của Word); bỏ tới hết "-->".
       const auto end = FindNoCase(html, "-->", i + 4);
@@ -161,9 +164,10 @@ inline std::string HtmlToText(std::string_view html) {
           StartsWithNoCase(html, i, "</tr") || StartsWithNoCase(html, i, "</h")) {
         if (!out.empty() && out.back() != '\n') out.push_back('\n');
       }
-      in_tag = true;
-      quote = 0;
-      after_equals = false;
+      // Thẻ không đóng thì phần còn lại đều nằm trong thẻ.
+      const auto end = TagEnd(html, i);
+      if (end == std::string_view::npos) break;
+      i = end;
       continue;
     }
     if (c == '&') {
@@ -227,8 +231,9 @@ inline std::string EncodeCfHtml(std::string_view html) {
                               ? std::string_view::npos
                               : html.find(kEndMarker, start_marker + kStartMarker.size());
   const auto body_open = FindNoCase(html, "<body");
+  // Thuộc tính của body có thể chứa '>' trong ngoặc; dấu fragment phải nằm sau thẻ mở.
   const auto body_tag_end =
-      body_open == std::string_view::npos ? std::string_view::npos : html.find('>', body_open);
+      body_open == std::string_view::npos ? std::string_view::npos : TagEnd(html, body_open);
   const auto body_close = body_tag_end == std::string_view::npos
                               ? std::string_view::npos
                               : FindNoCase(html, "</body", body_tag_end);
@@ -340,6 +345,9 @@ inline uint16_t ReadLe16(std::string_view data, size_t at) {
 
 // Gắn BITMAPFILEHEADER 14 byte trước DIB để thư viện đọc BMP giải mã được.
 // bfOffBits tính đủ header, mặt nạ BI_BITFIELDS (khi header 40 byte) và bảng màu.
+// Bộ đọc BMP của stb không nhận header 52 byte, bỏ qua mặt nạ nằm trong header 56 byte và
+// không nhận BI_ALPHABITFIELDS, nên các bố cục đó được chép sang header V4 108 byte cùng
+// mặt nạ (BI_ALPHABITFIELDS thành BI_BITFIELDS vì header V4 đã có mặt nạ alpha).
 inline std::string DibToBmp(std::string_view dib) {
   if (dib.size() < 40) return {};
   const uint32_t header = ReadLe32(dib, 0);
@@ -355,15 +363,32 @@ inline std::string DibToBmp(std::string_view dib) {
   if (colors_used > 256) return {};
   const size_t palette =
       size_t(colors_used ? colors_used : (bits <= 8 ? (1u << bits) : 0)) * 4;
-  const size_t offset = 14 + size_t(header) + masks + palette;
-  if (offset - 14 > dib.size()) return {};
+  if (size_t(header) + masks + palette > dib.size()) return {};
+  const bool widen = header == 52 || header == 56 || (header == 40 && compression == 6);
+  // Mặt nạ luôn bắt đầu ở byte 40: trong header 52/56, hoặc ngay sau header 40.
+  const size_t mask_bytes = !widen ? 0 : header == 40 ? masks : size_t(header) - 40;
+  std::string info;
+  if (widen) {
+    info.assign(dib.substr(0, 40));
+    info.replace(0, 4, std::string_view("\x6c\0\0\0", 4));  // biSize = 108
+    if (compression == 6) info.replace(16, 4, std::string_view("\x03\0\0\0", 4));
+    info.append(dib.substr(40, mask_bytes));
+    info.append(16 - mask_bytes, '\0');  // header 52 không có mặt nạ alpha
+    Append32(info, 0x73524742u);         // LCS_sRGB
+    info.append(48, '\0');               // CIEXYZTRIPLE và gamma
+  } else {
+    info.assign(dib.substr(0, size_t(header) + masks));
+  }
+  const auto rest = dib.substr(widen ? 40 + mask_bytes : size_t(header) + masks);
+  const size_t offset = 14 + info.size() + palette;
   std::string bmp;
-  bmp.reserve(14 + dib.size());
+  bmp.reserve(14 + info.size() + rest.size());
   bmp.append("BM");
-  Append32(bmp, uint32_t(14 + dib.size()));
+  Append32(bmp, uint32_t(14 + info.size() + rest.size()));
   Append32(bmp, 0);
   Append32(bmp, uint32_t(offset));
-  bmp.append(dib);
+  bmp.append(info);
+  bmp.append(rest);
   return bmp;
 }
 
