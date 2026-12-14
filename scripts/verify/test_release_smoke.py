@@ -130,6 +130,29 @@ class ConfigAndProfileTest(unittest.TestCase):
                                   "displays": [{"display_key": "synthetic-1", "width": 1280, "height": 720}]})
         self.assertIn("still lists 1 changed display", smoke.unrestored_displays(profile))
 
+    @unittest.skipUnless(sys.platform == "win32", "file owners and ACLs of Windows")
+    def test_record_of_a_killed_run_has_the_owner_and_acl_the_app_accepts(self):
+        # Chủ sở hữu mặc định của tệp mới tuỳ nơi gọi script (PowerShell hay Git Bash): phải được đặt rõ.
+        profile = smoke.make_profile(self.root / "host's profile", "role=host\n")
+        smoke.leave_changed_display(profile)
+        path = str(profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).replace("'", "''")
+        result = smoke.powershell("[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "
+                                  f"[System.IO.File]::GetAccessControl('{path}')"
+                                  ".GetSecurityDescriptorSddlForm('Owner, Access')")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        user, descriptor = result.stdout.split()
+        # Windows thêm cờ AI (đã tính kế thừa) khi đặt DACL; app chỉ xét chủ sở hữu, cờ P và các mục quyền.
+        self.assertIn(descriptor, [f"O:{user}D:{flags}(A;;FA;;;{user})" for flags in ("P", "PAI")])
+
+    def test_windows_record_that_cannot_be_made_private_stops_the_run(self):
+        profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
+        answer = SimpleNamespace(returncode=1, stdout="", stderr="access denied")
+        with mock.patch.object(smoke.sys, "platform", "win32"), \
+                mock.patch.object(smoke, "powershell", return_value=answer) as called, \
+                self.assertRaisesRegex(smoke.SmokeFailure, "cannot make the record .* private: access denied"):
+            smoke.leave_changed_display(profile)
+        self.assertIn(smoke.CHANGED_DISPLAYS_FILE, called.call_args.args[0])
+
     def test_only_an_empty_record_means_the_display_was_restored(self):
         profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
         path = profile / "cache" / smoke.CHANGED_DISPLAYS_FILE

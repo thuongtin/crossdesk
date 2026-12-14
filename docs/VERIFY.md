@@ -178,7 +178,9 @@ app chạy ở chế độ smoke (`apps/desktop/src/gui/runtime/test_release_smo
   cùng chữ nhận được (mục "Vết gõ tiếng Việt");
 - màn hình tổng hợp thứ nhất có hai chế độ, 1280x720 và 1024x720. Trước khi mở host, script đặt vào hồ sơ của nó bản
   ghi khôi phục như của một lượt chạy bị kill giữa phiên, và màn hình bắt đầu ở 1024x720: host phải tự trả nó về
-  1280x720. Sau bước đổi màn hình, driver bật "Match my screen" qua đúng callback của công tắc trong cửa sổ phiên với
+  1280x720. Trên Windows script đặt chủ sở hữu và quyền của bản ghi như app tự ghi: tệp mới thuộc nhóm
+  Administrators khi script chạy từ PowerShell (build phát hành) nhưng thuộc người dùng khi chạy từ Git Bash
+  (`verify_local.sh`), và app chỉ đọc tệp của người dùng. Sau bước đổi màn hình, driver bật "Match my screen" qua đúng callback của công tắc trong cửa sổ phiên với
   vùng hình 1024x720 và chờ 15 khung liền nhau ở 1024x720, tắt và chờ 1280x720, rồi bật lại. Từ lúc này màn hình
   tổng hợp quảng bá rằng nó dựng được kích thước bất kỳ, như màn hình headless của macOS, và vùng hình là 1024x600,
   cỡ không có trong danh sách: phải có 15 khung liền nhau đúng 1024x600 (`exact_ok`). Bên điều khiển rời đi khi màn

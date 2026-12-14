@@ -226,6 +226,27 @@ def make_profile(root, config):
     return root
 
 
+# Cùng SDDL với PrivateSecurityDescriptor của app (apps/desktop/src/common/private_file.cpp).
+WINDOWS_PRIVATE_FILE_SCRIPT = """$ErrorActionPreference = 'Stop'
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$acl = New-Object System.Security.AccessControl.FileSecurity
+$acl.SetSecurityDescriptorSddlForm("O:${{sid}}D:P(A;;FA;;;${{sid}})", 'Owner, Access')
+[System.IO.File]::SetAccessControl('{target}', $acl)
+"""
+
+
+def own_like_the_app(path):
+    """Đặt chủ sở hữu và DACL của tệp như khi app tự ghi: chỉ người dùng hiện tại.
+
+    Tệp do Python tạo bằng token quản trị thuộc nhóm Administrators khi script chạy từ PowerShell (build phát
+    hành), nhưng thuộc người dùng khi chạy từ Git Bash (verify_local.sh). App không đọc tệp loại đầu.
+    """
+    result = powershell(WINDOWS_PRIVATE_FILE_SCRIPT.format(target=str(path).replace("'", "''")), timeout=60)
+    if result.returncode != 0:
+        raise SmokeFailure("setup: cannot make the record of changed displays private: "
+                           + result.stderr.strip()[:300])
+
+
 def leave_changed_display(profile):
     """Để lại bản ghi của một lần chạy bị kill giữa phiên: màn hình 1 của host đã đổi và chưa được trả.
 
@@ -238,6 +259,8 @@ def leave_changed_display(profile):
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="ascii") as handle:
         json.dump(record, handle)
+    if sys.platform == "win32":
+        own_like_the_app(path)
 
 
 def unrestored_displays(profile):
