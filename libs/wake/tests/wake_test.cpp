@@ -384,15 +384,18 @@ void SeededRelayDecision(Rng& rng) {
   } else if (!known) {
     CHECK(decision.status == RelayStatus::kUnknownTarget);
   } else {
-    const bool own_same_key = stored && stored->public_key == record.public_key;
-    const bool use_stored = own_same_key ? stored->issued_at > record.issued_at
-                                         : stored && !trusted.count(record.public_key);
-    const auto& used = use_stored ? *stored : record;
-    CHECK(decision.status ==
-          (ModelMatch(used.endpoints, networks) ? RelayStatus::kSent : RelayStatus::kNotSameLan));
-    for (const auto& send : decision.sends)
-      CHECK(std::any_of(used.endpoints.begin(), used.endpoints.end(),
-                        [&](const auto& endpoint) { return endpoint.mac == send.mac; }));
+    // Cùng khoá thì dùng card mạng của cả hai hồ sơ, bất kể `issued_at`: đồng hồ của máy đích có
+    // thể đã chạy lùi. Khoá lạ thì chỉ dùng hồ sơ máy này tự lưu.
+    const bool same_key = stored && stored->public_key == record.public_key;
+    std::vector<LanEndpoint> usable;
+    if (same_key || trusted.count(record.public_key)) usable = record.endpoints;
+    if (same_key || usable.empty()) usable.insert(usable.end(), stored->endpoints.begin(), stored->endpoints.end());
+    CHECK(decision.status == (ModelMatch(usable, networks) ? RelayStatus::kSent : RelayStatus::kNotSameLan));
+    std::set<std::string> expected, sent;
+    for (const auto& endpoint : usable)
+      if (ModelMatch({endpoint}, networks)) expected.insert(FormatMac(endpoint.mac));
+    for (const auto& send : decision.sends) sent.insert(FormatMac(send.mac));
+    CHECK(sent == expected);
   }
   CHECK(decision.sends.empty() == (decision.status != RelayStatus::kSent));
   if (decision.status == RelayStatus::kSent)

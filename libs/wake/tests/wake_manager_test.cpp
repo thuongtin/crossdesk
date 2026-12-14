@@ -36,6 +36,8 @@ struct Machine {
   std::vector<LocalSend> sent;
   bool can_send = true;
   int foreign_messages = 0;
+  // Đồng hồ của máy lệch bao nhiêu giây so với giờ thật.
+  std::int64_t clock_offset = 0;
 };
 
 struct Session {
@@ -75,7 +77,7 @@ class World {
     ports.public_key = [self] { return self->key; };
     ports.sign = [self](std::string_view transcript) { return FakeSign(self->key, transcript); };
     ports.check = FakeVerify;
-    ports.unix_seconds = [this] { return 1'000 + now / 1000; };
+    ports.unix_seconds = [this, self] { return 1'000'000 + self->clock_offset + now / 1000; };
     ports.request_id = [this] { return Hex(static_cast<std::uint64_t>(++next_request_), 16); };
     ports.interfaces = [self] { return self->nics; };
     ports.send_packets = [this, self](const std::vector<LocalSend>& sends) {
@@ -313,6 +315,25 @@ void TestRelayedWake() {
   CHECK(world.opened == 1 && world.SessionCount() == 0);
   viewer.manager->Cancel();
   CHECK(!viewer.manager->Progress(world.now));
+}
+
+// Máy đích đổi card mạng và đồng hồ của nó chạy lùi: máy nhờ còn giữ hồ sơ cũ với giờ muộn hơn, nhưng
+// vẫn phải gửi tới card mạng mới mà máy điều khiển vừa biết.
+void TestRelayedWakeAfterTheClockMovedBack() {
+  World world(13);
+  BuildHome(world);
+  auto& viewer = world.Get(kViewer);
+  auto& target = world.Get(kTarget);
+  Visit(world, kRelay, kTarget);
+  target.clock_offset = -500'000;
+  target.nics.front().mac = MacOf(90);
+  world.Run(90'000);
+  Visit(world, kViewer, kTarget);
+  Visit(world, kViewer, kRelay);
+  Sleep(world, kTarget);
+  CHECK(viewer.manager->Start(target.id, world.now));
+  CHECK(RunAttempt(world, viewer) == State::kOnline);
+  CHECK(viewer.manager->Progress(world.now)->sent_through == IdOf(kRelay));
 }
 
 void TestDirectWake() {
@@ -635,6 +656,7 @@ void TestLateAnswer() {
 
 void TestManager() {
   TestRelayedWake();
+  TestRelayedWakeAfterTheClockMovedBack();
   TestDirectWake();
   TestKnownFileSurvivesRestart();
   TestOldPeers();
