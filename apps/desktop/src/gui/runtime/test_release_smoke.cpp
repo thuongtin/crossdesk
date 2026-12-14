@@ -5,7 +5,8 @@
 // input mẫu, nên controller nhận được câu trả lời cũng là bằng chứng input đã tới host.
 //
 // Controller: nối LAN, gửi từng vòng input mẫu và text clipboard theo chu kỳ, đếm khung hình
-// liền nhau đã giải mã; đạt khi đủ khung đúng kích thước và nhận được câu trả lời clipboard.
+// liền nhau đã giải mã; đủ khung đúng kích thước thì thu nhỏ rồi phóng lại vùng hình để kiểm luồng
+// nhỏ theo cửa sổ. Đạt khi xong cả hai và nhận được câu trả lời clipboard.
 //
 // Cả hai ghi smoke-report.json mỗi khi trạng thái đổi và tự thoát khi xong hoặc quá hạn.
 
@@ -14,6 +15,7 @@
 #include <chrono>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <vector>
@@ -56,6 +58,7 @@ struct DriverState {
   Clock::time_point next_input{};
   Clock::time_point next_copy{};
   unsigned copies = 0;
+  std::optional<release_smoke::ResizeCheck> resize;
 };
 
 DriverState& SharedState() {
@@ -238,13 +241,23 @@ class TestReleaseSmoke::Driver {
     // Chỉ đếm các khung liền nhau ở kích thước hiện tại: khung sai kích thước trước khi đổi sang
     // kích thước đúng không được góp vào ngưỡng.
     const auto video = session->received_video_stats_.Get();
-    report.frames = video.same_size;
-    report.frame_width = video.width;
-    report.frame_height = video.height;
-    report.frames_ok = video.same_size >= static_cast<std::uint64_t>(config_.min_frames) &&
-                       video.width == config_.width && video.height == config_.height;
+    if (!report.frames_ok) {
+      report.frames = video.same_size;
+      report.frame_width = video.width;
+      report.frame_height = video.height;
+      report.frames_ok = video.same_size >= static_cast<std::uint64_t>(config_.min_frames) &&
+                         video.width == config_.width && video.height == config_.height;
+    } else {
+      // Đủ khung cỡ gốc rồi mới đổi cỡ cửa sổ, nên số khung ở trên được giữ nguyên.
+      if (!state_.resize) state_.resize.emplace(config_.width, config_.height);
+      state_.resize->Observe(video.width, video.height, video.same_size);
+      release_smoke::SessionVideoArea() = state_.resize->Area();
+      report.resized_width = state_.resize->Seen().width;
+      report.resized_height = state_.resize->Seen().height;
+      report.resize_ok = state_.resize->Done();
+    }
 
-    if (report.frames_ok && report.clipboard_ok) Finish(now, "passed", "");
+    if (report.frames_ok && report.resize_ok && report.clipboard_ok) Finish(now, "passed", "");
   }
 
   void SendInputScript(const std::string& key, unsigned round) {
@@ -288,6 +301,7 @@ class TestReleaseSmoke::Driver {
     if (config_.role == release_smoke::Role::kHost && !report.listening) add("listen");
     if (!report.connected) add("connect");
     if (config_.role == release_smoke::Role::kController && !report.frames_ok) add("frames");
+    if (config_.role == release_smoke::Role::kController && !report.resize_ok) add("resize");
     if (!report.input_ok) add("input");
     if (!report.clipboard_ok) add("clipboard");
     return missing;

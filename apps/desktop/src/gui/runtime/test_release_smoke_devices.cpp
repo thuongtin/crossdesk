@@ -205,6 +205,11 @@ InputLog& Inputs() {
   return log;
 }
 
+VideoArea& SessionVideoArea() {
+  static VideoArea area{CurrentConfig().width, CurrentConfig().height};
+  return area;
+}
+
 void WriteReport(const Report& report) {
   const auto path = platform::TestProfilePath(std::string(kReportFile).c_str());
   if (path.empty()) return;

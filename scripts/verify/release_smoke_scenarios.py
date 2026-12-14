@@ -65,6 +65,10 @@ CORE_SCENARIOS = [
     ("cpp/test_release_smoke_core_test", 18, "host input check that only knows the first round",
      [replace(CORE, "  for (unsigned round = 0; round < kInputRounds; ++round)\n    if (ContainsInOrder(",
               "  for (unsigned round = 0; round < 1; ++round)\n    if (ContainsInOrder(")], None),
+    ("cpp/test_release_smoke_core_test", 18, "resize check that passes once the stream is small (never grows back)",
+     [replace(CORE, "step_ = step_ == Step::kShrink ? Step::kGrow : Step::kDone;", "step_ = Step::kDone;")], None),
+    ("cpp/test_release_smoke_core_test", 18, "resize check that accepts a single stale frame",
+     [replace(CORE, " || same_size < kResizedFrames) return;", " || same_size < 1) return;")], None),
     ("cpp/test_release_smoke_core_test", 18, "report that copies raw text into its JSON",
      [replace(CORE, "    else out.push_back('_');\n", "    else out.push_back(c);\n")], None),
 ]
@@ -102,6 +106,9 @@ WIRING_SCENARIOS = [
     ("release-smoke-wiring", 18, "smoke controller that counts frames of any earlier size toward its threshold",
      [replace(DRIVER, "    report.frames = video.same_size;\n", "    report.frames = video.decoded;\n"),
       replace(DRIVER, "report.frames_ok = video.same_size >= ", "report.frames_ok = video.decoded >= ")], None),
+    ("release-smoke-wiring", 18, "smoke controller that passes without the stream following the window",
+     [replace(DRIVER, "if (report.frames_ok && report.resize_ok && report.clipboard_ok) Finish(",
+              "if (report.frames_ok && report.clipboard_ok) Finish(")], None),
     ("release-smoke-wiring", 18, "smoke host that matches input against one fixed round",
      [replace(DRIVER, "    if (!report.input_ok) report.input_ok = release_smoke::AnyRoundInOrder("
               "release_smoke::Inputs().Snapshot());\n",

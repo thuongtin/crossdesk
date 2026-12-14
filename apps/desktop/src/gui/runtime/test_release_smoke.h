@@ -26,6 +26,8 @@ bool Active();
 // Chỉ gọi khi Active() trả true.
 const Config& CurrentConfig();
 InputLog& Inputs();
+// Vùng hình của cửa sổ phiên, thay cho cỡ cửa sổ thật; chỉ đọc và ghi trên luồng GUI.
+VideoArea& SessionVideoArea();
 // Ghi báo cáo vào hồ sơ kiểm thử theo kiểu tệp tạm rồi đổi tên, nên script đọc không bao giờ
 // thấy JSON viết dở.
 void WriteReport(const Report& report);
