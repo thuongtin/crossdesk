@@ -42,10 +42,12 @@ bool WakeManager::OnMessage(PeerRole role, const std::string& id, const void* se
   PeerKey from{role, id};
   std::lock_guard lock(mutex_);
   const auto peer = peers_.find(from);
-  if (peer == peers_.end() || peer->second.session != session) return true;
+  const bool introduced = peer != peers_.end() && peer->second.session == session;
+  // Hồ sơ được ký và câu trả lời mang mã riêng, nên không cần biết trước máy gửi có hỗ trợ hay không.
+  if (!introduced && role == PeerRole::kController) return true;
   const auto queued = std::count_if(inbox_.begin(), inbox_.end(), [&](const Message& item) { return item.from == from; });
   if (inbox_.size() < kMaxInbox && static_cast<std::size_t>(queued) < kMaxInboxPerPeer)
-    inbox_.push_back({std::move(from), peer->second.serial, std::move(body)});
+    inbox_.push_back({std::move(from), introduced ? peer->second.serial : 0, std::move(body)});
   return true;
 }
 
@@ -161,19 +163,18 @@ void WakeManager::ShareOwnRecord(std::int64_t now_ms) {
 }
 
 void WakeManager::RefreshOwnRecord(std::int64_t now_ms) {
-  if (next_refresh_ms_ && now_ms < *next_refresh_ms_) return;
-  next_refresh_ms_ = now_ms + kRefreshIntervalMs;
   const auto id = ports_.device_id();
-  if (id.empty()) {
+  // ID đổi khi đổi máy chủ: hồ sơ mang ID cũ không còn nói về máy này.
+  if (own_ && own_->device_id != id) {
+    own_.reset();
     next_refresh_ms_.reset();
-    return;
   }
+  if (id.empty() || (next_refresh_ms_ && now_ms < *next_refresh_ms_)) return;
+  next_refresh_ms_ = now_ms + kRefreshIntervalMs;
   auto record = MakeRecord(id, ports_.public_key(), ports_.unix_seconds(), ports_.interfaces(), ports_.sign);
   // Mất mạng tạm thời thì giữ hồ sơ cũ: máy này vẫn thức được qua card mạng đã biết.
   if (!record) return;
-  if (own_ && own_->device_id == record->device_id && own_->public_key == record->public_key &&
-      own_->endpoints == record->endpoints)
-    return;
+  if (own_ && own_->public_key == record->public_key && own_->endpoints == record->endpoints) return;
   own_ = std::move(record);
 }
 
@@ -181,7 +182,24 @@ void WakeManager::Remember(const WakeRecord& record) {
   if (book_.Put(record)) ports_.save(book_.Dump());
 }
 
-bool WakeManager::LoadBook(std::string_view text) { return book_.Load(text, ports_.check); }
+bool WakeManager::LoadBook(std::string_view text) {
+  if (!book_.Load(text, ports_.check)) return false;
+  // Sổ của tiến trình khác mang theo lựa chọn của tiến trình đó.
+  if (server_) book_.SelectServer(*server_);
+  return true;
+}
+
+void WakeManager::SelectServer(const std::string& server) {
+  server_ = server;
+  if (!book_.SelectServer(server)) return;
+  Cancel();
+  {
+    // Hồ sơ còn trong hộp thư là của máy chủ cũ.
+    std::lock_guard lock(mutex_);
+    inbox_.clear();
+  }
+  if (!book_.Empty()) ports_.save(book_.Dump());
+}
 
 void WakeManager::Forget(const std::string& device_id) {
   if (book_.Remove(device_id)) ports_.save(book_.Dump());

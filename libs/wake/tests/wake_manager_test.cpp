@@ -38,6 +38,8 @@ struct Machine {
   int foreign_messages = 0;
   // Đồng hồ của máy lệch bao nhiêu giây so với giờ thật.
   std::int64_t clock_offset = 0;
+  // Máy bật chế độ riêng tư chỉ giới thiệu mình với máy điều khiển khi màn hình đã sẵn sàng.
+  std::int64_t introduction_delay = 0;
 };
 
 struct Session {
@@ -46,6 +48,7 @@ struct Session {
   SessionState state = SessionState::kConnecting;
   bool by_user = false;
   std::int64_t ready_at = 0, proven_at = 0;
+  bool introduced = false;
   bool gone = false;
 };
 
@@ -160,10 +163,16 @@ class World {
   void Step(std::int64_t elapsed) {
     now += elapsed;
     for (const auto& session : std::vector(sessions_)) {
-      if (session->state != SessionState::kConnecting || now < session->ready_at) continue;
-      session->state = SessionState::kReady;
-      Post(session, true, Information(machines_.at(session->viewer)).dump());
-      Post(session, false, Information(machines_.at(session->host)).dump());
+      if (session->state == SessionState::kConnecting && now >= session->ready_at) {
+        session->state = SessionState::kReady;
+        Post(session, true, Information(machines_.at(session->viewer)).dump());
+      }
+      const auto& host = machines_.at(session->host);
+      if (session->state != SessionState::kReady || session->introduced ||
+          now < session->ready_at + host.introduction_delay)
+        continue;
+      session->introduced = true;
+      Post(session, false, Information(host).dump());
     }
     // Trong một phiên thứ tự luôn giữ nguyên; giữa các phiên thì độ trễ ngẫu nhiên trộn thứ tự.
     std::deque<Envelope> due;
@@ -370,6 +379,69 @@ void TestKnownFileSurvivesRestart() {
   CHECK(viewer.manager->LoadBook(forged.dump()) && !viewer.manager->Knows(IdOf(kTarget)));
 }
 
+// ID do máy chủ báo hiệu cấp: hồ sơ nhận ở máy chủ này không được dùng cho máy trùng số ở máy chủ kia.
+void TestServersDoNotMix() {
+  World world(14);
+  BuildHome(world);
+  auto& viewer = world.Get(kViewer);
+  auto& manager = viewer.manager;
+  const auto target = IdOf(kTarget), relay = IdOf(kRelay);
+  const auto home = ServerTag(0), other = ServerTag(1);
+  manager->SelectServer(home);
+  // Sổ trống thì không có gì để ghi.
+  CHECK(viewer.saved.empty());
+  Visit(world, kViewer, kTarget);
+  Visit(world, kViewer, kRelay);
+  Visit(world, kRelay, kTarget);
+  Sleep(world, kTarget);
+  CHECK(manager->Start(target, world.now));
+  world.Run(20'000);
+  CHECK(world.SessionCount() == 1);
+  manager->SelectServer(other);
+  CHECK(!manager->Progress(world.now) && world.SessionCount() == 0);
+  CHECK(!manager->Knows(target) && !manager->Knows(relay) && !manager->Start(target, world.now));
+  // Lựa chọn mới cũng được lưu, nên lần chạy sau và `crossdesk-cli` đứng đúng máy chủ.
+  const auto saved = viewer.saved;
+  CHECK(json::parse(saved)["server"] == other && saved == manager->DumpBook());
+  manager->Forget(target);
+  CHECK(viewer.saved == saved);
+  // Sổ của tiến trình khác còn đứng ở máy chủ cũ thì không kéo tiến trình này theo.
+  auto mirrored = json::parse(saved);
+  mirrored["server"] = home;
+  CHECK(manager->LoadBook(mirrored.dump()) && !manager->Knows(target));
+  // Hồ sơ của máy chủ cũ còn nằm trong hộp thư khi đổi máy chủ.
+  manager->SelectServer(home);
+  CHECK(manager->Knows(target) && manager->Knows(relay));
+  const int token = 0;
+  const auto late = RecordMessage(Record(kRelay, {Nic(kRelay, 7)})).dump();
+  CHECK(manager->OnMessage(PeerRole::kHost, relay, &token, late.data(), late.size()));
+  manager->SelectServer(other);
+  manager->Tick(world.now);
+  CHECK(!manager->Knows(relay));
+  viewer.saved.clear();
+  manager->SelectServer(other);
+  CHECK(viewer.saved.empty());
+  manager->SelectServer(home);
+  CHECK(manager->Start(target, world.now) && RunAttempt(world, viewer) == State::kOnline);
+}
+
+// Máy đích bật chế độ riêng tư: chứng minh khoá xong và gửi hồ sơ trước khi giới thiệu mình.
+void TestRecordBeforeIntroduction() {
+  World world(15);
+  BuildHome(world);
+  auto& viewer = world.Get(kViewer);
+  world.Get(kTarget).introduction_delay = world.Get(kRelay).introduction_delay = 12'000;
+  Visit(world, kViewer, kTarget);
+  Visit(world, kViewer, kRelay);
+  Visit(world, kRelay, kTarget);
+  CHECK(viewer.manager->Knows(IdOf(kTarget)) && viewer.manager->Knows(IdOf(kRelay)));
+  // Còn việc nhờ thì vẫn đợi tới khi biết máy nhờ có hỗ trợ.
+  Sleep(world, kTarget);
+  CHECK(viewer.manager->Start(IdOf(kTarget), world.now));
+  CHECK(RunAttempt(world, viewer) == State::kOnline);
+  CHECK(viewer.manager->Progress(world.now)->sent_through == IdOf(kRelay));
+}
+
 // Máy cũ không báo khả năng: không bao giờ nhận thông điệp lạ, và lượt đánh thức chuyển sang máy khác.
 void TestOldPeers() {
   World world(4);
@@ -408,6 +480,14 @@ void TestRelayThatDoesNotKnowTheTarget() {
   CHECK(viewer.manager->Start(IdOf(kTarget), world.now));
   CHECK(RunAttempt(world, viewer) == State::kUnreachable);
   CHECK(viewer.manager->Progress(world.now)->refusal == RelayStatus::kUnknownTarget && relay.sent.empty());
+  // Trùng ID nhưng khác khoá thì vẫn là máy lạ: máy nhờ chỉ từng gặp một máy khác mang ID này.
+  auto stored = Record(kStranger, world.Get(kTarget).nics);
+  stored.device_id = IdOf(kTarget);
+  stored.signature = FakeSign(stored.public_key, RecordTranscript(stored));
+  RecordBook book;
+  CHECK(book.Put(stored) && relay.manager->LoadBook(book.Dump()) && relay.manager->Knows(IdOf(kTarget)));
+  CHECK(viewer.manager->Start(IdOf(kTarget), world.now));
+  CHECK(RunAttempt(world, viewer) == State::kUnreachable && relay.sent.empty());
   // Thêm máy đích vào danh sách tin cậy của máy nhờ là đủ.
   Trust(relay, world.Get(kTarget));
   CHECK(viewer.manager->Start(IdOf(kTarget), world.now));
@@ -438,6 +518,24 @@ void TestStrangersLearnNothing() {
   const auto record = Record(kTarget, target.nics);
   world.Post(request_session, true, RequestMessage({"0123456789abcdef", record}).dump());
   world.Run(15'000);
+  CHECK(relay.sent.empty());
+}
+
+// Máy được tin cậy cũng không được tự ký một hồ sơ để nhờ gửi gói tới MAC tuỳ ý.
+void TestSelfSignedTarget() {
+  World world(16);
+  BuildHome(world);
+  auto& viewer = world.Get(kViewer);
+  auto& relay = world.Get(kRelay);
+  const auto session = world.Connect(viewer.id, relay.id);
+  world.Run(10'000);
+  auto forged = Record(kViewer, {Nic(kTarget, 2)});
+  for (const auto& id : {viewer.id, IdOf(kTarget)}) {
+    forged.device_id = id;
+    forged.signature = FakeSign(viewer.key, RecordTranscript(forged));
+    world.Post(session, true, RequestMessage({"0123456789abcdef", forged}).dump());
+    world.Run(15'000);
+  }
   CHECK(relay.sent.empty());
 }
 
@@ -514,10 +612,11 @@ void TestReconnectWithTheSameLabel() {
   const int token = 0;
   std::int64_t now = 0;
   int records = 0;
+  std::string own_id = relay.id, shared_id;
   std::vector<std::string> answers;
   bool proven = false;
   WakePorts ports;
-  ports.device_id = [&] { return relay.id; };
+  ports.device_id = [&] { return own_id; };
   ports.public_key = [&] { return relay.key; };
   ports.sign = [&](std::string_view transcript) { return FakeSign(relay.key, transcript); };
   ports.check = FakeVerify;
@@ -528,7 +627,10 @@ void TestReconnectWithTheSameLabel() {
   ports.is_trusted = [&](const std::string& key) { return key == viewer.key || key == target.key; };
   ports.send = [&](PeerRole, const std::string&, const void* session, const json& message) {
     CHECK(session == &token);
-    if (MessageType(message) == "wake_record") ++records;
+    if (MessageType(message) == "wake_record") {
+      ++records;
+      shared_id = message["record"]["device_id"];
+    }
     if (const auto result = ReadResultMessage(message)) answers.push_back(result->request_id);
     return true;
   };
@@ -572,6 +674,13 @@ void TestReconnectWithTheSameLabel() {
   request("dddddddddddddddd");
   tick();
   CHECK(answers == std::vector<std::string>{"dddddddddddddddd"});
+  // Sang máy chủ khác thì ID đổi: phiên mới nhận ngay hồ sơ mang ID mới, không phải bản đang giữ.
+  disconnect();
+  own_id = IdOf(9);
+  connect();
+  tick();
+  tick();
+  CHECK(shared_id == own_id);
 
   // Khả năng chỉ có giá trị trong đúng phiên đã báo.
   const int other = 0;
@@ -659,9 +768,12 @@ void TestManager() {
   TestRelayedWakeAfterTheClockMovedBack();
   TestDirectWake();
   TestKnownFileSurvivesRestart();
+  TestServersDoNotMix();
+  TestRecordBeforeIntroduction();
   TestOldPeers();
   TestRelayThatDoesNotKnowTheTarget();
   TestStrangersLearnNothing();
+  TestSelfSignedTarget();
   TestRequestBeforeProof();
   TestForgedMessages();
   TestInboxIsShared();
@@ -681,6 +793,7 @@ void SeededManager(Rng& rng) {
     const bool away = device == kViewer ? rng.Chance(75) : rng.Chance(20);
     auto& machine = world.Add(device, away ? 1 : 2, device <= kTarget || rng.Chance(85));
     machine.can_send = rng.Chance(90);
+    if (rng.Chance(20)) machine.introduction_delay = rng.In(500, 14'000);
   }
   auto& machines = world.Machines();
   for (auto& [id, machine] : machines)

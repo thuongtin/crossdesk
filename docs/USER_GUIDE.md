@@ -447,6 +447,7 @@ Cần biết:
 - Máy nhờ chỉ gửi tín hiệu đánh thức, chỉ gửi tới máy nó đã biết và có giới hạn số lần. Không ai dùng nó để gửi thứ khác được.
 - CrossDesk kết nối ngầm tới máy nhờ để gửi yêu cầu rồi ngắt. Máy nhờ coi đây là một kết nối bình thường: kết nối có trong danh sách kết nối đến, và các tùy chọn như chế độ riêng tư hay khóa màn hình khi ngắt kết nối vẫn áp dụng.
 - Thiết bị thêm bằng địa chỉ IP và ô trong DeskHub không có mục **Đánh thức máy**. Hãy tìm máy đó theo ID trong “Kết nối gần đây”.
+- Khi máy cần đánh thức hoặc máy nhờ chuyển sang mạng khác, hoặc khi bạn đổi máy chủ trong cài đặt, hãy kết nối tới máy đó thêm một lần để CrossDesk biết nó đang ở đâu. Trước lần kết nối đó, CrossDesk chưa nhờ máy đã chuyển mạng.
 - Wake-on-LAN không có phản hồi. CrossDesk chỉ biết máy đã thức khi máy trực tuyến trở lại.
 
 <a id="wake-on-lan-system"></a>

@@ -74,6 +74,8 @@ TRANSPORT_ENDS = (
     ("apps/desktop/src/gui/runtime/connection_runtime.cpp", "void GuiRuntime::CloseConnectionPeer("),
     ("apps/desktop/src/gui/runtime/session_resume_runtime.cpp", "void GuiRuntime::ReleaseResumePeer("),
 )
+# ID thiết bị do máy chủ báo hiệu cấp: chỗ nào chọn lịch sử kết nối của máy chủ thì cũng chọn hồ sơ đánh thức của nó.
+SERVER_SELECTIONS = ("bool GuiApplication::InitializeSettings()", "void GuiApplication::ApplySettingsFromConfig(")
 # Đóng DeskHub hay ngắt các máy đang chọn không được kết thúc lượt đánh thức đang nhờ một trong số đó.
 DISCONNECT_SHOWN = ("void GuiApplication::CloseGalleryWindow()", "void GuiApplication::GalleryAction(")
 
@@ -164,6 +166,18 @@ def lost_transport_problems(root):
     return problems
 
 
+def server_selection_problems(text):
+    """Chỗ đổi máy chủ mà danh sách đánh thức vẫn đứng ở máy chủ cũ, nơi cùng một ID là máy khác."""
+    problems = []
+    if text.count("settings_.SelectHistoryServer()") != len(SERVER_SELECTIONS):
+        problems.append(f"{APPLICATION}: list every function that calls SelectHistoryServer in SERVER_SELECTIONS")
+    for signature in SERVER_SELECTIONS:
+        _, selected, rest = gates.function_body(text, signature).partition("settings_.SelectHistoryServer()")
+        if not selected or "SelectWakeServer(settings_.HistoryDirectory());" not in rest:
+            problems.append(f"{APPLICATION}: {signature.split('::')[1]}...) must select the wake list of the same server")
+    return problems
+
+
 @gate("wake-packets", 16)
 def gate_wake_packets(context):
     root = context.root / WAKE_DIR
@@ -200,7 +214,8 @@ def gate_wake_packets(context):
 @gate("wake-desktop", 16)
 def gate_wake_desktop(context):
     root = context.root
-    problems = hidden_session_problems((root / APPLICATION).read_text(encoding="utf-8"))
+    application = (root / APPLICATION).read_text(encoding="utf-8")
+    problems = hidden_session_problems(application) + server_selection_problems(application)
     problems += opened_window_problems(root) + lost_transport_problems(root)
     compiler, include = find_tools()
     if not compiler:

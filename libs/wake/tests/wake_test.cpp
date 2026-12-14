@@ -354,10 +354,11 @@ void SeededRateLimiter(Rng& rng) {
 
 // Máy được nhờ: so quyết định với mô hình, và không bao giờ gửi tới MAC ngoài máy đích đã biết.
 void SeededRelayDecision(Rng& rng) {
-  const std::string requester = KeyOf(50);
+  const int target_key = static_cast<int>(rng.In(0, 2));
+  // Đôi khi máy yêu cầu tự ký hồ sơ "máy đích": khoá của nó được tin cậy, còn MAC thì tuỳ nó chọn.
+  const std::string requester = KeyOf(rng.Chance(10) ? target_key : 50);
   std::set<std::string> trusted;
   if (rng.Chance(80)) trusted.insert(requester);
-  const int target_key = static_cast<int>(rng.In(0, 2));
   auto record = Record(target_key, RandomInterfaces(rng, 1, 2), rng.In(1, 9));
   if (rng.Chance(40)) trusted.insert(record.public_key);
   RecordBook own;
@@ -376,20 +377,20 @@ void SeededRelayDecision(Rng& rng) {
   const auto decision = DecideRelay({"0123456789abcdef", record}, verified ? requester : "", is_trusted, own, local,
                                     limiter, 5000);
 
-  const bool known = trusted.count(record.public_key) || stored;
+  // Hồ sơ đã lưu chỉ làm chứng cho đúng khoá đã ký nó.
+  const bool same_key = stored && stored->public_key == record.public_key;
+  const bool known = trusted.count(record.public_key) || same_key;
   std::vector<std::pair<Ipv4Address, std::string>> networks;
   for (const auto& item : local) networks.emplace_back(item.address, item.gateway_tag);
-  if (!verified || !trusted.count(requester)) {
+  if (!verified || !trusted.count(requester) || record.public_key == requester) {
     CHECK(decision.status == RelayStatus::kNotAuthorized);
   } else if (!known) {
     CHECK(decision.status == RelayStatus::kUnknownTarget);
   } else {
     // Cùng khoá thì dùng card mạng của cả hai hồ sơ, bất kể `issued_at`: đồng hồ của máy đích có
-    // thể đã chạy lùi. Khoá lạ thì chỉ dùng hồ sơ máy này tự lưu.
-    const bool same_key = stored && stored->public_key == record.public_key;
-    std::vector<LanEndpoint> usable;
-    if (same_key || trusted.count(record.public_key)) usable = record.endpoints;
-    if (same_key || usable.empty()) usable.insert(usable.end(), stored->endpoints.begin(), stored->endpoints.end());
+    // thể đã chạy lùi.
+    auto usable = record.endpoints;
+    if (same_key) usable.insert(usable.end(), stored->endpoints.begin(), stored->endpoints.end());
     CHECK(decision.status == (ModelMatch(usable, networks) ? RelayStatus::kSent : RelayStatus::kNotSameLan));
     std::set<std::string> expected, sent;
     for (const auto& endpoint : usable)
@@ -405,8 +406,17 @@ void SeededRelayDecision(Rng& rng) {
 
 void SeededRecordBook(Rng& rng) {
   RecordBook book;
-  std::map<std::string, WakeRecord> model;
+  // Cùng một ID ở hai máy chủ là hai máy khác nhau.
+  std::map<std::string, std::map<std::string, WakeRecord>> servers;
+  std::string server;
   for (int step = 0; step < 40; ++step) {
+    if (rng.Chance(15)) {
+      const auto next = rng.Chance(20) ? std::string() : ServerTag(static_cast<int>(rng.In(0, 2)));
+      CHECK(book.SelectServer(next) == (next != server));
+      server = next;
+    }
+    auto& model = servers[server];
+    CHECK(book.All() == model);
     if (rng.Chance(10)) {
       const auto id = IdOf(static_cast<int>(rng.In(0, 4)));
       CHECK(book.Remove(id) == (model.erase(id) != 0));
@@ -422,19 +432,37 @@ void SeededRecordBook(Rng& rng) {
     CHECK(!book.Put(*made));
     model.insert_or_assign(made->device_id, *made);
   }
-  CHECK(book.All() == model);
   RecordBook loaded;
   CHECK(loaded.Load(book.Dump(), FakeVerify));
-  CHECK(loaded.All() == model);
-  if (!model.empty()) {
-    // Một mục hỏng chỉ mất chính nó.
-    auto document = json::parse(book.Dump());
-    document["records"][0]["issued_at"] = 77;
-    CHECK(loaded.Load(document.dump(), FakeVerify));
-    CHECK(loaded.All().size() == model.size() - 1);
+  // Sổ đọc lại vẫn đứng ở máy chủ đang chọn, và các máy chủ khác vẫn còn nguyên.
+  CHECK(loaded.All() == servers[server]);
+  std::size_t total = 0;
+  for (const auto& [tag, model] : servers) {
+    loaded.SelectServer(tag);
+    CHECK(loaded.All() == model);
+    total += model.size();
   }
-  for (const char* text : {"", "[]", "{}", "{\"version\":2,\"records\":[]}", "{\"version\":1,\"records\":{}}", "\xff"})
+  CHECK(loaded.Empty() == (total == 0) && book.Empty() == loaded.Empty());
+  if (total) {
+    // Một mục hỏng chỉ mất chính nó.
+    const auto field = rng.Chance(50) ? "issued_at" : "server";
+    auto document = json::parse(book.Dump());
+    const auto& broken = document["records"][0];
+    auto expected = servers;
+    expected[broken["server"].get<std::string>()].erase(broken["device_id"].get<std::string>());
+    document["records"][0][field] = 77;
+    CHECK(loaded.Load(document.dump(), FakeVerify));
+    for (const auto& [tag, model] : expected) {
+      loaded.SelectServer(tag);
+      CHECK(loaded.All() == model);
+    }
+  }
+  const auto before = loaded.Dump();
+  for (const char* text : {"", "[]", "{}", "{\"version\":2,\"server\":\"\",\"records\":[]}",
+                           "{\"version\":1,\"server\":\"\",\"records\":{}}", "{\"version\":1,\"records\":[]}",
+                           "{\"version\":1,\"server\":\"ABC\",\"records\":[]}", "\xff"})
     CHECK(!loaded.Load(text, FakeVerify));
+  CHECK(loaded.Dump() == before);
 }
 
 void TestRecordBookLimit() {
@@ -443,9 +471,14 @@ void TestRecordBookLimit() {
     CHECK(book.Put(Record(i, {Interface(i + 1, "192.0.2.17", 24, "")}, 1000 + i)));
   CHECK(book.All().size() == kMaxRecords);
   CHECK(!book.Find(IdOf(0)) && !book.Find(IdOf(4)) && book.Find(IdOf(5)));
+  // Giới hạn tính chung mọi máy chủ: hồ sơ cũ nhất nhường chỗ, kể cả khi nó ở máy chủ khác.
+  CHECK(book.SelectServer(ServerTag(0)) && book.All().empty());
+  CHECK(book.Put(Record(0, {Interface(1, "192.0.2.17", 24, "")}, 1)) && book.All().size() == 1);
+  CHECK(book.SelectServer("") && book.All().size() == kMaxRecords - 1 && !book.Find(IdOf(5)));
 
   // Sổ lớn nhất có thể vẫn lưu và đọc lại được trọn vẹn.
   RecordBook full;
+  full.SelectServer(ServerTag(0));
   std::vector<LanInterface> adapters;
   for (int i = 0; i < static_cast<int>(kMaxEndpoints); ++i)
     adapters.push_back(Interface(i + 1, ("192.168.1" + std::to_string(10 + i) + ".129").c_str(), 25, "ffff"));

@@ -437,6 +437,7 @@ Good to know:
 - A helper only sends a wake signal, only to a computer it knows, and only a limited number of times. It cannot be used to send anything else.
 - CrossDesk connects to the helper in the background to ask, then disconnects. The helper treats this like any other connection: it appears in the incoming list, and options such as privacy mode or locking the screen when the connection ends still apply.
 - Devices added by IP address and DeskHub tiles do not offer **Wake device**. Find the device by its ID under **Recent Devices** instead.
+- If a device or a helper moves to another network, or you switch to another server in the settings, connect to it once more. CrossDesk then learns where it is now. Until then it does not ask a helper that has moved.
 - Wake-on-LAN has no reply. CrossDesk knows the device woke up only when it comes online.
 
 <a id="wake-on-lan-system"></a>

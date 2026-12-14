@@ -91,22 +91,35 @@ struct LocalSend {
 std::vector<LocalSend> PlanLocalSends(const WakeRecord& target, const std::vector<LanInterface>& local);
 
 // Sổ hồ sơ của máy này, khoá theo ID thiết bị. Ứng dụng tự đọc ghi tệp.
+//
+// ID do máy chủ báo hiệu cấp nên chỉ có nghĩa trong máy chủ đó: cùng một số ở máy chủ khác là máy khác.
+// Sổ giữ hồ sơ của mọi máy chủ, còn mọi hàm tìm, thêm, xoá chỉ thấy máy chủ đang chọn.
 class RecordBook {
  public:
+  using Records = std::map<std::string, WakeRecord>;
+
+  // `server` là mã băm của máy chủ (64 chữ số hex thường), hoặc rỗng. Trả true khi lựa chọn đổi.
+  bool SelectServer(const std::string& server);
+  // Không có hồ sơ nào ở bất kỳ máy chủ nào.
+  bool Empty() const;
+
   // Trả true khi sổ đổi. Chỉ đưa vào đây hồ sơ mà phiên kết nối tới đúng máy đó vừa gửi: hồ sơ ấy
   // luôn thắng bản đã lưu, kể cả khi đổi khoá hay `issued_at` nhỏ hơn. Nếu tin đồng hồ của máy đích
   // thì một lần đồng hồ chạy sai về tương lai sẽ làm hồ sơ cũ không bao giờ thay được.
   bool Put(const WakeRecord& record);
   bool Remove(const std::string& device_id);
   const WakeRecord* Find(const std::string& device_id) const;
-  const std::map<std::string, WakeRecord>& All() const { return records_; }
+  const Records& All() const { return servers_.at(server_); }
 
   std::string Dump() const;
-  // Bỏ qua từng mục hỏng thay vì bỏ cả sổ; trả false khi văn bản không phải sổ hồ sơ.
+  // Bỏ qua từng mục hỏng thay vì bỏ cả sổ; trả false khi văn bản không phải sổ hồ sơ. Máy chủ đang chọn
+  // được lưu cùng sổ, nên `crossdesk-cli` đọc đúng phần mà ứng dụng đang dùng.
   bool Load(std::string_view text, const SignatureCheck& check);
 
  private:
-  std::map<std::string, WakeRecord> records_;
+  // Máy chủ đang chọn luôn có mặt, kể cả khi chưa có hồ sơ nào.
+  std::map<std::string, Records> servers_{{std::string(), Records()}};
+  std::string server_;
 };
 
 }  // namespace crossdesk::wake

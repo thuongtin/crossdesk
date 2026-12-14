@@ -300,6 +300,9 @@ class GuiRuntime : protected gui_detail::GuiState {
 
   // Wake-on-LAN (wake_runtime.cpp). Null when this device has no identity key.
   void InitializeWake(const std::filesystem::path& directory);
+  // Device IDs belong to one signaling server, so stored records do too. Takes
+  // the history folder of the selected server, whose name identifies it.
+  void SelectWakeServer(const std::filesystem::path& history);
   void TickWake();
   bool StartWake(const std::string& id);
   std::optional<wake::WakeProgress> WakeProgress() const;

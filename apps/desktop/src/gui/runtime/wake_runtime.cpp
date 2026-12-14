@@ -69,6 +69,10 @@ void GuiRuntime::InitializeWake(const std::filesystem::path& directory) {
   wake_ = std::move(manager);
 }
 
+void GuiRuntime::SelectWakeServer(const std::filesystem::path& history) {
+  if (wake_) wake_->SelectServer(history.filename().string());
+}
+
 void GuiRuntime::TickWake() {
   if (wake_) wake_->Tick(SteadyMilliseconds());
 }

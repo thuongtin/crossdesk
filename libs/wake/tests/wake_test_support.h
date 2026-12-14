@@ -74,6 +74,7 @@ inline std::string KeyOf(int device) {
   return key;
 }
 inline std::string IdOf(int device) { return "fake-device-" + std::to_string(device); }
+inline std::string ServerTag(int server) { return KeyOf(1'000 + server); }
 
 inline MacAddress MacOf(int value) {
   return {0x02, 0x00, 0x5E, static_cast<std::uint8_t>(value >> 16), static_cast<std::uint8_t>(value >> 8),

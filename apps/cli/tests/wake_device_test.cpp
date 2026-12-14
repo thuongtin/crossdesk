@@ -64,6 +64,11 @@ std::string Book() {
                                          [](std::string_view) { return std::string(128, 'b'); });
     Check(record && book.Put(*record), "the sample book must build");
   };
+  // Cùng ID nhưng ở máy chủ khác thì là máy khác: CLI phải đọc theo máy chủ mà ứng dụng đang chọn.
+  book.SelectServer(std::string(64, 'f'));
+  add("100000001", Lan("192.0.2.30", "02:00:5e:00:53:21", "02:00:5e:00:53:f1"));
+  add("100000003", Lan("192.0.2.31", "02:00:5e:00:53:22", "02:00:5e:00:53:f1"));
+  book.SelectServer(std::string(64, '1'));
   add("100000001", Lan("192.0.2.10", "02:00:5e:00:53:01", "02:00:5e:00:53:f1"));
   add("100000002", Lan("192.0.2.200", "02:00:5e:00:53:02", "02:00:5e:00:53:f2"));
   return book.Dump();

@@ -1972,6 +1972,7 @@ bool GuiApplication::InitializeSettings() {
   settings_.Load();
   if (!settings_.UpgradeHistory()) return false;
   settings_.SelectHistoryServer();
+  SelectWakeServer(settings_.HistoryDirectory());
   settings_.ApplyPreviewPreference();
   ReloadRecentConnections();
   if (!remote_display_settings_.Load(
@@ -8226,6 +8227,7 @@ void GuiApplication::ApplySettingsFromConfig(bool reconnect) {
   if (changed_history) {
     if (ui_) ReleaseControl();
     CloseAllRemoteSessions();
+    SelectWakeServer(settings_.HistoryDirectory());
     ReloadRecentConnections();
     device_presence_cache_.SetSignalConnected(false);
     gallery_presence_ids_.clear();

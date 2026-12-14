@@ -89,8 +89,9 @@ class WakeManager {
 
   // Thông tin máy vừa nhận từ peer: cho biết peer có hỗ trợ hay không.
   void OnPeerInfo(PeerRole role, const std::string& id, const void* session, const nlohmann::json& information);
-  // Trả true khi đây là thông điệp wake_*, tức là không bộ đọc nào khác cần xem nữa. Thông điệp tới
-  // trước thông tin máy thì bị bỏ: hai bên luôn giới thiệu mình trước khi nói chuyện đánh thức.
+  // Trả true khi đây là thông điệp wake_*, tức là không bộ đọc nào khác cần xem nữa. Yêu cầu tới trước
+  // thông tin máy của máy điều khiển thì bị bỏ. Hồ sơ và câu trả lời thì vẫn nhận: máy chủ phiên có thể
+  // hoãn phần giới thiệu tới khi màn hình riêng tư sẵn sàng, trong khi hồ sơ chỉ được gửi một lần.
   bool OnMessage(PeerRole role, const std::string& id, const void* session, const char* data, std::size_t size);
   void OnPeerGone(PeerRole role, const std::string& id, const void* session);
   // Tầng truyền tải này sắp bị huỷ: quên mọi peer đi qua nó.
@@ -100,6 +101,9 @@ class WakeManager {
 
   // --- Chỉ gọi từ luồng chạy Tick() ---
 
+  // Máy chủ báo hiệu đang dùng (mã băm). Chỉ hồ sơ của máy chủ này được dùng, vì ID thiết bị do máy chủ
+  // cấp. Đổi máy chủ thì lượt đang chạy bị huỷ; gọi sau khi đã đóng các phiên của máy chủ cũ.
+  void SelectServer(const std::string& server);
   void Tick(std::int64_t now_ms);
 
   // Thay cả sổ bằng văn bản đã lưu, hoặc bằng sổ của tiến trình khác trên cùng máy này. Từng chữ ký
@@ -171,6 +175,7 @@ class WakeManager {
   std::deque<Message> inbox_;
 
   RecordBook book_;
+  std::optional<std::string> server_;
   RateLimiter limiter_;
   std::map<std::string, PendingRequest> pending_;
   std::map<std::string, SharedRecord> shared_;
