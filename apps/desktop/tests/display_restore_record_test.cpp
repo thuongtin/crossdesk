@@ -390,13 +390,14 @@ bool Examples() {
 }
 
 // Màn hình tự dời chỗ mỗi khi ứng dụng đổi một chế độ, và thỉnh thoảng người ngồi ở host tự xếp lại. Chỉ
-// những màn hình họ đã dời mới được coi là do họ dời.
+// những màn hình họ đã dời mới được coi là do họ dời, và chỗ họ chọn gần nhất được nhớ qua mọi lần Windows dời.
 bool Placements(uint64_t seed) {
   SeededRng rng{seed};
   const auto somewhere = [&] { return DisplayPosition{rng.Range(-3, 3) * 640, rng.Range(-1, 1) * 480}; };
   const std::vector<std::wstring> names{L"sample-1", L"sample-2", L"sample-3"};
   std::map<std::wstring, DisplayPosition> desktop, left;
-  std::map<std::wstring, bool> held, moved;
+  std::map<std::wstring, bool> held;
+  std::map<std::wstring, std::optional<DisplayPosition>> chosen;
   for (const auto& name : names) desktop[name] = somewhere();
   std::wstring unplugged;
   const auto locate = [&](const std::wstring& name) -> std::optional<DisplayPosition> {
@@ -418,17 +419,20 @@ bool Placements(uint64_t seed) {
         if (!held[name] && name != unplugged) {
           placements.Hold(name, desktop[name]);
           held[name] = true;
-          moved[name] = false;
+          chosen[name].reset();
           left[name] = desktop[name];
         }
-        for (const auto& other : names) moved[other] |= held[other] && other != unplugged && !(desktop[other] == left[other]);
+        for (const auto& other : names)
+          if (held[other] && other != unplugged && !(desktop[other] == left[other])) chosen[other] = desktop[other];
         const bool changes = rng.Range(0, 3) != 0;
         const bool result = placements.Around(locate, [&] {
-          for (const auto& other : names)
-            ok &= Expect(placements.MovedByOwner(other) == (held[other] && moved[other]),
+          for (const auto& other : names) {
+            const auto wish = held[other] ? chosen[other] : std::nullopt;
+            ok &= Expect(placements.ChosenByOwner(other) == wish,
                          "placement seed " + std::to_string(seed) + " step " + std::to_string(step) +
-                             (held[other] && moved[other] ? ": forgot that the owner moved a display"
-                                                          : ": took a shift by Windows for a wish of the owner"));
+                             (wish ? ": forgot where the owner put a display"
+                                   : ": took a shift by Windows for a wish of the owner"));
+          }
           if (changes)
             for (const auto& other : names)
               if (rng.Range(0, 1)) desktop[other] = somewhere();
@@ -511,20 +515,22 @@ bool WindowsRecovery() {
                "Windows gave up after a refused reset");
   ok &= Expect(!recover(Mode(2560, 1440, 60), true, true) && at(1280, 720),
                "Windows reported a mode that was never applied");
-  // Viewer trả lại chế độ gốc giữa phiên: về đúng tần số quét, và chỉ về vị trí gốc khi không ai dời màn hình.
+  // Viewer trả lại chế độ gốc giữa phiên: về đúng tần số quét, và về vị trí gốc, hoặc về chỗ chủ máy đã chọn dù
+  // sau đó Windows lại dời màn hình đi.
   auto first = Mode(2560, 1440, 144);
   first.dmPosition = {2560, 0};
-  for (const bool moved : {false, true}) {
+  for (const auto chosen : {std::optional<DisplayPosition>{}, std::optional{DisplayPosition{0, 1080}}}) {
     fake_refuses_modes = false;
     fake_current = Mode(1280, 720, 60);
     fake_current.dmPosition = {-1280, 0};
-    ok &= Expect(RestoreWindowsResolutionMode(L"sample", first, moved, api) && at(2560, 1440) &&
-                     fake_current.dmDisplayFrequency == 144 && fake_current.dmPosition.x == (moved ? -1280 : 2560),
-                 moved ? "Windows put back a display that its owner had moved"
-                       : "Windows did not put a shifted display back");
+    ok &= Expect(RestoreWindowsResolutionMode(L"sample", first, chosen, api) && at(2560, 1440) &&
+                     fake_current.dmDisplayFrequency == 144 && fake_current.dmPosition.x == (chosen ? 0 : 2560) &&
+                     fake_current.dmPosition.y == (chosen ? 1080 : 0),
+                 chosen ? "Windows did not put a display back where its owner had moved it"
+                        : "Windows did not put a shifted display back");
   }
   const auto position = LocateWindowsDisplay(api)(L"sample");
-  ok &= Expect(position && *position == DisplayPosition{-1280, 0}, "Windows reported another position");
+  ok &= Expect(position && *position == DisplayPosition{0, 1080}, "Windows reported another position");
   return ok;
 }
 #endif

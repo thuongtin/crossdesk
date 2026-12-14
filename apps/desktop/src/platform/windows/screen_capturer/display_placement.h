@@ -16,13 +16,14 @@ struct DisplayPosition {
 
 // Windows tự dời màn hình khi cỡ của một màn hình đổi, nên trả chế độ gốc thì phải trả cả vị trí gốc. Nhưng
 // người ngồi ở host có thể đã tự xếp lại màn hình trong lúc đó, và chỗ họ chọn phải được giữ. Lớp này phân
-// biệt hai việc: vị trí khác với chỗ ứng dụng để lại sau lần đổi gần nhất là do họ xếp.
+// biệt hai việc: vị trí khác với chỗ ứng dụng để lại sau lần đổi gần nhất là do họ xếp. Chỗ họ chọn được ghi
+// lại, vì những lần đổi sau đó vẫn có thể làm Windows dời màn hình đi khỏi chỗ ấy.
 class DisplayPlacements {
  public:
   using Locate = std::function<std::optional<DisplayPosition>(const std::wstring& device)>;
 
   // Bắt đầu theo dõi một màn hình, ngay trước khi ứng dụng đổi chế độ của nó lần đầu.
-  void Hold(const std::wstring& device, DisplayPosition position) { held_[device] = {position, false}; }
+  void Hold(const std::wstring& device, DisplayPosition position) { held_[device] = {position, std::nullopt}; }
   void Release(const std::wstring& device) { held_.erase(device); }
 
   // Bọc quanh mọi lần ứng dụng đổi chế độ, vì đổi một màn hình có thể dời cả những màn hình khác.
@@ -30,7 +31,7 @@ class DisplayPlacements {
   bool Around(const Locate& locate, Change change) {
     for (auto& [device, held] : held_) {
       const auto position = locate(device);
-      if (position && !(*position == held.left)) held.moved = true;
+      if (position && !(*position == held.left)) held.chosen = position;
     }
     const bool changed = change();
     for (auto& [device, held] : held_)
@@ -38,16 +39,16 @@ class DisplayPlacements {
     return changed;
   }
 
-  // Người ngồi ở host đã tự dời màn hình này. Chỉ đúng khi gọi bên trong Around.
-  bool MovedByOwner(const std::wstring& device) const {
+  // Chỗ mà người ngồi ở host đã tự dời màn hình này tới, nếu có. Chỉ đúng khi gọi bên trong Around.
+  std::optional<DisplayPosition> ChosenByOwner(const std::wstring& device) const {
     const auto found = held_.find(device);
-    return found != held_.end() && found->second.moved;
+    return found == held_.end() ? std::nullopt : found->second.chosen;
   }
 
  private:
   struct Held {
     DisplayPosition left;  // chỗ của màn hình ngay sau lần ứng dụng đổi chế độ gần nhất
-    bool moved = false;
+    std::optional<DisplayPosition> chosen;
   };
   std::map<std::wstring, Held> held_;
 };

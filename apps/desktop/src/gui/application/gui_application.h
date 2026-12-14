@@ -152,6 +152,7 @@ private:
   void FollowHostDisplay(StreamView& view, int count);
   void SyncMatchScreen(StreamView& view);
   void RequestMatchScreen(RemoteSession& session, match_screen::Session state);
+  void KeepPickedResolution(const std::string& device, const std::string& display_key);
   void SendDisplayResolutionRequest(RemoteSession& session);
   void SyncSessionUnlock(StreamView& view);
   void SyncStreamCursor(StreamView& view);

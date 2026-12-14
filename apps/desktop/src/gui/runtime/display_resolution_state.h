@@ -19,26 +19,26 @@ struct DisplayResolutionState {
   bool pending = false;
   bool failed = false;
   uint64_t request_tick = 0;
-  // Yêu cầu do "Match my screen" gửi: nó đi theo cửa sổ, không phải độ phân giải người dùng chọn để nhớ.
-  bool automatic = false;
+  // Host nhắc lại lý do của yêu cầu, tức là nó nhớ viewer nào đang giữ màn hình nào (matched_displays.h).
+  bool host_tracks_viewers = false;
 
-  bool Begin(const DisplayResolutionChange &selection, uint64_t now,
-             bool automatic_request = false) {
+  bool Begin(const DisplayResolutionChange &selection, uint64_t now) {
     if (pending)
       return false;
     for (const auto &display : displays) {
       if (!SupportsDisplayResolution(display, selection))
         continue;
-      if (display.current == selection.resolution)
+      // Cửa sổ đã vừa với chế độ đang có thì vẫn báo: host cần biết ai đang dùng chế độ đó.
+      if (display.current == selection.resolution &&
+          selection.reason == DisplayResolutionReason::kPicked)
         return false;
       uint32_t next = requested.request_id + 1;
       if (next == 0)
         next = 1;
       requested = {display.display_id, display.display_key,
-                   selection.resolution, next, false};
+                   selection.resolution, next, false, selection.reason};
       pending = true;
       failed = false;
-      automatic = automatic_request;
       request_tick = now;
       return true;
     }
@@ -55,7 +55,11 @@ struct DisplayResolutionState {
     displays = std::move(actual);
     pending = false;
     failed = !response.accepted;
-    if (response.accepted) {
+    if (requested.reason != DisplayResolutionReason::kPicked)
+      host_tracks_viewers = response.reason == requested.reason;
+    // Trả lại thì host tự chọn chế độ cần về: viewer khác có thể vẫn đang dùng màn hình này.
+    if (response.accepted &&
+        !(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease)) {
       const auto found = std::find_if(
           displays.begin(), displays.end(), [&](const auto &display) {
             return display.display_id == response.display_id &&
@@ -63,7 +67,8 @@ struct DisplayResolutionState {
                    display.current == response.resolution;
           });
       if (found == displays.end()) failed = true;
-      else if (!automatic) return found->CurrentPreference();
+      else if (requested.reason == DisplayResolutionReason::kPicked)
+        return found->CurrentPreference();
     }
     return std::nullopt;
   }

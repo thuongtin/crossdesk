@@ -203,17 +203,17 @@ LocateWindowsDisplay(const WindowsResolutionApi &api = {}) {
   };
 }
 
-// keep_position: người ngồi ở host đã tự xếp lại màn hình này, chỉ trả kích thước và tần số quét.
+// chosen: chỗ mà người ngồi ở host đã tự xếp màn hình này vào, thay cho vị trí gốc.
 inline bool RestoreWindowsResolutionMode(const wchar_t *device,
                                          const DEVMODEW &original,
-                                         bool keep_position,
+                                         std::optional<DisplayPosition> chosen,
                                          const WindowsResolutionApi &api = {}) {
   DEVMODEW current{};
   current.dmSize = sizeof(current);
   if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &current)) return false;
   if (SameWindowsResolutionMode(current, original)) return true;
   auto mode = original;
-  if (keep_position) mode.dmPosition = current.dmPosition;
+  if (chosen) mode.dmPosition = {chosen->x, chosen->y};
   if (api.change(device, &mode, nullptr, CDS_TEST, nullptr) !=
           DISP_CHANGE_SUCCESSFUL ||
       api.change(device, &mode, nullptr, 0, nullptr) !=
@@ -247,7 +247,7 @@ inline std::function<bool()> CaptureWindowsDisplayResolution(
     auto &placements = WindowsDisplayPlacements();
     const bool restored = placements.Around(LocateWindowsDisplay(api), [&] {
       return RestoreWindowsResolutionMode(device.c_str(), original,
-                                          placements.MovedByOwner(device), api);
+                                          placements.ChosenByOwner(device), api);
     });
     if (restored) placements.Release(device);
     return restored;

@@ -3,17 +3,21 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "display_keeper_checks.h"
+#include "gui/runtime/display_resolution_state.h"
 #include "gui/runtime/match_screen.h"
+#include "gui/runtime/matched_displays.h"
 #include "gui/runtime/test_release_smoke_displays.h"
 
 // "Match my screen". Phần đầu: chọn chế độ, kiểm bằng ví dụ đặt tay và bằng thuộc tính trên hàng nghìn cặp
 // cửa sổ viewer và danh sách chế độ. Phần sau: mô phỏng nhiều viewer, một host và người ngồi ở host theo
-// seed. Viewer chạy đúng Matcher của ứng dụng.
+// seed. Viewer chạy đúng Matcher và DisplayResolutionState của ứng dụng, host chạy đúng MatchedDisplays; nửa số
+// seed là host bản cũ, chỉ biết làm đúng điều được xin.
 
 namespace {
 
@@ -21,6 +25,9 @@ using namespace crossdesk::match_screen;
 using crossdesk::DisplayResolution;
 using crossdesk::DisplayResolutionChange;
 using crossdesk::DisplayResolutionInfo;
+using crossdesk::DisplayResolutionReason;
+using crossdesk::DisplayResolutionState;
+using crossdesk::MatchedDisplays;
 using display_keeper_checks::SeededRng;
 
 bool Expect(bool condition, const std::string& message) {
@@ -130,20 +137,15 @@ bool ChooserProperties(uint64_t seed) {
 
 constexpr int64_t kTick = 20;
 
-struct Request {
-  int64_t at;
-  DisplayResolutionChange change;
-};
-
 struct Viewer {
-  bool enabled = false, connected = false, visible = true;
+  bool enabled = false, connected = false, visible = true, control = true;
   bool open = true;  // DeskHub vẫn giữ kết nối sau khi cửa sổ phiên đóng
   int display = 0;
   Area area{1920, 1080, 1};
   Matcher matcher;
-  std::vector<DisplayResolutionInfo> displays;  // bản sao viewer biết, đến sau host một độ trễ
-  std::optional<Request> request;
-  int64_t latency = 50, info_at = -1;
+  DisplayResolutionState state;  // bản sao danh sách màn hình mà viewer biết, đến sau host một độ trễ
+  int connection = 0;            // tăng mỗi lần mất kết nối: yêu cầu của lần kết nối trước không còn giá trị
+  int64_t latency = 50, info_at = -1, answer_at = -1;
   // Đích mà viewer này nhắm tới lần gần nhất, và số lần nó còn được xin cho đích đó.
   bool aimed = false, was_enabled = false;
   int aimed_display = 0, allowance = 0, followed = -1;
@@ -169,6 +171,7 @@ class World {
       wanted_.push_back(display.current);
     }
     for (auto& viewer : viewers_) viewer.latency = rng_.Range(1, 400);
+    tracks_ = rng_.Range(0, 1) == 1;
   }
 
   // Một viewer, không ai khác đụng vào host, host có lúc từ chối: yên rồi thì host ở đúng chế độ vừa nhất,
@@ -183,7 +186,7 @@ class World {
     }
     refuse_ = false;
     Advance(1000);
-    viewer.visible = viewer.connected = viewer.open = viewer.enabled = true;
+    viewer.visible = viewer.connected = viewer.open = viewer.enabled = viewer.control = true;
     // Yêu cầu cuối có thể đã bị từ chối, và viewer chỉ xin lại khi đích của nó đổi.
     viewer.area = {rng_.Range(200, 3840), rng_.Range(150, 2160), 1.0};
     Advance(4000);
@@ -193,11 +196,46 @@ class World {
                                                         (best ? Text(*best) : "nothing"));
     (rng_.Range(0, 1) ? viewer.enabled : viewer.open) = false;
     viewer.visible = rng_.Range(0, 1) == 0;
-    Advance(6000);
-    for (std::size_t index = 0; index < host_.size(); ++index)
-      ok_ &= Expect(host_[index].current == wanted_[index],
-                    At() + "left display " + std::to_string(index) + " at " + Text(host_[index].current) +
-                        " instead of " + Text(wanted_[index]) + " after the session window stopped matching");
+    viewer.control = rng_.Range(0, 1) == 0;  // phiên vừa chuyển sang chỉ xem vẫn phải trả lại thứ nó đã đổi
+    Advance(kReturned);
+    ExpectWanted("the session window stopped matching");
+    return ok_;
+  }
+
+  // Viewer 0 chỉ xem từ đầu tới cuối, các viewer khác bật công tắc, đổi ý, rồi rời đi theo đủ cách. Host mới phải
+  // trả màn hình dù viewer 0 còn đó, không động tới màn hình của viewer còn dùng hay của người ngồi ở host.
+  bool RunDepartures() {
+    tracks_ = true;
+    for (auto& viewer : viewers_) viewer.connected = true;
+    for (int step = 0; step < 25 && ok_; ++step) {
+      RandomViewerEvent(viewers_[rng_.Range(1, int(viewers_.size()) - 1)]);
+      refuse_ = rng_.Range(0, 4) == 0;
+      Advance(rng_.Range(0, 2500));
+    }
+    refuse_ = false;
+    Advance(1000);
+    auto& last = viewers_.back();
+    last.visible = last.connected = last.open = last.enabled = last.control = true;
+    last.area = {rng_.Range(200, 3840), rng_.Range(150, 2160), 1.0};
+    Pick(last, last.display);
+    Advance(4000);
+    const int used = last.display;
+    const auto mode = host_[used].current;
+    for (std::size_t index = 1; index + 1 < viewers_.size(); ++index) Leave(viewers_[index]);
+    Advance(kReturned);
+    ok_ &= Expect(host_[used].current == mode,
+                  At() + "moved the display of a viewer that still uses it to " + Text(host_[used].current));
+    const bool person = rng_.Range(0, 1) == 1;
+    if (person) {
+      const auto chosen = host_[used].modes[rng_.Range(0, int(host_[used].modes.size()) - 1)];
+      if (!(chosen == mode)) wanted_[used] = chosen;
+      SetMode(host_[used], chosen);
+      Publish();
+      Advance(2000);
+    }
+    Leave(last);
+    Advance(kReturned);
+    ExpectWanted(person ? "the person at the host chose a mode" : "the last matching viewer left");
     return ok_;
   }
 
@@ -225,19 +263,49 @@ class World {
       Advance(rng_.Range(0, 2500));
     }
     refuse_ = false;
-    Advance(6000);
+    Advance(kReturned);
     const auto settled = changes_;
     Advance(60000);
     return Expect(settled == changes_, At() + "viewers keep changing the host's display") && ok_;
   }
 
  private:
+  // Đủ cho mọi màn hình được trả, kể cả khi hệ điều hành từ chối vài lần.
+  static constexpr int64_t kReturned = 15000;
+
   std::string At() const { return "seed " + std::to_string(seed_) + " at " + std::to_string(now_) + " ms: "; }
+
+  void ExpectWanted(const std::string& after) {
+    for (std::size_t index = 0; index < host_.size(); ++index)
+      ok_ &= Expect(host_[index].current == wanted_[index],
+                    At() + "left display " + std::to_string(index) + " at " + Text(host_[index].current) +
+                        " instead of " + Text(wanted_[index]) + " after " + after);
+  }
+
+  // Thôi dùng màn hình theo một trong ba cách: tắt công tắc, đóng cửa sổ phiên, mất kết nối.
+  void Leave(Viewer& viewer) {
+    switch (rng_.Range(0, 2)) {
+      case 0: viewer.enabled = false; return;
+      case 1: viewer.open = false; return;
+      default: Disconnect(viewer); return;
+    }
+  }
+
+  // Người cuối cùng rời đi thì host tự trả chế độ gốc.
+  void Disconnect(Viewer& viewer) {
+    viewer.connected = false;
+    ++viewer.connection;
+    viewer.state = {};
+    viewer.info_at = viewer.answer_at = -1;
+    if (std::any_of(viewers_.begin(), viewers_.end(), [](const auto& other) { return other.connected; })) return;
+    matched_.Clear();
+    for (std::size_t index = 0; index < host_.size(); ++index) SetMode(host_[index], wanted_[index]);
+  }
 
   // Số lần được xin, đếm độc lập với mã thật: mỗi đích mới một lần, và mỗi lần tắt thì mỗi màn hình một lần.
   void Aim(Viewer& viewer) {
     const bool matching = viewer.Matching();
-    if (!matching || viewer.displays.empty()) {
+    if (!matching || viewer.state.displays.empty()) {
       if (matching) viewer.allowance = 0;
       else if (viewer.was_enabled) viewer.allowance = int(host_.size());
       viewer.was_enabled = matching;
@@ -246,7 +314,7 @@ class World {
       return;
     }
     viewer.was_enabled = true;
-    if (!viewer.visible) return;
+    if (!viewer.visible || !viewer.control) return;
     const bool resized = !viewer.aimed || !(viewer.aimed_area == viewer.area);
     // Tab tự đi theo viewer khác thì không được thêm lần xin nào.
     const bool passive = !resized && viewer.followed == viewer.display;
@@ -270,7 +338,7 @@ class World {
   }
 
   void RandomViewerEvent(Viewer& viewer) {
-    switch (rng_.Range(0, 7)) {
+    switch (rng_.Range(0, 8)) {
       case 0: case 1:
         viewer.area = {rng_.Range(200, 3840), rng_.Range(150, 2160), rng_.Range(0, 1) ? 1.0 : 2.0};
         return;
@@ -286,23 +354,14 @@ class World {
       case 4: viewer.enabled = !viewer.enabled; return;
       case 5: viewer.visible = !viewer.visible; return;
       case 6: viewer.open = !viewer.open; return;
+      case 7: viewer.control = !viewer.control; return;
       default:
-        // Mất kết nối rồi nối lại. Người cuối cùng rời đi thì host tự trả chế độ gốc.
-        viewer.connected = false;
-        viewer.displays.clear();
-        viewer.request.reset();
-        viewer.info_at = -1;
-        if (std::none_of(viewers_.begin(), viewers_.end(), [](const auto& other) { return other.connected; }))
-          RestoreHost();
+        Disconnect(viewer);
         Advance(rng_.Range(20, 1500));
         viewer.connected = true;
         viewer.info_at = now_ + viewer.latency;
         return;
     }
-  }
-
-  void RestoreHost() {
-    for (std::size_t index = 0; index < host_.size(); ++index) SetMode(host_[index], wanted_[index]);
   }
 
   static void SetMode(DisplayResolutionInfo& display, DisplayResolution mode) {
@@ -316,32 +375,67 @@ class World {
   }
 
   void Advance(int64_t duration) {
-    for (const int64_t end = now_ + duration; now_ < end && ok_; now_ += kTick)
+    for (const int64_t end = now_ + duration; now_ < end && ok_; now_ += kTick) {
+      ReturnMatched();
       for (auto& viewer : viewers_) Tick(viewer);
+    }
+  }
+
+  // Hệ điều hành có lúc từ chối trả, nhưng không quá bốn lần liền cho một màn hình.
+  void ReturnMatched() {
+    if (!matched_.Abandoned(now_)) return;
+    changes_ += matched_.Return(now_, host_, [&](const DisplayResolutionChange& change, const auto&) {
+      if (rng_.Range(0, 2) == 0 && refused_[change.display_key]++ < 4) return false;
+      refused_.erase(change.display_key);
+      SetMode(host_[change.display_id], change.resolution);
+      Publish();
+      return true;
+    });
+  }
+
+  // Host xử lý một yêu cầu. Chỉ host mới nhắc lại lý do.
+  DisplayResolutionChange Answer(Viewer& viewer) {
+    auto change = viewer.state.requested;
+    const bool release = tracks_ && change.reason == DisplayResolutionReason::kRelease;
+    change.accepted = release || !refuse_;
+    if (!change.accepted) return change;
+    const auto id = std::to_string(&viewer - viewers_.data());
+    if (release) {
+      matched_.Release(id, change.display_key);
+      ReturnMatched();
+      return change;
+    }
+    const auto before = host_;
+    changes_ += !(host_[change.display_id].current == change.resolution);
+    SetMode(host_[change.display_id], change.resolution);
+    if (tracks_)
+      matched_.Claim(id, [&viewer, connection = viewer.connection] {
+        return viewer.connected && viewer.connection == connection;
+      }, change.display_key, before, host_);
+    else
+      change.reason = DisplayResolutionReason::kPicked;
+    return change;
   }
 
   void Tick(Viewer& viewer) {
     if (!viewer.connected) return;
-    if (viewer.displays.empty() && viewer.info_at < 0) viewer.info_at = now_ + viewer.latency;
+    auto& state = viewer.state;
+    if (state.displays.empty() && viewer.info_at < 0) viewer.info_at = now_ + viewer.latency;
     if (viewer.info_at >= 0 && now_ >= viewer.info_at) {
-      viewer.displays = host_;
+      state.displays = host_;
       viewer.info_at = -1;
     }
-    if (viewer.request && now_ >= viewer.request->at) {
-      const auto change = viewer.request->change;
-      viewer.request.reset();
-      if (!refuse_) {
-        SetMode(host_[change.display_id], change.resolution);
-        ++changes_;
-      }
-      viewer.displays = host_;
+    if (state.pending && now_ >= viewer.answer_at) {
+      const auto answer = Answer(viewer);
+      state.Complete(answer, host_);
+      ok_ &= Expect(!state.pending && state.failed != answer.accepted, At() + "misread the answer of the host");
       Publish();
     }
     Aim(viewer);
-    const auto change = viewer.matcher.Observe(
-        {viewer.Matching(), true, viewer.request.has_value(), viewer.display, viewer.Shown()}, viewer.displays, now_);
+    const auto change = viewer.matcher.Observe({viewer.Matching(), true, state.pending, viewer.display, viewer.Shown(),
+                                                viewer.control, state.host_tracks_viewers}, state.displays, now_);
     if (!change) return;
-    ok_ &= Expect(!viewer.request && (viewer.visible || !viewer.Matching()), At() + "asked while it must wait");
+    ok_ &= Expect(!viewer.Matching() || (viewer.visible && viewer.control), At() + "asked while it must wait");
     ok_ &= Expect(SupportsDisplayResolution(host_[change->display_id], *change), At() + "asked for a mode not offered");
     ok_ &= Expect(--viewer.allowance >= 0, At() + "asked although nothing changed on its own side");
     viewer.passive = false;
@@ -349,7 +443,8 @@ class World {
       ok_ &= Expect(change->display_id == viewer.display, At() + "changed a display that is not on screen");
       ok_ &= Expect(now_ - viewer.aimed_at >= Matcher::kSettleMs, At() + "asked while the window still moves");
     }
-    viewer.request = Request{now_ + viewer.latency, *change};
+    ok_ &= Expect(state.Begin(*change, uint64_t(now_)), At() + "asked for something that cannot be sent");
+    viewer.answer_at = now_ + viewer.latency;
   }
 
   SeededRng rng_;
@@ -360,6 +455,9 @@ class World {
   int64_t now_ = 1000;
   int changes_ = 0;
   bool refuse_ = false, ok_ = true;
+  bool tracks_ = false;  // host mới: nhớ viewer nào đang giữ màn hình nào
+  MatchedDisplays matched_;
+  std::map<std::string, int> refused_;
 };
 
 // Các ca mà mô phỏng chỉ chạm tới ngẫu nhiên.
@@ -445,7 +543,9 @@ bool MatcherExamples() {
     displays[1].display_id = 1;
     displays[1].display_key = "second-display";
     Matcher matcher;
-    ok &= Expect(!run(matcher, on, 0, 5000), "changed a display that already fits");
+    const auto fits = run(matcher, on, 0, 5000);
+    ok &= Expect(fits && fits->resolution == displays[0].current && fits->reason == DisplayResolutionReason::kFitWindow,
+                 "did not tell the host that it uses a display that already fits");
     auto second = on;
     second.display = 1;
     matcher.Follow(1);
@@ -481,9 +581,129 @@ bool MatcherExamples() {
     run(matcher, on, 5000, 5100);
     displays = connected;
     displays[0].current = {1920, 1080};
-    ok &= Expect(!run(matcher, on, 5100, 9000) && !run(matcher, off, 9000, 12000),
-                 "restored a mode that belongs to the previous connection");
+    run(matcher, on, 5100, 9000);
+    ok &= Expect(!run(matcher, off, 9000, 12000), "restored a mode that belongs to the previous connection");
   }
+  {
+    // Phiên chuyển sang chỉ xem: không đổi gì nữa, nhưng đóng cửa sổ thì vẫn trả lại thứ nó đã đổi.
+    displays[0].current = {3840, 2160};
+    Matcher matcher;
+    run(matcher, on, 0, 5000);
+    displays[0].current = {1920, 1080};
+    auto watching = on;
+    watching.area = {2560, 1440, 1};
+    watching.control = false;
+    ok &= Expect(!run(matcher, watching, 5000, 60000), "a view-only session changed the host display");
+    watching.enabled = false;
+    const auto undo = run(matcher, watching, 60000, 62000);
+    ok &= Expect(undo && undo->resolution == DisplayResolution{3840, 2160} &&
+                     undo->reason == DisplayResolutionReason::kRelease,
+                 "a view-only session kept the display that it had changed before");
+  }
+  {
+    // Host mới tự biết chế độ cần về, nên luôn được báo: viewer khác có thể đang dùng đúng chế độ đó.
+    displays[0].current = {1920, 1080};
+    Matcher matcher;
+    run(matcher, on, 0, 5000);
+    auto tracked = off;
+    tracked.tracked = true;
+    ok &= Expect(run(matcher, tracked, 5000, 9000).has_value(), "did not tell the host that it stopped matching");
+    run(matcher, on, 9000, 14000);
+    displays[0].modes = {{1280, 720}};
+    displays[0].current = {1280, 720};
+    const auto change = run(matcher, tracked, 14000, 16000);
+    ok &= Expect(change && SupportsDisplayResolution(displays[0], *change),
+                 "kept a display whose old mode is no longer in the list");
+  }
+  return ok;
+}
+
+// Phía host: ai giữ chế độ nào, và màn hình về đâu khi người đó rời đi trong lúc người khác còn xem.
+bool HostExamples() {
+  bool ok = true;
+  const DisplayResolution base{3840, 2160}, first{1920, 1080}, second{2560, 1440};
+  std::vector<DisplayResolutionInfo> host{Display(kDesktopModes, base)};
+  std::map<std::string, bool> present;
+  MatchedDisplays matched;
+  int64_t now = 0;
+  bool refuses = false;
+  const std::string key = host[0].display_key;
+  const auto match = [&](const std::string& viewer, DisplayResolution mode) {
+    const auto before = host;
+    host[0].current = mode;
+    present[viewer] = true;
+    matched.Claim(viewer, [&present, viewer] { return present[viewer]; }, key, before, host);
+  };
+  int attempts = 0;
+  const auto settle = [&] {
+    for (const auto end = now + 20000; now < end; now += kTick)
+      if (matched.Abandoned(now)) matched.Return(now, host, [&](const auto& change, const auto&) {
+        ++attempts;
+        if (refuses) return false;
+        host[0].current = change.resolution;
+        return true;
+      });
+    return host[0].current;
+  };
+  const auto leaves = [&](const std::string& viewer) {
+    present[viewer] = false;
+    return settle();
+  };
+  match("a", first);
+  match("b", second);
+  ok &= Expect(settle() == second && attempts == 0, "moved a display while every viewer is still there");
+  ok &= Expect(leaves("b") == first, "did not go back to the viewer that still matches");
+  ok &= Expect(leaves("a") == base, "did not go back to the mode from before the first viewer");
+  match("a", first);
+  match("b", second);
+  ok &= Expect(leaves("a") == second, "moved the display of the viewer that matched last");
+  ok &= Expect(leaves("b") == base, "went to the mode of a viewer that had left before");
+  // Hai viewer cùng cỡ: người đi trước không kéo màn hình khỏi người ở lại.
+  match("a", first);
+  match("b", first);
+  ok &= Expect(leaves("a") == first && leaves("b") == base, "two viewers of the same size share one claim");
+  // Cùng một viewer đổi cỡ cửa sổ vài lần rồi đi: về chế độ gốc, không về cỡ cửa sổ trước đó.
+  match("a", first);
+  match("a", second);
+  ok &= Expect(leaves("a") == base, "went back to an older window size of the same viewer");
+  // Tắt công tắc mà vẫn kết nối. Nhả một màn hình không giữ thì không có gì xảy ra.
+  match("a", first);
+  matched.Release("b", key);
+  ok &= Expect(settle() == first, "a viewer gave back a display it did not hold");
+  matched.Release("a", key);
+  ok &= Expect(settle() == base, "ignored a viewer that switched off");
+  // Người ngồi ở host tự đổi: để yên, và từ đó chế độ của họ là chế độ cần trả về.
+  match("a", first);
+  host[0].current = {1280, 800};
+  ok &= Expect(leaves("a") == DisplayResolution{1280, 800}, "overrode the person at the host");
+  match("a", first);
+  ok &= Expect(leaves("a") == DisplayResolution{1280, 800}, "forgot the mode that the person at the host chose");
+  match("a", first);
+  host[0].current = {1600, 900};
+  match("b", second);
+  ok &= Expect(leaves("b") == DisplayResolution{1600, 900}, "went back past the mode that the person at the host chose");
+  ok &= Expect(leaves("a") == DisplayResolution{1600, 900}, "the first viewer still holds a display that the host took back");
+  // Viewer khác chọn cố định đúng chế độ đang có: nó không còn thuộc về người đã xin trước.
+  match("a", first);
+  matched.Fix(key);
+  ok &= Expect(leaves("a") == first, "undid the resolution that another viewer picked");
+  // Hệ điều hành từ chối: thử vài lần rồi thôi, không thử mãi.
+  host[0].current = base;
+  match("a", first);
+  refuses = true;
+  attempts = 0;
+  leaves("a");
+  ok &= Expect(attempts == MatchedDisplays::kMaxAttempts, "tried " + std::to_string(attempts) + " times");
+  refuses = false;
+  ok &= Expect(settle() == first && attempts == MatchedDisplays::kMaxAttempts, "never gave up");
+  // Rút màn hình ra thì quên luôn, cắm lại không bị đổi.
+  match("a", second);
+  const auto unplugged = std::move(host);
+  host = {Display(kDesktopModes, base)};
+  host[0].display_key = "another-monitor";
+  ok &= Expect(leaves("a") == base, "moved another monitor");
+  host = unplugged;
+  ok &= Expect(settle() == second, "moved a monitor that had been unplugged");
   return ok;
 }
 
@@ -521,6 +741,7 @@ bool SmokeDisplaysBehaveLikeRealOnes() {
 int main() {
   bool ok = ChooserExamples();
   ok &= MatcherExamples();
+  ok &= HostExamples();
   ok &= SmokeDisplaysBehaveLikeRealOnes();
   const uint64_t scale = LongMode() ? 50 : 1;
   int failures = 0;
@@ -528,6 +749,7 @@ int main() {
   for (uint64_t seed = 1; seed <= 400 * scale && failures < 5; ++seed) {
     failures += !World(seed, 1).RunAlone();
     failures += !World(seed, 2 + int(seed % 2)).RunCrowd();
+    failures += !World(seed, 2 + int(seed % 3)).RunDepartures();
   }
   if (!ok || failures) return 1;
   std::cout << "match_screen_test passed\n";

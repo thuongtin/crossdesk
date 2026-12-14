@@ -98,26 +98,60 @@ void DamagedSectionKeepsTheRest(const std::filesystem::path& file) {
         "a damaged section does not hide the other settings");
 }
 
+using Reason = DisplayResolutionReason;
+
+DisplayResolutionChange Wish(DisplayResolution mode, Reason reason = Reason::kPicked) {
+  return {0, "display-a", mode, 0, false, reason};
+}
+
 void OnlyFixedChoicesAreRemembered() {
-  for (const bool automatic : {false, true}) {
+  for (const auto reason : {Reason::kPicked, Reason::kFitWindow}) {
+    const bool automatic = reason != Reason::kPicked;
     DisplayResolutionState state;
     state.displays = {Display({1920, 1080})};
-    Check(state.Begin({0, "display-a", {1280, 720}}, 100, automatic), "the request starts");
+    Check(state.Begin(Wish({1280, 720}, reason), 100), "the request starts");
     auto reply = state.requested;
     reply.accepted = true;
     const auto remembered = state.Complete(reply, {Display({1280, 720})});
     Check(!state.pending && !state.failed, "an accepted request succeeds");
     Check(remembered.has_value() == !automatic, "only a resolution the user picked is remembered");
     // Lần sau người dùng tự chọn: dấu "tự động" của lần trước không được dính lại.
-    Check(state.Begin({0, "display-a", {1600, 900}}, 200), "the next request starts");
+    Check(state.Begin(Wish({1600, 900}), 200), "the next request starts");
     reply = state.requested;
     reply.accepted = true;
     Check(state.Complete(reply, {Display({1600, 900})}).has_value(), "a later choice of the user is remembered");
-    Check(state.Begin({0, "display-a", {1280, 720}}, 300, automatic), "a third request starts");
+    Check(state.Begin(Wish({1280, 720}, reason), 300), "a third request starts");
     reply = state.requested;
     reply.accepted = true;
     Check(!state.Complete(reply, {Display({1600, 900})}) && state.failed,
           "a host that says yes but shows another mode counts as failed");
+  }
+}
+
+// Host mới nhắc lại lý do, và tự chọn chế độ khi một viewer thôi dùng màn hình. Host cũ làm đúng điều được xin.
+void HostThatTracksItsViewersIsRecognized() {
+  for (const bool tracks : {false, true}) {
+    DisplayResolutionState state;
+    state.displays = {Display({1280, 720})};
+    Check(!state.Begin(Wish({1280, 720}), 100), "picking the current mode sends nothing");
+    Check(state.Begin(Wish({1280, 720}, Reason::kFitWindow), 100), "a window that fits already is still announced");
+    const auto answer = [&](DisplayResolution shown) {
+      auto reply = state.requested;
+      reply.accepted = true;
+      if (!tracks) reply.reason = Reason::kPicked;
+      Check(!state.Complete(reply, {Display(shown)}), "an automatic request is not remembered");
+    };
+    answer({1280, 720});
+    Check(state.host_tracks_viewers == tracks && !state.failed, "the host is recognized by its answer");
+    Check(state.Begin(Wish({1920, 1080}, Reason::kRelease), 200), "the display is given back");
+    answer({1600, 900});  // chế độ của một viewer khác còn đang dùng màn hình
+    Check(state.failed == !tracks, "another viewer that still uses the display is not a failure");
+    // Yêu cầu do người dùng chọn không nói gì về khả năng này.
+    Check(state.Begin(Wish({1280, 720}), 300), "the user picks a mode");
+    auto reply = state.requested;
+    reply.accepted = true;
+    state.Complete(reply, {Display({1280, 720})});
+    Check(state.host_tracks_viewers == tracks, "a picked mode changes what is known about the host");
   }
 }
 }  // namespace
@@ -127,6 +161,7 @@ int main() {
   SwitchIsRememberedPerDevice(directory.path / "settings.json");
   DamagedSectionKeepsTheRest(directory.path / "damaged.json");
   OnlyFixedChoicesAreRemembered();
+  HostThatTracksItsViewersIsRecognized();
   if (failures) return 1;
   std::puts("match_screen_settings_test passed");
 }

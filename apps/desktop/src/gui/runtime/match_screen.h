@@ -13,8 +13,7 @@
 #include <display_resolution.h>
 
 // "Match my screen": viewer chọn trong các chế độ host quảng bá chế độ hợp với cửa sổ phiên nhất, rồi
-// xin host đổi bằng đúng thông điệp của menu Resolution. Không có gì mới trên đường truyền, nên host
-// bản cũ cũng dùng được. Matcher thuộc về kết nối chứ không thuộc về cửa sổ phiên, nên đóng cửa sổ mà
+// xin host đổi bằng đúng thông điệp của menu Resolution, kèm lý do mà host bản cũ bỏ qua. Matcher thuộc về kết nối chứ không thuộc về cửa sổ phiên, nên đóng cửa sổ mà
 // kết nối còn thì màn hình host vẫn được trả lại; RemoteSession::display_resolution_mutex_ bảo vệ nó.
 namespace crossdesk::match_screen {
 
@@ -91,15 +90,18 @@ inline std::optional<DisplayResolution> Choose(const DisplayResolutionInfo& disp
 // Điều UI biết trong một nhịp.
 struct Session {
   bool enabled = false;  // công tắc của thiết bị này đang bật, và cửa sổ phiên đang mở
-  bool ready = false;    // đang kết nối và được quyền điều khiển
+  bool ready = false;    // đang kết nối
   bool pending = false;  // một yêu cầu đổi độ phân giải đang chờ host trả lời
   int display = 0;       // tab đang chọn
   Area area;             // rỗng khi cửa sổ phiên đang bị thu nhỏ hoặc bị ẩn
+  bool control = true;   // false: phiên chỉ xem, không được đổi gì, chỉ trả lại được thứ mình đã đổi
+  bool tracked = false;  // host nhớ viewer nào đang giữ màn hình nào, và tự biết chế độ cần trả về
 };
 
 // Quyết định lúc nào xin host đổi chế độ. Chỉ xin khi đích của chính viewer này đổi (đổi cỡ cửa sổ, đổi
 // tab, vừa bật, vừa kết nối lại), không bao giờ xin vì host đổi: hai viewer cùng bật không giành nhau,
-// và người ngồi ở host vẫn tự đổi được màn hình của mình.
+// và người ngồi ở host vẫn tự đổi được màn hình của mình. Màn hình đã vừa sẵn thì vẫn xin một lần, để host
+// biết viewer này cũng đang dùng chế độ đó và không trả lại khi viewer kia rời đi.
 class Matcher {
  public:
   // Kéo mép cửa sổ tạo ra hàng chục cỡ trung gian, mỗi lần đổi chế độ thì màn hình host chớp.
@@ -115,23 +117,24 @@ class Matcher {
     else for (auto& [_, changed] : changed_) changed.returned = false;
     if (!session.ready || session.pending || displays.empty()) {
       // Yêu cầu đang chờ không xoá đích mới: cửa sổ đổi cỡ trong lúc chờ vẫn được xử lý sau đó.
-      if (session.enabled && session.ready) Aim(session, displays, now);
+      if (session.enabled && session.ready && session.control) Aim(session, displays, now);
       return std::nullopt;
     }
     Confirm(displays);
-    if (!session.enabled) return Undo(displays);
+    if (!session.enabled) return Undo(session, displays);
+    if (!session.control) return std::nullopt;
     const auto* display = Aim(session, displays, now);
     if (!display || handled_ || now - since_ < kSettleMs) return std::nullopt;
     handled_ = true;
     passive_ = false;
     const auto mode = Choose(*display, session.area);
-    if (!mode || *mode == display->current) return std::nullopt;
+    if (!mode) return std::nullopt;
     // Màn hình không ở chế độ nào viewer này đã đặt: host đã tự trả lại, hoặc người khác vừa đổi. Chế độ
     // cần trả về khi tắt là chế độ đang có, không phải chế độ trước chuỗi yêu cầu cũ.
     auto& changed = changed_[display->display_key];
     if (!changed.Owns(display->current)) changed.original = changed.applied = display->current;
     changed.asked = *mode;
-    return DisplayResolutionChange{display->display_id, display->display_key, *mode};
+    return Request(*display, *mode, DisplayResolutionReason::kFitWindow);
   }
 
   // Người dùng tự chọn một độ phân giải cố định: đó là chế độ họ muốn, đừng trả về chế độ trước đó.
@@ -150,6 +153,11 @@ class Matcher {
   }
 
  private:
+  static DisplayResolutionChange Request(const DisplayResolutionInfo& display, DisplayResolution mode,
+                                         DisplayResolutionReason reason) {
+    return {display.display_id, display.display_key, mode, 0, false, reason};
+  }
+
   struct Changed {
     DisplayResolution original;  // chế độ trước chuỗi yêu cầu của viewer này
     DisplayResolution applied;   // chế độ gần nhất đã thấy trên màn hình
@@ -196,16 +204,19 @@ class Matcher {
   }
 
   // Vừa tắt giữa phiên, hoặc vừa đóng cửa sổ phiên: trả từng màn hình về chế độ cũ, mỗi màn hình xin
-  // đúng một lần. Host từ chối thì vẫn nhớ chế độ cũ cho lần bật rồi tắt sau. Màn hình mà người khác đã
-  // đổi sang chế độ khác thì để yên.
-  std::optional<DisplayResolutionChange> Undo(const std::vector<DisplayResolutionInfo>& displays) {
+  // đúng một lần. Host từ chối thì vẫn nhớ chế độ cũ cho lần bật rồi tắt sau. Host cũ làm đúng điều được xin,
+  // nên màn hình mà người khác đã đổi sang chế độ khác thì để yên; host mới thì luôn báo, nó tự biết phải làm gì.
+  std::optional<DisplayResolutionChange> Undo(const Session& session,
+                                              const std::vector<DisplayResolutionInfo>& displays) {
     for (const auto& display : displays) {
       const auto found = changed_.find(display.display_key);
       if (found == changed_.end() || found->second.returned) continue;
       auto& changed = found->second;
       changed.returned = true;
-      if (!changed.Owns(display.current) || display.current == changed.original) continue;
-      const DisplayResolutionChange change{display.display_id, display.display_key, changed.original};
+      if (!session.tracked && (!changed.Owns(display.current) || display.current == changed.original)) continue;
+      auto change = Request(display, changed.original, DisplayResolutionReason::kRelease);
+      // Host mới không dùng tới chế độ này, nhưng yêu cầu nào cũng phải mang một chế độ có trong danh sách.
+      if (session.tracked && !SupportsDisplayResolution(display, change)) change.resolution = display.current;
       if (SupportsDisplayResolution(display, change)) return change;
     }
     return std::nullopt;

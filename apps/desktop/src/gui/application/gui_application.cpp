@@ -3668,9 +3668,9 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
     // Chọn một độ phân giải cố định là thôi không muốn nó đi theo cửa sổ nữa.
     if (remote_display_settings_.MatchesScreen(props->device_preference_key_))
       view.window->invoke_save_match_screen(false);
+    KeepPickedResolution(props->device_preference_key_, view.resolution_choices.display_key);
     {
       std::lock_guard lock(props->display_resolution_mutex_);
-      props->screen_matcher_.Keep(view.resolution_choices.display_key);
       auto& state = props->display_resolution_;
       const DisplayResolutionChange selection{props->selected_display_,
           view.resolution_choices.display_key, view.resolution_choices.modes[index]};
@@ -6354,18 +6354,35 @@ void GuiApplication::SyncMatchScreen(StreamView& view) {
 
 // Phiên không có cửa sổ thì state mặc định, tức là như vừa tắt công tắc: chỉ trả lại màn hình đã đổi.
 void GuiApplication::RequestMatchScreen(RemoteSession& session, match_screen::Session state) {
-  state.ready = session.peer_ && !session.closing_ && !session.view_only_ &&
+  state.ready = session.peer_ && !session.closing_ &&
                 session.connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
+  state.control = !session.view_only_;
   {
     std::lock_guard lock(session.display_resolution_mutex_);
     auto& resolution = session.display_resolution_;
     const auto now = SDL_GetTicks();
     resolution.Expire(now);
     state.pending = resolution.pending;
+    state.tracked = resolution.host_tracks_viewers;
     const auto change = session.screen_matcher_.Observe(state, resolution.displays, int64_t(now));
-    if (!change || !resolution.Begin(*change, now, true)) return;
+    if (!change || !resolution.Begin(*change, now)) return;
   }
   SendDisplayResolutionRequest(session);
+}
+
+// Công tắc "Match my screen" là của thiết bị, nên người dùng chọn một độ phân giải cố định ở cửa sổ này thì
+// các phiên khác tới cùng thiết bị, kể cả phiên DeskHub không có cửa sổ, cũng không được trả về chế độ cũ.
+void GuiApplication::KeepPickedResolution(const std::string& device, const std::string& display_key) {
+  std::vector<std::shared_ptr<RemoteSession>> sessions;
+  {
+    std::shared_lock lock(remote_sessions_mutex_);
+    for (const auto& [_, session] : remote_sessions_)
+      if (session->device_preference_key_ == device) sessions.push_back(session);
+  }
+  for (const auto& session : sessions) {
+    std::lock_guard lock(session->display_resolution_mutex_);
+    session->screen_matcher_.Keep(display_key);
+  }
 }
 
 // Gửi yêu cầu mà DisplayResolutionState::Begin vừa nhận; gửi không được thì coi như host từ chối.

@@ -189,10 +189,47 @@ bool GuiRuntime::ApplyHostDisplayResolution(const DisplayResolutionChange &chang
       [&] { return ApplyNative(displays, change, pixel_size, false); });
 }
 
+// Đổi màn hình theo yêu cầu của một viewer đang kết nối, và nhớ ai đang giữ chế độ nào.
+bool GuiRuntime::ApplyControllerResolution(const PendingDisplayResolution &command) {
+  const auto &change = command.change;
+  if (change.reason == DisplayResolutionReason::kRelease) {
+    matched_displays_.Release(command.remote_id, change.display_key);
+    ReturnMatchedDisplays();
+    return true;
+  }
+  const auto before = QueryHostDisplayResolutions();
+  if (!ApplyHostDisplayResolution(change)) return false;
+  if (change.reason == DisplayResolutionReason::kPicked) {
+    matched_displays_.Fix(change.display_key);
+    return true;
+  }
+  const auto present = [this, id = command.remote_id, events = command.source] {
+    const auto source = events.lock();
+    return source && source->IsActive() && source == ControllerEvents(id) && IsAuthorizedController(id);
+  };
+  matched_displays_.Claim(command.remote_id, present, change.display_key, before, QueryHostDisplayResolutions());
+  return true;
+}
+
+// Viewer bật "Match my screen" đã rời đi mà viewer khác còn xem: màn hình không được kẹt ở cỡ cửa sổ của nó.
+void GuiRuntime::ReturnMatchedDisplays() {
+  const auto now = int64_t(SDL_GetTicks());
+  if (!matched_displays_.Abandoned(now) || !DesktopAllowsModeChange()) return;
+  const int returned = matched_displays_.Return(
+      now, QueryHostDisplayResolutions(),
+      [&](const DisplayResolutionChange &change, const std::optional<DisplayResolution> &pixel_size) {
+        return ApplyHostDisplayResolution(change, pixel_size);
+      });
+  if (returned == 0) return;
+  LOG_INFO("Returned {} display mode(s) that followed the window of a viewer", returned);
+  next_display_resolution_poll_ = 0;
+}
+
 void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
   const auto epoch = display_resolution_epoch_.load();
   const bool disconnected = epoch != handled_display_resolution_epoch_;
   handled_display_resolution_epoch_ = epoch;
+  if (disconnected) matched_displays_.Clear();
   if (display_resolution_restoration_.Empty())
     return;
   const auto now = SDL_GetTicks();
@@ -252,7 +289,9 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
       // list, and another display must never inherit the remembered mode.
       const DisplayResolutionChange change{display->display_id,
           display->display_key, preference.resolution};
-      if (!ApplyHostDisplayResolution(change, preference.pixel_size))
+      if (ApplyHostDisplayResolution(change, preference.pixel_size))
+        matched_displays_.Fix(change.display_key);
+      else
         LOG_INFO("Remembered display resolution is unavailable; keeping current mode");
     }
     RestoreHostDisplayResolutions();
@@ -279,6 +318,7 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
     std::lock_guard lock(display_resolution_commands_mutex_);
     commands.swap(display_resolution_commands_);
   }
+  ReturnMatchedDisplays();
   for (const auto &command : commands) {
     RestoreHostDisplayResolutions();
     const auto source = command.source.lock();
@@ -290,7 +330,7 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
     RemoteAction reply;
     reply.type = ControlType::display_resolution_status;
     reply.resolution_change = command.change;
-    reply.resolution_change.accepted = ApplyHostDisplayResolution(command.change);
+    reply.resolution_change.accepted = ApplyControllerResolution(command);
     reply.display_resolutions = QueryHostDisplayResolutions();
     const auto message = reply.to_json();
     SendControllerData(command.remote_id, message.data(), message.size(),

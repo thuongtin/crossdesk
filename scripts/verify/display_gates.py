@@ -16,9 +16,9 @@ khi nhận khung, yêu cầu đã gửi được báo cho tracker, và đi theo 
 
 Lớp 25 ("Match my screen" chọn sai chế độ, hoặc để màn hình của host kẹt ở chế độ của một phiên đã mất): phần
 chọn chế độ, bản ghi khôi phục và phần nhớ công tắc có test C++ (`match_screen_test`, `display_restore_record_test`,
-`match_screen_settings_test`). Cổng tĩnh `match-screen-wiring` giữ phần nối dây ở cả hai đầu: yêu cầu tự động
-không được nhớ như lựa chọn của người dùng, bản ghi được nạp lúc khởi động, việc khôi phục chạy trước mọi yêu
-cầu đổi mới, và smoke phát hành không bao giờ chạm tới màn hình thật.
+`match_screen_settings_test`, `display_resolution_wire_test`). Cổng tĩnh `match-screen-wiring` giữ phần nối dây ở
+cả hai đầu: phiên chỉ xem không xin gì, màn hình của viewer đã rời đi được trả lại, bản ghi được nạp lúc khởi
+động, việc khôi phục chạy trước mọi yêu cầu đổi mới, và smoke phát hành không bao giờ chạm tới màn hình thật.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -106,20 +106,26 @@ MATCH_SCREEN_WIRING = {
          r"SyncMatchScreen\(view\);"),
         ("the switch of this device decides whether the host display follows the window",
          r"state\.enabled = remote_display_settings_\.MatchesScreen\(session\.device_preference_key_\);"),
-        ("a view-only session never changes the host display",
-         r"state\.ready = session\.peer_ && !session\.closing_ && !session\.view_only_ &&"),
+        ("a view-only session never changes the host display, but still gives it back",
+         r"state\.ready = session\.peer_ && !session\.closing_ &&\s*session\.connection_status_ == "
+         r"MiniRtcConnectionStatus::MiniRtcConnectionConnected;\s*state\.control = !session\.view_only_;"),
+        ("the viewer knows whether the host remembers who uses a display",
+         r"state\.tracked = resolution\.host_tracks_viewers;"),
         ("a session without a window gives the host display back",
          r"else\s*windowless\.push_back\(session\);[\s\S]*?"
          r"for \(const auto& session : windowless\) RequestMatchScreen\(\*session, \{\}\);\n\}"),
         ("a tab that followed the host is not a wish of this user",
          r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
          r"props->screen_matcher_\.Follow\(shown\);\s*\}\s*SelectStreamDisplay\(view, shown\);"),
-        ("an automatic request is marked, so it never replaces the resolution the user picked",
-         r"if \(!change \|\| !resolution\.Begin\(\*change, now, true\)\) return;"),
         ("picking a fixed resolution turns the switch off and keeps the picked mode",
-         r"view\.window->invoke_save_match_screen\(false\);\s*\{\s*"
-         r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
-         r"props->screen_matcher_\.Keep\(view\.resolution_choices\.display_key\);"),
+         r"view\.window->invoke_save_match_screen\(false\);\s*"
+         r"KeepPickedResolution\(props->device_preference_key_, view\.resolution_choices\.display_key\);"),
+        ("every session to the same device keeps the picked mode, also those without a window",
+         r"for \(const auto& \[_, session\] : remote_sessions_\)\s*"
+         r"if \(session->device_preference_key_ == device\) sessions\.push_back\(session\);\s*\}\s*"
+         r"for \(const auto& session : sessions\) \{\s*"
+         r"std::lock_guard lock\(session->display_resolution_mutex_\);\s*"
+         r"session->screen_matcher_\.Keep\(display_key\);"),
         ("a click on a tab counts as a wish of this user, even when the tab was already selected",
          r"!SwitchStreamDisplay\(view, view\.tab_displays\[tab\]\)\) return;\s*"
          r"std::lock_guard lock\(view\.session->display_resolution_mutex_\);\s*"
@@ -142,6 +148,20 @@ MATCH_SCREEN_WIRING = {
          r"pixel_size,\s*"
          r"\[&\] \{ return CaptureNative\(displays, change\); \},\s*"
          r"\[&\] \{ return ApplyNative\(displays, change, pixel_size, false\); \}\);"),
+        ("a display that followed a viewer who left is given back while others still watch",
+         r"commands\.swap\(display_resolution_commands_\);\s*\}\s*ReturnMatchedDisplays\(\);"),
+        ("a viewer that stops matching gives up only its own claim",
+         r"if \(change\.reason == DisplayResolutionReason::kRelease\) \{\s*"
+         r"matched_displays_\.Release\(command\.remote_id, change\.display_key\);\s*ReturnMatchedDisplays\(\);"),
+        ("a claim ends with the connection that made it",
+         r"return source && source->IsActive\(\) && source == ControllerEvents\(id\) && "
+         r"IsAuthorizedController\(id\);\s*\};\s*matched_displays_\.Claim\("),
+        ("a resolution that somebody picked belongs to no window, at startup too",
+         r"matched_displays_\.Fix\(change\.display_key\);\s*return true;[\s\S]*?"
+         r"if \(ApplyHostDisplayResolution\(change, preference\.pixel_size\)\)\s*"
+         r"matched_displays_\.Fix\(change\.display_key\);"),
+        ("claims do not outlive the restoration after the last viewer",
+         r"if \(disconnected\) matched_displays_\.Clear\(\);"),
         ("a recovery uses the mode that Windows keeps in its registry",
          r"return ApplyNative\(displays, change, pixel_size, true\);"),
     ],
@@ -151,7 +171,7 @@ MATCH_SCREEN_WIRING = {
         ("a display that its owner moved stays where the owner put it",
          r"placements\.Around\(LocateWindowsDisplay\(api\), \[&\] \{\s*"
          r"return RestoreWindowsResolutionMode\(device\.c_str\(\), original,\s*"
-         r"placements\.MovedByOwner\(device\), api\);"),
+         r"placements\.ChosenByOwner\(device\), api\);"),
         ("a shift that Windows makes during a change is not taken for a wish of the owner",
          r"WindowsDisplayPlacements\(\)\.Around\(LocateWindowsDisplay\(\), \[&\] \{\s*"
          r"return recover \? RecoverWindowsResolutionMode"),

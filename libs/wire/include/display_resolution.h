@@ -56,12 +56,21 @@ struct DisplayResolutionInfo {
   }
 };
 
+// Why a controller asks for a mode. Hosts that do not know the field apply the
+// mode like a picked one; hosts that do know it echo it in their reply.
+enum class DisplayResolutionReason {
+  kPicked,     // chosen in the resolution menu
+  kFitWindow,  // follows the size of the session window ("Match my screen")
+  kRelease,    // the window no longer needs the display; resolution is the mode from before
+};
+
 struct DisplayResolutionChange {
   int display_id = 0;
   std::string display_key;
   DisplayResolution resolution;
   uint32_t request_id = 0;
   bool accepted = false;
+  DisplayResolutionReason reason = DisplayResolutionReason::kPicked;
 };
 
 // JSON-free boundary for native bridges that do not expose the JSON library.
