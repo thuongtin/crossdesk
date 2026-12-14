@@ -138,6 +138,7 @@ private:
   void SaveGalleryWindowState();
   void SyncAnnouncements();
   void SyncConnectionDialog();
+  void SyncWakeDialog();
   void SyncPlatformDialogs();
   void SyncStreamWindows();
   void InitializeStreamWindow(StreamView& view);

@@ -586,6 +586,7 @@ void GuiRuntime::CloseRemoteSession(std::shared_ptr<RemoteSession> props) {
   MuteRemoteAudio(props);
   if (props->peer_events_) {
     props->peer_events_->StopAccepting();
+    if (wake_) wake_->OnTransportGone(props->peer_events_.get());
     transfers_.Cancel(props->peer_events_.get());
   }
   transfers_.ArchiveSession(props);
@@ -595,7 +596,8 @@ void GuiRuntime::CloseRemoteSession(std::shared_ptr<RemoteSession> props) {
   std::shared_ptr<std::vector<unsigned char>> frame_snapshot;
   int video_width = 0;
   int video_height = 0;
-  const bool save_preview = config_center_->IsSaveRemotePreviews();
+  const bool shown = props->ShownToUser();
+  const bool save_preview = shown && config_center_->IsSaveRemotePreviews();
   if (save_preview) {
     std::lock_guard<std::mutex> lock(props->video_frame_mutex_);
     frame_snapshot = props->front_frame_;
@@ -640,11 +642,11 @@ void GuiRuntime::CloseRemoteSession(std::shared_ptr<RemoteSession> props) {
       ? QueueIdPeerClose(peer, props->peer_events_, props->remote_id_)
       : std::shared_future<void>{};
   session_cleanup_tasks_[props->remote_id_] = session_cleanup_queue_.PostTask(
-      [props, peer_closed, frame_snapshot, video_width, video_height, platform,
+      [props, peer_closed, frame_snapshot, video_width, video_height, platform, shown,
        thumbnail = props->history_store_, queued_at]() mutable {
         if (peer_closed.valid()) peer_closed.get();
         else if (props->peer_events_) props->peer_events_->Deactivate();
-        if (thumbnail && props->was_connected_) {
+        if (thumbnail && shown && props->was_connected_) {
           const char* nv12 = frame_snapshot && !frame_snapshot->empty()
               ? reinterpret_cast<const char*>(frame_snapshot->data()) : nullptr;
           const auto direct = props->lan_session_;
@@ -708,6 +710,7 @@ void GuiRuntime::CloseConnectionPeer(bool resume_hint) {
     });
   }
   peer_events_->StopAccepting();
+  if (wake_) wake_->OnTransportGone(peer_events_.get());
   transfers_.Cancel(peer_events_.get());
   announcements_.Reset();
   std::vector<std::string> controllers;
@@ -942,8 +945,9 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
       close->completion = session_cleanup_queue_.PostTask(close->destroy).share();
   }
   if (close || session_cleanup_tasks_.count(remote_id) || pending_reconnects_.count(remote_id)) {
-    pending_reconnects_.try_emplace(remote_id, PendingReconnect{
-        password ? password : "", remember_password, mode});
+    const auto pending = pending_reconnects_.try_emplace(remote_id, PendingReconnect{
+        password ? password : "", remember_password, mode}).first;
+    pending->second.mode.Share(mode);
     if (!background) {
       pending_reconnects_.at(remote_id).mode = mode;
       connection_dialog_target_ = remote_id;
@@ -1069,7 +1073,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   if (!props || props->closing_) return -1;
   if (background) {
     // This also covers reusing a foreground connection that is awaiting auth.
-    props->wall_managed_ = true;
+    if (mode.OnWall()) props->wall_managed_ = true;
     MuteRemoteAudio(props);
   } else {
     props->stream_window_open_ = true;

@@ -56,9 +56,9 @@ class WakeAttempt {
   const std::string& sent_through() const { return sent_through_; }
   // Máy đang được nhờ và chưa trả lời, rỗng khi không chờ ai.
   const std::string& asking() const { return asking_; }
-  // Lý do của máy nhờ cuối cùng từ chối; chỉ có nghĩa khi has_refusal().
+  // Máy nhờ cuối cùng không gửi được, và lý do. Rỗng khi chưa máy nào từ chối.
+  const std::string& refused_by() const { return refused_by_; }
   RelayStatus refusal() const { return refusal_; }
-  bool has_refusal() const { return has_refusal_; }
   std::int64_t RemainingMs(std::int64_t now_ms) const;
 
  private:
@@ -80,8 +80,8 @@ class WakeAttempt {
   std::int64_t relay_deadline_ms_ = 0;
   std::string asking_;
   std::string sent_through_;
+  std::string refused_by_;
   RelayStatus refusal_ = RelayStatus::kSendFailed;
-  bool has_refusal_ = false;
 };
 
 }  // namespace crossdesk::wake

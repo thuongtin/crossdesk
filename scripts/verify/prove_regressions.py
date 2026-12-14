@@ -169,6 +169,14 @@ WAKE_RELAY_HEADER = "libs/wake/include/wake_relay.h"
 WAKE_ATTEMPT = "libs/wake/src/wake_attempt.cpp"
 WAKE_LAN = "libs/wake/src/wake_lan.cpp"
 WAKE_INTERFACES = "libs/wake/src/wake_interfaces.cpp"
+WAKE_MANAGER = "libs/wake/src/wake_manager.cpp"
+WAKE_VIEW = "apps/desktop/src/gui/ui/wake_dialog_view.h"
+WAKE_DIALOG = "apps/desktop/src/gui/ui/wake_dialog.slint"
+WAKE_SESSION_STATE = "apps/desktop/src/gui/runtime/wake_session_state.h"
+SESSION_START_MODE = "apps/desktop/src/gui/runtime/session_start_mode.h"
+DEVICE_TRUST_MESSAGE = "apps/desktop/src/gui/runtime/device_trust_message.h"
+CLI_WAKE_DEVICE = "apps/cli/wake_device.cpp"
+CLI_WAKE_COMMAND = "apps/cli/wake_command.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -1094,9 +1102,6 @@ SCENARIOS = [
     ("wake-packets", 16, "signature that does not cover the MAC addresses",
      [replace(WAKE_RECORD, "json::array({FormatMac(endpoint.mac), FormatIpv4(endpoint.network)",
               "json::array({std::string(), FormatIpv4(endpoint.network)")], None),
-    ("wake-packets", 16, "record of another key replacing a known device's record",
-     [replace(WAKE_RECORD, "record == it->second : !replace_key) return false;", "record == it->second : false) return false;")],
-     None),
     ("wake-packets", 16, "two homes that both use 192.168.1.0/24 treated as one LAN",
      [replace(WAKE_RECORD, "  return gateway_tag == target.gateway_tag ? LanMatch::kSame : LanMatch::kNone;\n",
               "  return LanMatch::kSame;\n")], None),
@@ -1135,6 +1140,69 @@ SCENARIOS = [
               "  bool operator==(const RelayChoice&) const = default;\n")], None),
     ("wake-packets", 16, "late answer from a relay that is no longer being asked",
      [replace(WAKE_ATTEMPT, "asking_.empty() || relay_id != asking_) return;", "relay_id.empty()) return;")], None),
+    ("wake-packets", 16, "address record sent to a peer whose version does not know it",
+     [replace(WAKE_MANAGER, "key.first == PeerRole::kController && peer.capable)", "key.first == PeerRole::kController)")],
+     None),
+    ("wake-packets", 16, "MAC addresses shared with a stranger that only proved some key",
+     [replace(WAKE_MANAGER, "it = proven && ports_.is_trusted(*proven) ?", "it = proven ?")], None),
+    ("wake-packets", 16, "device that replaces the record of another device",
+     [replace(WAKE_MANAGER, "    if (record->device_id == id) Remember(*record);\n", "    Remember(*record);\n")], None),
+    ("wake-packets", 16, "session opened for a wake request that is never closed",
+     [replace(WAKE_MANAGER, "  if (relay.opened) ports_.close_session(relay.id);\n", "  (void)relay;\n")], None),
+    ("wake-packets", 16, "session the user opened closed after it carried a wake request",
+     [replace(WAKE_MANAGER, "  if (relay.opened) ports_.close_session(relay.id);\n",
+              "  if (!relay.id.empty()) ports_.close_session(relay.id);\n")], None),
+    ("wake-packets", 16, "request refused before the requester could prove its key",
+     [replace(WAKE_MANAGER, "    if (!proven && now_ms < pending.deadline_ms) {\n", "    if (false) {\n")], None),
+    ("wake-packets", 16, "request kept after its sender left and another session took the ID",
+     [replace(WAKE_MANAGER, "    if (!peer || peer->serial != pending.serial) {\n", "    if (!peer) {\n")], None),
+    ("wake-packets", 16, "answer to an earlier question taken as the answer to this one",
+     [replace(WAKE_MANAGER, " || relay.request_id != result->request_id) return;", ") return;")], None),
+    ("wake-packets", 16, "new record ignored after the clock of that device moved back",
+     [replace(WAKE_RECORD, "  if (record == it->second) return false;\n",
+              "  if (record == it->second || record.issued_at < it->second.issued_at) return false;\n")], None),
+    ("wake-packets", 16, "record book of any size parsed",
+     [replace(WAKE_RECORD, "  if (text.size() > kMaxBookSize) return false;\n", "")], None),
+    ("wake-packets", 16, "CLI that reports success for a device on another network",
+     [replace(CLI_WAKE_DEVICE, "  if (sends.empty())\n", "  if (false)\n")], None),
+    ("wake-packets", 16, "CLI that reads only the first part of an oversized list",
+     [replace(CLI_WAKE_DEVICE, "std::string text(wake::kMaxBookSize + 1,", "std::string text(wake::kMaxBookSize,")], None),
+    ("wake-packets", 16, "CLI advice longer than the 160 characters that are printed",
+     [replace(CLI_WAKE_DEVICE, "\"no wake information for this device; ",
+              "\"CrossDesk on this computer has no wake information that it could use for this device yet; ")], None),
+    ("wake-packets", 16, "CLI that takes a device ID and a MAC address together",
+     [replace(CLI_WAKE_COMMAND, "  if (!device_id.empty() && (mac || destination))\n", "  if (false)\n")], None),
+    ("wake-desktop", 16, "host information over 4 KiB dropped, so the peer looks like an old version",
+     [replace(DEVICE_TRUST_MESSAGE, "  return text.size() <= kMaxHostInformation && ", "  return false && ")], None),
+    ("wake-desktop", 16, "host information with the longest list of display modes dropped",
+     [replace(DEVICE_TRUST_MESSAGE, "kMaxHostInformation = 512 * 1024;", "kMaxHostInformation = 64 * 1024;")], None),
+    ("wake-desktop", 16, "any oversized message parsed by the trust handler",
+     [replace(DEVICE_TRUST_MESSAGE, "  return text.size() <= kMaxHostInformation && text.find(\"\\\"host_info\\\"\") != std::string_view::npos;\n",
+              "  return text.size() <= kMaxHostInformation;\n")], None),
+    ("wake-desktop", 16, "session the user asked for stays hidden because a wake request opened it first",
+     [replace(SESSION_START_MODE, "hidden = hidden && request.hidden;", "hidden = hidden || request.hidden;")], None),
+    ("wake-desktop", 16, "session of a wake request shown on DeskHub",
+     [replace(SESSION_START_MODE, "return background && !hidden;", "return background;")], None),
+    ("wake-desktop", 16, "helper whose saved password is wrong keeps the attempt waiting",
+     [replace(WAKE_SESSION_STATE, "  if (facts.needs_password) return wake::SessionState::kFailed;\n", "")], None),
+    ("wake-desktop", 16, "lost session to a helper treated as still connecting",
+     [replace(WAKE_SESSION_STATE, "  return wake::SessionState::kFailed;\n}", "  return wake::SessionState::kConnecting;\n}")],
+     None),
+    ("wake-desktop", 16, "timeout that hides why the helper refused",
+     [replace(WAKE_VIEW, "      if (progress.sent_through.empty() && !refusal.empty())\n", "      if (false)\n")], None),
+    ("wake-desktop", 16, "timeout message that starts with an empty line when nothing was sent directly",
+     [replace(WAKE_VIEW, '(view.message.empty() ? "" : "\\n") + refusal', '"\\n" + refusal')], None),
+    ("slint-layout", 4, "wake advice on one line that runs out of the dialog",
+     [replace(WAKE_DIALOG, "                    text: root.status.hint;\n                    color: Palette.text-muted;\n"
+              "                    font-size: Type.control;\n                    wrap: word-wrap;\n",
+              "                    text: root.status.hint;\n                    color: Palette.text-muted;\n"
+              "                    font-size: Type.control;\n")], None),
+    ("slint-layout", 4, "Wake offered for a device that is already online",
+     [replace(MAIN_WINDOW, "enabled: connection.wakeable && !connection.lan && !connection.online && !connection.connected,",
+              "enabled: connection.wakeable && !connection.lan,")], None),
+    ("slint-layout", 4, "Enter that runs the missing action of a running attempt",
+     [replace(WAKE_DIALOG, 'if event.text == Key.Return && root.status.action != "" {', "if event.text == Key.Return {")],
+     None),
 ]
 # Lớp 18 (smoke phát hành) giữ kịch bản trong tệp riêng để tệp này không dài thêm.
 SCENARIOS += release_smoke_scenarios.SCENARIOS

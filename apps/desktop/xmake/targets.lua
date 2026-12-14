@@ -531,6 +531,29 @@ function setup_targets()
         add_files("apps/desktop/tests/slint_password_dialog_layout_test.cpp")
         add_rules("crossdesk.slint_runtime")
 
+    -- Do fork sở hữu: hộp thoại đánh thức và mục "Đánh thức" của thẻ thiết bị.
+    target("slint_wake_dialog_layout_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        if is_os("windows") then
+            add_cxxflags("/bigobj")
+        end
+        add_packages("slint", "nlohmann_json")
+        add_deps("crossdesk_ui")
+        add_includedirs("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization", "libs/wake/include")
+        add_files("apps/desktop/tests/slint_wake_dialog_layout_test.cpp")
+        add_rules("crossdesk.slint_runtime")
+
+    -- Do fork sở hữu: lời văn hộp thoại đánh thức, phiên nhờ ẩn và cỡ thông điệp device_trust.
+    target("wake_desktop_test")
+        set_kind("binary")
+        set_default(false)
+        add_packages("nlohmann_json")
+        add_includedirs("libs/wake/include", "libs/wire/include", "apps/desktop/src/gui",
+            "apps/desktop/src/gui/assets/localization")
+        add_files("apps/desktop/tests/wake_desktop_test.cpp")
+
     target("version_checker_test")
         set_kind("binary")
         set_default(false)
@@ -966,8 +989,8 @@ function setup_targets()
             "single_instance",
             "path_manager", "screen_capturer", "speaker_capturer",
             "device_controller", "thumbnail", "version_checker", "tools",
-            "crossdesk_wire", "crossdesk_file_browser", "crossdesk_diagnostics", "privacy",
-            "crossdesk_ui")
+            "crossdesk_wire", "crossdesk_file_browser", "crossdesk_diagnostics", "crossdesk_wake",
+            "privacy", "crossdesk_ui")
         add_files("apps/desktop/src/gui/render.cpp", "apps/desktop/src/gui/application/gui_application.cpp",
             "apps/desktop/src/gui/rendering/*.cpp",
             "apps/desktop/src/gui/runtime/*.cpp",

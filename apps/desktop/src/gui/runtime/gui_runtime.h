@@ -42,6 +42,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "runtime/privacy_session_policy.h"
 #include "runtime/signal_identity_record.h"
 #include "runtime/trusted_devices.h"
+#include "wake_manager.h"
 #ifdef __APPLE__
 #include "platform/macos/gui/runtime/mac_permission_migration.h"
 #endif
@@ -253,7 +254,8 @@ class GuiRuntime : protected gui_detail::GuiState {
 #endif
   bool TrustedControllerAllowed(const std::string& remote_id);
   bool BeginControllerTrust(const std::string& remote_id, PeerEventHandler* events);
-  void ForgetControllerTrust(const std::string& remote_id, PeerEventHandler* events);
+  // True when this connection had reached Connected, so it is really over.
+  bool ForgetControllerTrust(const std::string& remote_id, PeerEventHandler* events);
   bool HandleDeviceTrustMessage(const std::string& remote_id, PeerEventHandler* events,
                                const char* data, size_t size);
   void TickControllerTrust();
@@ -295,6 +297,30 @@ class GuiRuntime : protected gui_detail::GuiState {
   };
   std::mutex controller_trust_mutex_;
   std::map<std::string, ControllerTrust> controller_trust_;
+
+  // Wake-on-LAN (wake_runtime.cpp). Null when this device has no identity key.
+  void InitializeWake(const std::filesystem::path& directory);
+  void TickWake();
+  bool StartWake(const std::string& id);
+  std::optional<wake::WakeProgress> WakeProgress() const;
+  void SaveWakeBook(const std::string& book);
+  // Windows: hand the device list to the service, which answers relay requests.
+  void PublishWakeBook();
+  void MirrorWakeBook(const std::string& book);
+  // Any thread.
+  std::optional<wake::PeerRole> WakePeerRole(const std::string& id, const PeerEventHandler* events);
+  void ReceiveWakePeerInfo(const std::string& id, const PeerEventHandler* events,
+                           const nlohmann::json& information);
+  bool ReceiveWakeMessage(const std::string& id, const PeerEventHandler* events,
+                          const char* data, size_t size);
+  bool SendWakeMessage(wake::PeerRole to, const std::string& id, const void* session,
+                       const nlohmann::json& message);
+  wake::DeviceStatus WakeDeviceStatus(const std::string& id);
+  bool OpenWakeSession(const std::string& id);
+  void CloseWakeSession(const std::string& id);
+  std::unique_ptr<wake::WakeManager> wake_;
+  std::filesystem::path wake_book_path_;
+
   void SetControllerPrivacySupport(const std::string& remote_id, bool supported);
   // Caller holds connection_status_mutex_ exclusively. Turns privacy off when
   // any connected controller lacks support, or on for the first automatic one.

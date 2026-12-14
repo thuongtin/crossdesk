@@ -43,6 +43,7 @@
 #include "runtime/received_video_stats.h"
 #include "runtime/connection_auth_state.h"
 #include "runtime/session_resume.h"
+#include "runtime/session_start_mode.h"
 #include "runtime/unlock_exchange.h"
 #include "runtime/confirmed_video_frame_rate.h"
 
@@ -109,13 +110,10 @@ struct FileTransferState {
 // Runtime state for one connected or connecting remote endpoint. It groups the
 // connection, media, input, window and transfer data that share one lifetime.
 struct RemoteSession {
-  struct StartMode {
-    bool background = false;
-    bool view_only = false;
-  };
+  using StartMode = SessionStartMode;
 
   explicit RemoteSession(StartMode mode)
-      : wall_managed_(mode.background),
+      : wall_managed_(mode.OnWall()),
         enable_mouse_control_(!mode.background && !mode.view_only),
         audio_capture_button_pressed_(!mode.background),
         view_only_(mode.view_only),
@@ -127,6 +125,9 @@ struct RemoteSession {
   uint64_t history_password_revision_ = 0;
   // Wall membership, stream-window visibility and input ownership are separate.
   std::atomic<bool> wall_managed_{false};
+  // False only for a session the app opened on its own (StartMode::hidden)
+  // until the user connects to the same device.
+  bool ShownToUser() const { return wall_managed_ || stream_window_open_; }
   std::atomic<bool> preview_subscription_supported_{false};
   std::atomic<bool> preview_resolution_supported_{false};
   std::atomic<bool> high_frame_rate_supported_{false};

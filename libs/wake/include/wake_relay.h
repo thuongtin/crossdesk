@@ -27,7 +27,17 @@ inline constexpr std::size_t kMaxMessageSize = 4096;
 void AddCapability(nlohmann::json& host_information);
 bool HasCapability(const nlohmann::json& host_information);
 
-enum class RelayStatus { kSent, kNotAuthorized, kUnknownTarget, kNotSameLan, kRateLimited, kSendFailed };
+enum class RelayStatus {
+  kSent,
+  kNotAuthorized,
+  kUnknownTarget,
+  kNotSameLan,
+  kRateLimited,
+  kSendFailed,
+  // Hai lý do do chính máy yêu cầu kết luận; không bao giờ đi qua mạng.
+  kNotSupported,
+  kNoConnection
+};
 const char* RelayStatusName(RelayStatus status);
 
 struct WakeRequest {

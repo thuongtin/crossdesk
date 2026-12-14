@@ -132,6 +132,7 @@
 #include "ui/model_update.h"
 #include "ui/release_notes_text.h"
 #include "ui/ui_localization.h"
+#include "ui/wake_dialog_view.h"
 #include "update_checker.h"
 #include "updater/update_source.h"
 #if CROSSDESK_HAS_UPDATER
@@ -1821,6 +1822,7 @@ int GuiApplication::Run(bool login_launch) {
   }
 #endif
   InitializeTrustedDevices(path_manager_->GetConfigPath() / "trusted-devices");
+  InitializeWake(path_manager_->GetConfigPath() / "wake");
 #ifdef __APPLE__
   StartMacPermissionMigration(false);
 #endif
@@ -2892,6 +2894,20 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   main->on_recent_connect(connect);
   main->on_recent_view_only(
       [this](slint::SharedString id) { ConnectFromUi(std::string(id), true); });
+  main->on_wake_requested([this](slint::SharedString id) { StartWake(std::string(id)); });
+  main->on_wake_closed([this] {
+    if (wake_) wake_->Cancel();
+  });
+  main->on_wake_action([this, main] {
+    const auto progress = WakeProgress();
+    if (!progress) return;
+    if (progress->state != wake::WakeAttempt::State::kOnline) {
+      StartWake(progress->target_id);
+      return;
+    }
+    wake_->Cancel();
+    ConnectFromUi(progress->target_id, main->get_connect_view_only());
+  });
   main->on_recent_disconnect([this](slint::SharedString id) {
     const std::string remote_id(id);
     if (auto props = FindRemoteSession(remote_id);
@@ -2955,6 +2971,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
         [&](const auto& entry) { return entry.second.remote_id == remote_id; });
     if (connection != recent_connections_.end()) {
       if (thumbnail_->DeleteThumbnail(connection->first) != 0) return;
+      if (wake_) wake_->Forget(remote_id);
       if (ui_->gallery.HasAssignments(remote_id) && !ui_->gallery.Contains(remote_id)) {
         auto updated = ui_->gallery;
         updated.Forget(remote_id);
@@ -4010,6 +4027,7 @@ void GuiApplication::Tick() {
 #endif
   TickLan();
   TickControllerTrust();
+  TickWake();
   TickMicrophone();
   auto& lan_dialog = ui_->Window(ui_->wall->get_lan_open());
   if (LanAvailable()) {
@@ -4338,6 +4356,7 @@ void GuiApplication::Tick() {
   SyncMainWindow();
   SyncGallery();
   SyncConnectionDialog();
+  SyncWakeDialog();
   SyncPlatformDialogs();
   // A background or obstructed launch must not consume the first presentation.
   if (ui_->main->get_release_welcome_pending() &&
@@ -5372,6 +5391,7 @@ void GuiApplication::SyncMainWindow() {
     signature_builder << group_labels[connection.remote_id] << '\0'
                       << device_presence_cache_.IsOnline(connection.remote_id)
                       << '\0' << is_connected(connection.remote_id)
+                      << '\0' << (wake_ && wake_->Knows(connection.remote_id))
                       << '\n';
   }
   const std::string signature = signature_builder.str();
@@ -5411,6 +5431,7 @@ void GuiApplication::SyncMainWindow() {
     item.online =
         !item.lan && device_presence_cache_.IsOnline(connection.remote_id);
     item.connected = is_connected(connection.remote_id);
+    item.wakeable = wake_ && wake_->Knows(connection.remote_id);
     if (save_previews && !connection.image_path.empty()) {
       const auto path = connection.image_path.string();
       auto cached = ui_->recent_preview_images.find(path);
@@ -5440,6 +5461,32 @@ void GuiApplication::SyncMainWindow() {
       model.begin(), model.end(),
       [](const ui::RecentConnection& connection) { return connection.online; });
   ui_->recent_model->set_vector(std::move(model));
+}
+
+void GuiApplication::SyncWakeDialog() {
+  ui::WakeStatus status{};
+  if (const auto progress = WakeProgress()) {
+    const auto name_of = [this](const std::string& id) {
+      for (const auto& [key, connection] : recent_connections_)
+        if (connection.remote_id == id && connection.lan.address.empty() && connection.controller_id.empty())
+          return settings_.RecentConnectionDisplayName(connection);
+      return id;
+    };
+    const int language = localization_language_index_;
+    const auto view = DescribeWake(*progress, name_of, language);
+    status.open = true;
+    status.running = view.running;
+    status.device = UiText(name_of(progress->target_id));
+    status.title = UiText(view.title);
+    status.message = UiText(view.message);
+    status.hint = UiText(view.hint);
+    status.remaining = UiText(view.remaining);
+    status.progress = view.progress;
+    if (view.action == WakeDialogView::Action::kConnect) status.action = UiText(localization::connect[language]);
+    if (view.action == WakeDialogView::Action::kRetry) status.action = UiText(localization::Literal("重试", language));
+    status.close = UiText(view.running ? localization::cancel[language] : localization::message_close[language]);
+  }
+  ui_->main->set_wake_status(status);
 }
 
 void GuiApplication::SyncConnectionDialog() {
@@ -8393,7 +8440,7 @@ void GuiApplication::CloseDisconnectedSessions() {
     if (UpdateSessionResume(props)) continue;  // Host báo sẽ quay lại: giữ cửa sổ và nối lại.
     if (props->polling_join_) PollIdJoin(props);
     if (props->join_error_) continue;
-    if (props->remote_trust_rejected_) {
+    if (props->remote_trust_rejected_ && props->ShownToUser()) {
       ui_->Window(props->wall_managed_)->set_untrusted_target(
           UiText(SessionTarget(*props)));
     }
@@ -8966,7 +9013,7 @@ KeyboardLayoutMode GuiApplication::CurrentKeyboardLayoutMode() {
   auto mode = KeyboardLayoutMode::Text;
   bool has_recipient = false;
   for (const auto& [id, props] : remote_sessions_) {
-    if (!props || !props->peer_ || props->closing_ || props->view_only_ ||
+    if (!props || !props->peer_ || props->closing_ || props->view_only_ || !props->ShownToUser() ||
         props->connection_status_ != MiniRtcConnectionStatus::MiniRtcConnectionConnected) continue;
     const auto peer_mode = props->keyboard_layout_mode_.load();
     if (peer_mode == KeyboardLayoutMode::Physical) return peer_mode;
@@ -9860,6 +9907,7 @@ void GuiApplication::GalleryAction(const std::string& action,
         return;
     }
     ui_->gallery_previous_mouse_control = props->control_mouse_;
+    props->wall_managed_ = true;
     ui_->gallery_control_id = props->remote_id_;
     controlled_remote_id_ = props->remote_id_;
     if (action == "group-control") gallery_group_control_id_ = props->remote_id_;
@@ -10409,7 +10457,7 @@ void GuiApplication::SyncGallery() {
     {
       std::shared_lock lock(remote_sessions_mutex_);
       for (const auto& [id, props] : remote_sessions_)
-        if (props && !props->closing_ &&
+        if (props && !props->closing_ && props->ShownToUser() &&
             props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected)
           connected_ids.push_back(id);
     }
@@ -10656,7 +10704,7 @@ void GuiApplication::SyncGallery() {
     std::vector<std::string> active;
     std::set<std::string> seen(ids.begin(), ids.end());
     for (const auto& [_, props] : remote_sessions_) {
-      if (!props || props->closing_) continue;
+      if (!props || props->closing_ || !props->ShownToUser()) continue;
       const auto& id = props->DeviceRecordId();
       if (!ui_->gallery_hidden_active_ids.count(id) && seen.insert(id).second)
         active.push_back(id);
@@ -10872,7 +10920,7 @@ void GuiApplication::SyncGallery() {
         if (PrimaryFrameRefreshDue(*props, connected && primary_visible, primary_presented, now))
           legacy_refreshes.push_back(props);
       } else {
-        if (wall_mode && !ui_->gallery_hidden_active_ids.count(gallery_id))
+        if (wall_mode && props->ShownToUser() && !ui_->gallery_hidden_active_ids.count(gallery_id))
           props->wall_managed_ = true;
         // Keep session quality and audio; wall bandwidth, resolution and
         // cadence requests never overwrite session preferences.

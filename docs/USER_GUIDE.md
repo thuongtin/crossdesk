@@ -4,7 +4,7 @@
 
 Lần đầu sử dụng, hãy xem [tải xuống và cài đặt](../README.md#download) trước. Tài liệu này giới thiệu ứng dụng theo trình tự cài đặt, kết nối và thao tác hằng ngày; một số tính năng mới có thể chưa nằm trong gói đã phát hành, hãy xem thêm ghi chú phiên bản tương ứng.
 
-[Cài đặt và quyền](#installation) · [Kết nối nhanh](#quick-start) · [Kết nối IP trực tiếp](#lan-direct) · [Thiết bị đáng tin cậy](#trusted-devices) · [DeskHub](#deskhub) · [Thao tác phiên](#session) · [Cài đặt và cập nhật](#settings) · [Cảm ứng trên di động](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows không giám sát](#windows-service) · [Self-host](#self-hosting)
+[Cài đặt và quyền](#installation) · [Kết nối nhanh](#quick-start) · [Kết nối IP trực tiếp](#lan-direct) · [Thiết bị đáng tin cậy](#trusted-devices) · [Đánh thức máy](#wake-on-lan) · [DeskHub](#deskhub) · [Thao tác phiên](#session) · [Cài đặt và cập nhật](#settings) · [Cảm ứng trên di động](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows không giám sát](#windows-service) · [Self-host](#self-hosting)
 
 <a id="installation"></a>
 
@@ -420,6 +420,53 @@ Nhật ký được xuất nguyên văn. Trước khi gửi gói nhật ký cho 
 Nếu máy tính bật “Chỉ cho phép thiết bị đáng tin cậy điều khiển”, hãy sao chép thông tin ghép đôi trên máy điều khiển trước, rồi thêm vào danh sách tin cậy của máy tính và đối chiếu fingerprint. Trên máy tính, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Thiết bị đáng tin cậy → Quản lý**; trên iOS, Android, HarmonyOS di động là **Cài đặt → Thông tin ghép đôi máy này**. Sau khi ghép đôi vẫn cần xác minh mật khẩu kết nối.
 
 Trước khi bật giới hạn, xác nhận máy điều khiển định dùng hỗ trợ ghép đôi. CLI terminal và MCP (dùng CLI để tạo phiên) đều không kết nối được tới máy tính đã bật giới hạn này. Xem đầy đủ các bước và thông tin cài lại, di chuyển trong [hướng dẫn thiết bị đáng tin cậy](CONNECTIONS.md#trusted-devices).
+
+<a id="wake-on-lan"></a>
+
+## Đánh thức máy đang ngủ
+
+CrossDesk đánh thức được máy Windows hoặc máy Mac đang ngủ bằng tín hiệu Wake-on-LAN gửi ngay trong mạng của máy đó. Nếu bạn đang ở cùng mạng, máy của bạn tự gửi tín hiệu. Nếu bạn ở nơi khác, CrossDesk nhờ một máy khác của bạn đang trực tuyến trong mạng đó gửi hộ, nên không phải mở cổng trên router.
+
+### Chuẩn bị một lần
+
+1. **Bật Wake-on-LAN** trên máy cần đánh thức theo phần [cài đặt hệ thống](#wake-on-lan-system) bên dưới.
+2. **Cho máy đó tin cậy máy của bạn.** Trên máy cần đánh thức, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư → Thiết bị đáng tin cậy → Quản lý** và thêm thông tin ghép đôi của máy bạn đang ngồi. Không cần bật “Chỉ cho phép thiết bị đáng tin cậy điều khiển”.
+3. **Kết nối tới nó một lần** bằng ID khi nó đang bật, cả hai máy đều dùng phiên bản có tính năng đánh thức. Khi đó nó gửi địa chỉ card mạng cho máy của bạn. CrossDesk chỉ gửi địa chỉ này cho thiết bị đáng tin cậy, không hiện trong ứng dụng và không ghi vào nhật ký.
+4. **Muốn đánh thức từ mạng khác**, chọn một máy làm máy nhờ: một máy cùng mạng và luôn bật. Chọn “Nhớ mật khẩu” khi kết nối tới nó và bảo đảm:
+   - máy nhờ tin cậy máy bạn đang ngồi;
+   - máy nhờ biết máy cần đánh thức: thêm thông tin ghép đôi của máy cần đánh thức vào danh sách tin cậy của máy nhờ, hoặc làm bước 2 và 3 cho cả máy nhờ.
+
+### Đánh thức
+
+Trong “Kết nối gần đây”, mở **…** trên thẻ của máy đang ngoại tuyến rồi chọn **Đánh thức máy**. Hộp thoại cho biết máy nào đang gửi tín hiệu và chờ tối đa ba phút để máy kia trực tuyến. Đóng hộp thoại để thôi chờ. Nếu máy không thức dậy, hộp thoại nêu điều cần kiểm tra, chẳng hạn máy nhờ nào từ chối và vì sao.
+
+Trong terminal, `crossdesk-cli wake <ID máy>` làm việc tương tự với máy nằm trong mạng bạn đang dùng. Lệnh dùng thông tin ứng dụng CrossDesk đã lưu và không nhờ được máy khác. Xem [hướng dẫn CLI](../apps/cli/README.md).
+
+Cần biết:
+
+- Máy nhờ chỉ gửi tín hiệu đánh thức, chỉ gửi tới máy nó đã biết và có giới hạn số lần. Không ai dùng nó để gửi thứ khác được.
+- CrossDesk kết nối ngầm tới máy nhờ để gửi yêu cầu rồi ngắt. Máy nhờ coi đây là một kết nối bình thường: kết nối có trong danh sách kết nối đến, và các tùy chọn như chế độ riêng tư hay khóa màn hình khi ngắt kết nối vẫn áp dụng.
+- Thiết bị thêm bằng địa chỉ IP và ô trong DeskHub không có mục **Đánh thức máy**. Hãy tìm máy đó theo ID trong “Kết nối gần đây”.
+- Wake-on-LAN không có phản hồi. CrossDesk chỉ biết máy đã thức khi máy trực tuyến trở lại.
+
+<a id="wake-on-lan-system"></a>
+
+### Cài đặt hệ thống cho Wake-on-LAN
+
+**Máy Mac.** Máy phải đang ngủ chứ không tắt hẳn, và có cắm điện. Dùng dây mạng là chắc chắn nhất.
+
+- Mac để bàn: mở **Cài đặt hệ thống → Năng lượng** và bật **Bật thiết bị khi có truy cập mạng** (Wake for network access).
+- MacBook: mở **Cài đặt hệ thống → Pin → Tùy chọn…** và đặt **Bật thiết bị khi có truy cập mạng** thành chỉ khi dùng bộ sạc hoặc luôn luôn. Để mở nắp máy, hoặc dùng màn hình ngoài.
+
+**Windows.**
+
+1. Trong BIOS/UEFI, bật tùy chọn thường có tên **Wake on LAN**, **Wake on PCI-E** hoặc **Power on by PCI-E**. Nếu bo mạch có **ErP** hoặc **Deep Sleep** thì tắt đi, vì chúng ngắt điện card mạng.
+2. Trong **Device Manager → Network adapters**, mở thuộc tính của card mạng đang dùng. Ở thẻ **Power Management**, chọn **Allow this device to wake the computer** và **Only allow a magic packet to wake the computer**. Ở thẻ **Advanced**, bật **Wake on Magic Packet** nếu có.
+3. Cho máy **ngủ** (Sleep) hoặc **ngủ đông** (Hibernate) thay vì tắt. Windows bật sẵn **Fast Startup**, nên lệnh **Shut down** đưa máy vào trạng thái mà Windows [không hỗ trợ Wake-on-LAN](https://learn.microsoft.com/en-us/troubleshoot/windows-client/setup-upgrade-and-drivers/wake-on-lan-feature). Nếu buộc phải đánh thức sau khi tắt máy, bỏ chọn **Turn on fast startup (recommended)** trong **Control Panel → Power Options → Choose what the power buttons do**. Khi đó card mạng và BIOS phải hỗ trợ bật máy từ trạng thái tắt.
+
+**Wi-Fi.** Nhiều card Wi-Fi không đánh thức được máy, và một số bộ phát không chuyển tín hiệu tới thiết bị đang ngủ. Nên dùng dây mạng cho máy cần đánh thức.
+
+**Linux.** CrossDesk trên Linux cũng gửi và dùng thông tin đánh thức. Bật Wake-on-LAN cho card mạng trong cài đặt mạng hoặc bằng `ethtool`.
 
 <a id="mobile-input"></a>
 

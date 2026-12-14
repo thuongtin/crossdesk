@@ -22,6 +22,7 @@ apps/desktop/src/gui/
 │   ├── connection_runtime.cpp       # Kết nối, dò trực tuyến, hết thời gian và dọn phiên
 │   ├── lan_runtime.cpp              # Lắng nghe kết nối trực tiếp, đăng ký và dọn phiên
 │   ├── device_trust_runtime.cpp     # Thách thức và xác minh thiết bị đáng tin cậy
+│   ├── wake_runtime.cpp             # Nối libs/wake với phiên, danh sách thiết bị và tệp lưu
 │   ├── gui_state.h                  # Điểm kết hợp ApplicationState và RuntimeState
 │   ├── runtime_state.h              # Trạng thái cấu hình, kết nối, nền tảng và liên lạc
 │   ├── remote_session.h             # Một phiên từ xa RemoteSession

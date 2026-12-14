@@ -82,6 +82,7 @@ ALLOWED_SKIPS = {
     "version-order-cpp": {"linux"},
     "diagnostic-redaction": {"linux"},
     "wake-packets": {"linux"},
+    "wake-desktop": {"linux"},
     "rich-clipboard-capability": {"linux"},
     "slint-layout": {"windows", "wsl", "linux"},
     "macos-bundle-install": {"windows", "wsl", "linux"},

@@ -24,6 +24,7 @@ import { ScrollView } from "std-widgets.slint";
 import { PostcardInput } from "postcard_fields.slint";
 import { PasswordInput } from "password_input.slint";
 import { ConnectionPromptDialog } from "connection_prompt_dialog.slint";
+import { WakeDialog, WakeStatus, WakeStrings } from "wake_dialog.slint";
 import { AnnouncementItem, MessagePanel, MessageStrings } from "message_panel.slint";
 import { FontAwesomeIcons, DialogSurface } from "common.slint";
 import "../assets/fonts/message_spacing.ttf";
@@ -44,6 +45,7 @@ export struct RecentConnection {
     thumbnail: image,
     has-thumbnail: bool,
     platform: string,
+    wakeable: bool,
 }
 
 export struct ReleaseNoteBlock {
@@ -978,6 +980,10 @@ export component MainWindow inherits Window {
     callback connect-requested(string);
     callback recent-connect(string);
     callback recent-view-only(string);
+    in property <WakeStatus> wake-status;
+    callback wake-requested(string);
+    callback wake-closed;
+    callback wake-action;
     callback recent-disconnect(string);
     callback recent-edit-alias(string, string);
     callback recent-delete(string);
@@ -1076,7 +1082,7 @@ export component MainWindow inherits Window {
         && !root.confirm-registration && !root.update-confirm-open
         && !root.invite-dialog-open && !root.reset-password-open && !root.alias-open && root.password-device-id == ""
         && !root.rename-group-open && !root.delete-open
-        && !root.disconnect-open
+        && !root.disconnect-open && !root.wake-status.open
         && !root.device-group-open && !root.connection-dialog-open && !root.lan-open
         && !root.permission-dialog-open && !root.wayland-notice-open
         && !root.portable-service-dialog-open
@@ -2240,13 +2246,19 @@ export component MainWindow inherits Window {
                                     {label: GalleryStrings.texts[252],
                                      enabled: connection.platform == "windows" || connection.platform == "linux" || connection.platform == "unknown",
                                      disabled-reason: connection.platform == "macos" ? GalleryStrings.texts[255] : GalleryStrings.texts[256]},
+                                    {label: WakeStrings.wake,
+                                     enabled: connection.wakeable && !connection.lan && !connection.online && !connection.connected,
+                                     disabled-reason: connection.lan ? WakeStrings.needs-id
+                                         : connection.online || connection.connected ? WakeStrings.already-online
+                                         : WakeStrings.needs-record},
                                     {label: GalleryStrings.texts[95], enabled: true},
                                 ];
                                 items: connection.incoming ? self.incoming-actions : self.outgoing-actions;
                                 item-icons: [FontAwesomeIcons.pen,
                                     connection.incoming ? FontAwesomeIcons.trash-can : FontAwesomeIcons.tags,
-                                    FontAwesomeIcons.key, FontAwesomeIcons.lock, FontAwesomeIcons.trash-can];
-                                destructive-index: connection.incoming ? 1 : 4;
+                                    FontAwesomeIcons.key, FontAwesomeIcons.lock, FontAwesomeIcons.power-off,
+                                    FontAwesomeIcons.trash-can];
+                                destructive-index: connection.incoming ? 1 : 5;
                                 opened => { root.recent-tooltip-visible = false; root.copy-feedback = CopyFeedback.idle; }
                                 selected(action) => {
                                     root.copy-feedback = CopyFeedback.idle;
@@ -2262,6 +2274,8 @@ export component MainWindow inherits Window {
                                         root.edit-lock-password = action == 3;
                                         root.password-device-name = connection.display-name;
                                         root.password-device-id = connection.remote-id;
+                                    } else if action == 4 && !connection.incoming {
+                                        root.wake-requested(connection.remote-id);
                                     } else if action == 1 && !connection.incoming {
                                         root.open-device-groups(connection.remote-id, connection.display-name, connection.endpoint);
                                     }
@@ -3174,6 +3188,13 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
+
+    if root.wake-status.open: WakeDialog {
+        z: 48;
+        status: root.wake-status;
+        closed => { root.wake-closed(); }
+        action => { root.wake-action(); }
     }
 
     // Confirm the selected recent session before disconnecting it.

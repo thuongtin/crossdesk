@@ -20,7 +20,9 @@
 namespace crossdesk::wake {
 
 inline constexpr std::size_t kMaxEndpoints = 8;
-inline constexpr std::size_t kMaxRecords = 256;
+// Sổ đầy toàn hồ sơ dài nhất vẫn phải nhỏ hơn kMaxBookSize, là mức mà ứng dụng còn đọc lại được.
+inline constexpr std::size_t kMaxRecords = 48;
+inline constexpr std::size_t kMaxBookSize = 64 * 1024;
 
 // Một card mạng của máy đích có thể nhận magic packet.
 struct LanEndpoint {
@@ -91,9 +93,10 @@ std::vector<LocalSend> PlanLocalSends(const WakeRecord& target, const std::vecto
 // Sổ hồ sơ của máy này, khoá theo ID thiết bị. Ứng dụng tự đọc ghi tệp.
 class RecordBook {
  public:
-  // Trả true khi sổ đổi. Hồ sơ cùng khoá mà cũ hơn bị bỏ qua. `replace_key` là false khi ID thiết bị
-  // trong hồ sơ chưa được phiên kết nối xác nhận: khi đó không được đè hồ sơ của một khoá khác.
-  bool Put(const WakeRecord& record, bool replace_key);
+  // Trả true khi sổ đổi. Chỉ đưa vào đây hồ sơ mà phiên kết nối tới đúng máy đó vừa gửi: hồ sơ ấy
+  // luôn thắng bản đã lưu, kể cả khi đổi khoá hay `issued_at` nhỏ hơn. Nếu tin đồng hồ của máy đích
+  // thì một lần đồng hồ chạy sai về tương lai sẽ làm hồ sơ cũ không bao giờ thay được.
+  bool Put(const WakeRecord& record);
   bool Remove(const std::string& device_id);
   const WakeRecord* Find(const std::string& device_id) const;
   const std::map<std::string, WakeRecord>& All() const { return records_; }

@@ -45,7 +45,7 @@ target("crossdesk-cli")
         target:add("defines", "CROSSDESK_CLI_VERSION=\"" .. target:version() .. "\"")
     end)
     add_files("main.cpp")
-    add_files("agent.cpp", "automation_protocol.cpp", "video_server.cpp", "wake_command.cpp")
+    add_files("agent.cpp", "automation_protocol.cpp", "video_server.cpp", "wake_command.cpp", "wake_device.cpp")
     add_packages("asio", "websocketpp")
     add_files(is_plat("windows") and "terminal_io_windows.cpp" or "terminal_io_posix.cpp")
     if is_plat("windows") then

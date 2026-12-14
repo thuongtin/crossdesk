@@ -161,7 +161,7 @@ std::vector<LocalSend> PlanLocalSends(const WakeRecord& target, const std::vecto
   return sends;
 }
 
-bool RecordBook::Put(const WakeRecord& record, bool replace_key) {
+bool RecordBook::Put(const WakeRecord& record) {
   const auto it = records_.find(record.device_id);
   if (it == records_.end()) {
     if (records_.size() >= kMaxRecords) {
@@ -173,8 +173,7 @@ bool RecordBook::Put(const WakeRecord& record, bool replace_key) {
     records_.emplace(record.device_id, record);
     return true;
   }
-  const bool same_key = it->second.public_key == record.public_key;
-  if (same_key ? record.issued_at < it->second.issued_at || record == it->second : !replace_key) return false;
+  if (record == it->second) return false;
   it->second = record;
   return true;
 }
@@ -193,6 +192,7 @@ std::string RecordBook::Dump() const {
 }
 
 bool RecordBook::Load(std::string_view text, const SignatureCheck& check) {
+  if (text.size() > kMaxBookSize) return false;
   const auto document = json::parse(text.begin(), text.end(), nullptr, false);
   if (!document.is_object() || !document.contains("records") || !document["records"].is_array() ||
       document.value("version", json{}) != kRecordVersion)
