@@ -1,17 +1,23 @@
 // Test số đo giao khung của bench MiniRTC (bench_metrics.h) bằng nhật ký gửi/giải mã dựng tay.
 // Mỗi ca ứng với một lỗi đo đã gặp: khoảng đứng hình ở cuối phiên bị bỏ sót, phiên bản mất sau khung
 // cuối không bị tính, hồi phục không đo được khi màn hình đứng yên, khung cũ bị tính là hồi phục, và
-// keyframe làm mới khi đứng yên rơi vào khung cuộn kế tiếp thay vì khung đứng yên.
+// keyframe làm mới khi đứng yên rơi vào khung cuộn kế tiếp thay vì khung đứng yên. Thêm thư mục làm
+// việc của tải file trong bench: luôn là thư mục mới tạo, không bao giờ dùng lại đường dẫn có sẵn.
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <random>
 #include <string>
 #include <vector>
 
 #include "bench_metrics.h"
+#include "bench_private_directory.h"
 
+using crossdesk::impairment::CreatePrivateDirectory;
 using crossdesk::impairment::DecodedFrame;
 using crossdesk::impairment::DeliveryMetrics;
 using crossdesk::impairment::MeasureDelivery;
@@ -210,6 +216,50 @@ bool StaticRefreshLandsOnTheStillFrame() {
   return ok;
 }
 
+std::string ReadText(const std::filesystem::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// Người dùng khác trên máy đặt trước đúng tên ứng viên (symlink sang thư mục của họ, hay một tệp): thư
+// mục làm việc của bench phải bỏ qua các tên đó và chỉ nhận thư mục chính nó vừa tạo, rỗng, chỉ chủ sở
+// hữu truy cập được; hết ứng viên thì trả rỗng chứ không dùng lại. Bench phải tạo thư mục tải file qua
+// hàm này, không dùng tên cố định dưới thư mục log.
+bool PrivateDirectoryNeverReusesAPath() {
+  namespace fs = std::filesystem;
+  const fs::path root = CreatePrivateDirectory(fs::temp_directory_path(), "crossdesk-bench-test-");
+  bool ok = Expect(!root.empty() && fs::is_directory(fs::symlink_status(root)), "private root not created");
+  if (!ok) return false;
+#ifndef _WIN32
+  ok &= Expect((fs::status(root).permissions() & fs::perms::all) == fs::perms::owner_all,
+               "private directory is readable or writable by other users");
+#endif
+  const fs::path decoy = root / "decoy";
+  fs::create_directory(decoy);
+  std::ofstream(decoy / "keep.txt") << "keep";
+  std::error_code ec;
+  fs::create_directory_symlink(decoy, root / "load-0000000000000001", ec);
+  if (ec) fs::create_directory(root / "load-0000000000000001");  // Windows không có quyền tạo symlink.
+  std::ofstream(root / "load-0000000000000002") << "file";
+  uint64_t next = 1;
+  const fs::path made = CreatePrivateDirectory(root, "load-", [&next] { return next++; });
+  ok &= Expect(made == root / "load-0000000000000003",
+               "private directory reused a planted path: " + made.string());
+  ok &= Expect(fs::is_directory(fs::symlink_status(made)) && fs::is_empty(made), "private directory is not fresh");
+  const auto decoy_entries = std::distance(fs::directory_iterator(decoy), fs::directory_iterator());
+  ok &= Expect(ReadText(decoy / "keep.txt") == "keep" && decoy_entries == 1, "planted directory was touched");
+  const fs::path exhausted = CreatePrivateDirectory(root, "load-", [] { return uint64_t{1}; });
+  ok &= Expect(exhausted.empty(), "private directory reused an existing path after every candidate was taken");
+  fs::remove_all(root, ec);
+
+  const std::string bench = ReadText("apps/desktop/tests/minirtc_impairment_bench.cpp");
+  const bool private_load =
+      bench.find("CreatePrivateDirectory(std::filesystem::temp_directory_path()") != std::string::npos &&
+      bench.find("std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,") != std::string::npos;
+  ok &= Expect(private_load, "minirtc_impairment_bench no longer puts the file load in a private directory");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -219,6 +269,7 @@ int main() {
   ok &= StaticScreenRecoveryUsesResends();
   ok &= ScrollRecoveryIgnoresStaleVersions();
   ok &= StaticRefreshLandsOnTheStillFrame();
+  ok &= PrivateDirectoryNeverReusesAPath();
   if (!ok) return 1;
   std::cout << "bench_metrics_test passed\n";
   return 0;

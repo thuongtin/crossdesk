@@ -30,6 +30,7 @@
 #include "minirtc.h"
 
 #include "bench_file_load.h"
+#include "bench_private_directory.h"
 #include "bench_metrics.h"
 #include "bench_screen_scene.h"
 #include "ice_candidate_rewrite.h"
@@ -591,11 +592,21 @@ int main(int argc, char** argv) {
   }
   proxy.RunInBackground();
 
+  // Tệp tải giả nằm trong thư mục riêng tạo mới ngay trong thư mục tạm, không dưới log_directory có tên
+  // cố định mà người dùng khác trên máy có thể đặt trước.
+  std::filesystem::path file_directory;
+  if (options.file_mb > 0) {
+    file_directory = crossdesk::impairment::CreatePrivateDirectory(std::filesystem::temp_directory_path(),
+                                                                   "crossdesk-bench-files-");
+    if (file_directory.empty()) {
+      std::cerr << "bench: cannot create a private directory for the file load\n";
+      return 2;
+    }
+  }
   bench.host.peer = CreatePeer(bench, bench.host, true, log_directory);
   bench.viewer.peer = CreatePeer(bench, bench.viewer, false, log_directory);
   if (options.file_mb > 0 && bench.host.peer && bench.viewer.peer)
-    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer,
-                                             std::filesystem::path(log_directory) / "file-load",
+    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,
                                              options.file_pacing ? &bench.pacer : nullptr);
   bench.start_us = MonotonicMicros();
   if (!bench.host.peer || !bench.viewer.peer || !InitDirect(bench.host, bench.viewer.local_id, options.address, false) ||

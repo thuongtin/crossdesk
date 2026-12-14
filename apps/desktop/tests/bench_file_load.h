@@ -5,7 +5,8 @@
 // hai stream "file" và "file_feedback", luồng gửi riêng như worker của FileTransferManager (Pump,
 // chờ ack tối đa 5 ms khi không gửi được gì). Khi có pacer, làm đúng như worker của app: đặt trần
 // cửa sổ trước lần Pump đầu tiên, sau mỗi lần Pump đưa tiến độ cho pacer và giới hạn số byte đang
-// bay theo nó. Nội dung file là byte giả sinh từ seed, ghi vào thư mục tạm và xoá khi xong.
+// bay theo nó. Nội dung file là byte giả sinh từ seed, ghi vào thư mục riêng do bench tạo bằng
+// CreatePrivateDirectory (bench_private_directory.h) và xoá cả thư mục khi xong.
 
 #include <atomic>
 #include <chrono>

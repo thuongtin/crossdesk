@@ -100,6 +100,8 @@ BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
 SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
 SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cpp"
 PEER_MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
+BENCH_PRIVATE_DIRECTORY = "apps/desktop/tests/bench_private_directory.h"
+IMPAIRMENT_BENCH = "apps/desktop/tests/minirtc_impairment_bench.cpp"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 TRANSFER_CORE = "libs/controller/include/file_transfer_core.h"
 TRANSFER_PACER = "apps/desktop/src/gui/features/file_transfer/transfer_pacer.h"
@@ -667,6 +669,13 @@ SCENARIOS = [
     ("cpp/bench_metrics_test", 5, "bench static refresh that requests a keyframe between constant-capture ticks",
      [replace(BENCH_METRICS, "  return !constant_capture || (capture_tick && !content_changed);\n",
               "  return true;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load directory that reuses a path another user planted",
+     [replace(BENCH_PRIVATE_DIRECTORY, "    if (!std::filesystem::create_directory(candidate, ec) || ec) continue;\n",
+              "    std::filesystem::create_directories(candidate, ec);\n    if (ec) continue;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench that puts the file load under the fixed log directory",
+     [replace(IMPAIRMENT_BENCH, "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,\n",
+              "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer,\n"
+              "                                             std::filesystem::path(log_directory) / \"file-load\",\n")], None),
     ("cpp/still_frame_refresh_test", 17, "still frame repeated only at the old 1 s idle pace",
      [replace(STILL_FRAME_REFRESH, "kSettleInterval{100};", "kSettleInterval{1000};")], None),
     ("cpp/still_frame_refresh_test", 17, "sharpening window that ends after 200 ms",
