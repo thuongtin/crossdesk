@@ -200,9 +200,15 @@ SCRIPT_SCENARIOS = [
      [replace(SMOKE, "            if front is not None and front in focus_pids():\n",
               "            if False:\n")], None),
     ("py/scripts/verify", "-", "release smoke that leaves the firewall rule Windows created for the test exe",
-     [replace(SMOKE, "        removed = powershell(\"Remove-NetFirewallRule -Name '\" + "
-              "name.replace(\"'\", \"''\") + \"'\", "
+     [replace(SMOKE, "        removed = powershell(\"Remove-NetFirewallRule -Name \" + powershell_quoted(name), "
               "timeout=60)\n", "        removed = subprocess.CompletedProcess([], 0)\n")], None),
+    ("py/scripts/verify", "-", "release smoke that leaves its restore record with the owner Windows picks",
+     [replace(SMOKE, '    if sys.platform == "win32":\n        own_like_the_app(path)\n', "")], None),
+    ("py/scripts/verify", "-", "release smoke that runs on with a restore record the app cannot read",
+     [replace(SMOKE, '        raise SmokeFailure("setup: cannot make the record of changed displays private: "\n'
+              "                           + result.stderr.strip()[:300])\n", "        return\n")], None),
+    ("py/scripts/verify", "-", "PowerShell quoting that misses the curly quotes",
+     [replace(SMOKE, r"""re.sub("(['\u2018\u2019\u201a\u201b])", """, """re.sub("(['])", """)], None),
     ("py/scripts/verify", "-", "firewall prompt probe that counts its own PowerShell as a prompt",
      [replace(SMOKE, "Where-Object {{ $_.ProcessId -ne $PID -and\n  $_.CommandLine", "Where-Object {{ $_.CommandLine")],
      None),
