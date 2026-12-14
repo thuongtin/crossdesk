@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "diagnostic_summary.h"
+#include "localization.h"
 #include "runtime/gui_runtime.h"
 
 namespace crossdesk {
@@ -94,6 +95,22 @@ diagnostics::Session ViewerSession(gui_detail::RemoteSession& props) {
 }
 
 }  // namespace
+
+// Máy đích ngoại tuyến (thăm dò hiện diện trả về offline hoặc hết giờ) chỉ hiện một cảnh báo,
+// không qua hộp thoại kết nối, nên phải ghi riêng.
+void GuiRuntime::RecordOfflineFailure() {
+  last_connection_failure_.Record(localization::device_offline[gui_detail::kDiagnosticEnglish],
+                                  localization::device_offline[localization::kVietnameseLanguage]);
+}
+
+// Lời giải thích là câu hộp thoại IP dùng cho lỗi không có bản dịch riêng; mã lỗi đi kèm nguyên
+// văn và chỉ được che khi dựng báo cáo.
+void GuiRuntime::RecordDirectFailure(const std::string& error) {
+  const auto text = [&error](int language) {
+    return gui_detail::DirectFailureText(localization::Literal("IP 连接操作失败，详情：", language), error);
+  };
+  last_connection_failure_.Record(text(gui_detail::kDiagnosticEnglish), text(localization::kVietnameseLanguage));
+}
 
 diagnostics::Snapshot GuiRuntime::DiagnosticSnapshot() {
   diagnostics::Snapshot snapshot;

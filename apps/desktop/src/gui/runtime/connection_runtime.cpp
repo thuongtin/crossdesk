@@ -292,6 +292,7 @@ void GuiRuntime::HandlePendingPresenceProbe() {
   offline_warning_text_ =
       localization::device_offline[localization_language_index_];
   show_offline_warning_window_ = true;
+  RecordOfflineFailure();
 }
 
 void GuiRuntime::HandlePresenceProbeTimeout() {
@@ -318,6 +319,7 @@ void GuiRuntime::HandlePresenceProbeTimeout() {
     offline_warning_text_ =
         localization::device_offline[localization_language_index_];
     show_offline_warning_window_ = true;
+    RecordOfflineFailure();
     LOG_WARN("Presence probe timed out");
   }
 }

@@ -118,6 +118,12 @@ class GuiRuntime : protected gui_detail::GuiState {
   // Latest network report per controller; the host side has no
   // RemoteSession that could hold it.
   gui_detail::ControllerLinkStats controller_links_;
+  // Last failed connection attempt the user saw, whichever path it took
+  // (ID dialog, offline device, direct IP dial), for the report's
+  // "Last error" line.
+  gui_detail::LastConnectionFailure last_connection_failure_;
+  void RecordOfflineFailure();
+  void RecordDirectFailure(const std::string& error);
   int CreateConnectionPeer();
   // Called only on the owning GUI/host thread. A managed frontend may keep
   // its local IPC proxy but must not start independent ID viewer peers.

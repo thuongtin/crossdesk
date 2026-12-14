@@ -164,6 +164,10 @@ void GuiRuntime::InitializeLan() {
     events->FlushEarlyData();
   };
   hooks.closed = [this](const std::shared_ptr<lan::Session>& session) {
+    // An outgoing dial that ended with an error is the failure the direct IP
+    // dialog shows; keep it for the diagnostics report.
+    if (!session->incoming && !session->error.empty() && !lan_stopping_ && !stopping_)
+      RecordDirectFailure(session->error);
     auto events =
         std::static_pointer_cast<PeerEventHandler>(session->callback_owner);
     bool attached = !session->incoming;

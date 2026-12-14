@@ -11,11 +11,16 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "diagnostic_summary.h"
 #include "minirtc.h"
 
 namespace crossdesk::gui_detail {
+
+// Chỉ số tiếng Anh (en-US) trong localization::GetSupportedLanguages(); ổn định vì tệp cấu hình
+// cũ lưu chỉ số này. Báo cáo chỉ viết bằng tiếng Anh hoặc tiếng Việt.
+inline constexpr int kDiagnosticEnglish = 1;
 
 inline diagnostics::IceState DiagnosticIceState(MiniRtcConnectionStatus status) {
   using diagnostics::IceState;
@@ -107,6 +112,43 @@ class ControllerLinkStats {
   mutable std::mutex mutex_;
   std::unordered_map<std::string, Entry> entries_;
 };
+
+// Lần kết nối thất bại gần nhất mà người dùng đã thấy, ở bất kỳ đường nào: hộp thoại kết nối
+// theo ID, cảnh báo máy ngoại tuyến, hay quay số IP trực tiếp. Chỗ thất bại ghi luôn bản tiếng
+// Anh và tiếng Việt, nên báo cáo có đúng câu ở ngôn ngữ của nó dù hộp thoại đã đóng hay người
+// dùng đổi ngôn ngữ sau đó. Lần mới thay lần cũ; câu rỗng không xoá lỗi đã có. Lỗi IP trực tiếp
+// đến từ luồng của LAN nên đọc và ghi đều có khoá.
+class LastConnectionFailure {
+ public:
+  void Record(std::string english, std::string vietnamese) {
+    if (english.empty() && vietnamese.empty()) return;
+    // Thiếu một bản thì dùng bản còn lại, để dòng lỗi không trống ở một ngôn ngữ.
+    if (english.empty()) english = vietnamese;
+    if (vietnamese.empty()) vietnamese = english;
+    std::lock_guard lock(mutex_);
+    english_ = std::move(english);
+    vietnamese_ = std::move(vietnamese);
+  }
+
+  std::string Text(bool vietnamese) const {
+    std::lock_guard lock(mutex_);
+    return vietnamese ? vietnamese_ : english_;
+  }
+
+ private:
+  mutable std::mutex mutex_;
+  std::string english_;
+  std::string vietnamese_;
+};
+
+// Câu lỗi cho một lần quay số IP trực tiếp thất bại: lời giải thích đã dịch rồi tới mã lỗi gốc
+// của LAN (ConnectionFailed, DnsTimeout, HostKeyChanged...), để người đọc báo cáo tra đúng nhánh.
+// Vài bản dịch của lời giải thích không có khoảng trắng ở cuối.
+inline std::string DirectFailureText(std::string explanation, const std::string& error) {
+  if (error.empty()) return {};
+  if (!explanation.empty() && explanation.back() != ' ') explanation += ' ';
+  return explanation + error;
+}
 
 }  // namespace crossdesk::gui_detail
 

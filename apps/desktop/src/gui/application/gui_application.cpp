@@ -139,9 +139,6 @@ namespace {
 
 using namespace std::chrono_literals;
 
-// en-US in localization::GetSupportedLanguages(); stable for config files.
-constexpr int kDiagnosticEnglish = 1;
-
 void RequestDisplayKeyFrame(gui_detail::RemoteSession& session, int display) {
   {
     std::lock_guard lock(session.remote_version_mutex_);
@@ -1663,8 +1660,6 @@ struct GuiApplication::SlintUi {
       std::make_shared<slint::VectorModel<ui::TrustedDeviceEntry>>();
   std::string connection_dialog_remote_id;
   bool connection_password_initialized = false;
-  // Latest connection error in English and Vietnamese, for diagnostics.
-  std::array<std::string, 2> last_connection_error;
   bool connection_dialog_gallery = false;
   bool portable_service_dialog_initialized = false;
   std::string recent_model_signature;
@@ -2854,6 +2849,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
       if (lan_connecting_) main->set_lan_key_change("");
     } catch (const std::exception& error) {
       lan_error_ = error.what();
+      RecordDirectFailure(lan_error_);
     }
     main->set_lan_connecting(lan_connecting_ != nullptr);
     main->set_lan_message(UiText(lan_error_));
@@ -5506,7 +5502,8 @@ void GuiApplication::SyncConnectionDialog() {
   const bool has_error = password_required ? auth.incorrect_password && !auth.validating : !pending;
   dialog->set_connection_has_error(has_error);
   if (has_error)
-    ui_->last_connection_error = {describe(kDiagnosticEnglish), describe(localization::kVietnameseLanguage)};
+    last_connection_failure_.Record(describe(gui_detail::kDiagnosticEnglish),
+                                    describe(localization::kVietnameseLanguage));
   if (password_required && !auth.validating &&
       !ui_->connection_password_initialized) {
     dialog->set_connection_password(props->remote_password_);
@@ -9042,7 +9039,7 @@ std::string GuiApplication::DiagnosticReport() {
   snapshot.app_version = CROSSDESK_VERSION;
   // The summary is written in Vietnamese for Vietnamese UIs, English otherwise.
   const bool vietnamese = localization_language_index_ == localization::kVietnameseLanguage;
-  if (ui_) snapshot.last_error = ui_->last_connection_error[vietnamese ? 1 : 0];
+  snapshot.last_error = last_connection_failure_.Text(vietnamese);
   return diagnostics::Format(snapshot, vietnamese ? diagnostics::Language::kVietnamese
                                                   : diagnostics::Language::kEnglish);
 }

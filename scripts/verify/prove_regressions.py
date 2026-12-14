@@ -110,6 +110,7 @@ DIAGNOSTIC_SUMMARY = "libs/diagnostics/src/diagnostic_summary.cpp"
 DIAGNOSTIC_PLATFORM = "libs/diagnostics/src/platform_info.cpp"
 DIAGNOSTIC_SOURCES = "apps/desktop/src/gui/runtime/diagnostic_sources.h"
 RECEIVED_VIDEO_STATS = "apps/desktop/src/gui/runtime/received_video_stats.h"
+LAN_RUNTIME = "apps/desktop/src/gui/runtime/lan_runtime.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -326,6 +327,23 @@ SCENARIOS = [
               "")], None),
     ("cpp/diagnostic_sources_test", 13, "controller link kept after the controller disconnects",
      [replace(DIAGNOSTIC_SOURCES, "    entries_.erase(remote_id);\n", "    (void)remote_id;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "offline device warning left out of the report's last error",
+     [replace(CONNECTION_RUNTIME, "  show_offline_warning_window_ = true;\n  RecordOfflineFailure();\n}\n",
+              "  show_offline_warning_window_ = true;\n}\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "direct IP dial failure left out of the report's last error",
+     [replace(LAN_RUNTIME, "      RecordDirectFailure(session->error);\n", "      (void)session;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "report that reads the last error in English for a Vietnamese UI",
+     [replace(GUI_APPLICATION, "last_connection_failure_.Text(vietnamese);", "last_connection_failure_.Text(false);")],
+     None),
+    ("cpp/diagnostic_sources_test", 13, "older connection failure kept over a newer one",
+     [replace(DIAGNOSTIC_SOURCES, "    std::lock_guard lock(mutex_);\n    english_ = std::move(english);\n",
+              "    std::lock_guard lock(mutex_);\n    if (!english_.empty()) return;\n"
+              "    english_ = std::move(english);\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "empty record that erases the last connection failure",
+     [replace(DIAGNOSTIC_SOURCES, "    if (english.empty() && vietnamese.empty()) return;\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "LAN error code glued to a translation without a trailing space",
+     [replace(DIAGNOSTIC_SOURCES, "  if (!explanation.empty() && explanation.back() != ' ') explanation += ' ';\n", "")],
+     None),
     ("cpp/join_tracking_test", 5, "ConnectTo back to the untracked Join (stuck at P2P Connecting, kunkundi issue 598)",
      [replace(CONNECTION_RUNTIME,
               "MiniRtcStartTrackedJoin(props->peer_, remote_id_with_pwd.c_str(), props->join_attempt_, 30000);",

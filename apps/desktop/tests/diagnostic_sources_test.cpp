@@ -1,6 +1,7 @@
 // Test của nguồn số liệu cho "Copy diagnostics": ánh xạ trạng thái MiniRTC, bộ đếm frame đã
-// giải mã, và bảng báo cáo mạng theo từng máy điều khiển. Phần ngẫu nhiên dùng seed cố định
-// và so với một mô hình viết tay, nên lỗi nào cũng lặp lại được.
+// giải mã, bảng báo cáo mạng theo từng máy điều khiển, và lỗi kết nối gần nhất. Phần ngẫu nhiên
+// dùng seed cố định và so với một mô hình viết tay, nên lỗi nào cũng lặp lại được. Riêng việc
+// mọi đường thất bại đều ghi lỗi gần nhất được kiểm ở mức mã nguồn, như join_tracking_test.
 //
 // Chạy: diagnostic_sources_test [seed]. CROSSDESK_VERIFY_LONG=1 chạy nhiều vòng hơn.
 #include <algorithm>
@@ -10,11 +11,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
 #include <random>
+#include <sstream>
 #include <string>
+#include <utility>
 
 #include "runtime/diagnostic_sources.h"
 #include "runtime/received_video_stats.h"
@@ -28,6 +34,8 @@ using crossdesk::gui_detail::DiagnosticIceState;
 using crossdesk::gui_detail::DiagnosticPath;
 using crossdesk::gui_detail::DiagnosticRtt;
 using crossdesk::gui_detail::DiagnosticText;
+using crossdesk::gui_detail::DirectFailureText;
+using crossdesk::gui_detail::LastConnectionFailure;
 using crossdesk::gui_detail::ReceivedVideoStats;
 
 int failures = 0;
@@ -191,6 +199,132 @@ void CheckControllerLinks(std::mt19937_64& random, int rounds) {
   }
 }
 
+// Mô hình của LastConnectionFailure: lần ghi mới nhất có chữ thắng, câu rỗng bỏ qua, thiếu một
+// ngôn ngữ thì lấy bản còn lại. Chữ ngẫu nhiên lấy từ một tập nhỏ để có cả lần ghi trùng nhau.
+void CheckLastFailure(std::mt19937_64& random, int rounds) {
+  const std::string samples[] = {"", "", "Device Offline", "Thiết bị ngoại tuyến",
+                                 "IP connection operation failed. Details: DnsTimeout",
+                                 "Thao tác kết nối IP thất bại, chi tiết: DnsTimeout",
+                                 "Incorrect password", "Sai mật khẩu"};
+  std::uniform_int_distribution<int> pick(0, static_cast<int>(std::size(samples)) - 1);
+  for (int round = 0; round < rounds; ++round) {
+    LastConnectionFailure failure;
+    std::pair<std::string, std::string> model;
+    Expect(failure.Text(false).empty() && failure.Text(true).empty(), "a new record must be empty");
+    const int steps = 1 + pick(random) * 2;
+    for (int step = 0; step < steps; ++step) {
+      const auto english = samples[pick(random)];
+      const auto vietnamese = samples[pick(random)];
+      failure.Record(english, vietnamese);
+      if (!english.empty() || !vietnamese.empty())
+        model = {english.empty() ? vietnamese : english, vietnamese.empty() ? english : vietnamese};
+      if (failure.Text(false) != model.first || failure.Text(true) != model.second) {
+        Expect(false, "round " + std::to_string(round) + " step " + std::to_string(step) + ": got \"" +
+                          failure.Text(false) + "\" / \"" + failure.Text(true) + "\", want \"" + model.first +
+                          "\" / \"" + model.second + "\"");
+        return;
+      }
+    }
+  }
+  // Thứ tự thật: hộp thoại ID báo sai mật khẩu, rồi máy ngoại tuyến, rồi quay số IP thất bại.
+  LastConnectionFailure failure;
+  failure.Record("Incorrect password", "Sai mật khẩu");
+  failure.Record("Device Offline", "Thiết bị ngoại tuyến");
+  Expect(failure.Text(false) == "Device Offline" && failure.Text(true) == "Thiết bị ngoại tuyến",
+         "an offline result must replace the older dialog error");
+  failure.Record("", "");
+  Expect(failure.Text(false) == "Device Offline", "an empty record must not erase the last error");
+  failure.Record(DirectFailureText("IP connection operation failed. Details: ", "ConnectionFailed"),
+                 DirectFailureText("Thao tác kết nối IP thất bại, chi tiết:", "ConnectionFailed"));
+  Expect(failure.Text(false) == "IP connection operation failed. Details: ConnectionFailed",
+         "direct IP failure keeps the translated explanation and the LAN code");
+  Expect(failure.Text(true) == "Thao tác kết nối IP thất bại, chi tiết: ConnectionFailed",
+         "a translation without a trailing space still gets one before the code");
+  Expect(DirectFailureText("IP connection operation failed. Details: ", "").empty(),
+         "no LAN code means nothing to record");
+}
+
+std::string ReadSource(const char* relative) {
+  // Đi ngược từ thư mục chạy test lên gốc repo để đọc mã nguồn thật.
+  for (auto dir = std::filesystem::current_path(); !dir.empty(); dir = dir.parent_path()) {
+    const auto file = dir / relative;
+    if (std::filesystem::exists(dir / "xmake.lua") && std::filesystem::exists(file)) {
+      std::ifstream stream(file, std::ios::binary);
+      std::ostringstream content;
+      content << stream.rdbuf();
+      return content.str();
+    }
+    if (dir == dir.parent_path()) break;
+  }
+  return {};
+}
+
+// Bỏ mọi khoảng trắng để so đoạn mã mà không phụ thuộc cách xuống dòng.
+std::string Squash(const std::string& text) {
+  std::string out;
+  for (const char c : text)
+    if (c != ' ' && c != '\n' && c != '\r' && c != '\t') out += c;
+  return out;
+}
+
+// Thân hàm, từ chữ ký tới dòng "}" đầu tiên ở cột 0, đã bỏ khoảng trắng.
+std::string Body(const std::string& source, const std::string& signature) {
+  const auto start = source.find(signature);
+  if (start == std::string::npos) return {};
+  const auto end = source.find("\n}\n", start);
+  return Squash(source.substr(start, end == std::string::npos ? std::string::npos : end - start));
+}
+
+bool Contains(const std::string& text, const std::string& needle) {
+  return text.find(needle) != std::string::npos;
+}
+
+// Báo cáo từng chỉ lấy lỗi từ hộp thoại kết nối theo ID, nên máy ngoại tuyến và lỗi quay số IP
+// trực tiếp ra "Last error: none" hoặc một lỗi cũ hơn. Mỗi đường thất bại phải ghi vào cùng một
+// bản ghi, và báo cáo phải đọc bản ghi đó theo ngôn ngữ của nó.
+void CheckFailureWiring() {
+  const auto connection = ReadSource("apps/desktop/src/gui/runtime/connection_runtime.cpp");
+  const auto lan = ReadSource("apps/desktop/src/gui/runtime/lan_runtime.cpp");
+  const auto application = ReadSource("apps/desktop/src/gui/application/gui_application.cpp");
+  const auto runtime = ReadSource("apps/desktop/src/gui/runtime/diagnostic_runtime.cpp");
+  if (connection.empty() || lan.empty() || application.empty() || runtime.empty()) {
+    Expect(false, "the desktop sources must be readable from the repo root");
+    return;
+  }
+  const std::string offline = "show_offline_warning_window_=true;RecordOfflineFailure();";
+  Expect(Contains(Body(connection, "void GuiRuntime::HandlePendingPresenceProbe()"), offline),
+         "an offline presence result must be recorded as the last error");
+  Expect(Contains(Body(connection, "void GuiRuntime::HandlePresenceProbeTimeout()"), offline),
+         "a presence probe timeout must be recorded as the last error");
+
+  const auto lan_init = Body(lan, "void GuiRuntime::InitializeLan()");
+  const auto closed = lan_init.find("hooks.closed=");
+  const auto next_hook = closed == std::string::npos ? closed : lan_init.find("hooks.", closed + 1);
+  const auto closed_hook = closed == std::string::npos ? std::string() : lan_init.substr(closed, next_hook - closed);
+  Expect(Contains(closed_hook, "if(!session->incoming&&!session->error.empty()&&!lan_stopping_&&!stopping_)"
+                               "RecordDirectFailure(session->error);"),
+         "an outgoing direct IP dial that closes with an error must be recorded");
+  const auto lan_connect = Squash(application.substr(std::min(application.find("main->on_lan_connect("),
+                                                              application.size())));
+  Expect(Contains(lan_connect.substr(0, lan_connect.find("main->set_lan_message(")),
+                  "catch(conststd::exception&error){lan_error_=error.what();RecordDirectFailure(lan_error_);}"),
+         "a direct IP dial rejected before it starts must be recorded");
+  Expect(Contains(Body(application, "void GuiApplication::SyncConnectionDialog()"),
+                  "if(has_error)last_connection_failure_.Record(describe(gui_detail::kDiagnosticEnglish),"
+                  "describe(localization::kVietnameseLanguage));"),
+         "the ID connection dialog must record its error in English and Vietnamese");
+  Expect(Contains(Body(application, "std::string GuiApplication::DiagnosticReport()"),
+                  "snapshot.last_error=last_connection_failure_.Text(vietnamese);"),
+         "the report must read the shared last failure in its own language");
+  Expect(Contains(Body(runtime, "void GuiRuntime::RecordOfflineFailure()"),
+                  "Record(localization::device_offline[gui_detail::kDiagnosticEnglish],"
+                  "localization::device_offline[localization::kVietnameseLanguage]);"),
+         "the offline failure must be recorded in English and Vietnamese");
+  Expect(Contains(Body(runtime, "void GuiRuntime::RecordDirectFailure(const std::string& error)"),
+                  "Record(text(gui_detail::kDiagnosticEnglish),text(localization::kVietnameseLanguage));"),
+         "the direct IP failure must be recorded in English and Vietnamese");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -203,6 +337,8 @@ int main(int argc, char** argv) {
   CheckRtt(random, rounds * 10);
   CheckDecodedCounter(random, rounds);
   CheckControllerLinks(random, rounds);
+  CheckLastFailure(random, rounds);
+  CheckFailureWiring();
   if (failures != 0) {
     std::fprintf(stderr, "%d diagnostic source checks failed (seed %llu)\n", failures,
                  static_cast<unsigned long long>(seed));
