@@ -46,11 +46,19 @@ class FileLoad {
     sender_ = std::make_unique<file_transfer::Session>(
         [this](const char* stream, const char* data, size_t size) { return SendFromSender(stream, data, size); },
         nullptr, options);
+    // Số byte file đã nhận lấy từ chính phía nhận (ReceiveState.received: nội dung liền mạch đã nhận),
+    // không đếm khung trên đường truyền: mỗi chunk còn mang header 31 byte và chunk đầu mang thêm tên
+    // file, phần đó lớn hơn khi pacer chia chunk nhỏ. Chỉ Receiving và Completed cập nhật số này; báo
+    // Failed hay Cancelled cho một file khác mang received = 0 và không được xoá số đã nhận.
     receiver_ = std::make_unique<file_transfer::Session>(
         [this](const char* stream, const char* data, size_t size) {
           return MiniRtcSendReliableDataFrame(receiver_peer_, data, size, stream);
         },
-        nullptr, options);
+        nullptr, options, [this](const file_transfer::ReceiveState& state) {
+          if (state.status == file_transfer::ReceiveStatus::Receiving ||
+              state.status == file_transfer::ReceiveStatus::Completed)
+            received_.store(state.received);
+        });
     receiver_->SetDirectory(directory_ / "in");
   }
   ~FileLoad() { Stop(); }
@@ -122,10 +130,10 @@ class FileLoad {
   }
   void OnReceiverData(const std::string& stream, const char* data, size_t size) {
     if (stream != kFileStream) return;
-    received_ += size;
     receiver_->Receive(data, size);
   }
 
+  // Byte nội dung file phía nhận đã nhận, không gồm header chunk và tên file.
   uint64_t received() const { return received_.load(); }
   uint64_t acknowledged() const { return sender_->Snapshot().acknowledged; }
   bool completed() const { return sender_->Snapshot().status == file_transfer::Status::Completed; }

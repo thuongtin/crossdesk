@@ -731,6 +731,30 @@ SCENARIOS = [
     ("cpp/bench_metrics_test", 5, "bench file load whose Start still writes the source file",
      [replace(BENCH_FILE_LOAD, "    if (!prepared_ || !sender_->Start(source_, \"bench-source.bin\")) return false;\n",
               "    if (!Prepare(1, 1) || !sender_->Start(source_, \"bench-source.bin\")) return false;\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that counts encoded chunks (header, file name) as received bytes",
+     [replace(BENCH_FILE_LOAD, "    if (stream != kFileStream) return;\n    receiver_->Receive(data, size);\n",
+              "    if (stream != kFileStream) return;\n    received_ += size;\n    receiver_->Receive(data, size);\n"),
+      replace(BENCH_FILE_LOAD, "        nullptr, options, [this](const file_transfer::ReceiveState& state) {\n"
+              "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n"
+              "            received_.store(state.received);\n"
+              "        });\n", "        nullptr, options);\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load without the receiver progress callback",
+     [replace(BENCH_FILE_LOAD, "        nullptr, options, [this](const file_transfer::ReceiveState& state) {\n"
+              "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n"
+              "            received_.store(state.received);\n"
+              "        });\n", "        nullptr, options);\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that adds up cumulative receive progress",
+     [replace(BENCH_FILE_LOAD, "            received_.store(state.received);\n",
+              "            received_ += state.received;\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that takes received bytes from failures of another file",
+     [replace(BENCH_FILE_LOAD, "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n", "")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that counts received bytes only on completion",
+     [replace(BENCH_FILE_LOAD, "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n",
+              "          if (state.status == file_transfer::ReceiveStatus::Completed)\n")], None),
     ("cpp/still_frame_refresh_test", 17, "still frame repeated only at the old 1 s idle pace",
      [replace(STILL_FRAME_REFRESH, "kSettleInterval{100};", "kSettleInterval{1000};")], None),
     ("cpp/still_frame_refresh_test", 17, "sharpening window that ends after 200 ms",

@@ -55,6 +55,10 @@ CPP_TESTS = [
     ("session_return_policy_test", 2, ["apps/desktop/src"], "session_return_policy_test passed"),
     ("udp_impairment_test", 5, ["apps/desktop/tests"], "udp_impairment_test passed"),
     ("bench_metrics_test", 5, ["apps/desktop/tests"], "bench_metrics_test passed"),
+    ("bench_file_load_test", 5,
+     ["apps/desktop/tests", "apps/desktop/src/gui/features/file_transfer", "libs/controller/include",
+      "libs/wire/include", "deps/submodules/minirtc/src/api"],
+     "bench_file_load_test passed"),
     ("diagnostic_sources_test", 13,
      ["apps/desktop/src/gui", "libs/diagnostics/include", "deps/submodules/minirtc/src/api"],
      "diagnostic_sources_test passed"),
@@ -75,7 +79,10 @@ CPP_TEST_LIBRARIES = {
     "lan_start_bitrate_test": {"windows": ["-lws2_32"]},
 }
 # Nguồn .cpp phải biên dịch cùng test (đường dẫn tính từ gốc repo).
-CPP_TEST_SOURCES = {"transfer_pacer_test": ["libs/wire/src/file_transfer.cpp"]}
+CPP_TEST_SOURCES = {
+    "transfer_pacer_test": ["libs/wire/src/file_transfer.cpp"],
+    "bench_file_load_test": ["libs/wire/src/file_transfer.cpp"],
+}
 # --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
 LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"
 
