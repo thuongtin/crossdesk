@@ -203,18 +203,19 @@ class WaitForTest(unittest.TestCase):
         self.assertEqual(reported_at["controller"], first, "a later poll moved the first sighting")
         self.assertGreater(reported_at["host"], first)
 
-    def test_records_when_each_finished_app_first_exited(self):
+    def test_records_when_each_app_was_last_seen_running(self):
         instances = {"host": FakeInstance(report={"state": "running"}),
-                     "controller": FakeInstance(report={"state": "passed"}, status="exit code 0")}
-        exited_at = {}
+                     "controller": FakeInstance(report={"state": "passed"})}
+        alive_at = {}
         before = time.monotonic()
-        smoke.wait_for(instances, lambda found: False, 0.05, None, {}, exited_at)
-        self.assertEqual(set(exited_at), {"controller"})
-        first, status = exited_at["controller"]
-        self.assertEqual(status, "exit code 0")
-        self.assertTrue(before <= first <= time.monotonic())
-        smoke.wait_for(instances, lambda found: False, 0.05, None, {}, exited_at)
-        self.assertEqual(exited_at["controller"][0], first, "a later poll moved the first sighting")
+        smoke.wait_for(instances, lambda found: False, 0.05, None, {}, alive_at)
+        self.assertEqual(set(alive_at), {"host", "controller"})
+        last = alive_at["controller"]
+        self.assertTrue(before <= last <= time.monotonic())
+        instances["controller"].status = "exit code 0"
+        smoke.wait_for(instances, lambda found: False, 0.05, None, {}, alive_at)
+        self.assertEqual(alive_at["controller"], last, "an app that had exited was recorded as running")
+        self.assertGreater(alive_at["host"], last)
 
 
 class ExitingInstance(FakeInstance):
@@ -260,6 +261,31 @@ class TimedInstance(ExitingInstance):
         return self.final_status if time.monotonic() - self.start >= self.exit_after else None
 
 
+class FakeClock:
+    """Đồng hồ giả thay module time của release_smoke: sleep chỉ đẩy giờ lên."""
+
+    def __init__(self, now):
+        self.now = now
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class ClockInstance(ExitingInstance):
+    """Bản giả theo đồng hồ giả: còn chạy tới exit_time rồi thoát với mã 0."""
+
+    def __init__(self, clock, exit_time):
+        super().__init__("exit code 0")
+        self.clock = clock
+        self.exit_time = exit_time
+
+    def exit_status(self):
+        return self.final_status if self.clock.now >= self.exit_time else None
+
+
 class AwaitExitsTest(unittest.TestCase):
     def setUp(self):
         patcher = mock.patch.object(smoke, "POLL_SECONDS", 0.01)
@@ -291,16 +317,26 @@ class AwaitExitsTest(unittest.TestCase):
                      "controller": TimedInstance("exit code 0", {}, 0, 0.2)}
         self.assertEqual(smoke.await_exits(instances, 1.0, {"host": now, "controller": now - 0.5}), [])
 
-    def test_exit_seen_while_waiting_counts_from_when_it_was_seen(self):
-        # Bên điều khiển đã thoát với mã 0 trước khi bước kiểm thoát bắt đầu. Thoát 1,5 giây sau báo cáo
-        # của nó là quá hạn 1 giây, dù lúc bước này hỏi thì trạng thái thoát trông vẫn sạch.
+    def test_app_seen_running_past_its_grace_fails_even_if_it_exited_since(self):
+        # Bên điều khiển đã thoát với mã 0 trước khi bước kiểm thoát bắt đầu, nhưng lúc chờ host thì còn
+        # thấy nó chạy 1,5 giây sau báo cáo của nó, tức quá hạn 1 giây.
         now = time.monotonic()
         instances = {"host": ExitingInstance("exit code 0"), "controller": ExitingInstance("exit code 0")}
         reported = {"host": now, "controller": now - 2.0}
-        self.assertEqual(smoke.await_exits(instances, 1.0, reported, {"controller": (now - 0.5, "exit code 0")}),
+        self.assertEqual(smoke.await_exits(instances, 1.0, reported, {"controller": now - 0.5}),
                          ["controller: still running 1.0s after its final report"])
-        self.assertEqual(smoke.await_exits(instances, 1.0, reported, {"controller": (now - 1.5, "exit code 0")}),
-                         [])
+        self.assertEqual(smoke.await_exits(instances, 1.0, reported, {"controller": now - 1.5}), [])
+
+    def test_exit_between_the_last_poll_and_the_deadline_is_in_time(self):
+        # Đồng hồ giả, hỏi mỗi 0,4 giây: các lần hỏi rơi vào 114,8 và 115,2, hạn là 115,0. App thoát lúc
+        # 114,9 là kịp hạn, dù lần đầu thấy nó đã thoát là sau hạn; app thoát lúc 115,3 thì không.
+        clock = FakeClock(100.0)
+        with mock.patch.object(smoke, "time", clock), mock.patch.object(smoke, "POLL_SECONDS", 0.4):
+            for exit_time, expected in ((114.9, []), (115.3, ["controller: still running 15s after its final report"])):
+                clock.now = 100.0
+                instances = {"controller": ClockInstance(clock, exit_time)}
+                with self.subTest(exit_time=exit_time):
+                    self.assertEqual(smoke.await_exits(instances, 15, {"controller": 100.0}), expected)
 
 
 class RunTest(unittest.TestCase):
