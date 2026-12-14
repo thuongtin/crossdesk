@@ -325,6 +325,7 @@ class Backend:
         # không có tiến trình nào đứng trước nên lời gọi trả về 0 mà không hại gì.
         self.locked_foreground = bool(api().LockSetForegroundWindow(LSFW_LOCK))
         self.helper = None
+        self.process = None
         try:
             self.helper = _Helper(Path(work) / "uia-helper.log")
             self.started = time.time()
@@ -332,14 +333,18 @@ class Backend:
                 self.process = subprocess.Popen([str(self.binary)], cwd=str(self.binary.parent), env=env,
                                                 stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
                                                 startupinfo=info, creationflags=CREATE_NEW_PROCESS_GROUP)
+            self.pid = self.process.pid
         except BaseException:
-            # Khởi động hỏng thì run_language không có backend để stop(): tự trả helper và khoá focus.
+            # Khởi động hỏng (hay lượt bị dừng ngay lúc đó) thì run_language không có backend để stop():
+            # tự dừng app nếu nó đã lên, trả helper và khoá focus.
+            if self.process is not None:
+                self.process.kill()
+                self.process.wait(timeout=10)
             if self.helper is not None:
                 self.helper.close()
             if self.locked_foreground:
                 api().LockSetForegroundWindow(LSFW_UNLOCK)
             raise
-        self.pid = self.process.pid
 
     def exit_status(self):
         code = self.process.poll()

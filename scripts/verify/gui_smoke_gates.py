@@ -225,10 +225,84 @@ GUI_SMOKE_TIMEOUT = 1800
 GUI_SMOKE_STOP_GRACE = 60
 
 
-def kill_tree(process):
-    """Giết tiến trình và mọi tiến trình con cháu cùng cây của nó."""
+class KillOnCloseJob:
+    """Windows: Job Object giết mọi tiến trình trong nó khi handle job đóng lại.
+
+    Con cháu của tiến trình đã gắn vào job tự vào cùng job (không tiến trình nào xin tách khỏi job),
+    nên app ở nhóm tiến trình riêng và helper UIA vẫn bị dọn khi fuzzer đã thoát trước chúng; còn
+    taskkill /T chỉ đi theo quan hệ cha con, không tới được con mồ côi của một fuzzer đã chết.
+    """
+
+    LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+    EXTENDED_LIMIT_INFORMATION = 9
+    PROCESS_SET_QUOTA = 0x0100
+    PROCESS_TERMINATE = 0x0001
+
+    def __init__(self, pid):
+        import ctypes
+        from ctypes import wintypes
+
+        class BasicLimits(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                        ("SchedulingClass", wintypes.DWORD)]
+
+        class ExtendedLimits(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", BasicLimits), ("IoInfo", ctypes.c_uint64 * 6),
+                        ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel32.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+        kernel32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        kernel32.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        self.kernel32 = kernel32
+        self.handle = kernel32.CreateJobObjectW(None, None)
+        if not self.handle:
+            raise OSError(ctypes.get_last_error(), "CreateJobObjectW failed")
+        try:
+            limits = ExtendedLimits()
+            limits.BasicLimitInformation.LimitFlags = self.LIMIT_KILL_ON_JOB_CLOSE
+            if not kernel32.SetInformationJobObject(self.handle, self.EXTENDED_LIMIT_INFORMATION,
+                                                    ctypes.byref(limits), ctypes.sizeof(limits)):
+                raise OSError(ctypes.get_last_error(), "SetInformationJobObject failed")
+            process = kernel32.OpenProcess(self.PROCESS_SET_QUOTA | self.PROCESS_TERMINATE, False, pid)
+            if not process:
+                raise OSError(ctypes.get_last_error(), "OpenProcess failed")
+            try:
+                if not kernel32.AssignProcessToJobObject(self.handle, process):
+                    raise OSError(ctypes.get_last_error(), "AssignProcessToJobObject failed")
+            finally:
+                kernel32.CloseHandle(process)
+        except BaseException:
+            self.close()
+            raise
+
+    def terminate(self):
+        if self.handle:
+            self.kernel32.TerminateJobObject(self.handle, 1)
+
+    def close(self):
+        """Đóng job: mọi tiến trình còn trong nó bị giết."""
+        if self.handle:
+            self.kernel32.CloseHandle(self.handle)
+            self.handle = None
+
+
+def kill_tree(process, job=None):
+    """Giết tiến trình và mọi tiến trình con cháu cùng cây (hay cùng job) của nó."""
     if os.name == "nt":
-        # taskkill /T đi theo quan hệ cha con, nên tới được cả app (nhóm tiến trình riêng) lẫn helper UIA.
+        if job is not None:
+            job.terminate()
+        # taskkill /T đi theo quan hệ cha con, nên tới được cả app (nhóm tiến trình riêng) lẫn helper UIA
+        # khi fuzzer còn sống; là lớp dự phòng khi không tạo được job.
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=60)
@@ -265,7 +339,9 @@ def run_reaped(command, cwd, timeout, grace, work_root):
 
     Trả về (mã thoát, stdout, stderr, có quá giờ không). Quá giờ thì trước hết xin fuzzer dừng
     (SIGTERM, trên Windows là CTRL_BREAK) để nó tự dừng app và helper như cuối một lượt thường;
-    hết grace mà chưa xong thì giết cả cây, rồi mọi tiến trình còn chạy từ work_root.
+    hết grace mà chưa xong thì giết cả cây, rồi mọi tiến trình còn chạy từ work_root. Dù fuzzer thoát
+    thế nào, con cháu nó để lại đều bị dọn khi cổng trả về: POSIX qua killpg và quét work_root, Windows
+    qua Job Object kill-on-close.
     """
     if os.name == "nt":
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -273,6 +349,14 @@ def run_reaped(command, cwd, timeout, grace, work_root):
         group = {"start_new_session": True}
     process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, errors="replace", **group)
+    job = None
+    if os.name == "nt":
+        # Gắn ngay sau khi tạo: fuzzer chỉ khởi động app và helper sau khi đã nạp backend và kiểm tham số.
+        try:
+            job = KillOnCloseJob(process.pid)
+        except OSError as error:
+            print(f"gui-smoke-fuzz: no kill-on-close job ({error}); a timeout falls back to taskkill /T",
+                  file=sys.stderr, flush=True)
     timed_out = False
     try:
         try:
@@ -287,13 +371,16 @@ def run_reaped(command, cwd, timeout, grace, work_root):
             try:
                 stdout, stderr = process.communicate(timeout=grace)
             except subprocess.TimeoutExpired:
-                kill_tree(process)
+                kill_tree(process, job)
                 kill_launched_from(work_root)
                 try:
                     stdout, stderr = process.communicate(timeout=30)
                 except subprocess.TimeoutExpired:
                     stdout, stderr = "", "output lost: a process kept the fuzzer's pipes open after the kill"
     finally:
+        if job is not None:
+            # Fuzzer đã thoát thì job không còn ai cần chờ: app hay helper nó để lại bị giết khi job đóng.
+            job.close()
         if os.name != "nt":
             # Fuzzer đã thoát thì nhóm của nó không còn ai cần chờ; tiến trình sót lại (screencapture...) đi theo.
             with contextlib.suppress(ProcessLookupError, PermissionError):

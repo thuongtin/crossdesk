@@ -221,8 +221,14 @@ class Backend:
             self.process = subprocess.Popen([str(copy)], cwd=str(self.work), env=env, stdin=subprocess.DEVNULL,
                                             stdout=stdout, stderr=stderr, start_new_session=True)
         self.pid = self.process.pid
-        self.app = _Owned(api().AXUIElementCreateApplication(self.pid))
-        api().AXUIElementSetMessagingTimeout(self.app, AX_MESSAGING_TIMEOUT)
+        try:
+            self.app = _Owned(api().AXUIElementCreateApplication(self.pid))
+            api().AXUIElementSetMessagingTimeout(self.app, AX_MESSAGING_TIMEOUT)
+        except BaseException:
+            # Lượt bị dừng ngay sau khi app lên: run_language chưa có backend để stop(), nên tự dừng app.
+            self.process.kill()
+            self.process.wait(timeout=10)
+            raise
         self.capture_path = self.work / "capture.bmp"
 
     def exit_status(self):

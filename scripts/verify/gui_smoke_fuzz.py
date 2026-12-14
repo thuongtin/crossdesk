@@ -21,6 +21,7 @@ Automation và ảnh dựng do chính app xuất ra, chạy được cả trong 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import random
@@ -533,20 +534,57 @@ class FuzzStopped(BaseException):
     """Lượt fuzz bị dừng từ ngoài (cổng quá giờ). BaseException để không bị nuốt như một lỗi thường."""
 
 
+class _StopState:
+    """armed: đang ở vùng interruptible(); pending: tên tín hiệu dừng tới ngoài vùng đó, chưa báo."""
+
+    armed = False
+    pending = None
+
+
+STOP = _StopState()
+
+
 def stop_on_signals():
     """SIGTERM (CTRL_BREAK trên Windows) thành FuzzStopped, để các khối finally dừng app và helper.
 
+    Tín hiệu chỉ cắt ngang trong vùng interruptible() (chờ app, chờ helper, các bước fuzz). Tới lúc
+    khác, nhất là khi đang dừng app và helper, nó chỉ được ghi lại: cắt ngang việc dọn dẹp sẽ để app
+    hoặc helper chạy tiếp sau khi fuzzer thoát. raise_pending() báo nó sau khi dọn xong.
     Trả về handler cũ theo số tín hiệu để main() đặt lại khi xong.
     """
     numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGBREAK") if hasattr(signal, name)]
+    STOP.armed = False
+    STOP.pending = None
 
     def stop(number, frame):
         # Tín hiệu lặp lại không được cắt ngang việc dọn dẹp đang chạy.
         for other in numbers:
             signal.signal(other, signal.SIG_IGN)
-        raise FuzzStopped(signal.Signals(number).name)
+        name = signal.Signals(number).name
+        if STOP.armed:
+            STOP.armed = False
+            raise FuzzStopped(name)
+        STOP.pending = name
 
     return {number: signal.signal(number, stop) for number in numbers}
+
+
+def raise_pending():
+    """Báo tín hiệu dừng đã tới ngoài vùng interruptible(), sau khi việc dọn dẹp đã chạy hết."""
+    if STOP.pending is not None:
+        name, STOP.pending = STOP.pending, None
+        raise FuzzStopped(name)
+
+
+@contextlib.contextmanager
+def interruptible():
+    """Vùng mà tín hiệu dừng được cắt ngang ngay. Phải đóng trước khi bắt đầu dọn dẹp."""
+    raise_pending()
+    STOP.armed = True
+    try:
+        yield
+    finally:
+        STOP.armed = False
 
 
 def load_backend(platform=None):
@@ -568,26 +606,31 @@ def run_language(binary, language, seed, steps, out, backend_module, options=Non
     backend = None
     failure = None
     try:
-        profile = make_profile(work / "profile", language)
-        backend = backend_module.Backend(binary, profile, work, out / f"{language}-seed{seed}", **(options or {}))
-        logs = LogWatch([backend.stdout_path, backend.stderr_path, profile / "logs" / "*.log"])
-        aliases = getattr(backend_module, "ROLE_ALIASES", None)
-        run = Run(backend, Labels(language), random.Random(seed), backend.out, logs, trace, aliases)
-        run.start()
-        for number in range(1, steps + 1):
-            run.step(number)
-        # Lần quét cuối sau khi tạm nghỉ: crash chậm vài trăm ms sau bước cuối vẫn bị bắt.
-        time.sleep(SETTLE_SECONDS)
-        run.check_health(steps + 1)
+        with interruptible():
+            profile = make_profile(work / "profile", language)
+            backend = backend_module.Backend(binary, profile, work, out / f"{language}-seed{seed}",
+                                             **(options or {}))
+            logs = LogWatch([backend.stdout_path, backend.stderr_path, profile / "logs" / "*.log"])
+            aliases = getattr(backend_module, "ROLE_ALIASES", None)
+            run = Run(backend, Labels(language), random.Random(seed), backend.out, logs, trace, aliases)
+            run.start()
+            for number in range(1, steps + 1):
+                run.step(number)
+            # Lần quét cuối sau khi tạm nghỉ: crash chậm vài trăm ms sau bước cuối vẫn bị bắt.
+            time.sleep(SETTLE_SECONDS)
+            run.check_health(steps + 1)
     except FuzzFailure as error:
         failure = str(error)
     finally:
+        # Đã ra khỏi interruptible(): tín hiệu dừng tới lúc này chỉ được ghi lại, nên app và helper
+        # luôn được dừng hết và hồ sơ luôn bị xoá trước khi lượt báo là đã bị dừng.
         if backend is not None:
             stop_problem = backend.stop()
             if stop_problem and failure is None:
                 failure = stop_problem
             backend.keep_logs(work / "profile" / "logs")
         shutil.rmtree(work, ignore_errors=True)
+    raise_pending()
     return trace, failure
 
 
@@ -631,6 +674,8 @@ def main(argv=None):
     try:
         for seed in args.seed or [1]:
             for language in languages:
+                # Tín hiệu dừng tới giữa hai lượt (lúc ghi vết) thì không khởi động lượt sau.
+                raise_pending()
                 trace, failure = run_language(binary, language, seed, args.steps, out, backend_module, options,
                                               args.work_root)
                 (out / f"trace-{language}-seed{seed}.txt").write_text("\n".join(trace) + "\n", encoding="utf-8")
@@ -639,6 +684,7 @@ def main(argv=None):
                     print(f"GUI-SMOKE FAIL {failures[-1]}", flush=True)
                 else:
                     print(f"GUI-SMOKE PASS {language} seed {seed}: {len(trace) - 1} step(s)", flush=True)
+        raise_pending()
     except FuzzStopped as stopped:
         failures.append(f"stopped by {stopped} before the runs finished; the app was stopped and its profile removed")
         print(f"GUI-SMOKE FAIL {failures[-1]}", flush=True)

@@ -94,7 +94,7 @@ SKIP được phép:
 service của máy, không hiện mục service trong Settings; ảnh dựng chỉ xuất khi có hồ sơ; lần mở đầu đọc `config.ini`
 trước khi lưu mặc định), `win-activation-guard` (Windows: biên dịch và chạy `apps/desktop/tests/win_test_activation_guard_test.cpp`;
 sau `ShowWindow`, `SetForegroundWindow`, `SetActiveWindow`, `BringWindowToTop` và `SW_RESTORE`, cửa sổ test vẫn hiện
-nhưng cửa sổ hoạt động vẫn là cửa sổ cũ), `cpp/test_profile_test` (không đặt biến thì y như bản phát hành; đường dẫn tương đối, symlink, thư mục nhóm hoặc người khác ghi được bị từ chối; tên khoá theo hồ sơ có seed), `cpp/test_frame_export_test` (BMP của ảnh dựng giải mã lại đúng từng điểm ảnh, có seed; số thứ tự yêu cầu đọc đúng đặc tả), `slint-expand-action` (phần tử `accessible-expandable` phải có `accessible-action-expand`), `gui-smoke-fuzz` (mục "Fuzzer GUI có seed", chỉ khi có `--gui` hoặc `--windows-gui`), `gui-window-capture` (Windows, luôn SKIPPED). `py/scripts/verify` chạy `test_gui_smoke_fuzz.py` với app giả. | `main.cpp`, `path_backend.cpp` và `credential_store.mm` của macOS, `settings_manager.cpp` và `portable_service_integration.cpp` ở `5b1bd9c0`; bỏ guard kích hoạt của Windows, hook cho kích hoạt do chương trình đi qua, hiện mục service portable trong DeskHub; bỏ chốt hồ sơ trước lời gọi xuất ảnh dựng; nhận đường dẫn tương đối, đi qua symlink, bỏ quyền ghi của nhóm, tên khoá không băm; BMP chiều cao dương, đảo kênh R và B, bỏ giới hạn độ dài số thứ tự; `gallery_menu_button.slint` ở `5b1bd9c0`, bỏ `accessible-action-expand` của bộ lọc nhóm; fuzzer không kiểm ảnh trống, nhận ảnh ít màu, cho app giành focus, bỏ qua báo cáo crash, bỏ lần kiểm sau bước cuối, nhận chữ tiếng Anh trong lượt VI, bỏ qua seed; fuzzer tự khai lớp `FuzzFailure` riêng (lỗi của backend lọt qua khi chạy theo tên tệp); đọc BMP lộn ngược; ảnh cửa sổ thật chạy trong session 0; cổng quá giờ chỉ giết fuzzer, không xin fuzzer dừng trước, không quét app chạy từ thư mục làm việc, chạy fuzzer không có `--work-root`; fuzzer không đổi SIGTERM thành lần dừng sạch, đặt hồ sơ ngoài thư mục làm việc; backend macOS rò giá trị copy từ Accessibility hoặc nhả mảng AXChildren khi phần tử còn được dùng. |
+nhưng cửa sổ hoạt động vẫn là cửa sổ cũ), `cpp/test_profile_test` (không đặt biến thì y như bản phát hành; đường dẫn tương đối, symlink, thư mục nhóm hoặc người khác ghi được bị từ chối; tên khoá theo hồ sơ có seed), `cpp/test_frame_export_test` (BMP của ảnh dựng giải mã lại đúng từng điểm ảnh, có seed; số thứ tự yêu cầu đọc đúng đặc tả), `slint-expand-action` (phần tử `accessible-expandable` phải có `accessible-action-expand`), `gui-smoke-fuzz` (mục "Fuzzer GUI có seed", chỉ khi có `--gui` hoặc `--windows-gui`), `gui-window-capture` (Windows, luôn SKIPPED). `py/scripts/verify` chạy `test_gui_smoke_fuzz.py` với app giả. | `main.cpp`, `path_backend.cpp` và `credential_store.mm` của macOS, `settings_manager.cpp` và `portable_service_integration.cpp` ở `5b1bd9c0`; bỏ guard kích hoạt của Windows, hook cho kích hoạt do chương trình đi qua, hiện mục service portable trong DeskHub; bỏ chốt hồ sơ trước lời gọi xuất ảnh dựng; nhận đường dẫn tương đối, đi qua symlink, bỏ quyền ghi của nhóm, tên khoá không băm; BMP chiều cao dương, đảo kênh R và B, bỏ giới hạn độ dài số thứ tự; `gallery_menu_button.slint` ở `5b1bd9c0`, bỏ `accessible-action-expand` của bộ lọc nhóm; fuzzer không kiểm ảnh trống, nhận ảnh ít màu, cho app giành focus, bỏ qua báo cáo crash, bỏ lần kiểm sau bước cuối, nhận chữ tiếng Anh trong lượt VI, bỏ qua seed; fuzzer tự khai lớp `FuzzFailure` riêng (lỗi của backend lọt qua khi chạy theo tên tệp); đọc BMP lộn ngược; ảnh cửa sổ thật chạy trong session 0; cổng quá giờ chỉ giết fuzzer, không xin fuzzer dừng trước, không quét app chạy từ thư mục làm việc, chạy fuzzer không có `--work-root`; fuzzer không đổi SIGTERM thành lần dừng sạch, để SIGTERM cắt ngang việc dọn dẹp, quên SIGTERM tới lúc dọn dẹp, chạy lượt sau dù SIGTERM đã tới giữa hai lượt, đặt hồ sơ ngoài thư mục làm việc; backend macOS rò giá trị copy từ Accessibility hoặc nhả mảng AXChildren khi phần tử còn được dùng. |
 | 15 | Lần chạy đầu không lưu cấu hình: `ConfigCenter` đầu tiên lưu mặc định khi thư mục cache chưa có (chỉ bản Windows portable tạo trước), log "Failed to write configuration" và lần sau lại như lần đầu (kunkundi/crossdesk issue 1011). Cùng chỗ ghi: lần ghi hỏng giữa chừng để lại tệp tạm, lần thay tệp làm mất quyền của tệp cũ. | `cpp/config_file_commit_test` (`config_center/config_file_commit.h`, có seed: số tầng thư mục còn thiếu, tệp cũ có hay không, ghi thành công hay hỏng giữa chừng; ghi xong thì tệp đích có nội dung mới, ghi hỏng thì tệp cũ còn nguyên, không sót tệp tạm, quyền của tệp cũ được giữ). | Bỏ `create_directories`; bỏ xoá tệp tạm sau lần ghi hỏng; bỏ chép quyền của tệp cũ. |
 
 ## Smoke cập nhật macOS khi build release
@@ -193,10 +193,16 @@ Backend:
 
 Cổng `gui-smoke-fuzz` cho fuzzer 1800 s. Quá giờ thì cổng gửi SIGTERM (Windows: CTRL_BREAK cho nhóm tiến trình
 của fuzzer) để fuzzer tự dừng app, trợ lý UIA và xoá hồ sơ như cuối một lượt thường, rồi báo `GUI-SMOKE FAIL stopped
-by ...`. Sau 60 s mà fuzzer chưa thoát thì cổng giết cả cây (`killpg` trên macOS, `taskkill /T /F` trên Windows),
-rồi mọi tiến trình đang chạy một binary nằm dưới thư mục làm việc mà cổng truyền qua `--work-root` (app macOS chạy
-ở session riêng nên `killpg` không tới; nó chạy từ bản sao binary trong thư mục đó nên không đụng CrossDesk đã
-cài), và cuối cùng xoá thư mục đó.
+by ...`. Tín hiệu chỉ cắt ngang lúc fuzzer đang chờ app, chờ trợ lý hay đang chạy một bước; tới lúc fuzzer đang dừng
+app và trợ lý thì nó chỉ được ghi lại, việc dọn dẹp chạy hết rồi lượt mới báo là bị dừng, và lượt sau không bắt đầu.
+Sau 60 s mà fuzzer chưa thoát thì cổng giết cả cây (`killpg` trên macOS; trên Windows là Job Object của fuzzer, kèm
+`taskkill /T /F`), rồi mọi tiến trình đang chạy một binary nằm dưới thư mục làm việc mà cổng truyền qua `--work-root`
+(app macOS chạy ở session riêng nên `killpg` không tới; nó chạy từ bản sao binary trong thư mục đó nên không đụng
+CrossDesk đã cài), và cuối cùng xoá thư mục đó. Dù fuzzer thoát thế nào (xong, lỗi, hay tự thoát trong 60 s đó),
+tiến trình con nó để lại vẫn bị dọn khi cổng trả về: macOS qua `killpg` và lần quét `--work-root`, Windows qua Job
+Object kill-on-close mà cổng gắn fuzzer vào ngay khi tạo (app và trợ lý UIA tự vào cùng job, nên đóng job là giết
+chúng dù fuzzer đã chết; `taskkill /T` chỉ đi theo quan hệ cha con nên không tới con mồ côi). Không tạo được job thì
+cổng in cảnh báo lên stderr và chỉ còn `taskkill /T` lúc quá giờ.
 
 Kiểm cửa sổ trống trên Windows dùng ảnh dựng đó. Nó bắt cảnh trống hoặc layout hỏng (màn hình không vẽ gì, nội dung
 mất, popup không hiện), **không** bắt lỗi GPU hay present: cửa sổ trắng thật trên màn hình trong khi renderer vẫn
@@ -215,7 +221,10 @@ Lỗi fuzzer đã tìm ra (đều đã sửa, kèm cổng giữ lại):
 lỗi ở trên phải bị bắt, cùng seed cho cùng vết, ba seed đi qua ít nhất 12 màn hình; nó còn kiểm phần đọc BMP, các
 hàm thuần của backend Windows và việc `--real-window-capture` từ chối session 0. Nó chạy cổng quá giờ trên fuzzer
 giả: fuzzer nghe SIGTERM phải được xin dừng trước, fuzzer bỏ qua SIGTERM và có app con ở session hay nhóm tiến trình
-riêng thì app đó vẫn phải chết, thư mục làm việc phải mất; fuzzer thật nhận SIGTERM thì dừng app và xoá hồ sơ. Trên
+riêng thì app đó vẫn phải chết, thư mục làm việc phải mất; fuzzer giả bỏ app lại rồi thoát (tự thoát, hoặc thoát
+ngay khi được xin dừng) thì app đó cũng phải chết. Fuzzer thật nhận SIGTERM thì dừng app và xoá hồ sơ; SIGTERM đầu
+tiên tới đúng lúc đang dừng app thì việc dừng app, giữ log và xoá hồ sơ vẫn chạy hết rồi mới báo bị dừng; tới giữa
+hai lượt thì lượt sau không chạy. Trên
 macOS nó đếm retain của CoreFoundation để đòi giá trị copy từ Accessibility không bị rò. Nó cũng nạp `gui_smoke_fuzz.py` như
 khi chạy theo tên tệp (`runpy`, module là `__main__` chứ không phải `gui_smoke_fuzz`) và đòi lỗi do backend thật ném ra
 được bắt thành dòng lỗi kèm vết, app được dừng: kiểu dữ liệu chung nằm ở `gui_smoke_types.py` để chỉ có một lớp

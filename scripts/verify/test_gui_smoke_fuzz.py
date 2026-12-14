@@ -530,6 +530,64 @@ class StopSignalTest(unittest.TestCase):
         # Tín hiệu lặp lại trong lúc dọn dẹp bị bỏ qua.
         self.assertIs(signal.getsignal(signal.SIGTERM), signal.SIG_IGN)
 
+    def test_a_stop_during_teardown_lets_the_teardown_finish(self):
+        # Tín hiệu dừng đầu tiên tới đúng lúc đang dừng app: việc dừng app, giữ log và xoá hồ sơ phải
+        # chạy hết rồi lượt mới báo là bị dừng; nếu không, app và helper còn chạy sau khi fuzzer thoát.
+        steps = []
+        works = []
+
+        class FailingBackend:
+            def __init__(self, binary, profile, work, out):
+                works.append(Path(work))
+                self.out = Path(out)
+                self.out.mkdir(parents=True, exist_ok=True)
+                self.stdout_path = self.out / "stdout.txt"
+                self.stderr_path = self.out / "stderr.txt"
+                for path in (self.stdout_path, self.stderr_path):
+                    path.write_text("", encoding="utf-8")
+
+            def exit_status(self):
+                return "exit code 7"
+
+            def stop(self):
+                steps.append("stop began")
+                signal.raise_signal(signal.SIGTERM)
+                steps.append("app stopped")
+                signal.raise_signal(signal.SIGTERM)
+                steps.append("helper stopped")
+                return "the app exited before the run ended (exit code 7)"
+
+            def keep_logs(self, logs):
+                steps.append("logs kept")
+
+        module = SimpleNamespace(Backend=FailingBackend, ROLE_ALIASES=None)
+        with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as work_root, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(fuzz.FuzzStopped) as stopped:
+                fuzz.run_language(Path("crossdesk"), "en", 1, 3, Path(out), module, work_root=work_root)
+            self.assertEqual(os.listdir(work_root), [], "the run profile outlived a stop during teardown")
+        self.assertEqual(str(stopped.exception), "SIGTERM")
+        self.assertEqual(steps, ["stop began", "app stopped", "helper stopped", "logs kept"])
+
+    def test_a_stop_between_runs_ends_the_fuzzing_before_the_next_run(self):
+        runs = []
+
+        def finished_run(binary, language, *args, **kwargs):
+            runs.append(language)
+            # Tới sau khi lượt đã dọn xong (ngoài vùng interruptible): không được mất, và không có lượt sau.
+            signal.raise_signal(signal.SIGTERM)
+            return [f"language {language} seed 1", "step 001"], None
+
+        backend = SimpleNamespace(preflight=lambda **options: None)
+        with tempfile.NamedTemporaryFile() as binary, tempfile.TemporaryDirectory() as out, \
+                mock.patch.object(fuzz, "load_backend", return_value=backend), \
+                mock.patch.object(fuzz, "run_language", side_effect=finished_run), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            code = fuzz.main(["--binary", binary.name, "--out", out, "--languages", "en,vi"])
+        self.assertEqual(code, 1)
+        self.assertEqual(runs, ["en"])
+        self.assertIn("GUI-SMOKE FAIL stopped by SIGTERM", printed.getvalue())
+
     def test_main_reports_a_stop_and_restores_the_signal_handlers(self):
         def outside(number, frame):
             raise AssertionError("main() did not install its stop handler")
@@ -537,7 +595,9 @@ class StopSignalTest(unittest.TestCase):
         signal.signal(signal.SIGTERM, outside)
 
         def stopped_run(*args, **kwargs):
-            signal.raise_signal(signal.SIGTERM)
+            # Như một bước fuzz đang chạy khi cổng quá giờ.
+            with fuzz.interruptible():
+                signal.raise_signal(signal.SIGTERM)
 
         backend = SimpleNamespace(preflight=lambda **options: None)
         with tempfile.NamedTemporaryFile() as binary, tempfile.TemporaryDirectory() as out, \
@@ -633,6 +693,56 @@ class GateReaperTest(unittest.TestCase):
             app = int(pid_file.read_text())
             self.addCleanup(lambda: process_alive(app) and os.kill(app, signal.SIGKILL if os.name != "nt" else 9))
             self.assertTrue(wait_dead(app), "the app outlived the timed-out gate")
+
+    LEAKY_FUZZER = """
+        import os, pathlib, signal, subprocess, sys, tempfile, time
+        root, pid_file, mode = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
+        # Thư mục hiện hành nằm ngoài thư mục tạm của test: app bị bỏ lại thì test báo FAIL rõ ràng
+        # thay vì lỗi xoá thư mục đang bị giữ trên Windows.
+        quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     cwd=tempfile.gettempdir())
+        if os.name == "nt":
+            # Như app thật trên Windows: tiến trình con ở nhóm tiến trình riêng.
+            app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"],
+                                   creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **quiet)
+        else:
+            # Như app thật trên macOS: chạy từ bản sao trong thư mục làm việc, ở session riêng.
+            copy = os.path.join(root, "run", "FakeApp")
+            os.makedirs(os.path.dirname(copy))
+            os.symlink("/bin/sleep", copy)
+            app = subprocess.Popen([copy, "600"], start_new_session=True, **quiet)
+        pid_file.write_text(str(app.pid))
+        if mode == "exit":
+            sys.exit(0)
+        # Như fuzzer bị cắt ngang lúc đang dọn dẹp: nhận lời xin dừng rồi thoát ngay, bỏ app lại.
+        for name in ("SIGTERM", "SIGBREAK"):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), lambda number, frame: sys.exit(3))
+        print("ready", flush=True)
+        while True:
+            time.sleep(0.1)
+        """
+
+    def assert_app_reaped(self, pid_file):
+        app = int(pid_file.read_text())
+        self.addCleanup(lambda: process_alive(app) and os.kill(app, signal.SIGKILL if os.name != "nt" else 9))
+        self.assertTrue(wait_dead(app), "the app the fuzzer left behind outlived the gate")
+
+    def test_an_app_left_by_a_fuzzer_that_exits_is_reaped(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            pid_file = Path(scratch) / "app.pid"
+            code, _, _, timed_out = self.run_fake(self.LEAKY_FUZZER, pid_file, "exit")
+            self.assertEqual((code, timed_out), (0, False))
+            self.assertTrue(pid_file.is_file(), "the fake fuzzer did not start its app")
+            self.assert_app_reaped(pid_file)
+
+    def test_an_app_left_by_a_fuzzer_that_stops_within_the_grace_is_reaped(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            pid_file = Path(scratch) / "app.pid"
+            code, stdout, _, timed_out = self.run_fake(self.LEAKY_FUZZER, pid_file, "stop", timeout=3, grace=20)
+            self.assertTrue(timed_out)
+            self.assertEqual((code, stdout.strip()), (3, "ready"))
+            self.assert_app_reaped(pid_file)
 
     def test_the_gate_runs_the_fuzzer_under_the_work_root_it_sweeps(self):
         context = SimpleNamespace(gui_binary=Path("crossdesk"), root=Path(smoke_gates.__file__).parents[2],
