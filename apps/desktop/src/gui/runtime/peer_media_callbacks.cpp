@@ -56,6 +56,9 @@ void PeerEventHandler::OnReceiveVideoBuffer(
     bool to_window = false;
     const bool main_view = props->display_windows_.Deliver(source, selected, *video_frame, &to_window);
     // A detached display window's frame says nothing about the host's main stream.
+    const int main_display = to_window ? -1 : auto_resume::StreamDisplayIndex(source);
+    if (main_display >= 0 && main_display < int(props->display_frame_at_.size()))
+      props->display_frame_at_[main_display] = auto_resume::NowMs();
     if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);
     if (!main_view) return;
     const auto timing_now = VideoLatencyFrame::Clock::now();

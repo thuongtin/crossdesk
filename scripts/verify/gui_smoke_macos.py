@@ -16,6 +16,7 @@ import re
 import shutil
 import signal
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,6 +34,12 @@ WINDOW_LIST_EXCLUDE_DESKTOP = 16
 PROCESS_NAME = "CrossDeskSmoke"
 CRASH_DIRECTORY = Path.home() / "Library" / "Logs" / "DiagnosticReports"
 MAX_ELEMENTS = 4000
+# Từ ba lệnh screencapture cùng chạy trở lên, macOS trả "could not create image from window" cho một phần trong số
+# đó. Nhiều lượt verify trên một máy vì vậy làm hỏng ảnh của nhau: mỗi lúc chỉ một lệnh được chụp (khoá chung của
+# user), và lệnh chụp của chương trình khác chen vào thì thử lại.
+CAPTURE_LOCK = Path(tempfile.gettempdir()) / "crossdesk-screencapture.lock"
+CAPTURE_ATTEMPTS = 5
+CAPTURE_RETRY_SECONDS = 0.5
 
 # Vai trò AX thô -> vai trò trừu tượng của bảng màn hình; vai trò khác bị bỏ qua.
 ROLES = {
@@ -360,15 +367,26 @@ class Backend:
             api().CFRelease(listing)
         return records
 
+    def _capture(self, number, name):
+        import fcntl  # module này cũng được nạp trên Windows, nơi không có fcntl
+
+        command = ["screencapture", "-x", "-o", "-t", "bmp", f"-l{number}", str(self.capture_path)]
+        for attempt in range(CAPTURE_ATTEMPTS):
+            if attempt:
+                time.sleep(CAPTURE_RETRY_SECONDS)
+            self.capture_path.unlink(missing_ok=True)
+            with open(CAPTURE_LOCK, "w", encoding="utf-8") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                done = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            if done.returncode == 0 and self.capture_path.is_file():
+                return
+        raise FuzzFailure(f"screencapture of {name!r} failed {CAPTURE_ATTEMPTS} times (exit {done.returncode}): "
+                          f"{(done.stderr or done.stdout).strip()[:200]}")
+
     def captures(self):
         result = []
         for number, name, width, alpha in self._window_records():
-            self.capture_path.unlink(missing_ok=True)
-            command = ["screencapture", "-x", "-o", "-t", "bmp", f"-l{number}", str(self.capture_path)]
-            done = subprocess.run(command, capture_output=True, text=True, timeout=30)
-            if done.returncode != 0 or not self.capture_path.is_file():
-                raise FuzzFailure(f"screencapture of {name!r} failed (exit {done.returncode}): "
-                                  f"{(done.stderr or done.stdout).strip()[:200]}")
+            self._capture(number, name)
             try:
                 image_width, image_height, pixels = read_bmp(self.capture_path.read_bytes())
             except ValueError as error:

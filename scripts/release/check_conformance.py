@@ -579,6 +579,8 @@ RELEASE_SMOKE_MIN_FRAMES = 60
 RELEASE_SMOKE_SIZE = (1280, 720)
 RELEASE_SMOKE_FLAGS = (
     ("resize_ok", "the stream did not follow the size of the viewer window"),
+    ("switch_ok", "the second display never arrived after the controller picked it"),
+    ("follow_ok", "the session tab did not follow the host to another display"),
     ("input_ok", "the host did not receive the controller's input"),
     ("clipboard_to_host_ok", "the controller's clipboard text did not reach the host"),
     ("clipboard_round_trip_ok", "the host's clipboard reply did not reach the controller"),

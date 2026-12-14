@@ -306,6 +306,43 @@ class ResizeCheck {
   Step step_ = Step::kShrink;
 };
 
+// Màn hình thứ hai của host tổng hợp: hẹp hơn màn hình đầu, nên cỡ khung cho biết khung của màn hình nào.
+inline VideoArea SecondDisplay(int width, int height) { return {(width * 3 / 4) & ~1, height}; }
+
+// Đổi màn hình giữa phiên: viewer bấm tab màn hình 2, rồi một viewer khác đưa host về màn hình 1 và tab
+// phải tự đi theo. Mỗi bước cần một số khung liền nhau đúng cỡ và tab đang chọn đúng màn hình đó.
+class SwitchCheck {
+ public:
+  enum class Action { kNone, kPickSecond, kOtherViewerPicksFirst };
+
+  SwitchCheck(VideoArea first, VideoArea second) : first_(first), second_(second) {}
+
+  // Việc driver phải làm ngay, mỗi việc được trả về đúng một lần.
+  Action Next() {
+    if (requested_ || step_ == Step::kDone) return Action::kNone;
+    requested_ = true;
+    return step_ == Step::kSwitch ? Action::kPickSecond : Action::kOtherViewerPicksFirst;
+  }
+  void Observe(int selected, int width, int height, std::uint64_t same_size) {
+    if (!requested_ || step_ == Step::kDone) return;
+    const bool switching = step_ == Step::kSwitch;
+    const VideoArea wanted = switching ? second_ : first_;
+    if (selected != (switching ? 1 : 0) || width != wanted.width || height != wanted.height ||
+        same_size < kResizedFrames)
+      return;
+    step_ = switching ? Step::kFollow : Step::kDone;
+    requested_ = false;
+  }
+  bool Switched() const { return step_ != Step::kSwitch; }
+  bool Followed() const { return step_ == Step::kDone; }
+
+ private:
+  enum class Step { kSwitch, kFollow, kDone };
+  VideoArea first_, second_;
+  Step step_ = Step::kSwitch;
+  bool requested_ = false;
+};
+
 struct Report {
   Role role = Role::kHost;
   // Trạng thái và lý do hỏng chỉ dùng chữ thường và gạch nối.
@@ -320,6 +357,8 @@ struct Report {
   int resized_width = 0;
   int resized_height = 0;
   bool resize_ok = false;
+  bool switch_ok = false;
+  bool follow_ok = false;
   std::uint64_t input_events = 0;
   bool input_ok = false;
   unsigned input_rounds = 0;
@@ -359,6 +398,10 @@ inline std::string ReportJson(const Report& report) {
   out += ",\"resized_height\":" + std::to_string(report.resized_height);
   out += ",\"resize_ok\":";
   out += flag(report.resize_ok);
+  out += ",\"switch_ok\":";
+  out += flag(report.switch_ok);
+  out += ",\"follow_ok\":";
+  out += flag(report.follow_ok);
   out += ",\"input_events\":" + std::to_string(report.input_events);
   out += ",\"input_ok\":";
   out += flag(report.input_ok);

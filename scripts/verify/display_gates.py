@@ -1,4 +1,4 @@
-"""Cổng lớp 19 và 21: hình của phiên vừa máy đang xem, và đúng màu khi màn hình của host là HDR.
+"""Cổng lớp 19, 21 và 22: hình của phiên vừa máy đang xem, đúng màu khi host dùng HDR, và đúng màn hình.
 
 Lớp 19 (gửi dư pixel, hoặc giới hạn nhầm làm chữ mờ): phần tính toán nằm trong `gui/rendering/session_viewport.h` và có test C++ theo seed
 (`session_viewport_test`). Cổng tĩnh `session-viewport-wiring` giữ phần nối dây trong cửa sổ phiên mà
@@ -8,6 +8,10 @@ test đó không với tới: cửa sổ phiên phải thật sự đưa vùng h
 Lớp 21 (màn hình HDR ra hình bạc màu): phép quy đổi màu và shader có test C++ (`hdr_tone_map_test`). Cổng
 tĩnh `hdr-capture-wiring` giữ ba đường chụp màn hình (DXGI, WGC, màn hình bảo mật) đều đi qua phép quy đổi đó
 khi màn hình là HDR, và chỉ khi đó, để đường SDR không đổi.
+
+Lớp 22 (tab một đằng, hình một nẻo): quyết định nằm trong `gui/runtime/display_switch.h` và có test mô phỏng
+(`display_switch_test`). Cổng tĩnh `display-switch-wiring` giữ phần nối dây: thời điểm của từng màn hình được ghi
+khi nhận khung, yêu cầu đã gửi được báo cho tracker, và đi theo host không bao giờ gửi gì cho host.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -43,6 +47,48 @@ def gate_session_viewport_wiring(context):
     text = (context.root / GUI_APPLICATION).read_text(encoding="utf-8")
     return [f"{GUI_APPLICATION}: no longer true: {what}" for what, pattern in VIEWPORT_WIRING
             if not re.search(pattern, text)]
+
+
+MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
+DISPLAY_SWITCH_WIRING = {
+    MEDIA_CALLBACKS: [
+        ("frames that did not go to a detached window say which display the host shows, and when",
+         r"const int main_display = to_window \? -1 : auto_resume::StreamDisplayIndex\(source\);\s*"
+         r"if \(main_display >= 0 && main_display < int\(props->display_frame_at_\.size\(\)\)\)\s*"
+         r"props->display_frame_at_\[main_display\] = auto_resume::NowMs\(\);\s*"
+         r"if \(!to_window\) props->host_display_ = auto_resume::StreamDisplayIndex\(source\);"),
+    ],
+    GUI_APPLICATION: [
+        ("a switch that was sent to the host starts its timeout",
+         r"view\.display_switch\.Requested\(auto_resume::NowMs\(\)\);\s*SelectStreamDisplay\(view, slot\);"),
+        ("the tabs follow the host on every UI tick",
+         r"if \(restore_display\.follow >= 0\) SelectStreamDisplay\(view, restore_display\.follow\);\s*"
+         r"FollowHostDisplay\(view, int\(display_info\.size\(\)\)\);"),
+        ("following the host only changes this viewer (two viewers would fight over the display)",
+         r"void GuiApplication::FollowHostDisplay\((?:(?!\n\}|SwitchStreamDisplay|MiniRtcSend)[\s\S])*"
+         r"\n  SelectStreamDisplay\(view, shown\);\n\}"),
+        ("a hidden main view next to detached windows is not judged",
+         r"if \(!view\.display_windows\.empty\(\) && !view\.Visible\(\)\) return view\.display_switch\.Hold\(\);"),
+        ("the main view keeps its own stream next to detached windows",
+         r"requested = display_switch::Subscriptions\(std::move\(requested\), selected,\s*"
+         r"std::min\(int\(count\), int\(kMaxResolutionDisplays\)\), view\.Visible\(\)\);"),
+        ("a new subscription restarts the wait",
+         r"view\.subscribed_displays = std::move\(requested\);\s*view\.display_switch\.Hold\(\);"),
+    ],
+}
+
+
+def wiring_problems(context, wiring):
+    problems = []
+    for path, rules in wiring.items():
+        text = (context.root / path).read_text(encoding="utf-8")
+        problems += [f"{path}: no longer true: {what}" for what, pattern in rules if not re.search(pattern, text)]
+    return problems
+
+
+@gate("display-switch-wiring", 22)
+def gate_display_switch_wiring(context):
+    return wiring_problems(context, DISPLAY_SWITCH_WIRING)
 
 
 CAPTURE = "apps/desktop/src/platform/windows/screen_capturer"
@@ -86,8 +132,4 @@ HDR_WIRING = {
 
 @gate("hdr-capture-wiring", 21)
 def gate_hdr_capture_wiring(context):
-    problems = []
-    for path, rules in HDR_WIRING.items():
-        text = (context.root / path).read_text(encoding="utf-8")
-        problems += [f"{path}: no longer true: {what}" for what, pattern in rules if not re.search(pattern, text)]
-    return problems
+    return wiring_problems(context, HDR_WIRING)

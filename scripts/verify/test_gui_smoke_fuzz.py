@@ -24,6 +24,7 @@ import textwrap
 import time
 import unittest
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -84,6 +85,7 @@ class FakeApp:
         self.fault_after = fault_after
         self.extra_window = extra_window
         self.presses = 0
+        self.lost = False
         self.crash_checks = 0
         self.stopped = False
         # App giả đọc ngôn ngữ từ config.ini của hồ sơ, như app thật ở lần mở đầu.
@@ -129,6 +131,17 @@ class FakeApp:
         self.presses += 1
         if action is None or self.faulty("ignore-presses"):
             return
+        # "lose-one-press": đúng một cú bấm bị bỏ; "lose-hub-press": cú bấm bị bỏ là cú mở cửa sổ DeskHub;
+        # "lose-first-presses": nút chuyển màn hình nào cũng phải bấm hai lần mới ăn. Chỉ tính cú bấm mà người
+        # dùng thấy được kết quả: màn hình đích khác màn hình đang mở, hoặc cửa sổ đích chưa mở.
+        opens_window = self.screens[action.window or kind] is None
+        if opens_window or action.expect not in (fuzz.ANY_SCREEN, fuzz.CLOSED, self.screens[action.window or kind]):
+            lose = (self.faulty("lose-one-press") or self.faulty("lose-first-presses")
+                    or (self.faulty("lose-hub-press") and opens_window))
+            if lose and not self.lost:
+                self.lost = True
+                return
+            self.lost = self.fault != "lose-first-presses" and self.lost
         if action.window == fuzz.HUB_WINDOW:
             self.screens[fuzz.HUB_WINDOW] = self.screens[fuzz.HUB_WINDOW] or "hub"
         elif action.expect == fuzz.CLOSED:
@@ -256,6 +269,35 @@ class FuzzRunTest(unittest.TestCase):
 
     def test_press_that_does_nothing_is_caught(self):
         self.assert_caught("expected main:", fault="ignore-presses")
+
+    def test_one_lost_press_is_repeated_and_shown_in_the_trace(self):
+        """Slint bỏ im lặng cú bấm vào một phần tử vừa được dựng lại: bấm lại một lần, vết ghi rõ bước nào."""
+        for seed in range(1, 6):
+            plain, _ = run_fake(seed=seed)
+            trace, failure = run_fake(seed=seed, fault="lose-one-press", fault_after=2)
+            self.assertIsNone(failure, seed)
+            repeated = [line for line in trace if line.endswith(" (no effect, pressed once more)")]
+            self.assertEqual(len(repeated), 1, trace)
+            # Bấm lại không đổi chuỗi thao tác của seed và không tính là một bước mới.
+            self.assertEqual([line.replace(" (no effect, pressed once more)", "") for line in trace], plain)
+
+    def test_a_lost_press_that_opens_a_window_is_repeated(self):
+        """Nút DeskHub chỉ đòi cửa sổ có mặt, không đòi màn hình nào, nhưng cú bấm mất vẫn được bấm lại."""
+        opened = 0
+        for seed in range(1, 6):
+            plain, _ = run_fake(seed=seed)
+            trace, failure = run_fake(seed=seed, fault="lose-hub-press")
+            self.assertIsNone(failure, seed)
+            repeated = [line for line in trace if line.endswith(" (no effect, pressed once more)")]
+            self.assertTrue(all(" main:home " in line and "DeskHub" in line for line in repeated), repeated)
+            self.assertEqual([line.replace(" (no effect, pressed once more)", "") for line in trace], plain)
+            opened += len(repeated)
+        self.assertGreater(opened, 0)
+
+    def test_buttons_that_always_need_two_presses_are_caught(self):
+        for seed in range(1, 6):
+            trace = self.assert_caught("expected ", fault="lose-first-presses", seed=seed)
+            self.assertEqual(sum("pressed once more" in line for line in trace), fuzz.MAX_REPEATED_PRESSES)
 
     def test_english_ui_in_a_vietnamese_run_is_caught(self):
         self.assert_caught("shows English text instead of 'vi'", "vi", fault="english")
@@ -820,6 +862,63 @@ class MacAccessibilityMemoryTest(unittest.TestCase):
         del handle
         gc.collect()
         self.assertEqual(self.count(element), before, "the copied element leaked")
+
+
+@unittest.skipIf(os.name == "nt", "screencapture and flock are not on Windows")
+class MacCaptureTest(unittest.TestCase):
+    """screencapture giả hỏng đúng như bản thật: một lệnh khác đang chụp thì không tạo được ảnh."""
+
+    # Thư mục busy là "đang có người chụp"; tệp failures chứa số lần còn phải hỏng trước khi chụp được.
+    FAKE = """\
+        #!/bin/sh
+        for last; do :; done
+        refuse() { echo "could not create image from window" >&2; exit 1; }
+        echo shot >> "$FAKE_ROOT/calls"
+        left=$(cat "$FAKE_ROOT/failures" 2>/dev/null || echo 0)
+        if [ "$left" -gt 0 ]; then echo $((left - 1)) > "$FAKE_ROOT/failures"; refuse; fi
+        mkdir "$FAKE_ROOT/busy" 2>/dev/null || refuse
+        sleep 0.05
+        cp "$FAKE_ROOT/image.bmp" "$last"
+        rmdir "$FAKE_ROOT/busy"
+        """
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="crossdesk-capture-test-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        tool = self.root / "screencapture"
+        tool.write_text(textwrap.dedent(self.FAKE))
+        tool.chmod(0o755)
+        self.pixels = bgra_pattern(2, 2)
+        (self.root / "image.bmp").write_bytes(ImageTest.bmp(2, -2, self.pixels))
+        environment = {"PATH": f"{self.root}{os.pathsep}{os.environ['PATH']}", "FAKE_ROOT": str(self.root)}
+        for patch in (mock.patch.dict(os.environ, environment),
+                      mock.patch.object(macos, "CAPTURE_LOCK", self.root / "lock"),
+                      mock.patch.object(macos, "CAPTURE_RETRY_SECONDS", 0)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def backend(self, name):
+        backend = macos.Backend.__new__(macos.Backend)
+        backend.capture_path = self.root / f"{name}.bmp"
+        backend._window_records = lambda: [(7, name, 2, 1.0)]
+        return backend
+
+    def test_runs_that_share_a_machine_take_turns(self):
+        with mock.patch.object(macos, "CAPTURE_ATTEMPTS", 1), ThreadPoolExecutor(6) as pool:
+            runs = [pool.submit(self.backend(f"run {index}").captures) for index in range(12)]
+            images = [run.result()[0] for run in runs]
+        self.assertEqual({bytes(image.pixels) for image in images}, {bytes(self.pixels)})
+
+    def test_a_capture_of_another_program_only_delays_the_image(self):
+        (self.root / "failures").write_text("3")
+        self.assertEqual(len(self.backend("late").captures()), 1)
+        self.assertEqual(len((self.root / "calls").read_text().split()), 4)
+
+    def test_a_window_that_never_gives_an_image_still_fails_the_run(self):
+        (self.root / "failures").write_text("99")
+        with self.assertRaisesRegex(fuzz.FuzzFailure, "could not create image from window"):
+            self.backend("dead").captures()
+        self.assertEqual(len((self.root / "calls").read_text().split()), macos.CAPTURE_ATTEMPTS)
 
 
 class WindowsBackendTest(unittest.TestCase):

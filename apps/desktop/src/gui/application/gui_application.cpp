@@ -75,6 +75,7 @@
 #include "rendering/video_geometry.h"
 #include "rendering/video_frame_diagnostics.h"
 #include "runtime/privacy_control_state.h"
+#include "runtime/display_switch.h"
 #include "runtime/display_window_frame.h"
 #include "runtime/test_frame_export.h"
 #include "runtime/test_release_smoke.h"
@@ -1385,6 +1386,7 @@ struct GuiApplication::StreamView {
   }
   std::vector<int> tab_displays;  // Visible tab index to negotiated display slot.
   auto_resume::DisplayKeeper display_keeper;  // Màn hình đã chọn, giữ qua lúc nối lại.
+  display_switch::Tracker display_switch;     // Tab đi theo màn hình host đang chiếu.
   std::vector<int> subscribed_displays;
   std::chrono::steady_clock::time_point retry_display_subscription{};
 
@@ -4028,7 +4030,11 @@ void GuiApplication::Tick() {
   // Test profile only: export rendered frames when the GUI fuzzer asks (test_frame_export.h).
   if (platform::TestProfileActive()) test_frame_export::Poll(ui_->main->window(), ui_->wall->window());
   // Release smoke only (test_release_smoke.h): drive the two-instance session.
-  if (release_smoke::Active()) TestReleaseSmoke::Poll(*this);
+  if (release_smoke::Active()) {
+    TestReleaseSmoke::Poll(*this);
+    if (const int tab = std::exchange(release_smoke::PickedDisplayTab(), -1); tab >= 0)
+      for (auto& [_, view] : ui_->streams) view.window->invoke_switch_display(tab);
+  }
   if (ui_->proxy_check.valid() && ui_->proxy_check.wait_for(0ms) == std::future_status::ready) {
     const int code = ui_->proxy_check.get();
     auto& window = ui_->Window(ui_->proxy_check_gallery);
@@ -6288,8 +6294,25 @@ bool GuiApplication::SwitchStreamDisplay(StreamView& view, int slot) {
     if (send(props->peer_, message.data(), message.size(), channel.c_str()) != 0) return false;
   }
   LOG_DEBUG("Requested display {} for {} on {}", slot + 1, props->remote_id_, channel);
+  view.display_switch.Requested(auto_resume::NowMs());
   SelectStreamDisplay(view, slot);
   return true;
+}
+
+// Viewer khác vừa đổi màn hình của host, hoặc host không đổi được theo yêu cầu: tab đi theo hình.
+void GuiApplication::FollowHostDisplay(StreamView& view, int count) {
+  const auto& props = view.session;
+  if (!view.display_windows.empty() && !view.Visible()) return view.display_switch.Hold();
+  const auto frame_at = [&](int display) {
+    return display >= 0 && display < int(props->display_frame_at_.size()) ? props->display_frame_at_[display].load()
+                                                                          : int64_t{0};
+  };
+  const int selected = props->selected_display_.load(), host = props->host_display_.load();
+  const int shown = view.display_switch.Observe(selected, count, {host, frame_at(host), frame_at(selected)},
+                                                props->display_windows_.RoutesByDisplay(), auto_resume::NowMs());
+  if (shown < 0 || view.display_windows.contains(shown)) return;
+  LOG_INFO("The host of {} shows display {}, not {}; following it", props->remote_id_, shown + 1, selected + 1);
+  SelectStreamDisplay(view, shown);
 }
 
 void GuiApplication::SelectStreamDisplay(StreamView& view, int slot) {
@@ -6413,11 +6436,10 @@ void GuiApplication::SyncDisplayWindows(StreamView& view) {
     legacy_input.Flush(session.peer_);
     if (view.display_windows.empty() && legacy_input.Ready()) legacy_input.Reset();
   }
-  // The old host's primary capture follows input focus. Keep the main
-  // window's video subscribed when a detached screen becomes that capture.
-  if (!session.display_input_supported_ && !requested.empty() && view.Visible() &&
-      selected >= 0 && selected < int(count) && selected < kMaxResolutionDisplays)
-    requested.insert(std::lower_bound(requested.begin(), requested.end(), selected), selected);
+  // Keep the main window's video subscribed: the host's primary capture moves to a
+  // detached screen when another viewer selects it, or with input focus on an old host.
+  requested = display_switch::Subscriptions(std::move(requested), selected,
+      std::min(int(count), int(kMaxResolutionDisplays)), view.Visible());
   if (!available) {
     view.subscribed_displays.clear();
     session.display_windows_.Reset();
@@ -6429,9 +6451,10 @@ void GuiApplication::SyncDisplayWindows(StreamView& view) {
     action.separate_display_cursor = true;
     const auto message = action.to_json();
     if (MiniRtcSendReliableDataFrame(session.peer_, message.data(), message.size(),
-                                     session.control_data_label_.c_str()) == 0)
+                                     session.control_data_label_.c_str()) == 0) {
       view.subscribed_displays = std::move(requested);
-    else
+      view.display_switch.Hold();
+    } else
       view.retry_display_subscription = now + std::chrono::milliseconds(250);
   }
 }
@@ -6479,6 +6502,7 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
   // Viewer khác đã chọn màn hình host đang chiếu: chỉ đổi tab ở đây, không gửi gì cho host, nên
   // không cần chờ Connected. Keeper đã nhớ màn hình này, lựa chọn phải khớp với nó.
   if (restore_display.follow >= 0) SelectStreamDisplay(view, restore_display.follow);
+  FollowHostDisplay(view, int(display_info.size()));
   displays.reserve(display_info.size());
   tab_labels.reserve(display_info.size());
   for (size_t index = 0; index < display_info.size(); ++index) {

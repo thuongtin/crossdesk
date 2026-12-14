@@ -1,4 +1,5 @@
-"""Kịch bản chứng minh đỏ của lớp 19 (hình không vừa máy đang xem) và 21 (màn hình HDR bạc màu).
+"""Kịch bản chứng minh đỏ của lớp 19 (hình không vừa máy đang xem), 21 (màn hình HDR bạc màu) và 22
+(tab không khớp màn hình đang chiếu).
 
 Nằm riêng như release_smoke_scenarios.py.
 """
@@ -8,6 +9,9 @@ VIEWPORT = f"{APP}/gui/rendering/session_viewport.h"
 GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
 CAPTURE = f"{APP}/platform/windows/screen_capturer"
 TONE_MAP = f"{CAPTURE}/hdr_tone_map_math.h"
+DISPLAY_SWITCH = f"{APP}/gui/runtime/display_switch.h"
+MEDIA_CALLBACKS = f"{APP}/gui/runtime/peer_media_callbacks.cpp"
+FOLLOW = "    return frame.display;\n"
 
 
 def replace(path, old, new):
@@ -77,4 +81,32 @@ SCENARIOS = [
     ("hdr-capture-wiring", 21, "secure desktop that skips the tone mapping",
      [replace(f"{CAPTURE}/secure_desktop_dxgi_capture.h", "      sdr_texture = hdr_tone_mapper_.Output();\n", "")],
      None),
+    ("cpp/display_switch_test", 22, "tab that never follows the host (before this fix)",
+     [replace(DISPLAY_SWITCH, FOLLOW, "    return -1;\n")], None),
+    ("cpp/display_switch_test", 22, "main view without its own stream next to a detached window (before this fix)",
+     [replace(DISPLAY_SWITCH, "  if (!windows.empty() && main_visible &&", "  if (false && main_visible &&")], None),
+    ("cpp/display_switch_test", 22, "tab that jumps back while the host is still switching",
+     [replace(DISPLAY_SWITCH, "    if (requested_at_ != kNever && frame.at - requested_at_ < policy_.request_timeout_ms) return -1;\n",
+              "")], None),
+    ("cpp/display_switch_test", 22, "refused switch that keeps the wrong tab forever",
+     [replace(DISPLAY_SWITCH, "frame.at - requested_at_ < policy_.request_timeout_ms", "true")], None),
+    ("cpp/display_switch_test", 22, "still display taken for a stopped one (its frames come once a second)",
+     [replace(DISPLAY_SWITCH, "windows ? policy_.settle_with_windows_ms : policy_.settle_ms", "policy_.settle_ms")], None),
+    ("cpp/display_switch_test", 22, "busy display that hides the frames of a still one",
+     [replace(DISPLAY_SWITCH, "std::max(differs_since_, frame.selected_at)", "differs_since_")], None),
+    ("cpp/display_switch_test", 22, "late frame of another stream that moves the tab at once",
+     [replace(DISPLAY_SWITCH, "int64_t settle_ms = 300;", "int64_t settle_ms = 0;")], None),
+    ("cpp/display_switch_test", 22, "display plugged in after connecting judged by its stream name",
+     [replace(DISPLAY_SWITCH, " || selected >= reliable_count_)", ")")], None),
+    ("cpp/display_switch_test", 22, "wait that a hidden window or a new subscription does not restart",
+     [replace(DISPLAY_SWITCH, "  void Hold() { differs_since_ = kNever; }", "  void Hold() {}")], None),
+    ("display-switch-wiring", 22, "session that never looks at what the host shows (the old wiring)",
+     [replace(GUI_APPLICATION, "  FollowHostDisplay(view, int(display_info.size()));\n", "")], None),
+    ("display-switch-wiring", 22, "viewer that asks the host again instead of following it",
+     [replace(GUI_APPLICATION, "  SelectStreamDisplay(view, shown);\n", "  SwitchStreamDisplay(view, shown);\n")], None),
+    ("display-switch-wiring", 22, "switch that the tracker does not know about",
+     [replace(GUI_APPLICATION, "  view.display_switch.Requested(auto_resume::NowMs());\n", "")], None),
+    ("display-switch-wiring", 22, "frames of a detached window counted as the host's main stream",
+     [replace(MEDIA_CALLBACKS, "to_window ? -1 : auto_resume::StreamDisplayIndex(source)",
+             "auto_resume::StreamDisplayIndex(source)")], None),
 ]

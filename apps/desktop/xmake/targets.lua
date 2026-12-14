@@ -239,6 +239,14 @@ function setup_targets()
         end
         add_files("apps/desktop/tests/hdr_tone_map_test.cpp")
 
+    target("display_switch_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_includedirs("apps/desktop/src", "apps/desktop/tests")
+        add_files("apps/desktop/tests/display_switch_test.cpp")
+
     target("diagnostic_sources_test")
         set_kind("binary")
         set_languages("c++20")

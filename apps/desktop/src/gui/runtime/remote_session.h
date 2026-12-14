@@ -7,6 +7,7 @@
 #ifndef _REMOTE_SESSION_H_
 #define _REMOTE_SESSION_H_
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -252,6 +253,8 @@ struct RemoteSession {
   // Display the host's main stream carries (auto_resume::StreamDisplayIndex). A
   // reconnect must not take back a display another viewer has just chosen.
   std::atomic<int> host_display_{auto_resume::kNoHostFrame};
+  // auto_resume::NowMs() of the last frame of each display in the main view.
+  std::array<std::atomic<int64_t>, kMaxResolutionDisplays> display_frame_at_{};
   FirstFrameRetry first_frame_retry_;
   bool primary_video_expected_ = false;  // UI thread, including wall previews.
   std::atomic<bool> display_windows_supported_{false};

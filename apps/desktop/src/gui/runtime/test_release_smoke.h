@@ -28,6 +28,9 @@ const Config& CurrentConfig();
 InputLog& Inputs();
 // Vùng hình của cửa sổ phiên, thay cho cỡ cửa sổ thật; chỉ đọc và ghi trên luồng GUI.
 VideoArea& SessionVideoArea();
+// Tab màn hình mà driver muốn bấm; GuiApplication gọi đúng callback của cửa sổ phiên rồi đặt lại -1.
+// Chỉ đọc và ghi trên luồng GUI.
+int& PickedDisplayTab();
 // Ghi báo cáo vào hồ sơ kiểm thử theo kiểu tệp tạm rồi đổi tên, nên script đọc không bao giờ
 // thấy JSON viết dở.
 void WriteReport(const Report& report);

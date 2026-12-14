@@ -6,7 +6,8 @@
 //
 // Controller: nối LAN, gửi từng vòng input mẫu và text clipboard theo chu kỳ, đếm khung hình
 // liền nhau đã giải mã; đủ khung đúng kích thước thì thu nhỏ rồi phóng lại vùng hình để kiểm luồng
-// nhỏ theo cửa sổ. Đạt khi xong cả hai và nhận được câu trả lời clipboard.
+// nhỏ theo cửa sổ, rồi bấm tab màn hình 2 và giả một viewer khác đưa host về màn hình 1 để kiểm việc
+// đổi màn hình giữa phiên. Đạt khi xong các bước đó và nhận được câu trả lời clipboard.
 //
 // Cả hai ghi smoke-report.json mỗi khi trạng thái đổi và tự thoát khi xong hoặc quá hạn.
 
@@ -59,6 +60,7 @@ struct DriverState {
   Clock::time_point next_copy{};
   unsigned copies = 0;
   std::optional<release_smoke::ResizeCheck> resize;
+  std::optional<release_smoke::SwitchCheck> display_switch;
 };
 
 DriverState& SharedState() {
@@ -256,8 +258,41 @@ class TestReleaseSmoke::Driver {
       report.resized_height = state_.resize->Seen().height;
       report.resize_ok = state_.resize->Done();
     }
+    // Host bản cũ chỉ có một màn hình tổng hợp: không có gì để đổi, nên bước này bị bỏ qua và báo cáo giữ
+    // false. release_smoke.py chỉ nhận điều đó khi host là một bản build khác.
+    const bool can_switch = OffersSecondDisplay(*session);
+    if (report.resize_ok && can_switch) CheckDisplaySwitch(*session, video.width, video.height, video.same_size);
+    const bool switched = !can_switch || (report.switch_ok && report.follow_ok);
 
-    if (report.frames_ok && report.resize_ok && report.clipboard_ok) Finish(now, "passed", "");
+    if (report.frames_ok && report.resize_ok && switched && report.clipboard_ok) Finish(now, "passed", "");
+  }
+
+  static bool OffersSecondDisplay(gui_detail::RemoteSession& session) {
+    std::lock_guard lock(session.remote_version_mutex_);
+    return session.display_info_list_.size() > 1;
+  }
+
+  void CheckDisplaySwitch(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {
+    using Action = release_smoke::SwitchCheck::Action;
+    auto& check = state_.display_switch;
+    if (!check)
+      check.emplace(release_smoke::VideoArea{config_.width, config_.height},
+                    release_smoke::SecondDisplay(config_.width, config_.height));
+    check->Observe(session.selected_display_.load(), width, height, same_size);
+    const Action action = check->Next();
+    if (action == Action::kPickSecond) release_smoke::PickedDisplayTab() = 1;
+    if (action == Action::kOtherViewerPicksFirst) {
+      // Host nhận yêu cầu này y như của một viewer khác: luồng chung đổi màn hình, còn cửa sổ phiên ở
+      // đây không hề được báo là mình đã chọn.
+      RemoteAction request{};
+      request.type = ControlType::display_id;
+      request.d = 0;
+      const auto message = request.to_json();
+      MiniRtcSendReliableDataFrame(session.peer_, message.data(), message.size(),
+                                   session.control_data_label_.c_str());
+    }
+    state_.report.switch_ok = check->Switched();
+    state_.report.follow_ok = check->Followed();
   }
 
   void SendInputScript(const std::string& key, unsigned round) {
@@ -302,6 +337,8 @@ class TestReleaseSmoke::Driver {
     if (!report.connected) add("connect");
     if (config_.role == release_smoke::Role::kController && !report.frames_ok) add("frames");
     if (config_.role == release_smoke::Role::kController && !report.resize_ok) add("resize");
+    if (config_.role == release_smoke::Role::kController && !report.switch_ok) add("switch");
+    if (config_.role == release_smoke::Role::kController && !report.follow_ok) add("follow");
     if (!report.input_ok) add("input");
     if (!report.clipboard_ok) add("clipboard");
     return missing;

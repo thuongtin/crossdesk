@@ -315,6 +315,48 @@ bool ResizeNeedsBothSizes(std::mt19937& random) {
   return ok;
 }
 
+// Đạt khi khung của màn hình 2 tới đúng lúc tab 2 đang chọn, rồi tab tự về 1 cùng khung của màn hình 1.
+// So với một mô hình độc lập: hai mốc, mỗi mốc chỉ nhận khung tới sau khi driver đã làm việc của bước đó.
+bool SwitchNeedsBothDisplays(std::mt19937& random) {
+  using Action = rs::SwitchCheck::Action;
+  bool ok = true;
+  const std::uint64_t enough = rs::kResizedFrames;
+  const auto below = [&](int bound) { return std::uniform_int_distribution<int>(0, bound - 1)(random); };
+  const auto second = rs::SecondDisplay(1280, 720);
+  ok &= Expect(second.width == 960 && second.height == 720, "the second display has the wrong size");
+  for (const int width : {64, 66, 1366, 4096})
+    ok &= Expect(rs::SecondDisplay(width, 64).width < width && rs::SecondDisplay(width, 64).width % 2 == 0,
+                 "the second display cannot be told apart by its size, or is not even");
+  for (int round = 0; round < 500; ++round) {
+    rs::SwitchCheck check({1280, 720}, second);
+    int picks = 0, moves = 0;
+    bool switched = false, followed = false;
+    for (int step = 0; step < 24; ++step) {
+      if (below(2) == 0) {
+        const Action action = check.Next();
+        const Action expected = !switched && picks == 0                ? Action::kPickSecond
+                                : switched && !followed && moves == 0 ? Action::kOtherViewerPicksFirst
+                                                                       : Action::kNone;
+        ok &= Expect(action == expected, "the display switch check asked for the wrong step, or twice");
+        picks += action == Action::kPickSecond;
+        moves += action == Action::kOtherViewerPicksFirst;
+      }
+      const int selected = below(2);
+      const bool narrow = below(2) == 1;
+      const std::uint64_t frames = 1 + below(static_cast<int>(enough) * 2);
+      if (!switched) {
+        if (picks == 1 && selected == 1 && narrow && frames >= enough) switched = true;
+      } else if (moves == 1 && selected == 0 && !narrow && frames >= enough) {
+        followed = true;
+      }
+      check.Observe(selected, narrow ? second.width : 1280, 720, frames);
+      ok &= Expect(check.Switched() == switched && check.Followed() == followed,
+                   "the display switch check disagrees with its model");
+    }
+  }
+  return ok;
+}
+
 bool ReportsStayParseable() {
   bool ok = true;
   rs::Report report;
@@ -332,7 +374,7 @@ bool ReportsStayParseable() {
                "the report lost its frame counters");
   for (const char* key : {"listening", "connected", "frame_width", "frame_height", "input_events", "input_ok",
                           "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms",
-                          "resized_width", "resized_height", "resize_ok"})
+                          "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok"})
     ok &= Expect(json.find(std::string("\"") + key + "\":") != std::string::npos, std::string("report missing ") + key);
   return ok;
 }
@@ -347,6 +389,7 @@ int main(int argc, char** argv) {
   ok &= InputMatchesItsScript(random);
   ok &= FramesCountAtOneSize(random);
   ok &= ResizeNeedsBothSizes(random);
+  ok &= SwitchNeedsBothDisplays(random);
   ok &= ClipboardTokensStayApart(random);
   ok &= ReportsStayParseable();
   if (!ok) {
