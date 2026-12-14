@@ -202,9 +202,9 @@ inline std::string HtmlToText(std::string_view html) {
   std::string out;
   size_t skip_until = std::string_view::npos;
   int pre_depth = 0;
-  // Vị trí trong out của ký tự đầu tiên thuộc <pre>: bước cắt khoảng trắng đầu dừng ở đây để
-  // không ăn mất thụt lề dòng đầu.
-  size_t pre_first = std::string::npos;
+  // Vị trí trong out của ký tự đầu tiên thuộc <pre> và ngay sau ký tự cuối của <pre> cuối cùng:
+  // bước cắt khoảng trắng hai đầu dừng ở đây để giữ thụt lề dòng đầu và dòng trống cuối.
+  size_t pre_first = std::string::npos, pre_end = 0;
   for (size_t i = 0; i < html.size(); ++i) {
     if (skip_until != std::string_view::npos) {
       if (i < skip_until) continue;
@@ -218,6 +218,8 @@ inline std::string HtmlToText(std::string_view html) {
       continue;
     }
     if (OpensMarkup(html, i)) {
+      if (pre_depth > 0 && IsTagNamed(html, i, "pre", true) && --pre_depth == 0)
+        pre_end = out.size();
       for (const auto block : {"<script", "<style"}) {
         if (!StartsWithNoCase(html, i, block)) continue;
         const std::string close = std::string("</") + (block + 1);
@@ -231,7 +233,6 @@ inline std::string HtmlToText(std::string_view html) {
         if (!out.empty() && out.back() != '\n') out.push_back('\n');
       }
       const bool pre_open = IsTagNamed(html, i, "pre", false);
-      if (IsTagNamed(html, i, "pre", true) && pre_depth > 0) --pre_depth;
       // Thẻ không đóng thì phần còn lại đều nằm trong thẻ.
       const auto end = TagEnd(html, i);
       if (end == std::string_view::npos) break;
@@ -275,7 +276,9 @@ inline std::string HtmlToText(std::string_view html) {
     }
     out.push_back(c);
   }
-  while (!out.empty() && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
+  // <pre> chưa đóng tới hết dữ liệu: mọi thứ tới cuối đều thuộc nó.
+  if (pre_depth > 0) pre_end = out.size();
+  while (out.size() > pre_end && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
   size_t start = 0;
   while (start < out.size() && start < pre_first && (out[start] == '\n' || out[start] == ' '))
     ++start;

@@ -462,6 +462,7 @@ void TestUtf16AndText(std::mt19937& random) {
       std::string encoded;
       // Đoạn <pre>: nhiều dòng, mỗi dòng có thể thụt lề bằng tab hoặc dấu cách.
       const bool pre = Chance(random, 25);
+      const bool last = &segment == &segments.back();
       const auto indent = [&] {
         static const char* const kIndent[] = {"\t", "  ", " "};
         std::string pad;
@@ -494,6 +495,12 @@ void TestUtf16AndText(std::mt19937& random) {
         segment += kAlphabet[letter];
         encoded += encode_letter(letter);
       }
+      // <pre> cuối cùng có thể kết thúc bằng dòng trống hoặc dòng chỉ có thụt lề: text giữ nó.
+      if (pre && last && Chance(random, 40)) {
+        const auto pad = indent();
+        segment += "\n" + pad;
+        encoded += "\n" + pad;
+      }
       if (Chance(random, 30))
         html += Chance(random, 50) ? "<script>var a = '<p>x</p>';</script>" : "<style>p{x:y}</style>";
       if (Chance(random, 20)) html += "<!--[if mso]><b>a > b</b><![endif]-->";
@@ -523,6 +530,7 @@ void TestUtf16AndText(std::mt19937& random) {
       expected += (expected.empty() ? "" : "\n") + segment;
     }
     html += "</div>";
+    if (Chance(random, 30)) html += Chance(random, 50) ? "\n  " : "\r\n\t";
     CHECK(rc::HtmlToText(html) == expected, "F3 HtmlToText extracts paragraphs: " + html);
   }
   CHECK(rc::HtmlToText("<p title=\"a > b\">hello</p>") == "hello" &&
@@ -551,6 +559,12 @@ void TestUtf16AndText(std::mt19937& random) {
             rc::HtmlToText("<preview>a\n\tb</preview>") == "a b" &&
             rc::HtmlToText("<div>a\n\tb</div>") == "a b",
         "F3 whitespace inside <pre> is kept, outside it is folded");
+  CHECK(rc::HtmlToText("<pre>return 0;\n</pre>") == "return 0;\n" &&
+            rc::HtmlToText("<pre>a\n</pre>\n  ") == "a\n" &&
+            rc::HtmlToText("<pre>a &amp;\n\t</pre><p>b</p>  \n") == "a &\n\t\nb" &&
+            rc::HtmlToText("<p>x</p><pre>y\n") == "x\ny\n" &&
+            rc::HtmlToText("<pre>a</pre><p>b</p>\n") == "a\nb",
+        "F3 a trailing line break inside the last <pre> is kept, separators after it are not");
 
   for (const auto* valid : {"a", "Tiếng Việt", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf"})
     CHECK(rc::ValidUtf8(valid, 100), std::string("F4 valid UTF-8 accepted: ") + valid);
