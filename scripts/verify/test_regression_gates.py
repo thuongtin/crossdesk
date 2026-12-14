@@ -357,7 +357,8 @@ class ProveScenariosTest(unittest.TestCase):
             self.assertEqual(run_checks.bug_class(check), str(bug_class), check)
 
     def test_every_bug_class_has_a_scenario(self):
-        covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS}
+        # Bộ test Python không gắn với lớp lỗi nào (lớp "-"), nên kịch bản của chúng không tính vào đây.
+        covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS if bug_class != "-"}
         self.assertEqual(covered, set(range(1, 13)))
 
     def test_every_mutation_matches_exactly_once(self):
