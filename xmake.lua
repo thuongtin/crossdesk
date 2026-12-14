@@ -159,6 +159,14 @@ if os.isdir(path.join(wire_dir, "tests")) then
             "tests/keyboard_state_wire_test.cpp"))
     target_end()
 
+    target("input_frame_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire")
+        add_files(path.join(wire_dir, "tests/input_frame_test.cpp"))
+    target_end()
+
     target("app_version_order_probe")
         set_kind("binary")
         set_languages("c++20")

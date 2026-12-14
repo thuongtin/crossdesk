@@ -35,6 +35,7 @@ MUTATION_ENV = "CROSSDESK_PROVE_MUTATION"
 sys.path.insert(0, str(HERE))
 
 import regression_gates as gates  # noqa: E402
+import input_scenarios  # noqa: E402
 import release_smoke_scenarios  # noqa: E402
 
 
@@ -1274,6 +1275,8 @@ SCENARIOS = [
 ]
 # Lớp 18 (smoke phát hành) giữ kịch bản trong tệp riêng để tệp này không dài thêm.
 SCENARIOS += release_smoke_scenarios.SCENARIOS
+# Lớp 20 (input sang máy kia).
+SCENARIOS += input_scenarios.SCENARIOS
 
 
 class ScenarioError(Exception):

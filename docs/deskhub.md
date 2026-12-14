@@ -121,4 +121,5 @@ xmake build crossdesk
 xmake run slint_ui_smoke_test
 xmake run crossdesk_wire_test
 xmake run keyboard_state_wire_test
+xmake run input_frame_test
 ```

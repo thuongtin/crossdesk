@@ -305,7 +305,7 @@ bool ReportsStayParseable() {
   ok &= Expect(json.find("\"frames\":42") != std::string::npos && json.find("\"frames_ok\":true") != std::string::npos,
                "the report lost its frame counters");
   for (const char* key : {"listening", "connected", "frame_width", "frame_height", "input_events", "input_ok",
-                          "input_rounds", "clipboard_sent", "clipboard_ok", "elapsed_ms"})
+                          "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms"})
     ok &= Expect(json.find(std::string("\"") + key + "\":") != std::string::npos, std::string("report missing ") + key);
   return ok;
 }

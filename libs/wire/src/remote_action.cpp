@@ -151,6 +151,7 @@ void ResetHostInfo(HostInfo& info) {
   info.rich_clipboard_formats = 0;
   info.supports_capture_status = false;
   info.supports_session_resume = false;
+  info.input_frame_version = 0;
   info.supports_cursor_image = false;
 }
 
@@ -518,6 +519,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
         if (action.other_controllers_connected) object["host_info"]["other_controllers_connected"] = true;
       }
       if (action.i.uses_wayland_pointer) object["host_info"]["uses_wayland_pointer"] = true;
+      if (action.i.input_frame_version) object["host_info"]["input_frame_version"] = action.i.input_frame_version;
       if (action.i.wayland_share_ended) object["host_info"]["wayland_share_ended"] = true;
       if (!action.display_resolutions.empty())
         object["host_info"]["display_resolutions"] =
@@ -935,6 +937,13 @@ bool RemoteAction::FromJson(const std::string& json_string,
             host_info_object.value("supports_capture_status", false);
         output.i.supports_session_resume =
             host_info_object.value("supports_session_resume", false);
+        // Peer cũ không gửi khoá này; giá trị sai kiểu hoặc quá lớn cũng về 0 (chỉ nhận JSON).
+        const auto input_frames = host_info_object.find("input_frame_version");
+        output.i.input_frame_version =
+            input_frames != host_info_object.end() && input_frames->is_number_unsigned() &&
+                    input_frames->get<uint64_t>() <= UINT32_MAX
+                ? input_frames->get<uint32_t>()
+                : 0;
         output.i.file_clipboard_version = host_info_object.value("file_clipboard_version", 0);
         // Peer cũ không gửi khoá này; giá trị sai kiểu cũng về 0 (chỉ text).
         const auto rich_formats = host_info_object.find("rich_clipboard_formats");

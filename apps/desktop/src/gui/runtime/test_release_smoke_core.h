@@ -288,6 +288,8 @@ struct Report {
   std::uint64_t input_events = 0;
   bool input_ok = false;
   unsigned input_rounds = 0;
+  // Phiên bản khung input nhị phân mà bên controller đang gửi; 0 nghĩa là gửi JSON.
+  unsigned input_frame_version = 0;
   unsigned clipboard_sent = 0;
   bool clipboard_ok = false;
   std::uint64_t elapsed_ms = 0;
@@ -322,6 +324,7 @@ inline std::string ReportJson(const Report& report) {
   out += ",\"input_ok\":";
   out += flag(report.input_ok);
   out += ",\"input_rounds\":" + std::to_string(report.input_rounds);
+  out += ",\"input_frame_version\":" + std::to_string(report.input_frame_version);
   out += ",\"clipboard_sent\":" + std::to_string(report.clipboard_sent);
   out += ",\"clipboard_ok\":";
   out += flag(report.clipboard_ok);
