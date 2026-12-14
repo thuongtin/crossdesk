@@ -83,4 +83,38 @@ inline bool StaticRefreshDue(bool constant_capture, bool capture_tick, bool cont
   return !constant_capture || (capture_tick && !content_changed);
 }
 
+// Số đo của tải file trong bench: tốc độ file trung bình và bitrate video còn lại trong lúc tải.
+struct FileLoadMetrics {
+  double file_kbps = 0;
+  double video_kbps = 0;
+  double seconds = 0;  // Độ dài khoảng tải nằm trong các giây đã đo.
+};
+
+// file_kbps và media_kbps là số đo từng giây kể từ lúc nối (phần tử i là giây i tới i + 1), media gồm
+// cả byte file. start_us và done_us là mốc bắt đầu và hoàn tất thật của tải, cùng gốc là lúc nối;
+// done_us < 0 khi tải chưa xong lúc dừng đo thì khoảng tải kéo tới hết giây cuối đã đo. Không đoán lúc
+// xong từ giây không có byte file: tải đứng vì mất mạng rồi chạy tiếp vẫn được tính trọn. Giây chỉ nằm
+// một phần trong khoảng tải được tính theo đúng phần đó; byte file chỉ tới trong khoảng tải nên lấy trọn.
+inline FileLoadMetrics MeasureFileLoad(const std::vector<double>& file_kbps, const std::vector<double>& media_kbps,
+                                       int64_t start_us, int64_t done_us) {
+  FileLoadMetrics metrics;
+  const size_t count = std::min(file_kbps.size(), media_kbps.size());
+  const int64_t measured_end_us = static_cast<int64_t>(count) * 1'000'000;
+  const int64_t end_us = done_us >= 0 ? std::min(done_us, measured_end_us) : measured_end_us;
+  if (start_us < 0 || end_us <= start_us) return metrics;
+  double file_kilobits = 0;
+  double video_kilobits = 0;
+  for (size_t second = 0; second < count; ++second) {
+    const int64_t from_us = static_cast<int64_t>(second) * 1'000'000;
+    const int64_t overlap_us = std::min(end_us, from_us + 1'000'000) - std::max(start_us, from_us);
+    if (overlap_us <= 0) continue;
+    file_kilobits += file_kbps[second];
+    video_kilobits += static_cast<double>(overlap_us) / 1e6 * std::max(0.0, media_kbps[second] - file_kbps[second]);
+  }
+  metrics.seconds = static_cast<double>(end_us - start_us) / 1e6;
+  metrics.file_kbps = file_kilobits / metrics.seconds;
+  metrics.video_kbps = video_kilobits / metrics.seconds;
+  return metrics;
+}
+
 }  // namespace crossdesk::impairment

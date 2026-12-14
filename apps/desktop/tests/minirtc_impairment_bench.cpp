@@ -43,8 +43,10 @@ using crossdesk::impairment::DecodedFrame;
 using crossdesk::impairment::DeliveryMetrics;
 using crossdesk::impairment::Endpoint;
 using crossdesk::impairment::FileLoad;
+using crossdesk::impairment::FileLoadMetrics;
 using crossdesk::impairment::MakeEndpoint;
 using crossdesk::impairment::MeasureDelivery;
+using crossdesk::impairment::MeasureFileLoad;
 using crossdesk::impairment::MonotonicMicros;
 using crossdesk::impairment::Profile;
 using crossdesk::impairment::Proxy;
@@ -209,6 +211,9 @@ struct Bench {
   std::vector<uint64_t> window_kib;
   std::vector<uint64_t> rate_kbps;
   std::vector<int64_t> queue_ms;
+  // Mốc bắt đầu và hoàn tất thật của tải file, tính từ lúc host nối như các giây ở trên; -1 là chưa có.
+  int64_t file_start_us = -1;
+  int64_t file_done_us = -1;
   Side host;
   Side viewer;
 
@@ -483,22 +488,14 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
             << " statuses=" << (statuses.empty() ? "-" : statuses) << " log_warnings=" << g_log_warnings
             << " log_errors=" << g_log_errors << '\n';
   if (options.file_mb > 0 && bench.files) {
-    // Trung bình trên các giây có tải file (từ file_at_ms tới khi xong hoặc hết giờ).
-    double file_sum = 0;
-    double video_sum = 0;
-    int load_seconds = 0;
-    for (size_t second = 0; second < bench.file_kbps.size() && second < kbps.size(); ++second) {
-      if (static_cast<int64_t>(second + 1) * 1000 <= options.file_at_ms) continue;
-      if (bench.file_kbps[second] <= 0 && load_seconds > 0 && bench.files->completed()) break;
-      file_sum += bench.file_kbps[second];
-      video_sum += std::max(0.0, kbps[second] - bench.file_kbps[second]);
-      ++load_seconds;
-    }
+    // Trung bình trên khoảng tải thật, từ lúc bắt đầu tới lúc hoàn tất hoặc hết giờ đo.
+    const FileLoadMetrics load =
+        MeasureFileLoad(bench.file_kbps, kbps, bench.file_start_us, bench.file_done_us);
     std::cout << "BENCH file_mb=" << options.file_mb << " pacing=" << (options.file_pacing ? 1 : 0)
               << " file_received_mb=" << Fixed(bench.files->received() / 1048576.0)
-              << " file_kbps_mean=" << Fixed(load_seconds ? file_sum / load_seconds : 0, 0)
-              << " video_kbps_under_load=" << Fixed(load_seconds ? video_sum / load_seconds : 0, 0)
-              << " completed=" << (bench.files->completed() ? 1 : 0) << " pacer_cuts=" << bench.files->cuts()
+              << " file_kbps_mean=" << Fixed(load.file_kbps, 0)
+              << " video_kbps_under_load=" << Fixed(load.video_kbps, 0) << " load_s=" << Fixed(load.seconds, 1)
+              << " completed=" << (bench.file_done_us >= 0 ? 1 : 0) << " pacer_cuts=" << bench.files->cuts()
               << '\n';
   }
 }
@@ -672,6 +669,7 @@ int main(int argc, char** argv) {
     }
     if (connected) {
       const int64_t since = now - connected;
+      if (file_started && bench.file_done_us < 0 && bench.files->completed()) bench.file_done_us = since;
       if (since >= static_cast<int64_t>(bench.media_kbps.size() + 1) * 1'000'000) {
         const uint64_t bytes = proxy.forwarded(1).bytes;
         bench.media_kbps.push_back(static_cast<double>(bytes - media_bytes_mark) * 8 / 1000.0);
@@ -692,6 +690,7 @@ int main(int argc, char** argv) {
       }
       if (bench.files && !file_started && since >= options.file_at_ms * 1000LL) {
         file_started = true;
+        bench.file_start_us = since;
         if (!bench.files->Start(static_cast<uint64_t>(options.file_mb) << 20, options.seed)) {
           std::cerr << "bench: file load failed to start\n";
           exit_code = 1;

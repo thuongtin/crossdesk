@@ -2,10 +2,13 @@
 // Mỗi ca ứng với một lỗi đo đã gặp: khoảng đứng hình ở cuối phiên bị bỏ sót, phiên bản mất sau khung
 // cuối không bị tính, hồi phục không đo được khi màn hình đứng yên, khung cũ bị tính là hồi phục, và
 // keyframe làm mới khi đứng yên rơi vào khung cuộn kế tiếp thay vì khung đứng yên. Thêm thư mục làm
-// việc của tải file trong bench: luôn là thư mục mới tạo, không bao giờ dùng lại đường dẫn có sẵn.
+// việc của tải file trong bench: luôn là thư mục mới tạo, không bao giờ dùng lại đường dẫn có sẵn; và
+// số đo tải file: tính trên khoảng tải thật, không dừng ở giây đầu tiên không có byte file.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -21,6 +24,8 @@ using crossdesk::impairment::CreateOwnerOnlyDirectory;
 using crossdesk::impairment::CreatePrivateDirectory;
 using crossdesk::impairment::DecodedFrame;
 using crossdesk::impairment::DeliveryMetrics;
+using crossdesk::impairment::FileLoadMetrics;
+using crossdesk::impairment::MeasureFileLoad;
 using crossdesk::impairment::MeasureDelivery;
 using crossdesk::impairment::SendLog;
 using crossdesk::impairment::StaticRefreshDue;
@@ -272,6 +277,91 @@ bool PrivateDirectoryNeverReusesAPath() {
   return ok;
 }
 
+// Tải file đứng một giây vì mất mạng rồi chạy tiếp và xong trước khi dừng đo: số đo phải gồm cả phần
+// sau sự cố. Bản cũ dừng ở giây rỗng đầu tiên khi tải đã xong nên chỉ còn phần trước sự cố.
+bool FileLoadCountsTrafficAfterAStall() {
+  // Giây 0 và 1 chưa tải; tải từ 2,0 s tới 7,0 s, giây 4 đứng hẳn; video 1000 kbps suốt phiên.
+  const std::vector<double> file = {0, 0, 4000, 4000, 0, 4000, 4000, 0, 0, 0};
+  std::vector<double> media(file.size());
+  for (size_t second = 0; second < file.size(); ++second) media[second] = file[second] + 1000;
+  const FileLoadMetrics stalled = MeasureFileLoad(file, media, 2'000 * kMs, 7'000 * kMs);
+  bool ok = Expect(stalled.file_kbps == 3200 && stalled.video_kbps == 1000 && stalled.seconds == 5,
+                   "file load after a stall: file=" + std::to_string(stalled.file_kbps) +
+                       " video=" + std::to_string(stalled.video_kbps) + " s=" + std::to_string(stalled.seconds));
+  // Mốc bắt đầu và xong rơi giữa giây: giây 2 tính một nửa, giây 4 tính một phần tư.
+  const std::vector<double> edge_file = {0, 0, 2000, 4000, 1000, 0};
+  const std::vector<double> edge_media = {500, 500, 2500, 6000, 1100, 500};
+  const FileLoadMetrics edges = MeasureFileLoad(edge_file, edge_media, 2'500 * kMs, 4'250 * kMs);
+  ok &= Expect(edges.file_kbps == 4000 && edges.video_kbps == 1300 && edges.seconds == 1.75,
+               "file load with partial seconds: file=" + std::to_string(edges.file_kbps) +
+                   " video=" + std::to_string(edges.video_kbps));
+  // Chưa xong lúc dừng đo: khoảng tải kéo tới hết giây cuối đã đo, kể cả các giây đứng.
+  const FileLoadMetrics unfinished = MeasureFileLoad(file, media, 2'000 * kMs, -1);
+  ok &= Expect(unfinished.seconds == 8 && unfinished.file_kbps == 2000,
+               "unfinished file load: s=" + std::to_string(unfinished.seconds));
+  const FileLoadMetrics never = MeasureFileLoad(file, media, -1, -1);
+  ok &= Expect(never.seconds == 0 && never.file_kbps == 0 && never.video_kbps == 0, "file load that never started");
+  return ok;
+}
+
+// Dựng tải file theo từng mili giây (tốc độ ngẫu nhiên, đứng ngẫu nhiên dài tới 3 s, có khi chưa xong
+// lúc dừng đo), gộp thành giây như bench, rồi so với số đo tính thẳng trên từng mili giây.
+bool FileLoadMatchesMillisecondTrace(uint64_t seed) {
+  std::mt19937_64 random(seed);
+  const auto pick = [&random](int64_t low, int64_t high) {
+    return std::uniform_int_distribution<int64_t>(low, high)(random);
+  };
+  const int64_t seconds = pick(3, 20);
+  const int64_t measured_ms = seconds * 1000;
+  const int64_t start_ms = pick(0, measured_ms - 1);
+  const int64_t done_ms = pick(0, 3) == 0 ? -1 : pick(start_ms + 1, measured_ms + 2000);
+  const int64_t load_end_ms = done_ms < 0 ? measured_ms + 5000 : done_ms;
+  std::vector<double> video(static_cast<size_t>(seconds));
+  for (auto& value : video) value = static_cast<double>(pick(0, 3000));
+  std::vector<double> file(static_cast<size_t>(seconds), 0.0);
+  double file_bits = 0;
+  double video_bits = 0;
+  const int64_t window_end_ms = done_ms < 0 ? measured_ms : std::min(done_ms, measured_ms);
+  int64_t stall_until_ms = -1;
+  double rate = 0;  // kbit mỗi mili giây.
+  for (int64_t ms = 0; ms < measured_ms; ++ms) {
+    const size_t second = static_cast<size_t>(ms / 1000);
+    double bits = 0;
+    if (ms >= start_ms && ms < load_end_ms) {
+      if (ms % 250 == 0) rate = static_cast<double>(pick(1, 40));
+      if (stall_until_ms < ms && pick(0, 1500) == 0) stall_until_ms = ms + pick(200, 3000);
+      if (ms >= stall_until_ms) bits = rate;
+    }
+    file[second] += bits;
+    if (ms >= start_ms && ms < window_end_ms) {
+      file_bits += bits;
+      video_bits += video[second] / 1000;
+    }
+  }
+  std::vector<double> media(file.size());
+  for (size_t second = 0; second < file.size(); ++second) media[second] = file[second] + video[second];
+  const double span = static_cast<double>(window_end_ms - start_ms) / 1000;
+  const FileLoadMetrics got = MeasureFileLoad(file, media, start_ms * kMs, done_ms < 0 ? -1 : done_ms * kMs);
+  const auto near = [](double left, double right) { return std::abs(left - right) <= 1e-6 * std::max(1.0, right); };
+  return Expect(near(got.seconds, span) && near(got.file_kbps, file_bits / span) &&
+                    near(got.video_kbps, video_bits / span),
+                "file load seed " + std::to_string(seed) + ": file=" + std::to_string(got.file_kbps) + " want " +
+                    std::to_string(file_bits / span) + " video=" + std::to_string(got.video_kbps) + " want " +
+                    std::to_string(video_bits / span));
+}
+
+// Bench phải đưa mốc bắt đầu và hoàn tất thật cho MeasureFileLoad, không đoán từ file_at_ms hay giây rỗng.
+bool BenchPassesRealFileLoadTimes() {
+  const std::string bench = ReadText("apps/desktop/tests/minirtc_impairment_bench.cpp");
+  const auto has = [&bench](const std::string& text) { return bench.find(text) != std::string::npos; };
+  return Expect(has("        bench.file_start_us = since;\n        if (!bench.files->Start(") &&
+                    has("if (file_started && bench.file_done_us < 0 && bench.files->completed()) "
+                        "bench.file_done_us = since;") &&
+                    has("MeasureFileLoad(bench.file_kbps, kbps, bench.file_start_us, bench.file_done_us);") &&
+                    !has("bench.file_kbps[second] <= 0"),
+                "minirtc_impairment_bench no longer measures the file load between its real start and completion");
+}
+
 }  // namespace
 
 int main() {
@@ -282,6 +372,11 @@ int main() {
   ok &= ScrollRecoveryIgnoresStaleVersions();
   ok &= StaticRefreshLandsOnTheStillFrame();
   ok &= PrivateDirectoryNeverReusesAPath();
+  ok &= FileLoadCountsTrafficAfterAStall();
+  const char* long_mode = std::getenv("CROSSDESK_VERIFY_LONG");
+  const uint64_t seeds = long_mode && std::string(long_mode) == "1" ? 20000 : 2000;
+  for (uint64_t seed = 1; seed <= seeds && ok; ++seed) ok &= FileLoadMatchesMillisecondTrace(seed);
+  ok &= BenchPassesRealFileLoadTimes();
   if (!ok) return 1;
   std::cout << "bench_metrics_test passed\n";
   return 0;

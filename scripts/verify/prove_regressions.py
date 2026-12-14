@@ -680,6 +680,21 @@ SCENARIOS = [
      [replace(IMPAIRMENT_BENCH, "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,\n",
               "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer,\n"
               "                                             std::filesystem::path(log_directory) / \"file-load\",\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that stops at the first empty second after a stall",
+     [replace(BENCH_METRICS, "    if (overlap_us <= 0) continue;\n",
+              "    if (overlap_us <= 0) continue;\n"
+              "    if (file_kbps[second] <= 0 && file_kilobits > 0 && done_us >= 0) break;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that ignores the completion time",
+     [replace(BENCH_METRICS, "  const int64_t end_us = done_us >= 0 ? std::min(done_us, measured_end_us) : measured_end_us;\n",
+              "  const int64_t end_us = measured_end_us;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that counts partial seconds at the edges as whole",
+     [replace(BENCH_METRICS, "    video_kilobits += static_cast<double>(overlap_us) / 1e6 * ",
+              "    video_kilobits += 1.0 * ")], None),
+    ("cpp/bench_metrics_test", 5, "bench that never records when the file load completed",
+     [replace(IMPAIRMENT_BENCH, "      if (file_started && bench.file_done_us < 0 && bench.files->completed()) "
+              "bench.file_done_us = since;\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench that measures the file load from file_at_ms instead of its real start",
+     [replace(IMPAIRMENT_BENCH, "        bench.file_start_us = since;\n", "")], None),
     ("cpp/still_frame_refresh_test", 17, "still frame repeated only at the old 1 s idle pace",
      [replace(STILL_FRAME_REFRESH, "kSettleInterval{100};", "kSettleInterval{1000};")], None),
     ("cpp/still_frame_refresh_test", 17, "sharpening window that ends after 200 ms",
