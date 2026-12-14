@@ -47,6 +47,9 @@ struct DisplayResolutionInfo {
   DisplayResolution current;
   std::vector<DisplayResolution> modes;
   std::optional<DisplayResolution> pixel_size;
+  // Known to the host only: never sent and not part of the comparison below.
+  // 0 when unknown.
+  double refresh_rate = 0;
   DisplayResolutionPreference CurrentPreference() const {
     return {display_key, current, pixel_size};
   }

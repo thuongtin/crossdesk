@@ -170,7 +170,18 @@ MATCH_SCREEN_WIRING = {
         ("a recovery uses the mode that Windows keeps in its registry",
          r"return ApplyNative\(displays, change, pixel_size, true\);"),
     ],
+    "apps/desktop/src/platform/linux/screen_capturer/display_resolution_linux.cpp": [
+        ("an X11 display reports its refresh rate, which the person at the host may have picked",
+         r"info\.refresh_rate = RefreshRate\(\*current\);"),
+    ],
+    "apps/desktop/src/platform/macos/screen_capturer/display_resolution_mac.h": [
+        ("a Mac display reports its refresh rate, except the headless one whose rate CrossDesk itself changes",
+         r"if \(displays\[index\]\.name != kCrossDeskVirtualDisplayName\)\s*"
+         r"info\.refresh_rate = CGDisplayModeGetRefreshRate\(modes\.current\);"),
+    ],
     "apps/desktop/src/platform/windows/screen_capturer/display_resolution_win.h": [
+        ("a Windows display reports its refresh rate, which the person at the host may have picked",
+         r"info\.refresh_rate = current\.dmDisplayFrequency;"),
         ("the position of a Windows display is noted before the first change",
          r"WindowsDisplayPlacements\(\)\.Hold\(device, \{original\.dmPosition\.x, original\.dmPosition\.y\}\);"),
         ("a display that its owner moved stays where the owner put it",

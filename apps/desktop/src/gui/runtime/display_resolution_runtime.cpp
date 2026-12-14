@@ -216,7 +216,7 @@ void GuiRuntime::ReturnMatchedDisplays() {
   const auto now = int64_t(SDL_GetTicks());
   if (!matched_displays_.Abandoned(now) || !DesktopAllowsModeChange()) return;
   const int returned = matched_displays_.Return(
-      now, QueryHostDisplayResolutions(),
+      now, [this] { return QueryHostDisplayResolutions(); },
       [&](const DisplayResolutionChange &change, const std::optional<DisplayResolution> &pixel_size) {
         return ApplyHostDisplayResolution(change, pixel_size);
       });

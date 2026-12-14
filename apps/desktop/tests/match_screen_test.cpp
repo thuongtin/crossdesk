@@ -228,8 +228,10 @@ class World {
     const bool person = rng_.Range(0, 1) == 1;
     if (person) {
       const auto chosen = host_[used].modes[rng_.Range(0, int(host_[used].modes.size()) - 1)];
-      if (!(chosen == mode)) wanted_[used] = chosen;
+      const bool faster = rng_.Range(0, 1) == 1;  // chỉ đổi mỗi tần số quét thì cũng là đã chọn
+      if (!(chosen == mode) || faster) wanted_[used] = chosen;
       SetMode(host_[used], chosen);
+      if (faster) host_[used].refresh_rate += 60;
       Publish();
       Advance(2000);
     }
@@ -384,7 +386,7 @@ class World {
   // Hệ điều hành có lúc từ chối trả, nhưng không quá bốn lần liền cho một màn hình.
   void ReturnMatched() {
     if (!matched_.Abandoned(now_)) return;
-    changes_ += matched_.Return(now_, host_, [&](const DisplayResolutionChange& change, const auto&) {
+    changes_ += matched_.Return(now_, [&] { return host_; }, [&](const DisplayResolutionChange& change, const auto&) {
       if (rng_.Range(0, 2) == 0 && refused_[change.display_key]++ < 4) return false;
       refused_.erase(change.display_key);
       SetMode(host_[change.display_id], change.resolution);
@@ -637,10 +639,11 @@ bool HostExamples() {
   int attempts = 0;
   const auto settle = [&] {
     for (const auto end = now + 20000; now < end; now += kTick)
-      if (matched.Abandoned(now)) matched.Return(now, host, [&](const auto& change, const auto&) {
+      if (matched.Abandoned(now)) matched.Return(now, [&] { return host; }, [&](const auto& change, const auto&) {
         ++attempts;
         if (refuses) return false;
         host[0].current = change.resolution;
+        host[0].refresh_rate = 50;
         return true;
       });
     return host[0].current;
@@ -683,6 +686,15 @@ bool HostExamples() {
   match("b", second);
   ok &= Expect(leaves("b") == DisplayResolution{1600, 900}, "went back past the mode that the person at the host chose");
   ok &= Expect(leaves("a") == DisplayResolution{1600, 900}, "the first viewer still holds a display that the host took back");
+  // Họ chỉ đổi mỗi tần số quét thì cũng là đã tự chọn.
+  match("a", first);
+  match("b", second);
+  host[0].refresh_rate = 120;
+  ok &= Expect(leaves("b") == second && leaves("a") == second, "overrode the refresh rate that the person at the host chose");
+  match("a", first);
+  host[0].refresh_rate = 144;
+  match("b", base);
+  ok &= Expect(leaves("a") == base && leaves("b") == first, "went back past the refresh rate that the person at the host chose");
   // Viewer khác chọn cố định đúng chế độ đang có: nó không còn thuộc về người đã xin trước.
   match("a", first);
   matched.Fix(key);
