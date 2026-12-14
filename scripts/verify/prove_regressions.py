@@ -92,6 +92,7 @@ IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
 IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
 BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
 SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
+SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cpp"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
@@ -463,6 +464,35 @@ SCENARIOS = [
      [replace(SESSION_RESUME, "    if (attempts_ > 0) return;\n", "")], None),
     ("cpp/session_resume_test", 5, "session resume that keeps retrying after the user closed the window",
      [replace(SESSION_RESUME, "    in_flight_ = false;\n    phase_ = Phase::closed;\n  }\n", "    in_flight_ = false;\n  }\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that swaps the event handler while old peer callbacks still run",
+     [replace(SESSION_RESUME_RUNTIME, "    peer = std::exchange(props->peer_, nullptr);\n",
+              "    peer = std::exchange(props->peer_, nullptr);\n"
+              "    props->peer_events_ = std::make_shared<PeerEventHandler>(*this);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that reuses a saved password the user deleted",
+     [replace(SESSION_RESUME_RUNTIME,
+              "         props.history_store_->RecordGeneration(props.remote_id_) == props.history_generation_ &&\n",
+              "         true &&\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that reuses a saved password the user edited",
+     [replace(SESSION_RESUME_RUNTIME,
+              "         props.history_store_->PasswordRevision(props.remote_id_) ==\n"
+              "             props.history_password_revision_;\n", "         true;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that checks the saved password only once instead of before each attempt",
+     [replace(SESSION_RESUME_RUNTIME,
+              "  if (!ResumeEligible(*props)) {\n"
+              "    LOG_INFO(\"Session resume stopped: the saved password is no longer eligible\");\n"
+              "    props->resume_.Revoke();\n    GiveUpResume(props);\n    return;\n  }\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume Revoke that leaves the recovery running",
+     [replace(SESSION_RESUME, "    eligible_ = false;\n    if (phase_ != Phase::recovering) return;\n"
+              "    in_flight_ = false;\n    phase_ = Phase::gave_up;\n", "    eligible_ = false;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that drops back to the first display after reconnecting",
+     [replace(SESSION_RESUME, "      if (target > 0) return target;\n", "      (void)target;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that follows the display index, not its name, after the host restarts",
+     [replace(SESSION_RESUME, "      } else if (wanted_ >= 0 && !wanted_name_.empty()) {\n",
+              "      } else if (false) {\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that remembers the display only after clamping it to the empty list",
+     [replace(GUI_APPLICATION,
+              "    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load());\n",
+              "")], None),
     ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
      [replace(BENCH_METRICS, "  if (!frames.empty()) metrics.max_gap_us = std::max(metrics.max_gap_us, "
               "observe_end_us - frames.back().at_us);\n", "")], None),

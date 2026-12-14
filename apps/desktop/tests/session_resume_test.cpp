@@ -15,10 +15,12 @@
 #include <vector>
 
 #include "gui/runtime/session_resume.h"
+#include "session_resume_source_checks.h"
 
 namespace {
 
 using crossdesk::auto_resume::Action;
+using crossdesk::auto_resume::DisplayKeeper;
 using crossdesk::auto_resume::Link;
 using crossdesk::auto_resume::Phase;
 using crossdesk::auto_resume::Policy;
@@ -291,6 +293,63 @@ bool FirstJoinFailuresKeepOldBehavior() {
                 "tracker acted before the first connection");
 }
 
+bool RevokeStopsRecovery() {
+  // Người dùng xoá thiết bị khỏi danh sách gần đây trong lúc đang nối lại.
+  auto tracker = ConnectedTracker();
+  tracker.OnLink(Link::failed, true, 1000);
+  bool ok = Expect(tracker.Tick(1000) == Action::start_attempt, "no first attempt");
+  tracker.Revoke();
+  ok &= Expect(tracker.phase() == Phase::gave_up && !tracker.attempt_in_flight(),
+               "revoked password kept the recovery going");
+  ok &= Expect(tracker.Tick(60000) == Action::none && !tracker.Calm(1500),
+               "revoked password still retried or stayed calm");
+  auto idle = ConnectedTracker();
+  idle.Revoke();
+  ok &= Expect(idle.phase() == Phase::idle, "revoke changed a healthy session");
+  return ok;
+}
+
+struct FakeDisplay {
+  std::string name;
+};
+using Displays = std::vector<FakeDisplay>;
+
+bool KeeperRestoresDisplay() {
+  DisplayKeeper keeper;
+  const Displays two = {{"Left"}, {"Right"}};
+  bool ok = Expect(keeper.Observe(Displays{}, 0) == -1 && keeper.Observe(two, 0) == -1,
+                   "first connection asked for a display");
+  ok &= Expect(keeper.Observe(two, 1) == -1, "a user choice must only be remembered");
+  // Mất kết nối: danh sách trống và dòng kẹp đưa lựa chọn về 0.
+  ok &= Expect(keeper.Observe(Displays{}, 1) == -1 && keeper.Observe(Displays{}, 0) == -1,
+               "asked for a display while disconnected");
+  ok &= Expect(keeper.Observe(two, 0) == 1, "reconnected viewer lost the selected display");
+  ok &= Expect(keeper.Observe(two, 0) == 1, "request dropped before it was sent");
+  keeper.Done();
+  ok &= Expect(keeper.Observe(two, 1) == -1, "asked twice for the same display");
+  // Host khởi động lại với thứ tự khác: đi theo tên, không theo chỉ số.
+  keeper.Observe(Displays{}, 0);
+  ok &= Expect(keeper.Observe(Displays{{"Left"}, {"Center"}, {"Right"}}, 0) == 2,
+               "kept display was not found by name");
+  keeper.Done();
+  keeper.Observe(Displays{{"Left"}, {"Center"}, {"Right"}}, 2);
+  keeper.Observe(Displays{}, 0);
+  ok &= Expect(keeper.Observe(Displays{{"Left"}}, 0) == -1, "asked for an unplugged display");
+  ok &= Expect(keeper.Observe(Displays{{"Left"}, {"Right"}}, 0) == -1, "request outlived its outage");
+  // Host không đặt tên màn hình: chỉ dựa vào chỉ số.
+  DisplayKeeper unnamed;
+  unnamed.Observe(Displays{{""}, {""}}, 1);
+  unnamed.Observe(Displays{}, 0);
+  ok &= Expect(unnamed.Observe(Displays{{""}, {""}}, 0) == 1, "unnamed display lost");
+  unnamed.Done();
+  unnamed.Observe(Displays{{"A"}, {""}, {""}}, 2);
+  unnamed.Observe(Displays{}, 0);
+  ok &= Expect(unnamed.Observe(Displays{{"A"}, {""}}, 0) == -1, "matched a display by an empty name");
+  return ok;
+}
+
+bool KeeperProperty(uint64_t seed);
+
 // ---------------------------------------------------------------------------------------------
 // Hoán vị trạng thái theo seed.
 
@@ -317,13 +376,15 @@ struct Interval {
 
 enum class Kind {
   blip, viewer_sleep, host_sleep, network_switch, host_restart, host_reboot,
-  host_kick, password_change, user_close, not_eligible, before_connect, double_outage, count
+  host_kick, password_change, user_close, not_eligible, before_connect, double_outage,
+  record_deleted, count
 };
 
 const char* KindName(Kind kind) {
   static const char* names[] = {"blip", "viewer_sleep", "host_sleep", "network_switch",
                                 "host_restart", "host_reboot", "host_kick", "password_change",
-                                "user_close", "not_eligible", "before_connect", "double_outage"};
+                                "user_close", "not_eligible", "before_connect", "double_outage",
+                                "record_deleted"};
   return names[static_cast<int>(kind)];
 }
 
@@ -345,6 +406,7 @@ struct Event {
 
 struct Outcome {
   int resumed = 0, self_healed = 0, window_expired = 0, rejected = 0, closed = 0, cancelled = 0;
+  int revoked = 0;
   int attempts = 0;
 };
 
@@ -358,6 +420,7 @@ class Simulation {
     last_down_ = 0;
     while (now <= horizon_ && ok_) {
       if (now >= sleep_.from && now < sleep_.to) now = sleep_.to;  // tiến trình viewer đứng yên
+      if (now >= record_deleted_at_) eligible_ = false;  // ResumeEligible thấy bản ghi đã xoá
       DeliverDue(now);
       if (!world_up(now)) last_down_ = now;
       Step(now);
@@ -370,6 +433,7 @@ class Simulation {
     if (rejected_) ++outcome.rejected;
     if (closed_) ++outcome.closed;
     if (cancelled_) ++outcome.cancelled;
+    if (revoked_) ++outcome.revoked;
     return ok_;
   }
 
@@ -454,6 +518,10 @@ class Simulation {
       case Kind::double_outage:
         PushOutageOfKind(start, RandomOutage());
         PushOutageOfKind(start + rng_.Range(5000, 90000), RandomOutage());
+        break;
+      case Kind::record_deleted:
+        PushOutageOfKind(start, RandomOutage());
+        record_deleted_at_ = start + rng_.Range(-5000, 60000);
         break;
       case Kind::count: break;
     }
@@ -680,7 +748,16 @@ class Simulation {
       hung_ = false;
       last_failure_at_ = attempt_started_ + policy_.attempt_timeout_ms;
     }
-    if (action == Action::start_attempt) StartAttempt(now);
+    if (action == Action::start_attempt && !eligible_) {
+      // ContinueResumeAttempt kiểm lại mật khẩu trước khi Join: bản ghi đã xoá thì dừng hẳn.
+      Log(now, "saved password deleted, revoke");
+      tracker_.Revoke();
+      if (tracker_.phase() != Phase::gave_up) Fail(now, "revoked recovery kept going");
+      revoked_ = true;
+      no_more_attempts_ = true;
+    } else if (action == Action::start_attempt) {
+      StartAttempt(now);
+    }
     if (action == Action::give_up) {
       Log(now, "give up");
       if (tracker_.phase() != Phase::gave_up) Fail(now, "give_up left another phase");
@@ -748,6 +825,7 @@ class Simulation {
   std::vector<Interval> host_down_, net_down_;
   Interval sleep_{kNever, kNever};
   int64_t password_change_at_ = kNever;
+  int64_t record_deleted_at_ = kNever;
   int64_t horizon_ = 0;
   int64_t last_down_ = 0;
   bool eligible_ = true;
@@ -765,7 +843,7 @@ class Simulation {
   int attempts_ = 0;
   bool resumed_pending_ = false;
   bool resumed_ = false, self_healed_ = false, window_expired_ = false, rejected_ = false;
-  bool closed_ = false, cancelled_ = false;
+  bool closed_ = false, cancelled_ = false, revoked_ = false;
   bool ok_ = true;
   std::ostringstream trace_;
 };
@@ -796,11 +874,82 @@ bool SeededPermutations() {
   ok &= Expect(at(Kind::user_close).cancelled > 0, "no user close");
   ok &= Expect(at(Kind::not_eligible).attempts == 0, "unsaved password retried");
   ok &= Expect(at(Kind::before_connect).attempts == 0, "first join failure retried");
+  ok &= Expect(at(Kind::record_deleted).revoked > 0, "no recovery stopped by a deleted record");
   int total_attempts = 0;
   for (const auto& outcome : outcomes) total_attempts += outcome.attempts;
   std::cout << "session_resume_test: " << seeds << " seeded scenarios, " << total_attempts
             << " resume attempts\n";
   return ok;
+}
+
+// Thuộc tính của DisplayKeeper qua chuỗi khung UI ngẫu nhiên: người dùng chọn màn hình, mất kết
+// nối (danh sách trống), host quay lại với bố cục khác. Oracle chỉ dựa vào tên và chỉ số người
+// dùng đã chọn ngay trước khi mất kết nối, không đọc trạng thái bên trong keeper.
+bool KeeperProperty(uint64_t seed) {
+  Rng rng{seed * 0x9E3779B97F4A7C15ull + 3};
+  const bool unnamed = rng.Chance(20);
+  auto topology = [&] {
+    std::array<std::string, 4> names = {"A", "B", "C", "D"};
+    for (int i = 3; i > 0; --i) std::swap(names[i], names[rng.Range(0, i)]);
+    Displays next;
+    for (int i = 0, count = static_cast<int>(rng.Range(1, 4)); i < count; ++i)
+      next.push_back({unnamed ? std::string() : names[i]});
+    return next;
+  };
+  DisplayKeeper keeper;
+  Displays list;
+  int selected = 0;
+  bool had_list = false, outage = false, pending = false;
+  int kept_index = -1, expected = -1, connecting = 0;
+  std::string kept_name;
+  for (int step = 0; step < 80; ++step) {
+    const int roll = static_cast<int>(rng.Range(0, 99));
+    if (list.empty()) {
+      if (roll < 40) {
+        list = topology();
+        connecting = static_cast<int>(rng.Range(0, 2));
+        pending = outage;
+        if (pending) {
+          expected = -1;
+          for (int i = 0; i < static_cast<int>(list.size()); ++i)
+            if (unnamed ? i == kept_index : list[i].name == kept_name) expected = i;
+          if (expected == 0) expected = -1;  // màn hình mặc định của host: không cần xin
+        }
+        outage = false;
+      }
+    } else if (connecting == 0 && roll < 25) {
+      selected = static_cast<int>(rng.Range(0, static_cast<int64_t>(list.size()) - 1));
+    } else if (roll < 40) {
+      // Mất kết nối lần nữa trước khi kịp xin lại: vẫn giữ màn hình của lần trước.
+      if (!pending) {
+        kept_index = selected;
+        kept_name = list[selected].name;
+      }
+      list.clear();
+      outage = had_list;
+    }
+    // Một khung UI, đúng thứ tự của SyncStreamDisplayTabs.
+    const int restore = keeper.Observe(list, selected);
+    if (selected >= static_cast<int>(list.size())) selected = 0;
+    if (!list.empty()) had_list = true;
+    const int want = pending && !list.empty() ? expected : -1;
+    if (restore != want) {
+      std::cerr << "seed " << seed << " step " << step << ": keeper asked for " << restore
+                << ", expected " << want << '\n';
+      return false;
+    }
+    if (!list.empty() && want < 0) pending = false;  // không có gì để xin lại
+    if (connecting > 0) {
+      --connecting;  // chưa Connected: yêu cầu chờ khung sau
+      continue;
+    }
+    if (restore >= 0) {
+      selected = restore;
+      keeper.Done();
+    }
+    if (!list.empty()) pending = false;
+  }
+  return true;
 }
 
 }  // namespace
@@ -826,6 +975,17 @@ int main() {
   ok &= CancelStopsEverything();
   ok &= FirstJoinFailuresKeepOldBehavior();
   ok &= SeededPermutations();
+  ok &= RevokeStopsRecovery();
+  ok &= KeeperRestoresDisplay();
+  for (uint64_t seed = 1; seed <= (LongMode() ? 200000u : 4000u); ++seed) {
+    if (!KeeperProperty(seed)) {
+      std::cerr << "display keeper property failed, seed=" << seed << '\n';
+      ok = false;
+      break;
+    }
+  }
+  ok &= session_resume_sources::ResumeRuntimeOrder();
+  ok &= session_resume_sources::ViewerRestoresDisplay();
   if (!ok) return 1;
   std::cout << "session_resume_test passed\n";
   return 0;

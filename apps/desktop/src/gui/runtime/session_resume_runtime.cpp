@@ -42,9 +42,16 @@ const char* PhaseName(auto_resume::Phase phase) {
 
 bool GuiRuntime::ResumeEligible(const RemoteSession& props) const {
   // Chỉ dùng lại mật khẩu người dùng đã chọn ghi nhớ; mã mời và mật khẩu tạm không bao giờ.
-  return props.remember_password_ && !props.used_temporary_password_ &&
-         props.remote_password_[0] != '\0' && !props.lan_session_ && !props.wall_managed_ &&
-         !props.remote_trust_rejected_ && props.stream_window_open_ && IdConnectionsAllowed();
+  if (!props.remember_password_ || props.used_temporary_password_ ||
+      props.remote_password_[0] == '\0' || props.lan_session_ || props.wall_managed_ ||
+      props.remote_trust_rejected_ || !props.stream_window_open_ || !IdConnectionsAllowed())
+    return false;
+  // Người dùng xoá thiết bị khỏi danh sách gần đây hoặc sửa mật khẩu đã lưu sau khi phiên mở:
+  // mật khẩu trong bộ nhớ không còn là thứ người dùng muốn ghi nhớ nữa.
+  return props.history_store_ &&
+         props.history_store_->RecordGeneration(props.remote_id_) == props.history_generation_ &&
+         props.history_store_->PasswordRevision(props.remote_id_) ==
+             props.history_password_revision_;
 }
 
 bool GuiRuntime::UpdateSessionResume(const std::shared_ptr<RemoteSession>& props) {
@@ -116,16 +123,14 @@ void GuiRuntime::ReleaseResumePeer(const std::shared_ptr<RemoteSession>& props) 
     old_events->StopAccepting();
     transfers_.Cancel(old_events.get());
   }
-  // Handler mới để callback muộn của peer cũ không bao giờ khớp với phiên này.
-  auto events = std::make_shared<PeerEventHandler>(*this);
-  events->BindIdViewer(props->remote_id_);
   MiniRtcPeerPtr* peer = nullptr;
   {
     // Luồng âm thanh và clipboard giữ khoá chia sẻ khi dùng peer_.
     std::unique_lock lock(remote_sessions_mutex_);
     peer = std::exchange(props->peer_, nullptr);
-    props->peer_events_ = events;
   }
+  // Giữ nguyên peer_events_: callback cũ đang chạy vẫn đọc nó sau khi nhả khoá. Handler mới
+  // chỉ thay vào ở ContinueResumeAttempt, khi luồng dọn dẹp đã chờ hết callback và huỷ peer cũ.
   if (peer) props->resume_peer_close_ = QueueIdPeerClose(peer, old_events, props->remote_id_);
 }
 
@@ -145,10 +150,25 @@ void GuiRuntime::ContinueResumeAttempt(const std::shared_ptr<RemoteSession>& pro
     props->resume_.OnAttemptFailed(false, now);
     return;
   }
+  // Kiểm lại trước mỗi lần thử: người dùng có thể đã xoá mật khẩu trong lúc chờ.
+  if (!ResumeEligible(*props)) {
+    LOG_INFO("Session resume stopped: the saved password is no longer eligible");
+    props->resume_.Revoke();
+    GiveUpResume(props);
+    return;
+  }
   // Mật khẩu đã ghi nhớ nằm sẵn trong phiên; không đọc lại và không lưu thêm gì.
   if (!props->connection_auth_.Begin(props->remote_password_)) {
     props->resume_.OnAttemptFailed(false, now);
     return;
+  }
+  // Tới đây peer cũ đã huỷ xong nên không còn callback nào đọc handler cũ. Handler cũ đã
+  // đóng cổng callback, nên peer mới cần handler mới.
+  auto events = std::make_shared<PeerEventHandler>(*this);
+  events->BindIdViewer(props->remote_id_);
+  {
+    std::unique_lock lock(remote_sessions_mutex_);
+    props->peer_events_ = std::move(events);
   }
   auto* peer = CreateViewerPeer(*props);
   if (!peer) {

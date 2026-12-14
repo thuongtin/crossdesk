@@ -1354,6 +1354,7 @@ struct GuiApplication::StreamView {
         [](const auto& entry) { return entry.second.frame->visible.load(); });
   }
   std::vector<int> tab_displays;  // Visible tab index to negotiated display slot.
+  auto_resume::DisplayKeeper display_keeper;  // Màn hình đã chọn, giữ qua lúc nối lại.
   std::vector<int> subscribed_displays;
   std::chrono::steady_clock::time_point retry_display_subscription{};
 
@@ -6335,14 +6336,22 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
   std::vector<slint::SharedString> tab_labels;
   view.tab_displays.clear();
   int selected = -1;
+  int restore_display = -1;
   std::vector<DisplayInfo> display_info;
   {
     std::lock_guard lock(props->remote_version_mutex_);
     const char* reason = props->display_windows_reported_ ? "设备不支持" : "被控端版本过低，请升级到最新版本。";
     if (!connected || props->closing_) reason = "未连接";
     stream->set_display_window_disabled_hint(UiText(localization::Literal(reason, localization_language_index_)));
+    restore_display = view.display_keeper.Observe(props->display_info_list_, props->selected_display_.load());
     if (props->selected_display_ >= int(props->display_info_list_.size())) props->selected_display_ = 0;
     display_info = props->display_info_list_;
+  }
+  // Danh sách vừa quay lại sau khi nối lại: peer mới bắt đầu ở màn hình mặc định.
+  if (restore_display >= 0 && connected) {
+    if (!SwitchStreamDisplay(view, restore_display))
+      LOG_WARN("Could not restore display {} after reconnecting", restore_display + 1);
+    view.display_keeper.Done();
   }
   displays.reserve(display_info.size());
   tab_labels.reserve(display_info.size());

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <string>
 
 namespace crossdesk::auto_resume {
 
@@ -148,6 +149,15 @@ class Tracker {
     phase_ = Phase::closed;
   }
 
+  // Mật khẩu đã lưu không còn dùng được (người dùng xoá thiết bị khỏi danh sách gần đây hoặc
+  // sửa mật khẩu đã lưu): dừng như khi host từ chối, không thử thêm lần nào.
+  void Revoke() {
+    eligible_ = false;
+    if (phase_ != Phase::recovering) return;
+    in_flight_ = false;
+    phase_ = Phase::gave_up;
+  }
+
   Phase phase() const { return phase_; }
   bool Calm(int64_t now) const {
     return phase_ == Phase::recovering && now < lost_at_ + policy_.grace_ms;
@@ -188,6 +198,48 @@ class Tracker {
   int64_t deadline_ = 0;
   int64_t next_attempt_at_ = 0;
   int64_t attempt_started_at_ = 0;
+};
+
+// Giữ màn hình người dùng đã chọn qua lúc mất kết nối. Khi mất kết nối, danh sách màn hình bị
+// xoá và lựa chọn về 0; peer mới (hoặc host vừa khởi động lại) cũng bắt đầu ở màn hình mặc định.
+// Chỉ chạy trên luồng UI; Displays là danh sách có size() và phần tử có trường name.
+class DisplayKeeper {
+ public:
+  // Gọi mỗi nhịp UI, trước khi kẹp lựa chọn vào danh sách. Trả về màn hình cần xin lại host
+  // khi danh sách vừa quay lại, hoặc -1. Kết quả giữ nguyên tới khi gọi Done().
+  template <class Displays>
+  int Observe(const Displays& displays, int selected) {
+    const int count = static_cast<int>(displays.size());
+    if (count <= 0) {
+      waiting_ = true;
+      return -1;
+    }
+    if (waiting_) {
+      int target = -1;
+      if (wanted_ >= 0 && wanted_ < count && displays[wanted_].name == wanted_name_) {
+        target = wanted_;
+      } else if (wanted_ >= 0 && !wanted_name_.empty()) {
+        for (int index = 0; index < count && target < 0; ++index)
+          if (displays[index].name == wanted_name_) target = index;
+      }
+      if (target > 0) return target;
+      // Màn hình 0 là mặc định của host; màn hình đã mất thì để người dùng tự chọn.
+      waiting_ = false;
+    }
+    // Nhớ cả tên: sau khi host khởi động lại, thứ tự màn hình có thể đổi. Lựa chọn nằm ngoài
+    // danh sách sẽ bị kẹp về 0 ngay sau lời gọi này.
+    wanted_ = selected >= 0 && selected < count ? selected : 0;
+    if (wanted_name_ != displays[wanted_].name) wanted_name_ = displays[wanted_].name;
+    return -1;
+  }
+
+  // Đã gửi yêu cầu, thành công hay không: không xin lại lần nữa.
+  void Done() { waiting_ = false; }
+
+ private:
+  bool waiting_ = false;
+  int wanted_ = -1;
+  std::string wanted_name_;
 };
 
 }  // namespace crossdesk::auto_resume
