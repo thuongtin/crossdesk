@@ -102,6 +102,8 @@ MACOS_USER_INSTALL = "apps/desktop/src/platform/macos/updater/user_install.cpp"
 MACOS_BUNDLE_INSTALL = "apps/desktop/src/platform/macos/updater/bundle_install.cpp"
 UPDATER_POSIX = "apps/desktop/src/platform/common/updater_posix.cpp"
 MACOS_UPDATE_SMOKE = "scripts/release/macos_update_smoke.py"
+REDACTION = "libs/diagnostics/src/redaction.cpp"
+DIAGNOSTIC_SUMMARY = "libs/diagnostics/src/diagnostic_summary.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -267,6 +269,25 @@ SCENARIOS = [
     ("macos-uninstall-failure", 12, "uninstall.sh that carries on after macOS refuses to remove the app",
      [replace(UNINSTALL, '"Trash, then run this script again." >&2\n        return 1\n',
               '"Trash, then run this script again." >&2\n')], None),
+    ("diagnostic-redaction", 13, "redaction without the IPv6 rule",
+     [replace(REDACTION, '  result = Apply(result, Ipv6, "[IP]");\n', "")], None),
+    ("diagnostic-redaction", 13, "redaction without the host name rule",
+     [replace(REDACTION, '  result = Apply(result, Hostname, "[host]");\n', "")], None),
+    ("diagnostic-redaction", 13, "redaction without key=value secrets (password=, \"token\": ...)",
+     [replace(REDACTION, '  result = Apply(result, SecretValue, "[hidden]");\n', "")], None),
+    ("diagnostic-redaction", 13, "redaction that ignores the app's own device ID, password and machine name",
+     [replace(REDACTION, "  auto result = HideKnownSecrets(std::string(text), known_secrets);\n",
+              "  auto result = std::string(text);\n  (void)known_secrets;\n")], None),
+    ("diagnostic-redaction", 13, "grouped device ID that stops where the separator changes (leaks \"073-433\")",
+     [replace(REDACTION, "  const auto separator = [](char c) { return c == ' ' || c == '-'; };\n",
+              "  const char first = At(text, index);\n"
+              "  const auto separator = [first](char c) { return c == first; };\n")], None),
+    ("diagnostic-redaction", 13, "grouped device ID that starts inside \"H.264\" (over-redaction)",
+     [replace(REDACTION, "  if (index - pos != 3 || Alpha(previous) || previous == '.') return {};\n",
+              "  if (index - pos != 3) return {};\n")], None),
+    ("diagnostic-redaction", 13, "summary that prints the last error without redaction",
+     [replace(DIAGNOSTIC_SUMMARY, "  const auto last_error = Clean(snapshot.last_error, snapshot);\n",
+              "  const auto last_error = snapshot.last_error;\n")], None),
     ("cpp/join_tracking_test", 5, "ConnectTo back to the untracked Join (stuck at P2P Connecting, kunkundi issue 598)",
      [replace(CONNECTION_RUNTIME,
               "MiniRtcStartTrackedJoin(props->peer_, remote_id_with_pwd.c_str(), props->join_attempt_, 30000);",

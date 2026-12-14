@@ -91,6 +91,28 @@ target("crossdesk_file_browser")
     add_files(path.join(source_dir, "libs/controller/src/file_browser.cpp"))
 target_end()
 
+-- Plain-language diagnostics shared by the desktop app and the CLI. It redacts
+-- device IDs, passwords, tokens, addresses and host names before printing.
+local diagnostics_dir = path.join(source_dir, "libs/diagnostics")
+
+target("crossdesk_diagnostics")
+    set_kind("static")
+    set_languages("c++20")
+    add_packages("nlohmann_json")
+    add_includedirs(path.join(diagnostics_dir, "include"), {public = true})
+    add_files(path.join(diagnostics_dir, "src/*.cpp"))
+target_end()
+
+if os.isdir(path.join(diagnostics_dir, "tests")) then
+    target("crossdesk_diagnostics_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_diagnostics")
+        add_files(path.join(diagnostics_dir, "tests/diagnostic_summary_test.cpp"))
+    target_end()
+end
+
 -- CLI source packages omit tests; full checkouts retain these existing targets.
 if os.isdir(path.join(wire_dir, "tests")) then
     target("crossdesk_wire_test")

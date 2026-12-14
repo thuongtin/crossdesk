@@ -151,7 +151,8 @@ try {
   // desktop application sources and resources are intentionally not bundled.
   for (const entry of ['apps/cli', 'apps/desktop/xmake',
                        'libs/controller/include',
-                       'libs/controller/src', 'libs/terminal', 'libs/wire/include',
+                       'libs/controller/src', 'libs/diagnostics/include',
+                       'libs/diagnostics/src', 'libs/terminal', 'libs/wire/include',
                        'libs/wire/src', 'deps/submodules/minirtc',
                        'deps/submodules/xmake.lua', 'deps/thirdparty', 'xmake.lua',
                        'LICENSE', '.gitmodules'])

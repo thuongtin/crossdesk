@@ -20,6 +20,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
  11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
  12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
+ 13 Bản chẩn đoán sao chép lộ ID, mật khẩu, IP    -> diagnostic-redaction (diagnostics_gates.py)
 Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
@@ -1927,6 +1928,8 @@ def gate_macos_uninstall_failure(context):
 import slint_tokens_gate  # noqa: E402,F401
 import slint_layout_gate  # noqa: E402,F401
 import macos_updater_gates  # noqa: E402,F401
+# Cổng lớp 13 biên dịch và chạy test có seed của libs/diagnostics.
+import diagnostics_gates  # noqa: E402,F401
 
 
 def run_gate(name, context):
