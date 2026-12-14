@@ -1417,7 +1417,7 @@ SCENARIOS = [
 ]
 # Lớp 18 (smoke phát hành) giữ kịch bản trong tệp riêng để tệp này không dài thêm.
 SCENARIOS += release_smoke_scenarios.SCENARIOS
-# Lớp 19 (hình vừa máy đang xem) cũng vậy.
+# Lớp 19 (hình vừa máy đang xem) và 21 (màn hình HDR) cũng vậy.
 SCENARIOS += display_scenarios.SCENARIOS
 # Lớp 20 (input sang máy kia).
 SCENARIOS += input_scenarios.SCENARIOS

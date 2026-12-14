@@ -229,6 +229,16 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/session_viewport_test.cpp")
 
+    target("hdr_tone_map_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src/platform/windows/screen_capturer")
+        if is_os("windows") then
+            add_syslinks("d3dcompiler", "d3d11", "dxgi", "user32")
+        end
+        add_files("apps/desktop/tests/hdr_tone_map_test.cpp")
+
     target("diagnostic_sources_test")
         set_kind("binary")
         set_languages("c++20")

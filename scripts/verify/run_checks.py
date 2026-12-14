@@ -72,12 +72,15 @@ CPP_TESTS = [
      ["apps/desktop/src/gui/features/file_transfer", "libs/controller/include", "libs/wire/include"],
      "transfer_pacer_test passed"),
     ("session_viewport_test", 19, ["apps/desktop/src/gui", "libs/wire/include"], "session_viewport_test passed"),
+    ("hdr_tone_map_test", 21, ["apps/desktop/src/platform/windows/screen_capturer"], "hdr_tone_map_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
 CPP_TEST_LIBRARIES = {
     "udp_impairment_test": {"windows": ["-lws2_32"]},
     "lan_start_bitrate_test": {"windows": ["-lws2_32"]},
+    # Trên Windows test này dựng bộ quy đổi thật bằng WARP.
+    "hdr_tone_map_test": {"windows": ["-ld3d11", "-ldxgi", "-ld3dcompiler", "-luser32"]},
 }
 # Nguồn .cpp phải biên dịch cùng test (đường dẫn tính từ gốc repo).
 CPP_TEST_SOURCES = {
