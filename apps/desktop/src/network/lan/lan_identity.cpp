@@ -10,6 +10,8 @@
 #include <array>
 #include <charconv>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -317,6 +319,8 @@ std::pair<std::string, unsigned> ParseEndpoint(const std::string& value,
   return {std::move(target.host), target.port};
 }
 namespace {
+std::mutex interface_restriction_mutex;
+std::optional<std::string> interface_restriction;
 enum class InterfaceFilter { All, Physical, Multicast };
 std::vector<Interface> EnumerateInterfaces(InterfaceFilter filter) {
   const bool physical_only = filter == InterfaceFilter::Physical;
@@ -447,9 +451,21 @@ std::vector<Interface> EnumerateInterfaces(InterfaceFilter filter) {
                              return a.address == b.address;
                            }),
                result.end());
+  std::lock_guard lock(interface_restriction_mutex);
+  if (interface_restriction)
+    result.erase(std::remove_if(result.begin(), result.end(),
+                                [](const auto& i) {
+                                  return i.address != *interface_restriction;
+                                }),
+                 result.end());
   return result;
 }
 }  // namespace
+void RestrictLocalInterfaces(const std::string& address) {
+  Require(IsIpAddress(address), "Invalid LAN interface restriction");
+  std::lock_guard lock(interface_restriction_mutex);
+  interface_restriction = NormalizeAddress(address);
+}
 std::vector<Interface> LocalIpInterfaces(bool physical_only) {
   return EnumerateInterfaces(physical_only ? InterfaceFilter::Physical
                                            : InterfaceFilter::All);

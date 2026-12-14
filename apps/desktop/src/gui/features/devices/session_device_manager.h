@@ -160,6 +160,7 @@ public:
   std::vector<HostDisplay> host_display_list() const;
 
 private:
+  friend class TestReleaseSmoke;
 #if defined(__linux__) && !defined(__OHOS__)
   uint64_t wayland_failed_epoch_ = 0;
   unsigned long xwayland_keyboard_window_ = 0;

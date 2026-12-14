@@ -9,6 +9,7 @@
 #include "platform/windows/service/shared_identity.h"
 #endif
 #include "runtime/gui_runtime.h"
+#include "runtime/test_release_smoke.h"
 #if defined(__linux__) && !defined(__OHOS__)
 #include "platform/linux/headless/headless_console.h"
 #endif
@@ -202,6 +203,9 @@ void GuiRuntime::InitializeLan() {
   try {
     lan_ = std::make_unique<lan::SessionManager>(
         LanDirectory(), std::move(hooks));
+    // The release smoke host opens its listener only after its synthetic
+    // devices are verified; the smoke controller never listens.
+    if (release_smoke::Active()) lan_->SetAccepting(false);
   } catch (const std::exception& error) {
     lan_error_ = error.what();
     LOG_ERROR("LAN initialization failed: {}", error.what());

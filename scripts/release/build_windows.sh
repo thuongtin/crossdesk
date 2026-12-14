@@ -88,4 +88,20 @@ else
         die "The Windows app cannot reach the signaling server; see gate/signaling/windows.json"
     log "WARNING: the Windows app cannot reach the signaling server; see gate/signaling/windows.json"
 fi
+# Kết quả smoke phát hành (hai bản app nối với nhau qua IP LAN) do build.ps1 ghi ra; check_conformance.py
+# kiểm lại số khung, kích thước, input, clipboard và phiên bản.
+mkdir -p "$DIST_DIR/gate/release-smoke"
+RELEASE_SMOKE_REPORT="$DIST_DIR/gate/release-smoke/windows.json"
+rm -f "$RELEASE_SMOKE_REPORT" "$DIST_DIR/gate/release-smoke/windows.log"
+[[ -f "$STAGING/$VERSION/release-smoke-windows.json" ]] &&
+    cp "$STAGING/$VERSION/release-smoke-windows.json" "$RELEASE_SMOKE_REPORT"
+[[ -f "$STAGING/$VERSION/release-smoke.log" ]] &&
+    cp "$STAGING/$VERSION/release-smoke.log" "$DIST_DIR/gate/release-smoke/windows.log"
+if release_smoke_passed "$RELEASE_SMOKE_REPORT"; then
+    log "Windows release smoke passed"
+else
+    [[ "$MODE" == "publish" ]] &&
+        die "Two copies of the Windows app failed the release smoke; see gate/release-smoke/windows.log"
+    log "WARNING: two copies of the Windows app failed the release smoke; see gate/release-smoke/windows.log"
+fi
 log "Windows installer ready: $DIST_DIR/$INSTALLER ($(file_size "$DIST_DIR/$INSTALLER") bytes)"

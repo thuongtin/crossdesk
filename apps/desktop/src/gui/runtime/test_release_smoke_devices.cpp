@@ -1,0 +1,262 @@
+// Cấu hình và thiết bị thay thế của cổng smoke phát hành (test_release_smoke.h).
+//
+// Màn hình tổng hợp sinh khung NV12 trên luồng riêng như một capturer thật; chuột và bàn phím
+// chỉ ghi lại sự kiện vào InputLog, không bao giờ tiêm vào hệ điều hành và không cài hook bàn
+// phím toàn hệ thống. Ngoài Windows và macOS mọi hàm ở đây trả giá trị "không bật".
+
+#include "runtime/test_release_smoke.h"
+
+#include <display_stream_id.h>
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <fstream>
+#include <iterator>
+#include <mutex>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <vector>
+
+#include "common/test_profile.h"
+#include "device_controller.h"
+#include "network/lan/lan_identity.h"
+#include "rd_log.h"
+#include "screen_capturer.h"
+
+namespace crossdesk::release_smoke {
+namespace {
+
+#if (defined(_WIN32) || defined(__APPLE__)) && !defined(__OHOS__)
+constexpr bool kSupported = true;
+#else
+constexpr bool kSupported = false;
+#endif
+
+struct State {
+  bool active = false;
+  Config config;
+};
+
+void WriteConfigFailure() {
+  Report report;
+  report.state = "failed";
+  report.failure = "config_invalid";
+  WriteReport(report);
+}
+
+State LoadState() {
+  State state;
+  if (!kSupported || !platform::TestProfileActive()) return state;
+  const auto path = platform::TestProfilePath(std::string(kConfigFile).c_str());
+  std::error_code error;
+  if (!std::filesystem::is_regular_file(path, error)) return state;
+  std::ifstream file(path, std::ios::binary);
+  std::string text;
+  text.resize(kMaxConfigBytes + 1);
+  file.read(text.data(), static_cast<std::streamsize>(text.size()));
+  text.resize(static_cast<std::size_t>(file.gcount()));
+  std::string reason;
+  auto parsed = ParseConfig(text, &reason);
+  if (!parsed) {
+    LOG_ERROR("Release smoke config rejected: {}", reason);
+    WriteConfigFailure();
+    return state;
+  }
+  state.active = true;
+  state.config = std::move(*parsed);
+  LOG_INFO("Release smoke enabled: role={}, frame={}x{}, fps={}",
+           state.config.role == Role::kHost ? "host" : "controller", state.config.width,
+           state.config.height, state.config.fps);
+  return state;
+}
+
+const State& CurrentState() {
+  static const State state = LoadState();
+  return state;
+}
+
+class SyntheticScreenCapturer final : public ScreenCapturer {
+ public:
+  SyntheticScreenCapturer(int width, int height, int fps) : width_(width), height_(height), fps_(fps) {}
+  ~SyntheticScreenCapturer() override { Stop(); }
+
+  int Init(const int, cb_desktop_data callback) override {
+    std::lock_guard lock(mutex_);
+    callback_ = std::move(callback);
+    return 0;
+  }
+  int Destroy() override { return Stop(); }
+  int Start(bool) override {
+    std::lock_guard lock(mutex_);
+    if (worker_.joinable()) return 0;
+    stopping_ = false;
+    worker_ = std::thread([this] { Run(); });
+    return 0;
+  }
+  int Stop() override {
+    std::thread worker;
+    {
+      std::lock_guard lock(mutex_);
+      stopping_ = true;
+      worker = std::move(worker_);
+    }
+    wake_.notify_all();
+    if (worker.joinable()) worker.join();
+    return 0;
+  }
+  int Pause(int) override {
+    paused_ = true;
+    return 0;
+  }
+  int Resume(int) override {
+    paused_ = false;
+    return 0;
+  }
+  std::vector<DisplayInfo> GetDisplayInfoList() override {
+    DisplayInfo display("Synthetic", 0, 0, width_, height_);
+    display.is_primary = true;
+    return {display};
+  }
+  int SwitchTo(int index) override { return index == 0 ? 0 : -1; }
+  int ResetToInitialMonitor() override { return 0; }
+  const char* CaptureMethod() const override { return "synthetic"; }
+  ScreenCaptureHealth GetCaptureHealth() override {
+    std::lock_guard lock(mutex_);
+    return worker_.joinable() ? ScreenCaptureHealth::capturing : ScreenCaptureHealth::unknown;
+  }
+
+ private:
+  void Run() {
+    const auto interval = std::chrono::microseconds(1000000 / fps_);
+    const std::string stream_id = MakeDisplayStreamId(0);
+    std::vector<std::uint8_t> frame;
+    std::uint64_t index = 0;
+    auto next = std::chrono::steady_clock::now();
+    std::unique_lock lock(mutex_);
+    while (!stopping_) {
+      if (wake_.wait_until(lock, next, [this] { return stopping_; })) break;
+      next += interval;
+      if (paused_ || !callback_) continue;
+      const auto callback = callback_;
+      lock.unlock();
+      FillFrame(index++, width_, height_, frame);
+      callback(frame.data(), static_cast<int>(frame.size()), width_, height_, stream_id.c_str(), nullptr);
+      lock.lock();
+    }
+  }
+
+  const int width_;
+  const int height_;
+  const int fps_;
+  std::mutex mutex_;
+  std::condition_variable wake_;
+  std::thread worker_;
+  cb_desktop_data callback_;
+  bool stopping_ = false;
+  std::atomic<bool> paused_{false};
+};
+
+class RecordingMouseController final : public MouseController {
+ public:
+  int Init(std::vector<DisplayInfo>) override { return 0; }
+  int Destroy() override { return 0; }
+  int SendMouseCommand(RemoteAction action, int, uint64_t) override {
+    if (action.type != ControlType::mouse || action.m.relative) return 0;
+    InputEvent event;
+    event.x = action.m.x;
+    event.y = action.m.y;
+    switch (action.m.flag) {
+      case MouseFlag::move: event.kind = InputEvent::Kind::kMouseMove; break;
+      case MouseFlag::left_down: event.kind = InputEvent::Kind::kMouseDown; break;
+      case MouseFlag::left_up: event.kind = InputEvent::Kind::kMouseUp; break;
+      default: return 0;
+    }
+    Inputs().Push(event);
+    return 0;
+  }
+  unsigned ReleasePressedButtons(unsigned mask) override { return mask; }
+};
+
+class RecordingKeyboardCapturer final : public KeyboardCapturer {
+ public:
+  // Không cài hook: bên điều khiển của smoke gửi phím bằng driver, không đọc bàn phím thật.
+  int Hook(OnKeyAction, void*) override { return 0; }
+  int Unhook() override { return 0; }
+  int SendKeyboardCommand(int key_code, bool is_down, uint32_t, bool) override {
+    InputEvent event;
+    event.kind = InputEvent::Kind::kKey;
+    event.key_code = key_code;
+    event.key_down = is_down;
+    Inputs().Push(event);
+    return 0;
+  }
+};
+
+}  // namespace
+
+bool Active() { return CurrentState().active; }
+
+const Config& CurrentConfig() { return CurrentState().config; }
+
+InputLog& Inputs() {
+  static InputLog log;
+  return log;
+}
+
+void WriteReport(const Report& report) {
+  const auto path = platform::TestProfilePath(std::string(kReportFile).c_str());
+  if (path.empty()) return;
+  auto temporary = path;
+  temporary += ".tmp";
+  {
+    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+    if (!file) return;
+    file << ReportJson(report);
+    if (!file.flush()) return;
+  }
+  std::error_code error;
+  std::filesystem::rename(temporary, path, error);
+  if (error) LOG_WARN("Release smoke report write failed: {}", error.message());
+}
+
+void Prepare(const std::filesystem::path& lan_directory) {
+  if (!Active()) return;
+  const auto& config = CurrentConfig();
+  try {
+    lan::RestrictLocalInterfaces(config.address);
+    if (config.role != Role::kHost) return;
+    lan::Identity identity(lan_directory);
+    identity.Load();
+    identity.SetPassword(config.password, lan::Identity::RegisterPassword(config.password));
+    identity.SaveListenerMode(false, {{config.address, config.port}});
+  } catch (const std::exception& error) {
+    // Lỗi của kho danh tính không chứa mật khẩu; driver sẽ báo hỏng vì không nghe được.
+    LOG_ERROR("Release smoke LAN preparation failed: {}", error.what());
+  }
+}
+
+ScreenCapturer* NewScreenCapturer() {
+  if (!Active()) return nullptr;
+  const auto& config = CurrentConfig();
+  return new SyntheticScreenCapturer(config.width, config.height, config.fps);
+}
+
+MouseController* NewMouseController() { return Active() ? new RecordingMouseController() : nullptr; }
+
+KeyboardCapturer* NewKeyboardCapturer() { return Active() ? new RecordingKeyboardCapturer() : nullptr; }
+
+bool IsSynthetic(const ScreenCapturer* capturer) {
+  return dynamic_cast<const SyntheticScreenCapturer*>(capturer) != nullptr;
+}
+
+bool IsRecording(const MouseController* controller) {
+  return dynamic_cast<const RecordingMouseController*>(controller) != nullptr;
+}
+
+bool IsRecording(const KeyboardCapturer* capturer) {
+  return dynamic_cast<const RecordingKeyboardCapturer*>(capturer) != nullptr;
+}
+
+}  // namespace crossdesk::release_smoke

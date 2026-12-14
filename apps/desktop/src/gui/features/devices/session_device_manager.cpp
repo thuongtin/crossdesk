@@ -17,6 +17,7 @@
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 #include "runtime/privacy_session_policy.h"
+#include "runtime/test_release_smoke.h"
 #include "speaker_capturer_factory.h"
 #if defined(__linux__) && !defined(__OHOS__)
 #include "platform/linux/screen_capturer/screen_capturer_linux.h"
@@ -161,9 +162,11 @@ void SessionDeviceManager::Initialize() {
 #endif
   screen_capturer_factory_ = new ScreenCapturerFactory();
   device_controller_factory_ = new DeviceControllerFactory();
-  keyboard_capturer_ =
-      static_cast<KeyboardCapturer *>(device_controller_factory_->Create(
-          DeviceControllerFactory::Device::Keyboard));
+  // The release smoke records keys instead of hooking the real keyboard.
+  keyboard_capturer_ = release_smoke::Active()
+      ? release_smoke::NewKeyboardCapturer()
+      : static_cast<KeyboardCapturer *>(device_controller_factory_->Create(
+            DeviceControllerFactory::Device::Keyboard));
   if (keyboard_capturer_) {
     keyboard_capturer_->SetTextCallback([this](std::string text) {
       if (captured_keyboard_inputs_.PushText(std::move(text)) && keyboard_wakeup_)
@@ -177,16 +180,22 @@ int SessionDeviceManager::EnsureCaptureReady() {
 }
 
 int SessionDeviceManager::InitializeScreenCapturer() {
+  // The release smoke streams synthetic frames: it needs no screen permission
+  // and must never capture or reshape the owner's real displays.
+  const bool synthetic = release_smoke::Active();
 #ifdef __APPLE__
-  if (!owner_.EnsureMacScreenRecordingPermission()) {
-    return -1;
+  if (!synthetic) {
+    if (!owner_.EnsureMacScreenRecordingPermission()) {
+      return -1;
+    }
+    headless_display_.Update(owner_.config_center_->IsAutoVirtualDisplay(), false);
   }
-  headless_display_.Update(owner_.config_center_->IsAutoVirtualDisplay(), false);
 #endif
 
   if (!screen_capturer_) {
-    screen_capturer_ =
-        static_cast<ScreenCapturer *>(screen_capturer_factory_->Create());
+    screen_capturer_ = synthetic
+        ? release_smoke::NewScreenCapturer()
+        : static_cast<ScreenCapturer *>(screen_capturer_factory_->Create());
   }
   screen_capturer_->SetPrivacyController(&owner_.privacy_);
 #ifdef _WIN32
@@ -291,8 +300,9 @@ int SessionDeviceManager::InitializeScreenCapturer() {
           if (send_frame && PrivacySessionPolicy::IsWebController(remote_id)) {
             if (!web_frame) {
               web_frame = frame;
-              auto* windows = static_cast<ScreenCapturerWin*>(screen_capturer_);
-              web_frame_ready = windows->PrepareWebCursorFrame(stream_id, *web_frame);
+              auto* windows = dynamic_cast<ScreenCapturerWin*>(screen_capturer_);
+              web_frame_ready =
+                  windows && windows->PrepareWebCursorFrame(stream_id, *web_frame);
             }
             if (web_frame_ready) output = &*web_frame;
           }
@@ -366,7 +376,7 @@ bool SessionDeviceManager::ShouldCaptureCursor() const {
 int SessionDeviceManager::StartScreenCapturer() {
   capture_start_failure_ = CaptureState::failed;
 #ifdef __APPLE__
-  if (!owner_.EnsureMacScreenRecordingPermission()) {
+  if (!release_smoke::Active() && !owner_.EnsureMacScreenRecordingPermission()) {
     capture_start_failure_ = CaptureState::permission_denied;
     return -1;
   }
@@ -401,11 +411,16 @@ int SessionDeviceManager::StopScreenCapturer() {
   if (screen_capturer_) {
     if (!capture_stop_pending_) LOG_INFO("Stop screen capturer");
 #ifdef _WIN32
-    const auto result = static_cast<ScreenCapturerWin*>(screen_capturer_)->TryStop();
-    capture_stop_pending_ = !result.has_value();
-    if (capture_stop_pending_) return 1;
-    // The task has ended even if the backend reported a cleanup error.
-    if (*result != 0) LOG_WARN("Screen capturer stop failed: {}", *result);
+    if (auto* windows = dynamic_cast<ScreenCapturerWin*>(screen_capturer_)) {
+      const auto result = windows->TryStop();
+      capture_stop_pending_ = !result.has_value();
+      if (capture_stop_pending_) return 1;
+      // The task has ended even if the backend reported a cleanup error.
+      if (*result != 0) LOG_WARN("Screen capturer stop failed: {}", *result);
+    } else if (const int ret = screen_capturer_->Stop(); ret != 0) {
+      LOG_WARN("Screen capturer stop failed: {}", ret);
+      return ret;
+    }
 #else
     const int ret = screen_capturer_->Stop();
     if (ret != 0) {
@@ -496,7 +511,8 @@ std::string SessionDeviceManager::SendServiceMouseCommand(int x, int y,
 #endif
 
 void SessionDeviceManager::StartSpeakerCapturer() {
-  if (owner_.unattended_host_) return;
+  // The release smoke never records the machine's real audio.
+  if (owner_.unattended_host_ || release_smoke::Active()) return;
   speaker_capture_.SetEnabled(true);
 }
 
@@ -546,8 +562,10 @@ void SessionDeviceManager::SetDisplayInfoList(std::vector<DisplayInfo> displays)
 }
 
 int SessionDeviceManager::StartMouseController() {
+  // The release smoke records pointer input instead of injecting it.
+  const bool recording = release_smoke::Active();
 #ifdef __APPLE__
-  if (!owner_.EnsureMacAccessibilityPermission()) {
+  if (!recording && !owner_.EnsureMacAccessibilityPermission()) {
     return -1;
   }
 #endif
@@ -573,9 +591,10 @@ int SessionDeviceManager::StartMouseController() {
 
   SyncDisplayInfo();
   std::lock_guard lock(mouse_controller_mutex_);
-  mouse_controller_ =
-      static_cast<MouseController *>(device_controller_factory_->Create(
-          DeviceControllerFactory::Device::Mouse));
+  mouse_controller_ = recording
+      ? release_smoke::NewMouseController()
+      : static_cast<MouseController *>(device_controller_factory_->Create(
+            DeviceControllerFactory::Device::Mouse));
   if (!mouse_controller_) {
     LOG_ERROR("Create mouse controller failed");
     return -1;
@@ -619,7 +638,7 @@ int SessionDeviceManager::StartKeyboardCapturer() {
 #endif
 
 #ifdef __APPLE__
-  if (!owner_.EnsureMacAccessibilityPermission()) {
+  if (!release_smoke::Active() && !owner_.EnsureMacAccessibilityPermission()) {
     owner_.keyboard_capturer_uses_window_events_ = true;
     return 0;
   }
@@ -861,7 +880,7 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) 
   // Decide on the device thread from the current controllers. Never hold
   // the connection lock across Stop(): the last frame callback also takes it.
 #ifdef __APPLE__
-  if (screen_capturer_) {
+  if (screen_capturer_ && !release_smoke::Active()) {
     headless_display_.Update(owner_.config_center_->IsAutoVirtualDisplay(),
                              capture_needed || owner_.screen_capturer_is_started_, capture_rate);
   }

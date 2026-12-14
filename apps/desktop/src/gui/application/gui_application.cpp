@@ -62,6 +62,7 @@
 #include "features/input/stream_keyboard_focus.h"
 #include "drop_directory.h"
 #include "common/test_profile.h"
+#include "features/clipboard/local_clipboard.h"
 #include "filesystem_utf8.h"
 #include "localization.h"
 #include "platform.h"
@@ -76,6 +77,7 @@
 #include "runtime/privacy_control_state.h"
 #include "runtime/display_window_frame.h"
 #include "runtime/test_frame_export.h"
+#include "runtime/test_release_smoke.h"
 #if _WIN32
 #include <windows.h>
 
@@ -1918,6 +1920,8 @@ int GuiApplication::Run(bool login_launch) {
         (reason.empty() ? autostart_migration_error : reason) + " " + retry));
   }
 #endif
+  // Release smoke only: pin LAN to the configured address before it binds.
+  release_smoke::Prepare(LanDirectory());
   InitializeLan();
 #ifndef __OHOS__
   ui_->activation_receiver = std::move(activation_receiver);
@@ -2692,7 +2696,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     main->hide();
   });
   main->on_copy_local_id([this] {
-    if (!SDL_SetClipboardText(client_id_)) {
+    if (!local_clipboard::SetText(client_id_)) {
       LOG_WARN("Copy local id failed: {}", SDL_GetError());
       return false;
     }
@@ -2812,7 +2816,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     }
   });
   main->on_lan_copy_text([this](slint::SharedString value) {
-    if (!SDL_SetClipboardText(std::string(value).c_str())) {
+    if (!local_clipboard::SetText(std::string(value).c_str())) {
       lan_error_ = "Cannot copy text";
       return false;
     }
@@ -3111,7 +3115,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_copy_diagnostics([this] {
-    return SDL_SetClipboardText(DiagnosticReport().c_str());
+    return local_clipboard::SetText(DiagnosticReport().c_str());
   });
   main->on_export_diagnostic_logs([this] { ExportDiagnosticLogs(); });
   main->on_dismiss_release_welcome([this] {
@@ -3982,6 +3986,8 @@ void GuiApplication::Tick() {
   }
   // Test profile only: export rendered frames when the GUI fuzzer asks (test_frame_export.h).
   if (platform::TestProfileActive()) test_frame_export::Poll(ui_->main->window(), ui_->wall->window());
+  // Release smoke only (test_release_smoke.h): drive the two-instance session.
+  if (release_smoke::Active()) TestReleaseSmoke::Poll(*this);
   if (ui_->proxy_check.valid() && ui_->proxy_check.wait_for(0ms) == std::future_status::ready) {
     const int code = ui_->proxy_check.get();
     auto& window = ui_->Window(ui_->proxy_check_gallery);
@@ -7080,7 +7086,7 @@ void GuiApplication::BindTrustedDeviceCallbacks(bool gallery_window) {
     try {
       if (copying) {
         const auto text = trusted_devices_->PairingInfo(client_id_, GetHostName());
-        if (SDL_SetClipboardText(text.c_str()))
+        if (local_clipboard::SetText(text.c_str()))
           main->set_trust_copy_notice(message("配对信息已复制。"));
         else set_error("无法访问剪贴板，请重试。");
       } else if (action == "import") {

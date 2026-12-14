@@ -4,6 +4,7 @@
 #include <shared_mutex>
 
 #include "clipboard.h"
+#include "features/clipboard/local_clipboard.h"
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 
@@ -203,7 +204,7 @@ void ClipboardController::ApplyPendingFiles() {
   const auto reject = [&] { if (session) session->transfer->CancelReceive(pending->token); };
 #ifdef _WIN32
   // This also protects the first local copy before polling has a baseline.
-  if (pending->queued_sequence != Clipboard::ChangeCount()) { reject(); return; }
+  if (pending->queued_sequence != local_clipboard::ChangeCount()) { reject(); return; }
 #endif
   // Observe a local copy even when SDL has not delivered its notification yet.
   HandleLocalUpdate();
@@ -219,7 +220,7 @@ void ClipboardController::ApplyPendingFiles() {
 #ifdef _WIN32
   // A busy clipboard may have prevented HandleLocalUpdate from sampling a
   // newer local copy. Keep that copy even when its formats are still locked.
-  if (const auto sequence = Clipboard::ChangeCount(); sequence && sampled_change_ != sequence) {
+  if (const auto sequence = local_clipboard::ChangeCount(); sequence && sampled_change_ != sequence) {
     reject();
     return;
   }
@@ -228,7 +229,7 @@ void ClipboardController::ApplyPendingFiles() {
       !session->transfer->Current(pending->token)) { reject(); return; }
   ClearFileOffer();
   Clipboard::FileOfferError error = Clipboard::FileOfferError::PublishFailed;
-  if (!Clipboard::SetFileOffer(pending->offer, &error)) {
+  if (!local_clipboard::SetFileOffer(pending->offer, &error)) {
     LOG_WARN("Failed to publish clipboard file offer");
     // Reject metadata without starting a download, but explain why this
     // receiver cannot paste instead of leaving its user with a silent failure.
@@ -270,7 +271,7 @@ void ClipboardController::ClearFileOffer() {
   if (const auto session = file_offer_->session.lock())
     session->transfer->CancelReceive(file_offer_->token);
   file_offer_->offer->Cancel();
-  Clipboard::ClearFileOffer();
+  local_clipboard::ClearFileOffer();
   file_offer_.reset();
 #endif
 }

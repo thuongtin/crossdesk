@@ -10,6 +10,7 @@
 #include <shared_mutex>
 #include <string>
 
+#include "common/test_profile.h"
 #include "rd_log.h"
 
 #if _WIN32
@@ -111,7 +112,8 @@ void GuiRuntime::HandleWindowsServiceIntegration() {
   static unsigned int last_logged_service_error_code = 0;
   static std::string last_logged_service_error;
 
-  if (!is_server_mode_) {
+  // An isolated test profile never queries or commands the installed service.
+  if (!is_server_mode_ || platform::TestProfileActive()) {
     ResetLocalWindowsServiceState(true);
     return;
   }

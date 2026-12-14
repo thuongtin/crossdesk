@@ -58,6 +58,14 @@ function Write-SignalingSkip {
     error = $Reason } | ConvertTo-Json | Set-Content -Path $Path -Encoding ASCII
 }
 
+# Báo cáo smoke phát hành khi script không chạy hoặc không tự ghi được; build_windows.sh và gate coi là trượt.
+function Write-SmokeFailure {
+  param([string]$Path, [string]$Reason, [bool]$Skipped)
+  Write-Step "WARNING: the release smoke did not pass: $Reason"
+  [ordered]@{ format = 1; platform = "windows"; ok = $false; skipped = $Skipped
+    error = $Reason } | ConvertTo-Json | Set-Content -Path $Path -Encoding ASCII
+}
+
 # crossdesk.exe đòi quyền admin (manifest requireAdministrator) và bước kiểm thêm một rule firewall
 # tạm, nên bản publish cần phiên SSH elevated. Kiểm ngay từ đầu để không mất cả lượt build.
 if ($RequireSignalingCheck -and !(Test-Elevated)) {
@@ -296,5 +304,61 @@ if (!(Test-Path -PathType Leaf $probeHeader) -or
       Invoke-Native netsh @("advfirewall", "firewall", "delete", "rule", "name=$ruleName") | Out-Null
     }
     Remove-Item -Recurse -Force $probeDir -ErrorAction SilentlyContinue
+  }
+}
+
+# Hai bản sao của app vừa build nối với nhau qua IP LAN của máy này (docs/VERIFY.md, mục smoke phát
+# hành): bên điều khiển phải giải mã đủ khung đúng kích thước của màn hình tổng hợp, host phải nhận đủ
+# kịch bản input, và một chuỗi phải đi qua clipboard theo cả hai chiều. Mỗi bản chạy trong hồ sơ kiểm
+# thử riêng, không chạm CrossDesk đã cài, service, clipboard hay thiết bị thật. Bước này không thêm,
+# sửa hay tắt rule tường lửa nào: script chụp các rule gắn với đúng exe và tiến trình hộp thoại tường
+# lửa trước và sau lượt chạy; rule Windows tự sinh cho exe đó bị xoá và lượt chạy hỏng. Script tự dừng
+# hai app khi quá hạn; taskkill sau 600 giây là hạn giờ cứng cuối cùng. Kết quả chỉ ghi vào
+# release-smoke-windows.json; build_windows.sh đọc tệp đó và quyết định có dừng bản phát hành hay không.
+Write-Step "Connecting two isolated copies of the built app (release smoke)"
+$smokeReport = Join-Path $out "release-smoke-windows.json"
+$smokeLog = Join-Path $out "release-smoke.log"
+$smokeScript = Join-Path $src "scripts\verify\release_smoke.py"
+$python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (!(Test-Path -PathType Leaf $smokeScript)) {
+  # Commit cũ (dry-run với --ref) chưa có smoke phát hành.
+  Write-SmokeFailure $smokeReport "this commit has no release smoke" $true
+} elseif (!$python) {
+  Write-SmokeFailure $smokeReport "python is not on PATH on the Windows builder" $true
+} elseif (!(Test-Elevated)) {
+  Write-SmokeFailure $smokeReport "the Windows build account is not elevated; crossdesk.exe requires administrator rights" $true
+} else {
+  $smokeDir = Join-Path $out "smoke-probe"
+  # Log của hai app nằm ngoài out, để không theo bộ cài về máy chạy release.
+  $smokeLogs = Join-Path $Root "release-smoke\$Version"
+  Remove-Item -Recurse -Force $smokeLogs -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+  Get-ChildItem -Path $gate -File | ForEach-Object { Copy-Item $_.FullName $smokeDir }
+  try {
+    $smokeArguments = @("-I", "`"$smokeScript`"", "--binary", "`"$(Join-Path $smokeDir 'crossdesk.exe')`"",
+      "--version", $Version, "--report", "`"$smokeReport`"", "--out", "`"$smokeLogs`"")
+    $process = Start-Process -FilePath $python.Source -ArgumentList $smokeArguments `
+      -WorkingDirectory $smokeDir -NoNewWindow -PassThru `
+      -RedirectStandardOutput $smokeLog -RedirectStandardError "$smokeLog.stderr"
+    # Giữ handle ngay từ đầu, nếu không PowerShell 5.1 trả ExitCode rỗng sau khi tiến trình thoát.
+    $null = $process.Handle
+    if ($process.WaitForExit(600000)) {
+      Write-Step "Release smoke exit code $($process.ExitCode)"
+      if (!(Test-Path $smokeReport)) {
+        Write-SmokeFailure $smokeReport "the release smoke wrote no report" $false
+      }
+    } else {
+      & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null
+      $process.WaitForExit()
+      Write-SmokeFailure $smokeReport "the release smoke did not finish within 600 seconds" $false
+    }
+  } catch {
+    # Không để lỗi của bước kiểm làm mất bộ cài đã build; báo cáo ghi lại là trượt.
+    Write-SmokeFailure $smokeReport "the release smoke could not start: $($_.Exception.Message)" $false
+  } finally {
+    Remove-Item -Recurse -Force $smokeDir -ErrorAction SilentlyContinue
+  }
+  if (Test-Path $smokeLog) {
+    Get-Content $smokeLog | ForEach-Object { Write-Host $_ }
   }
 }

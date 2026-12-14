@@ -367,6 +367,36 @@ else
     log "WARNING: the macOS app cannot reach the signaling server; see gate/signaling/macos.json"
 fi
 
+# Hai bản sao của app vừa đóng gói nối với nhau qua IP LAN của máy này (docs/VERIFY.md, mục smoke phát
+# hành): bên điều khiển phải giải mã đủ khung đúng kích thước của màn hình tổng hợp, host phải nhận đủ
+# kịch bản input, và một chuỗi phải đi qua clipboard theo cả hai chiều. Mỗi bản chạy trong hồ sơ kiểm thử
+# riêng, không chạm CrossDesk đã cài, clipboard hay thiết bị thật. Script tự dừng hai app khi quá hạn;
+# perl alarm là hạn giờ cứng cuối cùng (SIGALRM tới thẳng script, script vẫn dừng app và ghi báo cáo).
+# Commit cũ (dry-run với --ref) chưa có smoke: ghi báo cáo "chưa chạy" để gate trượt đúng lý do.
+mkdir -p "$DIST_DIR/gate/release-smoke"
+RELEASE_SMOKE_REPORT="$DIST_DIR/gate/release-smoke/macos.json"
+RELEASE_SMOKE_LOGS="$BUILD_ROOT/release-smoke/macos"
+rm -rf "$RELEASE_SMOKE_REPORT" "$DIST_DIR/gate/release-smoke/macos.log" "$RELEASE_SMOKE_LOGS"
+release_smoke_status=0
+if [[ -f "$SRC_DIR/scripts/verify/release_smoke.py" ]]; then
+    log "Connecting two isolated copies of the packaged app (release smoke)"
+    perl -e 'alarm shift; exec @ARGV' 600 python3 -I "$SRC_DIR/scripts/verify/release_smoke.py" \
+        --binary "$APP_PATH/Contents/MacOS/CrossDesk" --version "$APP_VERSION" \
+        --report "$RELEASE_SMOKE_REPORT" --out "$RELEASE_SMOKE_LOGS" 2>&1 |
+        redact | tee "$DIST_DIR/gate/release-smoke/macos.log" || release_smoke_status=$?
+else
+    log "WARNING: this commit has no release smoke; it did not run"
+    printf '{"format": 1, "platform": "macos", "ok": false, "skipped": true, "error": "this commit has no release smoke"}\n' \
+        >"$RELEASE_SMOKE_REPORT"
+fi
+if [[ "$release_smoke_status" -eq 0 ]] && release_smoke_passed "$RELEASE_SMOKE_REPORT"; then
+    log "macOS release smoke passed"
+else
+    [[ "$MODE" == "publish" ]] &&
+        die "Two copies of the macOS app failed the release smoke; see gate/release-smoke/macos.log"
+    log "WARNING: two copies of the macOS app failed the release smoke; see gate/release-smoke/macos.log"
+fi
+
 # macOS Installer so phiên bản theo CFBundleVersion và pkg-ref, mà Apple chỉ đọc tối đa ba số
 # nguyên. pkg_arm64.sh vì vậy ghi tag v<MAJOR>.<MINOR>.<PATCH>-<BUILD>-<ngày hoặc hậu tố> thành
 # <MAJOR>.<MINOR>.<PATCH*1000+BUILD> (v1.7.7-3-20261126 thành 1.7.7003), lớn hơn 1.7.7 mà macOS
