@@ -21,6 +21,8 @@ SCENARIOS = [
               "      kFullSourceScale * StreamScale(view.source, {})) return view.area;\n")], None),
     ("cpp/session_viewport_test", 19, "bound without the spare pixel (rounding blurs text by two pixels)",
      [replace(VIEWPORT, "return std::min(pixels | 1, 16383);", "return std::min(pixels, 16383);")], None),
+    ("cpp/session_viewport_test", 19, "exact side computed as 244.99999 (the stream loses two pixels)",
+     [replace(VIEWPORT, "int(pixels * scale + 1e-6) + 1", "int(pixels * scale) + 1")], None),
     ("cpp/session_viewport_test", 19, "bound above the limit the host accepts",
      [replace(VIEWPORT, "return std::min(pixels | 1, 16383);", "return pixels * 8 | 1;")], None),
     ("cpp/session_viewport_test", 19, "tiny window that asks for a size hardware encoders reject",

@@ -75,8 +75,9 @@ inline Size Needed(const View& view) {
   const bool native = fitted >= kFullSourceScale * full;
   const double scale = native ? full : fitted;
   const Size limit = native ? view.source : view.area;
-  return {std::min(limit.width, int(view.source.width * scale) + 1),
-          std::min(limit.height, int(view.source.height * scale) + 1)};
+  // Cạnh ra đúng số nguyên có thể tính thành 244.99999, nên cộng một chút trước khi lấy phần nguyên.
+  const auto side = [&](int pixels, int most) { return std::min(most, int(pixels * scale + 1e-6) + 1); };
+  return {side(view.source.width, limit.width), side(view.source.height, limit.height)};
 }
 
 // Giới hạn nhỏ nhất đủ cho mọi vùng đang hiện; {} là không giới hạn. nullopt khi không có vùng nào

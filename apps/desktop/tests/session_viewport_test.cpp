@@ -129,6 +129,9 @@ bool Examples() {
   const std::vector<View> letterboxed{{{1280, 450}, {3840, 2160}}, {{800, 900}, {3840, 2160}}};
   ok &= Expect(Bound(letterboxed) && HostStream({3840, 2160}, *Bound(letterboxed)) == std::pair(800, 450),
                "letterbox margins must not ask for pixels nobody sees");
+  // Cạnh thứ hai ra đúng số nguyên (900 * 392 / 1440 = 245): sai số dấu phẩy động không được làm hụt pixel.
+  ok &= CheckBound({{{392, 942}, {1440, 900}}}, *Bound({{{392, 942}, {1440, 900}}}), "exact letterbox");
+  ok &= CheckBound({{{3506, 738}, {3440, 1440}}}, *Bound({{{3506, 738}, {3440, 1440}}}), "exact pillarbox");
   // Cửa sổ thu rất bé: không xin khung nhỏ tới mức bộ mã hoá phần cứng từ chối.
   const std::vector<View> tiny{{{40, 20}, {3840, 2160}}};
   ok &= Expect(Bound(tiny) && HostStream({3840, 2160}, *Bound(tiny)) == std::pair(320, 180),
