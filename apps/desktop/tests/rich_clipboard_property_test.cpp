@@ -25,7 +25,9 @@
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
 //    F5 SelectionHtml của CF_HTML chỉ giữ phần đầu tài liệu tới thẻ body, thẻ tổ tiên còn mở
 //       quanh vùng chọn và vùng chọn; chữ và phần tử ngoài vùng chọn bị bỏ; cấu trúc quá sâu
-//       hay không rõ vị trí fragment thì chỉ trả fragment.
+//       hay không rõ vị trí fragment thì chỉ trả fragment; ô bảng, hàng, mục danh sách và đoạn
+//       văn thiếu thẻ đóng không bị mở lại khi thẻ mở kế tiếp (kể cả thẻ đầu vùng chọn) đã đóng
+//       ngầm chúng.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
 //       BI_BITFIELDS header 40, DIB 8 bit có bảng màu và DIB lưu từ trên xuống (chiều cao âm)
 //       đều đọc đúng.
@@ -407,6 +409,73 @@ std::string SelectionOf(std::string_view document) {
   return rc::SelectionHtml(rc::DecodeCfHtml(rc::EncodeCfHtml(document)));
 }
 
+// Ô bảng, hàng, mục danh sách và đoạn văn thiếu thẻ đóng: thẻ mở kế tiếp đóng ngầm chúng,
+// nên chỉ tổ tiên thật của vùng chọn được mở lại. Vùng chọn hoặc nằm trong thẻ cuối, hoặc bắt
+// đầu bằng chính thẻ mở kế tiếp.
+void TestOmittedEndTags(std::mt19937& random) {
+  const std::string start(rc::kStartMarker), end(rc::kEndMarker);
+  CHECK(SelectionOf("<html><body><table><tr><td>Old" + start + "<td>New</td>" + end +
+                    "</tr></table></body></html>") ==
+            "<html><body><table><tr><td>New</td></tr></table></body></html>",
+        "F5 a selection starting with a cell after an omitted </td> adds no empty cell");
+  CHECK(SelectionOf("<!DOCTYPE html><html><body><p>a<table><tr><td>" + start + "x" + end) ==
+                "<!DOCTYPE html><html><body><table><tr><td>x</td></tr></table></body></html>" &&
+            SelectionOf("<html><body><p>a<table><tr><td>" + start + "x" + end) ==
+                "<html><body><p><table><tr><td>x</td></tr></table></p></body></html>",
+        "F5 <table> closes an open <p> only outside quirks mode");
+  const auto maybe = [&](const std::string& close) { return Chance(random, 50) ? close : ""; };
+  for (int round = 0; round < 300; ++round) {
+    const int kind = Pick(random, 0, 2);
+    // sibling và closer: thẻ mở và thẻ đóng (có thể bỏ) của phần tử lặp lại quanh vùng chọn.
+    std::string document = "<html><body>", ancestors, closes;
+    const auto open = [&](const std::string& tag, const std::string& name) {
+      document += tag;
+      ancestors += tag;
+      closes = "</" + name + ">" + closes;
+    };
+    std::string sibling = "<li>", closer = "</li>";
+    if (kind == 0) {
+      open(Chance(random, 50) ? "<table border=1>" : "<table>", "table");
+      if (Chance(random, 50)) open("<tbody>", "tbody");
+      for (auto rows = Pick(random, 0, 2); rows; --rows) {
+        document += "<tr>";
+        for (auto cells = Pick(random, 1, 3); cells; --cells) {
+          const bool header = Chance(random, 50);
+          document += (header ? "<th>" : "<td>") + SafeText(random, 6) + maybe(header ? "</th>" : "</td>");
+        }
+        document += maybe("</tr>");
+      }
+      open("<tr>", "tr");
+      sibling = Chance(random, 50) ? "<td>" : "<th>";
+      closer = sibling == "<td>" ? "</td>" : "</th>";
+    } else if (kind == 1) {
+      const bool ordered = Chance(random, 50);
+      open(ordered ? "<ol>" : "<ul>", ordered ? "ol" : "ul");
+    } else {
+      open("<div>", "div");
+      sibling = "<p>";
+      closer = "</p>";
+    }
+    for (auto before = Pick(random, 0, 3); before; --before)
+      document += sibling + SafeText(random, 6) + maybe(closer);
+    const auto text = SafeText(random, Pick(random, 1, 20));
+    std::string fragment;
+    if (Chance(random, 50)) {
+      // Vùng chọn nằm trong phần tử cuối: phần tử đó là tổ tiên.
+      open(sibling, closer.substr(2, closer.size() - 3));
+      fragment = text;
+    } else {
+      // Vùng chọn bắt đầu bằng phần tử kế tiếp; với đoạn văn có thể là khối khác cũng đóng <p>.
+      static const char* const kParagraphClosers[] = {"<p>", "<div>", "<h2>", "<ul><li>"};
+      const std::string lead = kind == 2 ? kParagraphClosers[Pick(random, 0, 3)] : sibling;
+      fragment = (Chance(random, 30) ? " <!-- x -->" : "") + lead + text;
+    }
+    document += start + fragment + end + closes + "</body></html>";
+    CHECK(SelectionOf(document) == "<html><body>" + ancestors + fragment + closes + "</body></html>",
+          "F5 omitted end tags are closed before the selection: " + document);
+  }
+}
+
 void TestSelectionHtml(std::mt19937& random) {
   const std::string start(rc::kStartMarker), end(rc::kEndMarker);
   CHECK(SelectionOf("<html><body>Draft: " + start + "<b>Final</b>" + end + " notes</body></html>") ==
@@ -443,10 +512,17 @@ void TestSelectionHtml(std::mt19937& random) {
       prefix += "<head><meta charset=\"utf-8\"><title>a<b</title><style>p > b{}</style></head>";
     prefix += Chance(random, 50) ? "<body>" : "<body class=\"x\" title=\"1 > 0\">";
     std::string document = prefix, opened, closed;
+    bool cell = false, item = false;
     for (auto depth = Pick(random, 0, 5); depth; --depth) {
       for (auto noise = Pick(random, 0, 2); noise; --noise)
         document += kNoise[Pick(random, 0, std::size(kNoise) - 1)] + SafeText(random, 6);
-      const auto& [tag, name] = kAncestors[Pick(random, 0, std::size(kAncestors) - 1)];
+      auto pick = Pick(random, 0, std::size(kAncestors) - 1);
+      // <td> trong <td> hay <li> trong <li> đóng ngầm thẻ ngoài (phần thẻ đóng bị bỏ bên dưới
+      // kiểm tra riêng), nên ở đây mỗi loại chỉ mở một lần.
+      if ((pick == 1 && cell) || (pick == 5 && item)) pick = 0;
+      cell = cell || pick == 1;
+      item = item || pick == 5;
+      const auto& [tag, name] = kAncestors[pick];
       document += tag;
       opened += tag;
       closed = "</" + std::string(name) + ">" + closed;
@@ -463,6 +539,7 @@ void TestSelectionHtml(std::mt19937& random) {
               (selection.empty() || rc::ValidUtf8(selection, rc::kMaxHtmlBytes)),
           "F5 damaged CF_HTML gives a valid selection around the fragment");
   }
+  TestOmittedEndTags(random);
 }
 
 std::vector<uint32_t> CodePoints(std::string_view text) {

@@ -461,6 +461,57 @@ inline bool VoidElement(std::string_view name) {
 
 inline constexpr size_t kMaxSelectionDepth = 256;
 
+// Một thẻ còn mở quanh vùng chọn: tên viết thường và nguyên văn thẻ mở.
+struct SelectionTag {
+  std::string name;
+  std::string_view tag;
+};
+
+// Số thẻ còn mở sau khi thẻ mở `name` đóng ngầm các thẻ trước nó. HTML cho phép bỏ thẻ đóng
+// của ô bảng, hàng, nhóm hàng, mục danh sách, mục định nghĩa, option và đoạn văn: thẻ mở kế
+// tiếp đóng thẻ đó cùng mọi thẻ con còn mở. Đây là bản rút gọn quy tắc của HTML, đủ cho HTML
+// mà trình duyệt và ứng dụng văn phòng đặt vào clipboard. quirks: tài liệu không có DOCTYPE,
+// khi đó <table> không đóng <p>.
+inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::string_view name,
+                                bool quirks) {
+  using Names = std::initializer_list<std::string_view>;
+  const auto in = [](std::string_view value, Names names) {
+    return std::find(names.begin(), names.end(), value) != names.end();
+  };
+  // Tìm từ trong ra ngoài, dừng ở thẻ chặn đầu tiên; trả độ sâu của thẻ ngoài cùng bị đóng.
+  const auto close = [&](Names closes, Names stops) {
+    size_t depth = open.size();
+    for (size_t i = open.size(); i > 0; --i) {
+      if (in(open[i - 1].name, stops)) break;
+      if (in(open[i - 1].name, closes)) depth = i - 1;
+    }
+    return depth;
+  };
+  const Names table_sections = {"table", "tbody", "thead", "tfoot"};
+  if (in(name, {"td", "th"}))
+    return close({"td", "th", "colgroup", "caption"}, {"tr", "table", "tbody", "thead", "tfoot"});
+  if (name == "tr") return close({"tr", "td", "th", "colgroup", "caption"}, table_sections);
+  if (in(name, {"tbody", "thead", "tfoot"}))
+    return close({"tbody", "thead", "tfoot", "tr", "td", "th", "colgroup", "caption"}, {"table"});
+  if (name == "option") return close({"option"}, {"select", "datalist", "optgroup"});
+  if (name == "optgroup") return close({"optgroup", "option"}, {"select", "datalist"});
+  size_t depth = open.size();
+  if (name == "li") depth = close({"li"}, {"ul", "ol", "menu", "table", "td", "th", "blockquote"});
+  if (in(name, {"dt", "dd"}))
+    depth = close({"dt", "dd"}, {"dl", "table", "td", "th", "blockquote"});
+  const bool closes_paragraph =
+      in(name, {"address", "article", "aside", "blockquote", "center", "dd", "details", "dialog",
+                "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form",
+                "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr", "li", "listing",
+                "main", "menu", "nav", "ol", "p", "pre", "search", "section", "summary", "ul",
+                "xmp"}) ||
+      (name == "table" && !quirks);
+  if (closes_paragraph)
+    depth = std::min(depth, close({"p"}, {"table", "td", "th", "caption", "button", "object",
+                                          "marquee", "applet", "template", "html"}));
+  return depth;
+}
+
 // HTML của đúng vùng chọn trong CF_HTML: giữ nguyên phần đầu tài liệu tới hết thẻ mở body
 // (head với CSS), các thẻ tổ tiên còn mở quanh fragment (ví dụ <table> của Excel), rồi
 // fragment và các thẻ đóng tương ứng. Nội dung ngoài vùng chọn bị bỏ, vì máy nhận dán cả
@@ -470,11 +521,8 @@ inline std::string SelectionHtml(const CfHtmlParts& parts) {
       parts.fragment_offset + parts.fragment.size() > parts.document.size())
     return parts.fragment;
   const std::string_view context(parts.document.data(), parts.fragment_offset);
-  struct OpenTag {
-    std::string name;
-    std::string_view tag;
-  };
-  std::vector<OpenTag> open;
+  const bool quirks = FindNoCase(context, "<!doctype") == std::string_view::npos;
+  std::vector<SelectionTag> open;
   size_t prefix_end = 0;
   bool body = false, html = false;
   // Thẻ mở body hoặc thẻ đóng head: mọi thứ tới đây là phần đầu giữ nguyên.
@@ -502,6 +550,8 @@ inline std::string SelectionHtml(const CfHtmlParts& parts) {
     if (name.empty()) continue;
     const auto end = TagEnd(context, i);
     if (end == std::string_view::npos) break;
+    // Thẻ mở đóng ngầm ô bảng, hàng, mục danh sách hay đoạn văn trước nó khi thẻ đóng bị bỏ.
+    if (!closing) open.resize(ImpliedCloseDepth(open, name, quirks));
     if (closing) {
       if (name == "head") {
         keep_prefix(end + 1);
@@ -526,6 +576,18 @@ inline std::string SelectionHtml(const CfHtmlParts& parts) {
       if (open.size() > kMaxSelectionDepth) return parts.fragment;
     }
     i = end;
+  }
+  // Vùng chọn bắt đầu bằng thẻ mở (ví dụ <td> ngay sau một ô thiếu </td>) cũng đóng ngầm các
+  // thẻ trước nó; các thẻ đó không còn là tổ tiên của vùng chọn.
+  const std::string_view fragment(parts.fragment), blank(" \t\r\n\f");
+  size_t lead = fragment.find_first_not_of(blank);
+  while (lead != std::string_view::npos && StartsWithNoCase(fragment, lead, "<!--")) {
+    const auto close = fragment.find("-->", lead + 4);
+    lead = close == std::string_view::npos ? close : fragment.find_first_not_of(blank, close + 3);
+  }
+  if (lead != std::string_view::npos && fragment[lead] == '<') {
+    const auto name = TagName(fragment, lead + 1);
+    if (!name.empty()) open.resize(ImpliedCloseDepth(open, name, quirks));
   }
   std::string out(context.substr(0, prefix_end));
   for (const auto& tag : open) out.append(tag.tag);
