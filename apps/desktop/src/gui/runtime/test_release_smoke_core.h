@@ -180,19 +180,31 @@ struct InputEvent {
   bool key_down = false;
 };
 
-// Phím 'K' theo mã virtual-key mà CrossDesk dùng trên dây.
-inline constexpr int kScriptKey = 0x4B;
-inline constexpr double kScriptX = 0.25;
+// Controller gửi tối đa kInputRounds vòng, mỗi vòng một phím và một vị trí click riêng. Nếu mọi
+// vòng giống nhau thì sự kiện của nhiều vòng hỏng ghép lại được thành một kịch bản đủ: host đảo
+// nhả và nhấn chuột ở mọi vòng vẫn đạt nhờ lần nhấn của vòng này và lần nhả của vòng sau.
+inline constexpr unsigned kInputRounds = 36;
 inline constexpr double kScriptY = 0.75;
 
-inline std::vector<InputEvent> ExpectedInput() {
+// Phím A-Z rồi 0-9 theo mã virtual-key mà CrossDesk dùng trên dây.
+inline int RoundKey(unsigned round) {
+  const unsigned slot = round % kInputRounds;
+  return slot < 26 ? 0x41 + static_cast<int>(slot) : 0x30 + static_cast<int>(slot - 26);
+}
+
+// 0.10 tới 0.80, cách nhau 0.02; không vị trí nào trùng kScriptY, nên host đảo trục vẫn trượt.
+inline double RoundX(unsigned round) { return 0.10 + 0.02 * static_cast<double>(round % kInputRounds); }
+
+inline std::vector<InputEvent> RoundInput(unsigned round) {
   using Kind = InputEvent::Kind;
+  const double x = RoundX(round);
+  const int key = RoundKey(round);
   return {
-      {Kind::kMouseMove, kScriptX, kScriptY, 0, false},
-      {Kind::kMouseDown, kScriptX, kScriptY, 0, false},
-      {Kind::kMouseUp, kScriptX, kScriptY, 0, false},
-      {Kind::kKey, 0, 0, kScriptKey, true},
-      {Kind::kKey, 0, 0, kScriptKey, false},
+      {Kind::kMouseMove, x, kScriptY, 0, false},
+      {Kind::kMouseDown, x, kScriptY, 0, false},
+      {Kind::kMouseUp, x, kScriptY, 0, false},
+      {Kind::kKey, 0, 0, key, true},
+      {Kind::kKey, 0, 0, key, false},
   };
 }
 
@@ -213,6 +225,14 @@ inline bool ContainsInOrder(const std::vector<InputEvent>& seen,
     if (next < expected.size() && SameEvent(event, expected[next])) ++next;
   }
   return next == expected.size();
+}
+
+// Đạt khi ít nhất một vòng tới host đủ và đúng thứ tự. Sự kiện của vòng khác không khớp phần tử
+// nào của vòng đang xét, nên chúng chỉ là nhiễu chen giữa chứ không lấp được chỗ thiếu.
+inline bool AnyRoundInOrder(const std::vector<InputEvent>& seen) {
+  for (unsigned round = 0; round < kInputRounds; ++round)
+    if (ContainsInOrder(seen, RoundInput(round))) return true;
+  return false;
 }
 
 // Thiết bị ghi lại đẩy từ luồng mạng, driver đọc từ luồng GUI.

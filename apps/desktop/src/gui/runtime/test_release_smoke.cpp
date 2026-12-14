@@ -1,11 +1,11 @@
 // Driver của cổng smoke phát hành (test_release_smoke.h), chạy trên luồng GUI mỗi tick.
 //
 // Host: kiểm thiết bị đang dùng đúng là bản tổng hợp và bản ghi lại, rồi mới mở listener LAN
-// trên đúng địa chỉ và cổng cấu hình. Host chỉ trả lời clipboard sau khi đã nhận đủ chuỗi
+// trên đúng địa chỉ và cổng cấu hình. Host chỉ trả lời clipboard sau khi đã nhận đủ một vòng
 // input mẫu, nên controller nhận được câu trả lời cũng là bằng chứng input đã tới host.
 //
-// Controller: nối LAN, gửi chuỗi input mẫu và text clipboard theo chu kỳ, đếm khung hình đã
-// giải mã; đạt khi đủ khung đúng kích thước và nhận được câu trả lời clipboard của host.
+// Controller: nối LAN, gửi từng vòng input mẫu và text clipboard theo chu kỳ, đếm khung hình
+// liền nhau đã giải mã; đạt khi đủ khung đúng kích thước và nhận được câu trả lời clipboard.
 //
 // Cả hai ghi smoke-report.json mỗi khi trạng thái đổi và tự thoát khi xong hoặc quá hạn.
 
@@ -172,9 +172,9 @@ class TestReleaseSmoke::Driver {
     const bool connected = !runtime_.ConnectedControllers().empty();
     if (connected) state_.controller_seen = report.connected = true;
 
-    const auto seen = release_smoke::Inputs().Snapshot();
     report.input_events = release_smoke::Inputs().Total();
-    report.input_ok = release_smoke::ContainsInOrder(seen, release_smoke::ExpectedInput());
+    // Nhật ký chỉ thêm chứ không bớt, nên một vòng đã đủ thì giữ nguyên kết quả.
+    if (!report.input_ok) report.input_ok = release_smoke::AnyRoundInOrder(release_smoke::Inputs().Snapshot());
 
     if (report.input_ok) {
       const auto text = local_clipboard::Peek();
@@ -219,9 +219,9 @@ class TestReleaseSmoke::Driver {
     // Cửa sổ test không bao giờ nhận focus thật; coi phiên như đang được điều khiển.
     session->clipboard_focused_ = true;
 
-    if (now >= state_.next_input) {
+    if (report.input_rounds < release_smoke::kInputRounds && now >= state_.next_input) {
       state_.next_input = now + kInputInterval;
-      SendInputScript(state_.session_key);
+      SendInputScript(state_.session_key, report.input_rounds);
       ++report.input_rounds;
     }
     if (now >= state_.next_copy) {
@@ -234,21 +234,23 @@ class TestReleaseSmoke::Driver {
     // Host chỉ trả lời sau khi nhận đủ input, nên câu trả lời cũng xác nhận input.
     report.input_ok = report.clipboard_ok;
 
+    // Chỉ đếm các khung liền nhau ở kích thước hiện tại: khung sai kích thước trước khi đổi sang
+    // kích thước đúng không được góp vào ngưỡng.
     const auto video = session->received_video_stats_.Get();
-    report.frames = video.decoded;
+    report.frames = video.same_size;
     report.frame_width = video.width;
     report.frame_height = video.height;
-    report.frames_ok = video.decoded >= static_cast<std::uint64_t>(config_.min_frames) &&
+    report.frames_ok = video.same_size >= static_cast<std::uint64_t>(config_.min_frames) &&
                        video.width == config_.width && video.height == config_.height;
 
     if (report.frames_ok && report.clipboard_ok) Finish(now, "passed", "");
   }
 
-  void SendInputScript(const std::string& key) {
+  void SendInputScript(const std::string& key, unsigned round) {
     // SendRemoteInput gửi cho phiên đang được điều khiển; đặt tạm phiên smoke rồi trả lại.
     const auto previous = runtime_.controlled_remote_id_;
     runtime_.controlled_remote_id_ = key;
-    for (const auto& event : release_smoke::ExpectedInput()) {
+    for (const auto& event : release_smoke::RoundInput(round)) {
       RemoteAction action{};
       if (event.kind == release_smoke::InputEvent::Kind::kKey) {
         action.type = ControlType::keyboard;

@@ -13,6 +13,7 @@ DEVICES = f"{APP}/gui/features/devices/session_device_manager.cpp"
 GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
 LAN_RUNTIME = f"{APP}/gui/runtime/lan_runtime.cpp"
 LOCAL_CLIPBOARD = f"{APP}/gui/features/clipboard/local_clipboard.h"
+RECEIVED_VIDEO_STATS = f"{APP}/gui/runtime/received_video_stats.h"
 SMOKE = "scripts/verify/release_smoke.py"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
@@ -52,6 +53,18 @@ CORE_SCENARIOS = [
     ("cpp/test_release_smoke_core_test", 17, "input check that ignores key press versus release",
      [replace(CORE, "seen.key_code == expected.key_code && seen.key_down == expected.key_down",
               "seen.key_code == expected.key_code")], None),
+    ("cpp/test_release_smoke_core_test", 17, "frame count that keeps frames from before a size change",
+     [replace(RECEIVED_VIDEO_STATS, "    if (width != snapshot_.width || height != snapshot_.height)\n"
+              "      snapshot_.same_size = 0;\n", "")], None),
+    ("cpp/test_release_smoke_core_test", 17, "input rounds that all press the same key",
+     [replace(CORE, "  return slot < 26 ? 0x41 + static_cast<int>(slot) : 0x30 + static_cast<int>(slot - 26);\n",
+              "  return 0x4B + 0 * static_cast<int>(slot);\n")], None),
+    ("cpp/test_release_smoke_core_test", 17, "input rounds that all click the same place",
+     [replace(CORE, "return 0.10 + 0.02 * static_cast<double>(round % kInputRounds);",
+              "return 0.25 + 0 * static_cast<double>(round % kInputRounds);")], None),
+    ("cpp/test_release_smoke_core_test", 17, "host input check that only knows the first round",
+     [replace(CORE, "  for (unsigned round = 0; round < kInputRounds; ++round)\n    if (ContainsInOrder(",
+              "  for (unsigned round = 0; round < 1; ++round)\n    if (ContainsInOrder(")], None),
     ("cpp/test_release_smoke_core_test", 17, "report that copies raw text into its JSON",
      [replace(CORE, "    else out.push_back('_');\n", "    else out.push_back(c);\n")], None),
 ]
@@ -86,6 +99,20 @@ WIRING_SCENARIOS = [
      [replace(LAN_RUNTIME, "    if (release_smoke::Active()) lan_->SetAccepting(false);\n", "")], None),
     ("release-smoke-wiring", 17, "LAN listener created before the smoke pins its address",
      [replace(GUI_APPLICATION, "  release_smoke::Prepare(LanDirectory());\n", "")], None),
+    ("release-smoke-wiring", 17, "smoke controller that counts frames of any earlier size toward its threshold",
+     [replace(DRIVER, "    report.frames = video.same_size;\n", "    report.frames = video.decoded;\n"),
+      replace(DRIVER, "report.frames_ok = video.same_size >= ", "report.frames_ok = video.decoded >= ")], None),
+    ("release-smoke-wiring", 17, "smoke host that matches input against one fixed round",
+     [replace(DRIVER, "    if (!report.input_ok) report.input_ok = release_smoke::AnyRoundInOrder("
+              "release_smoke::Inputs().Snapshot());\n",
+              "    report.input_ok = release_smoke::ContainsInOrder(release_smoke::Inputs().Snapshot(), "
+              "release_smoke::RoundInput(0));\n")], None),
+    ("release-smoke-wiring", 17, "smoke controller that wraps around and repeats an earlier input round",
+     [replace(DRIVER, "if (report.input_rounds < release_smoke::kInputRounds && now >= state_.next_input) {",
+              "if (now >= state_.next_input) {")], None),
+    ("release-smoke-wiring", 17, "smoke controller that sends the same input round every time",
+     [replace(DRIVER, "for (const auto& event : release_smoke::RoundInput(round)) {",
+              "for (const auto& event : release_smoke::RoundInput(0)) {")], None),
     ("release-smoke-wiring", 17, "clipboard write that reaches the real clipboard under a test profile",
      [replace(LOCAL_CLIPBOARD, "  if (!InMemory()) return SDL_SetClipboardText(text);\n",
               "  return SDL_SetClipboardText(text);\n")], None),
@@ -149,6 +176,14 @@ SCRIPT_SCENARIOS = [
     ("py/scripts/verify", "-", "release smoke whose firewall problem hides why the run stopped",
      [replace(SMOKE, "        problems.insert(0, scrub(str(error), ()))\n",
               "        problems.append(scrub(str(error), ()))\n")], None),
+    ("py/scripts/verify", "-", "release smoke that passes an app that crashed after its final report",
+     [replace(SMOKE, '        elif status != "exit code 0":\n', "        elif False:\n")], None),
+    ("py/scripts/verify", "-", "release smoke that never looks at how the apps exit",
+     [replace(SMOKE, "            exit_problems = await_exits(instances, EXIT_GRACE)\n",
+              "            await_exits(instances, EXIT_GRACE)\n")], None),
+    ("py/scripts/verify", "-", "release smoke that deletes whatever was already in --work-root",
+     [replace(SMOKE, '        work = Path(tempfile.mkdtemp(prefix="crossdesk-release-work-", dir=parent))\n',
+              '        work = parent or Path(tempfile.mkdtemp(prefix="crossdesk-release-work-"))\n')], None),
     ("py/scripts/release", "-", "release gate that accepts a single decoded frame",
      [replace(CONFORMANCE, "RELEASE_SMOKE_MIN_FRAMES = 60\n", "RELEASE_SMOKE_MIN_FRAMES = 1\n")], None),
     ("py/scripts/release", "-", "release gate that accepts frames of any size",

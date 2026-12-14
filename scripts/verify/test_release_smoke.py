@@ -4,7 +4,8 @@ Không khởi động CrossDesk: lượt chạy thật là cổng release-smoke 
 Ở đây kiểm những điều lượt chạy thật không tự chứng minh được: báo cáo và dòng in ra không lộ IP hay
 chuỗi bí mật, hồ sơ kiểm thử đúng quyền, script dừng khi app thoát sớm hoặc giành focus, kiểm tường lửa
 Windows chỉ xoá đúng rule mới và không bao giờ thêm rule, tín hiệu dừng vẫn để phần dọn dẹp chạy, lỗi
-bất kỳ vẫn thành báo cáo trượt, và cổng tĩnh bắt từng chốt bị gỡ.
+bất kỳ vẫn thành báo cáo trượt, app crash hay treo sau báo cáo "passed" vẫn làm lượt chạy trượt,
+--work-root có sẵn nội dung không bị xoá, và cổng tĩnh bắt từng chốt bị gỡ.
 """
 
 import contextlib
@@ -189,6 +190,91 @@ class WaitForTest(unittest.TestCase):
                              {"host": {"state": "running"}})
 
 
+class ExitingInstance(FakeInstance):
+    """Bản giả còn chạy thêm vài lần hỏi rồi mới có trạng thái thoát cuối."""
+
+    def __init__(self, final_status, polls_before_exit=0, report=None):
+        super().__init__(report=report)
+        self.final_status = final_status
+        self.polls = polls_before_exit
+        self.stopped = False
+
+    def exit_status(self):
+        if self.polls > 0:
+            self.polls -= 1
+            return None
+        return self.final_status
+
+    def stop(self):
+        self.stopped = True
+
+    def keep_logs(self):
+        pass
+
+    def fatal_lines(self):
+        return []
+
+
+class AwaitExitsTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(smoke, "POLL_SECONDS", 0.01)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_clean_exit_within_the_grace_is_fine(self):
+        instances = {"host": ExitingInstance("exit code 0", polls_before_exit=3),
+                     "controller": ExitingInstance("exit code 0")}
+        self.assertEqual(smoke.await_exits(instances, 5), [])
+
+    def test_crash_kill_or_hang_after_the_final_report_fails(self):
+        instances = {"host": ExitingInstance("killed by signal 11"), "controller": ExitingInstance("exit code 3")}
+        self.assertEqual(smoke.await_exits(instances, 5), ["host: killed by signal 11 after its final report",
+                                                          "controller: exit code 3 after its final report"])
+        hung = {"host": ExitingInstance("exit code 0", polls_before_exit=10 ** 6)}
+        self.assertEqual(smoke.await_exits(hung, 0.05), ["host: still running 0.05s after its final report"])
+
+
+class RunTest(unittest.TestCase):
+    """run() với app giả: cả hai báo "passed", chỉ cách app thoát là khác nhau."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        for name, value in (("POLL_SECONDS", 0.01), ("EXIT_GRACE", 0.2), ("lan_address", lambda: FAKE_ADDRESS),
+                            ("free_port", lambda: 40000), ("frontmost_pid", lambda: None)):
+            patcher = mock.patch.object(smoke, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_with(self, statuses):
+        created = {}
+        reports = passing_reports()
+
+        def instance(role, *_):
+            created[role] = ExitingInstance(statuses[role], report=reports[role])
+            return created[role]
+
+        work = Path(tempfile.mkdtemp(dir=self.root))
+        with mock.patch.object(smoke, "Instance", side_effect=instance):
+            _, problems = smoke.run(self.root / "crossdesk", work, self.root / "out", 60, 90)
+        self.assertTrue(all(fake.stopped for fake in created.values()), "an instance was left running")
+        return problems
+
+    def test_clean_exits_pass(self):
+        self.assertEqual(self.run_with({"host": "exit code 0", "controller": "exit code 0"}), [])
+
+    def test_passed_report_followed_by_a_crash_fails(self):
+        self.assertEqual(self.run_with({"host": "exit code 0", "controller": "killed by signal 11"}),
+                         ["controller: killed by signal 11 after its final report"])
+        self.assertEqual(self.run_with({"host": "exit code 2", "controller": "exit code 0"}),
+                         ["host: exit code 2 after its final report"])
+
+    def test_passed_report_followed_by_a_hang_fails(self):
+        self.assertEqual(self.run_with({"host": None, "controller": "exit code 0"}),
+                         ["host: still running 0.2s after its final report"])
+
+
 class FakePowerShell:
     """PowerShell giả: hai ảnh chụp tường lửa liên tiếp, ghi lại mọi lệnh khác."""
 
@@ -332,7 +418,11 @@ class MainTest(unittest.TestCase):
         self.binary = self.root / "crossdesk"
         self.binary.write_bytes(b"")
         self.report = self.root / "dist" / "gate" / "release-smoke" / "macos.json"
+        # --work-root là thư mục cha đã có sẵn nội dung của người khác; lượt chạy không được xoá nó.
         self.work = self.root / "work"
+        self.work.mkdir()
+        self.sentinel = self.work / "keep-me.txt"
+        self.sentinel.write_text("not the smoke's\n", encoding="utf-8")
 
     def tearDown(self):
         self.directory.cleanup()
@@ -344,6 +434,10 @@ class MainTest(unittest.TestCase):
         with saved_signal_handlers(), contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
             code = smoke.main(argv)
         return code, output.getvalue(), json.loads(self.report.read_text(encoding="utf-8"))
+
+    def assert_work_root_untouched(self):
+        self.assertEqual(sorted(path.name for path in self.work.iterdir()), [self.sentinel.name])
+        self.assertEqual(self.sentinel.read_text(encoding="utf-8"), "not the smoke's\n")
 
     @contextlib.contextmanager
     def firewall(self, macos_state=False, windows_changes=()):
@@ -367,7 +461,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^RELEASE-SMOKE PASS ", output, re.M)), 2)
         self.assertIn("RELEASE-SMOKE OK", output.splitlines())
         self.assertEqual((report["ok"], report["firewall_checked"]), (True, True))
-        self.assertFalse(self.work.exists())
+        self.assert_work_root_untouched()
 
     @SMOKE_PLATFORM
     def test_unexpected_error_still_writes_a_failing_report(self):
@@ -376,6 +470,29 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(report["error"], "unexpected RuntimeError: boom <ip>")
         self.assertNotIn(FAKE_ADDRESS, output)
+        self.assert_work_root_untouched()
+
+    @SMOKE_PLATFORM
+    def test_run_works_in_its_own_child_of_the_work_root(self):
+        seen = []
+
+        def fake_run(binary, work, out, min_frames, deadline):
+            seen.append(Path(work))
+            (Path(work) / "host-profile").mkdir()
+            return passing_reports(), []
+
+        with self.firewall(), mock.patch.object(smoke, "run", side_effect=fake_run):
+            code, _, _ = self.main()
+        self.assertEqual(code, 0)
+        self.assertEqual(seen[0].parent, self.work)
+        self.assertTrue(seen[0].name.startswith("crossdesk-release-work-"))
+        self.assert_work_root_untouched()
+
+        # Thư mục cha chưa có thì lượt chạy tạo ra rồi dọn luôn, như trước.
+        shutil.rmtree(self.work)
+        with self.firewall(), mock.patch.object(smoke, "run", side_effect=fake_run):
+            code, _, _ = self.main()
+        self.assertEqual(code, 0)
         self.assertFalse(self.work.exists())
 
     @unittest.skipUnless(sys.platform == "darwin", "the macOS application firewall check")
@@ -387,6 +504,7 @@ class MainTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertTrue(report["error"].startswith("refused: the macOS application firewall is on"))
                 self.assertFalse(report["firewall_checked"])
+                self.assert_work_root_untouched()
 
     @SMOKE_PLATFORM
     def test_windows_checks_the_firewall_even_when_the_run_is_stopped(self):

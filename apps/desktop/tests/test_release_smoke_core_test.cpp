@@ -2,9 +2,14 @@
 //
 // Cổng chỉ đáng tin khi cấu hình sai bị từ chối (loopback, cổng ngoài khoảng, token là tiền tố
 // của nhau), khung tổng hợp đúng kích thước NV12 và đổi theo số thứ tự, kiểm input không nhận
-// kịch bản sai thứ tự hay sai toạ độ, và một tiếng vọng clipboard không bị tính là câu trả lời.
+// kịch bản sai thứ tự hay sai toạ độ (kể cả khi ghép sự kiện của nhiều vòng hỏng), khung ở kích
+// thước cũ không góp vào ngưỡng khung, và một tiếng vọng clipboard không bị tính là câu trả lời.
 // Test sinh dữ liệu ngẫu nhiên theo seed; seed in ra khi hỏng.
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -13,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "gui/runtime/received_video_stats.h"
 #include "gui/runtime/test_release_smoke_core.h"
 
 namespace {
@@ -162,9 +168,23 @@ bool FramesFollowTheirSpec(std::mt19937& random) {
 bool InputMatchesItsScript(std::mt19937& random) {
   using Kind = rs::InputEvent::Kind;
   bool ok = true;
-  const auto expected = rs::ExpectedInput();
-  ok &= Expect(rs::ContainsInOrder(expected, expected), "the script does not match itself");
-  for (int round = 0; round < 1000; ++round) {
+  // Hai vòng chung một sự kiện thì nửa đầu vòng này ghép được với nửa sau vòng kia.
+  bool apart = true, valid = true;
+  for (unsigned a = 0; a < rs::kInputRounds; ++a) {
+    const auto key = rs::RoundKey(a);
+    valid &= ((key >= 0x41 && key <= 0x5A) || (key >= 0x30 && key <= 0x39)) && rs::RoundX(a) > 0.05 &&
+             rs::RoundX(a) < 0.95 && std::abs(rs::RoundX(a) - rs::kScriptY) > 0.01;
+    for (unsigned b = a + 1; b < rs::kInputRounds; ++b)
+      for (const auto& left : rs::RoundInput(a))
+        for (const auto& right : rs::RoundInput(b)) apart &= !rs::SameEvent(left, right);
+  }
+  ok &= Expect(apart, "two input rounds share an event");
+  ok &= Expect(valid, "an input round uses a key outside A-Z/0-9 or a point off the screen or on its diagonal");
+
+  for (int trial = 0; trial < 1000; ++trial) {
+    const unsigned round = static_cast<unsigned>(random() % rs::kInputRounds);
+    const auto expected = rs::RoundInput(round);
+    ok &= Expect(rs::AnyRoundInOrder(expected), "a round does not match its own script");
     std::vector<rs::InputEvent> seen;
     for (const auto& event : expected) {
       const int noise = random() % 3;
@@ -172,35 +192,82 @@ bool InputMatchesItsScript(std::mt19937& random) {
         seen.push_back({Kind::kMouseMove, (random() % 1000) / 1000.0 + 0.01, 0.5, 0, false});
       seen.push_back(event);
     }
-    ok &= Expect(rs::ContainsInOrder(seen, expected), "interleaved noise broke a complete script");
+    ok &= Expect(rs::AnyRoundInOrder(seen), "interleaved noise broke a complete round");
 
     auto missing = seen;
     const auto drop = std::find_if(missing.begin(), missing.end(), [&](const auto& event) {
-      return rs::SameEvent(event, expected[round % expected.size()]);
+      return rs::SameEvent(event, expected[trial % expected.size()]);
     });
     missing.erase(drop);
-    ok &= Expect(!rs::ContainsInOrder(missing, expected), "a script without one event passed");
+    ok &= Expect(!rs::AnyRoundInOrder(missing), "a round without one event passed");
 
     auto shifted = expected;
-    auto& target = shifted[round % 3];
-    (round % 2 ? target.x : target.y) += 0.01;
-    ok &= Expect(!rs::ContainsInOrder(shifted, expected), "a click at the wrong place passed");
+    auto& target = shifted[trial % 3];
+    (trial % 2 ? target.x : target.y) += 0.01;
+    ok &= Expect(!rs::AnyRoundInOrder(shifted), "a click at the wrong place passed");
+
+    auto swapped = expected;
+    std::swap(swapped[1], swapped[2]);
+    ok &= Expect(!rs::AnyRoundInOrder(swapped), "a button release before its press passed");
+    auto keys = expected;
+    std::swap(keys[3], keys[4]);
+    ok &= Expect(!rs::AnyRoundInOrder(keys), "a key release before its press passed");
+    auto other_key = expected;
+    other_key[3].key_code = other_key[4].key_code = 0x70;  // F1, không vòng nào dùng.
+    ok &= Expect(!rs::AnyRoundInOrder(other_key), "the wrong key passed");
   }
-  auto swapped = expected;
-  std::swap(swapped[1], swapped[2]);
-  ok &= Expect(!rs::ContainsInOrder(swapped, expected), "a button release before its press passed");
-  auto keys = expected;
-  std::swap(keys[3], keys[4]);
-  ok &= Expect(!rs::ContainsInOrder(keys, expected), "a key release before its press passed");
-  auto other_key = expected;
-  other_key[3].key_code = rs::kScriptKey + 1;
-  other_key[4].key_code = rs::kScriptKey + 1;
-  ok &= Expect(!rs::ContainsInOrder(other_key, expected), "the wrong key passed");
+
+  // Host làm hỏng cùng một chỗ ở mọi vòng: ghép sự kiện của các vòng không được thành một vòng đủ.
+  for (std::size_t defect = 0; defect < 6; ++defect) {
+    std::vector<rs::InputEvent> broken;
+    for (unsigned round = 0; round < rs::kInputRounds; ++round) {
+      auto events = rs::RoundInput(round);
+      if (defect < 5)
+        events.erase(events.begin() + static_cast<std::ptrdiff_t>(defect));
+      else
+        std::swap(events[1], events[2]);
+      broken.insert(broken.end(), events.begin(), events.end());
+    }
+    ok &= Expect(!rs::AnyRoundInOrder(broken), "rounds with the same defect combined into a complete one");
+    const auto good = rs::RoundInput(static_cast<unsigned>(random() % rs::kInputRounds));
+    broken.insert(broken.end(), good.begin(), good.end());
+    ok &= Expect(rs::AnyRoundInOrder(broken), "one complete round after broken ones did not pass");
+  }
 
   rs::InputLog log;
-  for (std::size_t index = 0; index < rs::InputLog::kCapacity + 10; ++index) log.Push(expected[0]);
+  const auto first = rs::RoundInput(0).front();
+  for (std::size_t index = 0; index < rs::InputLog::kCapacity + 10; ++index) log.Push(first);
   ok &= Expect(log.Snapshot().size() == rs::InputLog::kCapacity && log.Total() == rs::InputLog::kCapacity + 10,
                "the input log is unbounded or loses its count");
+  return ok;
+}
+
+// Ngưỡng khung của controller đếm khung liền nhau ở kích thước hiện tại: khung trước khi đổi kích
+// thước không được góp vào, và Reset (phiên mới) bắt đầu lại từ 0.
+bool FramesCountAtOneSize(std::mt19937& random) {
+  using Stats = crossdesk::gui_detail::ReceivedVideoStats;
+  bool ok = true;
+  for (int trial = 0; trial < 200; ++trial) {
+    Stats stats;
+    auto now = Stats::Clock::time_point{} + std::chrono::hours(1);
+    const unsigned wrong = 1 + random() % 120;
+    const unsigned right = 1 + random() % 120;
+    for (unsigned index = 0; index < wrong; ++index) {
+      stats.Record(1280, 360, now);
+      now += std::chrono::milliseconds(66);
+    }
+    stats.Record(0, 720, now);
+    for (unsigned index = 0; index < right; ++index) {
+      stats.Record(1280, 720, now);
+      now += std::chrono::milliseconds(66);
+    }
+    const auto snapshot = stats.Get(now);
+    ok &= Expect(snapshot.decoded == wrong + right, "decoded stopped counting every frame with a picture");
+    ok &= Expect(snapshot.same_size == right && snapshot.width == 1280 && snapshot.height == 720,
+                 "frames at an earlier size counted toward the frame threshold");
+    stats.Reset();
+    ok &= Expect(stats.Get(now).same_size == 0, "Reset kept the frame run of the previous session");
+  }
   return ok;
 }
 
@@ -251,6 +318,7 @@ int main(int argc, char** argv) {
   bool ok = ConfigsFollowTheirSpec(random);
   ok &= FramesFollowTheirSpec(random);
   ok &= InputMatchesItsScript(random);
+  ok &= FramesCountAtOneSize(random);
   ok &= ClipboardTokensStayApart(random);
   ok &= ReportsStayParseable();
   if (!ok) {

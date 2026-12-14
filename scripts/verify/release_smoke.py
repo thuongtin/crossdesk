@@ -2,19 +2,21 @@
 """Smoke phát hành: hai bản CrossDesk kiểm thử trên cùng máy nối với nhau qua IP LAN.
 
 Bên host phát màn hình tổng hợp (khung NV12 sinh trong bộ nhớ, không chụp màn hình thật) và ghi lại
-input nhận được thay vì tiêm vào hệ điều hành; bên điều khiển kết nối bằng IP trực tiếp, gửi một kịch
-bản chuột và phím cố định, rồi trao đổi một chuỗi văn bản qua clipboard với host theo cả hai chiều.
-Clipboard của cả hai bản là clipboard trong bộ nhớ của hồ sơ kiểm thử, không phải clipboard thật.
-Lượt chạy đạt khi:
-  - bên điều khiển giải mã được ít nhất --min-frames khung đúng kích thước đã cấu hình;
-  - host ghi nhận đủ kịch bản input theo đúng thứ tự;
-  - chuỗi clipboard đi từ điều khiển sang host và chuỗi trả lời đi từ host về điều khiển.
+input nhận được thay vì tiêm vào hệ điều hành; bên điều khiển kết nối bằng IP trực tiếp, gửi từng vòng
+kịch bản chuột và phím (mỗi vòng một phím và một vị trí click riêng), rồi trao đổi một chuỗi văn bản
+qua clipboard với host theo cả hai chiều. Clipboard của cả hai bản là clipboard trong bộ nhớ của hồ sơ
+kiểm thử, không phải clipboard thật. Lượt chạy đạt khi:
+  - bên điều khiển giải mã được ít nhất --min-frames khung liền nhau đúng kích thước đã cấu hình;
+  - host ghi nhận đủ một vòng input theo đúng thứ tự;
+  - chuỗi clipboard đi từ điều khiển sang host và chuỗi trả lời đi từ host về điều khiển;
+  - sau báo cáo cuối, cả hai app tự thoát với mã 0 trong EXIT_GRACE giây.
 
 Mỗi bản chạy trong CROSSDESK_TEST_PROFILE riêng (thư mục tạm 0700), nên không chạm CrossDesk đã
 cài, cấu hình, ID thiết bị, Keychain hay service của nó. Host chỉ nghe trên một IP LAN, cổng ngẫu
 nhiên, mật khẩu ngẫu nhiên không ghi ra đâu ngoài tệp cấu hình 0600 trong hồ sơ tạm (bị xoá cuối
 lượt); script không in IP, cổng hay mật khẩu. Cả hai bản có hạn giờ trong app và hạn giờ cứng ở đây;
-dù lượt chạy hỏng thế nào, mọi tiến trình đã khởi động đều bị dừng và hồ sơ tạm bị xoá.
+dù lượt chạy hỏng thế nào, mọi tiến trình đã khởi động đều bị dừng và hồ sơ tạm bị xoá. Hồ sơ nằm
+trong một thư mục con mới của --work-root (hoặc của thư mục tạm hệ thống); chỉ thư mục con đó bị xoá.
 
 macOS từ chối chạy khi tường lửa ứng dụng bật (bản dev chưa ký sẽ bật hộp thoại cho phép kết nối
 vào). Windows chụp danh sách rule tường lửa gắn với đúng đường dẫn exe và tiến trình hộp thoại
@@ -423,6 +425,25 @@ def wait_for(instances, predicate, timeout, focus_pids):
         time.sleep(POLL_SECONDS)
 
 
+def await_exits(instances, grace):
+    """Chờ app tự thoát sau báo cáo cuối; trả về vấn đề của bên còn chạy hoặc thoát không sạch.
+
+    Báo cáo "passed" chỉ nói driver đã xong việc. App crash lúc tắt (giải phóng thiết bị, đóng phiên)
+    hay treo tới mức phải giết vẫn là bản phát hành hỏng, nên mã thoát khác 0 cũng làm trượt lượt chạy.
+    """
+    limit = time.monotonic() + grace
+    while time.monotonic() < limit and any(instance.exit_status() is None for instance in instances.values()):
+        time.sleep(POLL_SECONDS)
+    problems = []
+    for role, instance in instances.items():
+        status = instance.exit_status()
+        if status is None:
+            problems.append(f"{role}: still running {grace}s after its final report")
+        elif status != "exit code 0":
+            problems.append(f"{role}: {status} after its final report")
+    return problems
+
+
 def run(binary, work, out, min_frames, deadline):
     """Một lượt smoke; trả về (báo cáo theo vai, danh sách vấn đề đã che bí mật).
 
@@ -459,10 +480,11 @@ def run(binary, work, out, min_frames, deadline):
         reports = wait_for(instances, lambda found: all((report or {}).get("state") in FINAL_STATES
                                                         for report in found.values()),
                            deadline + HARD_MARGIN, focus_pids)
-        # Hai bên đã xong: app tự thoát (driver đặt exit_); cho chúng chút thời gian rồi mới giết.
-        limit = time.monotonic() + EXIT_GRACE
-        while time.monotonic() < limit and any(i.exit_status() is None for i in instances.values()):
-            time.sleep(POLL_SECONDS)
+        # Hai bên đã xong thì app phải tự thoát sạch (driver đặt exit_); bên nào chưa xong thì vấn đề
+        # trạng thái bên dưới đã đủ, không chờ thêm.
+        exit_problems = []
+        if all((report or {}).get("state") in FINAL_STATES for report in reports.values()):
+            exit_problems = await_exits(instances, EXIT_GRACE)
     finally:
         for instance in instances.values():
             instance.stop()
@@ -475,6 +497,7 @@ def run(binary, work, out, min_frames, deadline):
             failure = "" if report is None else report.get("failure")
             problems.append(f"{role}: {state} {failure}".rstrip() + f"; {describe(report)}")
         problems += [f"{role}: fatal log line {line}" for line in instance.fatal_lines()]
+    problems += exit_problems
     return reports, [scrub(problem, hidden) for problem in problems]
 
 
@@ -507,7 +530,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--binary", required=True, help="CrossDesk binary to test (dev build or bundle binary)")
     parser.add_argument("--out", help="directory for reports and logs (default: a new temporary directory)")
-    parser.add_argument("--work-root", help="directory for the profiles and binary copies (removed at the end)")
+    parser.add_argument("--work-root", help="parent directory for the profiles and binary copies; the run creates "
+                        "its own child there and removes only that child")
     parser.add_argument("--min-frames", type=int, default=MIN_FRAMES)
     parser.add_argument("--deadline", type=int, default=APP_DEADLINE, help="in-app time limit in seconds")
     parser.add_argument("--report", help="write the JSON report for the release gate here")
@@ -518,7 +542,7 @@ def main(argv=None):
     problems = []
     reports = {}
     firewall_checked = False
-    out = work = None
+    out = work = created_parent = None
     stop_on_signals()
     try:
         if not binary.is_file():
@@ -528,9 +552,12 @@ def main(argv=None):
                                f"not {sys.platform}")
         out = Path(args.out) if args.out else Path(tempfile.mkdtemp(prefix="crossdesk-release-smoke-"))
         out.mkdir(parents=True, exist_ok=True)
-        work = Path(args.work_root) if args.work_root else Path(tempfile.mkdtemp(prefix="crossdesk-release-work-"))
-        work.mkdir(parents=True, exist_ok=True)
-        os.chmod(work, 0o700)
+        # --work-root có thể đã chứa thứ khác: lượt chạy chỉ xoá thư mục con do chính nó tạo (mkdtemp, 0700).
+        parent = Path(args.work_root) if args.work_root else None
+        if parent is not None and not parent.exists():
+            parent.mkdir(parents=True)
+            created_parent = parent
+        work = Path(tempfile.mkdtemp(prefix="crossdesk-release-work-", dir=parent))
         if sys.platform == "darwin" and macos_firewall_on() is not False:
             raise SmokeFailure("refused: the macOS application firewall is on (or unreadable); an unsigned "
                                "test build listening on the LAN would raise its allow-incoming dialog")
@@ -558,6 +585,9 @@ def main(argv=None):
     finally:
         if work is not None:
             shutil.rmtree(work, ignore_errors=True)
+        if created_parent is not None:
+            with contextlib.suppress(OSError):
+                created_parent.rmdir()
     if args.report:
         write_report(args.report, build_report(version, args.min_frames, reports, problems, firewall_checked))
     if problems:
