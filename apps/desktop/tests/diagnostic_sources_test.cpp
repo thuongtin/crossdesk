@@ -395,6 +395,12 @@ void CheckDirectFailureCodes(std::mt19937_64& random, int rounds) {
     Expect(DirectFailureCode(std::string(code)) == code, "listed code \"" + std::string(code) + "\" must be kept");
   Expect(DirectFailureCode("RemoteClosed").empty(), "a goodbye from the host is not a failure");
   Expect(DirectFailureCode("").empty(), "no error means nothing to record");
+  // Mã mà tầng truyền nối thêm mô tả của hệ điều hành ("ConnectionFailed: " + failure.message()).
+  const auto detailed = Matches(transport, R"re("([A-Z][A-Za-z]+): "\s*\+)re");
+  Expect(!detailed.empty(), "the LAN transport must still append system text to a code, or update this test");
+  for (const auto& code : detailed)
+    Expect(DirectFailureCode(code + ": Connection refused") == code,
+           "\"" + code + ": <system text>\" must be recorded as \"" + code + "\"");
 
   // Chữ máy kia có thể gửi: mật khẩu LAN 6 ký tự, mã tạm 8 chữ số, chữ in được bất kỳ tới 80 ký
   // tự, và mã thật bị sửa một chút (thêm hậu tố, dính mật khẩu, đổi hoa thường).
@@ -405,6 +411,18 @@ void CheckDirectFailureCodes(std::mt19937_64& random, int rounds) {
   std::uniform_int_distribution<int> length(1, 80);
   std::uniform_int_distribution<int> kind(0, 3);
   std::uniform_int_distribution<std::size_t> listed(0, std::size(kDirectFailureCodes) - 1);
+  // Mã thật kèm mô tả bất kỳ sau ": ": chỉ mã còn lại, không một ký tự mô tả nào lọt vào.
+  for (int round = 0; round < rounds; ++round) {
+    const std::string code(kDirectFailureCodes[listed(random)]);
+    std::string detail;
+    for (int i = length(random); i > 0; --i) detail += static_cast<char>(printable(random));
+    const auto recorded = DirectFailureCode(code + ": " + detail);
+    if (recorded != code) {
+      Expect(false, "round " + std::to_string(round) + ": \"" + code + ": " + detail +
+                        "\" was recorded as \"" + recorded + "\"");
+      return;
+    }
+  }
   for (int round = 0; round < rounds * 10; ++round) {
     std::string sent;
     switch (kind(random)) {
@@ -448,6 +466,10 @@ void CheckDirectFailureCodes(std::mt19937_64& random, int rounds) {
   record("RemoteClosed");
   Expect(failure.Text(false) == "IP connection operation failed. Details: DnsTimeout",
          "a clean disconnect by the host must keep the earlier failure");
+  // Quay số tới một cổng không có ai nghe: tầng truyền báo kèm mô tả của hệ điều hành.
+  record("ConnectionFailed: Connection refused");
+  Expect(failure.Text(false) == "IP connection operation failed. Details: ConnectionFailed",
+         "a refused direct IP dial must be recorded as ConnectionFailed, like the IP dialog shows it");
   record("wrong password: Ab12cd");
   Expect(failure.Text(false) == "IP connection operation failed. Details: UnrecognizedError" &&
              failure.Text(true) == "Thao tác kết nối IP thất bại, chi tiết: UnrecognizedError",

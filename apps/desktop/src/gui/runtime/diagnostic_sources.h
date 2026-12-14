@@ -197,10 +197,14 @@ inline constexpr std::string_view kUnrecognizedDirectFailure = "UnrecognizedErro
 //   thất bại, nên lỗi cũ hơn được giữ nguyên.
 // - Thông điệp "error" của máy kia mang chữ bất kỳ tới 80 ký tự, kể cả mật khẩu nó vừa nhận. Bộ
 //   che của báo cáo không nhận ra một mật khẩu ngắn, nên chữ ngoài danh sách bị thay hẳn.
+// - Tầng truyền LAN nối mô tả lỗi của hệ điều hành sau mã ("ConnectionFailed: Connection
+//   refused"). Chỉ phần trước ": " được so với danh sách và chỉ mã trong danh sách được trả về,
+//   nên phần mô tả không bao giờ vào báo cáo.
 inline std::string DirectFailureCode(const std::string& error) {
   if (error.empty() || error == "RemoteClosed") return {};
-  for (const auto code : kDirectFailureCodes)
-    if (error == code) return error;
+  const auto code = std::string_view(error).substr(0, error.find(": "));
+  for (const auto known : kDirectFailureCodes)
+    if (code == known) return std::string(known);
   return std::string(kUnrecognizedDirectFailure);
 }
 
