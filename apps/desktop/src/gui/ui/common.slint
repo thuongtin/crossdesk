@@ -153,6 +153,7 @@ export component CompactComboBox inherits FlatSurface {
     accessible-expandable: true;
     accessible-expanded: combo-popup.is-open;
     accessible-value: root.model[root.current-index];
+    accessible-action-expand => { if root.enabled && !combo-popup.is-open { combo-touch.clicked(); } }
 
     Text {
         x: root.subtle ? 10px : 8px;

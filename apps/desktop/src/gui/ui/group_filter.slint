@@ -76,6 +76,7 @@ export component GroupFilter inherits FlatSurface {
     accessible-expanded: popup.is-open;
     accessible-value: root.model[root.current-index];
     accessible-action-default => { if popup.is-open { popup.close(); } else { root.open-menu(); } }
+    accessible-action-expand => { if !popup.is-open { root.open-menu(); } }
 
     function reveal(index: int) {
         let top = index * root.row-height + (root.has-divider && index >= root.system-count ? 6px : 0px);

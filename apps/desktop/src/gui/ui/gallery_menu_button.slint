@@ -40,6 +40,7 @@ export component GalleryMenuButton inherits Rectangle {
     accessible-expandable: true;
     accessible-expanded: popup.is-open;
     accessible-action-default => { root.open-menu(); }
+    accessible-action-expand => { if !popup.is-open { root.open-menu(); } }
     changed enabled => { if !root.enabled { popup.close(); } }
     changed visible => { if !root.visible { popup.close(); } }
 
