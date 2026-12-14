@@ -91,8 +91,8 @@ int GuiRuntime::SendTrustMessage(const std::string& id, const nlohmann::json& me
 
 bool GuiRuntime::HandleDeviceTrustMessage(const std::string& id, PeerEventHandler* events,
                                          const char* data, size_t size) {
-  if (!data || !IsDeviceTrustMessageSize({data, size})) return false;
-  const auto message = nlohmann::json::parse(data, data + size, nullptr, false);
+  if (!data) return false;
+  const auto message = ReadDeviceTrustMessage({data, size});
   if (!message.is_object()) return false;
   const auto type_it = message.find("type");
   if (type_it == message.end()) return false;

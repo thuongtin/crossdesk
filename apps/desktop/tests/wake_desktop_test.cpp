@@ -2,9 +2,11 @@
 // - lời văn của hộp thoại ở mọi trạng thái, mọi lý do từ chối và mọi ngôn ngữ;
 // - phiên nền mở để nhờ máy khác gửi hộ không bao giờ hiện ra như một kết nối của người dùng;
 // - trạng thái của phiên đó, để lượt đánh thức không chờ một phiên đã hỏng;
-// - cỡ thông điệp tin cậy, vì thông tin máy dài từng bị bỏ và làm mất khả năng đánh thức.
+// - thông điệp tin cậy dài: thông tin máy dài từng bị bỏ và làm mất khả năng đánh thức, còn mọi thông
+//   điệp dài khác thì phải bị bỏ.
 #include <cstdio>
 #include <nlohmann/json.hpp>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -33,6 +35,8 @@ using State = WakeAttempt::State;
 // Tên và ID giả.
 constexpr const char* kHelperId = "100000002";
 constexpr const char* kHelperName = "Study PC {0}";
+
+constexpr int kHostInformationType = 3;
 
 const std::vector<RelayStatus> kRefusals = {RelayStatus::kNotAuthorized, RelayStatus::kUnknownTarget,
                                             RelayStatus::kNotSameLan,    RelayStatus::kRateLimited,
@@ -223,26 +227,88 @@ void CheckSessionState() {
   }
 }
 
-void CheckMessageSize() {
-  using crossdesk::IsDeviceTrustMessageSize;
-  const std::string host = R"({"host_info":{"displays":[)";
-  const auto message = [](std::string start, std::size_t size) { return start.append(size - start.size(), ' '); };
-  Check(IsDeviceTrustMessageSize("{}"), "a small message is always read");
-  Check(IsDeviceTrustMessageSize(message("{", 4096)) && !IsDeviceTrustMessageSize(message("{", 4097)),
-        "other messages keep the 4 KiB limit");
-  Check(IsDeviceTrustMessageSize(message(host, 4097)) && IsDeviceTrustMessageSize(message(host, 512 * 1024)),
-        "host information with many display modes must still be read");
-  Check(!IsDeviceTrustMessageSize(message(host, 512 * 1024 + 1)), "even host information has a limit");
-
-  // Danh sách chế độ dài nhất mà bộ đọc của giao thức chấp nhận.
-  nlohmann::json mode = {{"width", 32768}, {"height", 32768}};
+// Danh sách chế độ dài nhất mà bộ đọc của giao thức chấp nhận.
+nlohmann::json LongestHostInformation() {
+  const nlohmann::json mode = {{"width", 32768}, {"height", 32768}};
   nlohmann::json display = {{"display_id", 31}, {"display_key", std::string(256, 'k')}, {"width", 32768},
                             {"height", 32768},  {"pixel_size", mode}};
   display["modes"] = std::vector<nlohmann::json>(crossdesk::kMaxDisplayResolutionModes, mode);
-  nlohmann::json longest;
-  longest["host_info"]["display_resolutions"] =
+  nlohmann::json message = {{"type", kHostInformationType}, {"device_trust_version", 1}};
+  message["host_info"]["display_resolutions"] =
       std::vector<nlohmann::json>(crossdesk::kMaxResolutionDisplays, display);
-  Check(IsDeviceTrustMessageSize(longest.dump()), "the longest valid list of display modes must be read");
+  return message;
+}
+
+void CheckMessageLimits() {
+  using crossdesk::ReadDeviceTrustMessage;
+  const auto padded = [](std::string text, std::size_t size) { return text.append(size - text.size(), ' '); };
+  const std::string host = R"({"type":3,"host_info":{},"device_trust_version":1})";
+  Check(ReadDeviceTrustMessage(R"({"type":"device_trust_proof","text":"a"})")["text"] == "a",
+        "a small message is read whole");
+  for (const std::string other : {R"({"type":"device_trust_proof"})", R"({"type":7,"host_info":{}})",
+                                  R"({"type":"\"host_info\""})", R"({"type":3,"host_info":[]})", R"({"type":3})",
+                                  R"({"type":3,"nested":{"host_info":{}}})", R"({"host_info":{}})", "[3]", "3"}) {
+    Check(ReadDeviceTrustMessage(padded(other, 4096)) == nlohmann::json::parse(other),
+          "a message of 4 KiB is read as before: " + other);
+    Check(!ReadDeviceTrustMessage(padded(other, 4097)).is_object(), "only host information may be larger: " + other);
+  }
+  for (const std::size_t size : {4097, 512 * 1024}) {
+    const auto read = ReadDeviceTrustMessage(padded(host, size));
+    Check(read.is_object() && read["device_trust_version"] == 1, "long host information must still be read");
+  }
+  Check(!ReadDeviceTrustMessage(padded(host, 512 * 1024 + 1)).is_object(), "even host information has a limit");
+  auto wide = nlohmann::json::parse(host);
+  for (int field = 0; field < 1000; ++field) wide["field" + std::to_string(field)] = field;
+  Check(!ReadDeviceTrustMessage(wide.dump()).is_object(), "a peer must not choose how many fields are kept");
+
+  const auto longest = LongestHostInformation().dump();
+  const auto read = ReadDeviceTrustMessage(longest);
+  Check(longest.size() > 4096 && read["device_trust_version"] == 1,
+        "the longest valid list of display modes must be read");
+  Check(read.dump().size() < 200, "the list of display modes is not kept");
+}
+
+// Thông tin máy dài, đúng hoặc hỏng, so với cách đọc cả cây JSON rồi mới kiểm. Hai cách phải cùng nhận
+// hoặc cùng bỏ một văn bản, và mọi trường boolean hay số nguyên ở lớp ngoài phải giống nhau.
+void CheckLongMessages(unsigned seed) {
+  std::mt19937 random(seed);
+  const auto pick = [&](unsigned count) { return static_cast<unsigned>(random() % count); };
+  const std::vector<nlohmann::json> types = {3, 3, 3, 3, 3, 3, 2, -3, "3", "host_info", nullptr, nlohmann::json::array({3})};
+  const std::vector<nlohmann::json> scalars = {1, 0, -1, 2, true, false, 1.5, "1", nullptr, nlohmann::json::array({1}),
+                                               {{"type", 4}, {"host_info", 1}, {"device_trust_version", 1}}};
+  nlohmann::json message;
+  if (pick(10)) message["type"] = types[pick(static_cast<unsigned>(types.size()))];
+  for (const char* name : {"windows_unlock_probe", "linux_unlock_probe", "device_trust_version", "wake", "zone"})
+    if (pick(2)) message[name] = scalars[pick(static_cast<unsigned>(scalars.size()))];
+  auto details = LongestHostInformation()["host_info"];
+  details["display_resolutions"].erase(details["display_resolutions"].begin() + 1 + pick(3),
+                                       details["display_resolutions"].end());
+  details["type"] = pick(5);
+  details["nested"] = scalars.back();
+  switch (pick(8)) {
+    case 0: message["other"] = details; break;
+    case 1: message["host_info"] = nlohmann::json::array({details}); break;
+    case 2: message["host_info"] = details.dump(); break;
+    default: message["host_info"] = details;
+  }
+  auto text = message.dump();
+  if (pick(4) == 0) text.resize(text.size() - 1 - pick(200));
+  if (pick(4) == 0) text[pick(static_cast<unsigned>(text.size()))] = "{}[]\",:0 x"[pick(10)];
+
+  const auto whole = nlohmann::json::parse(text, nullptr, false);
+  const bool expected = whole.is_object() && whole.contains("type") && whole["type"] == kHostInformationType &&
+                        whole.contains("host_info") && whole["host_info"].is_object();
+  const auto read = crossdesk::ReadDeviceTrustMessage(text);
+  const auto label = "long message, seed " + std::to_string(seed) + ": ";
+  Check(text.size() > 4096, label + "the sample must be long");
+  Check(read.is_object() == expected, label + (expected ? "host information dropped" : "wrong message accepted"));
+  if (!expected || !read.is_object()) return;
+  Check(read.size() == whole.size(), label + "a field is missing");
+  for (const auto& [name, value] : whole.items()) {
+    const bool kept = value.is_boolean() || value.is_number_integer();
+    const auto shown = kept ? value : value.is_object() ? nlohmann::json::object() : nlohmann::json();
+    Check(read.contains(name) && read[name] == shown, label + "field " + name + " differs");
+  }
 }
 
 }  // namespace
@@ -253,7 +319,8 @@ int main() {
   CheckClock();
   CheckStartMode();
   CheckSessionState();
-  CheckMessageSize();
+  CheckMessageLimits();
+  for (unsigned seed = 0; seed < 400; ++seed) CheckLongMessages(seed);
   if (failures) return std::fprintf(stderr, "%d wake desktop checks failed\n", failures), 1;
   std::puts("wake desktop: dialog texts, hidden sessions and message sizes passed");
   return 0;

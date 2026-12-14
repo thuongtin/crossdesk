@@ -58,7 +58,7 @@ This quits CrossDesk if it is running, then removes the app, the update helper, 
 1. **Prepare the host.** Install and run CrossDesk on the computer to control and select ID mode. Wait for the bottom status bar to show that the server is connected. Share the **Local ID** and **Password** shown under **Local Desktop** with the controller.
 2. **Enter the remote ID.** On the controlling computer, enter the host's **9-digit ID** in **Remote Desktop → Remote ID**, then click **Connect**.
 3. **Verify the password.** Enter the host's current connection password when prompted and confirm. Select **Remember password** if you want to save it.
-4. **View recent connections.** Use the buttons beside **Recent Connections** to switch between outgoing and incoming connections. The outgoing list opens by default and lets you reconnect, rename devices, edit groups, or remove records. The incoming list shows who connected to this computer and when. Each card shows the controller’s ID or, for direct IP connections, the source IP address. A new connection from the same source updates its card. Use **…** to rename or delete the record.
+4. **View recent connections.** Use the buttons beside **Recent Devices** to switch between outgoing and incoming connections. The outgoing list opens by default and lets you reconnect, rename devices, edit groups, or remove records. The incoming list shows who connected to this computer and when. Each card shows the controller’s ID or, for direct IP connections, the source IP address. A new connection from the same source updates its card. Use **…** to rename or delete the record.
 
 The eye button shows or hides the local password, the refresh button generates a new random password, and the pencil button lets you edit it. Passwords use **6 ASCII letters or digits**. Stay connected to the server when editing or refreshing a password. Wait for the change to succeed and the client to reconnect, then copy the current password. Controllers that saved the old password must enter it again.
 
@@ -138,7 +138,7 @@ Click **DeskHub** at the top left of the main window to open a separate window. 
 
 **Group control:** click **Group control** in the enlarged view to mirror input from the current device to **all connected devices**, including other groups, pages, and connections not displayed in the wall. The scope is independent of the batch selection. Devices receive the same coordinates and keys without additional scaling for different screen sizes. Releasing control also ends group control.
 
-DeskHub connections are muted by default. Enable sound with **Select → More → Unmute**. The bottom **Network** button shows direct / relay mode, encryption, receive/send rates, video latency, packet loss, resolution, and frame rate for all connected devices. For the full single-session toolbar, including display switching and privacy screens, click a connected device under **Recent Connections** in the main window to open its separate session window.
+DeskHub connections are muted by default. Enable sound with **Select → More → Unmute**. The bottom **Network** button shows direct / relay mode, encryption, receive/send rates, video latency, packet loss, resolution, and frame rate for all connected devices. For the full single-session toolbar, including display switching and privacy screens, click a connected device under **Recent Devices** in the main window to open its separate session window.
 
 **Closing DeskHub disconnects all remote devices and closes session windows sharing those connections; minimizing it keeps connections open.** The disconnect scope includes all groups and pages, regardless of selection. See the [DeskHub guide](deskhub.md) (Vietnamese) for further controls, preview behavior, and compatibility details.
 
@@ -428,7 +428,7 @@ CrossDesk can wake a Windows PC or a Mac that is asleep. It sends a Wake-on-LAN 
 
 ### Wake it
 
-Under **Recent Connections**, open **…** on the card of an offline device and choose **Wake device**. The dialog shows who is sending the signal and waits up to three minutes for the device to come online. You can close the dialog to stop waiting. If the device does not wake up, the dialog says what to check, for example which helper refused and why.
+Under **Recent Devices**, open **…** on the card of an offline device and choose **Wake device**. The dialog shows who is sending the signal and waits up to three minutes for the device to come online. You can close the dialog to stop waiting. If the device does not wake up, the dialog says what to check, for example which helper refused and why.
 
 In the terminal, `crossdesk-cli wake <device ID>` does the same for a device on the network you are on. It uses the information saved by the CrossDesk app and cannot ask a helper. See the [CLI guide](../apps/cli/README.md) (Vietnamese).
 
@@ -436,7 +436,7 @@ Good to know:
 
 - A helper only sends a wake signal, only to a computer it knows, and only a limited number of times. It cannot be used to send anything else.
 - CrossDesk connects to the helper in the background to ask, then disconnects. The helper treats this like any other connection: it appears in the incoming list, and options such as privacy mode or locking the screen when the connection ends still apply.
-- Devices added by IP address and DeskHub tiles do not offer **Wake device**. Find the device by its ID under **Recent Connections** instead.
+- Devices added by IP address and DeskHub tiles do not offer **Wake device**. Find the device by its ID under **Recent Devices** instead.
 - Wake-on-LAN has no reply. CrossDesk knows the device woke up only when it comes online.
 
 <a id="wake-on-lan-system"></a>
