@@ -142,6 +142,13 @@ PORTABLE_SERVICE = "apps/desktop/src/platform/windows/gui/application/portable_s
 WIN_ACTIVATION_GUARD = "apps/desktop/src/platform/windows/gui/runtime/win_test_activation_guard.h"
 
 
+WAKE_PACKET = "libs/wake/src/wake_packet.cpp"
+WAKE_RECORD = "libs/wake/src/wake_record.cpp"
+WAKE_RELAY = "libs/wake/src/wake_relay.cpp"
+WAKE_RELAY_HEADER = "libs/wake/include/wake_relay.h"
+WAKE_ATTEMPT = "libs/wake/src/wake_attempt.cpp"
+WAKE_LAN = "libs/wake/src/wake_lan.cpp"
+WAKE_INTERFACES = "libs/wake/src/wake_interfaces.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -852,6 +859,58 @@ SCENARIOS = [
     ("py/scripts/verify", "-", "macOS GUI backend that frees AXChildren while the snapshot still uses its elements",
      [replace(GUI_SMOKE_MACOS, "            items = [_Owned(self.CFRetain(self.CFArrayGetValueAtIndex(ref, index)))\n",
               "            items = [_Owned(self.CFArrayGetValueAtIndex(ref, index))\n")], None),
+    ("wake-packets", 16, "magic packet with 15 copies of the MAC address",
+     [replace(WAKE_PACKET, "copy < 16; ++copy", "copy < 15; ++copy")], None),
+    ("wake-packets", 16, "directed broadcast computed as if every LAN were a /24",
+     [replace(WAKE_PACKET, "  return address | 0xFFFFFFFFu >> prefix;\n", "  return address | 0xFFu;\n")], None),
+    ("wake-packets", 16, "MAC parser that accepts a single digit in a dashed address",
+     [replace(WAKE_PACKET, "if (separator == ':' && digits.size() == 1)", "if (digits.size() == 1)")], None),
+    ("wake-packets", 16, "multicast and all-zero MAC accepted as a wake target",
+     [replace(WAKE_PACKET, "  return !multicast && std::any_of(", "  return multicast || std::any_of(")], None),
+    ("wake-packets", 16, "packet sent without checking that the MAC can belong to a network card",
+     [replace(WAKE_LAN, "  if (!IsWakeableMac(mac) || !network.ready) {\n", "  if (!network.ready) {\n")], None),
+    ("wake-packets", 16, "packet sent on only the first port",
+     [replace(WAKE_LAN, "    for (const auto port : ports) {\n",
+              "    for (const auto port : std::vector<std::uint16_t>{ports.front()}) {\n")], None),
+    ("wake-packets", 16, "wake record accepted without checking its signature",
+     [replace(WAKE_RECORD, "    if (!check(record.public_key, RecordTranscript(record), record.signature)) return std::nullopt;\n",
+              "")], None),
+    ("wake-packets", 16, "signature that does not cover the MAC addresses",
+     [replace(WAKE_RECORD, "json::array({FormatMac(endpoint.mac), FormatIpv4(endpoint.network)",
+              "json::array({std::string(), FormatIpv4(endpoint.network)")], None),
+    ("wake-packets", 16, "record of another key replacing a known device's record",
+     [replace(WAKE_RECORD, "record == it->second : !replace_key) return false;", "record == it->second : false) return false;")],
+     None),
+    ("wake-packets", 16, "two homes that both use 192.168.1.0/24 treated as one LAN",
+     [replace(WAKE_RECORD, "  return gateway_tag == target.gateway_tag ? LanMatch::kSame : LanMatch::kNone;\n",
+              "  return LanMatch::kSame;\n")], None),
+    ("wake-packets", 16, "relay that serves a device outside its trusted list",
+     [replace(WAKE_RELAY, "  if (requester_key.empty() || !is_trusted || !is_trusted(requester_key)) return {RelayStatus::kNotAuthorized, {}};\n",
+              "")], None),
+    ("wake-packets", 16, "relay that sends to a MAC signed by a key it has never seen",
+     [replace(WAKE_RELAY, "  else if (is_trusted(request.target.public_key))\n", "  else if (!own)\n")], None),
+    ("wake-packets", 16, "relay without a rate limit",
+     [replace(WAKE_RELAY, "  if (!limiter.Allow(requester_key, target->public_key, now_ms)) return {RelayStatus::kRateLimited, {}};\n",
+              "")], None),
+    ("wake-packets", 16, "rate limit that a requester passes by changing the target",
+     [replace(WAKE_RELAY, "    from_requester += grant.requester == requester;\n", "")], None),
+    ("wake-packets", 16, "relay picked although its version cannot relay",
+     [replace(WAKE_RELAY, "    if (item.supports_wake == false) continue;\n", "")], None),
+    ("wake-packets", 16, "old peer without the capability treated as able to wake",
+     [replace(WAKE_RELAY, "  return it != host_information.end() && it->is_number_integer() && *it >= kCapabilityVersion;\n",
+              "  return it == host_information.end() || (it->is_number_integer() && *it >= kCapabilityVersion);\n")], None),
+    ("wake-packets", 16, "wake attempt that never times out",
+     [replace(WAKE_ATTEMPT, "  if (now_ms - started_ms_ >= timing_.timeout_ms) {\n", "  if (false) {\n")], None),
+    ("wake-packets", 16, "relay that never answers keeps the attempt from asking the next one",
+     [replace(WAKE_ATTEMPT, "  if (!asking_.empty() && now_ms >= relay_deadline_ms_) {\n", "  if (false) {\n")], None),
+    ("wake-packets", 16, "bridge with its own MAC address not traced to the network card below it",
+     [replace(WAKE_INTERFACES, "    for (const auto& lower : link->second.lower)\n",
+              "    for (const auto& lower : std::vector<std::string>{})\n")], None),
+    ("wake-packets", 16, "public header that needs C++20 while the CLI uses C++17",
+     [replace(WAKE_RELAY_HEADER, "  bool operator==(const RelayChoice& other) const { return device_id == other.device_id && match == other.match; }\n",
+              "  bool operator==(const RelayChoice&) const = default;\n")], None),
+    ("wake-packets", 16, "late answer from a relay that is no longer being asked",
+     [replace(WAKE_ATTEMPT, "asking_.empty() || relay_id != asking_) return;", "relay_id.empty()) return;")], None),
 ]
 
 

@@ -152,8 +152,8 @@ try {
   for (const entry of ['apps/cli', 'apps/desktop/xmake',
                        'libs/controller/include',
                        'libs/controller/src', 'libs/diagnostics/include',
-                       'libs/diagnostics/src', 'libs/terminal', 'libs/wire/include',
-                       'libs/wire/src', 'deps/submodules/minirtc',
+                       'libs/diagnostics/src', 'libs/terminal', 'libs/wake/include',
+                       'libs/wake/src', 'libs/wire/include', 'libs/wire/src', 'deps/submodules/minirtc',
                        'deps/submodules/xmake.lua', 'deps/thirdparty', 'xmake.lua',
                        'LICENSE', '.gitmodules'])
     copy(entry, path.join(native, 'source', entry));

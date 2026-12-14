@@ -74,6 +74,7 @@ ALLOWED_SKIPS = {
     "macos-uninstall-failure": {"windows"},
     "version-order-cpp": {"linux"},
     "diagnostic-redaction": {"linux"},
+    "wake-packets": {"linux"},
     "rich-clipboard-capability": {"linux"},
     "slint-layout": {"windows", "wsl", "linux"},
     "macos-bundle-install": {"windows", "wsl", "linux"},

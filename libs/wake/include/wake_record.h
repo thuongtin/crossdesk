@@ -1,0 +1,109 @@
+// Hồ sơ đánh thức: những gì một máy cho phép thiết bị tin cậy của nó biết để gọi nó dậy sau này.
+//
+// Máy đích tự lập hồ sơ, ký bằng khoá thiết bị và chỉ gửi cho máy điều khiển đã được xác minh và
+// nằm trong danh sách tin cậy. Chữ ký cho phép máy chuyển tiếp biết MAC đến từ chính máy đích chứ
+// không phải do máy yêu cầu bịa ra. Thư viện không tự ký: ứng dụng truyền hàm ký và kiểm chữ ký
+// vào, nên phần này không phụ thuộc OpenSSL.
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "wake_packet.h"
+
+namespace crossdesk::wake {
+
+inline constexpr std::size_t kMaxEndpoints = 8;
+inline constexpr std::size_t kMaxRecords = 256;
+
+// Một card mạng của máy đích có thể nhận magic packet.
+struct LanEndpoint {
+  MacAddress mac{};
+  Ipv4Address network = 0;
+  int prefix = 0;
+  // Nhãn 16 bit của router (4 chữ số hex), rỗng khi không biết. Đủ để phân biệt nhà với văn
+  // phòng khi cả hai dùng 192.168.1.0/24, nhưng không đủ để suy ra MAC của router.
+  std::string gateway_tag;
+  // Không dùng `= default`: CLI nhập header này ở C++17.
+  bool operator==(const LanEndpoint& other) const {
+    return mac == other.mac && network == other.network && prefix == other.prefix && gateway_tag == other.gateway_tag;
+  }
+};
+
+// Card mạng đang hoạt động của máy này.
+struct LanInterface {
+  unsigned index = 0;
+  MacAddress mac{};
+  Ipv4Address address = 0;
+  int prefix = 0;
+  std::string gateway_tag;
+};
+
+struct WakeRecord {
+  std::string device_id;
+  std::string public_key;
+  // Giây Unix theo đồng hồ của máy đích.
+  std::int64_t issued_at = 0;
+  std::vector<LanEndpoint> endpoints;
+  std::string signature;
+  bool operator==(const WakeRecord& other) const {
+    return device_id == other.device_id && public_key == other.public_key && issued_at == other.issued_at &&
+           endpoints == other.endpoints && signature == other.signature;
+  }
+};
+
+using Signer = std::function<std::string(std::string_view transcript)>;
+using SignatureCheck = std::function<bool(const std::string& public_key, std::string_view transcript,
+                                          const std::string& signature)>;
+
+std::string GatewayTag(const MacAddress& gateway);
+
+// Hồ sơ của máy này từ các card mạng đang hoạt động; nullopt khi không có card nào dùng được.
+std::optional<WakeRecord> MakeRecord(const std::string& device_id, const std::string& public_key,
+                                     std::int64_t issued_at, const std::vector<LanInterface>& interfaces,
+                                     const Signer& sign);
+// Văn bản được ký: có nhãn mục đích riêng nên chữ ký không dùng lẫn với giao thức khác.
+std::string RecordTranscript(const WakeRecord& record);
+
+nlohmann::json RecordToJson(const WakeRecord& record);
+// Chỉ nhận hồ sơ đúng dạng và đúng chữ ký; dữ liệu từ peer không bao giờ làm ném ngoại lệ ra ngoài.
+std::optional<WakeRecord> RecordFromJson(const nlohmann::json& value, const SignatureCheck& check);
+
+enum class LanMatch { kNone, kPossible, kSame };
+// kSame: cùng mạng con và cùng router. kPossible: cùng mạng con nhưng một bên không biết router.
+LanMatch MatchLan(const LanEndpoint& target, const std::string& gateway_tag, Ipv4Address address, int prefix);
+LanMatch MatchLan(const WakeRecord& target, const std::vector<LanInterface>& local);
+LanMatch MatchLan(const WakeRecord& target, const WakeRecord& relay);
+
+// Từng lần gửi trong LAN: card mạng của máy này và MAC của máy đích, không lặp.
+struct LocalSend {
+  LanInterface adapter;
+  MacAddress mac{};
+};
+std::vector<LocalSend> PlanLocalSends(const WakeRecord& target, const std::vector<LanInterface>& local);
+
+// Sổ hồ sơ của máy này, khoá theo ID thiết bị. Ứng dụng tự đọc ghi tệp.
+class RecordBook {
+ public:
+  // Trả true khi sổ đổi. Hồ sơ cùng khoá mà cũ hơn bị bỏ qua. `replace_key` là false khi ID thiết bị
+  // trong hồ sơ chưa được phiên kết nối xác nhận: khi đó không được đè hồ sơ của một khoá khác.
+  bool Put(const WakeRecord& record, bool replace_key);
+  bool Remove(const std::string& device_id);
+  const WakeRecord* Find(const std::string& device_id) const;
+  const std::map<std::string, WakeRecord>& All() const { return records_; }
+
+  std::string Dump() const;
+  // Bỏ qua từng mục hỏng thay vì bỏ cả sổ; trả false khi văn bản không phải sổ hồ sơ.
+  bool Load(std::string_view text, const SignatureCheck& check);
+
+ private:
+  std::map<std::string, WakeRecord> records_;
+};
+
+}  // namespace crossdesk::wake
