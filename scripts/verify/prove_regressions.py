@@ -1019,6 +1019,8 @@ SCENARIOS = [
               "    out.push_back(static_cast<char>(rgba[offset + 2]));\n")], None),
     ("cpp/test_frame_export_test", 14, "frame request that accepts a token longer than the limit",
      [replace(FRAME_EXPORT_HEADER, "  if (text.size() > kMaxTokenDigits) return std::nullopt;\n", "")], None),
+    ("cpp/test_frame_export_test", 14, "frame request removed before it could be read",
+     [replace(FRAME_EXPORT_HEADER, "    if (!file) return std::nullopt;\n", "")], None),
     ("slint-expand-action", 14, f"upstream menu button that UI Automation cannot expand ({BEFORE_TEST_PROFILE})",
      [overlay(BEFORE_TEST_PROFILE, GALLERY_MENU_BUTTON)], None),
     ("slint-expand-action", 14, "group filter that is expandable but has no expand action",

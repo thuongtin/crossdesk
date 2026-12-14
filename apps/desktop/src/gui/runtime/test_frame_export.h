@@ -4,7 +4,7 @@
 // Xuất ảnh dựng của cửa sổ cho fuzzer GUI, chỉ khi hồ sơ kiểm thử bật (CROSSDESK_TEST_PROFILE).
 //
 // Giao thức qua tệp, nằm trọn trong thư mục hồ sơ: fuzzer ghi một số thứ tự vào
-// <hồ sơ>/frame-request; ở lượt Tick kế tiếp app xoá yêu cầu, gọi take_snapshot() cho từng
+// <hồ sơ>/frame-request; ở lượt Tick kế tiếp app đọc rồi xoá yêu cầu, gọi take_snapshot() cho từng
 // cửa sổ đang hiện, ghi <hồ sơ>/frames/<main|hub>-<số>.bmp rồi <số>.done (hoặc <số>.failed
 // khi một cửa sổ đang hiện không cho ảnh). Tệp được ghi tạm rồi đổi tên, nên fuzzer không
 // bao giờ đọc phải ảnh ghi dở.
@@ -14,9 +14,13 @@
 // cửa sổ thật), nhưng không bắt lỗi GPU hay present làm cửa sổ thật bị trắng.
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace slint {
 class Window;
@@ -78,6 +82,24 @@ inline std::optional<std::string> ParseRequest(std::string_view text) {
     if (digit < '0' || digit > '9') return std::nullopt;
   }
   return std::string(text);
+}
+
+// Lấy yêu cầu đang chờ rồi xoá tệp; nullopt khi chưa có, chưa đọc được, hoặc nội dung sai.
+//
+// Tệp chưa mở được thì phải giữ lại cho lượt Tick sau. Trên Windows, tiến trình vừa đổi tên
+// tệp còn giữ handle quyền DELETE thêm một khoảnh khắc, và ifstream mở không kèm
+// FILE_SHARE_DELETE nên bị từ chối, trong khi lệnh xoá ngay sau đó lại thành công. Xoá lúc chưa
+// đọc được là mất hẳn yêu cầu: fuzzer chờ hết hạn và báo nhầm là app bị treo.
+inline std::optional<std::string> TakeRequest(const std::filesystem::path& request) {
+  std::string text;
+  {
+    std::ifstream file(request, std::ios::binary);
+    if (!file) return std::nullopt;
+    text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+  }
+  std::error_code error;
+  std::filesystem::remove(request, error);
+  return ParseRequest(text);
 }
 
 // Gọi từ vòng Tick khi hồ sơ kiểm thử bật; khi chưa có yêu cầu thì chỉ tốn một lần stat.
