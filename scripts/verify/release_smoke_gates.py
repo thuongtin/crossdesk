@@ -68,9 +68,13 @@ REQUIRED = [
      r"report\.frames_ok = video\.same_size >= "),
     (DRIVER, "the controller passes only after the stream followed the window down and back up",
      r"release_smoke::SessionVideoArea\(\) = state_\.resize->Area\(\);(?:[^\n]*\n)*?"
-     r"\s*report\.resize_ok = state_\.resize->Done\(\);\s*\}\s*(?:[^\n]*\n)??\s*"
-     r"if \(report\.frames_ok && report\.resize_ok && report\.switch_ok && report\.follow_ok && "
-     r"report\.clipboard_ok\)\s*Finish\("),
+     r"\s*report\.resize_ok = state_\.resize->Done\(\);\s*\}\s*(?:[^\n]*\n)*?\s*"
+     r"if \(report\.frames_ok && report\.resize_ok && switched && report\.clipboard_ok\)\s*Finish\("),
+    (DRIVER, "the controller skips the display switch only when the host offers a single display",
+     r"return session\.display_info_list_\.size\(\) > 1;"),
+    (DRIVER, "the controller passes a host with two displays only after the switch went both ways",
+     r"const bool can_switch = OffersSecondDisplay\(\*session\);\s*(?:[^\n]*\n)??\s*"
+     r"const bool switched = !can_switch \|\| \(report\.switch_ok && report\.follow_ok\);"),
     (DRIVER, "the controller checks which display its tab shows, not only the size of the frames",
      r"check->Observe\(session\.selected_display_\.load\(\), width, height, same_size\);"),
     (DRIVER, "the controller reports both halves of the display switch",

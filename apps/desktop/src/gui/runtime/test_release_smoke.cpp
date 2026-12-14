@@ -258,10 +258,18 @@ class TestReleaseSmoke::Driver {
       report.resized_height = state_.resize->Seen().height;
       report.resize_ok = state_.resize->Done();
     }
-    if (report.resize_ok) CheckDisplaySwitch(*session, video.width, video.height, video.same_size);
+    // Host bản cũ chỉ có một màn hình tổng hợp: không có gì để đổi, nên bước này bị bỏ qua và báo cáo giữ
+    // false. release_smoke.py chỉ nhận điều đó khi host là một bản build khác.
+    const bool can_switch = OffersSecondDisplay(*session);
+    if (report.resize_ok && can_switch) CheckDisplaySwitch(*session, video.width, video.height, video.same_size);
+    const bool switched = !can_switch || (report.switch_ok && report.follow_ok);
 
-    if (report.frames_ok && report.resize_ok && report.switch_ok && report.follow_ok && report.clipboard_ok)
-      Finish(now, "passed", "");
+    if (report.frames_ok && report.resize_ok && switched && report.clipboard_ok) Finish(now, "passed", "");
+  }
+
+  static bool OffersSecondDisplay(gui_detail::RemoteSession& session) {
+    std::lock_guard lock(session.remote_version_mutex_);
+    return session.display_info_list_.size() > 1;
   }
 
   void CheckDisplaySwitch(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {

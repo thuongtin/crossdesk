@@ -95,6 +95,8 @@ REPORT_FORMAT = 1
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
                "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok",
                "input_events", "input_ok", "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms")
+# Bước mà app bỏ qua khi bản ở đầu kia chưa hỗ trợ (xem skipped_step_problems).
+SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok")}
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
 # Hằng riêng (không đọc thẳng os.name trong main) để test chạy được nhánh kiểm tường lửa sau lượt chạy trên
 # mọi máy, với hai hàm PowerShell được giả lập.
@@ -495,6 +497,15 @@ def input_encoding_problems(controller, same_build):
     return []
 
 
+def skipped_step_problems(reports, same_build):
+    """App bỏ qua bước mà host bản cũ không hỗ trợ và vẫn đạt; hai bản cùng build thì bước nào cũng phải chạy."""
+    if not same_build:
+        return []
+    return [f"{role}: passed without the {step} step against the same build"
+            for role, steps in SKIPPABLE_STEPS.items() if (reports.get(role) or {}).get("state") == "passed"
+            for step in steps if reports[role].get(step) is not True]
+
+
 def run(binary, work, out, min_frames, deadline, host_binary=None):
     """Một lượt smoke; trả về (báo cáo theo vai, danh sách vấn đề đã che bí mật).
 
@@ -550,7 +561,9 @@ def run(binary, work, out, min_frames, deadline, host_binary=None):
             failure = "" if report is None else report.get("failure")
             problems.append(f"{role}: {state} {failure}".rstrip() + f"; {describe(report)}")
         problems += [f"{role}: fatal log line {line}" for line in instance.fatal_lines()]
-    problems += exit_problems + input_encoding_problems(reports.get("controller"), host_binary is None)
+    same_build = host_binary is None
+    problems += exit_problems + input_encoding_problems(reports.get("controller"), same_build)
+    problems += skipped_step_problems(reports, same_build)
     return reports, [scrub(problem, hidden) for problem in problems]
 
 

@@ -355,10 +355,12 @@ class RunTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def run_with(self, statuses, input_frame_version=None, **options):
+    def run_with(self, statuses, input_frame_version=None, skipped=(), **options):
         created = {}
         self.binaries = {}
         reports = passing_reports()
+        for role, step in skipped:
+            reports[role][step] = False
         if input_frame_version is not None:
             reports["controller"]["input_frame_version"] = input_frame_version
 
@@ -381,6 +383,16 @@ class RunTest(unittest.TestCase):
         # Host là bản khác: JSON là cách đúng khi bản đó không quảng bá khung.
         self.assertEqual(self.run_with(clean, input_frame_version=0, host_binary=self.root / "older"), [])
         self.assertEqual(self.binaries, {"host": "older", "controller": "crossdesk"})
+
+    def test_same_build_must_run_every_step(self):
+        clean = {"host": "exit code 0", "controller": "exit code 0"}
+        for role, steps in smoke.SKIPPABLE_STEPS.items():
+            for step in steps:
+                with self.subTest(role=role, step=step):
+                    self.assertEqual(self.run_with(clean, skipped=[(role, step)]),
+                                     [f"{role}: passed without the {step} step against the same build"])
+                    self.assertEqual(
+                        self.run_with(clean, skipped=[(role, step)], host_binary=self.root / "older"), [])
 
     def test_clean_exits_pass(self):
         self.assertEqual(self.run_with({"host": "exit code 0", "controller": "exit code 0"}), [])
