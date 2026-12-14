@@ -28,6 +28,7 @@
 #include <stream_names.h>
 #include "display_info.h"
 #include "keyboard_layout_mode.h"
+#include "features/file_transfer/transfer_pacer.h"
 #include "features/gallery/preview_resolution.h"
 #include "features/input/macos_modifier_swap.h"
 #include "features/input/scroll_accumulator.h"
@@ -79,6 +80,10 @@ struct FileTransferState {
   };
   std::queue<QueuedFile> file_send_queue_;
   std::mutex file_queue_mutex_;
+  // Paces sends so video and input stay smooth; only the active send worker
+  // touches it, and it restarts when the queue moves on to another remote.
+  file_transfer::TransferPacer send_pacer_;
+  std::string send_pacer_remote_;
 
   enum class FileTransferStatus { Queued, Sending, Completed, Failed, Receiving, Cancelling, Cancelled };
 

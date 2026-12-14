@@ -271,10 +271,11 @@ function setup_targets()
         set_kind("binary")
         set_languages("c++20")
         set_default(false)
-        add_deps("minirtc")
+        add_deps("minirtc", "crossdesk_wire")
         add_packages("nlohmann_json")
         add_includedirs("apps/desktop/tests", "apps/desktop/src/screen_capturer",
-                        "deps/submodules/minirtc/src/api")
+                        "deps/submodules/minirtc/src/api", "deps/submodules/minirtc/src/rtp/rtp_packet",
+                        "libs/controller/include", "apps/desktop/src/gui/features/file_transfer")
         add_files("apps/desktop/tests/minirtc_impairment_bench.cpp")
         if is_os("windows") then
             add_syslinks("ws2_32")

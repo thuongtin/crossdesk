@@ -5,12 +5,21 @@
 #include <random>
 #include <thread>
 
+#include "features/file_transfer/transfer_pacing.h"
 #include "filesystem_utf8.h"
 #include "drop_directory.h"
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 
 namespace crossdesk {
+
+namespace {
+
+int64_t PacerMillis(std::chrono::steady_clock::time_point now) {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+}
+
+}  // namespace
 
 FileTransferManager::FileTransferManager(GuiRuntime& owner)
     : owner_(owner), browser_(
@@ -227,6 +236,9 @@ void FileTransferManager::ProcessQueue(std::shared_ptr<RemoteSession> props) {
       }
     }
     if (started) {
+      auto& pacer = state.send_pacer_;
+      file_transfer::StartPacedFile(pacer, state.send_pacer_remote_, file.remote_id, *session,
+                                    PacerMillis(std::chrono::steady_clock::now()));
       do {
         {
           std::lock_guard lock(state.file_transfer_list_mutex_);
@@ -240,6 +252,11 @@ void FileTransferManager::ProcessQueue(std::shared_ptr<RemoteSession> props) {
         const bool pumped = session->Pump();
         progress = session->Snapshot();
         const auto now = std::chrono::steady_clock::now();
+        if (file_transfer::PaceSend(pacer, *session, progress, PacerMillis(now))) {
+          LOG_INFO("File transfer pacing: congestion {}, queue={}ms rate={}KiB/s window={}KiB file_id={}",
+                   pacer.congested() ? "detected" : "cleared", pacer.queue_ms(), pacer.rate() / 1024,
+                   pacer.window() / 1024, progress.id);
+        }
         const bool rate_due = now >= next_rate_update;
         if (progress.acknowledged != previous || rate_due ||
             progress.status != file_transfer::Status::Sending) {

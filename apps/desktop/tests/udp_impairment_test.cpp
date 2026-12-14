@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@
 
 namespace {
 
+using crossdesk::impairment::ClassifyDatagram;
 using crossdesk::impairment::Decision;
 using crossdesk::impairment::DirectionSeed;
 using crossdesk::impairment::Endpoint;
@@ -27,6 +29,7 @@ using crossdesk::impairment::Proxy;
 using crossdesk::impairment::RewriteCandidatePorts;
 using crossdesk::impairment::SocketRuntime;
 using crossdesk::impairment::UdpSocket;
+using crossdesk::impairment::WireKind;
 
 bool Expect(bool condition, const std::string& message) {
   if (!condition) std::cerr << "FAIL: " << message << '\n';
@@ -426,6 +429,108 @@ bool ForwardedCountsOnlyDepartedPackets() {
                 "proxy counted " + std::to_string(late.packets) + " forwarded packets after the delay, expected 4");
 }
 
+// Datagram RTP giả: phiên bản 2, payload type và bit marker cho trước, 12 byte header rồi payload.
+std::vector<char> RtpDatagram(int payload_type, bool marker, size_t payload) {
+  std::vector<char> datagram(12 + payload, 0);
+  datagram[0] = static_cast<char>(0x80);
+  datagram[1] = static_cast<char>((marker ? 0x80 : 0) | payload_type);
+  return datagram;
+}
+
+WireKind KindOf(const std::vector<char>& datagram) { return ClassifyDatagram(datagram.data(), datagram.size()); }
+
+// Tách gói như MiniRTC khi nhận: RTCP theo byte thứ hai, kênh dữ liệu theo payload type 120 và 121,
+// mọi RTP khác là video; STUN, DTLS và gói ngắn hơn header RTP không thuộc loại nào.
+bool ClassifyDatagramFollowsMiniRtcDemux() {
+  bool ok = true;
+  for (int payload_type : {96, 97, 98, 99, 100, 101, 111, 122, 126, 127})
+    for (bool marker : {false, true})
+      ok &= Expect(KindOf(RtpDatagram(payload_type, marker, 100)) == WireKind::kRtpMedia,
+                   "RTP payload type " + std::to_string(payload_type) + " not counted as media");
+  for (int payload_type : {120, 121})
+    for (bool marker : {false, true})
+      ok &= Expect(KindOf(RtpDatagram(payload_type, marker, 100)) == WireKind::kRtpData,
+                   "RTP payload type " + std::to_string(payload_type) + " not counted as data");
+  for (int packet_type : {192, 200, 201, 205, 206, 223}) {
+    std::vector<char> rtcp(8, 0);
+    rtcp[0] = static_cast<char>(0x81);
+    rtcp[1] = static_cast<char>(packet_type);
+    ok &= Expect(KindOf(rtcp) == WireKind::kRtcp, "RTCP type " + std::to_string(packet_type) + " not RTCP");
+  }
+  std::vector<char> stun(20, 0);
+  stun[1] = 0x01;
+  std::vector<char> dtls(13, 0);
+  dtls[0] = 22;
+  std::vector<char> short_rtp = RtpDatagram(121, false, 0);
+  ok &= Expect(KindOf(short_rtp) == WireKind::kRtpData, "a bare 12-byte data RTP header was not data");
+  short_rtp.resize(11);
+  ok &= Expect(KindOf(stun) == WireKind::kOther && KindOf(dtls) == WireKind::kOther &&
+                   KindOf(short_rtp) == WireKind::kOther && ClassifyDatagram(nullptr, 0) == WireKind::kOther,
+               "STUN, DTLS or a truncated RTP header was classified as RTP");
+  return ok;
+}
+
+// Loại gói chỉ phụ thuộc hai bit phiên bản, byte thứ hai và độ dài: đổi bit padding, extension, số CSRC,
+// marker, sequence, timestamp, SSRC hay payload (SRTP mã hoá phần này) không được đổi loại.
+bool ClassifyDatagramIgnoresEverythingButTheHeaderType(uint64_t seed) {
+  std::mt19937_64 random(seed);
+  const auto byte = [&random]() { return static_cast<char>(std::uniform_int_distribution<int>(0, 255)(random)); };
+  bool ok = true;
+  for (int round = 0; round < 2000 && ok; ++round) {
+    std::vector<char> datagram(std::uniform_int_distribution<size_t>(0, 40)(random));
+    for (char& value : datagram) value = byte();
+    if (round % 2 == 0 && !datagram.empty()) datagram[0] = static_cast<char>(0x80 | (datagram[0] & 0x3f));
+    const WireKind before = KindOf(datagram);
+    std::vector<char> changed = datagram;
+    if (!changed.empty()) changed[0] = static_cast<char>((changed[0] & 0xc0) | (byte() & 0x3f));
+    if (changed.size() > 1 && !(static_cast<uint8_t>(changed[1]) >= 192 && static_cast<uint8_t>(changed[1]) <= 223))
+      changed[1] = static_cast<char>(changed[1] ^ 0x80);
+    for (size_t index = 2; index < changed.size(); ++index) changed[index] = byte();
+    const WireKind after = KindOf(changed);
+    ok &= Expect(before == after || (changed.size() > 1 && static_cast<uint8_t>(changed[1]) >= 192 &&
+                                     static_cast<uint8_t>(changed[1]) <= 223),
+                 "classification changed with bits outside the header type, seed " + std::to_string(seed) +
+                     " round " + std::to_string(round));
+  }
+  return ok;
+}
+
+// Bộ đếm đã chuyển tách byte RTP video khỏi byte kênh dữ liệu; RTCP và STUN chỉ nằm trong tổng.
+bool ForwardedSplitsMediaFromData() {
+  UdpSocket a_socket;
+  UdpSocket b_socket;
+  if (!Expect(a_socket.Bind("127.0.0.1", 0) && b_socket.Bind("127.0.0.1", 0), "cannot bind split-count sockets"))
+    return false;
+  Proxy proxy;
+  Proxy::Options options;
+  MakeEndpoint("127.0.0.1", a_socket.port(), &options.a_side);
+  MakeEndpoint("127.0.0.1", b_socket.port(), &options.b_side);
+  if (!Expect(proxy.Start(options), "proxy for the split-count test failed to start")) return false;
+  Endpoint front;
+  MakeEndpoint("127.0.0.1", proxy.front_port(), &front);
+  std::vector<std::vector<char>> datagrams;
+  for (int index = 0; index < 3; ++index) datagrams.push_back(RtpDatagram(96, index == 2, 100));
+  datagrams.push_back(RtpDatagram(127, false, 40));
+  datagrams.push_back(RtpDatagram(121, false, 50));
+  datagrams.push_back(RtpDatagram(120, true, 30));
+  std::vector<char> rtcp(32, 0);
+  rtcp[0] = static_cast<char>(0x81);
+  rtcp[1] = static_cast<char>(201);
+  datagrams.push_back(rtcp);
+  datagrams.push_back(std::vector<char>(20, 0));
+  for (const auto& datagram : datagrams) a_socket.SendTo(front, datagram.data(), datagram.size());
+  const int64_t deadline = MonotonicMicros() + 2'000'000;
+  while (proxy.forwarded(0).packets < datagrams.size() && MonotonicMicros() < deadline) proxy.PumpOnce(10'000);
+  const Proxy::ForwardStats counted = proxy.forwarded(0);
+  return Expect(counted.packets == 8 && counted.bytes == 3 * 112 + 52 + 62 + 42 + 32 + 20,
+                "proxy forwarded " + std::to_string(counted.packets) + " packets, " + std::to_string(counted.bytes) +
+                    " bytes") &&
+         Expect(counted.rtp_media_bytes == 3 * 112 + 52,
+                "video RTP bytes " + std::to_string(counted.rtp_media_bytes) + ", expected 388") &&
+         Expect(counted.rtp_data_bytes == 62 + 42,
+                "data RTP bytes " + std::to_string(counted.rtp_data_bytes) + ", expected 104");
+}
+
 // Đổi cổng candidate trong SDP thô và trong JSON trickle; địa chỉ mẫu thuộc dải TEST-NET.
 bool CandidatePortsAreRewritten() {
   const auto shift = [](int port) { return port + 1; };
@@ -466,6 +571,8 @@ int main() {
   ok &= ProxyWaitsForLateBSide();
   ok &= ProxyIgnoresStrangers();
   ok &= ForwardedCountsOnlyDepartedPackets();
+  ok &= ClassifyDatagramFollowsMiniRtcDemux();
+  ok &= ForwardedSplitsMediaFromData();
   for (int index = 0; index < seed_count; ++index) {
     const uint64_t seed = 1000 + static_cast<uint64_t>(index) * 7919;
     ok &= SameSeedRepeatsExactly(seed);
@@ -475,6 +582,7 @@ int main() {
     ok &= UnboundedQueueKeepsEveryPacketButGrowsDelay(seed);
     ok &= DelayAndJitterStayInBounds(seed);
     ok &= LinkDownDropsEverything(seed);
+    ok &= ClassifyDatagramIgnoresEverythingButTheHeaderType(seed);
   }
   for (int index = 0; index < socket_runs; ++index) {
     ok &= RealSocketsFollowTheModel(77 + static_cast<uint64_t>(index), long_mode ? 1500 : 300);

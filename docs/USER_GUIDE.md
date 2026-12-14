@@ -256,6 +256,8 @@ Nhấn nút thư mục trên thanh công cụ phiên để xem đồng thời da
 
 Danh sách tác vụ phía dưới hiển thị trạng thái và tiến độ truyền, hỗ trợ hủy tác vụ chưa hoàn tất và xóa lịch sử đã hoàn tất. Đường dẫn, tên tệp và trạng thái hoàn tất trong hình đều là dữ liệu minh họa.
 
+Trong lúc truyền tệp và thư mục, CrossDesk theo dõi độ trễ của chính luồng tệp. Khi đường mạng bắt đầu nghẽn, tốc độ gửi tệp được hạ xuống để hình ảnh và thao tác chuột phím vẫn mượt; khi mạng thông trở lại, tốc độ tự tăng lên. Vì vậy trên mạng chậm, truyền tệp trong lúc điều khiển có thể lâu hơn một chút. Tệp dán qua clipboard chưa được điều tốc theo cách này.
+
 <p align="center">
   <img src="images/desktop-files-zh.png" width="960" alt="Cửa sổ truyền tệp: danh sách tệp máy này và máy từ xa, hướng gửi và trạng thái tác vụ; dữ liệu minh họa" />
 </p>

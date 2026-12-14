@@ -100,7 +100,13 @@ BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
 SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
 SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cpp"
 PEER_MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
+BENCH_PRIVATE_DIRECTORY = "apps/desktop/tests/bench_private_directory.h"
+IMPAIRMENT_BENCH = "apps/desktop/tests/minirtc_impairment_bench.cpp"
+BENCH_FILE_LOAD = "apps/desktop/tests/bench_file_load.h"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
+TRANSFER_CORE = "libs/controller/include/file_transfer_core.h"
+TRANSFER_PACER = "apps/desktop/src/gui/features/file_transfer/transfer_pacer.h"
+TRANSFER_MANAGER = "apps/desktop/src/gui/features/file_transfer/file_transfer_manager.cpp"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
@@ -497,6 +503,17 @@ SCENARIOS = [
      [replace(IMPAIRMENT_PROXY, "    return forwarded_[direction == 0 ? 0 : 1];\n",
               "    const LinkStats admitted = links_[direction == 0 ? 0 : 1].stats();\n"
               "    return ForwardStats{admitted.delivered, admitted.delivered_bytes};\n")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that counts KCP file packets as video",
+     [replace(IMPAIRMENT_PROXY, "  return payload_type == kRtpDataPayloadType || payload_type == kRtpKcpPayloadType ? ",
+              "  return payload_type == kRtpDataPayloadType ? ")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that counts RTCP as video",
+     [replace(IMPAIRMENT_PROXY, "  if (second >= 192 && second <= 223) return WireKind::kRtcp;\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that reads the RTP payload type together with the marker bit",
+     [replace(IMPAIRMENT_PROXY, "  const uint8_t payload_type = second & 0x7f;\n", "  const uint8_t payload_type = second;\n")],
+     None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that counts every forwarded byte as video",
+     [replace(IMPAIRMENT_PROXY, "        if (kind == WireKind::kRtpMedia) counted.rtp_media_bytes += packet.bytes.size();\n",
+              "        counted.rtp_media_bytes += packet.bytes.size();\n")], None),
     ("cpp/udp_impairment_test", 5, "candidate rewrite that accepts a port outside 1..65535",
      [replace(ICE_REWRITE, "    if (mapped < 1 || mapped > 65535) return -1;\n", "")], None),
     ("cpp/session_resume_test", 5, "session resume that shows the error at once instead of a grace period",
@@ -664,6 +681,80 @@ SCENARIOS = [
     ("cpp/bench_metrics_test", 5, "bench static refresh that requests a keyframe between constant-capture ticks",
      [replace(BENCH_METRICS, "  return !constant_capture || (capture_tick && !content_changed);\n",
               "  return true;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load directory that reuses a path another user planted",
+     [replace(BENCH_PRIVATE_DIRECTORY, "    if (!CreateOwnerOnlyDirectory(candidate)) continue;\n",
+              "    std::error_code made;\n    std::filesystem::create_directories(candidate, made);\n"
+              "    if (made) continue;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load directory created open and narrowed afterwards (symlink window)",
+     [replace(BENCH_PRIVATE_DIRECTORY, "  return ::mkdir(path.c_str(), S_IRWXU) == 0;\n",
+              "  std::error_code ec;\n  return std::filesystem::create_directory(path, ec) && !ec;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench that puts the file load under the fixed log directory",
+     [replace(IMPAIRMENT_BENCH, "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,\n",
+              "    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer,\n"
+              "                                             std::filesystem::path(log_directory) / \"file-load\",\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that stops at the first empty second after a stall",
+     [replace(BENCH_METRICS, "    if (overlap_us <= 0) continue;\n",
+              "    if (overlap_us <= 0) continue;\n"
+              "    if (file_kbps[second] <= 0 && file_kilobits > 0 && done_us >= 0) break;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that ignores the completion time",
+     [replace(BENCH_METRICS, "  const int64_t end_us = done_us >= 0 ? std::min(done_us, measured_end_us) : measured_end_us;\n",
+              "  const int64_t end_us = measured_end_us;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that subtracts delivered file bytes from video",
+     [replace(BENCH_METRICS, "    video_kilobits += static_cast<double>(overlap_us) / 1e6 * video_kbps[second];\n",
+              "    video_kilobits += static_cast<double>(overlap_us) / 1e6 * "
+              "std::max(0.0, video_kbps[second] - file_kbps[second]);\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench that measures video under load as every proxy byte",
+     [replace(IMPAIRMENT_BENCH, "MeasureFileLoad(bench.file_kbps, bench.video_kbps, bench.file_start_us, bench.file_done_us);",
+              "MeasureFileLoad(bench.file_kbps, kbps, bench.file_start_us, bench.file_done_us);")], None),
+    ("cpp/bench_metrics_test", 5, "bench that no longer checks the proxy's data payload types against MiniRTC",
+     [replace(IMPAIRMENT_BENCH, "static_assert(crossdesk::impairment::kRtpDataPayloadType == minirtc::rtp::DATA &&\n"
+              "                  crossdesk::impairment::kRtpKcpPayloadType == minirtc::rtp::KCP,\n"
+              "              \"udp_impairment_proxy.h data payload types differ from MiniRTC rtp_defines.h\");\n", "")],
+     None),
+    ("cpp/bench_metrics_test", 5, "bench that takes its video series from all forwarded bytes",
+     [replace(IMPAIRMENT_BENCH, "forwarded.rtp_media_bytes - video_bytes_mark", "forwarded.bytes - video_bytes_mark")],
+     None),
+    ("cpp/bench_metrics_test", 5, "bench file-load metric that counts partial seconds at the edges as whole",
+     [replace(BENCH_METRICS, "    video_kilobits += static_cast<double>(overlap_us) / 1e6 * ",
+              "    video_kilobits += 1.0 * ")], None),
+    ("cpp/bench_metrics_test", 5, "bench that never records when the file load completed",
+     [replace(IMPAIRMENT_BENCH, "      if (file_started && bench.file_done_us < 0 && bench.files->completed()) "
+              "bench.file_done_us = since;\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench that measures the file load from file_at_ms instead of its real start",
+     [replace(IMPAIRMENT_BENCH, "        bench.file_start_us = MonotonicMicros() - connected;\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench that writes the file-load source inside the measurement loop",
+     [replace(IMPAIRMENT_BENCH, "  if (bench.files && !bench.files->Prepare(static_cast<uint64_t>(options.file_mb) << 20, options.seed)) {\n"
+              "    std::cerr << \"bench: file load could not write its source file\\n\";\n    return 2;\n  }\n", ""),
+      replace(IMPAIRMENT_BENCH, "        if (!bench.files->Start()) {\n",
+              "        if (!bench.files->Prepare(static_cast<uint64_t>(options.file_mb) << 20, options.seed) ||\n"
+              "            !bench.files->Start()) {\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file load whose Start still writes the source file",
+     [replace(BENCH_FILE_LOAD, "    if (!prepared_ || !sender_->Start(source_, \"bench-source.bin\")) return false;\n",
+              "    if (!Prepare(1, 1) || !sender_->Start(source_, \"bench-source.bin\")) return false;\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that counts encoded chunks (header, file name) as received bytes",
+     [replace(BENCH_FILE_LOAD, "    if (stream != kFileStream) return;\n    receiver_->Receive(data, size);\n",
+              "    if (stream != kFileStream) return;\n    received_ += size;\n    receiver_->Receive(data, size);\n"),
+      replace(BENCH_FILE_LOAD, "        nullptr, options, [this](const file_transfer::ReceiveState& state) {\n"
+              "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n"
+              "            received_.store(state.received);\n"
+              "        });\n", "        nullptr, options);\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load without the receiver progress callback",
+     [replace(BENCH_FILE_LOAD, "        nullptr, options, [this](const file_transfer::ReceiveState& state) {\n"
+              "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n"
+              "            received_.store(state.received);\n"
+              "        });\n", "        nullptr, options);\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that adds up cumulative receive progress",
+     [replace(BENCH_FILE_LOAD, "            received_.store(state.received);\n",
+              "            received_ += state.received;\n")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that takes received bytes from failures of another file",
+     [replace(BENCH_FILE_LOAD, "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n", "")], None),
+    ("cpp/bench_file_load_test", 5, "bench file load that counts received bytes only on completion",
+     [replace(BENCH_FILE_LOAD, "          if (state.status == file_transfer::ReceiveStatus::Receiving ||\n"
+              "              state.status == file_transfer::ReceiveStatus::Completed)\n",
+              "          if (state.status == file_transfer::ReceiveStatus::Completed)\n")], None),
     ("cpp/still_frame_refresh_test", 17, "still frame repeated only at the old 1 s idle pace",
      [replace(STILL_FRAME_REFRESH, "kSettleInterval{100};", "kSettleInterval{1000};")], None),
     ("cpp/still_frame_refresh_test", 17, "sharpening window that ends after 200 ms",
@@ -707,6 +798,56 @@ SCENARIOS = [
      [overlay(BEFORE_LANE1, LAN_RUNTIME)], None),
     ("cpp/lan_start_bitrate_test", 17, "lan_identity.cpp where physical interfaces have no prefix (b560d91b)",
      [overlay(BEFORE_LANE1, LAN_IDENTITY)], None),
+    ("cpp/transfer_pacer_test", 5, "send core before transfer pacing (8fda464e, no window or chunk cap)",
+     [overlay("8fda464e", TRANSFER_CORE)], None),
+    ("cpp/transfer_pacer_test", 5, "send core that ignores the pacer window cap",
+     [replace(TRANSFER_CORE, "    const uint64_t window = cap ? (std::min)(file.window, cap) : file.window;\n",
+              "    const uint64_t window = file.window;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "send core that keeps 64 KiB chunks under the pacer chunk size",
+     [replace(TRANSFER_CORE, "    const uint64_t piece = chunk_cap ? (std::min<uint64_t>)(kFileChunkSize, chunk_cap) : kFileChunkSize;\n",
+              "    const uint64_t piece = kFileChunkSize;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "send core that fills a capped window with slivers",
+     [replace(TRANSFER_CORE, "    if (cap && in_flight && window - in_flight < (std::min)(piece, window / 4)) return {};\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "send worker that never updates the pacer after a Pump (unpaced transfer)",
+     [replace(TRANSFER_MANAGER, "        if (file_transfer::PaceSend(pacer, *session, progress, PacerMillis(now))) {\n",
+              "        if (false) {\n")], None),
+    ("cpp/transfer_pacer_test", 5, "send worker that starts a file before setting the cap",
+     [replace(TRANSFER_MANAGER, "      file_transfer::StartPacedFile(pacer, state.send_pacer_remote_, file.remote_id, *session,\n"
+              "                                    PacerMillis(std::chrono::steady_clock::now()));\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that keeps the target queue right after a cut (standing queue)",
+     [replace(TRANSFER_PACER, "      draining_ = true;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that keeps raising its rate past what the receiver takes",
+     [replace(TRANSFER_PACER, "    if (delivered && static_cast<double>(rate_) > config_.headroom * static_cast<double>(delivered)) return;\n",
+              "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that cuts on every ack of a congested round",
+     [replace(TRANSFER_PACER, "      if (acked < cut_guard_) return;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that grows 25% per round after the first cut",
+     [replace(TRANSFER_PACER, "    if (!slow_start_ && delivered) {\n", "    if (false) {\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that probes slowly after a network switch",
+     [replace(TRANSFER_PACER, "    if (base_ms_ > previous_base + config_.target_queue_ms) slow_start_ = true;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that sends a whole window at the start of each file",
+     [replace(TRANSFER_PACER, "    if (ramp_start_ms_ >= 0)\n", "    if (false)\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that sends 64 KiB chunks on narrow links",
+     [replace(TRANSFER_PACER, "    return std::clamp(bytes, config_.min_chunk, config_.max_chunk);\n",
+              "    return config_.max_chunk;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that keeps a stale rate after a long pause",
+     [replace(TRANSFER_PACER, "    if (now_ms - last_activity_ms_ > config_.idle_reset_ms) *this = TransferPacer(config_);\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that cuts on the first late ack (a retransmit burst looks like a queue)",
+     [replace(TRANSFER_PACER, "      if (now_ms - high_since_ms_ < config_.persist_ms) return;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that joins two retransmit bursts across an ack silence",
+     [replace(TRANSFER_PACER,
+              "      if (high_since_ms_ < 0 || now_ms - last_sample_ms_ > stall_ms) high_since_ms_ = now_ms;\n",
+              "      if (high_since_ms_ < 0) high_since_ms_ = now_ms;\n      (void)stall_ms;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that takes every sparse ack for a retransmit stall",
+     [replace(TRANSFER_PACER, "      const int64_t stall_ms = std::max(config_.persist_ms, 3 * TypicalAckGapMs());\n",
+              "      const int64_t stall_ms = config_.persist_ms;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer kept across a switch to another remote",
+     [replace("apps/desktop/src/gui/features/file_transfer/transfer_pacing.h", "    pacer = TransferPacer();\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer test workspace created with default permissions under the shared temp directory",
+     [replace("apps/desktop/tests/transfer_pacer_test.cpp",
+              "      crossdesk::impairment::CreatePrivateDirectory(std::filesystem::temp_directory_path(), \"crossdesk-pacer-test-\");\n",
+              "      std::filesystem::temp_directory_path() / (\"crossdesk-pacer-test-\" + std::to_string(std::random_device{}()));\n")],
+     None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",
