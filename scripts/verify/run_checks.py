@@ -109,6 +109,9 @@ ALLOWED_SKIPS = {
     "gui-window-capture": {"windows"},
     # Hook CBT chặn cửa sổ test tự lấy foreground chỉ có trên Windows; macOS dùng test-profile-wiring.
     "win-activation-guard": {"macos", "wsl", "linux"},
+    # Mã bắt phím và tiêm phím dựng sự kiện bằng API và bảng layout của đúng hệ điều hành đó.
+    "macos-key-events": {"windows", "wsl", "linux"},
+    "windows-key-injection": {"macos", "wsl", "linux"},
 }
 # Cổng chỉ có trong kế hoạch khi lượt chạy được giao bản build GUI (--gui-binary / --expect-gui);
 # cổng ở GUI_PLATFORM_ONLY chỉ có trên các nền tảng đã nêu.

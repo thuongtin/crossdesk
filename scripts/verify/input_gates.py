@@ -1,4 +1,6 @@
-"""Cổng lớp 20: input gửi sang máy kia sai nghĩa, hoặc máy bản cũ không còn nhận được input.
+"""Cổng lớp 20 và 23: input gửi sang máy kia sai nghĩa, hoặc máy bản cũ không còn nhận được input.
+
+Lớp 20, khung nhị phân.
 
 Chuột và phím đi bằng khung nhị phân cỡ cố định (`libs/wire/include/input_frame.h`) khi host quảng bá
 `input_frame_version`, còn lại vẫn là JSON như trước. Hỏng ở đây không có thông báo nào: người dùng chỉ thấy
@@ -10,6 +12,11 @@ không quảng bá (hoặc quảng bá giá trị hỏng) nhận đúng từng b
 
 `input-frame-wiring` giữ phần nối dây mà test trên không chạm tới: tiến trình nào được quảng bá, kênh nào
 chở loại sự kiện nào, và đường JSON cũ không bao giờ chở khung. Hành vi trong app thật do release-smoke kiểm.
+
+Lớp 23, phím bấm ở máy này thành phím khác ở máy kia. `macos-key-events` và `windows-key-injection` biên dịch mã
+bắt phím và tiêm phím thật của từng hệ điều hành rồi đọc lại sự kiện nó dựng ra. Máy chạy cổng là máy đang có người
+dùng, nên không sự kiện nào được gửi: mọi lời gọi gửi phím trong test phải bị thay bằng bản ghi lại, và cổng kiểm
+điều đó trên mã nguồn trước khi chạy.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -59,6 +66,69 @@ WIRING = (
 )
 
 
+KEY_INCLUDES = tuple(Path(item) for item in (
+    "apps/desktop/src/platform/common/input", "apps/desktop/src/device_controller", "apps/desktop/src/common",
+    "apps/desktop/src/log", "libs/wire/include"))
+KEY_TEST_DIR = "apps/desktop/tests"
+# Mỗi test: tệp, dòng báo đạt, các hàm hệ thống mà test phải thay bằng bản giả.
+MACOS_KEY_TESTS = (
+    ("macos_key_event_test.cpp", "macos_key_event_test passed",
+     ("CGEventPost", "CGEventSourceFlagsState", "IOHIDSetModifierLockState")),
+    ("macos_keyboard_capturer_test.cpp", "macOS keyboard capture: PASS", ()),
+    ("macos_keyboard_tap_state_test.cpp", "macOS keyboard tap state: PASS", ("CGEventTapCreate",)),
+)
+WINDOWS_KEY_TESTS = (
+    ("windows_key_injection_test.cpp", "windows_key_injection_test passed", ()),
+    ("windows_keyboard_capturer_test.cpp", "keyboard capture scenarios: PASS", ("SendInput", "SetWindowsHookExW")),
+)
+# Hàm tác động lên phiên của người dùng: gửi phím, đổi layout hay nguồn nhập. Test chỉ được nhắc tới chúng trong
+# dòng #define thay thế.
+LIVE_INPUT_CALLS = re.compile(
+    r"\b(?:CGEventPost(?:ToPid|ToPSN)?|IOHIDPostEvent|TISSelectInputSource|TISEnableInputSource|SendInput|"
+    r"keybd_event|LoadKeyboardLayout[AW]?|ActivateKeyboardLayout)\s*\(")
+
+
+def run_test_binary(binary, name, marker):
+    result = subprocess.run([str(binary)], capture_output=True, text=True, errors="replace", timeout=600,
+                            stdin=subprocess.DEVNULL)
+    if result.returncode == 0 and any(line.endswith(marker) for line in result.stdout.splitlines()):
+        return []
+    lines = [line for line in (result.stdout + result.stderr).splitlines() if line.startswith("FAIL")]
+    return lines[:10] or [f"{name}: exit {result.returncode}: {result.stderr.strip()[:300]}"]
+
+
+def live_input_problems(root, tests):
+    """Test nào có thể gửi phím thật thì không được chạy trên máy đang có người dùng."""
+    problems = []
+    for name, _, mocked in tests:
+        text = (root / KEY_TEST_DIR / name).read_text(encoding="utf-8")
+        code = re.sub(r"//[^\n]*", "", text)
+        for function in mocked:
+            if not re.search(rf"^#define {function} \S", code, re.M):
+                problems.append(f"{name}: {function} must be replaced before the key code is included")
+        problems += [f"{name}: must not call {match.group(0).rstrip('( ')}"
+                     for match in LIVE_INPUT_CALLS.finditer(code)]
+        if "SendKeyboardCommand" in code and not {"CGEventPost", "SendInput"} & set(mocked):
+            problems.append(f"{name}: injects keys without replacing the system call that posts them")
+    return problems
+
+
+def run_key_tests(root, tests, includes, libraries):
+    problems = live_input_problems(root, tests)
+    if problems:
+        return problems
+    compiler = gates.find_cxx()
+    if not compiler:
+        return ["needs a C++ compiler"]
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-keys-") as directory:
+        for name, marker, _ in tests:
+            binary = Path(directory) / (Path(name).stem + (".exe" if os.name == "nt" else ""))
+            error = gates.compile_cxx(compiler, [root / KEY_TEST_DIR / name], binary,
+                                      [root / item for item in (*includes, *KEY_INCLUDES)], libraries=libraries)
+            problems += [f"cannot build {name}: {error}"] if error else run_test_binary(binary, name, marker)
+    return problems
+
+
 def run_wire_test(root, source, marker, extra=()):
     """Biên dịch một test của libs/wire cùng remote_action.cpp rồi chạy; trả về danh sách vấn đề."""
     compiler = gates.find_cxx()
@@ -74,12 +144,7 @@ def run_wire_test(root, source, marker, extra=()):
         error = gates.compile_cxx(compiler, sources, binary, [root / "libs/wire/include", include])
         if error:
             return [f"cannot build {source}: {error}"]
-        result = subprocess.run([str(binary)], capture_output=True, text=True, errors="replace", timeout=600,
-                                stdin=subprocess.DEVNULL)
-    if result.returncode == 0 and marker in result.stdout.splitlines():
-        return []
-    lines = [line for line in result.stdout.splitlines() if line.startswith("FAIL")]
-    return lines[:10] or [f"{source}: exit {result.returncode}: {result.stderr.strip()[:300]}"]
+        return run_test_binary(binary, source, marker)
 
 
 def wiring_problems(root):
@@ -108,3 +173,19 @@ def gate_input_frames(context):
 @gate("input-frame-wiring", 20)
 def gate_input_frame_wiring(context):
     return wiring_problems(context.root)
+
+
+@gate("macos-key-events", 23)
+def gate_macos_key_events(context):
+    if sys.platform != "darwin":
+        raise Skip("builds key events with Quartz and reads the layouts of macOS")
+    return run_key_tests(context.root, MACOS_KEY_TESTS, [Path("apps/desktop/src/platform/macos/input")],
+                         ["-framework", "ApplicationServices", "-framework", "Carbon", "-framework", "IOKit"])
+
+
+@gate("windows-key-injection", 23)
+def gate_windows_key_injection(context):
+    if os.name != "nt":
+        raise Skip("reads the keyboard layout tables of Windows")
+    return run_key_tests(context.root, WINDOWS_KEY_TESTS, [Path("apps/desktop/src/platform/windows/input")],
+                         ["-luser32"])
