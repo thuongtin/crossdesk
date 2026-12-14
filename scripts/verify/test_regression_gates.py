@@ -16,6 +16,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -420,6 +421,7 @@ class ProveScenariosTest(unittest.TestCase):
         covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS if bug_class != "-"}
         self.assertEqual(covered, set(range(1, 18)))
 
+    @unittest.skipIf(os.environ.get(prove_regressions.MUTATION_ENV), "prove_regressions.py is applying a mutation")
     def test_every_mutation_matches_exactly_once(self):
         root = prove_regressions.ROOT
         for check, _, description, operations, _ in prove_regressions.SCENARIOS:
@@ -430,6 +432,18 @@ class ProveScenariosTest(unittest.TestCase):
                 text = (root / path).read_text(encoding="utf-8")
                 with self.subTest(check=check, scenario=description, path=path):
                     self.assertEqual(text.count(old), 1)
+
+    def test_prove_runs_every_check_with_the_mutation_marker(self):
+        # Thiếu biến này thì phép kiểm ở trên trượt dưới mọi đột biến và che việc test thật không bắt được.
+        seen = []
+
+        def fake_run(command, **options):
+            seen.append(options["env"].get(prove_regressions.MUTATION_ENV))
+            return subprocess.CompletedProcess(command, 0, "VERIFY-RESULT py/scripts PASS 0.1s ok\n", "")
+
+        with mock.patch.object(prove_regressions.subprocess, "run", fake_run):
+            status, _, _ = prove_regressions.run_check(Path("."), "py/scripts", None)
+        self.assertEqual((status, seen), ("PASS", ["1"]))
 
 
 if __name__ == "__main__":

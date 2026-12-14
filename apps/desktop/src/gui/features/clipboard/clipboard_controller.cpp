@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "features/clipboard/clipboard_log_limiter.h"
+#include "features/clipboard/local_clipboard.h"
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 #include "web_clipboard_protocol.h"
@@ -31,7 +32,7 @@ uint64_t ClipboardChangeCount() {
 #ifdef __OHOS__
   return 0;
 #else
-  return Clipboard::ChangeCount();
+  return local_clipboard::ChangeCount();
 #endif
 }
 
@@ -72,9 +73,9 @@ void ClipboardController::SetInputCaptured(bool captured) {
 #ifdef _WIN32
   if (captured == file_sequence_on_capture_.has_value()) return;
   if (captured) {
-    file_sequence_on_capture_ = Clipboard::ChangeCount();
+    file_sequence_on_capture_ = local_clipboard::ChangeCount();
   } else {
-    file_sequence_on_release_ = Clipboard::ChangeCount();
+    file_sequence_on_release_ = local_clipboard::ChangeCount();
     file_sequence_on_capture_.reset();
   }
 #endif
@@ -439,9 +440,9 @@ void ClipboardController::ApplyPendingRemoteText() {
   }
   if (!reads.empty()) {
 #ifdef _WIN32
-    const auto text = Clipboard::TryGetText();
+    const auto text = local_clipboard::TryGetText();
 #else
-    char* value = SDL_GetClipboardText();
+    char* value = local_clipboard::GetText();
     const std::optional<std::string> text = value ? std::optional<std::string>{value} : std::nullopt;
     SDL_free(value);
 #endif
@@ -483,9 +484,9 @@ void ClipboardController::ApplyPendingWrite() {
   // Always apply remote writes: the local OS clipboard may have changed since
   // the last poll, even when the received text still matches last_text_.
 #ifdef _WIN32
-  const auto change = Clipboard::ChangeCount();
+  const auto change = local_clipboard::ChangeCount();
   uint64_t sequence = 0;
-  const auto result = Clipboard::TrySetText(write->text, write->retry_change, &sequence);
+  const auto result = local_clipboard::TrySetText(write->text, write->retry_change, &sequence);
   const bool written = result == Clipboard::TextWriteResult::Written;
   if (written) {
     ClearFileOffer();
@@ -514,15 +515,15 @@ bool ClipboardController::SetLocalTextWithoutSync(std::string text) {
   ClearFileOffer();
   uint64_t sequence = 0;
 #ifdef _WIN32
-  if (Clipboard::TrySetText(text, std::nullopt, &sequence) != Clipboard::TextWriteResult::Written)
+  if (local_clipboard::TrySetText(text, std::nullopt, &sequence) != Clipboard::TextWriteResult::Written)
     return false;
 #else
-  if (!SDL_SetClipboardText(text.c_str())) {
+  if (!local_clipboard::SetText(text.c_str())) {
     LOG_ERROR("Failed to write clipboard text: {}", SDL_GetError());
     return false;
   }
 #ifndef __OHOS__
-  sequence = Clipboard::ChangeCount();
+  sequence = local_clipboard::ChangeCount();
 #endif
 #endif
   RecordLocalText(std::move(text), sequence);
@@ -609,7 +610,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   const bool baseline = !sampled_change_;
 #ifndef __OHOS__
   if (file_offer_) {
-    if (Clipboard::OwnsFileOffer(file_offer_->offer)) {
+    if (local_clipboard::OwnsFileOffer(file_offer_->offer)) {
       sampled_change_ = change;
       paused_text_ = {};
       excluded_text_changes_.clear();
@@ -620,9 +621,9 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   }
   auto file_sequence = change;
 #ifdef _WIN32
-  auto snapshot = Clipboard::GetFiles(&file_sequence);
+  auto snapshot = local_clipboard::GetFiles(&file_sequence);
 #else
-  auto snapshot = Clipboard::GetFiles();
+  auto snapshot = local_clipboard::GetFiles();
 #endif
   if (!snapshot) return;
   auto files = std::move(*snapshot);
@@ -652,13 +653,13 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
 #ifdef _WIN32
   // SDL returns an empty string when another process has the clipboard open.
   // Leave the sequence unsampled so the next poll can retry the same copy.
-  const auto clipboard_text = Clipboard::TryGetText();
+  const auto clipboard_text = local_clipboard::TryGetText();
   if (!clipboard_text) return;
   text = *clipboard_text;
 #else
   std::unique_ptr<char, decltype(&SDL_free)> clipboard_text(nullptr, SDL_free);
-  if (SDL_HasClipboardText()) {
-    clipboard_text.reset(SDL_GetClipboardText());
+  if (local_clipboard::HasText()) {
+    clipboard_text.reset(local_clipboard::GetText());
     if (!clipboard_text) {
       LOG_WARN("Failed to read local clipboard text: {}", SDL_GetError());
       return;
@@ -811,7 +812,7 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
   if (pending_text_devices_.contains(session->device_preference_key_))
     return {{}, true, generation};
 #ifdef _WIN32
-  if (sampled_change_ != Clipboard::ChangeCount()) return {{}, true, generation};
+  if (sampled_change_ != local_clipboard::ChangeCount()) return {{}, true, generation};
 #endif
   const auto events = session->peer_events_;
   auto receipt = events && (!last_text_.empty() || LastCopyHasRichContent())

@@ -35,6 +35,7 @@
 #endif
 
 #if _WIN32
+#include "common/test_profile.h"
 #include "desktop_transition_policy.h"
 #include "platform/windows/input/windows_input_injector.h"
 #include "interactive_desktop.h"
@@ -876,8 +877,11 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
                                           RemoteAction remote_action, int display) {
 #if _WIN32
   auto& mouse = remote_action.m;
+  // An isolated test profile must never reach the installed CrossDesk service
+  // or translate against a window on the owner's desktop.
+  const bool isolated = platform::TestProfileActive();
   POINT anchor{};
-  const HWND locked = mouse.relative ? nullptr : GetLockedMouseWindow(anchor);
+  const HWND locked = mouse.relative || isolated ? nullptr : GetLockedMouseWindow(anchor);
   bool translated = false;
   if (locked) {
     const auto displays = devices_.display_info_list();
@@ -891,7 +895,7 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
     }
   }
   if (!translated) locked_mouse_motion_.erase(remote_id);
-  if (is_server_mode_) {
+  if (is_server_mode_ && !isolated) {
     static const bool process_elevated = IsAdministratorProcess();
     std::string response;
     bool attempted_user_input = false;

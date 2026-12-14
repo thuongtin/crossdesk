@@ -18,6 +18,9 @@ app đã đóng gói với --signaling-check: app phải bắt tay TLS với sig
 ID bị từ chối và xin được ID mới (docs/RELEASE.md, mục kiểm kết nối).
 Riêng macOS còn cần gate/macos-update-smoke.json: cập nhật từ bản phát hành trước lên gói này xong mà
 không hỏi mật khẩu quản trị (scripts/release/macos_update_smoke.py).
+macOS và Windows còn cần gate/release-smoke/<nền tảng>.json: hai bản app đã đóng gói nối với nhau qua
+LAN, bên điều khiển giải mã đủ khung hình đúng kích thước, input tới host và clipboard văn bản đi hai chiều
+(scripts/verify/release_smoke.py, docs/VERIFY.md mục smoke phát hành).
 Mặc định chỉ cảnh báo; với --strict thì thoát mã khác 0 khi có lỗi.
 """
 
@@ -570,6 +573,60 @@ def check_update_smoke(platform, dist, version):
     return problems
 
 
+# Ngưỡng phát hành của smoke hai bản app; báo cáo chạy với ngưỡng thấp hơn vẫn trượt.
+RELEASE_SMOKE_PLATFORMS = ("macos", "windows")
+RELEASE_SMOKE_MIN_FRAMES = 60
+RELEASE_SMOKE_SIZE = (1280, 720)
+RELEASE_SMOKE_FLAGS = (
+    ("input_ok", "the host did not receive the controller's input"),
+    ("clipboard_to_host_ok", "the controller's clipboard text did not reach the host"),
+    ("clipboard_round_trip_ok", "the host's clipboard reply did not reach the controller"),
+    ("firewall_checked", "the smoke did not check the firewall around the run"),
+)
+
+
+def check_release_smoke(platform, dist, version):
+    """Đọc báo cáo smoke phát hành: hai bản app đã đóng gói nối với nhau (scripts/verify/release_smoke.py).
+
+    Linux chưa có màn hình tổng hợp và input chỉ ghi lại nên không có báo cáo này (docs/VERIFY.md, Chưa phủ).
+    """
+    if platform not in RELEASE_SMOKE_PLATFORMS:
+        return []
+    name = f"gate/release-smoke/{platform}.json"
+    path = dist / "gate" / "release-smoke" / f"{platform}.json"
+    if not path.is_file():
+        return [f"{platform}: {name} is missing; the build did not connect two copies of the packaged app"]
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{platform}: {name} is unreadable: {error}"]
+    if not isinstance(report, dict) or report.get("format") != 1:
+        return [f"{platform}: {name} has an unknown format"]
+    error = report.get("error") or "no reason recorded"
+    # Bản bị bỏ qua (thiếu python, không có quyền admin, commit chưa có smoke) vẫn không được tính là đạt.
+    if report.get("skipped") is True:
+        return [f"{platform}: the build did not run the release smoke: {error}"]
+    problems = []
+    app_version = version[1:] if version.startswith("v") else version
+    if report.get("version") != app_version:
+        problems.append(f"{platform}: {name} comes from version {report.get('version')!r}, not {app_version}")
+    if report.get("platform") != platform:
+        problems.append(f"{platform}: {name} comes from platform {report.get('platform')!r}")
+    if report.get("ok") is not True:
+        problems.append(f"{platform}: two copies of the packaged app failed the release smoke: {error}")
+    frames = report.get("frames")
+    if type(frames) is not int or frames < RELEASE_SMOKE_MIN_FRAMES:
+        problems.append(f"{platform}: the controller decoded {frames!r} frames, fewer than "
+                        f"{RELEASE_SMOKE_MIN_FRAMES} ({name})")
+    size = (report.get("frame_width"), report.get("frame_height"))
+    if size != RELEASE_SMOKE_SIZE:
+        problems.append(f"{platform}: the controller decoded {size[0]!r}x{size[1]!r} frames, not "
+                        f"{RELEASE_SMOKE_SIZE[0]}x{RELEASE_SMOKE_SIZE[1]} ({name})")
+    problems.extend(f"{platform}: {message} ({name})" for key, message in RELEASE_SMOKE_FLAGS
+                    if report.get(key) is not True)
+    return problems
+
+
 def collect(platform, dist, version):
     """Trả về các file thực thi cần kiểm và lỗi đã tìm thấy ở thư viện đi kèm gói."""
     if platform == "macos":
@@ -615,6 +672,7 @@ def main():
             problems.extend(path_problems)
             problems.extend(check_signaling(platform, args.dist, args.version))
             problems.extend(check_update_smoke(platform, args.dist, args.version))
+            problems.extend(check_release_smoke(platform, args.dist, args.version))
         except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
             problems = [f"{platform}: cannot inspect build output: {error}"]
         status = "PASS" if not problems else "FAIL"

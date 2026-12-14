@@ -63,6 +63,7 @@ CPP_TESTS = [
     ("config_file_commit_test", 15, ["apps/desktop/src"], "config_file_commit_test passed"),
     ("still_frame_refresh_test", 17, ["apps/desktop/src/screen_capturer"], "still_frame_refresh_test passed"),
     ("lan_start_bitrate_test", 17, ["apps/desktop/src"], "lan_start_bitrate_test passed"),
+    ("test_release_smoke_core_test", 17, ["apps/desktop/src"], "test_release_smoke_core_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
@@ -91,8 +92,8 @@ ALLOWED_SKIPS = {
 }
 # Cổng chỉ có trong kế hoạch khi lượt chạy được giao bản build GUI (--gui-binary / --expect-gui);
 # cổng ở GUI_PLATFORM_ONLY chỉ có trên các nền tảng đã nêu.
-GUI_GATES = ("gui-smoke-fuzz", "gui-window-capture")
-GUI_PLATFORM_ONLY = {"gui-window-capture": {"windows"}}
+GUI_GATES = ("gui-smoke-fuzz", "gui-window-capture", "release-smoke")
+GUI_PLATFORM_ONLY = {"gui-window-capture": {"windows"}, "release-smoke": {"macos", "windows"}}
 
 DETAIL_LIMIT = 60
 STATUSES = ("PASS", "FAIL", "SKIP")
@@ -488,7 +489,8 @@ def main(argv=None):
     parser.add_argument("--validate", metavar="TRANSCRIPT", help="validate a saved transcript instead of running")
     parser.add_argument("--expect-artefacts", action="store_true",
                         help="with --validate: the run must include build-path-artefacts")
-    parser.add_argument("--gui-binary", help="CrossDesk build for the gui-smoke-fuzz gate (macOS or Windows)")
+    parser.add_argument("--gui-binary",
+                        help="CrossDesk build for the gui-smoke-fuzz and release-smoke gates (macOS or Windows)")
     parser.add_argument("--expect-gui", action="store_true",
                         help="with --validate: the run must include the GUI gates")
     parser.add_argument("--list", action="store_true", help="list the checks and their bug classes")

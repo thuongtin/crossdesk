@@ -49,6 +49,10 @@ inline constexpr char kAllInterfaces[] = "::";
 // NICs.
 std::vector<Interface> LocalIpInterfaces(bool physical_only = false);
 std::vector<Interface> LocalMulticastInterfaces();
+// Test-only: limits every interface query in this process to one address.
+// The isolated release smoke uses it so its listeners never bind beside the
+// installed CrossDesk on another interface. Release builds never call it.
+void RestrictLocalInterfaces(const std::string& address);
 std::string RandomHex(size_t bytes);
 bool ValidPassword(const std::string& password);
 bool VerifyLanCertificate(X509* cert);

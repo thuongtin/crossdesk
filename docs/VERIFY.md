@@ -12,7 +12,7 @@ scripts/verify_local.sh mac             # chỉ Mac này
 scripts/verify_local.sh windows wsl     # chỉ hai máy xa
 scripts/verify_local.sh mac --artefacts build/macosx/arm64/release/CrossDesk.app
 scripts/verify_local.sh --long          # test C++ có seed chạy nhiều seed hơn (chậm hơn)
-scripts/verify_local.sh mac --gui build/macosx/arm64/release/crossdesk   # thêm fuzzer GUI có seed
+scripts/verify_local.sh mac --gui build/macosx/arm64/release/crossdesk   # thêm fuzzer GUI có seed và smoke phát hành
 scripts/verify_local.sh windows --windows-gui C:/build/<thư mục>/build/windows/x64/release/crossdesk.exe
 
 scripts/verify/run_checks.sh            # một máy, ngay tại chỗ (Mac, Linux hoặc Git Bash)
@@ -99,6 +99,7 @@ nhưng cửa sổ hoạt động vẫn là cửa sổ cũ), `cpp/test_profile_te
 | 15 | Lần chạy đầu không lưu cấu hình: `ConfigCenter` đầu tiên lưu mặc định khi thư mục cache chưa có (chỉ bản Windows portable tạo trước), log "Failed to write configuration" và lần sau lại như lần đầu (kunkundi/crossdesk issue 1011). Cùng chỗ ghi: lần ghi hỏng giữa chừng để lại tệp tạm, lần thay tệp làm mất quyền của tệp cũ. | `cpp/config_file_commit_test` (`config_center/config_file_commit.h`, có seed: số tầng thư mục còn thiếu, tệp cũ có hay không, ghi thành công hay hỏng giữa chừng; ghi xong thì tệp đích có nội dung mới, ghi hỏng thì tệp cũ còn nguyên, không sót tệp tạm, quyền của tệp cũ được giữ). | Bỏ `create_directories`; bỏ xoá tệp tạm sau lần ghi hỏng; bỏ chép quyền của tệp cũ. |
 | 16 | Đánh thức qua LAN (Wake-on-LAN) gửi gói sai máy hoặc sai mạng, máy nhờ bị lợi dụng để gửi gói tuỳ ý, hoặc lượt đánh thức không có hồi kết. Chưa xảy ra, nhưng gói magic không có phản hồi nên mọi lỗi đều trông như "máy kia không hỗ trợ", còn máy nhờ nhận lệnh từ xa nên luật của nó phải đúng với cả dữ liệu cố ý sai. | `wake-packets` (`scripts/verify/wake_gates.py`: biên dịch `libs/wake` cùng `libs/wake/tests` và chạy 8 seed, mỗi seed 2000 vòng so với mô hình viết độc lập: phân tích MAC và IPv4, broadcast theo prefix, gói 102 byte, hồ sơ đánh thức có chữ ký, so LAN bằng nhãn router, thứ tự máy nhờ, quyết định gửi hộ và giới hạn tần suất, bản cũ không khai báo năng lực, máy trạng thái của một lượt đánh thức; thêm một lần gửi và nhận gói thật qua loopback). | 24 đột biến của `libs/wake`: gói 15 bản MAC, broadcast coi mọi LAN là /24, MAC multicast, hồ sơ không kiểm chữ ký hoặc chữ ký không phủ MAC, hai nhà cùng 192.168.1.0/24 bị coi là một, máy nhờ phục vụ thiết bị lạ hoặc gửi tới MAC do khoá lạ ký, không giới hạn tần suất, bản cũ bị coi là có hỗ trợ, lượt đánh thức không hết hạn, câu trả lời muộn của máy nhờ (kể cả khi tới trước nhịp kiểm hạn kế tiếp), bridge có MAC riêng không được lần xuống card thật bên dưới hoặc lần nhầm vào cổng không cắm dây, bridge của macOS không đọc được card thành viên, header công khai cần C++20 (MSVC từ chối). |
 | 17 | Chữ mờ trong phiên: phiên IP trực tiếp trên LAN bắt đầu ở 2.5 Mbps nên chữ mờ khoảng 1.5 s đầu; sau khi cuộn hay kéo cửa sổ, capturer chỉ gửi lại khung cuối mỗi giây nên chữ mờ (35 dB) nhiều giây; viewer vừa hết thu nhỏ cửa sổ phải chờ tới 1 s mới có khung mới. | `cpp/lan_start_bitrate_test` (`OnPhysicalSubnet` với các ca biết trước cho IPv4, IPv6 và link-local, cộng các cặp địa chỉ IPv4 sinh theo seed so với một mô hình số nguyên độc lập; start 12 Mbps chỉ khi hai máy cùng subnet card mạng thật và `direct_start_bitrate_bps` còn mặc định; `lan_runtime.cpp` phải dùng chính sách, `lan_identity.cpp` phải báo prefix của card mạng vật lý trên POSIX), `cpp/still_frame_refresh_test` (chính sách `StillFrameRefresh` chạy trên các dòng thời gian cuộn, đứng yên và yêu cầu làm nét sinh theo seed, luồng capture thức dậy trễ ngẫu nhiên: sau mỗi lần dừng hẳn phải có từ 18 đến 20 bản lặp trong 2 s, bản lặp không dày hơn 100 ms, hết 2 s thì về nhịp 1 s, yêu cầu làm nét được trả lời ngay; nhịp cũ 67 ms rồi 1 s phải bị loại trên cả 20 dòng thời gian; capturer SCK, DXGI, WGC, plugin WGC và Wayland dùng chính sách và nhận `RefreshStillFrame`, viewer bỏ tạm dừng thì host làm mới, `RefreshStillFrame` là slot vtable cuối của `ScreenCapturer`; WGC chỉ đặt cờ trên luồng gọi, luồng sampling làm nét từng phiên dưới khoá của phiên đó trước khi lấy mẫu, phiên đang tạm dừng hay chưa có khung thì bỏ qua). Bench `wan-scroll-app` và `lan-12mbps` đo hiệu quả. | `screen_capturer_dxgi.cpp`, `peer_data_callbacks.cpp`, `lan_runtime.cpp` và `lan_identity.cpp` ở `b560d91b`; nhịp lặp 1 s, khoảng làm nét 200 ms, yêu cầu làm nét chờ nhịp nghỉ, gọi export WGC mới trên plugin cũ không có nó, chèn `RefreshStillFrame` trước các virtual cũ, WGC đọc cờ của phiên ngay trên luồng gọi trong lúc backend đang dừng (lỗi thật mà Devin Review tìm ra), luồng sampling WGC không bao giờ thực hiện yêu cầu làm nét, phiên WGC đang tạm dừng vẫn bị đánh thức; LAN giữ 2.5 Mbps, LAN start đè giá trị người dùng đặt, prefix /32 hay quá rộng và IPv6 link-local khác link được tính là cùng LAN. |
+| 17 | Bản phát hành mà hai máy không nối được với nhau, không thấy hình, input không tới hay clipboard không qua, trong khi mọi test đơn vị vẫn xanh. Chưa xảy ra lần nào được ghi lại, nhưng lỗi kết nối trước đây (lớp 5) chỉ lộ ra khi người dùng thử; còn bản kiểm thử chạy smoke này không được chạm màn hình, bàn phím, chuột, âm thanh, clipboard hay CrossDesk đã cài của chủ máy (lớp 14). | `release-smoke` (`scripts/verify/release_smoke_gates.py`, macOS và Windows, chỉ khi có `--gui` hoặc `--windows-gui`): chạy `scripts/verify/release_smoke.py` trên bản build, xem mục "Smoke phát hành hai bản app". `release-smoke-wiring` (tĩnh, mọi máy): mỗi lời gọi factory màn hình, bàn phím và chuột thật là nhánh "không smoke" của một biểu thức ba ngôi mà nhánh kia là thiết bị giả, cờ lấy từ `release_smoke::Active()`; chế độ smoke chỉ đọc cấu hình khi hồ sơ kiểm thử đang bật; không ghi âm, không đổi màn hình ảo; listener tạo ra ở trạng thái không nhận kết nối, driver chỉ có đúng một lời gọi mở nó và lời gọi đó đứng sau bước kiểm màn hình tổng hợp và bàn phím chỉ ghi lại; mọi lời gọi clipboard thật của tầng GUI đi qua `local_clipboard.h` với chốt `!InMemory()` (gọi thẳng `Clipboard::`, `SDL_*Clipboard*` hay `rich_clipboard`, kể cả qua alias hoặc `using namespace`, ở chỗ khác đều bị bắt); `build_macos.sh`, `windows/build.ps1`, `build_windows.sh` và `lib.sh` chạy smoke, chép báo cáo và dừng publish khi trượt; `check_conformance.py` đọc báo cáo của macOS và Windows. `cpp/test_release_smoke_core_test` (có seed): cấu hình từ chối loopback, cổng dưới 1024, khoá trùng hay thiếu, hai chuỗi clipboard là tiền tố của nhau, và lỗi không lộ giá trị; khung NV12 đúng kích thước, chỉ có độ sáng trong dải video, đổi theo số thứ tự; kịch bản input đúng thứ tự, đúng toạ độ, đúng phím nhấn rồi nhả; tiếng vọng clipboard không được tính là câu trả lời; báo cáo JSON không mang chữ thô. `py/scripts/verify` chạy `test_release_smoke.py`, `py/scripts/release` chạy phần đọc báo cáo trong `test_check_conformance.py`. | 43 đột biến (`scripts/verify/release_smoke_scenarios.py`): cấu hình nhận loopback, cổng đặc quyền, khoá trùng, hai chuỗi clipboard là tiền tố của nhau; khớp clipboard nhận mọi chuỗi bắt đầu bằng token; khung thiếu mặt phẳng UV hoặc không đổi; kiểm input bỏ toạ độ hoặc bỏ nhấn và nhả; báo cáo chép chữ thô; host phát màn hình thật, móc bàn phím thật, điều khiển chuột thật, ghi âm thật; chế độ smoke bật không cần hồ sơ kiểm thử; driver mở listener trước bước kiểm thiết bị (thêm một lời gọi chen trước, lời gọi đúng chỗ vẫn còn), không kiểm bàn phím; listener nhận kết nối ngay khi tạo hoặc tạo trước khi smoke ghim địa chỉ; ghi clipboard thật trong hồ sơ kiểm thử; script phát hành publish tiếp khi smoke trượt, bỏ qua mã thoát, không ghi hoặc không chép báo cáo, `release_smoke_passed` luôn đúng, `check_conformance.py` không đọc báo cáo; script smoke nghe khi tường lửa macOS bật, để app giành focus, để lại rule tường lửa mà Windows tạo cho exe test, tính chính PowerShell đang dò là hộp thoại tường lửa, in IP LAN, chết vì SIGALRM của script phát hành, để tín hiệu thứ hai cắt ngang việc dọn dẹp, không ghi báo cáo sau lỗi ngoài dự kiến, thử các cổng liền nhau (một khối cổng UDP bị giữ nuốt hết), chỉ kiểm cổng cho TCP, kiểm cổng trên một địa chỉ thay vì 0.0.0.0, để vấn đề tường lửa che lý do lượt chạy dừng; cổng phát hành nhận 1 khung, nhận khung kích thước bất kỳ, bỏ chiều trả lời của clipboard, nhận lượt smoke bị bỏ qua. Cổng `release-smoke` chạy app thật nên được chứng minh bằng bản build có đột biến, xem mục "Smoke phát hành hai bản app". |
 
 ## Smoke cập nhật macOS khi build release
 
@@ -134,7 +135,85 @@ python3 scripts/release/macos_update_smoke.py --package dist/<tag>/crossdesk-mac
 
 Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵn (`scripts/release`, `.github/scripts`, `localization`, `scripts`, `scripts/verify`).
 
-`prove_regressions.py` chép cây mã vào thư mục tạm, chạy từng kiểm tra trên bản sạch (phải PASS), rồi áp mã cũ hoặc đột biến và đòi kiểm tra đó FAIL. Mã cũ lấy bằng `git show <commit sửa lỗi>^:<tệp>`. Đột biến phải khớp đúng một chỗ, nên khi mã đổi thì kịch bản báo lỗi thay vì lặng lẽ thành no-op. Test C++ chạy với thư mục làm việc là cây đang kiểm, vì vài test đọc mã nguồn bằng cách đi ngược từ thư mục làm việc lên gốc repo. Với test C++, mã cũ thường không còn biên dịch được với test hiện tại vì API đã đổi, mà lỗi biên dịch không chứng minh được hành vi, nên các kịch bản C++ dùng đột biến hành vi.
+`prove_regressions.py` chép cây mã vào thư mục tạm, chạy từng kiểm tra trên bản sạch (phải PASS), rồi áp mã cũ hoặc đột biến và đòi kiểm tra đó FAIL. Mã cũ lấy bằng `git show <commit sửa lỗi>^:<tệp>`. Đột biến phải khớp đúng một chỗ, nên khi mã đổi thì kịch bản báo lỗi thay vì lặng lẽ thành no-op. Phép kiểm "khớp đúng một chỗ" (`ProveScenariosTest` trong `py/scripts/verify`) tự tắt khi prove đang áp đột biến (biến môi trường `CROSSDESK_PROVE_MUTATION`): chính đột biến đã xoá chuỗi cũ, nên nếu không tắt thì mọi kịch bản của `py/scripts/verify` đều đỏ nhờ phép kiểm này chứ không nhờ test thật. Test C++ chạy với thư mục làm việc là cây đang kiểm, vì vài test đọc mã nguồn bằng cách đi ngược từ thư mục làm việc lên gốc repo. Với test C++, mã cũ thường không còn biên dịch được với test hiện tại vì API đã đổi, mà lỗi biên dịch không chứng minh được hành vi, nên các kịch bản C++ dùng đột biến hành vi.
+
+## Smoke phát hành hai bản app
+
+`scripts/verify/release_smoke.py` khởi động hai bản sao của cùng một bản build trên một máy, mỗi bản trong hồ sơ
+kiểm thử riêng (`CROSSDESK_TEST_PROFILE`, thư mục tạm 0700) có thêm tệp `release-smoke.conf` (0600). Có tệp đó thì
+app chạy ở chế độ smoke (`apps/desktop/src/gui/runtime/test_release_smoke*`):
+
+- host phát màn hình tổng hợp 1280x720, 15 khung mỗi giây (khung NV12 sinh trong bộ nhớ, không chụp màn hình thật,
+  không cần quyền Screen Recording), ghi lại chuột và phím nhận được thay vì tiêm vào hệ điều hành (không cần quyền
+  Accessibility), không ghi âm và không đổi màn hình ảo. Listener của host chỉ mở sau khi driver đã thấy màn hình
+  tổng hợp và bàn phím chỉ ghi lại; chuột tạo lúc phiên bắt đầu, và driver dừng lượt chạy ngay khi thấy chuột thật;
+- bên điều khiển kết nối bằng IP trực tiếp (máy chủ báo hiệu trỏ vào cổng discard `127.0.0.1:9`, không ra mạng),
+  đếm khung đã giải mã, gửi một kịch bản cố định (di chuột, nhấn và nhả nút trái tại (0,25; 0,75), nhấn rồi nhả
+  phím K) cho tới khi host xác nhận, rồi chép một chuỗi ngẫu nhiên vào clipboard;
+- host thấy chuỗi đó thì chép chuỗi trả lời của nó, và bên điều khiển phải nhận được chuỗi trả lời. Clipboard của
+  cả hai bản là clipboard trong bộ nhớ của hồ sơ kiểm thử (`local_clipboard.h`), không bao giờ là clipboard thật.
+
+Lượt chạy đạt khi bên điều khiển giải mã ít nhất 60 khung đúng 1280x720, host ghi nhận đủ kịch bản input theo đúng
+thứ tự, chuỗi clipboard đi được cả hai chiều, không bản nào in dòng chết (crash, assert, sanitizer), không bản nào
+thành app đứng trước, và cả hai tự thoát với trạng thái `passed`. Trên máy Mac build một lượt mất khoảng 13 giây.
+
+Để không đụng tới máy của chủ máy:
+
+- Hồ sơ kiểm thử tách cấu hình, ID thiết bị, Keychain hay Credential Manager, khoá một instance và socket kích hoạt
+  khỏi CrossDesk đã cài (lớp 14); không daemon, không service, không updater. Chế độ smoke chỉ bật khi hồ sơ đang
+  bật, nên tệp cấu hình smoke đặt ở nơi khác không có tác dụng.
+- Host chỉ nghe trên IP LAN của giao diện mang tuyến mặc định (cấu hình smoke từ chối loopback), ở một cổng ngẫu nhiên
+  trong dải 20000-49151 (dưới dải cổng tạm của hệ điều hành) đang trống cho cả TCP lẫn UDP trên mọi địa chỉ IPv4. Cổng
+  được bốc ngẫu nhiên chứ không xin cổng tạm: Windows để Hyper-V và WSL giữ từng khối vài trăm cổng UDP trong dải cổng
+  tạm, và cổng tạm TCP cấp liền nhau có thể rơi trọn vào một khối. Phép kiểm bind lên 0.0.0.0 để không lấy cổng mà
+  dịch vụ khác (ví dụ VPN) đang giữ trên địa chỉ wildcard. Mật khẩu 6 ký tự ngẫu nhiên chỉ nằm trong tệp 0600 của hồ
+  sơ tạm. Script không in IP, cổng, mật khẩu hay chuỗi clipboard: mọi dòng lỗi đi qua bộ che, báo cáo JSON chỉ có số
+  đếm và cờ.
+- Hạn giờ: driver trong app dừng sau 90 giây, script cho thêm 30 giây rồi giết, host phải mở listener trong 40
+  giây. Cổng `release-smoke` có hạn 300 giây cộng 90 giây để script tự dọn; `build_macos.sh` bọc script bằng
+  `perl alarm 600`, `build.ps1` chờ tối đa 600 giây. SIGTERM, SIGALRM, SIGHUP (và CTRL_BREAK trên Windows) thành một
+  lần dừng sạch: khối `finally` vẫn dừng hai app, kiểm tường lửa và xoá hồ sơ; tín hiệu lặp lại bị bỏ qua để không
+  cắt ngang việc dọn dẹp.
+- Focus: hồ sơ kiểm thử chặn cửa sổ tự kích hoạt (lớp 14), Windows còn mở app bằng `SW_SHOWNOACTIVATE`. Script đọc
+  app đứng trước (`lsappinfo front` trên macOS, `GetForegroundWindow` trên Windows) suốt lượt chạy và cho trượt khi
+  đó là một bản test.
+- Tường lửa: macOS từ chối chạy khi tường lửa ứng dụng bật hoặc không đọc được trạng thái, vì bản chưa ký nghe trên
+  LAN sẽ bật hộp thoại cho phép kết nối vào. Windows chụp, trước và sau lượt chạy, các rule có application filter
+  trỏ đúng đường dẫn exe test cùng các tiến trình hộp thoại tường lửa (`FirewallControlPanel.dll`,
+  `ShowNotificationDialog`, trừ chính PowerShell đang dò). Rule mới cho exe đó bị xoá (chỉ rule đó) và lượt chạy
+  trượt; hộp thoại mới cũng làm lượt chạy trượt. Kiểm sau chạy diễn ra cả khi lượt chạy hỏng hay bị dừng. Script
+  không bao giờ thêm, sửa hay tắt rule hoặc cấu hình tường lửa. Lần dò riêng trên máy build Windows (2026-12-14):
+  danh sách rule trước và sau giống hệt, không có hộp thoại nào, nên Windows chạy smoke thật.
+
+Chạy tay:
+
+```bash
+python3 scripts/verify/release_smoke.py --binary build/macosx/arm64/release/crossdesk
+python scripts/verify/release_smoke.py --binary build/windows/x64/release/crossdesk.exe     # tài khoản elevated
+scripts/verify_local.sh mac --gui build/macosx/arm64/release/crossdesk    # cổng release-smoke cùng fuzzer GUI
+```
+
+`crossdesk.exe` có manifest `requireAdministrator`, nên trên Windows phải chạy từ tài khoản đã elevated (phiên ssh
+của máy build là elevated). `--out <thư mục>` giữ log của hai bản; `--report <tệp>` ghi báo cáo JSON.
+
+Khi build release, `build_macos.sh` chạy smoke trên `CrossDesk.app` vừa ký (bundle được chép nguyên bằng `ditto`
+cho từng vai nên chữ ký còn đúng), còn `windows/build.ps1` chạy trên bản sao của exe trong `gate` (kèm DLL). Máy
+build Windows thiếu `python`, tài khoản không elevated, hay commit chưa có script thì báo cáo ghi `skipped`.
+Báo cáo và log nằm ở `dist/<phiên bản>/gate/release-smoke/{macos,windows}.{json,log}`. Trượt hoặc bị bỏ qua thì
+publish dừng, dry-run chỉ cảnh báo. `check_conformance.py` đọc báo cáo của macOS và Windows: thiếu, không đọc được,
+bị bỏ qua, khác phiên bản hay nền tảng, `ok` khác true, ít hơn 60 khung, khung khác 1280x720, hoặc một trong
+`input_ok`, `clipboard_to_host_ok`, `clipboard_round_trip_ok`, `firewall_checked` khác true đều làm gate trượt.
+Linux không có báo cáo này (xem "Chưa phủ").
+
+Cổng `release-smoke` chạy app thật, nên `prove_regressions.py` không chứng minh nó được (cây tạm không có bản
+build). Chứng minh bằng tay trên Mac (2026-12-14): dựng lại `crossdesk` với một đột biến trong code smoke của app,
+chạy `release_smoke.py`, rồi dựng lại bản sạch. Cả ba bản đột biến thoát mã 1 đúng lý do, bản sạch đạt:
+
+| Đột biến | Kết quả |
+| --- | --- |
+| Chuột chỉ ghi lại của host đảo trục x và y | `host: timeout input_clipboard ... script complete False` |
+| Host trả lời clipboard bằng chính chuỗi bên điều khiển gửi (tiếng vọng) | `controller: timeout input_clipboard ... clipboard round trip False` |
+| Màn hình tổng hợp phát khung nửa chiều cao | `controller: timeout frames ... frames at 1280x360` |
 
 ## Fuzzer GUI có seed
 
@@ -314,6 +393,13 @@ Số đo trên Mac Studio (2026-12-14, ms, một lần chạy trừ khi ghi khá
 | Biên dịch thử cờ remap trên Windows | Release Windows dùng MSVC (`/d1trimfile`), máy kiểm tra không có `cl`. |
 | `shellcheck` trên Windows và WSL | Chưa cài; được phép SKIP. |
 | Test conformance cần bit thực thi POSIX | NTFS không giữ bit thực thi, nên các test này SKIP trên Windows. |
+| Smoke phát hành trên Linux | Chế độ smoke chỉ có trên macOS và Windows (`kSupported` trong `test_release_smoke_devices.cpp`): Linux chưa có màn hình tổng hợp và input chỉ ghi lại, nên `release-smoke` không chạy trên WSL và `check_conformance.py` không đòi báo cáo Linux. |
+| Chụp màn hình, tiêm input và clipboard thật trong smoke phát hành | Smoke dùng màn hình tổng hợp, input chỉ ghi lại và clipboard trong bộ nhớ để không chạm máy của chủ máy. Nó kiểm đường mạng, mã hoá, giải mã, kênh input và kênh clipboard giữa hai bản app, không kiểm ScreenCaptureKit, DXGI, CGEvent, SendInput hay clipboard của hệ điều hành; phần đó vẫn chỉ có test thuần và thử tay. |
+| Cửa sổ phiên của bên điều khiển hiện đúng hình | Smoke đếm khung đã giải mã, không chụp cửa sổ phiên, nên không bắt được lỗi GPU hay present (cửa sổ trắng thật). |
+| Kết nối giữa hai máy thật, relay TURN, NAT, máy chủ báo hiệu | Hai bản chạy trên cùng máy qua IP trực tiếp; máy chủ báo hiệu trỏ vào cổng discard. |
+| Chuột thật của host trước khi phiên bắt đầu | Chuột chỉ được tạo khi phiên bắt đầu, tức sau khi listener mở. `release-smoke-wiring` giữ nhánh thiết bị giả trước factory và driver dừng lượt chạy ngay khi thấy chuột thật, nhưng không có bước kiểm chuột trước khi mở listener. |
+| Focus của smoke phát hành trong phiên desktop Windows | Lượt verify và build qua ssh chạy trong session 0, nơi không có cửa sổ foreground, nên kiểm app đứng trước chỉ có nghĩa trên Mac. |
+| Máy build Windows thiếu Python hoặc không elevated | `build.ps1` ghi báo cáo `skipped`; gate phát hành tính là trượt, không tính là đạt. |
 
 ## Thêm kiểm tra mới
 

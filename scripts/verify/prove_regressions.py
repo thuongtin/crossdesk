@@ -28,9 +28,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RUN_CHECKS = HERE / "run_checks.py"
+# Mọi lượt kiểm của prove chạy với biến này: ProveScenariosTest bỏ phép kiểm "mỗi đột biến khớp đúng một lần",
+# vì chính đột biến đang áp đã xoá chuỗi cũ. Không bỏ thì mọi kịch bản của py/scripts/verify đều "bị bắt" bởi
+# phép kiểm đó, dù test thật có bắt đột biến hay không.
+MUTATION_ENV = "CROSSDESK_PROVE_MUTATION"
 sys.path.insert(0, str(HERE))
 
 import regression_gates as gates  # noqa: E402
+import release_smoke_scenarios  # noqa: E402
 
 
 def overlay(revision, path):
@@ -1131,6 +1136,8 @@ SCENARIOS = [
     ("wake-packets", 16, "late answer from a relay that is no longer being asked",
      [replace(WAKE_ATTEMPT, "asking_.empty() || relay_id != asking_) return;", "relay_id.empty()) return;")], None),
 ]
+# Lớp 17 (smoke phát hành) giữ kịch bản trong tệp riêng để tệp này không dài thêm.
+SCENARIOS += release_smoke_scenarios.SCENARIOS
 
 
 class ScenarioError(Exception):
@@ -1210,7 +1217,7 @@ RESULT = re.compile(r"^VERIFY-RESULT (\S+) (PASS|FAIL|SKIP) \S+ (.*)$")
 def run_check(tree, check, artefact):
     """Chạy một kiểm tra trên cây tạm; trả về (trạng thái, lý do, các dòng chi tiết)."""
     token = secrets.token_hex(6)
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CROSSDESK_VERIFY_COMMIT="prove")
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CROSSDESK_VERIFY_COMMIT="prove", **{MUTATION_ENV: "1"})
     command = [sys.executable, "-B", str(RUN_CHECKS), "--root", str(tree), "--only", check, "--token", token]
     if artefact:
         command += ["--artefacts", str(tree / artefact)]

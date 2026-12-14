@@ -140,6 +140,12 @@ sys.exit(0 if isinstance(report, dict) and report.get("ok") is True else 1)
 ' "$1" 2>/dev/null
 }
 
+# Đúng khi báo cáo của scripts/verify/release_smoke.py ghi ok là true. check_conformance.py còn kiểm số
+# khung, kích thước, input, clipboard và phiên bản; bước này chỉ để dừng sớm bản build hỏng.
+release_smoke_passed() {
+    signaling_check_passed "$1"
+}
+
 file_size() {
     wc -c < "$1" | tr -d '[:space:]'
 }

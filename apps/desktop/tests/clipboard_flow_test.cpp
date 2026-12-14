@@ -230,7 +230,7 @@ int main() {
     ok &= Expect(Contains(sample, "rc::ShouldSampleRich(change,baseline,update==LocalUpdate::ExternalChange,"
                                   "text!=last_text_)"),
                  "SampleRich must use ShouldSampleRich with the text change");
-    const auto read = sample.find("autocontent=rc::ReadLocal();");
+    const auto read = sample.find("autocontent=local_clipboard::ReadRich();");
     const auto same_copy = sample.find("if(!rc::SameCopy(change,ChangeCount(),text,text_after)){");
     ok &= Expect(read != std::string::npos && same_copy != std::string::npos && read < same_copy &&
                      Contains(sample, "constautotext_after=change?std::optional<std::string>{}:CurrentText();") &&

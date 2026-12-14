@@ -24,6 +24,7 @@
 #include "platform/macos/input/macos_modifier_keys.h"
 #endif
 #if _WIN32
+#include "common/test_profile.h"
 #include "desktop_transition_policy.h"
 #include "interactive_desktop.h"
 #include "service_host.h"
@@ -429,7 +430,9 @@ bool KeyboardController::InjectRemoteKey(int key_code, bool is_down,
   if (owner_.privacy_.Engaged() && !IsWindowsPrivacyDesktopAvailable()) {
     owner_.privacy_.SuspendForDesktop();
   }
-  if (owner_.is_server_mode_ || !owner_.WindowsInputStage().empty()) {
+  // An isolated test profile never routes keys through the installed service.
+  if (!platform::TestProfileActive() &&
+      (owner_.is_server_mode_ || !owner_.WindowsInputStage().empty())) {
     static const bool process_elevated = IsAdministratorProcess();
     return DispatchDesktopInput(
         [&] {
@@ -566,6 +569,11 @@ InputOutcome KeyboardController::ApplyRemoteText(const std::string& remote_id,
 
 InputOutcome KeyboardController::InjectRemoteText(const std::string& text) {
 #if _WIN32
+  // An isolated test profile keeps committed text away from the service and
+  // the user desktop; only its own keyboard device may take it.
+  if (platform::TestProfileActive())
+    return owner_.devices_.SendTextCommand(text) ? InputOutcome::applied
+                                                 : InputOutcome::failed;
   std::vector<INPUT> inputs;
   if (!BuildWindowsTextInputs(text, inputs)) return InputOutcome::failed;
   if (owner_.privacy_.Engaged() && !IsWindowsPrivacyDesktopAvailable())

@@ -1,0 +1,166 @@
+"""Kịch bản chứng minh đỏ của lớp 17 (smoke phát hành), nằm riêng để prove_regressions.py không phình thêm.
+
+Lớp 17 chưa có commit sửa lỗi nào để lấy mã cũ, nên mọi kịch bản là đột biến hành vi: mỗi đột biến gỡ
+đúng một chốt mà cổng phải bắt (tham số thay một chỗ khớp chính xác, như replace() của prove_regressions.py).
+Cổng release-smoke chạy app thật nên chỉ chứng minh được bằng tay (docs/VERIFY.md, mục smoke phát hành).
+"""
+
+APP = "apps/desktop/src"
+CORE = f"{APP}/gui/runtime/test_release_smoke_core.h"
+DRIVER = f"{APP}/gui/runtime/test_release_smoke.cpp"
+SMOKE_DEVICES = f"{APP}/gui/runtime/test_release_smoke_devices.cpp"
+DEVICES = f"{APP}/gui/features/devices/session_device_manager.cpp"
+GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
+LAN_RUNTIME = f"{APP}/gui/runtime/lan_runtime.cpp"
+LOCAL_CLIPBOARD = f"{APP}/gui/features/clipboard/local_clipboard.h"
+SMOKE = "scripts/verify/release_smoke.py"
+BUILD_MACOS = "scripts/release/build_macos.sh"
+BUILD_WINDOWS = "scripts/release/build_windows.sh"
+BUILD_PS1 = "scripts/release/windows/build.ps1"
+RELEASE_LIB = "scripts/release/lib.sh"
+CONFORMANCE = "scripts/release/check_conformance.py"
+
+
+def replace(path, old, new):
+    return ("replace", path, old, new)
+
+
+CORE_SCENARIOS = [
+    ("cpp/test_release_smoke_core_test", 17, "smoke config that accepts a loopback address",
+     [replace(CORE, '  if (text.rfind("127.", 0) == 0 || text == "::1" || text == "0.0.0.0" || text == "::") '
+              "return false;\n", "")], None),
+    ("cpp/test_release_smoke_core_test", 17, "smoke config that accepts a privileged port",
+     [replace(CORE, "const auto port = number(1024, 65535);", "const auto port = number(1, 65535);")], None),
+    ("cpp/test_release_smoke_core_test", 17, "smoke config that keeps the last of two duplicate keys",
+     [replace(CORE, '    if (!seen.emplace(key).second) return fail("duplicate config key " + std::string(key));\n',
+              "    seen.emplace(key);\n")], None),
+    ("cpp/test_release_smoke_core_test", 17, "clipboard tokens that prefix each other (an echo counts as the reply)",
+     [replace(CORE, "  if (detail::StartsWith(config.clipboard_to_host, config.clipboard_to_controller) ||\n"
+              "      detail::StartsWith(config.clipboard_to_controller, config.clipboard_to_host))\n"
+              '    return fail("clipboard tokens must not prefix each other");\n', "")], None),
+    ("cpp/test_release_smoke_core_test", 17, "clipboard match that accepts any text starting with the token",
+     [replace(CORE, '  return rest.size() > 2 && rest.substr(0, 2) == " #" && detail::AllOf(rest.substr(2), '
+              "detail::kDigits);\n", "  return true;\n")], None),
+    ("cpp/test_release_smoke_core_test", 17, "synthetic frame without its UV plane",
+     [replace(CORE, "  out.assign(luma + luma / 2, 128);\n", "  out.assign(luma, 128);\n")], None),
+    ("cpp/test_release_smoke_core_test", 17, "synthetic frames that never change (nothing for the encoder to send)",
+     [replace(CORE, "(index * 8) % static_cast<std::uint64_t>(width)",
+              "(0 * index) % static_cast<std::uint64_t>(width)")],
+     None),
+    ("cpp/test_release_smoke_core_test", 17, "input check that ignores where the click landed",
+     [replace(CORE, "std::abs(seen.x - expected.x) < 1e-3 && std::abs(seen.y - expected.y) < 1e-3", "true")], None),
+    ("cpp/test_release_smoke_core_test", 17, "input check that ignores key press versus release",
+     [replace(CORE, "seen.key_code == expected.key_code && seen.key_down == expected.key_down",
+              "seen.key_code == expected.key_code")], None),
+    ("cpp/test_release_smoke_core_test", 17, "report that copies raw text into its JSON",
+     [replace(CORE, "    else out.push_back('_');\n", "    else out.push_back(c);\n")], None),
+]
+
+WIRING_SCENARIOS = [
+    ("release-smoke-wiring", 17, "smoke host that streams the real screen",
+     [replace(DEVICES, "    screen_capturer_ = synthetic\n        ? release_smoke::NewScreenCapturer()\n"
+              "        : static_cast<ScreenCapturer *>(screen_capturer_factory_->Create());\n",
+              "    screen_capturer_ = static_cast<ScreenCapturer *>(screen_capturer_factory_->Create());\n")], None),
+    ("release-smoke-wiring", 17, "smoke host that hooks the real keyboard",
+     [replace(DEVICES, "  keyboard_capturer_ = release_smoke::Active()\n      ? release_smoke::NewKeyboardCapturer()\n"
+              "      : static_cast<KeyboardCapturer *>(", "  keyboard_capturer_ = static_cast<KeyboardCapturer *>(")],
+     None),
+    ("release-smoke-wiring", 17, "smoke host that moves the real mouse",
+     [replace(DEVICES, "  mouse_controller_ = recording\n      ? release_smoke::NewMouseController()\n"
+              "      : static_cast<MouseController *>(", "  mouse_controller_ = static_cast<MouseController *>(")],
+     None),
+    ("release-smoke-wiring", 17, "smoke host that records the machine's real audio",
+     [replace(DEVICES, "  if (owner_.unattended_host_ || release_smoke::Active()) return;\n",
+              "  if (owner_.unattended_host_) return;\n")], None),
+    ("release-smoke-wiring", 17, "release smoke mode switched on without a test profile",
+     [replace(SMOKE_DEVICES, "  if (!kSupported || !platform::TestProfileActive()) return state;\n",
+              "  if (!kSupported) return state;\n")], None),
+    ("release-smoke-wiring", 17, "smoke host that opens its listener before checking its devices",
+     [replace(DRIVER, "      if (!release_smoke::IsSynthetic(runtime_.devices_.screen_capturer_)) {\n",
+              "      runtime_.lan_->SetAccepting(true);\n"
+              "      if (!release_smoke::IsSynthetic(runtime_.devices_.screen_capturer_)) {\n")], None),
+    ("release-smoke-wiring", 17, "smoke host that never checks for the recording keyboard",
+     [replace(DRIVER, "      if (!release_smoke::IsRecording(runtime_.devices_.keyboard_capturer_)) {\n"
+              '        Finish(now, "failed", "real_keyboard");\n        return;\n      }\n', "")], None),
+    ("release-smoke-wiring", 17, "smoke host that accepts connections as soon as the LAN listener exists",
+     [replace(LAN_RUNTIME, "    if (release_smoke::Active()) lan_->SetAccepting(false);\n", "")], None),
+    ("release-smoke-wiring", 17, "LAN listener created before the smoke pins its address",
+     [replace(GUI_APPLICATION, "  release_smoke::Prepare(LanDirectory());\n", "")], None),
+    ("release-smoke-wiring", 17, "clipboard write that reaches the real clipboard under a test profile",
+     [replace(LOCAL_CLIPBOARD, "  if (!InMemory()) return SDL_SetClipboardText(text);\n",
+              "  return SDL_SetClipboardText(text);\n")], None),
+    ("release-smoke-wiring", 17, "build_macos.sh publish that goes on after a failed release smoke",
+     [replace(BUILD_MACOS, '    [[ "$MODE" == "publish" ]] &&\n        die "Two copies of the macOS app failed the '
+              'release smoke; see gate/release-smoke/macos.log"\n', "")], None),
+    ("release-smoke-wiring", 17, "build_macos.sh that ignores the smoke's exit status",
+     [replace(BUILD_MACOS, 'if [[ "$release_smoke_status" -eq 0 ]] && release_smoke_passed "$RELEASE_SMOKE_REPORT"; '
+              "then\n", 'if release_smoke_passed "$RELEASE_SMOKE_REPORT"; then\n')], None),
+    ("release-smoke-wiring", 17, "build.ps1 that runs the smoke without writing its report",
+     [replace(BUILD_PS1, '"--version", $Version, "--report", "`"$smokeReport`"", "--out"',
+              '"--version", $Version, "--out"')],
+     None),
+    ("release-smoke-wiring", 17, "build_windows.sh that never copies the Windows smoke report",
+     [replace(BUILD_WINDOWS, '    cp "$STAGING/$VERSION/release-smoke-windows.json" "$RELEASE_SMOKE_REPORT"\n',
+              "    true\n")], None),
+    ("release-smoke-wiring", 17, "build_windows.sh publish that goes on after a failed release smoke",
+     [replace(BUILD_WINDOWS, '    [[ "$MODE" == "publish" ]] &&\n        die "Two copies of the Windows app failed the '
+              'release smoke; see gate/release-smoke/windows.log"\n', "")], None),
+    ("release-smoke-wiring", 17, "release_smoke_passed that always passes",
+     [replace(RELEASE_LIB, 'release_smoke_passed() {\n    signaling_check_passed "$1"\n}',
+              "release_smoke_passed() {\n    true\n}")], None),
+    ("release-smoke-wiring", 17, "check_conformance.py that never reads the release smoke report",
+     [replace(CONFORMANCE,
+              "            problems.extend(check_release_smoke(platform, args.dist, args.version))\n", "")],
+     None),
+]
+
+SCRIPT_SCENARIOS = [
+    ("py/scripts/verify", "-", "release smoke that listens behind the macOS application firewall",
+     [replace(SMOKE, '        if sys.platform == "darwin" and macos_firewall_on() is not False:\n',
+              "        if False:\n")],
+     None),
+    ("py/scripts/verify", "-", "release smoke that lets a test instance take focus",
+     [replace(SMOKE, "            if front is not None and front in focus_pids():\n",
+              "            if False:\n")], None),
+    ("py/scripts/verify", "-", "release smoke that leaves the firewall rule Windows created for the test exe",
+     [replace(SMOKE, "        removed = powershell(\"Remove-NetFirewallRule -Name '\" + "
+              "name.replace(\"'\", \"''\") + \"'\", "
+              "timeout=60)\n", "        removed = subprocess.CompletedProcess([], 0)\n")], None),
+    ("py/scripts/verify", "-", "firewall prompt probe that counts its own PowerShell as a prompt",
+     [replace(SMOKE, "Where-Object {{ $_.ProcessId -ne $PID -and\n  $_.CommandLine", "Where-Object {{ $_.CommandLine")],
+     None),
+    ("py/scripts/verify", "-", "release smoke that prints LAN addresses",
+     [replace(SMOKE, '    return IPV4_TEXT.sub("<ip>", text)\n', "    return text\n")], None),
+    ("py/scripts/verify", "-", "release smoke that dies on the release script's hard timeout (SIGALRM)",
+     [replace(SMOKE, 'STOP_SIGNALS = ("SIGTERM", "SIGBREAK", "SIGALRM", "SIGHUP")',
+              'STOP_SIGNALS = ("SIGTERM", "SIGBREAK", "SIGHUP")')], None),
+    ("py/scripts/verify", "-", "release smoke whose second stop signal cuts into its cleanup",
+     [replace(SMOKE, "        for other in numbers:\n            signal.signal(other, signal.SIG_IGN)\n", "")], None),
+    ("py/scripts/verify", "-", "release smoke that writes no report after an unexpected error",
+     [replace(SMOKE, "    except Exception as error:\n", "    except ZeroDivisionError as error:\n")], None),
+    ("py/scripts/verify", "-", "release smoke that tries consecutive ports (one held UDP block swallows them all)",
+     [replace(SMOKE, "        candidates = secrets.SystemRandom().sample(range(*PORT_RANGE), PORT_TRIES)\n",
+              "        candidates = range(PORT_RANGE[0], PORT_RANGE[0] + PORT_TRIES)\n")], None),
+    ("py/scripts/verify", "-", "release smoke that checks its port for TCP only",
+     [replace(SMOKE, '                udp.bind(("0.0.0.0", port))\n', "")], None),
+    ("py/scripts/verify", "-", "release smoke that checks its port on one address, not the wildcard",
+     [replace(SMOKE, '                udp.bind(("0.0.0.0", port))\n',
+              '                udp.bind(("192.0.2.44", port))\n')], None),
+    ("py/scripts/verify", "-", "release smoke whose firewall problem hides why the run stopped",
+     [replace(SMOKE, "        problems.insert(0, scrub(str(error), ()))\n",
+              "        problems.append(scrub(str(error), ()))\n")], None),
+    ("py/scripts/release", "-", "release gate that accepts a single decoded frame",
+     [replace(CONFORMANCE, "RELEASE_SMOKE_MIN_FRAMES = 60\n", "RELEASE_SMOKE_MIN_FRAMES = 1\n")], None),
+    ("py/scripts/release", "-", "release gate that accepts frames of any size",
+     [replace(CONFORMANCE, "    if size != RELEASE_SMOKE_SIZE:\n", "    if False:\n")], None),
+    ("py/scripts/release", "-", "release gate that skips the clipboard reply",
+     [replace(CONFORMANCE,
+              '    ("clipboard_round_trip_ok", "the host\'s clipboard reply did not reach the controller"),\n',
+              "")], None),
+    ("py/scripts/release", "-", "release gate that passes a skipped smoke",
+     [replace(CONFORMANCE, '    if report.get("skipped") is True:\n'
+              '        return [f"{platform}: the build did not run the '
+              'release smoke: {error}"]\n', "")], None),
+]
+
+SCENARIOS = CORE_SCENARIOS + WIRING_SCENARIOS + SCRIPT_SCENARIOS

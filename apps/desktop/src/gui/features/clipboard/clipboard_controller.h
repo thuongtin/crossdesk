@@ -22,6 +22,7 @@
 #include <unordered_set>
 #include <vector>
 #include "clipboard.h"
+#include "features/clipboard/local_clipboard.h"
 #include "clipboard_file_transfer.h"
 #include "clipboard_text_channels.h"
 #include "viewer_copies.h"
@@ -199,7 +200,7 @@ private:
     uint64_t revision;
     uint32_t token;
 #ifdef _WIN32
-    uint64_t queued_sequence = Clipboard::ChangeCount();
+    uint64_t queued_sequence = local_clipboard::ChangeCount();
 #endif
   };
   std::optional<PendingFiles> pending_files_;

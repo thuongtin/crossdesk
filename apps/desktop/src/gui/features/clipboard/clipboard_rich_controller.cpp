@@ -23,6 +23,7 @@
 #include "features/clipboard/rich_clipboard_sync.h"
 #include "rd_log.h"
 #include "rich_clipboard.h"
+#include "features/clipboard/local_clipboard.h"
 #include "rich_clipboard_formats.h"
 #include "runtime/gui_runtime.h"
 #include "stream_names.h"
@@ -45,7 +46,7 @@ uint64_t ChangeCount() {
 #ifdef __OHOS__
   return 0;
 #else
-  return Clipboard::ChangeCount();
+  return local_clipboard::ChangeCount();
 #endif
 }
 
@@ -53,10 +54,10 @@ uint64_t ChangeCount() {
 // Text clipboard đọc lại giống HandleLocalUpdate; nullopt khi clipboard đang bận hay lỗi.
 std::optional<std::string> CurrentText() {
 #ifdef _WIN32
-  return Clipboard::TryGetText();
+  return local_clipboard::TryGetText();
 #else
-  if (!SDL_HasClipboardText()) return std::string{};
-  std::unique_ptr<char, decltype(&SDL_free)> text(SDL_GetClipboardText(), SDL_free);
+  if (!local_clipboard::HasText()) return std::string{};
+  std::unique_ptr<char, decltype(&SDL_free)> text(local_clipboard::GetText(), SDL_free);
   if (!text) return std::nullopt;
   return std::string(text.get());
 #endif
@@ -74,17 +75,17 @@ void Reject(const std::shared_ptr<ClipboardTextChannels::Receipt>& receipt) {
 rc::WriteResult WriteToClipboard(const rc::PreparedWrite& prepared,
                                  std::optional<uint64_t> expected, uint64_t* sequence) {
   const auto& bundle = prepared.bundle;
-  if (!bundle.html.empty() || !bundle.png.empty()) return rc::Write(prepared, expected, sequence);
+  if (!bundle.html.empty() || !bundle.png.empty()) return local_clipboard::WriteRich(prepared, expected, sequence);
   // Bundle chỉ có text: ghi đúng như đường text cũ để hành vi dán văn bản không đổi.
 #ifdef _WIN32
-  switch (Clipboard::TrySetText(bundle.text, expected, sequence)) {
+  switch (local_clipboard::TrySetText(bundle.text, expected, sequence)) {
     case Clipboard::TextWriteResult::Written: return rc::WriteResult::kWritten;
     case Clipboard::TextWriteResult::Busy: return rc::WriteResult::kBusy;
     case Clipboard::TextWriteResult::Superseded: return rc::WriteResult::kSuperseded;
     default: return rc::WriteResult::kFailed;
   }
 #else
-  if (!SDL_SetClipboardText(bundle.text.c_str())) {
+  if (!local_clipboard::SetText(bundle.text.c_str())) {
     LOG_ERROR("Failed to write clipboard text: {}", SDL_GetError());
     return rc::WriteResult::kFailed;
   }
@@ -664,7 +665,7 @@ bool ClipboardController::SampleRich(LocalUpdate update, uint64_t change, bool b
     *has_rich = last_rich_ && last_rich_->formats;
     return true;
   }
-  auto content = rc::ReadLocal();
+  auto content = local_clipboard::ReadRich();
   if (!content) return false;
   // Có lần sao chép xen giữa lúc đọc text và lúc đọc phần giàu: bỏ mẫu này, lượt sau đọc lại.
   const auto text_after = change ? std::optional<std::string>{} : CurrentText();

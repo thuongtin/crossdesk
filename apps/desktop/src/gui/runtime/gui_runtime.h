@@ -507,6 +507,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   friend class SettingsManager;
   friend class KeyboardController;
   friend class PeerEventHandler;
+  friend class TestReleaseSmoke;
 };
 
 }  // namespace crossdesk

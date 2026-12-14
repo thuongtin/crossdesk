@@ -1,0 +1,313 @@
+// Driver của cổng smoke phát hành (test_release_smoke.h), chạy trên luồng GUI mỗi tick.
+//
+// Host: kiểm thiết bị đang dùng đúng là bản tổng hợp và bản ghi lại, rồi mới mở listener LAN
+// trên đúng địa chỉ và cổng cấu hình. Host chỉ trả lời clipboard sau khi đã nhận đủ chuỗi
+// input mẫu, nên controller nhận được câu trả lời cũng là bằng chứng input đã tới host.
+//
+// Controller: nối LAN, gửi chuỗi input mẫu và text clipboard theo chu kỳ, đếm khung hình đã
+// giải mã; đạt khi đủ khung đúng kích thước và nhận được câu trả lời clipboard của host.
+//
+// Cả hai ghi smoke-report.json mỗi khi trạng thái đổi và tự thoát khi xong hoặc quá hạn.
+
+#include "runtime/test_release_smoke.h"
+
+#include <chrono>
+#include <cstdint>
+#include <mutex>
+#include <shared_mutex>
+#include <string>
+#include <vector>
+
+#include "features/clipboard/local_clipboard.h"
+#include "network/lan/lan_identity.h"
+#include "rd_log.h"
+#include "runtime/gui_runtime.h"
+
+namespace crossdesk {
+namespace {
+
+using Clock = std::chrono::steady_clock;
+using std::chrono::milliseconds;
+using std::chrono::seconds;
+
+constexpr auto kInputInterval = seconds(2);
+constexpr auto kCopyInterval = seconds(3);
+constexpr auto kConnectInterval = seconds(4);
+constexpr auto kReportInterval = seconds(1);
+constexpr auto kStartupLimit = seconds(20);
+constexpr auto kListenLimit = seconds(10);
+
+struct DriverState {
+  bool started = false;
+  bool finished = false;
+  Clock::time_point start{};
+  Clock::time_point deadline{};
+  Clock::time_point next_report{};
+  release_smoke::Report report;
+  std::string written;
+  // Host.
+  bool accepting = false;
+  bool controller_seen = false;
+  std::string answered;
+  unsigned replies = 0;
+  // Controller.
+  std::string session_key;
+  Clock::time_point next_connect{};
+  Clock::time_point next_input{};
+  Clock::time_point next_copy{};
+  unsigned copies = 0;
+};
+
+DriverState& SharedState() {
+  static DriverState state;
+  return state;
+}
+
+void Publish(DriverState& state, Clock::time_point now, bool force = false) {
+  state.report.elapsed_ms = static_cast<std::uint64_t>(
+      std::chrono::duration_cast<milliseconds>(now - state.start).count());
+  // elapsed_ms đổi mỗi tick; chỉ ghi lại khi phần còn lại đổi hoặc tới chu kỳ báo cáo.
+  auto stable = state.report;
+  stable.elapsed_ms = 0;
+  auto key = release_smoke::ReportJson(stable);
+  if (!force && key == state.written && now < state.next_report) return;
+  state.written = std::move(key);
+  state.next_report = now + kReportInterval;
+  release_smoke::WriteReport(state.report);
+}
+
+}  // namespace
+
+class TestReleaseSmoke::Driver {
+ public:
+  explicit Driver(GuiRuntime& runtime)
+      : runtime_(runtime), config_(release_smoke::CurrentConfig()), state_(SharedState()) {}
+
+  void Poll() {
+    const auto now = Clock::now();
+    if (!state_.started) {
+      state_.started = true;
+      state_.start = now;
+      state_.deadline = now + seconds(config_.deadline_seconds);
+      state_.report.role = config_.role;
+      state_.report.state = "running";
+      Publish(state_, now, true);
+    }
+    if (state_.finished) return;
+    if (!RealDevicesAbsent()) return;
+    if (config_.role == release_smoke::Role::kHost)
+      PollHost(now);
+    else
+      PollController(now);
+    if (state_.finished) return;
+    if (now >= state_.deadline) {
+      Finish(now, "timeout", Missing());
+      return;
+    }
+    Publish(state_, now);
+  }
+
+ private:
+  // Một thiết bị thật xuất hiện nghĩa là seam bị hỏng: dừng ngay, trước khi nó kịp dùng.
+  bool RealDevicesAbsent() {
+    auto& devices = runtime_.devices_;
+    if (devices.screen_capturer_ && !release_smoke::IsSynthetic(devices.screen_capturer_)) {
+      Finish(Clock::now(), "failed", "real_screen_capturer");
+      return false;
+    }
+    if (devices.keyboard_capturer_ && !release_smoke::IsRecording(devices.keyboard_capturer_)) {
+      Finish(Clock::now(), "failed", "real_keyboard");
+      return false;
+    }
+    std::lock_guard lock(devices.mouse_controller_mutex_);
+    if (devices.mouse_controller_ && !release_smoke::IsRecording(devices.mouse_controller_)) {
+      Finish(Clock::now(), "failed", "real_mouse_controller");
+      return false;
+    }
+    return true;
+  }
+
+  void PollHost(Clock::time_point now) {
+    auto& report = state_.report;
+    if (!state_.accepting) {
+      if (!runtime_.LanAvailable()) {
+        if (now - state_.start > kStartupLimit) Finish(now, "failed", "lan_unavailable");
+        return;
+      }
+      if (runtime_.devices_.EnsureCaptureReady() != 0) {
+        Finish(now, "failed", "capture_init");
+        return;
+      }
+      // Chỉ mở listener khi màn hình tổng hợp và bàn phím chỉ ghi lại đã chắc chắn đang dùng. Chuột
+      // tạo lúc phiên bắt đầu; RealDevicesAbsent() dừng lượt chạy ngay khi thấy chuột thật.
+      if (!release_smoke::IsSynthetic(runtime_.devices_.screen_capturer_)) {
+        Finish(now, "failed", "real_screen_capturer");
+        return;
+      }
+      if (!release_smoke::IsRecording(runtime_.devices_.keyboard_capturer_)) {
+        Finish(now, "failed", "real_keyboard");
+        return;
+      }
+      if (!AddressAvailable()) {
+        Finish(now, "failed", "address_unavailable");
+        return;
+      }
+      try {
+        runtime_.lan_->SetAccepting(true);
+      } catch (const std::exception& error) {
+        LOG_ERROR("Release smoke listener refused: {}", error.what());
+        Finish(now, "failed", "lan_password");
+        return;
+      }
+      state_.accepting = true;
+    }
+    report.listening = runtime_.lan_ && runtime_.lan_->listening();
+    if (!report.listening && runtime_.lan_ && !runtime_.lan_->ListenerError(config_.address).empty() &&
+        now - state_.start > kListenLimit) {
+      // Thường là cổng đang bận; script chọn cổng khác rồi chạy lại.
+      Finish(now, "failed", "listen_failed");
+      return;
+    }
+
+    const bool connected = !runtime_.ConnectedControllers().empty();
+    if (connected) state_.controller_seen = report.connected = true;
+
+    const auto seen = release_smoke::Inputs().Snapshot();
+    report.input_events = release_smoke::Inputs().Total();
+    report.input_ok = release_smoke::ContainsInOrder(seen, release_smoke::ExpectedInput());
+
+    if (report.input_ok) {
+      const auto text = local_clipboard::Peek();
+      if (text != state_.answered && release_smoke::ClipboardMatches(text, config_.clipboard_to_host)) {
+        state_.answered = text;
+        local_clipboard::Copy(
+            release_smoke::ClipboardAttempt(config_.clipboard_to_controller, ++state_.replies));
+        report.clipboard_sent = state_.replies;
+        report.clipboard_ok = true;
+      }
+    }
+
+    // Controller ngắt sau khi đạt; host coi đó là kết thúc bình thường của lượt.
+    if (state_.controller_seen && !connected) {
+      if (report.input_ok && report.clipboard_ok)
+        Finish(now, "passed", "");
+      else
+        Finish(now, "failed", "controller_left:" + Missing());
+    }
+  }
+
+  void PollController(Clock::time_point now) {
+    auto& report = state_.report;
+    if (!runtime_.LanAvailable()) {
+      if (now - state_.start > kStartupLimit) Finish(now, "failed", "lan_unavailable");
+      return;
+    }
+    auto session = state_.session_key.empty() ? nullptr : runtime_.FindRemoteSession(state_.session_key);
+    const bool usable = session && !session->closing_;
+    if (!usable && now >= state_.next_connect) {
+      state_.next_connect = now + kConnectInterval;
+      state_.session_key.clear();
+      runtime_.ConnectLan(config_.address, config_.port, config_.password, false, gui_detail::RemoteSession::StartMode{});
+      if (runtime_.lan_connecting_) state_.session_key = runtime_.lan_connecting_->key;
+      return;
+    }
+    if (!usable ||
+        session->connection_status_.load() != MiniRtcConnectionStatus::MiniRtcConnectionConnected)
+      return;
+
+    report.connected = true;
+    // Cửa sổ test không bao giờ nhận focus thật; coi phiên như đang được điều khiển.
+    session->clipboard_focused_ = true;
+
+    if (now >= state_.next_input) {
+      state_.next_input = now + kInputInterval;
+      SendInputScript(state_.session_key);
+      ++report.input_rounds;
+    }
+    if (now >= state_.next_copy) {
+      state_.next_copy = now + kCopyInterval;
+      local_clipboard::Copy(release_smoke::ClipboardAttempt(config_.clipboard_to_host, ++state_.copies));
+      report.clipboard_sent = state_.copies;
+    }
+    if (release_smoke::ClipboardMatches(local_clipboard::Peek(), config_.clipboard_to_controller))
+      report.clipboard_ok = true;
+    // Host chỉ trả lời sau khi nhận đủ input, nên câu trả lời cũng xác nhận input.
+    report.input_ok = report.clipboard_ok;
+
+    const auto video = session->received_video_stats_.Get();
+    report.frames = video.decoded;
+    report.frame_width = video.width;
+    report.frame_height = video.height;
+    report.frames_ok = video.decoded >= static_cast<std::uint64_t>(config_.min_frames) &&
+                       video.width == config_.width && video.height == config_.height;
+
+    if (report.frames_ok && report.clipboard_ok) Finish(now, "passed", "");
+  }
+
+  void SendInputScript(const std::string& key) {
+    // SendRemoteInput gửi cho phiên đang được điều khiển; đặt tạm phiên smoke rồi trả lại.
+    const auto previous = runtime_.controlled_remote_id_;
+    runtime_.controlled_remote_id_ = key;
+    for (const auto& event : release_smoke::ExpectedInput()) {
+      RemoteAction action{};
+      if (event.kind == release_smoke::InputEvent::Kind::kKey) {
+        action.type = ControlType::keyboard;
+        action.k.key_value = static_cast<decltype(action.k.key_value)>(event.key_code);
+        action.k.flag = event.key_down ? KeyFlag::key_down : KeyFlag::key_up;
+      } else {
+        action.type = ControlType::mouse;
+        action.m.x = static_cast<float>(event.x);
+        action.m.y = static_cast<float>(event.y);
+        action.m.flag = event.kind == release_smoke::InputEvent::Kind::kMouseMove
+                            ? MouseFlag::move
+                            : event.kind == release_smoke::InputEvent::Kind::kMouseDown
+                                  ? MouseFlag::left_down
+                                  : MouseFlag::left_up;
+      }
+      runtime_.SendRemoteInput(action);
+    }
+    runtime_.controlled_remote_id_ = previous;
+  }
+
+  bool AddressAvailable() const {
+    for (const auto& item : lan::LocalIpInterfaces(true))
+      if (item.address == config_.address) return true;
+    return false;
+  }
+
+  std::string Missing() const {
+    const auto& report = state_.report;
+    std::string missing;
+    const auto add = [&](const char* part) {
+      if (!missing.empty()) missing += ',';
+      missing += part;
+    };
+    if (config_.role == release_smoke::Role::kHost && !report.listening) add("listen");
+    if (!report.connected) add("connect");
+    if (config_.role == release_smoke::Role::kController && !report.frames_ok) add("frames");
+    if (!report.input_ok) add("input");
+    if (!report.clipboard_ok) add("clipboard");
+    return missing;
+  }
+
+  void Finish(Clock::time_point now, const char* result, const std::string& failure) {
+    state_.finished = true;
+    state_.report.state = result;
+    state_.report.failure = release_smoke::ReportToken(failure);
+    Publish(state_, now, true);
+    LOG_INFO("Release smoke {}: {}", result, state_.report.failure);
+    if (config_.role == release_smoke::Role::kHost && runtime_.lan_) runtime_.lan_->SetAccepting(false);
+    runtime_.exit_ = true;
+  }
+
+  GuiRuntime& runtime_;
+  const release_smoke::Config& config_;
+  DriverState& state_;
+};
+
+void TestReleaseSmoke::Poll(GuiRuntime& runtime) {
+  if (!release_smoke::Active()) return;
+  Driver(runtime).Poll();
+}
+
+}  // namespace crossdesk

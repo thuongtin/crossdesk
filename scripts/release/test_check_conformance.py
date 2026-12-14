@@ -1,5 +1,5 @@
 """Kiểm thử phần kiểm Scripts, helper cập nhật, weak import và runtime Slint của gói macOS cùng báo cáo kiểm kết
-nối signaling trong check_conformance.py.
+nối signaling, smoke cập nhật và smoke phát hành trong check_conformance.py.
 
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
 """
@@ -20,6 +20,11 @@ SCRIPT = Path(__file__).resolve().with_name("check_conformance.py")
 spec = importlib.util.spec_from_file_location("check_conformance", SCRIPT)
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
+# Script ghi báo cáo smoke phát hành: test dùng chính build_report của nó để hai bên không lệch định dạng.
+SMOKE_SCRIPT = Path(__file__).resolve().parents[1] / "verify" / "release_smoke.py"
+smoke_spec = importlib.util.spec_from_file_location("release_smoke", SMOKE_SCRIPT)
+release_smoke = importlib.util.module_from_spec(smoke_spec)
+smoke_spec.loader.exec_module(release_smoke)
 
 MACOS_SCRIPTS = Path(__file__).resolve().parents[2] / "apps" / "desktop" / "scripts" / "macos"
 HELPER_PLIST = (Path(__file__).resolve().parents[2] / "apps" / "desktop" / "resources" / "macos" /
@@ -527,6 +532,114 @@ class UpdateSmokeReportTest(unittest.TestCase):
             "macos: the update from the previous release failed: the update from 9.9.8 to 9.9.9 failed (exit 1)",
             "macos: the update smoke changed /Applications/CrossDesk.app",
         ])
+
+
+class ReleaseSmokeReportTest(unittest.TestCase):
+    VERSION = "v9.9.9-1-20991231"
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.dist = Path(self.directory.name)
+        reports = {
+            "host": {"state": "passed", "input_events": 10, "input_ok": True, "clipboard_ok": True},
+            "controller": {"state": "passed", "frames": 60, "frame_width": 1280, "frame_height": 720,
+                           "input_ok": True, "clipboard_ok": True},
+        }
+        self.report = release_smoke.build_report(self.VERSION[1:], release_smoke.MIN_FRAMES, reports, [], True)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def problems(self, report=None, platform="windows"):
+        path = self.dist / "gate" / "release-smoke" / f"{platform}.json"
+        if report is not None:
+            if isinstance(report, dict):
+                report = json.dumps(report)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(report, encoding="utf-8")
+        return gate.check_release_smoke(platform, self.dist, self.VERSION)
+
+    def passing(self, platform):
+        return {**self.report, "platform": platform}
+
+    def test_report_written_by_the_smoke_passes(self):
+        for platform in ("macos", "windows"):
+            with self.subTest(platform=platform):
+                self.assertEqual(self.problems(self.passing(platform), platform), [])
+
+    def test_script_and_gate_agree_on_the_release_floor(self):
+        self.assertEqual(release_smoke.MIN_FRAMES, gate.RELEASE_SMOKE_MIN_FRAMES)
+        self.assertEqual((release_smoke.WIDTH, release_smoke.HEIGHT), gate.RELEASE_SMOKE_SIZE)
+
+    def test_linux_needs_no_report(self):
+        self.assertEqual(self.problems(platform="linux"), [])
+
+    def test_missing_or_broken_report_is_reported(self):
+        name = "gate/release-smoke/macos.json"
+        self.assertEqual(self.problems(platform="macos"), [
+            f"macos: {name} is missing; the build did not connect two copies of the packaged app"])
+        self.assertTrue(self.problems("{", "macos")[0].startswith(f"macos: {name} is unreadable"))
+        for report in ("[]", json.dumps({**self.passing("macos"), "format": 2})):
+            with self.subTest(report=report):
+                self.assertEqual(self.problems(report, "macos"), [f"macos: {name} has an unknown format"])
+
+    def test_skipped_smoke_is_reported(self):
+        # Báo cáo build.ps1 ghi khi phiên build không có quyền admin: không được tính là đạt.
+        report = {"format": 1, "platform": "windows", "ok": False, "skipped": True,
+                  "error": "the build session is not elevated"}
+        self.assertEqual(self.problems(report), [
+            "windows: the build did not run the release smoke: the build session is not elevated"])
+
+    def test_failed_smoke_names_the_first_problem(self):
+        report = {**self.passing("windows"), "ok": False, "error": "controller: timeout frames"}
+        self.assertEqual(self.problems(report), [
+            "windows: two copies of the packaged app failed the release smoke: controller: timeout frames"])
+
+    def test_stale_or_foreign_report_is_reported(self):
+        name = "gate/release-smoke/windows.json"
+        report = {**self.passing("macos"), "version": "9.9.8"}
+        self.assertEqual(self.problems(json.dumps(report)), [
+            f"windows: {name} comes from version '9.9.8', not 9.9.9-1-20991231",
+            f"windows: {name} comes from platform 'macos'",
+        ])
+
+    def test_too_few_or_wrong_size_frames_fail_even_when_ok(self):
+        # Một lượt chạy với --min-frames thấp hơn ngưỡng phát hành vẫn ghi ok, cổng phải tự kiểm lại.
+        name = "gate/release-smoke/windows.json"
+        for frames in (59, None, True, "60"):
+            with self.subTest(frames=frames):
+                self.assertEqual(self.problems({**self.passing("windows"), "frames": frames}), [
+                    f"windows: the controller decoded {frames!r} frames, fewer than 60 ({name})"])
+        self.assertEqual(self.problems({**self.passing("windows"), "frame_height": 360}), [
+            f"windows: the controller decoded 1280x360 frames, not 1280x720 ({name})"])
+
+    def test_every_round_trip_flag_must_be_true(self):
+        # Danh sách cờ lấy từ báo cáo mà script smoke ghi, không lấy từ cổng: bỏ một cờ khỏi cổng thì phép thử
+        # này vẫn còn nguyên và phải đỏ.
+        report = self.passing("windows")
+        flags = sorted(key for key, value in report.items() if value is True)
+        self.assertEqual(flags, ["clipboard_round_trip_ok", "clipboard_to_host_ok", "firewall_checked", "input_ok",
+                                 "ok"])
+        for key in flags:
+            for value in (False, None, "true"):
+                with self.subTest(key=key, value=value):
+                    self.assertNotEqual(self.problems({**report, key: value}), [])
+        for key, message in gate.RELEASE_SMOKE_FLAGS:
+            for value in (False, None, "true"):
+                with self.subTest(key=key, value=value):
+                    self.assertEqual(self.problems({**self.passing("windows"), key: value}), [
+                        f"windows: {message} (gate/release-smoke/windows.json)"])
+
+    def test_build_report_maps_the_app_reports(self):
+        # Mỗi cờ của cổng lấy từ đúng vai: input và clipboard tới host, khung và clipboard khứ hồi ở điều khiển.
+        reports = {"host": {"input_ok": True, "clipboard_ok": False},
+                   "controller": {"frames": 61, "frame_width": 1280, "frame_height": 720, "clipboard_ok": True}}
+        report = release_smoke.build_report("9.9.9", 60, reports, ["host: failed clipboard"], False)
+        self.assertEqual((report["ok"], report["error"], report["frames"], report["input_ok"],
+                          report["clipboard_to_host_ok"], report["clipboard_round_trip_ok"],
+                          report["firewall_checked"]),
+                         (False, "host: failed clipboard", 61, True, False, True, False))
+
 
 if __name__ == "__main__":
     unittest.main()
