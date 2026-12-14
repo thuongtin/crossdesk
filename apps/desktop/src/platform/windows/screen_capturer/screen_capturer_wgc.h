@@ -33,6 +33,7 @@ class ScreenCapturerWgc : public ScreenCapturer,
   void SetPointerRefresh(bool enabled) {
     if (refresh_pointer_.exchange(enabled) != enabled) FrameAvailable();
   }
+  void RefreshStillFrame() override;
 
   int Pause(int monitor_index) override;
   int Resume(int monitor_index) override;
@@ -69,6 +70,8 @@ class ScreenCapturerWgc : public ScreenCapturer,
 
   std::atomic_bool running_{false};
   std::atomic_bool refresh_pointer_{false};
+  // Viewer vừa quay lại; luồng sampling gửi lại khung đang giữ của các phiên đang chạy.
+  std::atomic_bool still_refresh_requested_{false};
   std::atomic_bool inited_{false};
 
   int fps_ = 60;

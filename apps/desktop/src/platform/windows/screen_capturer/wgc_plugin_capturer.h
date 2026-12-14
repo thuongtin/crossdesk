@@ -106,6 +106,10 @@ class WgcPluginCapturer final : public ScreenCapturer {
     return ret == 0 ? Start(enabled) : ret;
   }
   int Stop() override { return impl_->Stop(); }
+  // Plugin cũ không có export này thì giữ nhịp gửi lại sẵn có của nó.
+  void RefreshStillFrame() override {
+    if (still_refresh_fn_) still_refresh_fn_(impl_);
+  }
   int Pause(int monitor_index) override {
     return impl_->Pause(monitor_index);
   }
@@ -133,6 +137,8 @@ class WgcPluginCapturer final : public ScreenCapturer {
         GetProcAddress(module, "CrossDeskWgcFrameIsRepeat"));
     pointer_refresh_fn_ = reinterpret_cast<decltype(pointer_refresh_fn_)>(
         GetProcAddress(module, "CrossDeskSetWgcPointerRefresh"));
+    still_refresh_fn_ = reinterpret_cast<decltype(still_refresh_fn_)>(
+        GetProcAddress(module, "CrossDeskRefreshWgcStillFrame"));
     // Use the legacy restart path unless both parts of the extension exist.
     if (!frame_cursor_fn_) set_cursor_fn_ = nullptr;
   }
@@ -142,6 +148,7 @@ class WgcPluginCapturer final : public ScreenCapturer {
   ScreenCapturer* impl_;
   DestroyFn destroy_fn_;
   decltype(&CrossDeskSetWgcPointerRefresh) pointer_refresh_fn_ = nullptr;
+  decltype(&CrossDeskRefreshWgcStillFrame) still_refresh_fn_ = nullptr;
   decltype(&CrossDeskWgcFrameIsRepeat) frame_repeat_fn_ = nullptr;
   SetCursorFn set_cursor_fn_ = nullptr;
   FrameCursorFn frame_cursor_fn_ = nullptr;

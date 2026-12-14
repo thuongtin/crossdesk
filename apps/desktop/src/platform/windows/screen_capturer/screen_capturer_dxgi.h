@@ -61,6 +61,8 @@ class ScreenCapturerDxgi : public ScreenCapturer {
 
   // Rebuild the selected output on the capture thread, never on the caller.
   void RequestTopologyRefresh() { topology_refresh_requested_.store(true); }
+  // Gửi lại khung đang giữ trên luồng capture (viewer vừa bỏ tạm dừng video).
+  void RefreshStillFrame() override { still_refresh_requested_.store(true); }
 
   // Called after Init and before Start for an unpinned, single-stream session.
   void FollowSingleOutput() { follow_single_output_ = display_info_list_.size() == 1; }
@@ -92,6 +94,7 @@ class ScreenCapturerDxgi : public ScreenCapturer {
   StableDisplaySlots display_slots_;
   bool follow_single_output_ = false;
   std::atomic<bool> topology_refresh_requested_{false};
+  std::atomic<bool> still_refresh_requested_{false};
 
   Microsoft::WRL::ComPtr<ID3D11Device> d3d_device_;
   Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d_context_;

@@ -91,6 +91,9 @@ public:
   // returning so the connection peer can be destroyed safely.
   void StartSpeakerCapturer();
   void StopSpeakerCapturer();
+  // Gọi từ luồng data khi một viewer bỏ tạm dừng video. Tick UI kế tiếp chuyển yêu
+  // cầu cho capturer, vì chỉ luồng UI được gọi capturer.
+  void RequestStillFrameRefresh() { still_refresh_requested_.store(true); }
   bool TakeLocalMuteFailure() { return speaker_capture_.TakeMuteFailure(); }
   int StartMouseController();
   // Returns 1 while background releases are pending. force is only used
@@ -254,6 +257,7 @@ private:
   std::atomic<bool> capture_restart_pending_{true};
   bool last_frame_from_secure_desktop_ = false;
   std::atomic<int> capture_frame_rate_{60};
+  std::atomic<bool> still_refresh_requested_{false};
   std::chrono::steady_clock::time_point next_frame_deadline_{};
   std::chrono::steady_clock::time_point next_capture_start_retry_{};
   std::mutex capture_metrics_mutex_;

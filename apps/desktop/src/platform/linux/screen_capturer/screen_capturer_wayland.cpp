@@ -206,6 +206,7 @@ void ScreenCapturerWayland::RunPipeWire(WaylandPortalClosedWatch& closed) {
             break;
           }
         }
+        if (still_refresh_requested_.exchange(false)) RestartStillRefresh();
         // Wait outside libdbus so mouse input can use the shared connection.
         std::this_thread::sleep_for(kPortalPollInterval);
       }

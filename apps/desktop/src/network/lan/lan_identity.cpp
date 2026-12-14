@@ -421,7 +421,7 @@ std::vector<Interface> EnumerateInterfaces(InterfaceFilter filter) {
 #endif
     if (physical_only && !physical) continue;
     unsigned prefix = 0;
-    if (multicast_only && a->ifa_netmask) {
+    if ((multicast_only || physical_only) && a->ifa_netmask) {
       const bool v4 = a->ifa_addr->sa_family == AF_INET;
       const auto* mask =
           v4 ? reinterpret_cast<const unsigned char*>(

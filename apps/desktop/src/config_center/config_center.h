@@ -148,6 +148,7 @@ class ConfigCenter {
   }
   TURN_MODE GetTurnMode() const;
   int GetDirectStartBitrateBps() const;
+  static constexpr int DefaultDirectStartBitrateBps() { return kDefaultDirectStartBitrateBps; }
   int GetRelayStartBitrateBps() const;
   struct StartingBitrateCorrection {
     std::string key;

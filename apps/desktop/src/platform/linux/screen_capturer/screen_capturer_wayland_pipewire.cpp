@@ -1054,6 +1054,7 @@ void ScreenCapturerWayland::DeliverPendingFrame() {
   if (result != 0) return;
 
   pipewire_has_frame_ = true;
+  last_change_ = now;
   SendCurrentFrame();
   ScheduleIdleRefresh();
 }
@@ -1066,9 +1067,30 @@ void ScreenCapturerWayland::SendCurrentFrame() {
 
 void ScreenCapturerWayland::ScheduleIdleRefresh() {
   if (!delivery_timer_) return;
-  timespec delay{kIdleRefreshInterval.count(), 0};
+  // Gọi ngay sau một lần gửi: gửi lại dày trong khoảng làm nét rồi về nhịp nghỉ.
+  const auto now = std::chrono::steady_clock::now();
+  const auto ns = (std::max)(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                 StillFrameRefresh::NextRepeat(last_change_, now) - now)
+                                 .count(),
+                             std::chrono::nanoseconds::rep{1});
+  timespec delay{static_cast<time_t>(ns / 1'000'000'000), static_cast<long>(ns % 1'000'000'000)};
   pw_loop_update_timer(GetPipeWireApi()->thread_loop_get_loop(pw_thread_loop_),
                        delivery_timer_, &delay, nullptr, false);
+}
+
+void ScreenCapturerWayland::RestartStillRefresh() {
+  // Chỉ luồng worker gọi: nó tạo và huỷ delivery_timer_, nên không có race khi đọc.
+  if (!pw_thread_loop_ || !delivery_timer_) return;
+  auto* pipewire = GetPipeWireApi();
+  pipewire->thread_loop_lock(pw_thread_loop_);
+  last_change_ = std::chrono::steady_clock::now();
+  // Khung đang chờ tới hạn sẽ tự bắt đầu khoảng làm nét mới khi được gửi.
+  if (!pending_frame_ && pipewire_has_frame_) {
+    timespec now_delay{0, 1};  // Giá trị 0 sẽ tắt timer.
+    pw_loop_update_timer(pipewire->thread_loop_get_loop(pw_thread_loop_), delivery_timer_,
+                         &now_delay, nullptr, false);
+  }
+  pipewire->thread_loop_unlock(pw_thread_loop_);
 }
 
 void ScreenCapturerWayland::OnDeliveryTimer() {

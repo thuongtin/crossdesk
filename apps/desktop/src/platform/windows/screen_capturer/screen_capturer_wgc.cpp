@@ -276,7 +276,9 @@ int ScreenCapturerWgc::StartSessions(bool show_cursor) {
         previous = {sizeof(CURSORINFO)};
       }
       next_repeat = {};
+      const bool refresh_still = still_refresh_requested_.exchange(false);
       for (const auto& session : sessions_) {
+        if (refresh_still) session.session_->RefreshStillFrame();
         const auto deadline = session.session_->Sample(fps, pointer_changed);
         if (deadline != std::chrono::steady_clock::time_point{} &&
             (next_repeat == std::chrono::steady_clock::time_point{} ||
@@ -288,6 +290,14 @@ int ScreenCapturerWgc::StartSessions(bool show_cursor) {
     }
   });
   return 0;
+}
+
+void ScreenCapturerWgc::RefreshStillFrame() {
+  // Không đọc danh sách phiên ở đây: luồng quản lý có thể đang Stop backend này.
+  // Chỉ để lại yêu cầu; luồng sampling xử lý nó dưới khoá của từng phiên, và Stop
+  // chờ luồng đó xong mới đổi phiên.
+  still_refresh_requested_.store(true);
+  FrameAvailable();
 }
 
 int ScreenCapturerWgc::Pause(int monitor_index) {

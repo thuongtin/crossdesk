@@ -273,7 +273,8 @@ function setup_targets()
         set_default(false)
         add_deps("minirtc")
         add_packages("nlohmann_json")
-        add_includedirs("apps/desktop/tests", "deps/submodules/minirtc/src/api")
+        add_includedirs("apps/desktop/tests", "apps/desktop/src/screen_capturer",
+                        "deps/submodules/minirtc/src/api")
         add_files("apps/desktop/tests/minirtc_impairment_bench.cpp")
         if is_os("windows") then
             add_syslinks("ws2_32")

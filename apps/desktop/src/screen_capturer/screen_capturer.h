@@ -12,6 +12,7 @@
 
 #include "display_info.h"
 #include "minirtc.h"
+#include "still_frame_refresh.h"
 
 namespace crossdesk {
 
@@ -44,6 +45,7 @@ class ScreenCapturer {
   static constexpr auto kFinalFrameRefreshDelay = std::chrono::milliseconds(67);
   // Give joining or recovering viewers another copy of a still desktop.
   static constexpr auto kIdleRefreshInterval = std::chrono::seconds(1);
+  static_assert(kIdleRefreshInterval == StillFrameRefresh::kIdleInterval);
   // |stream_id| is a logical MiniRTC stream ID (DisplayN), not a platform
   // display name or physical handle. |native_frame| is borrowed for the
   // duration of the callback; retain its owner before using it asynchronously.
@@ -78,6 +80,10 @@ class ScreenCapturer {
   virtual const char* CaptureMethod() const { return ""; }
   // Called on the UI thread while capture is requested.
   virtual ScreenCaptureHealth GetCaptureHealth() { return ScreenCaptureHealth::unknown; }
+  // Gọi từ luồng UI khi viewer bỏ tạm dừng video: gửi lại ngay khung đang giữ rồi
+  // làm nét theo StillFrameRefresh như sau một lần đổi ảnh. Backend gửi theo nhịp cố
+  // định không cần làm gì.
+  virtual void RefreshStillFrame() {}
 };
 }  // namespace crossdesk
 #endif

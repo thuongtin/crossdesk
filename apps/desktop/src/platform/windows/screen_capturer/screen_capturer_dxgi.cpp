@@ -554,6 +554,8 @@ void ScreenCapturerDxgi::CaptureLoop() {
     }
   };
   std::chrono::steady_clock::time_point last_delivery{};
+  // Lần cuối ảnh thật sự đổi; nhịp gửi lại khung cuối dày hơn ngay sau mốc này.
+  std::chrono::steady_clock::time_point last_change{};
   bool final_refresh_pending = false;
   std::optional<bool> last_desktop_cursor_embedded;
   // A physical output can present before it reports its hardware pointer plane.
@@ -576,6 +578,11 @@ void ScreenCapturerDxgi::CaptureLoop() {
       continue;
     }
 
+    if (still_refresh_requested_.exchange(false)) {
+      // Viewer vừa quay lại: NextRepeat coi mốc này là một lần đổi chưa gửi nên khung
+      // đang giữ đi ngay, rồi làm nét như sau một lần đổi.
+      last_change = std::chrono::steady_clock::now();
+    }
     const int fps = live_frame_rate_
         ? live_frame_rate_->load(std::memory_order_relaxed) : fps_;
     if (fps != sample_fps) {
@@ -696,6 +703,7 @@ void ScreenCapturerDxgi::CaptureLoop() {
       cached_frame_valid = true;
       final_refresh_pending = changed;
       last_delivery = std::chrono::steady_clock::now();
+      if (changed) last_change = last_delivery;
       const auto stream_id = MakeDisplayStreamId(frame_monitor);
       capture_lock.unlock();
       if (callback_ && running_ && !paused_ && frame_monitor == monitor_index_.load())
@@ -744,9 +752,11 @@ void ScreenCapturerDxgi::CaptureLoop() {
           (pointer_shape_changed || CursorImageChanged(cached_cursor.info, cursor.info));
       const bool need_cpu = cached_gpu && wmf_demand_ && wmf_demand_->PrefersCpu();
       // A throttled viewer may have missed the last present. Offer it once
-      // after a 15 fps preview period, then use the idle cadence.
-      const auto interval = final_refresh_pending ? kFinalFrameRefreshDelay : kIdleRefreshInterval;
-      if (!redraw && !refresh_pointer && !need_cpu && std::chrono::steady_clock::now() - last_delivery < interval)
+      // after a 15 fps preview period, then use the still-frame cadence.
+      const auto next_refresh = final_refresh_pending
+          ? last_delivery + kFinalFrameRefreshDelay
+          : StillFrameRefresh::NextRepeat(last_change, last_delivery);
+      if (!redraw && !refresh_pointer && !need_cpu && std::chrono::steady_clock::now() < next_refresh)
         return false;
       if (cached_gpu && ((redraw && cursor.draw) || need_cpu)) {
         if (!QueueReadback(gpu_frames_->CleanDesktop(), cached_cursor.already_embedded,
@@ -838,7 +848,7 @@ void ScreenCapturerDxgi::CaptureLoop() {
     timeout_input.next_topology_check = next_topology_check;
     timeout_input.last_delivery = last_delivery;
     timeout_input.final_refresh_delay = kFinalFrameRefreshDelay;
-    timeout_input.idle_refresh_interval = kIdleRefreshInterval;
+    timeout_input.idle_refresh_interval = StillFrameRefresh::Interval(last_delivery - last_change);
     const uint32_t acquire_timeout_ms =
         ComputeDxgiAcquireTimeoutMs(timeout_input);
     // Queries and Pause need no duplication access. Only a real output switch

@@ -2,6 +2,7 @@
 
 #include <display_stream_id.h>
 
+#include "network/lan/lan_start_bitrate.h"
 #include "rd_log.h"
 #ifdef _WIN32
 #include "platform/windows/service/unattended_config.h"
@@ -127,7 +128,17 @@ void GuiRuntime::InitializeLan() {
       props->peer_events_ = events;
       props->local_id_ = session->local_id;
     }
-    return [this, session, events, params, codec, displays, log_directory = dll_log_path_] {
+    return [this, session, events, params, codec, displays, log_directory = dll_log_path_]() mutable {
+      // Hai máy cùng subnet của card mạng thật thì bắt đầu cao để chữ nét ngay;
+      // VPN, tunnel và người dùng đã tự chỉnh direct_start_bitrate_bps giữ nguyên.
+      const bool same_subnet =
+          session->channel && lan::OnPhysicalSubnet(session->channel->local_address,
+                                                    session->channel->remote_address,
+                                                    lan::LocalIpInterfaces(true));
+      params.direct_start_bitrate_bps = lan::LanSessionStartBitrate(
+          params.direct_start_bitrate_bps, ConfigCenter::DefaultDirectStartBitrateBps(), same_subnet);
+      LOG_INFO("LAN session start bitrate {} bps, same physical subnet {}",
+               params.direct_start_bitrate_bps, same_subnet);
       lan::SessionManager::Prepared result;
       result.callback_owner = events;
       result.drain_callbacks = [events] { events->Deactivate(); };

@@ -35,6 +35,8 @@ SCENARIOS = [
     # Capturer thật chỉ đưa khung khi màn hình đổi rồi lặp khung cuối mỗi giây; "settle" lặp 10 fps trong 2 s.
     ("wan-scroll-idle", SCROLL_STOP + ["--capture", "on-change"]),
     ("wan-scroll-settle", SCROLL_STOP + ["--capture", "on-change", "--settle-fps", "10", "--settle-ms", "2000"]),
+    # Nhịp gửi lại mà capturer của app đang dùng (StillFrameRefresh trong still_frame_refresh.h).
+    ("wan-scroll-app", SCROLL_STOP + ["--capture", "app"]),
     ("lan-outage-3s", ["--profile", "lan", "--scene", "scroll", "--seconds", "12",
                        "--outage-at-ms", "3000", "--outage-ms", "3000"]),
 ]
@@ -92,6 +94,11 @@ def check_results(results):
                              or fast["sharp_ms"] >= default["sharp_ms"]):
         problems.append(f"lan-12mbps: not sharper sooner than lan-default "
                         f"({fast.get('sharp_ms')} vs {default.get('sharp_ms')})")
+    idle, app = results.get("wan-scroll-idle", {}), results.get("wan-scroll-app", {})
+    if (idle.get("final_psnr") is not None and app.get("final_psnr") is not None
+            and app["final_psnr"] < idle["final_psnr"] - 0.5):
+        problems.append(f"wan-scroll-app: text blurrier after the stop than with the 1 fps cadence "
+                        f"({app['final_psnr']:.1f} dB vs {idle['final_psnr']:.1f} dB)")
     return problems
 
 

@@ -388,10 +388,11 @@ std::chrono::steady_clock::time_point WgcSessionImpl::Sample(
       const auto now = std::chrono::steady_clock::now();
       if (pointer_changed) {
         if (observer_) observer_->RepeatFrame(id_);
+        last_change_ = now;
         repeat_after_ = now + ScreenCapturer::kFinalFrameRefreshDelay;
       } else if (repeat_after_ != std::chrono::steady_clock::time_point{} &&
                  now >= repeat_after_) {
-        repeat_after_ = now + ScreenCapturer::kIdleRefreshInterval;
+        repeat_after_ = StillFrameRefresh::NextRepeat(last_change_, now);
         if (observer_) observer_->RepeatFrame(id_);
       }
     } else {
@@ -495,9 +496,18 @@ void WgcSessionImpl::ReadFrameLocked(
                             cursor_captured},
           id_);
       frame_failure_reported_ = false;
-      repeat_after_ = std::chrono::steady_clock::now() + ScreenCapturer::kFinalFrameRefreshDelay;
+      last_change_ = std::chrono::steady_clock::now();
+      repeat_after_ = last_change_ + ScreenCapturer::kFinalFrameRefreshDelay;
     }
   }
+}
+
+void WgcSessionImpl::RefreshStillFrame() {
+  std::lock_guard<std::mutex> lock(lock_);
+  // Chỉ phiên đang chạy, không tạm dừng và đang giữ một khung mới có gì để gửi lại.
+  if (!is_running_ || is_paused_ || repeat_after_ == std::chrono::steady_clock::time_point{}) return;
+  last_change_ = std::chrono::steady_clock::now();
+  repeat_after_ = last_change_;
 }
 
 void WgcSessionImpl::ReportFrameFailure(HRESULT error) {

@@ -43,6 +43,8 @@ class WgcSession {
   // no cached delivery is pending.
   virtual std::chrono::steady_clock::time_point Sample(
       int fps, bool pointer_changed) = 0;
+  // Restart the still-frame cadence and repeat the cached frame at the next sample.
+  virtual void RefreshStillFrame() = 0;
 
   virtual ~WgcSession() {};
 };
