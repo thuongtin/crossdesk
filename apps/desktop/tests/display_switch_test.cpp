@@ -67,7 +67,7 @@ struct Viewer {
   bool connected = false, main_visible = true, routed = false;
   int64_t reconnect_at = 0;
   Displays displays;
-  std::vector<int> windows, subscribed;
+  std::vector<int> windows, minimized, subscribed;  // minimized là một phần của windows
   int selected = 0, host_display = kNoHostFrame;
   std::array<int64_t, kMaxDisplays> frame_at{};
   int shown = -1;
@@ -134,6 +134,7 @@ class World {
     for (int slot = 0; slot < scenario_.displays; ++slot) viewer.displays.push_back({"Screen " + std::to_string(slot)});
     // SyncDisplayWindows đóng mọi cửa sổ riêng khi mất kết nối.
     viewer.windows.clear();
+    viewer.minimized.clear();
     viewer.subscribed.clear();
     viewer.routed = false;
   }
@@ -183,6 +184,10 @@ class World {
       viewer.main_visible = !viewer.main_visible;
     } else if (roll < 106) {
       Disconnect(viewer);
+    } else if (roll < 126 && !viewer.windows.empty()) {
+      // Thu nhỏ hoặc mở lại một cửa sổ riêng.
+      const int window = viewer.windows[rng_.Range(0, int(viewer.windows.size()) - 1)];
+      if (std::erase(viewer.minimized, window) == 0) viewer.minimized.push_back(window);
     }
   }
 
@@ -251,7 +256,11 @@ class World {
     const int count = int(viewer.displays.size());
     std::erase_if(viewer.windows, [&](int slot) { return !viewer.connected || slot >= count || slot == viewer.selected; });
     if (viewer.connected) {
-      auto wanted = Subscriptions(viewer.windows, viewer.selected, count, viewer.main_visible);
+      std::erase_if(viewer.minimized, [&](int slot) { return !viewer.HasWindow(slot); });
+      auto visible = viewer.windows;
+      std::erase_if(visible, [&](int slot) { return std::ranges::count(viewer.minimized, slot) > 0; });
+      auto wanted = Subscriptions(std::move(visible), !viewer.windows.empty(), viewer.selected, count,
+                                  viewer.main_visible);
       if (wanted != viewer.subscribed) {
         Send(viewer, -1, wanted);
         viewer.subscribed = std::move(wanted);
@@ -312,12 +321,17 @@ class World {
 
 bool SubscriptionExamples() {
   using Slots = std::vector<int>;
-  bool ok = Expect(Subscriptions({}, 0, 3, true).empty(), "asked for a separate stream without a detached window");
-  ok &= Expect(Subscriptions({2}, 0, 3, true) == Slots({0, 2}) && Subscriptions({0}, 2, 3, true) == Slots({0, 2}),
+  bool ok = Expect(Subscriptions({}, false, 0, 3, true).empty(),
+                   "asked for a separate stream without a detached window");
+  ok &= Expect(Subscriptions({2}, true, 0, 3, true) == Slots({0, 2}) &&
+                   Subscriptions({0}, true, 2, 3, true) == Slots({0, 2}),
                "the main tab is not subscribed next to a detached window");
-  ok &= Expect(Subscriptions({1, 2}, 1, 3, true) == Slots({1, 2}), "subscribed a display twice");
-  ok &= Expect(Subscriptions({1}, 0, 3, false) == Slots({1}), "subscribed a hidden main view");
-  ok &= Expect(Subscriptions({1}, 3, 3, true) == Slots({1}) && Subscriptions({1}, -1, 3, true) == Slots({1}),
+  ok &= Expect(Subscriptions({}, true, 1, 3, true) == Slots({1}),
+               "the main tab is not subscribed when every detached window is minimized");
+  ok &= Expect(Subscriptions({}, true, 1, 3, false).empty(), "asked for a stream that nobody sees");
+  ok &= Expect(Subscriptions({1, 2}, true, 1, 3, true) == Slots({1, 2}), "subscribed a display twice");
+  ok &= Expect(Subscriptions({1}, true, 0, 3, false) == Slots({1}), "subscribed a hidden main view");
+  ok &= Expect(Subscriptions({1}, true, 3, 3, true) == Slots({1}) && Subscriptions({1}, true, -1, 3, true) == Slots({1}),
                "subscribed a display the host does not have");
   return ok;
 }

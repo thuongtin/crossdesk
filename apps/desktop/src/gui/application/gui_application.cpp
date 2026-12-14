@@ -6526,7 +6526,7 @@ void GuiApplication::SyncDisplayWindows(StreamView& view) {
   }
   // Keep the main window's video subscribed: the host's primary capture moves to a
   // detached screen when another viewer selects it, or with input focus on an old host.
-  requested = display_switch::Subscriptions(std::move(requested), selected,
+  requested = display_switch::Subscriptions(std::move(requested), !view.display_windows.empty(), selected,
       std::min(int(count), int(kMaxResolutionDisplays)), view.Visible());
   if (!available) {
     view.subscribed_displays.clear();

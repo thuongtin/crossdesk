@@ -76,8 +76,8 @@ DISPLAY_SWITCH_WIRING = {
          r"\n  SelectStreamDisplay\(view, shown\);\n\}"),
         ("a hidden main view next to detached windows is not judged",
          r"if \(!view\.display_windows\.empty\(\) && !view\.Visible\(\)\) return view\.display_switch\.Hold\(\);"),
-        ("the main view keeps its own stream next to detached windows",
-         r"requested = display_switch::Subscriptions\(std::move\(requested\), selected,\s*"
+        ("the main view keeps its own stream next to detached windows, also when all of them are minimized",
+         r"requested = display_switch::Subscriptions\(std::move\(requested\), !view\.display_windows\.empty\(\), selected,\s*"
          r"std::min\(int\(count\), int\(kMaxResolutionDisplays\)\), view\.Visible\(\)\);"),
         ("a new subscription restarts the wait",
          r"view\.subscribed_displays = std::move\(requested\);\s*view\.display_switch\.Hold\(\);"),

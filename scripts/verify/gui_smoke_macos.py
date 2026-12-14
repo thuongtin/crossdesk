@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
 import time
@@ -40,6 +41,22 @@ MAX_ELEMENTS = 4000
 CAPTURE_LOCK = Path(tempfile.gettempdir()) / "crossdesk-screencapture.lock"
 CAPTURE_ATTEMPTS = 5
 CAPTURE_RETRY_SECONDS = 0.5
+
+
+def open_capture_lock(path):
+    """Mở tệp khoá mà không đụng tới nội dung của nó. Tên tệp đoán được và có thể nằm trong /tmp dùng chung (khi TMPDIR
+    trỏ tới đó), nên user khác có thể đặt sẵn ở đó một liên kết tới tệp của user này: không đi theo liên kết, không
+    cắt ngắn, và chỉ nhận tệp thường của chính user này."""
+    try:
+        lock = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)
+    except OSError as error:
+        raise FuzzFailure(f"cannot open the capture lock {path}: {error.strerror}") from error
+    info = os.fstat(lock)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1:
+        os.close(lock)
+        raise FuzzFailure(f"the capture lock {path} is not a plain file of this user")
+    return lock
+
 
 # Vai trò AX thô -> vai trò trừu tượng của bảng màn hình; vai trò khác bị bỏ qua.
 ROLES = {
@@ -375,9 +392,12 @@ class Backend:
             if attempt:
                 time.sleep(CAPTURE_RETRY_SECONDS)
             self.capture_path.unlink(missing_ok=True)
-            with open(CAPTURE_LOCK, "w", encoding="utf-8") as lock:
+            lock = open_capture_lock(CAPTURE_LOCK)
+            try:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 done = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            finally:
+                os.close(lock)
             if done.returncode == 0 and self.capture_path.is_file():
                 return
         raise FuzzFailure(f"screencapture of {name!r} failed {CAPTURE_ATTEMPTS} times (exit {done.returncode}): "
