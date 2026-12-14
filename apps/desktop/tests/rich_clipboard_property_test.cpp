@@ -18,7 +18,8 @@
 //    F1 CF_HTML: Encode rồi Decode trả đúng fragment và tài liệu cho ba dạng HTML; NUL thừa,
 //       offset sai và "StartHTML:-1" vẫn đọc được; dữ liệu rác không làm sập.
 //    F2 HTML UTF-16 (LE, BE có BOM) sang UTF-8 đúng; surrogate lẻ cho chuỗi rỗng.
-//    F3 HtmlToText rút đúng các đoạn văn, giải mã entity, bỏ script, style và comment; '>' trong
+//    F3 HtmlToText rút đúng các đoạn văn, giải mã entity có tên và tham chiếu số (thập phân,
+//       thập lục phân, mã không hợp lệ thành U+FFFD), bỏ script, style và comment; '>' trong
 //       giá trị thuộc tính có ngoặc không lọt vào text.
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
@@ -32,6 +33,7 @@
 #include "rich_clipboard_test_support.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -426,13 +428,45 @@ void TestUtf16AndText(std::mt19937& random) {
   CHECK(rc::NormalizeHtml("\xc0\x80<p>").empty(), "F2 invalid UTF-8 gives nothing");
 
   static const char* const kAlphabet[] = {"a", "Z", "7", "ệ", "đ", "中", "😀", "&", "<", ">", "\"", "'"};
+  static constexpr uint32_t kAlphabetCodes[] = {0x61, 0x5a, 0x37, 0x1ec7, 0x111, 0x4e2d, 0x1f600,
+                                                0x26, 0x3c, 0x3e, 0x22, 0x27};
+  // Một chữ viết trong HTML: nguyên dạng (ký tự đặc biệt qua entity có tên), tham chiếu số thập
+  // phân hoặc thập lục phân, có thể có số 0 ở đầu.
+  const auto encode_letter = [&random](size_t letter) -> std::string {
+    const std::string plain = kAlphabet[letter];
+    const std::string zeros(Pick(random, 0, 2), '0');
+    char digits[16];
+    switch (Pick(random, 0, 2)) {
+      case 0:
+        if (plain == "&") return "&amp;";
+        if (plain == "<") return "&lt;";
+        if (plain == ">") return "&gt;";
+        if (plain == "\"" && Chance(random, 50)) return "&quot;";
+        if (plain == "'" && Chance(random, 50)) return "&apos;";
+        return plain;
+      case 1:
+        return "&#" + zeros + std::to_string(kAlphabetCodes[letter]) + ";";
+      default:
+        if (Chance(random, 50))
+          std::snprintf(digits, sizeof digits, "%x", unsigned(kAlphabetCodes[letter]));
+        else
+          std::snprintf(digits, sizeof digits, "%X", unsigned(kAlphabetCodes[letter]));
+        return std::string(Chance(random, 50) ? "&#x" : "&#X") + zeros + digits + ";";
+    }
+  };
   for (int round = 0; round < 300; ++round) {
     std::vector<std::string> segments(Pick(random, 1, 6));
     std::string html = "<div>", expected;
     for (auto& segment : segments) {
+      std::string encoded;
       for (auto letters = Pick(random, 1, 12); letters; --letters) {
-        if (!segment.empty() && Chance(random, 15)) segment += ' ';
-        segment += kAlphabet[Pick(random, 0, 11)];
+        if (!segment.empty() && Chance(random, 15)) {
+          segment += ' ';
+          encoded += ' ';
+        }
+        const auto letter = Pick(random, 0, 11);
+        segment += kAlphabet[letter];
+        encoded += encode_letter(letter);
       }
       if (Chance(random, 30))
         html += Chance(random, 50) ? "<script>var a = '<p>x</p>';</script>" : "<style>p{x:y}</style>";
@@ -457,16 +491,7 @@ void TestUtf16AndText(std::mt19937& random) {
         if (Chance(random, 30)) html += " ";
         html += style == 2 ? (value.empty() ? std::string("x") : value) : quote + value + quote;
       }
-      html += ">";
-      for (const char c : segment) {
-        if (c == '&') html += "&amp;";
-        else if (c == '<') html += "&lt;";
-        else if (c == '>') html += "&gt;";
-        else if (c == '"') html += Chance(random, 50) ? "&quot;" : "\"";
-        else if (c == '\'') html += Chance(random, 50) ? "&#39;" : "'";
-        else html += c;
-      }
-      html += "</p>";
+      html += ">" + encoded + "</p>";
       expected += (expected.empty() ? "" : "\n") + segment;
     }
     html += "</div>";
@@ -477,6 +502,15 @@ void TestUtf16AndText(std::mt19937& random) {
             rc::HtmlToText("<p class=it's>word</p>") == "word" &&
             rc::HtmlToText("<!-- a > b -->text") == "text",
         "F3 quoted '>' and comments do not leak into the text");
+  const std::string replacement = "\xef\xbf\xbd";
+  CHECK(rc::HtmlToText("<p>&#65; &amp; &#x1F600;</p>") == "A & \xf0\x9f\x98\x80" &&
+            rc::HtmlToText("&#X41;&#66 &#x43") == "AB C" &&
+            rc::HtmlToText("&#0;&#xD800;&#x110000;&#99999999999999;") ==
+                replacement + replacement + replacement + replacement &&
+            rc::HtmlToText("&#150;&#x80;&#129;") == "\xe2\x80\x93\xe2\x82\xac\xc2\x81" &&
+            rc::HtmlToText("a&#160;b") == "a b" &&
+            rc::HtmlToText("&#; &#x; &#xg; &amp;#65;") == "&#; &#x; &#xg; &#65;",
+        "F3 numeric character references decode to UTF-8");
 
   for (const auto* valid : {"a", "Tiếng Việt", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf"})
     CHECK(rc::ValidUtf8(valid, 100), std::string("F4 valid UTF-8 accepted: ") + valid);

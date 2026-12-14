@@ -135,6 +135,46 @@ inline size_t TagEnd(std::string_view html, size_t open) {
   return std::string_view::npos;
 }
 
+// Mã của tham chiếu số như bộ đọc HTML hiểu: mã 0, surrogate và mã quá U+10FFFF thành U+FFFD;
+// 0x80 tới 0x9F đọc theo bảng windows-1252 (ví dụ "&#150;" là U+2013).
+inline uint32_t HtmlNumericCode(uint32_t code) {
+  static constexpr uint16_t kWindows1252[32] = {
+      0x20ac, 0x81,   0x201a, 0x192,  0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160,
+      0x2039, 0x152,  0x8d,   0x17d,  0x8f,   0x90,   0x2018, 0x2019, 0x201c, 0x201d, 0x2022,
+      0x2013, 0x2014, 0x2dc,  0x2122, 0x161,  0x203a, 0x153,  0x9d,   0x17e,  0x178};
+  if (code == 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return 0xfffd;
+  if (code >= 0x80 && code <= 0x9f) return kWindows1252[code - 0x80];
+  return code;
+}
+
+// Đọc tham chiếu ký tự dạng số ("&#65;", "&#x1F600;") bắt đầu tại i và ghi ký tự ra out; trả
+// số byte đã đọc, 0 nếu tại đó không phải tham chiếu số. Dấu ';' cuối có thể thiếu, như trình
+// duyệt vẫn chấp nhận.
+inline size_t DecodeNumericRef(std::string_view html, size_t i, std::string& out) {
+  if (i + 2 >= html.size() || html[i] != '&' || html[i + 1] != '#') return 0;
+  size_t pos = i + 2;
+  const bool hex = html[pos] == 'x' || html[pos] == 'X';
+  if (hex) ++pos;
+  const size_t digits = pos;
+  uint32_t code = 0;
+  for (; pos < html.size(); ++pos) {
+    const char c = html[pos];
+    uint32_t digit = 16;
+    if (c >= '0' && c <= '9') digit = uint32_t(c - '0');
+    else if (hex && c >= 'a' && c <= 'f') digit = uint32_t(c - 'a' + 10);
+    else if (hex && c >= 'A' && c <= 'F') digit = uint32_t(c - 'A' + 10);
+    if (digit == 16) break;
+    // Dừng ở 0x110000 (đã quá U+10FFFF) để chuỗi chữ số dài không làm tràn số.
+    code = std::min<uint32_t>(code * (hex ? 16 : 10) + digit, 0x110000);
+  }
+  if (pos == digits) return 0;
+  if (pos < html.size() && html[pos] == ';') ++pos;
+  const uint32_t value = HtmlNumericCode(code);
+  // U+00A0 thành dấu cách thường, giống "&nbsp;".
+  AppendUtf8(out, value == 0xa0 ? uint32_t(' ') : value);
+  return pos - i;
+}
+
 // Văn bản thuần rút từ HTML, dùng khi nguồn chỉ có HTML mà không có text.
 inline std::string HtmlToText(std::string_view html) {
   std::string out;
@@ -171,9 +211,13 @@ inline std::string HtmlToText(std::string_view html) {
       continue;
     }
     if (c == '&') {
+      if (const auto used = DecodeNumericRef(html, i, out)) {
+        i += used - 1;
+        continue;
+      }
       static constexpr std::pair<std::string_view, char> kEntities[] = {
           {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'},
-          {"&#39;", '\''}, {"&nbsp;", ' '}};
+          {"&apos;", '\''}, {"&nbsp;", ' '}};
       bool matched = false;
       for (const auto& [entity, value] : kEntities) {
         if (!StartsWithNoCase(html, i, entity)) continue;
