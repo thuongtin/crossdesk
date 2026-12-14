@@ -461,6 +461,119 @@ inline bool VoidElement(std::string_view name) {
 
 inline constexpr size_t kMaxSelectionDepth = 256;
 
+// Public id của DTD HTML cũ khiến trình duyệt dùng chế độ quirks (so tiền tố, viết thường), theo
+// bảng của chuẩn HTML.
+inline constexpr std::string_view kQuirksPublicIds[] = {
+    "+//silmaril//dtd html pro v0r11 19970101//", "-//as//dtd html 3.0 aswedit + extensions//",
+    "-//advasoft ltd//dtd html 3.0 aswedit + extensions//", "-//ietf//dtd html 2.0 level 1//",
+    "-//ietf//dtd html 2.0 level 2//", "-//ietf//dtd html 2.0 strict level 1//",
+    "-//ietf//dtd html 2.0 strict level 2//", "-//ietf//dtd html 2.0 strict//",
+    "-//ietf//dtd html 2.0//", "-//ietf//dtd html 2.1e//", "-//ietf//dtd html 3.0//",
+    "-//ietf//dtd html 3.2 final//", "-//ietf//dtd html 3.2//", "-//ietf//dtd html 3//",
+    "-//ietf//dtd html level 0//", "-//ietf//dtd html level 1//", "-//ietf//dtd html level 2//",
+    "-//ietf//dtd html level 3//", "-//ietf//dtd html strict level 0//",
+    "-//ietf//dtd html strict level 1//", "-//ietf//dtd html strict level 2//",
+    "-//ietf//dtd html strict level 3//", "-//ietf//dtd html strict//", "-//ietf//dtd html//",
+    "-//metrius//dtd metrius presentational//",
+    "-//microsoft//dtd internet explorer 2.0 html strict//",
+    "-//microsoft//dtd internet explorer 2.0 html//",
+    "-//microsoft//dtd internet explorer 2.0 tables//",
+    "-//microsoft//dtd internet explorer 3.0 html strict//",
+    "-//microsoft//dtd internet explorer 3.0 html//",
+    "-//microsoft//dtd internet explorer 3.0 tables//", "-//netscape comm. corp.//dtd html//",
+    "-//netscape comm. corp.//dtd strict html//", "-//o'reilly and associates//dtd html 2.0//",
+    "-//o'reilly and associates//dtd html extended 1.0//",
+    "-//o'reilly and associates//dtd html extended relaxed 1.0//",
+    "-//sq//dtd html 2.0 hotmetal + extensions//",
+    "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+    "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+    "-//spyglass//dtd html 2.0 extended//", "-//sun microsystems corp.//dtd hotjava html//",
+    "-//sun microsystems corp.//dtd hotjava strict html//", "-//w3c//dtd html 3 1995-03-24//",
+    "-//w3c//dtd html 3.2 draft//", "-//w3c//dtd html 3.2 final//", "-//w3c//dtd html 3.2//",
+    "-//w3c//dtd html 3.2s draft//", "-//w3c//dtd html 4.0 frameset//",
+    "-//w3c//dtd html 4.0 transitional//", "-//w3c//dtd html experimental 19960712//",
+    "-//w3c//dtd html experimental 970421//", "-//w3c//dtd w3 html//",
+    "-//w3o//dtd w3 html 3.0//", "-//webtechs//dtd mozilla html 2.0//",
+    "-//webtechs//dtd mozilla html//"};
+
+// Tài liệu ở chế độ quirks theo DOCTYPE đứng đầu (chỉ sau khoảng trắng, comment và <?xml ?>):
+// không có DOCTYPE, tên khác html, DOCTYPE hỏng, hoặc public id của HTML cũ. Chế độ "limited
+// quirks" (XHTML 1.0 Transitional, HTML 4.01 Transitional có system id) không tính, vì ở đó
+// <table> vẫn đóng <p>.
+inline bool QuirksDocument(std::string_view document) {
+  constexpr std::string_view blank = " \t\r\n\f";
+  size_t at = StartsWithNoCase(document, 0, "\xef\xbb\xbf") ? 3 : 0;
+  for (;;) {
+    at = document.find_first_not_of(blank, at);
+    if (at == std::string_view::npos) return true;
+    const bool comment = StartsWithNoCase(document, at, "<!--");
+    if (!comment && !StartsWithNoCase(document, at, "<?")) break;
+    const auto end = comment ? document.find("-->", at + 4) : document.find('>', at);
+    if (end == std::string_view::npos) return true;
+    at = end + (comment ? 3 : 1);
+  }
+  const auto end = document.find('>', at);
+  if (!StartsWithNoCase(document, at, "<!doctype") || end == std::string_view::npos) return true;
+  // Các từ của DOCTYPE, viết thường; second đánh dấu chuỗi trong ngoặc. '>' trong ngoặc làm
+  // DOCTYPE hỏng.
+  std::vector<std::pair<std::string, bool>> words;
+  for (size_t i = at + 9; i < end;) {
+    const char c = document[i];
+    if (blank.find(c) != std::string_view::npos) {
+      ++i;
+      continue;
+    }
+    const bool quoted = c == '"' || c == '\'';
+    const auto stop = quoted ? document.find(c, i + 1) : document.find_first_of(" \t\r\n\f\"'>", i);
+    if (stop > end) return true;
+    std::string word(document.substr(i + quoted, stop - i - quoted));
+    for (auto& letter : word)
+      if (letter >= 'A' && letter <= 'Z') letter = char(letter - 'A' + 'a');
+    words.emplace_back(std::move(word), quoted);
+    i = stop + quoted;
+  }
+  if (words.empty() || words[0].second || words[0].first != "html") return true;
+  std::string public_id, system_id;
+  bool has_system = false;
+  if (words.size() > 1) {
+    const auto& keyword = words[1];
+    if (keyword.second || (keyword.first != "public" && keyword.first != "system")) return true;
+    if (words.size() < 3 || !words[2].second) return true;
+    (keyword.first == "public" ? public_id : system_id) = words[2].first;
+    has_system = keyword.first == "system";
+    if (keyword.first == "public" && words.size() > 3) {
+      if (!words[3].second) return true;
+      system_id = words[3].first;
+      has_system = true;
+    }
+  }
+  const auto starts = [&](std::string_view prefix) { return public_id.rfind(prefix, 0) == 0; };
+  if (public_id == "-//w3o//dtd w3 html strict 3.0//en//" ||
+      public_id == "-/w3c/dtd html 4.0 transitional/en" || public_id == "html" ||
+      system_id == "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd")
+    return true;
+  for (const auto prefix : kQuirksPublicIds)
+    if (starts(prefix)) return true;
+  return !has_system && (starts("-//w3c//dtd html 4.01 frameset//") ||
+                         starts("-//w3c//dtd html 4.01 transitional//"));
+}
+
+// Vị trí thẻ đầu tiên của fragment sau khoảng trắng và comment; npos khi fragment bắt đầu bằng
+// text. spaced: có khoảng trắng (không tính comment) đứng trước thẻ đó.
+inline size_t FragmentLead(std::string_view fragment, bool* spaced) {
+  *spaced = false;
+  for (size_t at = 0;;) {
+    const auto next = fragment.find_first_not_of(" \t\r\n\f", at);
+    if (next == std::string_view::npos) return next;
+    *spaced = *spaced || next != at;
+    if (!StartsWithNoCase(fragment, next, "<!--"))
+      return fragment[next] == '<' ? next : std::string_view::npos;
+    const auto close = fragment.find("-->", next + 4);
+    if (close == std::string_view::npos) return close;
+    at = close + 3;
+  }
+}
+
 // Một thẻ còn mở quanh vùng chọn: tên viết thường và nguyên văn thẻ mở.
 struct SelectionTag {
   std::string name;
@@ -471,7 +584,7 @@ struct SelectionTag {
 // của ô bảng, hàng, nhóm hàng, mục danh sách, mục định nghĩa, option và đoạn văn: thẻ mở kế
 // tiếp đóng thẻ đó cùng mọi thẻ con còn mở. Đây là bản rút gọn quy tắc của HTML, đủ cho HTML
 // mà trình duyệt và ứng dụng văn phòng đặt vào clipboard. quirks: tài liệu không có DOCTYPE,
-// khi đó <table> không đóng <p>.
+// khi đó <table> không đóng <p> (xem QuirksDocument).
 inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::string_view name,
                                 bool quirks) {
   using Names = std::initializer_list<std::string_view>;
@@ -487,8 +600,11 @@ inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::stri
     }
     return depth;
   };
-  // Phần tử "đặc biệt" của HTML trừ address, div và p (bỏ các thẻ rỗng): <li>, <dt>, <dd> không
-  // đóng ngầm mục bên ngoài chúng.
+  // Điểm tích hợp của SVG và MathML (foreignObject, desc, mi, mo, mn, ms, mtext, annotation-xml):
+  // HTML bên trong không đóng ngầm thẻ bên ngoài chúng. title của SVG là nội dung thô ở bước quét
+  // nên không bao giờ nằm trong open.
+  // Phần tử "đặc biệt" của HTML trừ address, div và p (bỏ các thẻ rỗng), cộng các điểm tích hợp
+  // trên: <li>, <dt>, <dd> không đóng ngầm mục bên ngoài chúng.
   const Names special = {
       "applet", "article", "aside", "blockquote", "body", "button", "caption", "center", "colgroup",
       "dd", "details", "dir", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form",
@@ -496,7 +612,8 @@ inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::stri
       "li", "listing", "main", "marquee", "menu", "nav", "noembed", "noframes", "noscript",
       "object", "ol", "plaintext", "pre", "script", "search", "section", "select", "style",
       "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title",
-      "tr", "ul", "xmp"};
+      "tr", "ul", "xmp", "foreignobject", "desc", "mi", "mo", "mn", "ms", "mtext",
+      "annotation-xml"};
   const Names table_sections = {"table", "tbody", "thead", "tfoot"};
   if (in(name, {"td", "th"}))
     return close({"td", "th", "colgroup", "caption"}, {"tr", "table", "tbody", "thead", "tfoot"});
@@ -517,7 +634,9 @@ inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::stri
       (name == "table" && !quirks);
   if (closes_paragraph)
     depth = std::min(depth, close({"p"}, {"table", "td", "th", "caption", "button", "object",
-                                          "marquee", "applet", "template", "html"}));
+                                          "marquee", "applet", "template", "html", "foreignobject",
+                                          "desc", "mi", "mo", "mn", "ms", "mtext",
+                                          "annotation-xml"}));
   return depth;
 }
 
@@ -530,7 +649,7 @@ inline std::string SelectionHtml(const CfHtmlParts& parts) {
       parts.fragment_offset + parts.fragment.size() > parts.document.size())
     return parts.fragment;
   const std::string_view context(parts.document.data(), parts.fragment_offset);
-  const bool quirks = FindNoCase(context, "<!doctype") == std::string_view::npos;
+  const bool quirks = QuirksDocument(context);
   std::vector<SelectionTag> open;
   size_t prefix_end = 0;
   bool body = false, html = false;
@@ -587,20 +706,23 @@ inline std::string SelectionHtml(const CfHtmlParts& parts) {
     i = end;
   }
   // Vùng chọn bắt đầu bằng thẻ mở (ví dụ <td> ngay sau một ô thiếu </td>) cũng đóng ngầm các
-  // thẻ trước nó; các thẻ đó không còn là tổ tiên của vùng chọn.
-  const std::string_view fragment(parts.fragment), blank(" \t\r\n\f");
-  size_t lead = fragment.find_first_not_of(blank);
-  while (lead != std::string_view::npos && StartsWithNoCase(fragment, lead, "<!--")) {
-    const auto close = fragment.find("-->", lead + 4);
-    lead = close == std::string_view::npos ? close : fragment.find_first_not_of(blank, close + 3);
+  // thẻ trước nó; các thẻ đó không còn là tổ tiên của vùng chọn. Khoảng trắng đứng trước thẻ đó
+  // vẫn nằm trong các thẻ bị đóng (ví dụ đoạn văn white-space:pre-wrap), nên khi có khoảng trắng
+  // thì giữ các thẻ đó quanh nó rồi đóng ngay trước thẻ.
+  bool spaced = false;
+  const auto lead = FragmentLead(parts.fragment, &spaced);
+  size_t kept = open.size();
+  if (lead != std::string_view::npos) {
+    const auto name = TagName(parts.fragment, lead + 1);
+    if (!name.empty()) kept = ImpliedCloseDepth(open, name, quirks);
   }
-  if (lead != std::string_view::npos && fragment[lead] == '<') {
-    const auto name = TagName(fragment, lead + 1);
-    if (!name.empty()) open.resize(ImpliedCloseDepth(open, name, quirks));
-  }
+  const size_t split = spaced && kept < open.size() ? lead : 0;
+  if (split == 0) open.resize(kept);
   std::string out(context.substr(0, prefix_end));
   for (const auto& tag : open) out.append(tag.tag);
-  out.append(parts.fragment);
+  out.append(parts.fragment, 0, split);
+  for (; open.size() > kept; open.pop_back()) out.append("</" + open.back().name + ">");
+  out.append(parts.fragment, split);
   for (auto tag = open.rbegin(); tag != open.rend(); ++tag) out.append("</" + tag->name + ">");
   if (body) out.append("</body>");
   if (html) out.append("</html>");

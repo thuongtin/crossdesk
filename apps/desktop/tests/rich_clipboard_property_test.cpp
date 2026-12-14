@@ -411,7 +411,7 @@ std::string SelectionOf(std::string_view document) {
 
 // Ô bảng, hàng, mục danh sách và đoạn văn thiếu thẻ đóng: thẻ mở kế tiếp đóng ngầm chúng,
 // nên chỉ tổ tiên thật của vùng chọn được mở lại. Vùng chọn hoặc nằm trong thẻ cuối, hoặc bắt
-// đầu bằng chính thẻ mở kế tiếp.
+// đầu bằng chính thẻ mở kế tiếp; khoảng trắng đứng trước thẻ đó vẫn nằm trong thẻ cuối.
 void TestOmittedEndTags(std::mt19937& random) {
   const std::string start(rc::kStartMarker), end(rc::kEndMarker);
   CHECK(SelectionOf("<html><body><table><tr><td>Old" + start + "<td>New</td>" + end +
@@ -428,6 +428,36 @@ void TestOmittedEndTags(std::mt19937& random) {
             SelectionOf(list + "<section>" + start + list_end) ==
                 "<html><body><ul><li><section><li>x</section></li></ul></body></html>",
         "F5 <li> closes an open item across <div> but not across <section>");
+  const std::string pre_wrap = "<html><body><p style=\"white-space:pre-wrap\">";
+  CHECK(SelectionOf(pre_wrap + "abc" + start + "   <div>Next</div>" + end) ==
+            pre_wrap + "   </p><div>Next</div></body></html>",
+        "F5 spaces selected before a closing block stay in the element they belong to");
+  const std::string svg = "<html><body><p><svg><foreignObject width=\"200\">";
+  CHECK(SelectionOf(svg + start + "<div>Label</div>" + end) ==
+                svg + "<div>Label</div></foreignobject></svg></p></body></html>" &&
+            SelectionOf("<html><body><ul><li><math><mtext>" + start + "<li>x" + end) ==
+                "<html><body><ul><li><math><mtext><li>x</mtext></math></li></ul></body></html>",
+        "F5 HTML inside SVG or MathML does not close elements outside it");
+  static const std::pair<const char*, bool> kDoctypes[] = {
+      {"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">", true},
+      {"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"loose.dtd\">", false},
+      {"<!-- <!DOCTYPE html> -->", true},
+      {"<?xml version=\"1.0\"?>\n<!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Strict//EN' 'x'>", false},
+      {"<!doctype html system \"about:legacy-compat\">", false},
+      {"<!DOCTYPE html PUBLIC \"-//IETF//DTD HTML 2.0//EN\">", true},
+      {"<!DOCTYPE svg>", true}, {"<!DOCTYPE html PUBLIC>", true}, {"<!DOCTYPE html \"x\">", true}};
+  for (const auto& [doctype, quirks] : kDoctypes) {
+    const std::string body = std::string(doctype) + "<html><body>",
+                      table = "<table><tr><td>x</td></tr></table>";
+    CHECK(SelectionOf(body + "<p>a<table><tr><td>" + start + "x" + end) ==
+              body + (quirks ? "<p>" + table + "</p>" : table) + "</body></html>",
+          std::string("F5 <table> closes <p> unless the doctype selects quirks mode: ") + doctype);
+  }
+  // CF_HTML của Windows có thể bắt đầu bằng BOM UTF-8 trước DOCTYPE.
+  const std::string bom = "\xef\xbb\xbf<!DOCTYPE html><html><body><p>a<table><tr><td>x";
+  CHECK(rc::SelectionHtml({bom, "x", bom.size() - 1}) ==
+            bom.substr(0, bom.find("<p>")) + "<table><tr><td>x</td></tr></table></body></html>",
+        "F5 a byte order mark before the doctype keeps standards mode");
   const auto maybe = [&](const std::string& close) { return Chance(random, 50) ? close : ""; };
   for (int round = 0; round < 300; ++round) {
     const int kind = Pick(random, 0, 2);
@@ -462,22 +492,31 @@ void TestOmittedEndTags(std::mt19937& random) {
       sibling = "<p>";
       closer = "</p>";
     }
-    for (auto before = Pick(random, 0, 3); before; --before)
-      document += sibling + SafeText(random, 6) + maybe(closer);
+    bool unclosed = false;  // phần tử cuối trước vùng chọn thiếu thẻ đóng
+    for (auto before = Pick(random, 0, 3); before; --before) {
+      const auto close = maybe(closer);
+      document += sibling + SafeText(random, 6) + close;
+      unclosed = close.empty();
+    }
     const auto text = SafeText(random, Pick(random, 1, 20));
-    std::string fragment;
+    std::string fragment, kept;
     if (Chance(random, 50)) {
       // Vùng chọn nằm trong phần tử cuối: phần tử đó là tổ tiên.
       open(sibling, closer.substr(2, closer.size() - 3));
-      fragment = text;
+      fragment = kept = text;
     } else {
       // Vùng chọn bắt đầu bằng phần tử kế tiếp; với đoạn văn có thể là khối khác cũng đóng <p>.
+      // Khoảng trắng trước thẻ đó thuộc phần tử cuối còn mở: phần tử đó bọc nó rồi đóng.
       static const char* const kParagraphClosers[] = {"<p>", "<div>", "<h2>", "<ul><li>"};
-      const std::string lead = kind == 2 ? kParagraphClosers[Pick(random, 0, 3)] : sibling;
-      fragment = (Chance(random, 30) ? " <!-- x -->" : "") + lead + text;
+      static const char* const kSpacing[] = {"", "", "<!-- x -->", " <!-- x -->", "\r\n "};
+      const std::string lead = kind == 2 ? kParagraphClosers[Pick(random, 0, 3)] : sibling,
+                        spacing = kSpacing[Pick(random, 0, 4)];
+      fragment = kept = spacing + lead + text;
+      if (unclosed && !spacing.empty() && spacing[0] != '<')
+        kept = sibling + spacing + closer + lead + text;
     }
     document += start + fragment + end + closes + "</body></html>";
-    const auto expected = "<html><body>" + ancestors + fragment + closes + "</body></html>";
+    const auto expected = "<html><body>" + ancestors + kept + closes + "</body></html>";
     CHECK(SelectionOf(document) == expected,
           "F5 omitted end tags are closed before the selection: " + document);
   }
