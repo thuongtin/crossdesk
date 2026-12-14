@@ -9,7 +9,7 @@ kiểm thử, không phải clipboard thật. Lượt chạy đạt khi:
   - bên điều khiển giải mã được ít nhất --min-frames khung liền nhau đúng kích thước đã cấu hình;
   - host ghi nhận đủ một vòng input theo đúng thứ tự;
   - chuỗi clipboard đi từ điều khiển sang host và chuỗi trả lời đi từ host về điều khiển;
-  - sau báo cáo cuối, cả hai app tự thoát với mã 0 trong EXIT_GRACE giây.
+  - mỗi app tự thoát với mã 0 trong EXIT_GRACE giây sau báo cáo cuối của chính nó.
 
 Mỗi bản chạy trong CROSSDESK_TEST_PROFILE riêng (thư mục tạm 0700), nên không chạm CrossDesk đã
 cài, cấu hình, ID thiết bị, Keychain hay service của nó. Host chỉ nghe trên một IP LAN, cổng ngẫu
@@ -404,11 +404,19 @@ def describe(report):
             f"rounds, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
 
-def wait_for(instances, predicate, timeout, focus_pids):
-    """Chờ tới khi predicate(reports) đúng; kiểm app không thoát sớm và không giành focus."""
+def wait_for(instances, predicate, timeout, focus_pids, reported_at=None):
+    """Chờ tới khi predicate(reports) đúng; kiểm app không thoát sớm và không giành focus.
+
+    Có reported_at thì ghi vào đó thời điểm đầu tiên thấy báo cáo cuối của từng bên.
+    """
     deadline = time.monotonic() + timeout
     while True:
         reports = {role: instance.report() for role, instance in instances.items()}
+        if reported_at is not None:
+            now = time.monotonic()
+            for role, report in reports.items():
+                if (report or {}).get("state") in FINAL_STATES:
+                    reported_at.setdefault(role, now)
         if predicate(reports):
             return reports
         for role, instance in instances.items():
@@ -425,18 +433,30 @@ def wait_for(instances, predicate, timeout, focus_pids):
         time.sleep(POLL_SECONDS)
 
 
-def await_exits(instances, grace):
+def await_exits(instances, grace, reported_at=None):
     """Chờ app tự thoát sau báo cáo cuối; trả về vấn đề của bên còn chạy hoặc thoát không sạch.
 
     Báo cáo "passed" chỉ nói driver đã xong việc. App crash lúc tắt (giải phóng thiết bị, đóng phiên)
     hay treo tới mức phải giết vẫn là bản phát hành hỏng, nên mã thoát khác 0 cũng làm trượt lượt chạy.
+    Mỗi bên có grace giây tính từ lúc thấy báo cáo cuối của chính nó (reported_at; thiếu thì tính từ bây
+    giờ). Bên điều khiển thường xong trước, host còn chờ nó ngắt phiên; tính chung từ báo cáo sau cùng thì
+    bên xong trước được thêm cả quãng chờ đó.
     """
-    limit = time.monotonic() + grace
-    while time.monotonic() < limit and any(instance.exit_status() is None for instance in instances.values()):
-        time.sleep(POLL_SECONDS)
+    start = time.monotonic()
+    limits = {role: (reported_at or {}).get(role, start) + grace for role in instances}
+    statuses = {}
+    while len(statuses) < len(instances):
+        now = time.monotonic()
+        for role, instance in instances.items():
+            if role not in statuses:
+                status = instance.exit_status()
+                if status is not None or now >= limits[role]:
+                    statuses[role] = status
+        if len(statuses) < len(instances):
+            time.sleep(POLL_SECONDS)
     problems = []
-    for role, instance in instances.items():
-        status = instance.exit_status()
+    for role in instances:
+        status = statuses[role]
         if status is None:
             problems.append(f"{role}: still running {grace}s after its final report")
         elif status != "exit code 0":
@@ -477,14 +497,15 @@ def run(binary, work, out, min_frames, deadline):
                     raise SmokeFailure(f"host never listened ({host.get('failure') or 'no failure reported'}); "
                                        f"last report: {describe(reports['host'])}")
             instances[role] = Instance(role, binary, profile, role_work, out)
+        reported_at = {}
         reports = wait_for(instances, lambda found: all((report or {}).get("state") in FINAL_STATES
                                                         for report in found.values()),
-                           deadline + HARD_MARGIN, focus_pids)
+                           deadline + HARD_MARGIN, focus_pids, reported_at)
         # Hai bên đã xong thì app phải tự thoát sạch (driver đặt exit_); bên nào chưa xong thì vấn đề
         # trạng thái bên dưới đã đủ, không chờ thêm.
         exit_problems = []
         if all((report or {}).get("state") in FINAL_STATES for report in reports.values()):
-            exit_problems = await_exits(instances, EXIT_GRACE)
+            exit_problems = await_exits(instances, EXIT_GRACE, reported_at)
     finally:
         for instance in instances.values():
             instance.stop()

@@ -189,6 +189,20 @@ class WaitForTest(unittest.TestCase):
             self.assertEqual(smoke.wait_for(instances, lambda found: False, 0, lambda: {4242}),
                              {"host": {"state": "running"}})
 
+    def test_records_when_each_final_report_first_appeared(self):
+        instances = {"host": FakeInstance(report={"state": "running"}),
+                     "controller": FakeInstance(report={"state": "passed"})}
+        reported_at = {}
+        before = time.monotonic()
+        smoke.wait_for(instances, lambda found: False, 0.05, None, reported_at)
+        self.assertEqual(set(reported_at), {"controller"})
+        first = reported_at["controller"]
+        self.assertTrue(before <= first <= time.monotonic())
+        instances["host"].current = {"state": "failed"}
+        smoke.wait_for(instances, lambda found: True, 5, None, reported_at)
+        self.assertEqual(reported_at["controller"], first, "a later poll moved the first sighting")
+        self.assertGreater(reported_at["host"], first)
+
 
 class ExitingInstance(FakeInstance):
     """Bản giả còn chạy thêm vài lần hỏi rồi mới có trạng thái thoát cuối."""
@@ -215,6 +229,24 @@ class ExitingInstance(FakeInstance):
         return []
 
 
+class TimedInstance(ExitingInstance):
+    """Bản giả theo đồng hồ: báo cáo cuối hiện ra sau report_after giây, app thoát sau exit_after giây."""
+
+    def __init__(self, final_status, report, report_after, exit_after):
+        super().__init__(final_status, report=report)
+        self.start = time.monotonic()
+        self.report_after = report_after
+        self.exit_after = exit_after
+
+    def report(self):
+        if time.monotonic() - self.start < self.report_after:
+            return {**self.current, "state": "running"}
+        return self.current
+
+    def exit_status(self):
+        return self.final_status if time.monotonic() - self.start >= self.exit_after else None
+
+
 class AwaitExitsTest(unittest.TestCase):
     def setUp(self):
         patcher = mock.patch.object(smoke, "POLL_SECONDS", 0.01)
@@ -232,6 +264,19 @@ class AwaitExitsTest(unittest.TestCase):
                                                           "controller: exit code 3 after its final report"])
         hung = {"host": ExitingInstance("exit code 0", polls_before_exit=10 ** 6)}
         self.assertEqual(smoke.await_exits(hung, 0.05), ["host: still running 0.05s after its final report"])
+
+    def test_each_app_gets_the_grace_from_its_own_report(self):
+        # Bên điều khiển báo xong 0,5 giây trước host. Nó thoát lúc 0,75 giây: quá hạn của chính nó
+        # (0,5) nhưng còn trong hạn tính từ báo cáo của host (1,0), nên tính chung thì lọt.
+        now = time.monotonic()
+        instances = {"host": TimedInstance("exit code 0", {}, 0, 0.1),
+                     "controller": TimedInstance("exit code 0", {}, 0, 0.75)}
+        self.assertEqual(smoke.await_exits(instances, 1.0, {"host": now, "controller": now - 0.5}),
+                         ["controller: still running 1.0s after its final report"])
+        now = time.monotonic()
+        instances = {"host": TimedInstance("exit code 0", {}, 0, 0.1),
+                     "controller": TimedInstance("exit code 0", {}, 0, 0.2)}
+        self.assertEqual(smoke.await_exits(instances, 1.0, {"host": now, "controller": now - 0.5}), [])
 
 
 class RunTest(unittest.TestCase):
@@ -273,6 +318,23 @@ class RunTest(unittest.TestCase):
     def test_passed_report_followed_by_a_hang_fails(self):
         self.assertEqual(self.run_with({"host": None, "controller": "exit code 0"}),
                          ["host: still running 0.2s after its final report"])
+
+    def test_app_that_reports_first_must_exit_within_its_own_grace(self):
+        # Host báo xong lúc 0,8 giây, bên điều khiển ngay từ đầu nhưng 1,5 giây mới thoát: quá 1 giây
+        # của chính nó, dù vẫn trong 1 giây tính từ báo cáo của host.
+        created = {}
+        reports = passing_reports()
+        timing = {"host": (0.8, 0.9), "controller": (0, 1.5)}
+
+        def instance(role, *_):
+            created[role] = TimedInstance("exit code 0", reports[role], *timing[role])
+            return created[role]
+
+        work = Path(tempfile.mkdtemp(dir=self.root))
+        with mock.patch.object(smoke, "EXIT_GRACE", 1.0), mock.patch.object(smoke, "Instance", side_effect=instance):
+            _, problems = smoke.run(self.root / "crossdesk", work, self.root / "out", 60, 90)
+        self.assertEqual(problems, ["controller: still running 1.0s after its final report"])
+        self.assertTrue(all(fake.stopped for fake in created.values()), "an instance was left running")
 
 
 class FakePowerShell:
