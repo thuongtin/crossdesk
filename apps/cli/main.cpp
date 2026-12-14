@@ -1,10 +1,12 @@
 #include "terminal_io.h"
 #include "agent.h"
+#include "diagnostic_summary.h"
 #include <algorithm>
 #include <cerrno>
 #include <clocale>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
@@ -35,6 +37,37 @@ std::string DiagnosticDirectory() {
 #endif
   const auto path = (state / "crossdesk-cli" / "diagnostics").u8string();
   return {path.begin(), path.end()};
+}
+// Same redacted plain-language summary as the desktop "Copy diagnostics"
+// button. The CLI holds no session between commands, so it reports the
+// stored diagnostic ID and last failure only.
+std::string StatusReport(const SessionOptions &options, bool custom_server,
+                         diagnostics::Language language) {
+  diagnostics::Snapshot snapshot;
+  snapshot.app_version = "CLI " CROSSDESK_CLI_VERSION;
+  snapshot.os = diagnostics::OperatingSystem();
+  snapshot.arch = diagnostics::Architecture();
+  char report[2048]{};
+  if (MiniRtcReadDiagnosticReport(options.diagnostic_directory.c_str(), options.host.c_str(),
+                                  options.port, false, report, sizeof(report)) == 0)
+    snapshot.diagnostic_id = diagnostics::ParseDiagnosticId(report);
+  std::memset(report, 0, sizeof(report));
+  if (MiniRtcReadDiagnosticReport(options.diagnostic_directory.c_str(), options.host.c_str(),
+                                  options.port, true, report, sizeof(report)) == 0)
+    snapshot.failure = diagnostics::ParseFailureReport(report);
+  snapshot.known_secrets = diagnostics::LocalSecrets();
+  if (custom_server) snapshot.known_secrets.push_back(options.host);
+  return diagnostics::Format(snapshot, language);
+}
+// Vietnamese when asked for or when the locale says so; English otherwise.
+diagnostics::Language LocaleLanguage() {
+  for (const char *name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+    const auto value = Env(name);
+    if (!value.empty())
+      return value.rfind("vi", 0) == 0 ? diagnostics::Language::kVietnamese
+                                       : diagnostics::Language::kEnglish;
+  }
+  return diagnostics::Language::kEnglish;
 }
 struct Descriptor {
   int value;
@@ -1055,6 +1088,7 @@ const char *help = R"(crossdesk-cli <9-digit-device-id> [--renderer auto|ansi|ki
 crossdesk-cli view <9-digit-device-id> [options] (compatibility alias)
 crossdesk-cli doctor [--json]
 crossdesk-cli diagnostics [--server host] [--port 9099] [--last-failure]
+crossdesk-cli status [--server host] [--port 9099] [--lang en|vi]
 crossdesk-cli bridge --stdio [--password-fd 3] [--server host] [--port 9099]
 crossdesk-cli agent --stdio [--password-fd 3] [--video-ws] [--server host] [--port 9099]
 
@@ -1078,6 +1112,7 @@ Explicit --fps keeps a fixed preview request. Kitty transport fallback keeps the
 Preview requests above 15 use the negotiated interactive 30 FPS stream; lower requests use 1/8/15 FPS.
 bridge: private NDJSON v1, default 8 FPS, credentials on a separate inherited descriptor.
 agent: crossdesk-automation/1, structured actions and PNG screenshots; no terminal required.
+status: plain-language summary for bug reports; IDs, passwords, tokens, IPs and host names are hidden.
 No IP direct connection, audio playback, clipboard or file transfer support.
 )";
 } // namespace
@@ -1124,7 +1159,8 @@ int main(int argc, char **argv) {
       return 0;
     }
     int i = 2;
-    if (command != "view" && command != "bridge" && command != "agent" && command != "diagnostics") {
+    if (command != "view" && command != "bridge" && command != "agent" && command != "diagnostics" &&
+        command != "status") {
       if (command.find_first_not_of("0123456789") != std::string::npos)
         throw std::invalid_argument(
             "expected a 9-digit device ID or a command; use --help");
@@ -1136,7 +1172,8 @@ int main(int argc, char **argv) {
     options.proxy_username = Env("CROSSDESK_PROXY_USERNAME");
     options.proxy_password = Env("CROSSDESK_PROXY_PASSWORD");
     options.diagnostic_directory = DiagnosticDirectory();
-    bool last_failure = false;
+    bool last_failure = false, custom_server = false;
+    auto language = LocaleLanguage();
     std::string renderer = "auto", device;
     AnsiDetail detail = AnsiDetail::Quadrant;
     double zoom = 1, cell_aspect = 0;
@@ -1169,6 +1206,18 @@ int main(int argc, char **argv) {
         if (a != "--server" && a != "--port")
           throw std::invalid_argument("diagnostics accepts --server, --port and --last-failure");
       }
+      if (command == "status") {
+        if (a == "--lang" && i + 1 < argc) {
+          const std::string value = argv[++i];
+          if (value != "en" && value != "vi")
+            throw std::invalid_argument("--lang accepts en or vi");
+          language = value == "vi" ? diagnostics::Language::kVietnamese
+                                   : diagnostics::Language::kEnglish;
+          continue;
+        }
+        if (a != "--server" && a != "--port")
+          throw std::invalid_argument("status accepts --server, --port and --lang");
+      }
       if (a == "--control" && command == "view")
         control = true;
       else if (a == "--force-relay")
@@ -1192,9 +1241,10 @@ int main(int argc, char **argv) {
               throw std::invalid_argument("proxy credentials are scoped to CROSSDESK_NETWORK_PROXY");
           }
           options.network_proxy = normalized;
-        } else if (a == "--server")
+        } else if (a == "--server") {
           options.host = value;
-        else if (a == "--port")
+          custom_server = true;
+        } else if (a == "--port")
           options.port = number(value, 1, 65535);
         else if (a == "--log-dir" && command == "agent")
           options.log_directory = value;
@@ -1234,6 +1284,10 @@ int main(int argc, char **argv) {
                                       options.port, last_failure, report, sizeof(report)) != 0)
         throw std::runtime_error(last_failure ? "no readable failure report" : "diagnostic ID unavailable");
       std::cout << report << '\n';
+      return 0;
+    }
+    if (command == "status") {
+      std::cout << StatusReport(options, custom_server, language);
       return 0;
     }
     if (renderer != "auto" && renderer != "ansi" && renderer != "kitty" &&

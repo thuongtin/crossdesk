@@ -35,6 +35,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "runtime/disconnect_lock_policy.h"
 #include "runtime/display_resolution_restoration.h"
 #include "runtime/announcement_inbox.h"
+#include "runtime/diagnostic_sources.h"
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
 #include "runtime/privacy_session_policy.h"
@@ -44,6 +45,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "platform/macos/gui/runtime/mac_permission_migration.h"
 #endif
 #ifdef _WIN32
+#include "host_links.h"
 #include "local_host_channel.h"
 #include "platform/windows/gui/runtime/session_microphone_defaults.h"
 #include "platform/windows/gui/runtime/vb_cable_setup.h"
@@ -111,6 +113,18 @@ class GuiRuntime : protected gui_detail::GuiState {
   // before releasing that lock, so removal cannot race a raw Peer use.
   std::map<std::string, LanController> lan_controllers_;
   std::string DiagnosticDirectory() const;
+  // Redaction-ready facts for "Copy diagnostics" and the console status.
+  // Not const: it takes the session locks, which are not mutable.
+  diagnostics::Snapshot DiagnosticSnapshot();
+  // Latest network report per controller; the host side has no
+  // RemoteSession that could hold it.
+  gui_detail::ControllerLinkStats controller_links_;
+  // Last failed connection attempt the user saw, whichever path it took
+  // (ID dialog, offline device, direct IP dial), for the report's
+  // "Last error" line.
+  gui_detail::LastConnectionFailure last_connection_failure_;
+  void RecordOfflineFailure();
+  void RecordDirectFailure(const std::string& error);
   int CreateConnectionPeer();
   // Called only on the owning GUI/host thread. A managed frontend may keep
   // its local IPC proxy but must not start independent ID viewer peers.
@@ -392,6 +406,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool ForwardUserSessionData(const std::string& id, const std::string& stream,
                               const char* data, size_t size, bool trusted);
   void PublishLocalHostStatus();
+  // Link details the service sent for the sessions this frontend mirrors,
+  // kept only for the controller epochs mirrored right now.
+  diagnostics::HostLinks MirroredHostLinks();
   bool SendLocalHostCommand(nlohmann::json message);
 #endif
   bool UserSessionFeaturesAvailable() const {

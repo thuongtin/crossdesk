@@ -33,6 +33,9 @@ class HeadlessConsole {
   void SetLanguage(int language);
   void BindSettings(ConfigCenter* config, std::function<bool()> connection_busy,
                     std::function<void(SettingEffect)> applied);
+  // Redacted plain-language summary printed after "status"; Poll calls it
+  // on the GUI thread.
+  void BindDiagnostics(std::function<std::string()> report);
   void Poll(bool connected, const std::function<void(const std::string&)>& password,
             const std::function<void()>& random_password,
             const std::function<void()>& quit);
@@ -69,6 +72,7 @@ class HeadlessConsole {
   ConfigCenter* config_ = nullptr;
   std::function<bool()> connection_busy_;
   std::function<void(SettingEffect)> settings_applied_;
+  std::function<std::string()> diagnostics_;
   bool settings_menu_ = false;
   std::string selected_setting_;
 };

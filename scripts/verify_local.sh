@@ -102,6 +102,10 @@ build_tree_archive() {
         printf '%s\0' "$name"
       fi
     done >"$list"
+  # git ls-files không liệt kê tệp bên trong submodule: nối thêm header công khai mà test C++ cần.
+  "$PYTHON" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import regression_gates as g; sys.stdout.write("".join(n + "\0" for n in g.submodule_headers(sys.argv[2])))' "$ROOT/scripts/verify" "$ROOT" >"$LOG_DIR/submodule.list"
+  [[ -s "$LOG_DIR/submodule.list" ]] || die "MiniRTC headers not found under deps/submodules (run git submodule update --init)"
+  cat "$LOG_DIR/submodule.list" >>"$list"
   include="$("$PYTHON" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import regression_gates as g; print(g.find_nlohmann_include() or "")' "$ROOT/scripts/verify")"
   [[ -n "$include" ]] || die "nlohmann/json.hpp not found on this Mac (needed by version-order-cpp on the remotes)"
   mkdir -p "$deps/.verify-deps/include"

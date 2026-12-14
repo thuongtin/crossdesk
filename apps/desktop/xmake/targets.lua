@@ -221,6 +221,14 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/window_fit_scale_test.cpp")
 
+    target("diagnostic_sources_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src/gui", "libs/diagnostics/include",
+            "deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/diagnostic_sources_test.cpp")
+
     target("lan_hosts_file_test")
         set_kind("binary")
         set_languages("c++20")
@@ -954,7 +962,8 @@ function setup_targets()
             "single_instance",
             "path_manager", "screen_capturer", "speaker_capturer",
             "device_controller", "thumbnail", "version_checker", "tools",
-            "crossdesk_wire", "crossdesk_file_browser", "privacy", "crossdesk_ui")
+            "crossdesk_wire", "crossdesk_file_browser", "crossdesk_diagnostics", "privacy",
+            "crossdesk_ui")
         add_files("apps/desktop/src/gui/render.cpp", "apps/desktop/src/gui/application/gui_application.cpp",
             "apps/desktop/src/gui/rendering/*.cpp",
             "apps/desktop/src/gui/runtime/*.cpp",

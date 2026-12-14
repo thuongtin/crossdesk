@@ -20,6 +20,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
  11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
  12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
+ 13 Bản chẩn đoán sao chép lộ ID, mật khẩu, IP    -> diagnostic-redaction (diagnostics_gates.py)
 Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
 
@@ -74,6 +75,20 @@ def gate(name, bug_class):
 # Thư mục không bao giờ quét khi cây mã không phải kho git (bản sao tạm, bản giải nén trên máy xa).
 EXCLUDED_DIRS = frozenset({".git", ".xmake", "build", "node_modules", "dist", "__pycache__", ".venv", ".verify-deps"})
 EXCLUDED_PREFIXES = ("deps/submodules/",)
+# Thư mục header công khai của submodule mà test C++ trong run_checks.py include. git ls-files không
+# liệt kê tệp bên trong submodule, nên verify_local.sh và prove_regressions.py chép thêm các tệp này.
+SUBMODULE_HEADER_DIRS = ("deps/submodules/minirtc/src/api",)
+
+
+def submodule_headers(root):
+    """Đường dẫn tương đối (dạng posix) của các header .h có thật trong SUBMODULE_HEADER_DIRS."""
+    found = []
+    for directory in SUBMODULE_HEADER_DIRS:
+        for source in sorted((Path(root) / directory).glob("*.h")):
+            if source.is_file() and not source.is_symlink():
+                found.append(f"{directory}/{source.name}")
+    return found
+
 
 _FILE_CACHE = {}
 
@@ -1927,6 +1942,8 @@ def gate_macos_uninstall_failure(context):
 import slint_tokens_gate  # noqa: E402,F401
 import slint_layout_gate  # noqa: E402,F401
 import macos_updater_gates  # noqa: E402,F401
+# Cổng lớp 13 biên dịch và chạy test có seed của libs/diagnostics.
+import diagnostics_gates  # noqa: E402,F401
 
 
 def run_gate(name, context):

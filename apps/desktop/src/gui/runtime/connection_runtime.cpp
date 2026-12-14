@@ -292,6 +292,7 @@ void GuiRuntime::HandlePendingPresenceProbe() {
   offline_warning_text_ =
       localization::device_offline[localization_language_index_];
   show_offline_warning_window_ = true;
+  RecordOfflineFailure();
 }
 
 void GuiRuntime::HandlePresenceProbeTimeout() {
@@ -318,6 +319,7 @@ void GuiRuntime::HandlePresenceProbeTimeout() {
     offline_warning_text_ =
         localization::device_offline[localization_language_index_];
     show_offline_warning_window_ = true;
+    RecordOfflineFailure();
     LOG_WARN("Presence probe timed out");
   }
 }
@@ -352,6 +354,7 @@ void GuiRuntime::HandleServerControllerDisconnected(
     devices_.OnControllerConnectionsChanged();
     controller_hosts_.erase(remote_id);
     controller_history_.erase(remote_id);
+    controller_links_.Forget(remote_id);
     codec_status_controllers_.erase(remote_id);
     privacy_sessions_.Disconnected(remote_id);
     for (const auto& [id, status] : connection_status_) {

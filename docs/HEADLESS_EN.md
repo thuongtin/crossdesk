@@ -50,7 +50,7 @@ Enter commands in that terminal while CrossDesk is running:
 
 | Command | Action |
 | --- | --- |
-| `status` | Show the device ID, current password and connection state |
+| `status` | Show the device ID, current password and connection state, then the diagnostic summary for bug reports (copy only from the `CrossDesk diagnostics` line down: it hides IDs, passwords, IP addresses and host names, the lines above it do not) |
 | `settings` | Open the numbered settings menu; `back` returns |
 | `settings show` | Show settings without entering the menu |
 | `settings set KEY VALUE` | Change a setting directly |

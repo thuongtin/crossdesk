@@ -1053,6 +1053,15 @@ const std::vector<EvidenceState>& EvidenceStates() {
          f.main().set_connection_input_error(
              "The device ID must have 9 digits. Check the ID and try again.");
        }},
+      // Thẻ lỗi kết nối có liên kết "Copy diagnostics" và trang About có hàng cùng tên.
+      {"connection-error", [](Fixture& f) {
+         f.main().set_connection_status_text(
+             "Could not reach the other device. Check its network and try again.");
+         f.main().set_connection_target("987 654 321");
+         f.main().set_connection_has_error(true);
+         f.main().set_connection_dialog_open(true);
+       }},
+      {"about", [](Fixture& f) { f.main().set_about_open(true); }},
       {"update-location-locked", [](Fixture& f) {
          ShowLockedUpdate(f.main(), crossdesk::localization::update_install_location_locked[
                                         f.main().get_language_index()]);

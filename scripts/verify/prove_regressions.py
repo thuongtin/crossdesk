@@ -28,6 +28,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RUN_CHECKS = HERE / "run_checks.py"
+sys.path.insert(0, str(HERE))
+
+import regression_gates as gates  # noqa: E402
 
 
 def overlay(revision, path):
@@ -102,6 +105,15 @@ MACOS_USER_INSTALL = "apps/desktop/src/platform/macos/updater/user_install.cpp"
 MACOS_BUNDLE_INSTALL = "apps/desktop/src/platform/macos/updater/bundle_install.cpp"
 UPDATER_POSIX = "apps/desktop/src/platform/common/updater_posix.cpp"
 MACOS_UPDATE_SMOKE = "scripts/release/macos_update_smoke.py"
+REDACTION = "libs/diagnostics/src/redaction.cpp"
+DIAGNOSTIC_SUMMARY = "libs/diagnostics/src/diagnostic_summary.cpp"
+DIAGNOSTIC_PLATFORM = "libs/diagnostics/src/platform_info.cpp"
+DIAGNOSTIC_SOURCES = "apps/desktop/src/gui/runtime/diagnostic_sources.h"
+RECEIVED_VIDEO_STATS = "apps/desktop/src/gui/runtime/received_video_stats.h"
+LAN_RUNTIME = "apps/desktop/src/gui/runtime/lan_runtime.cpp"
+HOST_LINKS = "libs/diagnostics/src/host_links.cpp"
+DIAGNOSTIC_RUNTIME = "apps/desktop/src/gui/runtime/diagnostic_runtime.cpp"
+LOCAL_HOST_APPLICATION = "apps/desktop/src/platform/windows/gui/application/local_host_application.cpp"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -267,6 +279,118 @@ SCENARIOS = [
     ("macos-uninstall-failure", 12, "uninstall.sh that carries on after macOS refuses to remove the app",
      [replace(UNINSTALL, '"Trash, then run this script again." >&2\n        return 1\n',
               '"Trash, then run this script again." >&2\n')], None),
+    ("diagnostic-redaction", 13, "redaction without the IPv6 rule",
+     [replace(REDACTION, '  result = Apply(result, Ipv6, "[IP]");\n', "")], None),
+    ("diagnostic-redaction", 13, "IPv6 rule that refuses an address glued to a field separator (codec:fd00::1)",
+     [replace(REDACTION, "  if (Ipv6Char(previous) || !Ipv6Char(At(text, pos))) return {};\n",
+              "  if (Ipv6Char(previous) || Alnum(previous) || previous == '_' || !Ipv6Char(At(text, pos))) return {};\n"),
+      replace(REDACTION, "  if (index <= first || Alpha(At(text, index))) return {};\n",
+              "  if (index <= first || Alnum(At(text, index)) || At(text, index) == '_') return {};\n")], None),
+    ("diagnostic-redaction", 13, "IPv4 and MAC rules that refuse a separator before the address (ip_203.0.113.7)",
+     [replace(REDACTION, "  if (Alnum(previous) || previous == '.' || !Digit(At(text, pos))) return {};\n",
+              "  if (Alnum(previous) || previous == '.' || previous == '_' || !Digit(At(text, pos))) return {};\n"),
+      replace(REDACTION, "  if (Alnum(previous) || pos + 17 > text.size()) return {};\n",
+              "  if (Alnum(previous) || previous == ':' || previous == '-' || pos + 17 > text.size()) return {};\n")],
+     None),
+    ("diagnostic-redaction", 13, "redaction without the host name rule",
+     [replace(REDACTION, '  result = Apply(result, Hostname, "[host]");\n', "")], None),
+    ("diagnostic-redaction", 13, "redaction without key=value secrets (password=, \"token\": ...)",
+     [replace(REDACTION, '  result = Apply(result, SecretValue, "[hidden]");\n', "")], None),
+    ("diagnostic-redaction", 13, "redaction that ignores the app's own device ID, password and machine name",
+     [replace(REDACTION, "  auto result = HideKnownSecrets(std::string(text), known_secrets);\n",
+              "  auto result = std::string(text);\n  (void)known_secrets;\n")], None),
+    ("diagnostic-redaction", 13, "grouped device ID that stops where the separator changes (leaks \"073-433\")",
+     [replace(REDACTION, "  const auto separator = [](char c) { return c == ' ' || c == '-'; };\n",
+              "  const char first = At(text, index);\n"
+              "  const auto separator = [first](char c) { return c == first; };\n")], None),
+    ("diagnostic-redaction", 13, "grouped device ID that starts inside \"H.264\" (over-redaction)",
+     [replace(REDACTION, "  if (index - pos != 3 || Alpha(previous) || previous == '.') return {};\n",
+              "  if (index - pos != 3) return {};\n")], None),
+    ("diagnostic-redaction", 13, "summary that prints the last error without redaction",
+     [replace(DIAGNOSTIC_SUMMARY, "  const auto last_error = Clean(snapshot.last_error, snapshot);\n",
+              "  const auto last_error = snapshot.last_error;\n")], None),
+    ("diagnostic-redaction", 13, "Linux label that keeps the whole kernel release (WSL reads \"Linux [IP][hidden]\")",
+     [replace(DIAGNOSTIC_PLATFORM, " && Digit(kernel_release[index]) && parts < 3;) {",
+              " && Digit(kernel_release[index]);) {")], None),
+    ("diagnostic-redaction", 13, "Windows service link details kept for an older connection epoch",
+     [replace(HOST_LINKS, "    if (!epoch || *epoch != mirrored) continue;\n", "    if (!epoch) continue;\n")], None),
+    ("diagnostic-redaction", 13, "negative packet count from the Windows service read as a huge number",
+     [replace(HOST_LINKS, "  if (found->is_number_integer() && found->get<std::int64_t>() >= 0)\n",
+              "  if (found->is_number_integer())\n")], None),
+    ("diagnostic-redaction", 13, "link detail with the wrong type from another service version throws",
+     [replace(HOST_LINKS, "  return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();\n",
+              "  return found != object.end() ? found->get<std::string>() : std::string();\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "frames decoded that also counts empty frames",
+     [replace(RECEIVED_VIDEO_STATS, "    if (width <= 0 || height <= 0) return;\n    std::lock_guard lock(mutex_);\n"
+              "    ++snapshot_.decoded;\n",
+              "    std::lock_guard lock(mutex_);\n    ++snapshot_.decoded;\n"
+              "    if (width <= 0 || height <= 0) return;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "wrong password reported as an unknown ICE state",
+     [replace(DIAGNOSTIC_SOURCES, "    case MiniRtcConnectionIncorrectPassword:\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "LAN session reported by the stale MiniRTC traversal mode",
+     [replace(DIAGNOSTIC_SOURCES, "  if (lan) return diagnostics::Path::kLan;\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "MiniRTC's -1 \"no RTT sample\" printed as a round trip",
+     [replace(DIAGNOSTIC_SOURCES, "if (!std::isfinite(rtt_ms) || rtt_ms < 0) return std::nullopt;",
+              "if (!std::isfinite(rtt_ms)) return std::nullopt;")], None),
+    ("cpp/diagnostic_sources_test", 13, "per-controller link table that grows without a limit",
+     [replace(DIAGNOSTIC_SOURCES,
+              "    if (entries_.size() >= kMaxEntries && entries_.count(remote_id) == 0) entries_.clear();\n",
+              "")], None),
+    ("cpp/diagnostic_sources_test", 13, "controller link kept after the controller disconnects",
+     [replace(DIAGNOSTIC_SOURCES, "    entries_.erase(remote_id);\n", "    (void)remote_id;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "offline device warning left out of the report's last error",
+     [replace(CONNECTION_RUNTIME, "  show_offline_warning_window_ = true;\n  RecordOfflineFailure();\n}\n",
+              "  show_offline_warning_window_ = true;\n}\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "direct IP dial failure left out of the report's last error",
+     [replace(LAN_RUNTIME, "      RecordDirectFailure(session->error);\n", "      (void)session;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "error text from the other device copied into the report verbatim",
+     [replace(DIAGNOSTIC_SOURCES, "  return std::string(kUnrecognizedDirectFailure);\n", "  return error;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "host's clean goodbye (RemoteClosed) recorded as the last failure",
+     [replace(DIAGNOSTIC_SOURCES, "  if (error.empty() || error == \"RemoteClosed\") return {};\n",
+              "  if (error.empty()) return {};\n  if (error == \"RemoteClosed\") return error;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "LAN code missing from the allowlist (DnsTimeout reported as unrecognized)",
+     [replace(DIAGNOSTIC_SOURCES, " \"DnsTimeout\",", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "refused direct IP dial (ConnectionFailed plus system text) reported as unrecognized",
+     [replace(DIAGNOSTIC_SOURCES, "  const auto code = std::string_view(error).substr(0, error.find(\": \"));\n",
+              "  const auto code = std::string_view(error);\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "direct IP failure recorded without the allowlist",
+     [replace(DIAGNOSTIC_RUNTIME, "  const auto code = gui_detail::DirectFailureCode(error);\n",
+              "  const auto& code = error;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "direct IP dial that LAN refuses before it starts left out of the last error",
+     [replace(LAN_RUNTIME, "    lan_error_ = error.what();\n    RecordDirectFailure(lan_error_);\n  }\n}",
+              "    lan_error_ = error.what();\n  }\n}")], None),
+    ("cpp/diagnostic_sources_test", 13, "report that reads the last error in English for a Vietnamese UI",
+     [replace(GUI_APPLICATION, "last_connection_failure_.Text(vietnamese);", "last_connection_failure_.Text(false);")],
+     None),
+    ("cpp/diagnostic_sources_test", 13, "older connection failure kept over a newer one",
+     [replace(DIAGNOSTIC_SOURCES, "    std::lock_guard lock(mutex_);\n    english_ = std::move(english);\n",
+              "    std::lock_guard lock(mutex_);\n    if (!english_.empty()) return;\n"
+              "    english_ = std::move(english);\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "empty record that erases the last connection failure",
+     [replace(DIAGNOSTIC_SOURCES, "    if (english.empty() && vietnamese.empty()) return;\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "LAN error code glued to a translation without a trailing space",
+     [replace(DIAGNOSTIC_SOURCES, "  if (!explanation.empty() && explanation.back() != ' ') explanation += ' ';\n", "")],
+     None),
+    ("cpp/diagnostic_sources_test", 13, "relay transport printed on a direct host session",
+     [replace(DIAGNOSTIC_SOURCES,
+              "    if (result.path == diagnostics::Path::kRelay) result.relay_transport = link->relay_transport;\n",
+              "    result.relay_transport = link->relay_transport;\n")], None),
+    ("cpp/diagnostic_sources_test", 13, "capture backend left out when a link is copied into the report",
+     [replace(DIAGNOSTIC_SOURCES, "  session.capture_backend = link.capture_backend;\n", "")], None),
+    ("cpp/diagnostic_sources_test", 13, "Windows service session reported without the service's link details",
+     [replace(DIAGNOSTIC_RUNTIME,
+              "    if (const auto found = mirrored.find(id); !local && found != mirrored.end()) link = found->second;\n",
+              "")], None),
+    ("cpp/diagnostic_sources_test", 13, "service link details that override the desktop's own stats",
+     [replace(DIAGNOSTIC_RUNTIME, "!local && found != mirrored.end()", "found != mirrored.end()")], None),
+    ("cpp/diagnostic_sources_test", 13, "Windows service status that never sends link details",
+     [replace(LOCAL_HOST_APPLICATION, '''      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()},
+      {"controller_diagnostics", diagnostics::EncodeHostLinks(links)}};
+''',
+              '''      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()}};
+''')], None),
+    ("cpp/diagnostic_sources_test", 13, "link details sent without the controller's connection epoch",
+     [replace(LOCAL_HOST_APPLICATION, '    link.epoch = info.at("epoch").get<uint64_t>();\n', "")], None),
     ("cpp/join_tracking_test", 5, "ConnectTo back to the untracked Join (stuck at P2P Connecting, kunkundi issue 598)",
      [replace(CONNECTION_RUNTIME,
               "MiniRtcStartTrackedJoin(props->peer_, remote_id_with_pwd.c_str(), props->join_attempt_, 30000);",
@@ -505,6 +629,12 @@ def copy_tree(target):
         destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
+        count += 1
+    # git ls-files không liệt kê tệp trong submodule; test C++ chỉ cần header công khai của nó.
+    for name in gates.submodule_headers(ROOT):
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, destination)
         count += 1
     return count
 

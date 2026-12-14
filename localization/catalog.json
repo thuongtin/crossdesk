@@ -20099,6 +20099,21 @@
       "tr": "CrossDesk bu konumda yönetici parolası olmadan kendini güncelleyemez ve parola da istemez. Sistem Ayarları > Genel > Giriş Öğeleri ve Uzantılar'ı açın, \"Arka Planda İzin Ver\" altında CrossDesk'i açın ve yeniden deneyin. Yükleyiciyi indirip kendiniz de açabilirsiniz.",
       "he": "CrossDesk לא יכול לעדכן את עצמו במיקום הזה בלי סיסמת מנהל, והוא גם לא יבקש אותה. פתחו את הגדרות המערכת > כללי > פריטי התחברות והרחבות, הפעילו את CrossDesk תחת \"אפשר ברקע\" ונסו שוב. אפשר גם להוריד את תוכנית ההתקנה ולפתוח אותה.",
       "vi": "CrossDesk không thể tự cập nhật ở vị trí này nếu không có mật khẩu quản trị, và sẽ không hỏi mật khẩu. Hãy mở Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập, bật CrossDesk trong phần \"Cho phép trong nền\" rồi thử lại. Bạn cũng có thể tải trình cài đặt về và tự mở."
+    },
+    "复制诊断信息": {
+      "zh-Hans": "复制诊断信息",
+      "en": "Copy diagnostics",
+      "ru": "Скопировать диагностику",
+      "zh-Hant": "複製診斷資訊",
+      "ja": "診断情報をコピー",
+      "ko": "진단 정보 복사",
+      "de": "Diagnose kopieren",
+      "fr": "Copier les diagnostics",
+      "es": "Copiar diagnóstico",
+      "pt-BR": "Copiar diagnóstico",
+      "tr": "Tanılamayı kopyala",
+      "he": "העתקת נתוני אבחון",
+      "vi": "Sao chép thông tin chẩn đoán"
     }
   },
   "desktop": {
@@ -21637,8 +21652,6 @@
       "仅 ID 连接",
       "ID/IP 双模式",
       "服务器升级中",
-      "复制诊断 ID",
-      "复制最近故障信息",
       "网络代理",
       "不使用代理",
       "使用系统固定代理",
@@ -21747,7 +21760,8 @@
       " 项到此目录",
       "远端 → 本机",
       "本机 → 远端",
-      "CrossDesk 无法在当前位置自行更新（需要管理员密码），也不会索要密码。请打开“系统设置 > 通用 > 登录项与扩展”，在“允许在后台”中开启 CrossDesk，然后重试；也可以下载安装包并手动打开。"
+      "CrossDesk 无法在当前位置自行更新（需要管理员密码），也不会索要密码。请打开“系统设置 > 通用 > 登录项与扩展”，在“允许在后台”中开启 CrossDesk，然后重试；也可以下载安装包并手动打开。",
+      "复制诊断信息"
     ],
     "android": [
       "切换应用时进入画中画",

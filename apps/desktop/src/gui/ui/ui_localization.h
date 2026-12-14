@@ -117,8 +117,7 @@ inline int ApplyMainWindowStrings(
   trust.set_close(Text(localization::message_close[language]));
   auto& feedback = window->global<ui::FeedbackStrings>();
   feedback.set_title(Text(localization::Literal("反馈与建议", language)));
-  feedback.set_copy_current(Text(localization::Literal("复制诊断 ID", language)));
-  feedback.set_copy_failure(Text(localization::Literal("复制最近故障信息", language)));
+  feedback.set_copy_diagnostics(Text(localization::Literal("复制诊断信息", language)));
   feedback.set_copied(Text(localization::Literal("已复制到剪贴板", language)));
   feedback.set_copy_failed(Text(localization::Literal("复制失败，请重试", language)));
   feedback.set_export(Text(localization::Literal("导出诊断日志", language)));

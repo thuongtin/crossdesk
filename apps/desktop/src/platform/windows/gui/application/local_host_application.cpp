@@ -103,6 +103,15 @@ void GuiRuntime::PublishLocalHostStatus() {
     if (auto device = VerifiedController(id)) info["verified"] = DeviceInfo(*device);
     controllers[id] = std::move(info);
   }
+  // The frontend only mirrors these sessions, so its own MiniRTC stats cannot
+  // fill the diagnostics report. Send the link details with each epoch.
+  diagnostics::HostLinks links;
+  const char* capture = devices_.CaptureMethod();
+  for (const auto& [id, info] : controllers.items()) {
+    auto link = gui_detail::LocalHostLink(controller_links_.Find(id), id.rfind("lan/", 0) == 0, capture);
+    link.epoch = info.at("epoch").get<uint64_t>();
+    links[id] = std::move(link);
+  }
   bool password_pending = false;
   {
     std::lock_guard lock(password_change_mutex_);
@@ -116,7 +125,8 @@ void GuiRuntime::PublishLocalHostStatus() {
                   SDL_GetTicks() - host_capture_tick_.load() < 2000},
       {"privacy_virtual_frame", privacy_.DisplayOffFrameTime()},
       {"cursor_owned", devices_.OwnsNativeCursor()},
-      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()}};
+      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()},
+      {"controller_diagnostics", diagnostics::EncodeHostLinks(links)}};
   // Settings/trust mutations invalidate this profile; reattachment sends a
   // full snapshot. Frequent heartbeats carry only changed large fields.
   // Do not advertise IP-only until MiniRTC has finished destroying its peers.
@@ -139,12 +149,24 @@ void GuiRuntime::PublishLocalHostStatus() {
     if (trusted_devices_)
       for (const auto& device : trusted_devices_->List()) trusted.push_back(DeviceInfo(device));
   }
-  for (const char* field : {"config", "trusted", "controllers"}) {
+  for (const char* field : {"config", "trusted", "controllers", "controller_diagnostics"}) {
     if (status.contains(field) && local_host_status_.values.contains(field) &&
         status.at(field) == local_host_status_.values.at(field)) status.erase(field);
   }
   if (local_host_->Send(status)) local_host_status_.values.update(status);
   else if (refresh_profile) local_host_profile_dirty_ = true;
+}
+
+diagnostics::HostLinks GuiRuntime::MirroredHostLinks() {
+  // Older hosts omit the field; their sessions keep unknown link details.
+  const auto found = local_host_status_.values.find("controller_diagnostics");
+  if (found == local_host_status_.values.end()) return {};
+  std::map<std::string, uint64_t> epochs;
+  {
+    std::lock_guard lock(local_host_state_mutex_);
+    epochs = mirrored_controllers_;
+  }
+  return diagnostics::DecodeHostLinks(*found, epochs);
 }
 
 void GuiApplication::PollHostPresence(uint64_t now) {
