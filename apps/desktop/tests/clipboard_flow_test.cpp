@@ -219,6 +219,13 @@ int main() {
     ok &= Expect(Contains(send, "constautosnapshot=last_rich_&&text==last_text_?last_rich_:nullptr;") &&
                      Contains(send, "if(rc::RouteFor(!text.empty(),snapshot?snapshot->formats:0,peer->formats)"),
                  "SendRich must route with RouteFor and never pair the text with another copy's snapshot");
+    const auto rich_send = FunctionBody(
+        rich, "ClipboardController::RichState::SendStatus ClipboardController::RichState::Send(");
+    ok &= Expect(Contains(send, "if(viewer)job.target.input_generation=viewer->input_generation_.load();") &&
+                     Contains(rich_send, "if(!control&&(viewer->view_only_||!viewer->clipboard_sync_enabled_||"
+                                         "viewer->input_generation_.load()!=target.input_generation))"
+                                         "returnSendStatus::kClosed;"),
+                 "a rich send must stop when the device's sync is turned off and on again");
     const auto sample = FunctionBody(rich, "bool ClipboardController::SampleRich(");
     ok &= Expect(Contains(sample, "rc::ShouldSampleRich(change,baseline,update==LocalUpdate::ExternalChange,"
                                   "text!=last_text_)"),

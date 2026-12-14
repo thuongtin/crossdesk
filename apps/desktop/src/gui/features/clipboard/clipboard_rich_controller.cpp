@@ -143,6 +143,9 @@ struct ClipboardController::RichState : std::enable_shared_from_this<RichState> 
     std::weak_ptr<PeerEventHandler> events;
     std::weak_ptr<gui_detail::RemoteSession> viewer;
     bool controlling = false;
+    // input_generation_ của phiên lúc bản sao được xếp gửi: tắt rồi bật đồng bộ thiết bị thì
+    // lần gửi cũ dừng, như đường chữ thường bỏ bản sao có trước lúc bật lại.
+    uint64_t input_generation = 0;
   };
   struct Peer {
     Target target;
@@ -528,7 +531,9 @@ ClipboardController::RichState::SendStatus ClipboardController::RichState::Send(
   if (!viewer || viewer->closing_ || !viewer->peer_ || viewer->peer_events_ != events)
     return SendStatus::kClosed;
   // Gói điều khiển (xác nhận, kết quả, huỷ) vẫn đi khi phiên chỉ xem hay tắt đồng bộ.
-  if (!control && (viewer->view_only_ || !viewer->clipboard_sync_enabled_)) return SendStatus::kClosed;
+  if (!control && (viewer->view_only_ || !viewer->clipboard_sync_enabled_ ||
+                   viewer->input_generation_.load() != target.input_generation))
+    return SendStatus::kClosed;
   return MiniRtcSendReliableDataFrame(viewer->peer_, packet.data(), packet.size(),
                                       kClipboardFilesStream) == 0
              ? SendStatus::kSent
@@ -639,6 +644,7 @@ std::optional<int> ClipboardController::SendRich(const std::string& remote, cons
   const auto revision = clipboard_revision_.load();
   auto receipt = viewer ? events->ClipboardText().StartWrite(remote, revision) : nullptr;
   RichState::Outgoing job{peer->target, peer->formats, revision, text, snapshot, receipt};
+  if (viewer) job.target.input_generation = viewer->input_generation_.load();
   if (rich_->Enqueue(std::move(job))) return 0;
   Reject(receipt);
   return -1;
