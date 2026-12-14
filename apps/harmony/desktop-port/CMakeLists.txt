@@ -7,7 +7,7 @@ file(GLOB_RECURSE FEATURES CONFIGURE_DEPENDS "${DESKTOP}/gui/features/*.cpp")
 file(GLOB LAN CONFIGURE_DEPENDS "${DESKTOP}/network/lan/*.cpp")
 file(GLOB COMMON CONFIGURE_DEPENDS "${DESKTOP}/common/*.cpp" "${DESKTOP}/thumbnail/*.cpp"
     "${DESKTOP}/version_checker/*.cpp" "${CROSSDESK_ROOT}/libs/wire/src/*.cpp"
-    "${CROSSDESK_ROOT}/libs/diagnostics/src/*.cpp")
+    "${CROSSDESK_ROOT}/libs/diagnostics/src/*.cpp" "${CROSSDESK_ROOT}/libs/wake/src/*.cpp")
 # Harmony does not advertise desktop automation and has no native backend for it.
 list(REMOVE_ITEM COMMON "${DESKTOP}/common/desktop_automation.cpp")
 target_sources(slint_desktop PRIVATE ${RUNTIME} ${FEATURES} ${COMMON} ${LAN}
@@ -34,6 +34,7 @@ target_include_directories(slint_desktop PRIVATE "${CMAKE_CURRENT_LIST_DIR}/incl
     "${DESKTOP}/platform/common/input" "${CROSSDESK_ROOT}/libs/wire/include"
     "${CROSSDESK_ROOT}/libs/controller/include"
     "${CROSSDESK_ROOT}/libs/diagnostics/include"
+    "${CROSSDESK_ROOT}/libs/wake/include"
     "${CROSSDESK_ROOT}/deps/submodules/minirtc/src/api"
     "${CROSSDESK_ROOT}/deps/submodules/minirtc/src/common"
     "${CROSSDESK_ROOT}/deps/submodules/minirtc/src/ws"

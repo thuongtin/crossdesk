@@ -459,6 +459,8 @@ void GuiApplication::TickLocalHost() {
           if (!AddTrustedDevice(ReadDevice(message))) error("Could not add trusted device");
         } else if (op == "trust_remove") {
           if (!RemoveTrustedDevice(message.at("key"))) error("Could not remove trusted device");
+        } else if (op == "wake_book") {
+          MirrorWakeBook(message.at("book").get<std::string>());
         }
         continue;
       }
@@ -489,6 +491,7 @@ void GuiApplication::TickLocalHost() {
             {"privacy_on_connect", config_center_->IsEnablePrivacyScreen()},
             {"privacy_display_off", config_center_->GetPrivacyScreenMode() == PrivacyScreenMode::display_off},
             {"privacy_requested", privacy_.Requested() || config_center_->IsEnablePrivacyScreen()}});
+        PublishWakeBook();
         if (local_reconnect_on_attach_ && GetTickCount64() < local_reconnect_deadline_)
           local_reconnect_on_attach_ = !local_host_->Send(
               {{"op", "reconnect"}, {"request", local_reconnect_request_}});

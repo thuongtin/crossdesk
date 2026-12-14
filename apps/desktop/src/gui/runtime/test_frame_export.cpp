@@ -4,7 +4,6 @@
 
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <system_error>
 
 #include "common/test_profile.h"
@@ -44,13 +43,7 @@ void Poll(const slint::Window& main, const slint::Window& hub) {
   const auto request = profile.root / std::string(kRequestFile);
   std::error_code error;
   if (!std::filesystem::is_regular_file(request, error)) return;
-  std::string text;
-  {
-    std::ifstream file(request, std::ios::binary);
-    text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-  }
-  std::filesystem::remove(request, error);
-  const auto token = ParseRequest(text);
+  const auto token = TakeRequest(request);
   if (!token) return;
   const auto frames = profile.root / std::string(kFramesDirectory);
   std::filesystem::create_directories(frames, error);

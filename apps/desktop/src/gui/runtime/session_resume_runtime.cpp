@@ -123,6 +123,7 @@ void GuiRuntime::ReleaseResumePeer(const std::shared_ptr<RemoteSession>& props) 
   const auto old_events = props->peer_events_;
   if (old_events) {
     old_events->StopAccepting();
+    if (wake_) wake_->OnTransportGone(old_events.get());
     transfers_.Cancel(old_events.get());
   }
   MiniRtcPeerPtr* peer = nullptr;

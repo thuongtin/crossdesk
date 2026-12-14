@@ -148,22 +148,21 @@ RelayDecision DecideRelay(const WakeRequest& request, const std::string& request
                           const RecordBook& own_records, const std::vector<LanInterface>& local,
                           RateLimiter& limiter, std::int64_t now_ms) {
   if (requester_key.empty() || !is_trusted || !is_trusted(requester_key)) return {RelayStatus::kNotAuthorized, {}};
-  // MAC chỉ được dùng khi máy này đã biết máy đích: hoặc khoá ký hồ sơ nằm trong danh sách tin cậy
-  // của nó, hoặc chính nó từng nhận hồ sơ từ máy đích. Chữ ký hợp lệ của một khoá lạ là chưa đủ,
-  // vì ai cũng tự sinh được khoá.
+  // Máy yêu cầu đang thức, nên hồ sơ do chính nó ký chỉ có thể là cách gửi gói tới một MAC tuỳ ý.
+  if (request.target.public_key == requester_key) return {RelayStatus::kNotAuthorized, {}};
+  // MAC chỉ được dùng khi máy này đã biết khoá ký hồ sơ: khoá đó nằm trong danh sách tin cậy của nó, hoặc
+  // chính nó từng nhận hồ sơ ký bằng khoá đó. Chữ ký hợp lệ của một khoá lạ là chưa đủ, vì ai cũng tự sinh
+  // được khoá; và chỉ đọc đúng ID thì không chứng tỏ máy đích đã đưa hồ sơ của nó cho máy yêu cầu.
   const auto* own = own_records.Find(request.target.device_id);
-  const bool same_key = own && own->public_key == request.target.public_key;
-  const WakeRecord* target = nullptr;
-  if (same_key)
-    target = own->issued_at > request.target.issued_at ? own : &request.target;
-  else if (is_trusted(request.target.public_key))
-    target = &request.target;
-  else
-    target = own;
-  if (!target) return {RelayStatus::kUnknownTarget, {}};
-  auto sends = PlanLocalSends(*target, local);
+  if (own && own->public_key != request.target.public_key) own = nullptr;
+  if (!own && !is_trusted(request.target.public_key)) return {RelayStatus::kUnknownTarget, {}};
+  auto target = request.target;
+  // Cả hai hồ sơ đều do chính máy đích ký, và `issued_at` theo đồng hồ của máy đích nên không cho
+  // biết bản nào mới hơn khi đồng hồ đó từng chạy lùi. Gửi tới card mạng của cả hai bản.
+  if (own) target.endpoints.insert(target.endpoints.end(), own->endpoints.begin(), own->endpoints.end());
+  auto sends = PlanLocalSends(target, local);
   if (sends.empty()) return {RelayStatus::kNotSameLan, {}};
-  if (!limiter.Allow(requester_key, target->public_key, now_ms)) return {RelayStatus::kRateLimited, {}};
+  if (!limiter.Allow(requester_key, target.public_key, now_ms)) return {RelayStatus::kRateLimited, {}};
   return {RelayStatus::kSent, std::move(sends)};
 }
 

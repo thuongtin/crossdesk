@@ -138,6 +138,7 @@ private:
   void SaveGalleryWindowState();
   void SyncAnnouncements();
   void SyncConnectionDialog();
+  void SyncWakeDialog();
   void SyncPlatformDialogs();
   void SyncStreamWindows();
   void InitializeStreamWindow(StreamView& view);
@@ -203,7 +204,10 @@ private:
 #endif
   void ConnectFromUi(const std::string &remote_id, bool view_only);
   void SetSessionViewOnly(const std::shared_ptr<RemoteSession>& session, bool view_only);
+  void CancelBatchOperations(const std::string &id, const std::string &record_id);
   void DisconnectSession(const std::string &remote_id);
+  // For DeskHub: cancels what the user asked for, but leaves a session that only a wake request uses.
+  void DisconnectShownSession(const std::string &remote_id);
   void RequestDisconnectLock(StreamView& view);
   uint32_t next_disconnect_lock_request_ = 0;
   void CloseDisconnectedSessions();

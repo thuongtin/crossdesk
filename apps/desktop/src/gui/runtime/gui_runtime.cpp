@@ -126,7 +126,7 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
       MacosModifierSwap::kSupported && keyboard && config_center_ &&
       config_center_->IsSwapMacosCtrlCmd();
   for (const auto& [id, props] : remote_sessions_) {
-    if ((!group && id != target_id) || !available(props) || props->view_only_) continue;
+    if ((!group && id != target_id) || !available(props) || props->view_only_ || !props->ShownToUser()) continue;
     if (text && props->keyboard_layout_mode_ == KeyboardLayoutMode::Physical) continue;
     if (mouse && action.m.relative && !props->relative_mouse_supported_) continue;
     if (wheel) {
@@ -636,7 +636,7 @@ void GuiRuntime::HandleRecentConnections() {
     {
       std::shared_lock lock(remote_sessions_mutex_);
       for (const auto& [_, props] : remote_sessions_)
-        if (props && !props->closing_ && props->was_connected_ &&
+        if (props && !props->closing_ && props->was_connected_ && props->ShownToUser() &&
             props->recent_connection_dirty_.exchange(false))
           sessions.push_back(props);
     }

@@ -76,16 +76,15 @@ std::int64_t WakeAttempt::RemainingMs(std::int64_t now_ms) const {
 
 void WakeAttempt::ExpireDeadlines(std::int64_t now_ms) {
   // Máy nhờ đã từng gửi được thì im lặng lần này không xoá kết quả cũ.
-  if (!asking_.empty() && now_ms >= relay_deadline_ms_) RejectRelay(RelayStatus::kSendFailed);
+  if (!asking_.empty() && now_ms >= relay_deadline_ms_) RejectRelay(RelayStatus::kNoConnection);
   if (state_ != State::kRunning || now_ms - started_ms_ < timing_.timeout_ms) return;
   state_ = Sent() ? State::kTimedOut : State::kUnreachable;
   asking_.clear();
 }
 
 void WakeAttempt::RejectRelay(RelayStatus status) {
-  asking_.clear();
+  refused_by_ = std::exchange(asking_, {});
   refusal_ = status;
-  has_refusal_ = true;
   ++relay_index_;
   GiveUpIfStuck();
 }

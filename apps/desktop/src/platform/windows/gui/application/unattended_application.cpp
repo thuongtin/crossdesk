@@ -42,6 +42,7 @@ int GuiApplication::RunUnattended(void* stop_event, UnattendedPower& power) {
   if (!apartment.ready()) return 1;
   config_center_ = std::make_unique<ConfigCenter>(shared_identity_->CachePath() / "config.ini");
   InitializeTrustedDevices(shared_identity_->TrustedDevicesPath());
+  InitializeWake(shared_identity_->CachePath() / "wake");
   if (config_center_->SetPrivacyScreen(false) != 0 ||
       config_center_->SetSaveRemotePreviews(false) != 0)
     return 1;
@@ -95,6 +96,7 @@ int GuiApplication::RunUnattended(void* stop_event, UnattendedPower& power) {
     }
     TickSignalReconnect();
     TickControllerTrust();
+    TickWake();
     // The GUI owns presence/announcement subscriptions on this transport.
     // Publishing an empty headless subscription would replace its device list.
     HandleScreenLock();

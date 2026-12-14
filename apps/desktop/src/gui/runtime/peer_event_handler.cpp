@@ -114,7 +114,8 @@ void PeerEventHandler::SendClientInfo(MiniRtcPeerPtr* peer,
 }
 
 PeerEventHandler::PeerEventHandler(GuiRuntime& owner, std::shared_ptr<Thumbnail> incoming_history)
-    : owner_(owner), incoming_history_(std::move(incoming_history)) {
+    : owner_(owner), incoming_history_(std::move(incoming_history)),
+      wake_server_epoch_(owner.wake_ ? owner.wake_->ServerEpoch() : 0) {
   owner_.transfers_.Connected(this, "");
 }
 
@@ -462,7 +463,9 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
       if (connected_at <= 0) connected_at = std::time(nullptr);
       runtime->BeginDisplayResolutionStartup(remote_id, handler);
     } else {
-      runtime->ForgetControllerTrust(remote_id, handler);
+      // Negotiation statuses also arrive here, after early host info but before Connected.
+      if (runtime->ForgetControllerTrust(remote_id, handler) && runtime->wake_)
+        runtime->wake_->OnPeerGone(wake::PeerRole::kController, remote_id, handler);
       std::lock_guard lock(runtime->display_resolution_commands_mutex_);
       std::erase_if(runtime->display_resolution_commands_, [&](const auto& request) {
         return request.remote_id == remote_id;
@@ -538,6 +541,7 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
         runtime->keyboard_.ReleaseRemotePressedKeys(remote_id,
                                                     "connection_closed");
         props->connection_established_ = false;
+        if (runtime->wake_) runtime->wake_->OnPeerGone(wake::PeerRole::kHost, remote_id, handler);
         {
           std::lock_guard lock(props->remote_version_mutex_);
           props->remote_host_info_received_ = false;
@@ -900,7 +904,10 @@ nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
   // Older desktop builds advertise native directory RPC, but their Web
   // control router cannot carry it. Negotiate the Web route independently.
   information["host_info"]["supports_web_file_browser"] = UserSessionFeaturesAvailable();
-  if (advertise_trust) information["device_trust_version"] = 1;
+  if (advertise_trust) {
+    information["device_trust_version"] = 1;
+    if (wake_) wake::AddCapability(information);
+  }
   return information;
 }
 
@@ -954,6 +961,8 @@ void GuiRuntime::SendHostInformation(const std::string& id, nlohmann::json infor
   // Sample changing settings in send order, including when an older display
   // enumeration completes after a settings change or a controller admission.
   std::lock_guard publish(host_information_mutex_);
+  // The frontend's copy passes through the service, which answers for both.
+  if (wake_ && !managed_host_frontend_ && id.rfind("lan/", 0) != 0) wake::AddCapability(information);
 #if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   // A mirrored frontend passes its metadata through the transport owner.
   if (!managed_host_frontend_ || id.rfind("lan/", 0) == 0) {

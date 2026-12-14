@@ -4,15 +4,28 @@
 // nên một header sai kích thước, sai chiều hàng hay đảo kênh màu làm kiểm "cửa sổ trống" bắt
 // nhầm hoặc bỏ sót. Test sinh ảnh và nội dung tệp yêu cầu ngẫu nhiên theo seed, rồi giải mã lại
 // bằng một bộ đọc viết riêng theo đặc tả BITMAPINFOHEADER để so từng điểm ảnh.
+//
+// Phần nhận yêu cầu chạy chuỗi trạng thái ngẫu nhiên (tệp đọc được, chưa đọc được) vì lượt
+// fuzzer trên Windows đã trượt một lần trong khoảng trăm lượt: app xoá mất yêu cầu chưa đọc được.
 
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <optional>
 #include <random>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 #include "gui/runtime/test_frame_export.h"
 
@@ -21,10 +34,13 @@ namespace {
 using crossdesk::test_frame_export::EncodeBmp;
 using crossdesk::test_frame_export::kMaxTokenDigits;
 using crossdesk::test_frame_export::ParseRequest;
+using crossdesk::test_frame_export::TakeRequest;
 
 constexpr unsigned kDefaultSeed = 20261214;
 constexpr int kImageRounds = 200;
 constexpr int kRequestRounds = 4000;
+constexpr int kDeliveryRounds = 300;
+constexpr int kMaxBlockedPolls = 4;
 
 bool Expect(bool condition, const std::string& message) {
   if (condition) return true;
@@ -125,6 +141,76 @@ bool RequestsMatchTheirSpec(std::mt19937& random) {
   return ok;
 }
 
+// Làm một tệp tạm thời không đọc được mà vẫn xoá được, trong lúc đối tượng còn sống.
+class Unreadable {
+ public:
+  explicit Unreadable(const std::filesystem::path& path) : path_(path) {
+#ifdef _WIN32
+    // Đúng handle mà MoveFileEx còn giữ ngay sau khi đổi tên: quyền DELETE, cho chia sẻ mọi thứ.
+    handle_ = CreateFileW(path.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                          nullptr, OPEN_EXISTING, 0, nullptr);
+#else
+    std::error_code error;
+    std::filesystem::permissions(path, std::filesystem::perms::none, error);
+#endif
+  }
+  ~Unreadable() {
+#ifdef _WIN32
+    if (handle_ != INVALID_HANDLE_VALUE) CloseHandle(handle_);
+#else
+    std::error_code error;
+    std::filesystem::permissions(path_, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, error);
+#endif
+  }
+  Unreadable(const Unreadable&) = delete;
+  Unreadable& operator=(const Unreadable&) = delete;
+
+ private:
+  std::filesystem::path path_;
+#ifdef _WIN32
+  HANDLE handle_ = INVALID_HANDLE_VALUE;
+#endif
+};
+
+// Mỗi yêu cầu được trả đúng một lần, ở lượt hỏi đầu tiên mà tệp đọc được, dù trước đó app đã hỏi
+// bao nhiêu lần lúc tệp còn bị giữ. Nội dung sai cũng phải bị xoá, để không chặn yêu cầu sau.
+bool RequestsAreNeverLost(std::mt19937& random, unsigned seed) {
+  std::error_code error;
+  const auto directory =
+      std::filesystem::temp_directory_path() /
+      ("crossdesk-frame-request-" + std::to_string(seed) + "-" + std::to_string(std::random_device{}()));
+  std::filesystem::create_directories(directory);
+  const auto request = directory / crossdesk::test_frame_export::kRequestFile;
+  std::uniform_int_distribution<int> blocked_polls(0, kMaxBlockedPolls);
+  std::uniform_int_distribution<int> percent(0, 99);
+  bool ok = Expect(!TakeRequest(request), "a missing request was taken");
+  int blocked_rounds = 0;
+  for (int round = 0; round < kDeliveryRounds && ok; ++round) {
+    const auto where = "delivery " + std::to_string(round) + ": ";
+    const bool valid = percent(random) < 80;
+    const auto token = std::to_string(round + 1);
+    std::ofstream(request, std::ios::binary) << (valid ? token : "../" + token);
+    const int polls = blocked_polls(random);
+    blocked_rounds += polls > 0;
+    if (polls > 0) {
+      const Unreadable blocked(request);
+      ok &= Expect(!std::ifstream(request, std::ios::binary), where + "the request is still readable while blocked");
+      for (int poll = 0; poll < polls && ok; ++poll) {
+        ok &= Expect(!TakeRequest(request), where + "an unreadable request was taken");
+        ok &= Expect(std::filesystem::exists(request, error), where + "an unreadable request was removed");
+      }
+    }
+    const auto taken = TakeRequest(request);
+    ok &= Expect(taken == (valid ? std::optional<std::string>(token) : std::nullopt),
+                 where + "got '" + taken.value_or("<none>") + "' after " + std::to_string(polls) + " blocked polls");
+    ok &= Expect(!std::filesystem::exists(request, error), where + "the request stayed after it was read");
+    ok &= Expect(!TakeRequest(request), where + "the request was taken twice");
+  }
+  ok &= Expect(blocked_rounds > kDeliveryRounds / 4, "too few blocked deliveries");
+  std::filesystem::remove_all(directory, error);
+  return ok;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -132,6 +218,7 @@ int main(int argc, char** argv) {
   std::mt19937 random(seed);
   bool ok = ImagesRoundTrip(random);
   ok &= RequestsMatchTheirSpec(random);
+  ok &= RequestsAreNeverLost(random, seed);
   if (!ok) {
     std::cerr << "seed " << seed << '\n';
     return 1;

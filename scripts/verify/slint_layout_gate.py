@@ -35,7 +35,7 @@ SLINT_REQUIRE = re.compile(r'add_requires\("slint ([0-9][0-9.]*)"')
 COMPILER_FLAGS = ["--style", "fluent-light", "--embed-resources=embed-files", "--cpp-namespace", "crossdesk::ui"]
 GENERATED_SPLIT = 4
 TEST_INCLUDES = ["apps/desktop/src/gui", "apps/desktop/src/gui/assets/fonts", "apps/desktop/src/gui/assets/localization",
-                 "apps/desktop/src/network/lan"]
+                 "apps/desktop/src/network/lan", "libs/wake/include"]
 TEST_SUPPORT = "apps/desktop/tests/slint_layout_test_support.h"
 DISPLAY_CASE = re.compile(r'\{"([^"\s]+)",\s*[0-9.]+f,')
 # Mỗi dòng: tên test trong apps/desktop/tests, dòng phải có trong stdout khi đạt, biến môi trường chọn
@@ -50,6 +50,9 @@ LAYOUT_TESTS = [
      "Settings row buttons fit and center at every scale and language, and Escape still closes Settings "
      "after a click on them.",
      "CROSSDESK_SETTINGS_DISPLAY"),
+    ("slint_wake_dialog_layout_test",
+     "The wake dialog and the Wake menu item fit and take Enter, Esc and Tab at every scale and language.",
+     "CROSSDESK_WAKE_DIALOG_DISPLAY"),
     ("slint_popup_render_test", "Slint popup rendering and local input passed.", None),
     ("slint_ui_smoke_test", "Slint UI smoke test passed.", None),
 ]
@@ -123,6 +126,10 @@ def build_test(compiler, root, package, work, objects, name):
     command += [str(item) for item in objects]
     command += [f"-I{path}" for path in [work, package / "include" / "slint", package / "include"]]
     command += [f"-I{root / item}" for item in TEST_INCLUDES]
+    # Header của libs/wake đọc hồ sơ JSON; thiếu package này thì chỉ test hộp thoại đánh thức lỗi biên dịch.
+    json_include = gates.find_nlohmann_include()
+    if json_include:
+        command += ["-isystem", str(json_include)]
     command += [f"-L{package / 'lib'}", "-lslint_cpp", f"-Wl,-rpath,{package / 'lib'}", "-o", str(output)]
     if sys.platform == "darwin":
         command += ["-framework", "CoreFoundation"]

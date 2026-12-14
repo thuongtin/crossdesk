@@ -4,7 +4,7 @@
 
 Start with [download and installation](../README_EN.md#download). This guide covers connections and everyday controls. Some new features may not be included in released packages; check the notes for your version.
 
-[Installation and permissions](#installation) · [Quick start](#quick-start) · [Direct IP](#lan-direct) · [Trusted devices](#trusted-devices) · [DeskHub](#deskhub) · [Session controls](#session) · [Settings and updates](#settings) · [Mobile touch controls](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows unattended access](#windows-service) · [Self-hosting](#self-hosting)
+[Installation and permissions](#installation) · [Quick start](#quick-start) · [Direct IP](#lan-direct) · [Trusted devices](#trusted-devices) · [Wake a sleeping computer](#wake-on-lan) · [DeskHub](#deskhub) · [Session controls](#session) · [Settings and updates](#settings) · [Mobile touch controls](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows unattended access](#windows-service) · [Self-hosting](#self-hosting)
 
 <a id="installation"></a>
 
@@ -58,7 +58,7 @@ This quits CrossDesk if it is running, then removes the app, the update helper, 
 1. **Prepare the host.** Install and run CrossDesk on the computer to control and select ID mode. Wait for the bottom status bar to show that the server is connected. Share the **Local ID** and **Password** shown under **Local Desktop** with the controller.
 2. **Enter the remote ID.** On the controlling computer, enter the host's **9-digit ID** in **Remote Desktop → Remote ID**, then click **Connect**.
 3. **Verify the password.** Enter the host's current connection password when prompted and confirm. Select **Remember password** if you want to save it.
-4. **View recent connections.** Use the buttons beside **Recent Connections** to switch between outgoing and incoming connections. The outgoing list opens by default and lets you reconnect, rename devices, edit groups, or remove records. The incoming list shows who connected to this computer and when. Each card shows the controller’s ID or, for direct IP connections, the source IP address. A new connection from the same source updates its card. Use **…** to rename or delete the record.
+4. **View recent connections.** Use the buttons beside **Recent Devices** to switch between outgoing and incoming connections. The outgoing list opens by default and lets you reconnect, rename devices, edit groups, or remove records. The incoming list shows who connected to this computer and when. Each card shows the controller’s ID or, for direct IP connections, the source IP address. A new connection from the same source updates its card. Use **…** to rename or delete the record.
 
 The eye button shows or hides the local password, the refresh button generates a new random password, and the pencil button lets you edit it. Passwords use **6 ASCII letters or digits**. Stay connected to the server when editing or refreshing a password. Wait for the change to succeed and the client to reconnect, then copy the current password. Controllers that saved the old password must enter it again.
 
@@ -138,7 +138,7 @@ Click **DeskHub** at the top left of the main window to open a separate window. 
 
 **Group control:** click **Group control** in the enlarged view to mirror input from the current device to **all connected devices**, including other groups, pages, and connections not displayed in the wall. The scope is independent of the batch selection. Devices receive the same coordinates and keys without additional scaling for different screen sizes. Releasing control also ends group control.
 
-DeskHub connections are muted by default. Enable sound with **Select → More → Unmute**. The bottom **Network** button shows direct / relay mode, encryption, receive/send rates, video latency, packet loss, resolution, and frame rate for all connected devices. For the full single-session toolbar, including display switching and privacy screens, click a connected device under **Recent Connections** in the main window to open its separate session window.
+DeskHub connections are muted by default. Enable sound with **Select → More → Unmute**. The bottom **Network** button shows direct / relay mode, encryption, receive/send rates, video latency, packet loss, resolution, and frame rate for all connected devices. For the full single-session toolbar, including display switching and privacy screens, click a connected device under **Recent Devices** in the main window to open its separate session window.
 
 **Closing DeskHub disconnects all remote devices and closes session windows sharing those connections; minimizing it keeps connections open.** The disconnect scope includes all groups and pages, regardless of selection. See the [DeskHub guide](deskhub.md) (Vietnamese) for further controls, preview behavior, and compatibility details.
 
@@ -410,6 +410,54 @@ The archive contains unredacted logs. Review them before sending the archive to 
 If the computer enables **Only allow trusted devices**, first copy the controller’s pairing information, add it to the computer’s trusted list, and compare fingerprints. On desktop, open **Settings → General → Privacy → Trusted devices → Manage**; on iOS, Android, and HarmonyOS mobile, open **Settings → This device’s pairing info**. The connection password is still required.
 
 Check that every controller you intend to use supports pairing before enabling the restriction. The current CLI and MCP, which uses the CLI to connect, cannot access a host with this restriction enabled. See the [pairing and migration guide](CONNECTIONS.md#trusted-devices) (Vietnamese).
+
+<a id="wake-on-lan"></a>
+
+## Wake a sleeping computer
+
+CrossDesk can wake a Windows PC or a Mac that is asleep. It sends a Wake-on-LAN signal on the computer’s own network. If you are on that network, your computer sends the signal itself. If you are elsewhere, CrossDesk asks another of your computers that is online on that network to send it, so no router port has to be opened.
+
+### Prepare once
+
+1. **Turn on Wake-on-LAN** on the computer you want to wake, using the [system settings](#wake-on-lan-system) below.
+2. **Let it trust your computer.** On the computer you want to wake, open **Settings → General → Privacy → Trusted devices → Manage** and add the pairing information of the computer you sit at. You do not have to turn on **Only allow trusted devices**.
+3. **Connect to it once** by device ID while it is on, with both computers on a version that supports waking. It then shares the address of its network card with your computer. CrossDesk shares this address only with trusted devices, never shows it in the app and never writes it to logs.
+4. **To wake it from another network**, choose a helper: a computer on the same network that stays on. Select **Remember password** for it and make sure that:
+   - the helper trusts the computer you sit at;
+   - the helper knows the computer you want to wake: either add that computer’s pairing information to the helper’s trusted devices, or prepare the helper with steps 2 and 3 as well.
+
+### Wake it
+
+Under **Recent Devices**, open **…** on the card of an offline device and choose **Wake device**. The dialog shows who is sending the signal and waits up to three minutes for the device to come online. You can close the dialog to stop waiting. If the device does not wake up, the dialog says what to check, for example which helper refused and why.
+
+In the terminal, `crossdesk-cli wake <device ID>` does the same for a device on the network you are on. It uses the information saved by the CrossDesk app and cannot ask a helper. See the [CLI guide](../apps/cli/README.md) (Vietnamese).
+
+Good to know:
+
+- A helper only sends a wake signal, only to a computer it knows, and only a limited number of times. It cannot be used to send anything else.
+- CrossDesk connects to the helper in the background to ask, then disconnects. The helper treats this like any other connection: it appears in the incoming list, and options such as privacy mode or locking the screen when the connection ends still apply.
+- Devices added by IP address and DeskHub tiles do not offer **Wake device**. Find the device by its ID under **Recent Devices** instead.
+- If a device or a helper moves to another network, or you switch to another server in the settings, connect to it once more. CrossDesk then learns where it is now. Until then it does not ask a helper that has moved.
+- Wake-on-LAN has no reply. CrossDesk knows the device woke up only when it comes online.
+
+<a id="wake-on-lan-system"></a>
+
+### System settings for Wake-on-LAN
+
+**Mac.** The Mac must be asleep, not shut down, and plugged in. A network cable is the most reliable.
+
+- Desktop Mac: open **System Settings → Energy** and turn on **Wake for network access**.
+- MacBook: open **System Settings → Battery → Options…** and set **Wake for network access** to **Only on Power Adapter** or **Always**. Keep the lid open, or use an external display.
+
+**Windows.**
+
+1. In the BIOS/UEFI settings, turn on the option usually called **Wake on LAN**, **Wake on PCI-E** or **Power on by PCI-E**. Turn off **ErP** or **Deep Sleep** if your board has them, because they cut power to the network card.
+2. In **Device Manager → Network adapters**, open the properties of the card you use. On the **Power Management** tab, select **Allow this device to wake the computer** and **Only allow a magic packet to wake the computer**. On the **Advanced** tab, enable **Wake on Magic Packet** if it is listed.
+3. Let the PC **sleep** or **hibernate** instead of shutting it down. With **Fast Startup**, which Windows turns on by default, **Shut down** puts the PC in a state from which Windows [does not support Wake-on-LAN](https://learn.microsoft.com/en-us/troubleshoot/windows-client/setup-upgrade-and-drivers/wake-on-lan-feature). If you must wake it after a shutdown, turn off **Turn on fast startup (recommended)** in **Control Panel → Power Options → Choose what the power buttons do**. The network card and BIOS must then support waking a PC that is off.
+
+**Wi-Fi.** Many Wi-Fi cards cannot wake a computer, and some access points do not deliver the signal to sleeping devices. Use a network cable on the computer you want to wake when you can.
+
+**Linux.** CrossDesk shares and uses wake information on Linux too. Turn on Wake-on-LAN for the network card in your network settings or with `ethtool`.
 
 <a id="mobile-input"></a>
 

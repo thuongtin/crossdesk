@@ -3,98 +3,25 @@
 //
 // Dùng: wake_test [seed] [rounds]
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <map>
-#include <random>
 #include <set>
 #include <sstream>
 
 #include "wake_attempt.h"
+#include "wake_test_support.h"
 
-using namespace crossdesk::wake;
+using namespace wake_test;
 using nlohmann::json;
 
 // Ở wake_lan_test.cpp, tách riêng vì cần header socket của từng hệ điều hành.
 void TestLanIo();
+// Ở wake_manager_test.cpp: giao thức giữa nhiều máy, mô phỏng trong bộ nhớ.
+void TestManager();
+void SeededManager(wake_test::Rng& rng);
 
 namespace {
-
-std::uint64_t g_seed = 20261214;
-int g_round = -1;
-
-void Check(bool ok, const char* what, int line) {
-  if (ok) return;
-  std::cerr << "wake_test.cpp:" << line << ": " << what << " (seed " << g_seed << ", round " << g_round << ")\n";
-  std::exit(1);
-}
-#define CHECK(condition) Check((condition), #condition, __LINE__)
-
-class Rng {
- public:
-  explicit Rng(std::uint64_t seed) : engine_(seed) {}
-  // Số nguyên trong [low, high]. Không dùng std::uniform_int_distribution vì kết quả của nó khác
-  // nhau giữa các thư viện chuẩn, seed sẽ không tái hiện được trên máy khác.
-  std::int64_t In(std::int64_t low, std::int64_t high) {
-    return low + static_cast<std::int64_t>(engine_() % static_cast<std::uint64_t>(high - low + 1));
-  }
-  bool Chance(int percent) { return In(1, 100) <= percent; }
-  template <typename T>
-  const T& Pick(const std::vector<T>& items) {
-    return items[static_cast<std::size_t>(In(0, static_cast<std::int64_t>(items.size()) - 1))];
-  }
-
- private:
-  std::mt19937_64 engine_;
-};
-
-std::string Hex(std::uint64_t value, int width) {
-  char text[32];
-  std::snprintf(text, sizeof text, "%0*llx", width, static_cast<unsigned long long>(value));
-  return std::string(text).substr(0, static_cast<std::size_t>(width));
-}
-
-std::uint64_t Digest(std::string_view text, std::uint64_t salt) {
-  std::uint64_t hash = 14695981039346656037ull ^ salt;
-  for (const char c : text) hash = (hash ^ static_cast<std::uint8_t>(c)) * 1099511628211ull;
-  return hash;
-}
-
-// Chữ ký giả: tất định theo khoá và văn bản, đủ để mọi sửa đổi làm nó sai.
-std::string FakeSign(const std::string& key, std::string_view transcript) {
-  std::string signature;
-  for (std::uint64_t lane = 0; lane < 8; ++lane)
-    signature += Hex(Digest(key + "|" + std::string(transcript), lane * 7919 + 1), 16);
-  return signature;
-}
-bool FakeVerify(const std::string& key, std::string_view transcript, const std::string& signature) {
-  return signature == FakeSign(key, transcript);
-}
-
-std::string KeyOf(int device) {
-  std::string key;
-  for (int lane = 0; lane < 4; ++lane) key += Hex(Digest("key" + std::to_string(device), lane + 1), 16);
-  return key;
-}
-std::string IdOf(int device) { return "fake-device-" + std::to_string(device); }
-
-MacAddress MacOf(int value) {
-  return {0x02, 0x00, 0x5E, static_cast<std::uint8_t>(value >> 16), static_cast<std::uint8_t>(value >> 8),
-          static_cast<std::uint8_t>(value)};
-}
-
-WakeRecord Record(int device, const std::vector<LanInterface>& interfaces, std::int64_t issued_at = 1000) {
-  const auto key = KeyOf(device);
-  auto record = MakeRecord(IdOf(device), key, issued_at, interfaces,
-                           [&](std::string_view transcript) { return FakeSign(key, transcript); });
-  CHECK(record.has_value());
-  return *record;
-}
-
-LanInterface Interface(int mac, const char* address, int prefix, std::string tag, unsigned index = 1) {
-  return {index, MacOf(mac), *ParseIpv4(address), prefix, std::move(tag)};
-}
 
 void TestMacText() {
   const MacAddress mac{0x02, 0x00, 0x5E, 0xAB, 0x0C, 0xFF};
@@ -316,6 +243,9 @@ void TestMessages() {
     const auto result = ReadResultMessage(json::parse(ResultMessage({request.request_id, status}).dump()));
     CHECK(result && result->status == status && result->request_id == request.request_id);
   }
+  // Lý do nội bộ của máy yêu cầu mà lọt ra mạng thì thành lỗi gửi thông thường.
+  for (const auto status : {RelayStatus::kNotSupported, RelayStatus::kNoConnection})
+    CHECK(ReadResultMessage(ResultMessage({request.request_id, status}))->status == RelayStatus::kSendFailed);
   auto unknown = ResultMessage({request.request_id, RelayStatus::kSent});
   unknown["status"] = "from_the_future";
   CHECK(ReadResultMessage(unknown)->status == RelayStatus::kSendFailed);
@@ -424,10 +354,11 @@ void SeededRateLimiter(Rng& rng) {
 
 // Máy được nhờ: so quyết định với mô hình, và không bao giờ gửi tới MAC ngoài máy đích đã biết.
 void SeededRelayDecision(Rng& rng) {
-  const std::string requester = KeyOf(50);
+  const int target_key = static_cast<int>(rng.In(0, 2));
+  // Đôi khi máy yêu cầu tự ký hồ sơ "máy đích": khoá của nó được tin cậy, còn MAC thì tuỳ nó chọn.
+  const std::string requester = KeyOf(rng.Chance(10) ? target_key : 50);
   std::set<std::string> trusted;
   if (rng.Chance(80)) trusted.insert(requester);
-  const int target_key = static_cast<int>(rng.In(0, 2));
   auto record = Record(target_key, RandomInterfaces(rng, 1, 2), rng.In(1, 9));
   if (rng.Chance(40)) trusted.insert(record.public_key);
   RecordBook own;
@@ -437,7 +368,7 @@ void SeededRelayDecision(Rng& rng) {
     auto other = Record(rng.Chance(60) ? target_key : 7, RandomInterfaces(rng, 1, 2), rng.In(1, 9));
     other.device_id = record.device_id;
     stored = other;
-    CHECK(own.Put(other, true));
+    CHECK(own.Put(other));
   }
   const auto local = RandomInterfaces(rng, 0, 2);
   RateLimiter limiter;
@@ -446,23 +377,26 @@ void SeededRelayDecision(Rng& rng) {
   const auto decision = DecideRelay({"0123456789abcdef", record}, verified ? requester : "", is_trusted, own, local,
                                     limiter, 5000);
 
-  const bool known = trusted.count(record.public_key) || stored;
+  // Hồ sơ đã lưu chỉ làm chứng cho đúng khoá đã ký nó.
+  const bool same_key = stored && stored->public_key == record.public_key;
+  const bool known = trusted.count(record.public_key) || same_key;
   std::vector<std::pair<Ipv4Address, std::string>> networks;
   for (const auto& item : local) networks.emplace_back(item.address, item.gateway_tag);
-  if (!verified || !trusted.count(requester)) {
+  if (!verified || !trusted.count(requester) || record.public_key == requester) {
     CHECK(decision.status == RelayStatus::kNotAuthorized);
   } else if (!known) {
     CHECK(decision.status == RelayStatus::kUnknownTarget);
   } else {
-    const bool own_same_key = stored && stored->public_key == record.public_key;
-    const bool use_stored = own_same_key ? stored->issued_at > record.issued_at
-                                         : stored && !trusted.count(record.public_key);
-    const auto& used = use_stored ? *stored : record;
-    CHECK(decision.status ==
-          (ModelMatch(used.endpoints, networks) ? RelayStatus::kSent : RelayStatus::kNotSameLan));
-    for (const auto& send : decision.sends)
-      CHECK(std::any_of(used.endpoints.begin(), used.endpoints.end(),
-                        [&](const auto& endpoint) { return endpoint.mac == send.mac; }));
+    // Cùng khoá thì dùng card mạng của cả hai hồ sơ, bất kể `issued_at`: đồng hồ của máy đích có
+    // thể đã chạy lùi.
+    auto usable = record.endpoints;
+    if (same_key) usable.insert(usable.end(), stored->endpoints.begin(), stored->endpoints.end());
+    CHECK(decision.status == (ModelMatch(usable, networks) ? RelayStatus::kSent : RelayStatus::kNotSameLan));
+    std::set<std::string> expected, sent;
+    for (const auto& endpoint : usable)
+      if (ModelMatch({endpoint}, networks)) expected.insert(FormatMac(endpoint.mac));
+    for (const auto& send : decision.sends) sent.insert(FormatMac(send.mac));
+    CHECK(sent == expected);
   }
   CHECK(decision.sends.empty() == (decision.status != RelayStatus::kSent));
   if (decision.status == RelayStatus::kSent)
@@ -472,8 +406,17 @@ void SeededRelayDecision(Rng& rng) {
 
 void SeededRecordBook(Rng& rng) {
   RecordBook book;
-  std::map<std::string, WakeRecord> model;
+  // Cùng một ID ở hai máy chủ là hai máy khác nhau.
+  std::map<std::string, std::map<std::string, WakeRecord>> servers;
+  std::string server;
   for (int step = 0; step < 40; ++step) {
+    if (rng.Chance(15)) {
+      const auto next = rng.Chance(20) ? std::string() : ServerTag(static_cast<int>(rng.In(0, 2)));
+      CHECK(book.SelectServer(next) == (next != server));
+      server = next;
+    }
+    auto& model = servers[server];
+    CHECK(book.All() == model);
     if (rng.Chance(10)) {
       const auto id = IdOf(static_cast<int>(rng.In(0, 4)));
       CHECK(book.Remove(id) == (model.erase(id) != 0));
@@ -483,36 +426,74 @@ void SeededRecordBook(Rng& rng) {
     const auto key = KeyOf(rng.Chance(80) ? device : 20 + device);
     const auto made = MakeRecord(IdOf(device), key, rng.In(1, 9), RandomInterfaces(rng, 1, 2),
                                  [&](std::string_view transcript) { return FakeSign(key, transcript); });
-    const bool replace_key = rng.Chance(50);
+    // Hồ sơ mới nhận luôn thắng, kể cả khi ghi giờ cũ hơn hay của khoá khác.
     const auto it = model.find(made->device_id);
-    bool expected = true;
-    if (it != model.end())
-      expected = it->second.public_key == key ? made->issued_at >= it->second.issued_at && !(it->second == *made)
-                                              : replace_key;
-    CHECK(book.Put(*made, replace_key) == expected);
-    if (expected) model.insert_or_assign(made->device_id, *made);
+    CHECK(book.Put(*made) == (it == model.end() || !(it->second == *made)));
+    CHECK(!book.Put(*made));
+    model.insert_or_assign(made->device_id, *made);
   }
-  CHECK(book.All() == model);
   RecordBook loaded;
   CHECK(loaded.Load(book.Dump(), FakeVerify));
-  CHECK(loaded.All() == model);
-  if (!model.empty()) {
-    // Một mục hỏng chỉ mất chính nó.
-    auto document = json::parse(book.Dump());
-    document["records"][0]["issued_at"] = 77;
-    CHECK(loaded.Load(document.dump(), FakeVerify));
-    CHECK(loaded.All().size() == model.size() - 1);
+  // Sổ đọc lại vẫn đứng ở máy chủ đang chọn, và các máy chủ khác vẫn còn nguyên.
+  CHECK(loaded.All() == servers[server]);
+  std::size_t total = 0;
+  for (const auto& [tag, model] : servers) {
+    loaded.SelectServer(tag);
+    CHECK(loaded.All() == model);
+    total += model.size();
   }
-  for (const char* text : {"", "[]", "{}", "{\"version\":2,\"records\":[]}", "{\"version\":1,\"records\":{}}", "\xff"})
+  CHECK(loaded.Empty() == (total == 0) && book.Empty() == loaded.Empty());
+  if (total) {
+    // Một mục hỏng chỉ mất chính nó.
+    const auto field = rng.Chance(50) ? "issued_at" : "server";
+    auto document = json::parse(book.Dump());
+    const auto& broken = document["records"][0];
+    auto expected = servers;
+    expected[broken["server"].get<std::string>()].erase(broken["device_id"].get<std::string>());
+    document["records"][0][field] = 77;
+    CHECK(loaded.Load(document.dump(), FakeVerify));
+    for (const auto& [tag, model] : expected) {
+      loaded.SelectServer(tag);
+      CHECK(loaded.All() == model);
+    }
+  }
+  const auto before = loaded.Dump();
+  for (const char* text : {"", "[]", "{}", "{\"version\":2,\"server\":\"\",\"records\":[]}",
+                           "{\"version\":1,\"server\":\"\",\"records\":{}}", "{\"version\":1,\"records\":[]}",
+                           "{\"version\":1,\"server\":\"ABC\",\"records\":[]}", "\xff"})
     CHECK(!loaded.Load(text, FakeVerify));
+  CHECK(loaded.Dump() == before);
 }
 
 void TestRecordBookLimit() {
   RecordBook book;
   for (int i = 0; i < static_cast<int>(kMaxRecords) + 5; ++i)
-    CHECK(book.Put(Record(i, {Interface(i + 1, "192.0.2.17", 24, "")}, 1000 + i), false));
+    CHECK(book.Put(Record(i, {Interface(i + 1, "192.0.2.17", 24, "")}, 1000 + i)));
   CHECK(book.All().size() == kMaxRecords);
   CHECK(!book.Find(IdOf(0)) && !book.Find(IdOf(4)) && book.Find(IdOf(5)));
+  // Giới hạn tính chung mọi máy chủ: hồ sơ cũ nhất nhường chỗ, kể cả khi nó ở máy chủ khác.
+  CHECK(book.SelectServer(ServerTag(0)) && book.All().empty());
+  CHECK(book.Put(Record(0, {Interface(1, "192.0.2.17", 24, "")}, 1)) && book.All().size() == 1);
+  CHECK(book.SelectServer("") && book.All().size() == kMaxRecords - 1 && !book.Find(IdOf(5)));
+
+  // Sổ lớn nhất có thể vẫn lưu và đọc lại được trọn vẹn.
+  RecordBook full;
+  full.SelectServer(ServerTag(0));
+  std::vector<LanInterface> adapters;
+  for (int i = 0; i < static_cast<int>(kMaxEndpoints); ++i)
+    adapters.push_back(Interface(i + 1, ("192.168.1" + std::to_string(10 + i) + ".129").c_str(), 25, "ffff"));
+  for (int i = 0; i < static_cast<int>(kMaxRecords); ++i) {
+    const auto key = KeyOf(i);
+    const auto id = std::string(60, 'x') + Hex(static_cast<std::uint64_t>(i), 4);
+    const auto record = MakeRecord(id, key, INT64_MAX - i, adapters,
+                                   [&](std::string_view transcript) { return FakeSign(key, transcript); });
+    CHECK(record && record->endpoints.size() == kMaxEndpoints && full.Put(*record));
+  }
+  const auto text = full.Dump();
+  CHECK(text.size() <= kMaxBookSize);
+  RecordBook loaded;
+  CHECK(loaded.Load(text, FakeVerify) && loaded.All() == full.All());
+  CHECK(!loaded.Load(text + std::string(kMaxBookSize, ' '), FakeVerify) && loaded.All() == full.All());
 }
 
 // Mọi thứ tự sự kiện: gói trực tiếp hỏng, máy nhờ từ chối, trả lời muộn, im lặng, huỷ, trực tuyến.
@@ -531,14 +512,17 @@ void SeededAttempt(Rng& rng) {
   std::string asking;
   std::int64_t asked_at = 0;
   std::set<std::string> refused;
+  std::string last_refusal;
+  auto reason = RelayStatus::kSendFailed;
   std::size_t next_relay = 0;
   std::map<WakeAction::Kind, std::int64_t> last;
   for (int step = 0; step < 400 && attempt.state() == State::kRunning; ++step) {
     now += rng.Chance(10) ? rng.In(1000, 40'000) : rng.In(0, 2000);
     if (!asking.empty() && now - asked_at >= timing.relay_answer_ms) {
       refused.insert(asking);
+      last_refusal = std::exchange(asking, {});
+      reason = RelayStatus::kNoConnection;
       ++next_relay;
-      asking.clear();
     }
     for (const auto& action : attempt.Tick(now)) {
       CHECK(now - start < timing.timeout_ms);
@@ -589,19 +573,26 @@ void SeededAttempt(Rng& rng) {
         refused.insert(relay);
         ++next_relay;
         CHECK(attempt.sent_through() == through);
+        if (now - asked_at >= timing.relay_answer_ms) {
+          last_refusal = relay;
+          reason = RelayStatus::kNoConnection;
+        }
       } else if (status == RelayStatus::kSent) {
         any_sent = true;
         CHECK(attempt.sent_through() == relay);
       } else {
         refused.insert(relay);
         ++next_relay;
-        CHECK(attempt.has_refusal() && attempt.refusal() == status);
+        last_refusal = relay;
+        reason = status;
       }
     }
     if (attempt.state() == State::kRunning && rng.Chance(1)) {
       if (rng.Chance(50)) attempt.OnTargetOnline(), online = true;
       else attempt.Cancel(), cancelled = true;
     }
+    // Giao diện gọi tên máy từ chối gần nhất cùng đúng lý do của nó.
+    CHECK(attempt.refused_by() == last_refusal && (last_refusal.empty() || attempt.refusal() == reason));
     CHECK(attempt.RemainingMs(now) >= 0 && attempt.RemainingMs(now) <= timing.timeout_ms);
   }
   // Luôn kết thúc, và kết quả khớp với điều đã xảy ra.
@@ -676,6 +667,7 @@ int main(int argc, char** argv) {
   TestAttemptWithoutAnyWay();
   TestLateRelayResult();
   TestLanIo();
+  TestManager();
   Rng rng(g_seed);
   for (g_round = 0; g_round < rounds; ++g_round) {
     SeededAddresses(rng);
@@ -687,6 +679,7 @@ int main(int argc, char** argv) {
       SeededRateLimiter(rng);
       SeededRecordBook(rng);
     }
+    if (g_round % 4 == 0) SeededManager(rng);
   }
   std::cout << "wake: rules, parsing and " << rounds << " seeded rounds passed (seed " << g_seed << ")\n";
 }

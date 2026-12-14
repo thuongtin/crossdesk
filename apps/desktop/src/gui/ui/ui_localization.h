@@ -115,6 +115,11 @@ inline int ApplyMainWindowStrings(
   trust.set_trust(Text(localization::Literal("信任此设备", language)));
   trust.set_remove(Text(localization::Literal("移除信任", language)));
   trust.set_close(Text(localization::message_close[language]));
+  auto& wake = window->global<ui::WakeStrings>();
+  wake.set_wake(Text(localization::Literal("唤醒设备", language)));
+  wake.set_needs_id(Text(localization::Literal("只能唤醒通过 ID 连接的设备", language)));
+  wake.set_already_online(Text(localization::Literal("设备已在线", language)));
+  wake.set_needs_record(Text(localization::Literal("请先在该设备开机时连接一次，并让它信任本机", language)));
   auto& feedback = window->global<ui::FeedbackStrings>();
   feedback.set_title(Text(localization::Literal("反馈与建议", language)));
   feedback.set_copy_diagnostics(Text(localization::Literal("复制诊断信息", language)));

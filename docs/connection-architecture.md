@@ -256,6 +256,18 @@ Chỉ xóa bộ nhớ đệm ID/mật khẩu thường không xóa khóa riêng,
 
 Mã tương ứng: [chữ ký thiết bị và lưu danh sách](../apps/desktop/src/gui/runtime/trusted_devices.cpp), [xác thực và cấp quyền tầng ứng dụng](../apps/desktop/src/gui/runtime/device_trust_runtime.cpp), [trạng thái kết nối và vòng đời xác thực](../apps/desktop/src/gui/runtime/peer_event_handler.cpp).
 
+### Đánh thức máy qua LAN (Wake-on-LAN)
+
+Server signaling không tham gia: mọi thông điệp `wake_*` đi trên kênh dữ liệu đáng tin cậy của một phiên CrossDesk bình thường. Một máy có thể giữ cả ba vai:
+
+- **Máy đích** ký hồ sơ đánh thức của mình (ID, khóa công khai, MAC, mạng con và nhãn router của từng card mạng vật lý) bằng khóa thiết bị, rồi chỉ gửi cho máy điều khiển vừa chứng minh khóa trong phiên này và có trong danh sách tin cậy.
+- **Máy điều khiển** kiểm chữ ký, lưu hồ sơ trong `wake/devices.json` ở thư mục cấu hình (chỉ tài khoản hiện tại đọc được). Khi đánh thức, nó tự gửi nếu cùng mạng; nếu không, nó mở ngầm một phiên tới máy khác đang trực tuyến có mật khẩu đã nhớ và gửi `wake_request` kèm hồ sơ.
+- **Máy được nhờ** chỉ gửi khi bên yêu cầu đã chứng minh khóa và được tin cậy, hồ sơ có chữ ký đúng của một khóa nó đã biết, máy đích cùng mạng với nó và chưa vượt giới hạn tần suất. Khi chính nó cũng có hồ sơ của máy đích, nó gửi tới card mạng của cả hai hồ sơ; không so giờ ký, vì đồng hồ của máy đích có thể từng chạy sai. Nó luôn tự dựng magic packet từ MAC trong hồ sơ, bên yêu cầu không gửi được nội dung tùy ý.
+
+Nhãn router là giá trị băm 16 bit của MAC gateway, để hai nhà cùng dùng `192.168.1.0/24` không bị coi là một mạng. Khả năng được khai báo trong thông tin máy (`host_info`) và thông tin máy điều khiển; máy không khai báo thì không bao giờ nhận thông điệp `wake_*`, nên phiên bản cũ, bản upstream và ứng dụng di động hoạt động như trước. Trên Windows, dịch vụ giữ vai máy đích và máy được nhờ, giao diện giữ vai máy điều khiển và chép sổ hồ sơ sang dịch vụ. Địa chỉ MAC không bao giờ được ghi vào nhật ký.
+
+Mã tương ứng: [giao thức và gói tin](../libs/wake), [nối vào phiên của ứng dụng](../apps/desktop/src/gui/runtime/wake_runtime.cpp).
+
 ## 5. Tái sử dụng runtime, luồng và đóng
 
 ```mermaid

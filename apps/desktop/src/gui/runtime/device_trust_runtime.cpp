@@ -1,3 +1,4 @@
+#include "runtime/device_trust_message.h"
 #include "runtime/gui_runtime.h"
 
 #ifdef _WIN32
@@ -54,6 +55,8 @@ bool GuiRuntime::BeginControllerTrust(const std::string& id, PeerEventHandler* e
   state.locked_on_connect = !state.locked_session.empty();
 #endif
   state.pending = required;
+  // The viewer's first HostInfo may have arrived before this connection was recorded.
+  state.capable = wake_ && wake_->Supports(wake::PeerRole::kController, id, events);
   state.deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
   try {
     if (!trusted_devices_) {
@@ -70,11 +73,12 @@ bool GuiRuntime::BeginControllerTrust(const std::string& id, PeerEventHandler* e
   return !required;
 }
 
-void GuiRuntime::ForgetControllerTrust(const std::string& id, PeerEventHandler* events) {
+bool GuiRuntime::ForgetControllerTrust(const std::string& id, PeerEventHandler* events) {
   std::lock_guard lock(controller_trust_mutex_);
   const auto it = controller_trust_.find(id);
-  if (it != controller_trust_.end() && it->second.events == events)
-    controller_trust_.erase(it);
+  if (it == controller_trust_.end() || it->second.events != events) return false;
+  controller_trust_.erase(it);
+  return true;
 }
 
 int GuiRuntime::SendTrustMessage(const std::string& id, const nlohmann::json& message) {
@@ -87,8 +91,8 @@ int GuiRuntime::SendTrustMessage(const std::string& id, const nlohmann::json& me
 
 bool GuiRuntime::HandleDeviceTrustMessage(const std::string& id, PeerEventHandler* events,
                                          const char* data, size_t size) {
-  if (!data || size > 4096) return false;
-  const auto message = nlohmann::json::parse(data, data + size, nullptr, false);
+  if (!data) return false;
+  const auto message = ReadDeviceTrustMessage({data, size});
   if (!message.is_object()) return false;
   const auto type_it = message.find("type");
   if (type_it == message.end()) return false;
@@ -105,6 +109,7 @@ bool GuiRuntime::HandleDeviceTrustMessage(const std::string& id, PeerEventHandle
             control_data_label_.c_str(), wire.data(), wire.size());
       }
     }
+    ReceiveWakePeerInfo(id, events, message);
     // Advertise through an existing message so disabled restrictions send no
     // unfamiliar protocol messages to legacy clients. Retain only bounded,
     // inert metadata until the connection's proof has been accepted.

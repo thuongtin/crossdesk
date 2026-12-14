@@ -24,7 +24,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  14 Bản build kiểm thử đụng CrossDesk đã cài,     -> test-profile-wiring, slint-expand-action,
     hoặc UI hỏng mà không ai biết                   gui-smoke-fuzz, gui-window-capture,
                                                     win-activation-guard (gui_smoke_gates.py)
- 16 Gói đánh thức sai, máy nhờ bị lợi dụng        -> wake-packets (wake_gates.py)
+ 16 Gói đánh thức sai, máy nhờ bị lợi dụng        -> wake-packets, wake-desktop (wake_gates.py)
  18 Hai bản app không nối được với nhau, không    -> release-smoke-wiring, release-smoke
     thấy hình, input hay clipboard                   (release_smoke_gates.py)
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)

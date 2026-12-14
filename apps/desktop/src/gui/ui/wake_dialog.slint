@@ -1,0 +1,121 @@
+import { DialogSurface } from "common.slint";
+import { PostcardButton } from "postcard_button.slint";
+import { Palette, Space, Type } from "design_tokens.slint";
+
+export global WakeStrings {
+    in property <string> wake: "Wake device";
+    in property <string> needs-id: "Only devices connected by ID can be woken";
+    in property <string> already-online: "This device is already online";
+    in property <string> needs-record: "Connect once while the device is on and let it trust this device";
+}
+
+export struct WakeStatus {
+    open: bool,
+    running: bool,
+    device: string,
+    title: string,
+    message: string,
+    hint: string,
+    remaining: string,
+    progress: float,
+    // Nhãn của nút chính; để trống thì chỉ có nút đóng.
+    action: string,
+    close: string,
+}
+
+// Tiến độ và kết quả của một lần đánh thức máy. Chiều cao theo nội dung: lý do từ chối và lời khuyên
+// dài ngắn khác nhau theo ngôn ngữ. Bấm ra ngoài không đóng vì đóng nghĩa là dừng lần thử.
+export component WakeDialog inherits Rectangle {
+    in property <WakeStatus> status;
+    callback closed;
+    callback action;
+    background: Palette.scrim;
+
+    TouchArea { scroll-event(event) => { accept } }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.closed(); return accept; }
+            if event.text == Key.Return && root.status.action != "" { root.action(); return accept; }
+            // Giữ Tab trong hộp thoại.
+            if event.text == Key.Tab || event.text == Key.Backtab {
+                if close-button.has-focus && action-button.visible { action-button.focus(); } else { close-button.focus(); }
+                return accept;
+            }
+            return reject;
+        }
+        DialogSurface {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(420px, parent.width - 40px);
+            height: content.preferred-height;
+            TouchArea { scroll-event(event) => { accept } }
+            content := VerticalLayout {
+                padding: Space.xxl;
+                spacing: Space.lg;
+                VerticalLayout {
+                    spacing: Space.xs;
+                    Text {
+                        text: root.status.title;
+                        color: Palette.text;
+                        font-size: Type.title;
+                        font-weight: Type.semibold;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.status.device;
+                        color: Palette.text-muted;
+                        font-size: Type.control;
+                        overflow: elide;
+                    }
+                }
+                if root.status.message != "": Text {
+                    text: root.status.message;
+                    color: Palette.text;
+                    font-size: Type.control;
+                    wrap: word-wrap;
+                }
+                if root.status.running: VerticalLayout {
+                    spacing: Space.sm;
+                    Rectangle {
+                        height: 4px;
+                        background: Palette.divider;
+                        Rectangle {
+                            x: 0px;
+                            width: parent.width * clamp(root.status.progress, 0, 1);
+                            background: Palette.accent;
+                        }
+                    }
+                    Text {
+                        text: root.status.remaining;
+                        color: Palette.text-muted;
+                        font-size: Type.body;
+                    }
+                }
+                if root.status.hint != "": Text {
+                    text: root.status.hint;
+                    color: Palette.text-muted;
+                    font-size: Type.control;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    height: action-button.height;
+                    action-button := PostcardButton {
+                        x: parent.width - self.width;
+                        visible: root.status.action != "";
+                        width: max(96px, self.content-width);
+                        text: root.status.action;
+                        primary: true;
+                        clicked => { root.action(); }
+                    }
+                    close-button := PostcardButton {
+                        x: (action-button.visible ? action-button.x - Space.sm : parent.width) - self.width;
+                        width: max(96px, self.content-width);
+                        text: root.status.close;
+                        clicked => { root.closed(); }
+                    }
+                }
+            }
+        }
+    }
+}

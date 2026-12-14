@@ -24,6 +24,13 @@ bool IsDeviceId(std::string_view id) {
 
 bool IsGatewayTag(std::string_view tag) { return tag.empty() || IsLowerHex(tag, 4); }
 
+// Máy chủ của một mục hay của cả sổ; nullopt khi thiếu hoặc sai dạng.
+std::optional<std::string> ServerOf(const json& value) {
+  if (!value.is_object() || !value.contains("server") || !value["server"].is_string()) return std::nullopt;
+  auto server = value["server"].get<std::string>();
+  return server.empty() || IsLowerHex(server, 64) ? std::optional(std::move(server)) : std::nullopt;
+}
+
 json EndpointToJson(const LanEndpoint& endpoint) {
   return {{"mac", FormatMac(endpoint.mac)},
           {"network", FormatIpv4(endpoint.network)},
@@ -161,48 +168,78 @@ std::vector<LocalSend> PlanLocalSends(const WakeRecord& target, const std::vecto
   return sends;
 }
 
-bool RecordBook::Put(const WakeRecord& record, bool replace_key) {
-  const auto it = records_.find(record.device_id);
-  if (it == records_.end()) {
-    if (records_.size() >= kMaxRecords) {
-      const auto oldest = std::min_element(records_.begin(), records_.end(), [](const auto& a, const auto& b) {
-        return a.second.issued_at < b.second.issued_at;
-      });
-      records_.erase(oldest);
-    }
-    records_.emplace(record.device_id, record);
-    return true;
-  }
-  const bool same_key = it->second.public_key == record.public_key;
-  if (same_key ? record.issued_at < it->second.issued_at || record == it->second : !replace_key) return false;
-  it->second = record;
+bool RecordBook::SelectServer(const std::string& server) {
+  if (server == server_) return false;
+  if (All().empty()) servers_.erase(server_);
+  server_ = server;
+  servers_.try_emplace(server_);
   return true;
 }
 
-bool RecordBook::Remove(const std::string& device_id) { return records_.erase(device_id) != 0; }
+bool RecordBook::Empty() const {
+  return std::all_of(servers_.begin(), servers_.end(), [](const auto& item) { return item.second.empty(); });
+}
+
+bool RecordBook::Put(const WakeRecord& record) {
+  auto& records = servers_.at(server_);
+  const auto it = records.find(record.device_id);
+  if (it != records.end()) {
+    if (record == it->second) return false;
+    it->second = record;
+    return true;
+  }
+  std::size_t total = 0;
+  Records* oldest = nullptr;
+  Records::iterator evicted;
+  for (auto& [server, stored] : servers_)
+    for (auto item = stored.begin(); item != stored.end(); ++item, ++total)
+      if (!oldest || item->second.issued_at < evicted->second.issued_at) {
+        oldest = &stored;
+        evicted = item;
+      }
+  if (total >= kMaxRecords) oldest->erase(evicted);
+  records.emplace(record.device_id, record);
+  return true;
+}
+
+bool RecordBook::Remove(const std::string& device_id) { return servers_.at(server_).erase(device_id) != 0; }
 
 const WakeRecord* RecordBook::Find(const std::string& device_id) const {
-  const auto it = records_.find(device_id);
-  return it == records_.end() ? nullptr : &it->second;
+  const auto it = All().find(device_id);
+  return it == All().end() ? nullptr : &it->second;
 }
 
 std::string RecordBook::Dump() const {
   auto records = json::array();
-  for (const auto& [id, record] : records_) records.push_back(RecordToJson(record));
-  return json{{"version", kRecordVersion}, {"records", std::move(records)}}.dump();
+  for (const auto& [server, stored] : servers_)
+    for (const auto& [id, record] : stored) {
+      records.push_back(RecordToJson(record));
+      records.back()["server"] = server;
+    }
+  return json{{"version", kRecordVersion}, {"server", server_}, {"records", std::move(records)}}.dump();
 }
 
 bool RecordBook::Load(std::string_view text, const SignatureCheck& check) {
+  if (text.size() > kMaxBookSize) return false;
   const auto document = json::parse(text.begin(), text.end(), nullptr, false);
   if (!document.is_object() || !document.contains("records") || !document["records"].is_array() ||
       document.value("version", json{}) != kRecordVersion)
     return false;
-  std::map<std::string, WakeRecord> loaded;
+  const auto server = ServerOf(document);
+  if (!server) return false;
+  std::map<std::string, Records> loaded;
+  loaded.try_emplace(*server);
+  std::size_t total = 0;
   for (const auto& item : document["records"]) {
-    if (loaded.size() >= kMaxRecords) break;
-    if (auto record = RecordFromJson(item, check)) loaded.insert_or_assign(record->device_id, std::move(*record));
+    if (total >= kMaxRecords) break;
+    const auto owner = ServerOf(item);
+    auto record = owner ? RecordFromJson(item, check) : std::nullopt;
+    if (!record) continue;
+    const auto id = record->device_id;
+    total += loaded[*owner].insert_or_assign(id, std::move(*record)).second;
   }
-  records_ = std::move(loaded);
+  servers_ = std::move(loaded);
+  server_ = *server;
   return true;
 }
 
