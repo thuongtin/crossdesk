@@ -11,6 +11,9 @@
 #   scripts/verify_local.sh mac wsl             # chỉ những máy được nêu
 #   scripts/verify_local.sh mac --artefacts build/macosx/arm64/release/CrossDesk.app
 #   scripts/verify_local.sh --long              # test có seed chạy nhiều seed hơn (vài phút)
+#   scripts/verify_local.sh mac --gui build/macosx/arm64/release/crossdesk
+#   scripts/verify_local.sh windows --windows-gui C:/build/x/build/windows/x64/release/crossdesk.exe
+#                                               # thêm fuzzer GUI có seed trên bản build đã dựng sẵn
 #
 # Máy xa lấy từ các khoá CROSSDESK_RELEASE_{WINDOWS,LINUX}_SSH[_PORT] trong release.env (chỉ đọc
 # đúng các khoá đó, không source cả tệp), hoặc ghi đè bằng biến môi trường:
@@ -29,13 +32,15 @@ die() {
 }
 
 usage() {
-  sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
 TARGETS=()
 ARTEFACTS=()
 LONG_MODE=()
+GUI_BINARY=""
+WINDOWS_GUI=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     mac | macos) TARGETS+=(mac) ;;
@@ -47,6 +52,16 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --long) LONG_MODE=(--long) ;;
+    --gui)
+      [[ $# -ge 2 ]] || die "--gui needs the path of a macOS build"
+      GUI_BINARY="$2"
+      shift
+      ;;
+    --windows-gui)
+      [[ $# -ge 2 ]] || die "--windows-gui needs the path of crossdesk.exe on the Windows machine"
+      WINDOWS_GUI="$2"
+      shift
+      ;;
     -h | --help) usage 0 ;;
     *) die "unknown argument: $1" ;;
   esac
@@ -56,6 +71,18 @@ done
 if [[ ${#ARTEFACTS[@]} -gt 0 && " ${TARGETS[*]} " != *" mac "* ]]; then
   # Artefact chỉ được quét trên Mac này; bỏ qua lặng lẽ sẽ cho ALL OK mà chưa quét gì.
   die "--artefacts is scanned on this Mac only: add the mac target (scripts/verify_local.sh mac --artefacts <path>)"
+fi
+# Cờ GUI không có máy đích tương ứng thì lượt chạy sẽ báo đạt mà fuzzer chưa chạy: từ chối luôn.
+if [[ -n "$GUI_BINARY" ]]; then
+  [[ " ${TARGETS[*]} " == *" mac "* ]] || die "--gui runs on this Mac only: add the mac target"
+  [[ -f "$GUI_BINARY" ]] || die "--gui: no such file: $GUI_BINARY"
+  GUI_BINARY="$(cd "$(dirname "$GUI_BINARY")" && pwd)/$(basename "$GUI_BINARY")"
+fi
+if [[ -n "$WINDOWS_GUI" ]]; then
+  [[ " ${TARGETS[*]} " == *" windows "* ]] || die "--windows-gui runs on the Windows machine only: add the windows target"
+  # Lệnh tới máy Windows đi qua cmd.exe trong đúng một cặp nháy kép: chỉ nhận đường dẫn không khoảng trắng.
+  [[ "$WINDOWS_GUI" == [A-Za-z]:/*.exe && "$WINDOWS_GUI" != *[\ \"\'\&\|\<\>^%]* ]] ||
+    die "--windows-gui must look like C:/.../crossdesk.exe (forward slashes, no spaces)"
 fi
 
 # Đọc một khoá trong release.env mà không chạy tệp đó; bỏ một cặp nháy bao ngoài nếu có.
@@ -128,6 +155,9 @@ record() {
   if [[ "$platform" == macos && ${#ARTEFACTS[@]} -gt 0 ]]; then
     extra=(--expect-artefacts)
   fi
+  if [[ ( "$platform" == macos && -n "$GUI_BINARY" ) || ( "$platform" == windows && -n "$WINDOWS_GUI" ) ]]; then
+    extra+=(--expect-gui)
+  fi
   set +e
   verdict="$("$PYTHON" -B "$ROOT/scripts/verify/run_checks.py" --validate "$log" --platform "$platform" \
     --token "$token" "${extra[@]+"${extra[@]}"}" "${LONG_MODE[@]+"${LONG_MODE[@]}"}")"
@@ -153,6 +183,9 @@ run_mac() {
   for item in "${ARTEFACTS[@]+"${ARTEFACTS[@]}"}"; do
     args+=(--artefacts "$item")
   done
+  if [[ -n "$GUI_BINARY" ]]; then
+    args+=(--gui-binary "$GUI_BINARY")
+  fi
   echo "== macos (this Mac)"
   set +e
   CROSSDESK_VERIFY_COMMIT="$COMMIT" bash "$ROOT/scripts/verify/run_checks.sh" "${args[@]}" </dev/null 2>&1 | tee "$log"
@@ -184,7 +217,7 @@ run_windows() {
     ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" "mkdir $win_run" &&
       scp -q "${SSH_COMMON[@]}" -P "$port" "$TREE_ARCHIVE" "$ROOT/scripts/verify/remote_run.sh" "$host:$run/" </dev/null &&
       ssh -n "${SSH_COMMON[@]}" -p "$port" "$host" \
-        "\"$bash_path\" -l $posix/remote_run.sh $posix $token $COMMIT windows ${LONG_MODE[*]+${LONG_MODE[*]}}"
+        "\"$bash_path\" -l $posix/remote_run.sh $posix $token $COMMIT windows ${LONG_MODE[*]+${LONG_MODE[*]}}${WINDOWS_GUI:+ --gui-binary $WINDOWS_GUI}"
   } 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}
   set -e

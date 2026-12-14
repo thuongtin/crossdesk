@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include "common/test_profile.h"
 #include "rd_log.h"
 
 #include <ApplicationServices/ApplicationServices.h>
@@ -54,6 +55,8 @@ void OpenPrivacyPreferences(const char *pane) {
 } // namespace
 
 void GuiRuntime::StartMacPermissionMigration(bool retry) {
+  // Permission grants belong to the installed app; a test build never resets them.
+  if (platform::TestProfileActive()) return;
   if (mac_permission_migration_task_.valid()) return;
   mac_permission_migration_failed_ = false;
   try {

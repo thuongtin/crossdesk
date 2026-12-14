@@ -1,23 +1,35 @@
 #!/usr/bin/env bash
 # Chạy trên máy từ xa (Windows qua Git Bash, hoặc WSL): giải nén cây mã vừa gửi lên rồi chạy kiểm tra.
-# Cách dùng: remote_run.sh <thư mục lượt chạy> <token> <commit> <nền tảng> [--long]
+# Cách dùng: remote_run.sh <thư mục lượt chạy> <token> <commit> <nền tảng> [--long] [--gui-binary <exe>]
 #
 # Thư mục lượt chạy là <...>/crossdesk-verify/run-<token>, riêng cho từng lượt: hai lượt chạy song
 # song trên cùng máy không giải nén hay kiểm nhầm cây mã của nhau.
 set -euo pipefail
 
-if [[ $# -ne 4 && ( $# -ne 5 || "$5" != --long ) ]]; then
-  echo "usage: remote_run.sh <run-dir> <token> <commit> <platform> [--long]" >&2
+usage() {
+  echo "usage: remote_run.sh <run-dir> <token> <commit> <platform> [--long] [--gui-binary <exe>]" >&2
   exit 2
-fi
+}
+[[ $# -ge 4 ]] || usage
 RUN="$1"
 TOKEN="$2"
 COMMIT="$3"
 PLATFORM="$4"
+shift 4
 MODE=()
-if [[ $# -eq 5 ]]; then
-  MODE=(--long)
-fi
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --long) MODE+=(--long) ;;
+    # Bản build GUI đã dựng sẵn trên máy này, cho cổng gui-smoke-fuzz (verify_local.sh --windows-gui).
+    --gui-binary)
+      [[ $# -ge 2 && -n "$2" ]] || usage
+      MODE+=(--gui-binary "$2")
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
 
 # Chỉ xoá trong thư mục dành riêng cho việc kiểm tra, không bao giờ đụng checkout build thật.
 case "$TOKEN" in

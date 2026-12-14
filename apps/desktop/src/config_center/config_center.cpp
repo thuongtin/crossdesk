@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <chrono>
 #include <cstring>
 #include <cstdint>
 #include <filesystem>
@@ -15,6 +14,7 @@
 #include "SimpleIni.h"
 #include "autostart.h"
 #include "common/filesystem_utf8.h"
+#include "config_file_commit.h"
 #include "platform/autostart_backend.h"
 #include "rd_log.h"
 #include <minirtc.h>
@@ -396,37 +396,13 @@ int ConfigCenter::Load(LoadMode mode) {
 
 namespace {
 int CommitIniFile(const CSimpleIniA& ini, const std::filesystem::path& path, bool warn_only) {
-  // Write beside the destination and rename only after a complete save. A
-  // failed write must not truncate the last usable configuration.
-  const auto log_failure = [warn_only](const std::string& message) {
-    if (warn_only) LOG_WARN("{}", message);
-    else LOG_ERROR("{}", message);
-  };
-  static std::atomic<unsigned long> sequence{0};
-  auto temporary = path;
-  temporary += ".tmp-" +
-      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
-      "-" + std::to_string(sequence++);
-  std::error_code error;
-  if (ini.SaveFile(temporary.c_str()) < 0) {
-    log_failure("Failed to write configuration: " + PathToUtf8(path));
-    std::filesystem::remove(temporary, error);
-    return -1;
-  }
-  const auto previous = std::filesystem::status(path, error);
-  if (!error && std::filesystem::is_regular_file(previous)) {
-    std::filesystem::permissions(temporary, previous.permissions(), error);
-    if (error) {
-      log_failure("Failed to preserve configuration permissions: " + error.message());
-      std::filesystem::remove(temporary, error);
-      return -1;
-    }
-  }
-  std::filesystem::rename(temporary, path, error);
-  if (!error) return 0;
-  log_failure("Failed to replace configuration " + PathToUtf8(path) + ": " + error.message());
-  std::filesystem::remove(temporary, error);
-  return -1;
+  return CommitConfigFile(
+      path,
+      [&ini](const std::filesystem::path& temporary) { return ini.SaveFile(temporary.c_str()) >= 0; },
+      [warn_only](const std::string& message) {
+        if (warn_only) LOG_WARN("{}", message);
+        else LOG_ERROR("{}", message);
+      });
 }
 }  // namespace
 
@@ -854,7 +830,7 @@ bool LegacyAutostartEnabled(const CSimpleIniA& ini) {
 }
 
 bool MigrateLoginEntry(bool restore_missing) {
-  return platform::MigrateLegacyAutostart("CrossDesk") &&
+  return MigrateLegacyAutostart("CrossDesk") &&
          (!restore_missing || IsAutostartEnabled("CrossDesk") || EnableAutostart("CrossDesk"));
 }
 }  // namespace
@@ -917,7 +893,7 @@ int ConfigCenter::SetAutostart(bool enabled) {
     return value ? EnableAutostart("CrossDesk") : DisableAutostart("CrossDesk");
   };
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
-  if (enabled && previous && !platform::MigrateLegacyAutostart("CrossDesk")) {
+  if (enabled && previous && !MigrateLegacyAutostart("CrossDesk")) {
     LOG_ERROR("Failed to migrate the existing autostart entry");
     return -1;
   }

@@ -61,6 +61,7 @@
 #include "relative_mouse_motion.h"
 #include "features/input/stream_keyboard_focus.h"
 #include "drop_directory.h"
+#include "common/test_profile.h"
 #include "filesystem_utf8.h"
 #include "localization.h"
 #include "platform.h"
@@ -74,6 +75,7 @@
 #include "rendering/video_frame_diagnostics.h"
 #include "runtime/privacy_control_state.h"
 #include "runtime/display_window_frame.h"
+#include "runtime/test_frame_export.h"
 #if _WIN32
 #include <windows.h>
 
@@ -88,6 +90,7 @@
 #include "platform/windows/gui/window_fullscreen_shortcut.h"
 #include "platform/windows/gui/window_icons.h"
 #include "platform/windows/gui/window_taskbar.h"
+#include "platform/windows/gui/runtime/win_test_activation_guard.h"
 #include "platform/windows/runtime_daemon.h"
 #include "platform/windows/service/autostart_control.h"
 #include "platform/windows/service/interactive_desktop.h"
@@ -97,6 +100,7 @@
 #include "platform/macos/gui/tray/mac_tray.h"
 #include "platform/macos/gui/video_frame_scheduler.h"
 #include "platform/macos/gui/metal_video_renderer.h"
+#include "platform/macos/gui/runtime/mac_test_activation_guard.h"
 #include "platform/window_drag.h"
 #elif defined(__OHOS__)
 #include "platform/harmony/harmony_autostart.h"
@@ -1866,7 +1870,21 @@ int GuiApplication::Run(bool login_launch) {
   HeadlessConsole::Instance().BindDiagnostics([this] { return DiagnosticReport(); });
 #endif
 #ifdef __APPLE__
-  if (login_launch) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+  // An isolated test profile runs next to the user's CrossDesk; it must never
+  // take the Dock slot or keyboard focus from the app the owner is using.
+  if (login_launch || platform::TestProfileActive())
+    SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+  if (platform::TestProfileActive()) {
+    SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "0");
+    // Winit activates the app on launch; the guard turns that into a no-op.
+    SuppressAppActivationForTestProfile();
+  }
+#elif defined(_WIN32)
+  // Same rule on Windows: test windows never take the foreground on their own.
+  if (platform::TestProfileActive() && !SuppressWindowActivationForTestProfile()) {
+    LOG_ERROR("Cannot install the test profile activation guard, error={}", GetLastError());
+    return -1;
+  }
 #endif
   if (!InitializeSDL()) {
     return -1;
@@ -1883,8 +1901,11 @@ int GuiApplication::Run(bool login_launch) {
   InitializeModules();
   update_checker_ = std::make_unique<UpdateChecker>(CROSSDESK_VERSION,
       [this] { return CheckUpdateViaProxy(config_center_->GetUpdateProxy()); });
+  // A test build neither asks the release feed nor installs over the real app.
+  if (platform::TestProfileActive()) update_checker_->Stop();
 #if CROSSDESK_HAS_UPDATER
-  updater_ = std::make_unique<updater::Controller>(path_manager_->GetCachePath());
+  if (!platform::TestProfileActive())
+    updater_ = std::make_unique<updater::Controller>(path_manager_->GetCachePath());
 #endif
   InitializeUi();
 #ifdef _WIN32
@@ -2273,8 +2294,10 @@ void GuiApplication::PresentInitialMainWindow() {
 #if _WIN32
   // Cửa sổ tạo lúc phiên đang khoá có thể giữ nền trắng sau khi mở khoá trên một
   // số máy, dù được vẽ lại. Mạng và host vẫn chạy để có thể điều khiển từ xa mở
-  // khoá; chỉ hoãn cửa sổ đến khi desktop người dùng hoạt động.
-  if (!IsCurrentSessionUserDesktopActive()) {
+  // khoá; chỉ hoãn cửa sổ đến khi desktop người dùng hoạt động. Hồ sơ kiểm thử
+  // không hoãn, để smoke GUI chạy được trong session 0 (ssh) mà không cần phiên
+  // tương tác của người dùng.
+  if (!platform::TestProfileActive() && !IsCurrentSessionUserDesktopActive()) {
     if (!ui_->main_window_deferred)
       LOG_INFO("Deferring the main window until the unlocked user desktop is active");
     ui_->main_window_deferred = true;
@@ -3956,6 +3979,8 @@ void GuiApplication::Tick() {
     if (ShutdownDrained()) slint::quit_event_loop();
     return;
   }
+  // Test profile only: export rendered frames when the GUI fuzzer asks (test_frame_export.h).
+  if (platform::TestProfileActive()) test_frame_export::Poll(ui_->main->window(), ui_->wall->window());
   if (ui_->proxy_check.valid() && ui_->proxy_check.wait_for(0ms) == std::future_status::ready) {
     const int code = ui_->proxy_check.get();
     auto& window = ui_->Window(ui_->proxy_check_gallery);
@@ -5536,13 +5561,13 @@ void GuiApplication::SyncPlatformDialogs() {
   if (state == PortableServiceInstallState::succeeded) {
     portable_service_installed_ = true;
   }
-  ui_->main->set_portable_service_settings_visible(true);
+  ui_->main->set_portable_service_settings_visible(!platform::TestProfileActive());
   ui_->main->set_portable_service_dialog_open(
       show_portable_service_install_window_);
   ui_->main->set_portable_service_suppressed_notice_open(
       show_portable_service_prompt_suppressed_window_);
   ui_->main->set_portable_service_installed(portable_service_installed_);
-  ui_->wall->set_portable_service_settings_visible(true);
+  ui_->wall->set_portable_service_settings_visible(!platform::TestProfileActive());
   ui_->wall->set_portable_service_installed(portable_service_installed_);
   ui_->main->set_portable_service_needs_repair(portable_service_needs_repair_);
   ui_->wall->set_portable_service_needs_repair(portable_service_needs_repair_);

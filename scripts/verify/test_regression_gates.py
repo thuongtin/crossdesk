@@ -196,6 +196,37 @@ class TranscriptValidatorTest(unittest.TestCase):
         self.assertEqual(validate(long, self.PLATFORM, self.TOKEN, False, long_mode=True)[0], [])
         self.assertEqual(validate(short, self.PLATFORM, self.TOKEN, False)[0], [])
 
+    def test_gui_plan(self):
+        """Lượt có --windows-gui phải chạy fuzzer và ghi gui-window-capture là SKIP, không phải PASS."""
+        validate = run_checks.validate_transcript
+        names = run_checks.plan_names(False, True, self.PLATFORM)
+        self.assertIn("gui-smoke-fuzz", names)
+        self.assertIn("gui-window-capture", names)
+        good = self.transcript({"gui-window-capture": "SKIP"}, plan=names)
+        self.assertEqual(validate(good, self.PLATFORM, self.TOKEN, False, gui=True)[0], [])
+        # Máy xa làm rơi --gui-binary: thiếu cổng GUI thì không được tính là đạt.
+        self.assertTrue(validate(self.transcript(), self.PLATFORM, self.TOKEN, False, gui=True)[0])
+        # Kế hoạch có cổng GUI mà lượt chạy không đòi: kế hoạch lệch, không đạt.
+        self.assertTrue(validate(good, self.PLATFORM, self.TOKEN, False)[0])
+        # Fuzzer không được bỏ qua.
+        skipped = self.transcript({"gui-window-capture": "SKIP", "gui-smoke-fuzz": "SKIP"}, plan=names)
+        self.assertTrue(validate(skipped, self.PLATFORM, self.TOKEN, False, gui=True)[0])
+
+    def test_gui_plan_on_macos(self):
+        """Trên Mac fuzzer chụp chính cửa sổ thật, nên không có mục gui-window-capture nào để bỏ qua."""
+        names = run_checks.plan_names(False, True, "macos")
+        self.assertIn("gui-smoke-fuzz", names)
+        self.assertNotIn("gui-window-capture", names)
+        self.assertNotIn("macos", run_checks.ALLOWED_SKIPS["gui-window-capture"])
+        self.assertNotIn("gui-smoke-fuzz", run_checks.plan_names(False, False, "macos"))
+
+    def test_window_capture_gate_reports_skipped(self):
+        """Cổng ảnh cửa sổ thật luôn SKIP, và lý do phải nói rõ đây không phải một lượt đạt."""
+        context = gates.Context(Path(__file__).resolve().parents[2])
+        status, reason = gates.run_gate("gui-window-capture", context)
+        self.assertEqual(status, "SKIP")
+        self.assertIn("SKIPPED, not a pass", reason[0])
+
 
 class SkipPolicyTest(unittest.TestCase):
     """Lượt chạy trực tiếp (không qua --validate) cũng phải đỏ khi SKIP không được phép."""
@@ -222,9 +253,19 @@ class RemoteRunTest(unittest.TestCase):
     SCRIPT = Path(__file__).resolve().parent / "remote_run.sh"
     STUB = "#!/usr/bin/env bash\necho \"stub $*\"\nexit 3\n"
 
-    def run_script(self, run_dir, token):
-        return subprocess.run([gates.bash_executable(), str(self.SCRIPT), str(run_dir), token, "abc", "wsl"],
+    def run_script(self, run_dir, token, *extra):
+        return subprocess.run([gates.bash_executable(), str(self.SCRIPT), str(run_dir), token, "abc", "wsl", *extra],
                               capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+
+    def prepare(self, base):
+        run_dir = base / "crossdesk-verify" / "run-ab12"
+        run_dir.mkdir(parents=True)
+        stub = self.STUB.encode()
+        with tarfile.open(run_dir / "tree.tgz", "w:gz") as archive:
+            info = tarfile.TarInfo("scripts/verify/run_checks.sh")
+            info.size, info.mode = len(stub), 0o755
+            archive.addfile(info, io.BytesIO(stub))
+        return run_dir
 
     def test_refuses_foreign_directories(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -256,6 +297,24 @@ class RemoteRunTest(unittest.TestCase):
             self.assertFalse((run_dir / "tree.tgz").exists())
             self.assertFalse(stale.exists())
             self.assertTrue(fresh.exists())
+
+    def test_passes_the_gui_binary_through(self):
+        """verify_local.sh --windows-gui chỉ có tác dụng khi remote_run.sh chuyển cờ tới run_checks."""
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = self.prepare(Path(directory))
+            result = self.run_script(run_dir, "ab12", "--long", "--gui-binary", "C:/build/x/crossdesk.exe")
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("stub --platform wsl --token ab12 --long --gui-binary C:/build/x/crossdesk.exe",
+                          result.stdout)
+
+    def test_rejects_unknown_or_incomplete_flags(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = self.prepare(Path(directory))
+            for extra in (("--gui",), ("--gui-binary",), ("--gui-binary", ""), ("extra",)):
+                with self.subTest(extra=extra):
+                    result = self.run_script(run_dir, "ab12", *extra)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertNotIn("stub", result.stdout)
 
 
 class SlintBareColorNameTest(unittest.TestCase):
@@ -351,7 +410,7 @@ class ProveScenariosTest(unittest.TestCase):
     """
 
     def test_every_scenario_targets_a_planned_check(self):
-        planned = set(run_checks.plan_names(artefacts=True))
+        planned = set(run_checks.plan_names(artefacts=True, gui=True))
         for check, bug_class, _, _, _ in prove_regressions.SCENARIOS:
             self.assertIn(check, planned)
             self.assertEqual(run_checks.bug_class(check), str(bug_class), check)
@@ -359,7 +418,7 @@ class ProveScenariosTest(unittest.TestCase):
     def test_every_bug_class_has_a_scenario(self):
         # Bộ test Python không gắn với lớp lỗi nào (lớp "-"), nên kịch bản của chúng không tính vào đây.
         covered = {bug_class for _, bug_class, _, _, _ in prove_regressions.SCENARIOS if bug_class != "-"}
-        self.assertEqual(covered, set(range(1, 14)))
+        self.assertEqual(covered, set(range(1, 16)))
 
     def test_every_mutation_matches_exactly_once(self):
         root = prove_regressions.ROOT

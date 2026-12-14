@@ -12,6 +12,8 @@ scripts/verify_local.sh mac             # chỉ Mac này
 scripts/verify_local.sh windows wsl     # chỉ hai máy xa
 scripts/verify_local.sh mac --artefacts build/macosx/arm64/release/CrossDesk.app
 scripts/verify_local.sh --long          # test C++ có seed chạy nhiều seed hơn (chậm hơn)
+scripts/verify_local.sh mac --gui build/macosx/arm64/release/crossdesk   # thêm fuzzer GUI có seed
+scripts/verify_local.sh windows --windows-gui C:/build/<thư mục>/build/windows/x64/release/crossdesk.exe
 
 scripts/verify/run_checks.sh            # một máy, ngay tại chỗ (Mac, Linux hoặc Git Bash)
 scripts/verify/run_checks.sh --list     # danh sách kiểm tra và lớp lỗi
@@ -67,6 +69,8 @@ SKIP được phép:
 | `macos-bundle-install` | windows, wsl, linux | Cần `codesign`, `pkgbuild`, `pkgutil`, `ditto`, `hdiutil`, `renamex_np` và Security.framework của macOS; Mac vẫn bắt buộc. |
 | `version-order-cpp` | linux | Máy Linux ngoài bộ ba máy có thể thiếu trình biên dịch C++ hoặc header nlohmann; `verify_local.sh` gửi kèm header cho WSL. |
 | `rich-clipboard-capability` | linux | Như `version-order-cpp`: biên dịch `remote_action.cpp` thật cần trình biên dịch C++ và header nlohmann mà máy Linux ngoài bộ ba máy có thể thiếu. |
+| `gui-window-capture` | windows | Luôn in `SKIPPED, not a pass`: ảnh cửa sổ thật cần phiên desktop có người đăng nhập, còn lượt verify qua ssh chạy trong session 0. Không bao giờ tính là đạt; cách chạy tay ở mục "Chưa phủ". |
+| `win-activation-guard` | macos, wsl, linux | Hook CBT chặn cửa sổ test tự kích hoạt chỉ có trên Windows; guard của macOS (`mac_test_activation_guard.mm`) được kiểm tĩnh trong `test-profile-wiring`, Windows vẫn bắt buộc. |
 | `slint-layout` | windows, wsl, linux | Máy Windows và WSL không có package Slint dựng cho trình biên dịch của bộ kiểm tra (`g++` của WinLibs, `XMAKE_GLOBALDIR` riêng trên WSL), và bố cục do renderer phần mềm của Slint vẽ giống nhau trên mọi nền tảng; Mac vẫn bắt buộc. |
 
 ## Lớp lỗi và kiểm tra
@@ -86,6 +90,12 @@ SKIP được phép:
 | 11 | Build Linux trong release trượt vì `build_in_rootfs.sh` (bản sao tay các bước CI chạy trong rootfs của image ghim) không theo kịp CI upstream: v1.7.8 thiếu `libfribidi-dev`, v1.7.9-1 thiếu `libsystemd-dev`, `libwayland-dev`, `libxkbcommon-dev`, `libatspi2.0-dev` và `verify-build-image.sh` đòi Rust 1.95.0 trong khi image ghim có Rust 1.92.0. | `linux-ci-mirror` (mọi module `pkg-config` và gói `apt-get install` trong bước "Ensure Linux desktop build dependencies" của `.github/workflows/build.yml` phải có trong `build_in_rootfs.sh`; mọi cờ `xmake f` của job Linux phải có cùng giá trị; Rust mà `verify-build-image.sh` đòi, tính với biến `remote_build.sh` truyền vào, phải khớp đuôi `-rust` của `LINUX_BUILD_IMAGE_TAG` trong `lib.sh`). | `build_in_rootfs.sh` ở `df3471ba` và ở `d2e8f3a9~1`; bỏ `--setenv CROSSDESK_BUILD_IMAGE_TAG` khỏi `remote_build.sh`. |
 | 12 | Trình gỡ cài đặt macOS báo đã gỡ xong, quên biên nhận gói và tự xoá dù macOS không cho xoá một phần (lần đầu: ứng dụng bị quyền App Management chặn, sửa ở `28444089`; lần hai: driver micrô ảo ở sync v1.7.9-1), nên người dùng không chạy lại được. | `macos-uninstall-failure` (chạy `uninstall.sh` thật trong thư mục tạm với stub cho `launchctl`, `pkgutil`, `dscl`, `sudo`, `ps` và một `rm` từ chối đúng một đường dẫn: khi ứng dụng hoặc driver micrô không xoá được, script phải thoát khác 0, giữ lại chính nó và biên nhận gói tương ứng; chạy lại phải gỡ nốt). SKIP trên Windows. | `uninstall.sh` ở `2c8f6935`; bỏ `return 1` sau thông báo App Management. |
 | 13 | Bản chẩn đoán người dùng sao chép để báo lỗi từ máy ở xa lộ ID thiết bị, mật khẩu, token, địa chỉ IP hoặc tên máy. Báo cáo đi qua tin nhắn và issue nên một lần lộ là không thu hồi được; lỗi này chưa xảy ra nhưng mỗi trường mới thêm vào báo cáo đều có thể mở lại nó. Kèm theo: báo cáo nói sai về phiên (trạng thái ICE, đường kết nối, số khung đã giải mã, RTT), khiến người đọc đi tìm lỗi ở sai chỗ. | `diagnostic-redaction` (`scripts/verify/diagnostics_gates.py`: biên dịch `libs/diagnostics` cùng `libs/diagnostics/tests/diagnostic_summary_test.cpp`, chạy 8 seed cố định, mỗi seed 3000 vòng; mỗi vòng sinh bí mật giả ở nhiều dạng như ID liền, ID nhóm bằng dấu cách hoặc gạch, IPv4 có cổng, IPv6 nén, trong ngoặc vuông hoặc có zone, tên miền, token trần hoặc trong `key=value`, JSON, `Authorization: Bearer`, URL, email, MAC, đường dẫn home, mật khẩu và tên máy chỉ app biết, xen với chữ an toàn như tên codec, mã lỗi, tên tệp; bản EN và VI không được chứa bí mật nào, phải giữ chữ an toàn và che phải idempotent; cùng các vòng đó kiểm số liệu phiên mà Windows service gửi sang giao diện desktop (`host_links.h`): mã hoá rồi đọc lại qua JSON văn bản và CBOR phải đúng mô hình, chỉ giữ mục có epoch khớp lần kết nối đang phản chiếu, trường sai kiểu từ service khác phiên bản chỉ mất trường đó). SKIP trên Linux thuần khi thiếu trình biên dịch hoặc header nlohmann_json. `cpp/diagnostic_sources_test` (`apps/desktop/src/gui/runtime/diagnostic_sources.h` và bộ đếm khung trong `received_video_stats.h`, có seed, 400 vòng hoặc 4000 với `--long`): mọi trạng thái kết nối của MiniRTC ra đúng trạng thái ICE, mọi kiểu bị từ chối là `failed`, giá trị lạ là `unknown`; phiên LAN là `LAN` dù MiniRTC báo kiểu traversal nào; RTT âm, NaN hay vô cực là "chưa biết"; chuỗi C không kết thúc bằng `\0` không bị đọc tràn; bộ đếm khung giải mã so với mô hình (khung rỗng không tính, `Reset` về 0); bảng số liệu phía host so với mô hình `std::map` (tối đa 64 controller, bỏ ID rỗng, quên khi controller ngắt); số liệu phiên host chép vào báo cáo so với mô hình (phiên LAN luôn là LAN, giao thức relay chỉ khi đi relay, chưa có báo cáo mạng thì là "chưa biết"); lỗi kết nối gần nhất so với mô hình (lần ghi mới nhất thắng, ghi rỗng không xoá, thiếu một ngôn ngữ thì dùng bản còn lại, mã lỗi LAN cách lời giải thích một dấu cách). Test còn đọc mã nguồn (như `join_tracking_test`) để chắc lỗi ở cả bốn đường đều được ghi: hộp thoại kết nối, cảnh báo máy ngoại tuyến (kể cả khi thăm dò hết giờ), lần quay số IP trực tiếp bị đóng với lỗi, và lỗi ném ra khi bấm kết nối IP; báo cáo đọc lỗi theo ngôn ngữ giao diện; Windows service gửi số liệu từng phiên kèm epoch trong trạng thái, desktop đọc theo epoch đang phản chiếu và dùng nó cho phiên không có số liệu tự đo. | Gỡ luật IPv6, luật tên máy, luật `key=value`; bỏ che bí mật app đã biết; ID nhóm dừng ở chỗ đổi dấu nối (lộ `073-433` của ID thứ hai); ID nhóm bắt đầu giữa `H.264` (che thừa); in lỗi gần nhất không qua bộ che; IPv6 dính sau dấu phân cách (`codec:fd00::1`) hoặc IPv4 và MAC sau `_` không bị che; nhãn Linux giữ nguyên bản kernel; giữ số liệu service của epoch cũ; đọc số gói âm thành số rất lớn; trường sai kiểu làm ném ngoại lệ. Đếm cả khung rỗng; sai mật khẩu thành ICE `unknown`; phiên LAN theo kiểu traversal; in RTT `-1`; bảng phía host không giới hạn; controller ngắt mà không bị quên; bỏ ghi lỗi máy ngoại tuyến hoặc lỗi quay số IP; báo cáo đọc lỗi bằng tiếng Anh khi giao diện là tiếng Việt; giữ lỗi cũ thay lỗi mới; ghi rỗng xoá lỗi; mã lỗi LAN dính liền bản dịch; in giao thức relay cho phiên đi thẳng; bỏ cách chụp khi chép số liệu; phiên do service giữ không lấy số liệu service gửi; số liệu service đè số liệu tự đo; service không gửi số liệu hoặc gửi thiếu epoch. |
+| 14 | Bản build chạy để kiểm thử đụng vào CrossDesk đã cài của cùng người dùng (khoá một instance, socket kích hoạt, cấu hình, ID thiết bị, Keychain hay Credential Manager, service, mục đăng nhập, focus), trong khi chủ máy điều khiển máy từ xa qua chính bản đã cài; hoặc UI hỏng mà không test nào thấy: cửa sổ trống, nút bấm không ăn, menu không mở được qua UI Automation, lần mở đầu hiện tiếng Anh dù `config.ini` chọn tiếng Việt. | `test-profile-wiring` (mọi hàm đường dẫn, kho mật khẩu, khoá một instance, socket kích hoạt, mục đăng nhập, daemon và service của macOS, Windows, Linux đi qua hồ sơ kiểm thử khi `CROSSDESK_TEST_PROFILE` được đặt; cửa sổ không tự kích hoạt trên macOS lẫn Windows; bản portable chạy với hồ sơ không so, không cài và không sửa
+service của máy, không hiện mục service trong Settings; ảnh dựng chỉ xuất khi có hồ sơ; lần mở đầu đọc `config.ini`
+trước khi lưu mặc định), `win-activation-guard` (Windows: biên dịch và chạy `apps/desktop/tests/win_test_activation_guard_test.cpp`;
+sau `ShowWindow`, `SetForegroundWindow`, `SetActiveWindow`, `BringWindowToTop` và `SW_RESTORE`, cửa sổ test vẫn hiện
+nhưng cửa sổ hoạt động vẫn là cửa sổ cũ), `cpp/test_profile_test` (không đặt biến thì y như bản phát hành; đường dẫn tương đối, symlink, thư mục nhóm hoặc người khác ghi được bị từ chối; tên khoá theo hồ sơ có seed), `cpp/test_frame_export_test` (BMP của ảnh dựng giải mã lại đúng từng điểm ảnh, có seed; số thứ tự yêu cầu đọc đúng đặc tả), `slint-expand-action` (phần tử `accessible-expandable` phải có `accessible-action-expand`), `gui-smoke-fuzz` (mục "Fuzzer GUI có seed", chỉ khi có `--gui` hoặc `--windows-gui`), `gui-window-capture` (Windows, luôn SKIPPED). `py/scripts/verify` chạy `test_gui_smoke_fuzz.py` với app giả. | `main.cpp`, `path_backend.cpp` và `credential_store.mm` của macOS, `settings_manager.cpp` và `portable_service_integration.cpp` ở `5b1bd9c0`; bỏ guard kích hoạt của Windows, hook cho kích hoạt do chương trình đi qua, hiện mục service portable trong DeskHub; bỏ chốt hồ sơ trước lời gọi xuất ảnh dựng; nhận đường dẫn tương đối, đi qua symlink, bỏ quyền ghi của nhóm, tên khoá không băm; BMP chiều cao dương, đảo kênh R và B, bỏ giới hạn độ dài số thứ tự; `gallery_menu_button.slint` ở `5b1bd9c0`, bỏ `accessible-action-expand` của bộ lọc nhóm; fuzzer không kiểm ảnh trống, nhận ảnh ít màu, cho app giành focus, bỏ qua báo cáo crash, bỏ lần kiểm sau bước cuối, nhận chữ tiếng Anh trong lượt VI, bỏ qua seed; fuzzer tự khai lớp `FuzzFailure` riêng (lỗi của backend lọt qua khi chạy theo tên tệp); đọc BMP lộn ngược; ảnh cửa sổ thật chạy trong session 0; cổng quá giờ chỉ giết fuzzer, không xin fuzzer dừng trước, không quét app chạy từ thư mục làm việc, chạy fuzzer không có `--work-root`; fuzzer không đổi SIGTERM thành lần dừng sạch, để SIGTERM cắt ngang việc dọn dẹp, quên SIGTERM tới lúc dọn dẹp, chạy lượt sau dù SIGTERM đã tới giữa hai lượt, đặt hồ sơ ngoài thư mục làm việc; backend macOS rò giá trị copy từ Accessibility hoặc nhả mảng AXChildren khi phần tử còn được dùng. |
+| 15 | Lần chạy đầu không lưu cấu hình: `ConfigCenter` đầu tiên lưu mặc định khi thư mục cache chưa có (chỉ bản Windows portable tạo trước), log "Failed to write configuration" và lần sau lại như lần đầu (kunkundi/crossdesk issue 1011). Cùng chỗ ghi: lần ghi hỏng giữa chừng để lại tệp tạm, lần thay tệp làm mất quyền của tệp cũ. | `cpp/config_file_commit_test` (`config_center/config_file_commit.h`, có seed: số tầng thư mục còn thiếu, tệp cũ có hay không, ghi thành công hay hỏng giữa chừng; ghi xong thì tệp đích có nội dung mới, ghi hỏng thì tệp cũ còn nguyên, không sót tệp tạm, quyền của tệp cũ được giữ). | Bỏ `create_directories`; bỏ xoá tệp tạm sau lần ghi hỏng; bỏ chép quyền của tệp cũ. |
 
 ## Smoke cập nhật macOS khi build release
 
@@ -122,6 +132,103 @@ python3 scripts/release/macos_update_smoke.py --package dist/<tag>/crossdesk-mac
 Ngoài các cổng trên, `run_checks.py` chạy mọi bộ test Python có sẵn (`scripts/release`, `.github/scripts`, `localization`, `scripts`, `scripts/verify`).
 
 `prove_regressions.py` chép cây mã vào thư mục tạm, chạy từng kiểm tra trên bản sạch (phải PASS), rồi áp mã cũ hoặc đột biến và đòi kiểm tra đó FAIL. Mã cũ lấy bằng `git show <commit sửa lỗi>^:<tệp>`. Đột biến phải khớp đúng một chỗ, nên khi mã đổi thì kịch bản báo lỗi thay vì lặng lẽ thành no-op. Test C++ chạy với thư mục làm việc là cây đang kiểm, vì vài test đọc mã nguồn bằng cách đi ngược từ thư mục làm việc lên gốc repo. Với test C++, mã cũ thường không còn biên dịch được với test hiện tại vì API đã đổi, mà lỗi biên dịch không chứng minh được hành vi, nên các kịch bản C++ dùng đột biến hành vi.
+
+## Fuzzer GUI có seed
+
+`scripts/verify/gui_smoke_fuzz.py` khởi động chính bản build vừa dựng trong một hồ sơ kiểm thử riêng rồi bấm UI qua
+accessibility, theo seed. Cổng `gui-smoke-fuzz` chạy seed 1, 2 và 3, mỗi seed một lượt tiếng Anh và một lượt tiếng
+Việt, mỗi lượt 40 thao tác; cổng chỉ có trong kế hoạch khi `verify_local.sh` nhận `--gui` (Mac) hoặc
+`--windows-gui` (Windows), và khi đó `--validate` đòi thấy nó. Chạy tay:
+
+```bash
+python3 scripts/verify/gui_smoke_fuzz.py --binary build/macosx/arm64/release/crossdesk --seed 7 --out /tmp/fuzz
+python scripts/verify/gui_smoke_fuzz.py --binary build/windows/x64/release/crossdesk.exe --seed 7 --languages vi
+```
+
+Hồ sơ kiểm thử: `CROSSDESK_TEST_PROFILE=<thư mục tuyệt đối, quyền 700, không phải symlink>`
+(`apps/desktop/src/common/test_profile.h`) cho app thư mục dữ liệu, khoá một instance, socket kích hoạt và mục
+Keychain hay Credential Manager riêng; tắt daemon, service và mục đăng nhập; cửa sổ hiện ra không tự kích hoạt. Không
+đặt biến thì app chạy y như bản phát hành; giá trị sai thì app thoát thay vì rơi về dữ liệu thật. Fuzzer viết
+`config.ini` trỏ máy chủ báo hiệu về `127.0.0.1:9`, nên app ở trạng thái offline và không ra mạng; ô Remote ID chỉ
+nhận ID giả chín chữ số.
+
+Một lượt hỏng khi:
+
+- tiến trình thoát, hoặc có báo cáo crash mới của chính binary đó (macOS: `~/Library/Logs/DiagnosticReports`;
+  Windows: báo cáo WER có `AppPath` trỏ đúng tệp);
+- stdout, stderr hoặc log của app có dòng chết (`[critical]`, `panicked at`, `libc++abi`, `Assertion failed`, lỗi
+  sanitizer...);
+- app thành app đứng trước, tức đã giành focus;
+- một cửa sổ đang hiện là trống: alpha 0, mọi điểm trong suốt, một màu chiếm từ 99,9% trở lên hoặc ít hơn 12 màu,
+  tính dưới thanh tiêu đề (DeskHub chưa có thiết bị, màn hình nghèo nội dung nhất, có một màu chiếm 98,7% với 61 màu);
+- màn hình sau thao tác không phải màn hình mong đợi, kể cả khi lượt tiếng Việt hiện chữ tiếng Anh.
+
+Bảng `SCREENS` trong `gui_smoke_fuzz.py` liệt kê từng màn hình (dấu nhận dạng, nút được bấm, màn hình mong đợi sau
+khi bấm): menu, Settings (tab, công tắc, Save, Cancel), tin nhắn, góp ý, About và các trang giấy phép, đổi mật khẩu
+(chỉ Cancel), hiện và ẩn mật khẩu, công tắc Incoming và View only, nối tới ID giả, cửa sổ DeskHub (thêm thiết bị,
+chọn, chế độ gọn, mạng, đổi kích thước, đóng). Thao tác dẫn tới màn hình chưa thăm có trọng số 6, nên 40 bước đi
+qua phần lớn bảng. Cùng seed và cùng phản ứng của app cho cùng chuỗi thao tác. Vết từng lượt
+(`trace-<ngôn ngữ>-seed<N>.txt`), ảnh lần đầu gặp mỗi màn hình và log của app nằm trong thư mục `--out`; khi cổng
+trượt, dòng chi tiết cuối ghi thư mục đó.
+
+Backend:
+
+- macOS (`gui_smoke_macos.py`): Accessibility (`AXPress`, `AXValue`, `AXSize`) trên một bản sao binary tên
+  `CrossDeskSmoke`, ảnh cửa sổ thật bằng `screencapture -l <id cửa sổ>` nên ảnh chỉ có cửa sổ của bản build.
+  Terminal chạy cổng cần quyền Accessibility và Screen Recording; thiếu thì cổng FAIL ngay với lời nhắn cấp quyền.
+  Mỗi giá trị copy ra từ Accessibility được `CFRelease` ngay khi đổi sang Python; phần tử của một lần đọc cây được
+  giữ (`CFRetain`) đúng bằng thời gian lần đọc đó còn được dùng, nên bộ nhớ của fuzzer không tăng theo số bước.
+- Windows (`gui_smoke_windows.py`): UI Automation qua trợ lý PowerShell `gui_smoke_windows_uia.ps1` (Invoke,
+  Toggle, Value, ExpandCollapse), `SetWindowPos` với `SWP_NOACTIVATE` và `WM_CLOSE`. Lượt verify qua ssh chạy
+  trong session 0: cửa sổ và cây UIA có thật nhưng không có màn hình, Windows không gửi `WM_PAINT` và mọi ảnh chụp
+  cửa sổ chỉ ra một màu. Vì vậy trước mỗi lần đọc UI, fuzzer ghi số thứ tự vào `<hồ sơ>/frame-request`; app (chỉ khi
+  có hồ sơ kiểm thử) dựng lại từng cửa sổ đang hiện bằng `take_snapshot()` của Slint và ghi
+  `frames/main-<n>.bmp`, `frames/hub-<n>.bmp` rồi `<n>.done` (`apps/desktop/src/gui/runtime/test_frame_export.cpp`).
+  Lần dựng này cũng đưa popup vừa mở vào cây UIA. Bản build chạy với hồ sơ kiểm thử cài một hook `WH_CBT` trên
+  luồng giao diện (`win_test_activation_guard.h`) trước khi tạo cửa sổ: mọi lần kích hoạt do chương trình yêu cầu
+  (`SW_SHOW`, `SetForegroundWindow` khi mở DeskHub, winit, SDL) bị huỷ, cửa sổ vẫn hiện và vẫn vẽ; không cài được hook
+  thì app dừng. Bản portable chạy với hồ sơ không so service đã cài với chính nó và không đề nghị cài hay sửa service.
+  Fuzzer còn gọi `LockSetForegroundWindow` ở mọi chế độ chụp làm lớp chặn thứ hai (trong session 0 không có app
+  đứng trước nên lời gọi không có tác dụng), và trả khoá cả khi app không khởi động được.
+
+Cổng `gui-smoke-fuzz` cho fuzzer 1800 s. Quá giờ thì cổng gửi SIGTERM (Windows: CTRL_BREAK cho nhóm tiến trình
+của fuzzer) để fuzzer tự dừng app, trợ lý UIA và xoá hồ sơ như cuối một lượt thường, rồi báo `GUI-SMOKE FAIL stopped
+by ...`. Tín hiệu chỉ cắt ngang lúc fuzzer đang chờ app, chờ trợ lý hay đang chạy một bước; tới lúc fuzzer đang dừng
+app và trợ lý thì nó chỉ được ghi lại, việc dọn dẹp chạy hết rồi lượt mới báo là bị dừng, và lượt sau không bắt đầu.
+Sau 60 s mà fuzzer chưa thoát thì cổng giết cả cây (`killpg` trên macOS; trên Windows là Job Object của fuzzer, kèm
+`taskkill /T /F`), rồi mọi tiến trình đang chạy một binary nằm dưới thư mục làm việc mà cổng truyền qua `--work-root`
+(app macOS chạy ở session riêng nên `killpg` không tới; nó chạy từ bản sao binary trong thư mục đó nên không đụng
+CrossDesk đã cài), và cuối cùng xoá thư mục đó. Dù fuzzer thoát thế nào (xong, lỗi, hay tự thoát trong 60 s đó),
+tiến trình con nó để lại vẫn bị dọn khi cổng trả về: macOS qua `killpg` và lần quét `--work-root`, Windows qua Job
+Object kill-on-close mà cổng gắn fuzzer vào ngay khi tạo (app và trợ lý UIA tự vào cùng job, nên đóng job là giết
+chúng dù fuzzer đã chết; `taskkill /T` chỉ đi theo quan hệ cha con nên không tới con mồ côi). Không tạo được job thì
+cổng in cảnh báo lên stderr và chỉ còn `taskkill /T` lúc quá giờ.
+
+Kiểm cửa sổ trống trên Windows dùng ảnh dựng đó. Nó bắt cảnh trống hoặc layout hỏng (màn hình không vẽ gì, nội dung
+mất, popup không hiện), **không** bắt lỗi GPU hay present: cửa sổ trắng thật trên màn hình trong khi renderer vẫn
+dựng đúng (như lớp 2) chỉ thấy được bằng ảnh cửa sổ thật, việc bật tay ở mục "Chưa phủ". Mọi thao tác ở cả hai
+backend là lời gọi ngữ nghĩa: không di chuột, không gửi phím, không đổi app đứng trước.
+
+Lỗi fuzzer đã tìm ra (đều đã sửa, kèm cổng giữ lại):
+
+- Menu của gallery và bộ lọc nhóm khai `accessible-expandable` nhưng thiếu `accessible-action-expand`: UI Automation
+  thấy mẫu ExpandCollapse nhưng Expand không mở gì (có sẵn ở upstream). Cổng `slint-expand-action`.
+- Lần mở đầu tiên lưu mặc định rồi trả về trước khi đọc `config.ini`, nên ngôn ngữ và các tuỳ chọn khác trong tệp bị
+  bỏ qua, lượt tiếng Việt hiện tiếng Anh (có sẵn ở upstream, `settings_manager.cpp`). Dòng bắt buộc trong
+  `test-profile-wiring`.
+
+`test_gui_smoke_fuzz.py` (trong `py/scripts/verify`) chạy fuzzer trên một app giả dựng từ bảng `SCREENS`: từng loại
+lỗi ở trên phải bị bắt, cùng seed cho cùng vết, ba seed đi qua ít nhất 12 màn hình; nó còn kiểm phần đọc BMP, các
+hàm thuần của backend Windows và việc `--real-window-capture` từ chối session 0. Nó chạy cổng quá giờ trên fuzzer
+giả: fuzzer nghe SIGTERM phải được xin dừng trước, fuzzer bỏ qua SIGTERM và có app con ở session hay nhóm tiến trình
+riêng thì app đó vẫn phải chết, thư mục làm việc phải mất; fuzzer giả bỏ app lại rồi thoát (tự thoát, hoặc thoát
+ngay khi được xin dừng) thì app đó cũng phải chết. Fuzzer thật nhận SIGTERM thì dừng app và xoá hồ sơ; SIGTERM đầu
+tiên tới đúng lúc đang dừng app thì việc dừng app, giữ log và xoá hồ sơ vẫn chạy hết rồi mới báo bị dừng; tới giữa
+hai lượt thì lượt sau không chạy. Trên
+macOS nó đếm retain của CoreFoundation để đòi giá trị copy từ Accessibility không bị rò. Nó cũng nạp `gui_smoke_fuzz.py` như
+khi chạy theo tên tệp (`runpy`, module là `__main__` chứ không phải `gui_smoke_fuzz`) và đòi lỗi do backend thật ném ra
+được bắt thành dòng lỗi kèm vết, app được dừng: kiểu dữ liệu chung nằm ở `gui_smoke_types.py` để chỉ có một lớp
+`FuzzFailure`. Không cần màn hình hay bản build.
 
 ## Bench MiniRTC hai peer
 
@@ -184,12 +291,16 @@ Số đo trên Mac Studio (2026-12-14, ms, một lần chạy trừ khi ghi khá
 | Trạng thái hover, pressed và focus của từng thành phần dùng chung, tooltip | `slint-layout` kiểm hình dạng ở trạng thái nghỉ của điều khiển phân đoạn, công tắc và hộp kiểm, trạng thái khoá của công tắc, và hành vi bấm của điều khiển phân đoạn; màu hover, pressed và viền focus lấy từ token nên `slint-tokens` giữ chúng đồng bộ, nhưng không có test render nào rê chuột qua từng nút hay chờ tooltip hiện. Escape sau cú bấm chỉ được kiểm trên các hàng của Settings; các lớp phủ khác của cửa sổ chính (Feedback, About, Messages, thiết bị tin cậy) và hộp thoại của cửa sổ phiên dựa vào quy ước `focus-on-click: false` trên nút thay cho nút cũ không nhận focus, được soát tay trong PR 35. |
 | Hình học của hàng danh sách (`SettingsRow`), thẻ (`PostcardCard`), vỏ hộp thoại (`DialogSurface`) và overlay của cửa sổ phiên | Các test bố cục kiểm chúng không tràn, không bị cắt và chữ vừa ở mọi scale và ngôn ngữ, còn màu, viền và bán kính do `slint-tokens` giữ; chưa có probe đo riêng chiều cao hàng hay lề trong của thẻ như probe của điều khiển phân đoạn và công tắc. |
 | Hành vi chạy thật của `clipboard_controller.cpp` (từ v1.7.10 fork dùng luồng clipboard của upstream thay cho policy chuyển tiếp của `d9735090`, `f5ac200d`) | Logic nằm trong controller phụ thuộc SDL; `cpp/clipboard_flow_test` chỉ kiểm mã nguồn các bước chính, chưa chạy controller với clipboard thật. |
-| Gom bản chẩn đoán từ `GuiRuntime` thật (`DiagnosticSnapshot`: khoá phiên, màn hình qua SDL, bí mật app đang giữ) và nút "Copy diagnostics" ghi vào clipboard | Cần chạy CrossDesk đầy đủ có phiên thật; tuỳ chọn chạy cách ly cho test (thư mục dữ liệu, khoá một instance, keychain riêng) chưa có nên không được mở app build ra trên máy có CrossDesk đang cài. Phần thuần (che, định dạng, ánh xạ số liệu) có test ở lớp 13; lệnh `crossdesk-cli status` được chạy tay. Đường Windows service gửi số liệu phiên sang desktop qua kênh trạng thái cục bộ chỉ được kiểm ở mức mã hoá (lớp 13) và mã nguồn, vì không được dừng hay cấu hình lại service CrossDesk đang cài trên máy Windows kiểm tra. |
+| Gom bản chẩn đoán từ `GuiRuntime` thật (`DiagnosticSnapshot`: khoá phiên, màn hình qua SDL, bí mật app đang giữ) và nút "Copy diagnostics" ghi vào clipboard | Cần chạy CrossDesk đầy đủ có phiên thật, và nút ghi vào clipboard thật của máy, nên fuzzer GUI (chạy trong hồ sơ kiểm thử cách ly, mục "Fuzzer GUI có seed") cố ý không bấm nó. Phần thuần (che, định dạng, ánh xạ số liệu) có test ở lớp 13; lệnh `crossdesk-cli status` được chạy tay. Đường Windows service gửi số liệu phiên sang desktop qua kênh trạng thái cục bộ chỉ được kiểm ở mức mã hoá (lớp 13) và mã nguồn, vì không được dừng hay cấu hình lại service CrossDesk đang cài trên máy Windows kiểm tra. |
 | Lệnh `status` của console headless in bản chẩn đoán | `headless_console.cpp` chỉ biên dịch trên Linux; WSL build được nhưng chạy cần phiên headless thật. |
 | Port HarmonyOS (`apps/harmony/desktop-port/CMakeLists.txt` thêm `libs/diagnostics`) | Máy kiểm tra không có OHOS SDK. |
 | Hành vi chạy thật của clipboard ảnh và HTML (`clipboard_rich_controller.cpp`, backend `rich_clipboard` từng nền tảng) | `cpp/rich_clipboard_property_test` chạy các hàm thuần mà controller gọi và mô phỏng hai máy; clipboard hệ điều hành và kênh dữ liệu thật chỉ được kiểm bằng smoke hai instance chạy tay, kết quả, log và ảnh chụp ghi trong PR. Đã chạy: hai instance trên WSL, mỗi instance một Xvfb (X11) riêng trong bwrap, ảnh kèm HTML hai chiều, chỉ HTML, PNG 3 MB, PNG quá 8 MiB không gửi, chỉ chữ thường, không vọng lại; controller macOS nối host WSL qua signaling thật, phía Mac dùng một pasteboard riêng thay cho clipboard chung: PNG, HTML kèm chữ, TIFF tới nơi thành PNG cùng điểm ảnh, chữ thường, PNG 3 MB, PNG quá giới hạn, và chiều host về Mac; máy mới với máy bản `mcp` cũ ở cả hai vai: máy cũ chỉ nhận chữ thường, ảnh không gửi, chữ từ máy cũ vẫn tới. Clipboard chỉ đồng bộ khi cửa sổ stream có focus (luật của upstream), nên smoke trên Mac Studio dùng một hook chưa commit để coi như có focus thay vì giành focus thật; bản smoke đó còn giữ bí mật trong bộ nhớ thay cho keychain để không hiện hộp thoại mật khẩu, và để cửa sổ Slint nằm sau mọi cửa sổ khác vẫn được vẽ nên chụp riêng được cửa sổ đó (cửa sổ stream thấy host Linux hiện đúng ảnh và HTML vừa chép từ Mac). Còn chờ: smoke clipboard thật trên Windows (phiên RDP của máy thử đang có người dùng, không được ghi vào clipboard của phiên đó; chuyển đổi CF_DIB, DIBV5, PNG, CF_HTML đã có test trên bộ đệm trong bộ nhớ), Wayland (đi qua SDL như chữ thường nhưng chưa có compositor thử riêng; WSLg nối thẳng vào màn hình Windows thật nên không dùng). |
 | Giới hạn đã biết của clipboard ảnh và HTML | Hai máy cùng sao chép gần như cùng lúc có thể giữ hai bản khác nhau (như clipboard chữ thường). Dán phía máy nhận chờ tối đa 5 giây, ảnh lớn qua mạng chậm có thể chưa kịp tới. Mất gói tiến độ hay kết quả thì phía gửi chờ 10 giây rồi huỷ. Gói điều khiển có thể bị bỏ khi cửa sổ gửi 1 MiB đầy, rồi lần gửi đó hết hạn. Ảnh vượt giới hạn (8 MiB PNG, 24 megapixel) chỉ ghi log, không gửi. Trong lúc kết nối lại, trước khi nhận HostInfo, bản sao đi đường chữ thường. Máy không giám sát (unattended) không quảng bá khả năng này. Cùng một ID máy xa ở hai chiều dùng chung một khoá truyền. Máy nhận tắt đồng bộ vẫn nhận tối đa một cửa sổ 1 MiB cho mỗi lần sao chép. macOS ghi PNG kèm TIFF dựng khi được hỏi; CF_HTML đọc lại trên Windows có thể khác byte so với HTML đã ghi. CF_HTML sao chép trên Windows chỉ giữ vùng chọn, phần đầu tài liệu tới thẻ body và các thẻ tổ tiên còn mở; phần tử đứng trước vùng chọn mà đã đóng (ví dụ `<col>` của Excel) bị bỏ, và cấu trúc sâu hơn 256 tầng thì chỉ gửi fragment. Linux không có bộ đếm thay đổi của hệ điều hành: lần sao chép chỉ có ảnh mà sự kiện SDL còn trong hàng đợi có thể bị lần ghi từ xa đè, sao chép lại đúng nội dung cũ không chặn lần ghi từ xa, còn lần sao chép làm trước khi truyền nhưng lấy mẫu sau thì thắng lần ghi từ xa và được gửi sang máy kia (mô phỏng cho phép đúng ca này ở S7). |
 | Artefact Windows (NSIS) | Quét cần giải nén bộ cài bằng 7z; truyền thư mục đã giải nén qua `--artefacts` thì quét được. |
+| Ảnh cửa sổ thật của Windows trong fuzzer GUI (`gui-window-capture`) | Lượt verify qua ssh chạy trong session 0, nơi mọi ảnh chụp cửa sổ là một màu; ảnh dựng của app không bắt lỗi GPU hay present. Cổng luôn in `SKIPPED, not a pass`. Chạy tay trong phiên desktop có người đăng nhập (cửa sổ hiện không kích hoạt, không giành focus; cờ tự từ chối chạy trong session 0): `python scripts\verify\gui_smoke_fuzz.py --binary <crossdesk.exe> --real-window-capture --seed 1`. |
+| Guard kích hoạt cửa sổ trên Windows trong phiên desktop có người dùng | `win-activation-guard` chạy qua ssh trong session 0: test đo cửa sổ hoạt động của luồng, không đo app đứng trước của một màn hình thật, vì không được chạy gì trong phiên RDP của chủ máy. Kiểm tay khi có phiên desktop riêng: chạy fuzzer với `--real-window-capture`, app đứng trước phải không đổi suốt lượt chạy. Người ngồi trước máy bấm chuột vào cửa sổ test thì cửa sổ vẫn được kích hoạt (cố ý, hook chỉ chặn kích hoạt do chương trình). Bấm nút trên taskbar hay Alt+Tab không phải chuột trên chính cửa sổ nên cũng bị chặn: muốn đưa cửa sổ test lên trước thì bấm chuột thẳng vào nó. |
+| Phần fuzzer GUI không thao tác | Combobox (không có thao tác bấm ngữ nghĩa), Save trong đổi mật khẩu (chỉ bấm Cancel), Copy diagnostics (ghi clipboard thật), xuất log chẩn đoán (hộp thoại lưu tệp), Check for updates (ra mạng), liên kết ngoài (mở trình duyệt), Fullscreen của DeskHub (tạo Space mới trên macOS), nút cấp quyền hệ thống, và phiên điều khiển thật (app offline). |
+| Fuzzer GUI trên gói đã ký, trên Linux và trong `verify_local.sh` mặc định | macOS chạy binary dev chưa đóng gói (gói đã ký bỏ qua `DYLD_LIBRARY_PATH`); Linux và WSL chưa có backend AT-SPI; cổng chỉ chạy khi có `--gui` hoặc `--windows-gui` vì cần bản build GUI, còn Windows dùng exe đã dựng sẵn trên máy đó thay vì tự build. |
 | Lệnh `ssh` gọi từ Python (`subprocess`) | `ssh-stdin` chỉ đọc script shell. |
 | Biên dịch thử cờ remap trên Windows | Release Windows dùng MSVC (`/d1trimfile`), máy kiểm tra không có `cl`. |
 | `shellcheck` trên Windows và WSL | Chưa cài; được phép SKIP. |

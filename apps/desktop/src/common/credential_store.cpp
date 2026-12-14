@@ -1,5 +1,8 @@
 #include "credential_store.h"
 
+#include "test_credential_store.h"
+#include "test_profile.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #include <wincred.h>
@@ -12,7 +15,8 @@ namespace crossdesk::credential_store {
 constexpr size_t kMaxEntrySize = 1025;
 #ifdef _WIN32
 bool Available(Purpose) { return true; }
-bool Load(Purpose, const std::string& target, Secret& result, bool* missing) {
+bool Load(Purpose purpose, const std::string& target, Secret& result, bool* missing) {
+  if (platform::TestProfileActive()) return test_store::Load(purpose, target, result, missing);
   if (missing) *missing = false;
   const std::wstring name(target.begin(), target.end());
   PCREDENTIALW item = nullptr;
@@ -27,7 +31,8 @@ bool Load(Purpose, const std::string& target, Secret& result, bool* missing) {
   CredFree(item);
   return valid;
 }
-bool Save(Purpose, const std::string& target, const Secret& value) {
+bool Save(Purpose purpose, const std::string& target, const Secret& value) {
+  if (platform::TestProfileActive()) return test_store::Save(purpose, target, value);
   std::wstring name(target.begin(), target.end());
   CREDENTIALW item{};
   item.Type = CRED_TYPE_GENERIC;
@@ -37,7 +42,8 @@ bool Save(Purpose, const std::string& target, const Secret& value) {
   item.CredentialBlob = reinterpret_cast<BYTE*>(const_cast<char*>(value.text.data()));
   return CredWriteW(&item, 0) != FALSE;
 }
-bool Remove(Purpose, const std::string& target) {
+bool Remove(Purpose purpose, const std::string& target) {
+  if (platform::TestProfileActive()) return test_store::Remove(purpose, target);
   const std::wstring name(target.begin(), target.end());
   return CredDeleteW(name.c_str(), CRED_TYPE_GENERIC, 0) || GetLastError() == ERROR_NOT_FOUND;
 }
@@ -80,8 +86,11 @@ SecretService& Backend() {
   return service;
 }
 }  // namespace
-bool Available(Purpose purpose) { return Backend().Schema(purpose) != nullptr; }
+bool Available(Purpose purpose) {
+  return platform::TestProfileActive() || Backend().Schema(purpose) != nullptr;
+}
 bool Load(Purpose purpose, const std::string& target, Secret& result, bool* missing) {
+  if (platform::TestProfileActive()) return test_store::Load(purpose, target, result, missing);
   if (missing) *missing = false;
   auto& b = Backend();
   if (!b.Schema(purpose)) return false;
@@ -97,6 +106,7 @@ bool Load(Purpose purpose, const std::string& target, Secret& result, bool* miss
   return true;
 }
 bool Save(Purpose purpose, const std::string& target, const Secret& value) {
+  if (platform::TestProfileActive()) return test_store::Save(purpose, target, value);
   auto& b = Backend();
   const char* label = purpose == Purpose::ScreenUnlock ? "CrossDesk Screen Unlock"
                                                         : "CrossDesk Connection";
@@ -104,6 +114,7 @@ bool Save(Purpose purpose, const std::string& target, const Secret& value) {
                                       nullptr, nullptr, "target", target.c_str(), nullptr);
 }
 bool Remove(Purpose purpose, const std::string& target) {
+  if (platform::TestProfileActive()) return test_store::Remove(purpose, target);
   auto& b = Backend();
   if (!b.Schema(purpose)) return false;
   void* error = nullptr;

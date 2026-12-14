@@ -21,7 +21,11 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
  12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
  13 Bản chẩn đoán sao chép lộ ID, mật khẩu, IP    -> diagnostic-redaction (diagnostics_gates.py)
-Lớp 3 (clipboard) và 5 (kết nối treo) nằm ở các test C++ mà run_checks.py biên dịch và chạy.
+ 14 Bản build kiểm thử đụng CrossDesk đã cài,     -> test-profile-wiring, slint-expand-action,
+    hoặc UI hỏng mà không ai biết                   gui-smoke-fuzz, gui-window-capture,
+                                                    win-activation-guard (gui_smoke_gates.py)
+Lớp 3 (clipboard), 5 (kết nối treo) và 15 (lần chạy đầu không lưu config.ini) nằm ở các test C++ mà
+run_checks.py biên dịch và chạy.
 """
 
 from __future__ import annotations
@@ -49,9 +53,11 @@ class Skip(Exception):
 class Context:
     """Đầu vào chung của các cổng: gốc cây mã và các artefact tuỳ chọn cần quét."""
 
-    def __init__(self, root, artefacts=()):
+    def __init__(self, root, artefacts=(), gui_binary=None):
         self.root = Path(root).resolve()
         self.artefacts = [Path(item) for item in artefacts]
+        # Bản build cho cổng gui-smoke-fuzz (run_checks.py --gui-binary); None khi lượt này không chạy GUI.
+        self.gui_binary = Path(gui_binary).resolve() if gui_binary else None
         # Ghi chú về phần mà cổng không kiểm được trên máy này; run_checks.py in ra, không làm fail.
         self.notes = []
 
@@ -1972,6 +1978,8 @@ import slint_layout_gate  # noqa: E402,F401
 import macos_updater_gates  # noqa: E402,F401
 # Cổng lớp 13 biên dịch và chạy test có seed của libs/diagnostics.
 import diagnostics_gates  # noqa: E402,F401
+# Các cổng lớp 14: hồ sơ kiểm thử cô lập, fuzzer GUI có seed và hành động Expand của Slint.
+import gui_smoke_gates  # noqa: E402,F401
 
 
 def run_gate(name, context):

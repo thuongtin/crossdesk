@@ -34,6 +34,7 @@
 #include "shared_identity.h"
 #endif
 
+#include "common/test_profile.h"
 #include "config_center.h"
 #include "path_manager.h"
 #include "platform/autostart_backend.h"
@@ -315,14 +316,17 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
     return render.Run(login_launch);
   }
 
+  // Hồ sơ kiểm thử không khởi động service của máy và không có tiến trình canh chừng: daemon
+  // không được Initialize nên bật nó trong Settings chỉ ghi cấu hình của hồ sơ.
+  const bool test_profile = crossdesk::platform::TestProfileActive();
 #ifdef _WIN32
-  TryStartManagedWindowsService();
+  if (!test_profile) TryStartManagedWindowsService();
 #endif
 
   // Keep the startup configuration: loading it also repairs invalid settings.
   auto config = std::make_unique<crossdesk::ConfigCenter>(
       path_manager->GetCachePath() / "config.ini");
-  bool enable_daemon = config->IsEnableDaemon();
+  bool enable_daemon = config->IsEnableDaemon() && !test_profile;
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   if (!config->MigrateAutostart()) {
     crossdesk::get_logger()->warn(
@@ -338,15 +342,16 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
       crossdesk::HeadlessConsole::Instance().active()) enable_daemon = false;
 
   auto& runtime_daemon = crossdesk::platform::LinuxRuntimeDaemon::Instance();
-  runtime_daemon.Initialize(
-      argc, argv, !std::getenv("CROSSDESK_HEADLESS_ACTIVE") &&
-                      !crossdesk::HeadlessConsole::Instance().active());
+  if (!test_profile)
+    runtime_daemon.Initialize(
+        argc, argv, !std::getenv("CROSSDESK_HEADLESS_ACTIVE") &&
+                        !crossdesk::HeadlessConsole::Instance().active());
 #elif defined(_WIN32)
   auto& runtime_daemon = crossdesk::platform::WindowsRuntimeDaemon::Instance();
-  runtime_daemon.Initialize();
+  if (!test_profile) runtime_daemon.Initialize();
 #elif defined(__APPLE__)
   auto& runtime_daemon = crossdesk::platform::MacRuntimeDaemon::Instance();
-  runtime_daemon.Initialize(argc, argv);
+  if (!test_profile) runtime_daemon.Initialize(argc, argv);
 #endif
 #if defined(__linux__) || defined(_WIN32) || defined(__APPLE__)
   std::string daemon_error;
@@ -363,6 +368,19 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
 }
 
 int main(int argc, char* argv[]) {
+  // CROSSDESK_TEST_PROFILE sai thì dừng hẳn, không bao giờ quay về dữ liệu thật của người dùng.
+  // Hồ sơ kiểm thử chỉ chạy GUI thường: mọi đối số khác (service, daemon, cập nhật, gỡ cài
+  // đặt...) đều đụng tới bản đã cài nên bị từ chối.
+  if (const auto& profile = crossdesk::platform::CurrentTestProfile(); profile.requested) {
+    if (!profile.active()) {
+      std::cerr << crossdesk::platform::kTestProfileVariable << ": " << profile.error << '\n';
+      return 2;
+    }
+    if (argc > 1) {
+      std::cerr << crossdesk::platform::kTestProfileVariable << " only runs the plain GUI\n";
+      return 2;
+    }
+  }
   // Release gate chạy bước này trên app vừa build, trước mọi khởi tạo GUI,
   // daemon hay single instance, nên không đụng tới app đang chạy trên máy.
   if (argc == 3 && std::strcmp(argv[1], crossdesk::kSignalingCheckArgument) == 0) {

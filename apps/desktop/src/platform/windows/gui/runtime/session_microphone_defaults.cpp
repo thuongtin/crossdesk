@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../../vb_cable_endpoint.h"
+#include "common/test_profile.h"
 #include "rd_log.h"
 
 namespace crossdesk {
@@ -102,12 +103,16 @@ Snapshot ReadSnapshot() {
 }
 }  // namespace
 
+// The system default microphone is shared with the installed CrossDesk, so a
+// test build leaves it and the saved snapshot alone.
 void SessionMicrophoneDefaults::Recover() {
+  if (platform::TestProfileActive()) return;
   snapshot_ = ReadSnapshot();
   Refresh();
 }
 
 void SessionMicrophoneDefaults::SetConnected(bool connected) {
+  if (platform::TestProfileActive()) return;
   if (connected_ == connected) return;
   if (connected && !snapshot_[0].empty()) Refresh();
   connected_ = connected;
@@ -116,6 +121,7 @@ void SessionMicrophoneDefaults::SetConnected(bool connected) {
 }
 
 void SessionMicrophoneDefaults::Refresh() {
+  if (platform::TestProfileActive()) return;
   if (connected_ ? std::ranges::all_of(selected_roles_, [](bool selected) { return selected; })
                  : snapshot_[0].empty())
     return;

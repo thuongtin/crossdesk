@@ -1,5 +1,7 @@
 #include "platform/path_backend.h"
 
+#include "common/test_profile.h"
+
 #include <mach-o/dyld.h>
 
 #include <cstdlib>
@@ -35,14 +37,17 @@ std::filesystem::path GetExecutableDirectory() {
 }
 
 std::filesystem::path GetConfigPath(const std::string& app_name) {
+  if (auto path = TestProfilePath("config"); !path.empty()) return path;
   return EnvOrDefault("XDG_CONFIG_HOME", Home() / ".config") / app_name;
 }
 
 std::filesystem::path GetCachePath(const std::string& app_name) {
+  if (auto path = TestProfilePath("cache"); !path.empty()) return path;
   return EnvOrDefault("XDG_CACHE_HOME", Home() / ".cache") / app_name;
 }
 
 std::filesystem::path GetLogPath(const std::string& app_name) {
+  if (auto path = TestProfilePath("logs"); !path.empty()) return path;
   return Home() / "Library" / "Logs" / app_name;
 }
 

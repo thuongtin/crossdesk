@@ -57,6 +57,9 @@ CPP_TESTS = [
     ("diagnostic_sources_test", 13,
      ["apps/desktop/src/gui", "libs/diagnostics/include", "deps/submodules/minirtc/src/api"],
      "diagnostic_sources_test passed"),
+    ("test_profile_test", 14, ["apps/desktop/src"], "test_profile_test passed"),
+    ("test_frame_export_test", 14, ["apps/desktop/src"], "test_frame_export_test passed"),
+    ("config_file_commit_test", 15, ["apps/desktop/src"], "config_file_commit_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
@@ -74,7 +77,15 @@ ALLOWED_SKIPS = {
     "rich-clipboard-capability": {"linux"},
     "slint-layout": {"windows", "wsl", "linux"},
     "macos-bundle-install": {"windows", "wsl", "linux"},
+    # Ảnh cửa sổ thật trên Windows là việc làm tay trong phiên có màn hình (docs/VERIFY.md, Chưa phủ).
+    "gui-window-capture": {"windows"},
+    # Hook CBT chặn cửa sổ test tự lấy foreground chỉ có trên Windows; macOS dùng test-profile-wiring.
+    "win-activation-guard": {"macos", "wsl", "linux"},
 }
+# Cổng chỉ có trong kế hoạch khi lượt chạy được giao bản build GUI (--gui-binary / --expect-gui);
+# cổng ở GUI_PLATFORM_ONLY chỉ có trên các nền tảng đã nêu.
+GUI_GATES = ("gui-smoke-fuzz", "gui-window-capture")
+GUI_PLATFORM_ONLY = {"gui-window-capture": {"windows"}}
 
 DETAIL_LIMIT = 60
 STATUSES = ("PASS", "FAIL", "SKIP")
@@ -92,10 +103,18 @@ def detect_platform():
     return "wsl" if "microsoft" in version else "linux"
 
 
-def plan_names(artefacts):
+def plan_names(artefacts, gui=False, platform_name=None):
+    """Các kiểm tra của một lượt chạy; platform_name=None (như --list) giữ mọi cổng theo nền tảng."""
+    def planned(name):
+        if name == "build-path-artefacts":
+            return artefacts
+        if name in GUI_GATES:
+            return gui and (platform_name is None or platform_name in GUI_PLATFORM_ONLY.get(name, {platform_name}))
+        return True
+
     names = [f"py/{suite}" for suite in PYTHON_SUITES]
     names += [f"cpp/{name}" for name, _, _, _ in CPP_TESTS]
-    names += [name for name in gates.GATES if artefacts or name != "build-path-artefacts"]
+    names += [name for name in gates.GATES if planned(name)]
     return names
 
 
@@ -275,7 +294,7 @@ def run_all(args):
     root = Path(args.root).resolve()
     platform_name = args.platform or detect_platform()
     token = args.token or secrets.token_hex(8)
-    names = plan_names(bool(args.artefacts))
+    names = plan_names(bool(args.artefacts), bool(args.gui_binary), platform_name)
     if args.only:
         unknown = [name for name in args.only if name not in names]
         if unknown:
@@ -319,7 +338,7 @@ def run_all(args):
                             compile_errors[name] = f"{type(error).__name__}: {error}"
                         status, reason, details = run_cpp_test(root, work, entry, compile_errors[name], args.long)
                 else:
-                    context = gates.Context(root, args.artefacts or ())
+                    context = gates.Context(root, args.artefacts or (), args.gui_binary)
                     status, details = gates.run_gate(name, context)
                     details = list(details) + [f"note: {item}" for item in context.notes]
                     problems = [item for item in details if not item.startswith("note: ")]
@@ -346,16 +365,17 @@ RESULT_LINE = re.compile(r"^VERIFY-RESULT (\S+) (PASS|FAIL|SKIP) ([0-9]+\.[0-9])
 SUMMARY_LINE = re.compile(r"^VERIFY-SUMMARY pass=(\d+) fail=(\d+) skip=(\d+)$")
 
 
-def validate_transcript(text, platform_name, token, artefacts, long_mode=False):
+def validate_transcript(text, platform_name, token, artefacts, long_mode=False, gui=False):
     """Kiểm một transcript; trả về (danh sách vấn đề, tóm tắt). Danh sách rỗng nghĩa là đạt.
 
     long_mode: lượt chạy được yêu cầu --long, nên VERIFY-INFO phải ghi mode=long; máy xa bỏ qua cờ
-    mà vẫn báo đạt thì đó là lượt ngắn đội lốt lượt dài.
+    mà vẫn báo đạt thì đó là lượt ngắn đội lốt lượt dài. gui: lượt chạy được giao bản build GUI, nên
+    kế hoạch phải có các cổng GUI; máy xa làm rơi --gui-binary thì thiếu cổng và không đạt.
     """
     problems = []
     events = [line.rstrip("\r") for line in text.splitlines() if line.lstrip("﻿").startswith("VERIFY-")]
     events = [line.lstrip("﻿") for line in events]
-    expected = plan_names(artefacts)
+    expected = plan_names(artefacts, gui, platform_name)
     if not events:
         return ["no VERIFY- lines at all: the remote run never started or its output was lost"], ""
 
@@ -438,7 +458,8 @@ def validate_main(args):
     except OSError as error:
         print(f"VALIDATE {args.platform} FAIL: cannot read transcript: {error}")
         return 1
-    problems, summary = validate_transcript(text, args.platform, args.token, args.expect_artefacts, args.long)
+    problems, summary = validate_transcript(text, args.platform, args.token, args.expect_artefacts, args.long,
+                                            args.expect_gui)
     if problems:
         print(f"VALIDATE {args.platform} FAIL: {summary}")
         for problem in problems:
@@ -460,6 +481,9 @@ def main(argv=None):
     parser.add_argument("--validate", metavar="TRANSCRIPT", help="validate a saved transcript instead of running")
     parser.add_argument("--expect-artefacts", action="store_true",
                         help="with --validate: the run must include build-path-artefacts")
+    parser.add_argument("--gui-binary", help="CrossDesk build for the gui-smoke-fuzz gate (macOS or Windows)")
+    parser.add_argument("--expect-gui", action="store_true",
+                        help="with --validate: the run must include the GUI gates")
     parser.add_argument("--list", action="store_true", help="list the checks and their bug classes")
     parser.add_argument("--long", action="store_true",
                         help="run seeded C++ tests with many more seeds; with --validate: require mode=long")
@@ -467,7 +491,7 @@ def main(argv=None):
     if args.validate:
         return validate_main(args)
     if args.list:
-        for name in plan_names(True):
+        for name in plan_names(True, True):
             print(f"{bug_class(name):>2}  {name}")
         return 0
     if args.only and len(set(args.only)) != len(args.only):

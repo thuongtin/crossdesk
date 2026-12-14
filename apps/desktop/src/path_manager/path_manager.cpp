@@ -3,6 +3,7 @@
 #include <clocale>
 #include <mutex>
 
+#include "common/test_profile.h"
 #include "platform/path_backend.h"
 
 #ifndef CROSSDESK_PORTABLE
@@ -38,6 +39,7 @@ PathManager::PathManager(const std::string& app_name) : app_name_(app_name) {
 }
 
 std::filesystem::path PathManager::GetConfigPath() {
+  if (auto path = platform::TestProfilePath("config"); !path.empty()) return path;
 #if CROSSDESK_PORTABLE
   return GetPortableRootPath() / "data";
 #else
@@ -46,6 +48,7 @@ std::filesystem::path PathManager::GetConfigPath() {
 }
 
 std::filesystem::path PathManager::GetCachePath() {
+  if (auto path = platform::TestProfilePath("cache"); !path.empty()) return path;
 #if CROSSDESK_PORTABLE
   return GetPortableRootPath() / "data";
 #else
@@ -54,6 +57,7 @@ std::filesystem::path PathManager::GetCachePath() {
 }
 
 std::filesystem::path PathManager::GetLogPath() {
+  if (auto path = platform::TestProfilePath("logs"); !path.empty()) return path;
 #if CROSSDESK_PORTABLE
   return GetPortableRootPath() / "logs";
 #else

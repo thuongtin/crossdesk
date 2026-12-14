@@ -67,6 +67,8 @@ public:
   int SaveReplacedPublicIdentity();
 
 private:
+  // Copies the settings kept in config.ini into the owner's Settings state.
+  void LoadConfigValues();
   using Aliases = std::unordered_map<std::string, std::string>;
   static int WriteAliases(const std::filesystem::path& path, const Aliases& aliases);
   static int ReadAliases(const std::filesystem::path& path, Aliases& aliases);
