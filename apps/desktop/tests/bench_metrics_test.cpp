@@ -351,10 +351,22 @@ bool FileLoadMatchesMillisecondTrace(uint64_t seed) {
 }
 
 // Bench phải đưa mốc bắt đầu và hoàn tất thật cho MeasureFileLoad, không đoán từ file_at_ms hay giây rỗng.
+// File nguồn sinh xong trước vòng đo (lỗi Codex tìm ra: sinh 64 MB trong vòng đo làm hình đứng không do
+// mạng và tính thời gian ghi đĩa vào thông lượng); mốc bắt đầu lấy ngay trước lúc luồng gửi chạy.
 bool BenchPassesRealFileLoadTimes() {
   const std::string bench = ReadText("apps/desktop/tests/minirtc_impairment_bench.cpp");
+  const std::string load = ReadText("apps/desktop/tests/bench_file_load.h");
   const auto has = [&bench](const std::string& text) { return bench.find(text) != std::string::npos; };
-  return Expect(has("        bench.file_start_us = since;\n        if (!bench.files->Start(") &&
+  const auto prepare = bench.find("bench.files->Prepare(static_cast<uint64_t>(options.file_mb) << 20, options.seed)");
+  const auto loop = bench.find("bench.start_us = MonotonicMicros();");
+  const auto start = load.find("  bool Start() {\n");
+  const auto worker = load.find("    worker_ = std::thread(", start);
+  const bool start_is_light = start != std::string::npos && worker != std::string::npos &&
+                              load.substr(start, worker - start).find("ofstream") == std::string::npos &&
+                              load.substr(start, worker - start).find("if (!prepared_ ||") != std::string::npos;
+  return Expect(prepare != std::string::npos && loop != std::string::npos && prepare < loop && start_is_light &&
+                    has("        bench.file_start_us = MonotonicMicros() - connected;\n"
+                        "        if (!bench.files->Start()) {") &&
                     has("if (file_started && bench.file_done_us < 0 && bench.files->completed()) "
                         "bench.file_done_us = since;") &&
                     has("MeasureFileLoad(bench.file_kbps, kbps, bench.file_start_us, bench.file_done_us);") &&

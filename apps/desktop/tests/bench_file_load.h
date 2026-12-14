@@ -6,7 +6,9 @@
 // chờ ack tối đa 5 ms khi không gửi được gì). Khi có pacer, làm đúng như worker của app: đặt trần
 // cửa sổ trước lần Pump đầu tiên, sau mỗi lần Pump đưa tiến độ cho pacer và giới hạn số byte đang
 // bay theo nó. Nội dung file là byte giả sinh từ seed, ghi vào thư mục riêng do bench tạo bằng
-// CreatePrivateDirectory (bench_private_directory.h) và xoá cả thư mục khi xong.
+// CreatePrivateDirectory (bench_private_directory.h) và xoá cả thư mục khi xong. Prepare sinh file
+// trước vòng đo; Start chỉ mở file và chạy luồng gửi, nên gọi nó trong vòng đo không chặn việc gửi
+// khung hình và mốc bắt đầu không gồm thời gian ghi đĩa.
 
 #include <atomic>
 #include <chrono>
@@ -59,7 +61,7 @@ class FileLoad {
     MiniRtcAddDataStream(peer, kFileFeedbackStream, true);
   }
 
-  bool Start(uint64_t bytes, uint64_t seed) {
+  bool Prepare(uint64_t bytes, uint64_t seed) {
     std::error_code ec;
     std::filesystem::create_directories(directory_ / "in", ec);
     source_ = directory_ / "bench-source.bin";
@@ -73,7 +75,12 @@ class FileLoad {
       written += static_cast<uint64_t>(size);
     }
     out.close();
-    if (!out || !sender_->Start(source_, "bench-source.bin")) return false;
+    prepared_ = static_cast<bool>(out);
+    return prepared_;
+  }
+
+  bool Start() {
+    if (!prepared_ || !sender_->Start(source_, "bench-source.bin")) return false;
     // Cùng đoạn nối với worker gửi file của app, để số đo của bench là số đo của mã thật.
     if (pacer_) file_transfer::StartPacedFile(*pacer_, paced_remote_, "bench-viewer", *sender_, SteadyMillis());
     worker_ = std::thread([this] {
@@ -143,6 +150,7 @@ class FileLoad {
   std::unique_ptr<file_transfer::Session> sender_;
   std::unique_ptr<file_transfer::Session> receiver_;
   std::thread worker_;
+  bool prepared_ = false;
   std::atomic<bool> stopping_{false};
   std::atomic<uint64_t> received_{0};
   std::atomic<uint64_t> window_{0};

@@ -102,6 +102,7 @@ SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cp
 PEER_MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
 BENCH_PRIVATE_DIRECTORY = "apps/desktop/tests/bench_private_directory.h"
 IMPAIRMENT_BENCH = "apps/desktop/tests/minirtc_impairment_bench.cpp"
+BENCH_FILE_LOAD = "apps/desktop/tests/bench_file_load.h"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 TRANSFER_CORE = "libs/controller/include/file_transfer_core.h"
 TRANSFER_PACER = "apps/desktop/src/gui/features/file_transfer/transfer_pacer.h"
@@ -694,7 +695,16 @@ SCENARIOS = [
      [replace(IMPAIRMENT_BENCH, "      if (file_started && bench.file_done_us < 0 && bench.files->completed()) "
               "bench.file_done_us = since;\n", "")], None),
     ("cpp/bench_metrics_test", 5, "bench that measures the file load from file_at_ms instead of its real start",
-     [replace(IMPAIRMENT_BENCH, "        bench.file_start_us = since;\n", "")], None),
+     [replace(IMPAIRMENT_BENCH, "        bench.file_start_us = MonotonicMicros() - connected;\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench that writes the file-load source inside the measurement loop",
+     [replace(IMPAIRMENT_BENCH, "  if (bench.files && !bench.files->Prepare(static_cast<uint64_t>(options.file_mb) << 20, options.seed)) {\n"
+              "    std::cerr << \"bench: file load could not write its source file\\n\";\n    return 2;\n  }\n", ""),
+      replace(IMPAIRMENT_BENCH, "        if (!bench.files->Start()) {\n",
+              "        if (!bench.files->Prepare(static_cast<uint64_t>(options.file_mb) << 20, options.seed) ||\n"
+              "            !bench.files->Start()) {\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench file load whose Start still writes the source file",
+     [replace(BENCH_FILE_LOAD, "    if (!prepared_ || !sender_->Start(source_, \"bench-source.bin\")) return false;\n",
+              "    if (!Prepare(1, 1) || !sender_->Start(source_, \"bench-source.bin\")) return false;\n")], None),
     ("cpp/still_frame_refresh_test", 17, "still frame repeated only at the old 1 s idle pace",
      [replace(STILL_FRAME_REFRESH, "kSettleInterval{100};", "kSettleInterval{1000};")], None),
     ("cpp/still_frame_refresh_test", 17, "sharpening window that ends after 200 ms",

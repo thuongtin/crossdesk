@@ -605,6 +605,12 @@ int main(int argc, char** argv) {
   if (options.file_mb > 0 && bench.host.peer && bench.viewer.peer)
     bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer, file_directory,
                                              options.file_pacing ? &bench.pacer : nullptr);
+  // Sinh file nguồn trước vòng đo: sinh trong vòng đo chặn luồng gửi khung hình (hình đứng không do
+  // mạng) và tính cả thời gian ghi đĩa vào thông lượng truyền file.
+  if (bench.files && !bench.files->Prepare(static_cast<uint64_t>(options.file_mb) << 20, options.seed)) {
+    std::cerr << "bench: file load could not write its source file\n";
+    return 2;
+  }
   bench.start_us = MonotonicMicros();
   if (!bench.host.peer || !bench.viewer.peer || !InitDirect(bench.host, bench.viewer.local_id, options.address, false) ||
       !InitDirect(bench.viewer, bench.host.local_id, options.address, true)) {
@@ -690,8 +696,8 @@ int main(int argc, char** argv) {
       }
       if (bench.files && !file_started && since >= options.file_at_ms * 1000LL) {
         file_started = true;
-        bench.file_start_us = since;
-        if (!bench.files->Start(static_cast<uint64_t>(options.file_mb) << 20, options.seed)) {
+        bench.file_start_us = MonotonicMicros() - connected;
+        if (!bench.files->Start()) {
           std::cerr << "bench: file load failed to start\n";
           exit_code = 1;
           break;
