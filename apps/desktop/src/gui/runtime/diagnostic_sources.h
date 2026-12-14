@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -165,6 +166,43 @@ class LastConnectionFailure {
   std::string english_;
   std::string vietnamese_;
 };
+
+// Mã lỗi quay số IP trực tiếp mà báo cáo được chép nguyên văn: mọi mã chính CrossDesk tạo ra
+// (lan_session_manager.cpp, lan_transport.cpp, các câu cố định mà lan_strings.slint dịch).
+// diagnostic_sources_test đọc các tệp đó và đòi danh sách này đủ, nên thêm mã mới mà quên ở đây
+// thì test hỏng thay vì báo cáo mất mã.
+inline constexpr std::string_view kDirectFailureCodes[] = {
+    "AuthenticationRateLimited", "Busy", "ConnectionClosed", "ConnectionFailed", "ConnectionTimeout",
+    "CredentialsChanged", "DirectPortUnreachable", "DnsFailed", "DnsNoUsableAddress", "DnsTimeout",
+    "DtlsHandshakeFailed", "FingerprintMismatch", "FingerprintMissing", "HeartbeatTimeout",
+    "HostKeyChanged", "IceConnectionTimeout", "IncompatibleProtocol", "InterfaceRemoved",
+    "InvalidCertificate", "InvalidCredentials", "InvalidLocalSignal", "InvalidSignal",
+    "LanPortCheckFailed", "LanPortInUse", "LanPortPermissionDenied", "ListenerChanged",
+    "LocalNameFailed", "LocalNameTimeout", "NetworkPolicyFailed", "PeerPreparationFailed",
+    "RequiredCryptoUnsupported", "SecureTransportFailed", "SignalSendFailed", "SrtpInstallFailed",
+    "SrtpKeyExportFailed", "Timeout", "UnsupportedNetworkPath",
+    "Invalid LAN endpoint", "Invalid LAN port", "Invalid LAN protocol message",
+    "LAN connection limit reached", "LAN password is not ready",
+    "LAN password must contain exactly 6 ASCII letters or digits",
+    "Selected LAN interface is unavailable", "TLS 1.3 is required for LAN connections",
+};
+
+// Chữ thay cho một lỗi không có trong kDirectFailureCodes.
+inline constexpr std::string_view kUnrecognizedDirectFailure = "UnrecognizedError";
+
+// Mã ghi vào lỗi gần nhất cho một lần quay số IP trực tiếp kết thúc, hoặc rỗng khi không có gì để
+// ghi.
+// - "RemoteClosed" là lời chào "bye" của máy kia: nó chỉ gửi khi chính người dùng hay ứng dụng bên
+//   đó chủ động kết thúc phiên (lỗi thật thì máy kia gửi thông điệp "error" kèm mã). Đó không phải
+//   thất bại, nên lỗi cũ hơn được giữ nguyên.
+// - Thông điệp "error" của máy kia mang chữ bất kỳ tới 80 ký tự, kể cả mật khẩu nó vừa nhận. Bộ
+//   che của báo cáo không nhận ra một mật khẩu ngắn, nên chữ ngoài danh sách bị thay hẳn.
+inline std::string DirectFailureCode(const std::string& error) {
+  if (error.empty() || error == "RemoteClosed") return {};
+  for (const auto code : kDirectFailureCodes)
+    if (error == code) return error;
+  return std::string(kUnrecognizedDirectFailure);
+}
 
 // Câu lỗi cho một lần quay số IP trực tiếp thất bại: lời giải thích đã dịch rồi tới mã lỗi gốc
 // của LAN (ConnectionFailed, DnsTimeout, HostKeyChanged...), để người đọc báo cáo tra đúng nhánh.

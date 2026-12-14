@@ -103,11 +103,14 @@ void GuiRuntime::RecordOfflineFailure() {
                                   localization::device_offline[localization::kVietnameseLanguage]);
 }
 
-// Lời giải thích là câu hộp thoại IP dùng cho lỗi không có bản dịch riêng; mã lỗi đi kèm nguyên
-// văn và chỉ được che khi dựng báo cáo.
+// Lời giải thích là câu hộp thoại IP dùng cho lỗi không có bản dịch riêng; mã lỗi đi qua
+// DirectFailureCode, nên lần máy kia chủ động kết thúc không ghi gì và chữ lạ nó gửi không vào
+// báo cáo.
 void GuiRuntime::RecordDirectFailure(const std::string& error) {
-  const auto text = [&error](int language) {
-    return gui_detail::DirectFailureText(localization::Literal("IP 连接操作失败，详情：", language), error);
+  const auto code = gui_detail::DirectFailureCode(error);
+  if (code.empty()) return;
+  const auto text = [&code](int language) {
+    return gui_detail::DirectFailureText(localization::Literal("IP 连接操作失败，详情：", language), code);
   };
   last_connection_failure_.Record(text(gui_detail::kDiagnosticEnglish), text(localization::kVietnameseLanguage));
 }

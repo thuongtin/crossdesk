@@ -20,6 +20,8 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <regex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -40,7 +42,10 @@ using crossdesk::gui_detail::DiagnosticIceState;
 using crossdesk::gui_detail::DiagnosticPath;
 using crossdesk::gui_detail::DiagnosticRtt;
 using crossdesk::gui_detail::DiagnosticText;
+using crossdesk::gui_detail::DirectFailureCode;
 using crossdesk::gui_detail::DirectFailureText;
+using crossdesk::gui_detail::kDirectFailureCodes;
+using crossdesk::gui_detail::kUnrecognizedDirectFailure;
 using crossdesk::gui_detail::LastConnectionFailure;
 using crossdesk::gui_detail::LocalHostLink;
 using crossdesk::gui_detail::ReceivedVideoStats;
@@ -344,6 +349,111 @@ bool Contains(const std::string& text, const std::string& needle) {
   return text.find(needle) != std::string::npos;
 }
 
+bool KnownDirectCode(const std::string& text) {
+  return std::any_of(std::begin(kDirectFailureCodes), std::end(kDirectFailureCodes),
+                     [&text](std::string_view code) { return text == code; });
+}
+
+// Mọi chữ khớp `pattern` (nhóm 1) trong `text`.
+std::set<std::string> Matches(const std::string& text, const char* pattern) {
+  std::set<std::string> found;
+  const std::regex expression(pattern);
+  for (auto it = std::sregex_iterator(text.begin(), text.end(), expression); it != std::sregex_iterator(); ++it)
+    found.insert((*it)[1].str());
+  return found;
+}
+
+// Lỗi quay số IP trực tiếp đi qua DirectFailureCode trước khi vào báo cáo:
+// - mọi mã CrossDesk tự tạo phải còn nguyên, nên danh sách được đối chiếu với mã nguồn thật;
+// - "bye" của máy kia ("RemoteClosed") không phải thất bại, nên không thay lỗi cũ hơn;
+// - chữ khác do máy kia gửi (tới 80 ký tự, có thể là mật khẩu vừa nhận) không bao giờ vào báo cáo.
+void CheckDirectFailureCodes(std::mt19937_64& random, int rounds) {
+  const auto strings = ReadSource("apps/desktop/src/gui/ui/lan_strings.slint");
+  const auto manager = ReadSource("apps/desktop/src/network/lan/lan_session_manager.cpp");
+  const auto transport = ReadSource("apps/desktop/src/network/lan/lan_transport.cpp");
+  if (strings.empty() || manager.empty() || transport.empty()) {
+    Expect(false, "the LAN sources must be readable from the repo root");
+    return;
+  }
+  // Mã mà hộp thoại IP dịch, mã CamelCase mà hai tệp LAN tạo, và câu cố định mà Connect ném ra.
+  auto produced = Matches(strings, R"re(code == "([^"]+)")re");
+  produced.erase("Cannot copy text");  // Câu của nút sao chép trong cùng bảng, không phải lỗi quay số.
+  for (const auto* source : {&manager, &transport})
+    for (const auto& code : Matches(*source, R"re("([A-Z][a-z]+(?:[A-Z][a-z0-9]*)*)")re")) produced.insert(code);
+  const auto connect_start = manager.find("SessionManager::SessionPtr SessionManager::Connect(");
+  const auto connect = manager.substr(std::min(connect_start, manager.size()),
+                                      manager.find("\n}\n", std::min(connect_start, manager.size())) -
+                                          std::min(connect_start, manager.size()));
+  Expect(!connect.empty(), "SessionManager::Connect must be readable");
+  for (const auto& message : Matches(connect, R"re(runtime_error\(\s*"([^"]+)"\s*\))re")) produced.insert(message);
+  produced.erase("RemoteClosed");
+  Expect(produced.size() >= 40, "too few LAN codes found in the sources: " + std::to_string(produced.size()));
+  for (const auto& code : produced)
+    Expect(KnownDirectCode(code) && DirectFailureCode(code) == code,
+           "LAN code \"" + code + "\" must reach the report unchanged; add it to kDirectFailureCodes");
+  for (const auto code : kDirectFailureCodes)
+    Expect(DirectFailureCode(std::string(code)) == code, "listed code \"" + std::string(code) + "\" must be kept");
+  Expect(DirectFailureCode("RemoteClosed").empty(), "a goodbye from the host is not a failure");
+  Expect(DirectFailureCode("").empty(), "no error means nothing to record");
+
+  // Chữ máy kia có thể gửi: mật khẩu LAN 6 ký tự, mã tạm 8 chữ số, chữ in được bất kỳ tới 80 ký
+  // tự, và mã thật bị sửa một chút (thêm hậu tố, dính mật khẩu, đổi hoa thường).
+  const std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  std::uniform_int_distribution<int> letter(0, static_cast<int>(alphabet.size()) - 1);
+  std::uniform_int_distribution<int> digit('0', '9');
+  std::uniform_int_distribution<int> printable(0x20, 0x7e);
+  std::uniform_int_distribution<int> length(1, 80);
+  std::uniform_int_distribution<int> kind(0, 3);
+  std::uniform_int_distribution<std::size_t> listed(0, std::size(kDirectFailureCodes) - 1);
+  for (int round = 0; round < rounds * 10; ++round) {
+    std::string sent;
+    switch (kind(random)) {
+      case 0:
+        for (int i = 0; i < 6; ++i) sent += alphabet[letter(random)];
+        break;
+      case 1:
+        for (int i = 0; i < 8; ++i) sent += static_cast<char>(digit(random));
+        break;
+      case 2:
+        for (int i = length(random); i > 0; --i) sent += static_cast<char>(printable(random));
+        break;
+      default: {
+        std::string code(kDirectFailureCodes[listed(random)]);
+        std::string secret;
+        for (int i = 0; i < 6; ++i) secret += alphabet[letter(random)];
+        const int variant = kind(random);
+        sent = variant == 0 ? code + " " + secret
+               : variant == 1 ? secret + code
+               : variant == 2 ? code + "x"
+                              : std::string(1, static_cast<char>(code[0] ^ 0x20)) + code.substr(1);
+      }
+    }
+    const auto recorded = DirectFailureCode(sent);
+    if (KnownDirectCode(sent) || sent == "RemoteClosed") continue;
+    if (recorded != kUnrecognizedDirectFailure) {
+      Expect(false, "round " + std::to_string(round) + ": text from the other device \"" + sent +
+                        "\" was recorded as \"" + recorded + "\"");
+      return;
+    }
+  }
+
+  // Thứ tự thật: một lần quay số thất bại, rồi lần sau kết nối được và host bấm ngắt.
+  LastConnectionFailure failure;
+  const auto record = [&failure](const std::string& error) {
+    const auto code = DirectFailureCode(error);
+    failure.Record(DirectFailureText("IP connection operation failed. Details: ", code),
+                   DirectFailureText("Thao tác kết nối IP thất bại, chi tiết:", code));
+  };
+  record("DnsTimeout");
+  record("RemoteClosed");
+  Expect(failure.Text(false) == "IP connection operation failed. Details: DnsTimeout",
+         "a clean disconnect by the host must keep the earlier failure");
+  record("wrong password: Ab12cd");
+  Expect(failure.Text(false) == "IP connection operation failed. Details: UnrecognizedError" &&
+             failure.Text(true) == "Thao tác kết nối IP thất bại, chi tiết: UnrecognizedError",
+         "unrecognized text from the other device must be replaced, not copied");
+}
+
 // Báo cáo từng chỉ lấy lỗi từ hộp thoại kết nối theo ID, nên máy ngoại tuyến và lỗi quay số IP
 // trực tiếp ra "Last error: none" hoặc một lỗi cũ hơn. Mỗi đường thất bại phải ghi vào cùng một
 // bản ghi, và báo cáo phải đọc bản ghi đó theo ngôn ngữ của nó.
@@ -385,9 +495,16 @@ void CheckFailureWiring() {
                   "Record(localization::device_offline[gui_detail::kDiagnosticEnglish],"
                   "localization::device_offline[localization::kVietnameseLanguage]);"),
          "the offline failure must be recorded in English and Vietnamese");
-  Expect(Contains(Body(runtime, "void GuiRuntime::RecordDirectFailure(const std::string& error)"),
-                  "Record(text(gui_detail::kDiagnosticEnglish),text(localization::kVietnameseLanguage));"),
+  const auto direct = Body(runtime, "void GuiRuntime::RecordDirectFailure(const std::string& error)");
+  Expect(Contains(direct, "Record(text(gui_detail::kDiagnosticEnglish),text(localization::kVietnameseLanguage));"),
          "the direct IP failure must be recorded in English and Vietnamese");
+  Expect(Contains(direct, "constautocode=gui_detail::DirectFailureCode(error);if(code.empty())return;") &&
+             Contains(direct, "DirectFailureText(localization::Literal(\"IP连接操作失败，详情：\",language),code);") &&
+             !Contains(direct, "language),error)"),
+         "a direct IP failure must go through DirectFailureCode before it is recorded");
+  Expect(Contains(Body(lan, "void GuiRuntime::ConnectLan("),
+                  "catch(conststd::exception&error){lan_error_=error.what();RecordDirectFailure(lan_error_);}"),
+         "a direct IP dial that LAN refuses before it starts must be recorded");
 }
 
 
@@ -437,6 +554,7 @@ int main(int argc, char** argv) {
   CheckControllerLinks(random, rounds);
   CheckHostLinks(random, rounds);
   CheckLastFailure(random, rounds);
+  CheckDirectFailureCodes(random, rounds);
   CheckFailureWiring();
   CheckMirrorWiring();
   if (failures != 0) {
