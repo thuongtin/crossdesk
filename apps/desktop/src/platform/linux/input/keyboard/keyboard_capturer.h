@@ -68,7 +68,7 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   struct WaylandTextKeyboard;
   std::shared_ptr<WaylandTextKeyboard> text_keyboard_;
   int SendVirtualKeyboardText(const std::vector<unsigned long>& symbols);
-  int SendX11Text(const std::vector<unsigned long>& symbols);
+  int SendX11Text(const std::vector<unsigned long>& symbols, const TextInputContext& context);
   void ReleaseTextKeycodes();
   void CleanupWaylandPortal();
   int SendWaylandKeyboardCommand(int key_code, bool is_down, uint32_t scan_code,
@@ -104,7 +104,8 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
     std::chrono::steady_clock::time_point last_use;
   };
   std::unordered_map<unsigned int, AssignedTextSymbol> assigned_text_symbols_;
-  unsigned int AssignTextKeycode(unsigned long symbol);
+  unsigned int AssignTextKeycode(unsigned long symbol, std::chrono::milliseconds min_age);
+  unsigned int WaitForTextKeycode(unsigned long symbol, const TextInputContext& context);
   bool x11_xtest_available_ = false;
   bool use_wayland_portal_ = false;
   mutable std::once_flag text_backend_probe_;

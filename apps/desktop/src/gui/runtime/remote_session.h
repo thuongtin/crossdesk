@@ -288,6 +288,8 @@ struct RemoteSession {
   std::atomic<bool> relative_mouse_supported_{false};
   std::atomic<bool> precise_wheel_supported_{false};
   std::atomic<uint32_t> input_frame_version_{0};  // 0: the host reads input as JSON only.
+  std::atomic<bool> text_input_supported_{false};  // The host types text that is already composed.
+  std::atomic<bool> typed_text_dropped_{false};  // Already logged for this session.
   std::atomic<KeyboardLayoutMode> keyboard_layout_mode_{KeyboardLayoutMode::Physical};
   std::string remote_app_version_;
   HostPlatform remote_platform_ = HostPlatform::Unknown;

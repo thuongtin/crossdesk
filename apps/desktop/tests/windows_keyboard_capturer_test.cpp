@@ -110,6 +110,16 @@ void Event(int key, bool down, HWND window, bool should_swallow,
          down ? "unexpected key-down routing" : "unexpected key-up routing");
 }
 
+// A packet key as an input tool sends it: the scan code is the character.
+void Packet(UINT unit, bool down) {
+  foreground = stream;
+  const KBDLLHOOKSTRUCT event{VK_PACKET, unit, LLKHF_INJECTED, 0, 0};
+  const bool swallowed = callback(HC_ACTION, down ? WM_KEYDOWN : WM_KEYUP,
+                                  reinterpret_cast<LPARAM>(&event)) != 0;
+  // A release without a press types nothing, so it may pass.
+  Expect(swallowed || !down, "the local desktop must not receive a packet key");
+}
+
 void Reset(int key, const std::string& name) {
   foreground = stream;
   callback = nullptr;
@@ -165,6 +175,71 @@ void Run(int key) {
   mock::Expect(!mock::windows_down[key], "Windows modifier must be released");
   mock::Expect(!mock::forwarded.empty() && !mock::forwarded.back().is_down,
                "remote modifier must be released");
+}
+
+// What the capturer sends for text an input tool types with packet keys.
+// "đừng" arrives as four characters, the emoji as two surrogate halves.
+const std::array<UINT, 6> kPackets = {0x0111, 0x1EEB, 'n', 'g', 0xD83D, 0xDE00};
+const std::string kPacketText = "\xC4\x91\xE1\xBB\xABng\xF0\x9F\x98\x80";
+
+std::string RunPackets(crossdesk::KeyboardLayoutMode mode, const char* name,
+                       std::function<void()> type) {
+  mock::Reset(VK_PACKET, name);
+  mock::steps.push_back([=](MSG&) { type(); });
+  std::string text;
+  crossdesk::PlatformKeyboardCapturer capturer;
+  capturer.SetTextCallback([&](std::string part) { text += part; });
+  capturer.SetLayoutMode(mode);
+  auto finished = mock::finished.get_future();
+  const int result = capturer.Hook(&mock::Forward, nullptr);
+  mock::Expect(result == 0, "capture must start");
+  if (result != 0) return {};
+  finished.wait();
+  capturer.Unhook();
+  return text;
+}
+
+int PacketScenarios() {
+  using crossdesk::KeyboardLayoutMode;
+  const auto type_each = [] {
+    for (const UINT unit : kPackets) {
+      mock::Packet(unit, true);
+      mock::Packet(unit, false);
+    }
+  };
+  for (const auto mode : {KeyboardLayoutMode::Text, KeyboardLayoutMode::WindowsIme}) {
+    mock::Expect(RunPackets(mode, "packet keys as text", type_each) == kPacketText,
+                 "packet keys must become text");
+    mock::Expect(mock::forwarded.empty(), "a packet key must not also travel as a key");
+  }
+  // A tool may press the next character before it releases the previous one.
+  mock::Expect(RunPackets(KeyboardLayoutMode::Text, "overlapping packet keys", [] {
+    for (const UINT unit : kPackets) mock::Packet(unit, true);
+    for (const UINT unit : kPackets) mock::Packet(unit, false);
+  }) == kPacketText, "overlapping packet keys must each be typed once");
+
+  // Erase and retype, as a Telex tool does when a tone changes the vowel.
+  mock::Expect(RunPackets(KeyboardLayoutMode::Text, "erase and retype", [] {
+    mock::Event(VK_BACK, true, mock::stream, true);
+    mock::Event(VK_BACK, false, mock::stream, true);
+    mock::Packet(0x1EBF, true);
+    mock::Packet(0x1EBF, false);
+  }) == "\xE1\xBA\xBF", "the retyped vowel must be text");
+  mock::Expect(mock::forwarded.size() == 2 && mock::forwarded[0].key_code == VK_BACK &&
+                   mock::forwarded[0].is_down && !mock::forwarded[1].is_down,
+               "Backspace must stay a key");
+
+  // Hosts that take no text get the key itself, with the character in it.
+  mock::Expect(RunPackets(KeyboardLayoutMode::Physical, "packet keys as keys", type_each).empty(),
+               "a physical session must not produce text");
+  bool same = mock::forwarded.size() == kPackets.size() * 2;
+  for (size_t i = 0; same && i < mock::forwarded.size(); ++i) {
+    const auto& key = mock::forwarded[i];
+    same = key.key_code == VK_PACKET && key.scan_code == kPackets[i / 2] &&
+           key.is_down == (i % 2 == 0);
+  }
+  mock::Expect(same, "a packet key must keep its character");
+  return 5;
 }
 
 }  // namespace
@@ -234,6 +309,7 @@ int main() {
     Run(key);
     ++scenarios;
   }
+  scenarios += PacketScenarios();
   std::cout << scenarios << " keyboard capture scenarios: "
             << (mock::ok ? "PASS" : "FAIL") << '\n';
   return mock::ok ? 0 : 1;

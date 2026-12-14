@@ -76,6 +76,10 @@ SKIP được phép:
 | `input-frames` | linux | Như `version-order-cpp`: biên dịch `remote_action.cpp` thật cần trình biên dịch C++ và header nlohmann mà máy Linux ngoài bộ ba máy có thể thiếu. |
 | `macos-key-events` | windows, wsl, linux | Dựng sự kiện phím bằng Quartz và đọc layout của macOS; Mac vẫn bắt buộc. |
 | `windows-key-injection` | macos, wsl, linux | Đọc bảng layout bàn phím (`kbd*.dll`) của Windows và dùng `INPUT` của Win32; Windows vẫn bắt buộc. |
+| `packet-key-text` | linux | Như `input-frames`. |
+| `remote-text-cancel` | linux | Như `input-frames`. |
+| `macos-typed-text` | windows, wsl, linux | Dựng sự kiện phím của bộ gõ bằng Quartz; Mac vẫn bắt buộc. |
+| `linux-x11-typing` | macos, windows, linux | Gõ thật vào một cửa sổ trên Xvfb riêng, cần Xvfb, `unshare` và các gói dev X11; WSL vẫn bắt buộc. |
 | `slint-layout` | windows, wsl, linux | Máy Windows và WSL không có package Slint dựng cho trình biên dịch của bộ kiểm tra (`g++` của WinLibs, `XMAKE_GLOBALDIR` riêng trên WSL), và bố cục do renderer phần mềm của Slint vẽ giống nhau trên mọi nền tảng; Mac vẫn bắt buộc. |
 
 ## Lớp lỗi và kiểm tra
@@ -109,6 +113,7 @@ nhưng cửa sổ hoạt động vẫn là cửa sổ cũ), `cpp/test_profile_te
 | 21 | Màn hình HDR của host Windows bị bạc màu: khung chụp ở dạng scRGB (FP16, 1.0 là 80 nit) mà bị đọc như sRGB 8 bit thì trắng của nội dung SDR thành xám nhạt hoặc cháy, màu ngoài BT.709 lệch tông. Phần quy đổi (upstream đã có) nằm trong `hdr_tone_map_math.h` và shader của `hdr_capture.cpp`; trước lớp này nó không có test nào. | `cpp/hdr_tone_map_test` (đủ 65536 giá trị half, 19 màu tham chiếu tính độc lập bằng số thập phân 50 chữ số, mọi mã 8 bit của nội dung SDR ở 80 đến 480 nit, thuộc tính trên màu ngẫu nhiên có seed). Trên Windows test còn dựng `HdrToneMapper` thật bằng WARP (bộ dựng hình phần mềm, không cần màn hình) rồi so shader và nhánh CPU với cùng phép tính. Cổng tĩnh `hdr-capture-wiring` giữ ba đường chụp DXGI, WGC và màn hình bảo mật đều quy đổi khi và chỉ khi màn hình là HDR. | 11 đột biến (`scripts/verify/display_scenarios.py`): bản giải mã half chỉ biên dịch được trên Windows (mã cũ), bỏ số half cận 0, NaN thành vùng sáng, bỏ qua mức trắng, cắt từng kênh làm lệch tông, cắt màu ngoài BT.709, điểm gập nằm trong vùng trung tính, đảo đỏ và xanh; DXGI gửi thẳng khung FP16, WGC luôn xin khung 8 bit, màn hình bảo mật bỏ bước quy đổi. |
 | 22 | Đổi màn hình trong phiên làm tab và hình lệch nhau. Host chỉ có một luồng chụp chung cho mọi viewer, nên luồng đó đổi khi viewer khác chọn màn hình khác và không đổi khi host từ chối yêu cầu; viewer này không biết, nên tab, menu độ phân giải và toạ độ chuột vẫn thuộc màn hình cũ trong khi hình là màn hình khác (bấm vào đâu cũng trúng sai màn hình). Phiên đang mở cửa sổ màn hình riêng thì tab chính đứng hình hẳn. Cả hai là lỗi có sẵn của upstream. | `cpp/display_switch_test` (có seed, 1500 kịch bản, 60000 với `--long`): một host mô phỏng với 2 đến 4 màn hình và 1 đến 3 viewer chạy đúng `Tracker`, `Subscriptions` và `DisplayKeeper` của app, xáo trộn thứ tự bấm tab, viewer khác chọn màn hình, host từ chối hay chụp hỏng, độ trễ, màn hình đứng yên, mở và đóng cửa sổ riêng, ẩn cửa sổ chính, mất kết nối rồi nối lại, host cũ không đánh số luồng. Khi mọi thứ lắng xuống thì tab phải khớp hình và hình phải chạy, lựa chọn của người dùng không bị giật đi rồi giật lại, không viewer nào tự xin host đổi màn hình. Cổng tĩnh `display-switch-wiring` giữ chỗ nối vào `gui_application.cpp` và `peer_media_callbacks.cpp`. `release-smoke` đổi màn hình thật giữa hai bản app, xem mục "Smoke phát hành hai bản app". | 13 đột biến (`scripts/verify/display_scenarios.py`): tab không bao giờ theo host (hành vi cũ), tab chính không xin luồng của mình cạnh cửa sổ riêng (hành vi cũ), tab nhảy về trong lúc host còn đang đổi, yêu cầu bị từ chối mà giữ tab sai mãi, màn hình đứng yên bị coi là đã dừng, màn hình bận che khung của màn hình đứng yên, một khung đến muộn làm tab nhảy ngay, màn hình cắm thêm sau khi kết nối bị xét theo tên luồng, cửa sổ ẩn hay danh sách luồng mới không tính lại thời gian chờ; phiên không xem host đang chiếu gì, viewer xin lại host thay vì đi theo, yêu cầu đổi không báo cho `Tracker`, khung của cửa sổ riêng bị tính là luồng chính. |
 | 23 | Phím bấm ở máy này thành phím khác, hoặc mất tác dụng, ở máy kia. Đã xảy ra, thấy khi đọc mã: host macOS xoá cờ loại phím của phím chức năng, phím điều hướng và bàn phím số nên phím tắt hệ thống (F11, Ctrl+F2) không khớp; viewer Mac dùng layout không phải US (AZERTY, QWERTZ) gửi tên phím US nên host Windows cùng layout gõ ra chữ khác; phím ISO cạnh Shift trái, Mission Control, Launchpad, F14 tới F20 của Mac bị bỏ; chữ số bàn phím số từ viewer Mac thành phím điều hướng khi host Windows tắt Num Lock; Pause thành Ctrl phải hoặc Num Lock trên host Windows. | `macos-key-events` (`scripts/verify/input_gates.py`, chỉ macOS): biên dịch mã bắt phím và tiêm phím thật với `CGEventPost` được thay bằng bản ghi lại, không gửi sự kiện nào. `macos_key_event_test`: mọi phím với 32 tổ hợp phím bổ trợ phải ra đúng phím, đúng cờ theo tài liệu Apple, đúng dấu "sự kiện do CrossDesk tiêm"; chuỗi nhấn nhả ngẫu nhiên có seed (`CROSSDESK_VERIFY_LONG=1` chạy 5000 seed) không để lại phím bổ trợ nào; viewer layout US gửi y như bản cũ, viewer layout Pháp, Đức, Tây Ban Nha gửi đúng vị trí phím kể cả phím chết (layout chỉ được đọc từ macOS, không được chọn); phím bắt ở viewer Mac về đúng phím đó ở host Mac. Cổng chạy thêm `macos_keyboard_capturer_test` và `macos_keyboard_tap_state_test` (tap giả). `windows-key-injection` (chỉ Windows): `windows_key_injection_test` dựng đúng `INPUT` mà host sẽ gửi rồi tra bảng layout Pháp, Đức, Tây Ban Nha của Windows xem phím đó gõ ra chữ gì, kể cả phím chết; bàn phím số, Pause, phím điều hướng; không gọi `SendInput`. Cổng chạy thêm `windows_keyboard_capturer_test` (hook và `SendInput` giả). Cả hai cổng từ chối biên dịch một test chưa thay hàm gửi phím của hệ điều hành, hoặc gọi hàm đổi layout (`py/scripts/verify`, `test_input_gates.py`). | 10 đột biến cho `macos-key-events`: bỏ cờ loại phím, bỏ cờ fn của mũi tên, bỏ phím bổ trợ đang giữ, bỏ dấu sự kiện do CrossDesk tiêm, gửi phím Pháp và Đức bằng tên US, viewer US bắt đầu gửi vị trí phím, hai phím ISO không đổi chỗ, hai chữ đổi chỗ trong bảng vị trí, bỏ phím Mission Control, F17 thành phím khác. `windows-key-injection` không chạy được trên Mac nên được chứng minh đỏ bằng tay: cùng test với `windows_keyboard_input.h` cũ trượt ở Pause và chữ số bàn phím số. |
+| 24 | Chữ có dấu gõ trong phiên thành chữ khác, mất dấu, mất chữ, lặp chữ, hoặc để lại phím bị giữ. Đã xảy ra, thấy khi đọc mã và chạy vết: host macOS và Linux bỏ phím packet (`VK_PACKET`), là cách Unikey, EVKey, bàn phím điện thoại qua RDP và nhập bằng giọng nói gửi chữ, nên chữ có dấu từ viewer Windows biến mất, host Linux còn ghi ký tự đó vào log; chữ do công cụ gõ trên viewer Mac gửi (sự kiện mang chuỗi Unicode) thành phím A; phím packet nằm trong nhịp giữ phím nên có thể được nhấn lại sau khi host nhả vì quá giờ, thành hai chữ; viewer Mac bỏ qua Caps Lock khi gửi chữ; host X11 làm mất phần cuối của đoạn có nhiều chữ có dấu khác nhau hơn số phím trống và đổi hoa thường khi host bật Caps Lock; bên điều khiển ngắt lúc host X11 đang chờ phím trống thì host vẫn gõ nốt phần còn lại; host Mac đang bật bộ gõ bị coi là host bản cũ nên chữ ghép sẵn không được gửi (hai lỗi sau do Devin thấy khi review bản sửa của chính lớp này). | `packet-key-text` (`scripts/verify/typing_gates.py`): ghép phím packet thành chữ đúng một lần (cặp surrogate, nửa cặp, `\r\n`, ký tự điều khiển), tách chữ thành phím packet với chuỗi ngẫu nhiên có seed đi một vòng về đúng chuỗi cũ, UTF-8 hỏng thì không gửi gì; phím packet không bao giờ nằm trong trạng thái phím giữ; chọn đường: host nhận chữ thì gửi chữ, host Windows bản cũ thì gửi phím packet, host macOS và Linux bản cũ không gõ được phím packet thì không gửi gì, kể cả phím packet thô của viewer Windows; host Mac đang bật bộ gõ tắt `supports_text_input` để xin phím vật lý nhưng báo `supports_committed_text`, và cổng kiểm cả hai chỗ nối cờ đó vào app. `remote-text-cancel`: bộ chia việc thật của host chạy 400 seed ngắt, nối lại hai bên điều khiển giữa hai chữ; chữ dừng đúng chỗ phiên đóng, phiên sau không nhận phần còn lại. `macos-typed-text` (chỉ macOS): lớp bắt phím nhận sự kiện của bộ gõ dựng trong bộ nhớ, `CGEventPost` bị thay bằng bản ghi lại. `linux-x11-typing` (chỉ WSL): mã tiêm của host X11 gõ câu tiếng Việt vào một cửa sổ và đọc lại chữ, kể cả mọi nguyên âm có dấu trong một đoạn, Caps Lock của host đang bật, Shift đang giữ, và phiên đóng trước chữ đầu, giữa chừng hoặc lúc chờ phím trống; cửa sổ áp dụng cả quy tắc Caps Lock của GTK. Cổng tự mở Xvfb trong namespace riêng không mạng, `/tmp/.X11-unix` trống, và test từ chối chạy trên màn hình đã có cửa sổ. `windows-key-injection` (lớp 23) giữ phần dựng `INPUT` và hook của Windows. `cpp/test_release_smoke_typing_test`: đọc vết và ghi nhật ký gõ của smoke. `release-smoke` (lớp 18) phát vết Telex, VNI qua hai bản app thật, xem mục "Vết gõ tiếng Việt". `py/scripts/verify` chạy `test_vietnamese_typing.py`: mô hình Telex và VNI ghép đúng mọi âm tiết, và phép chấm nhật ký bắt được chữ lặp, mất dấu, sai thứ tự, phím bị giữ. | 30 đột biến (`scripts/verify/typing_scenarios.py`): emoji thành hai nửa, nửa cặp surrogate thành chữ hỏng, `\r\n` thành hai lần xuống dòng, gửi nửa câu khi UTF-8 hỏng, phím packet bị tính là đang giữ, nhịp giữ phím của viewer bản cũ gõ lại chữ cuối, gửi chữ cho host Linux bản cũ, gửi phím packet cho host Mac bản cũ, giữ lại phím packet thô của viewer Windows khi host quá cũ không báo hệ điều hành, phím packet không được nhả, host Mac đang bật bộ gõ bị coi là bản cũ hoặc bị gửi chữ thay cho phím, viewer chỉ đọc cờ cũ, host không gõ được chữ vẫn báo là gõ được, cờ sai kiểu làm hỏng cả thông tin host; gõ nốt sau khi bên điều khiển ngắt, gõ phần còn lại vào phiên sau, gõ tiếp khi app đang thoát; chữ của công cụ gõ thành phím A, bỏ Caps Lock, phím thật bị coi là chữ của công cụ, lần nhả của chữ thành lần nhả phím, mất phím đang giữ khi công cụ gõ trùng mã, phím chết còn treo đổi chữ sau, phím thường bị đổi thành chữ; vết gõ bỏ dòng không đọc được, nhật ký mất lần nhả, phép chấm bỏ qua chữ hoặc phím còn giữ, smoke đạt khi host không ghi nhật ký. `linux-x11-typing` và nhánh phím packet trong app được chứng minh đỏ bằng tay. |
 
 ## Smoke cập nhật macOS khi build release
 
@@ -168,11 +173,13 @@ app chạy ở chế độ smoke (`apps/desktop/src/gui/runtime/test_release_smo
   của cửa sổ phiên gọi để chọn màn hình thứ hai, chờ 15 khung liền nhau ở 960x720 với tab đã đổi và không nối lại.
   Rồi nó gửi thẳng cho host yêu cầu chọn màn hình thứ nhất mà không báo cho cửa sổ phiên, như một viewer khác vừa
   chọn: tab phải tự theo về màn hình thứ nhất và nhận 15 khung liền nhau ở 1280x720;
+- trước vòng input đầu, bên điều khiển phát vết gõ tiếng Việt qua hàng đợi của lớp bắt phím và host ghi nhật ký phím
+  cùng chữ nhận được (mục "Vết gõ tiếng Việt");
 - host thấy chuỗi đó thì chép chuỗi trả lời của nó, và bên điều khiển phải nhận được chuỗi trả lời. Clipboard của
   cả hai bản là clipboard trong bộ nhớ của hồ sơ kiểm thử (`local_clipboard.h`), không bao giờ là clipboard thật.
 
 Lượt chạy đạt khi bên điều khiển giải mã ít nhất 60 khung liền nhau đúng 1280x720, hình thu xuống 640x360 rồi trở
-lại 1280x720 theo vùng hình, tab đổi sang màn hình thứ hai rồi tự theo host về màn hình thứ nhất, host ghi nhận đủ một vòng input theo đúng thứ tự, chuỗi clipboard đi được cả hai chiều, không bản nào in dòng chết (crash, assert, sanitizer), không
+lại 1280x720 theo vùng hình, tab đổi sang màn hình thứ hai rồi tự theo host về màn hình thứ nhất, host ghi nhận đủ một vòng input theo đúng thứ tự, nhật ký gõ dựng lại đúng câu mẫu, chuỗi clipboard đi được cả hai chiều, không bản nào in dòng chết (crash, assert, sanitizer), không
 bản nào thành app đứng trước, cả hai ghi báo cáo cuối với trạng thái `passed`, rồi mỗi bản tự thoát với mã 0 trong
 15 giây tính từ báo cáo cuối của chính nó (crash, bị giết hay treo lúc thoát đều làm lượt chạy trượt; bên điều
 khiển thường xong trước, nên hạn của nó không được kéo dài theo báo cáo muộn hơn của host, và nó thoát quá hạn trong
@@ -221,7 +228,33 @@ Lượt hai phiên bản chứng minh máy cũ và máy mới vẫn điều khi�
 bằng khung nhị phân hay JSON. Trên Mac (2026-12-14), bản này điều khiển v1.7.10-5 (gói đã ký, giải nén, không cài)
 gửi JSON và đạt; v1.7.10-5 điều khiển bản này cũng đạt. Bản cũ phải có chế độ smoke, tức từ v1.7.10-5 trở đi.
 Host bản cũ chỉ có một màn hình tổng hợp, nên controller bản mới bỏ qua bước đổi màn hình và ghi `switch_ok`,
-`follow_ok` là false. Script chỉ nhận điều đó khi có `--host-binary`; hai bản cùng build mà thiếu bước nào thì trượt.
+`follow_ok` là false. Vết gõ tiếng Việt chỉ được phát và chấm khi cả hai bản đều biết nó; một bên là bản cũ thì
+`typing_ok` là null, tức không chấm chứ không phải đạt. Script chỉ nhận những điều đó khi có `--host-binary`; hai bản
+cùng build mà thiếu bước nào thì trượt.
+
+### Vết gõ tiếng Việt
+
+Không máy nào được đổi bộ gõ hay nhận phím thật, nên việc gõ tiếng Việt được kiểm bằng vết phát lại.
+`scripts/verify/vietnamese_typing.py` sinh vết từ câu mẫu tự đặt, theo đúng cách các bộ gõ làm việc:
+
+| Cách gõ | Viewer gửi | Host phải nhận |
+| --- | --- | --- |
+| Bộ gõ nằm ở host | Phím thô Telex hoặc VNI, có lúc gõ chồng phím, có lúc không có mã quét (bàn phím Mac) | Đúng từng phím, để bộ gõ của host tự ghép |
+| Unikey, EVKey, OpenKey ở viewer | Xoá lùi rồi gõ lại phần đã đổi bằng phím packet (Windows) hoặc chuỗi Unicode (macOS), có lúc lọt lần nhả của phím gốc | Đúng số lần xoá lùi, mỗi chữ một lần |
+| Bàn phím Vietnamese có sẵn của Windows | Nguyên âm có mũ hoặc móc, rồi dấu thanh là ký tự tổ hợp | Cùng chuỗi Unicode sau khi chuẩn hoá |
+| Vùng soạn (marked text), phím chết, emoji | Cả cụm từ, một ký tự đã ghép, cặp surrogate | Nguyên cụm, không vỡ ký tự |
+| Giữ Shift, bật Caps Lock, cửa sổ phiên mất focus khi còn giữ phím, nhịp giữ phím | Như trên, xen phím bổ trợ | Không phím nào bị giữ, chữ sau đó không thành chữ hoa |
+| Host Windows bản cũ không nhận chữ | Phím packet | Mỗi chữ một lần |
+| Host Mac bản cũ (tới v1.7.0, hoặc tới v1.7.10-6 trong lúc bộ gõ của nó đang bật) | Không gửi chữ ghép sẵn, vì nó không báo gõ được chữ và bỏ phím packet; log của viewer ghi một dòng cho cả phiên, không kèm ký tự | Phím thường vẫn đúng; chữ ghép sẵn chỉ tới sau khi host lên bản mới |
+
+Vết gồm 16 kịch bản, mỗi kịch bản mở bằng một phím mốc (F24); kịch bản cuối là 24 âm tiết ngẫu nhiên theo seed in trong
+lỗi (`CROSSDESK_TYPING_SEED=<seed>` chạy lại đúng vết đó). Vết đi qua hàng đợi của lớp bắt phím, phần gộp trạng thái phím,
+chọn đường cho chữ, mã hoá, mạng và luồng nhận input của host, tới bàn phím chỉ ghi lại. Script chấm nhật ký hai cách độc
+lập: từng sự kiện phải đúng như dự đoán, và văn bản mà một ô soạn thảo mô phỏng dựng được (kèm bộ gõ mô phỏng khi bộ gõ
+nằm ở host) phải đúng câu mẫu. Nhật ký chỉ được ghi trong chế độ smoke; app không ghi chữ hay mã phím ở chế độ thường.
+
+Vết bắt đầu **sau** lớp bắt phím và dừng **trước** lệnh tiêm của hệ điều hành. Hai đầu đó do `macos-typed-text`,
+`macos-key-events`, `windows-key-injection` và `linux-x11-typing` giữ. Phần không được kiểm nằm ở mục "Chưa phủ".
 
 `crossdesk.exe` có manifest `requireAdministrator`, nên trên Windows phải chạy từ tài khoản đã elevated (phiên ssh
 của máy build là elevated). `--out <thư mục>` giữ log của hai bản; `--report <tệp>` ghi báo cáo JSON;
@@ -235,7 +268,8 @@ build Windows thiếu `python`, tài khoản không elevated, hay commit chưa c
 Báo cáo và log nằm ở `dist/<phiên bản>/gate/release-smoke/{macos,windows}.{json,log}`. Trượt hoặc bị bỏ qua thì
 publish dừng, dry-run chỉ cảnh báo. `check_conformance.py` đọc báo cáo của macOS và Windows: thiếu, không đọc được,
 bị bỏ qua, khác phiên bản hay nền tảng, `ok` khác true, ít hơn 60 khung, khung khác 1280x720, hoặc một trong
-`input_ok`, `resize_ok`, `switch_ok`, `follow_ok`, `clipboard_to_host_ok`, `clipboard_round_trip_ok`, `firewall_checked` khác true đều làm gate trượt.
+`input_ok`, `typing_ok`, `resize_ok`, `switch_ok`, `follow_ok`, `clipboard_to_host_ok`, `clipboard_round_trip_ok`,
+`firewall_checked` khác true đều làm gate trượt.
 Linux không có báo cáo này (xem "Chưa phủ").
 
 Cổng `release-smoke` chạy app thật, nên `prove_regressions.py` không chứng minh nó được (cây tạm không có bản
@@ -254,6 +288,13 @@ thước) và khi đó đạt, tức là lỗ hổng mà cách kiểm mới vá 
 | Màn hình tổng hợp đổi giữa 1280x360 và 1280x720 mỗi 30 khung | `controller: timeout frames ... 5 frames at 1280x360`; cách đếm cũ: đạt với 60 khung |
 | Phiên thường không giới hạn hình theo vùng hiện (hành vi trước lớp 19) | `controller: timeout resize ... 60 frames at 1280x720, resized to 0x0 and back False` |
 | Tab không theo host (bỏ lời gọi `FollowHostDisplay`, hành vi trước lớp 22) | `controller: timeout follow ... switched display True, followed the host back False` |
+| Host bỏ phím packet (bỏ nhánh `kPacketKey` trong `ApplyRemoteEvent`, hành vi trước lớp 24) | `typing (Windows tool, Telex, packet keys): expected 'Hôm nay trời đẹp, ...', the host would type 'Hm nay t , ch ta i d quanh  nh.'`, 6 kịch bản trượt |
+| Host gõ phím packet cả lúc nhả | `typing (...): the host would type 'Hôôm nay trơờờii đđẹẹpp, ...'` |
+| Phím packet bị tính là đang giữ và nhịp giữ phím gõ lại nó (hành vi trước lớp 24) | `typing (Windows tool, VNI, packet keys, stray key-ups, heartbeats): ... 'Nghiêêng nghiêêng ...'` |
+| Không gửi chữ cho host Windows không nhận chữ (hành vi trước lớp 24) | `typing (text to an older Windows host): ... the host would type ''` |
+| Gửi phím packet cho host Mac bản cũ | `typing (text to an older Mac host): ...` |
+| Ép host luôn xin phím vật lý như khi bộ gõ của nó đang bật, và bỏ cờ `supports_committed_text` (chỉ ép mà giữ cờ thì đạt) | `typing (Windows tool, Telex, packet keys): expected 'Hôm nay trời đẹp, ...', the host would type 'Hm nay t , ch ta i d quanh  nh.'`, các kịch bản có chữ ghép sẵn khác cũng trượt |
+| Chữ tới bàn phím của host mà không kèm phiên, nên không dừng được khi bên điều khiển ngắt (`InjectRemoteText(text, {})`) | `typing (input method commits a phrase): expected 'Chúc mừng sinh nhật 🎂 Đà Lạt!', the host would type ''`, mọi kịch bản có chữ đều trượt |
 
 ## Fuzzer GUI có seed
 
@@ -450,6 +491,10 @@ Số đo trên Mac Studio (2026-12-14, ms, một lần chạy trừ khi ghi khá
 | Màn hình HDR thật trên Windows | Chưa chạy với màn hình HDR nào: máy Windows dùng để kiểm tra là máy chủ máy đang dùng từ xa nên không được bật HDR hay đổi màn hình. HDR chỉ được kiểm bằng khung FP16 tổng hợp trên WARP. Chưa kiểm: `ReadHdrWhiteScale` đọc đúng mức trắng của Windows, `DuplicateOutput1` và WGC trả khung FP16 thật, driver GPU thật chạy shader. |
 | Đột biến của shader HDR | `prove_regressions.py` chạy trên Mac nên chỉ chứng minh được phép tính C++ và cổng tĩnh. Bảy đột biến của shader và `HdrToneMapper` (điểm gập, bỏ nén gamut, bỏ mức trắng, bỏ mã hoá sRGB, bỏ qua Remap, để lọt NaN, giữ kích thước cũ) đã chạy tay trên Windows và đều bị test bắt; kết quả ghi trong PR. |
 | Phím tới ứng dụng thật trên màn hình Mac và Windows | Hai máy build là máy chủ máy đang dùng từ xa, nên không bài kiểm nào gửi phím thật vào đó. `macos-key-events` và `windows-key-injection` dừng ở sự kiện sắp gửi: chúng không chứng minh macOS chuyển Space, mở Mission Control hay một ứng dụng Windows nhận đúng chữ. Phải thử tay theo mục "Kiểm tay phím trên máy thật"; chưa ai chạy danh sách đó thì không được tính là đạt. |
+| Gõ tiếng Việt bằng bộ gõ thật trên màn hình Mac và Windows | Không được đổi bộ gõ, cài bộ gõ hay gửi phím vào hai máy build, nên chưa có lượt nào dùng Telex của macOS, Unikey, EVKey hay bàn phím Vietnamese thật, và chưa ứng dụng Mac hay Windows nào nhận chữ từ phiên trong kiểm tra. Vết phát lại dựa trên tài liệu và cách các bộ gõ gửi phím. Phải thử tay theo mục "Kiểm tay phím trên máy thật". |
+| Bộ gõ có vùng soạn ở máy điều khiển (Telex của macOS, bàn phím TSF của Windows) | Lớp bắt phím lấy phím thật trước khi bộ gõ thấy nó, nên bộ gõ ở viewer không ghép được chữ khi cửa sổ phiên có focus: host nhận phím thô và bộ gõ của host ghép. Host không có bộ gõ thì nhận chữ thô `tieengs`. Chữ chỉ tới dạng đã ghép khi công cụ gõ gửi nó bằng phím packet (Windows) hay chuỗi Unicode (macOS). |
+| Thứ tự giữa công cụ gõ kiểu OpenKey và lớp bắt phím của viewer Mac | Cả hai cùng chặn sự kiện phím; cái nào chạy trước tuỳ thứ tự khởi động. `macos-typed-text` chỉ kiểm khi công cụ gõ chạy trước. |
+| Host Linux trên Wayland và ứng dụng X11 chậm | `linux-x11-typing` chỉ chạy X11 với cửa sổ Xlib áp dụng thêm quy tắc Caps Lock của GTK; đường chữ của Wayland chỉ có test thuần. Host X11 dùng lại phím mượn sau 300 ms, nên ứng dụng xử lý phím chậm hơn mức đó có thể hiện sai chữ trong một đoạn rất dài. |
 | Giới hạn đã biết của phím giữa hai layout | Viewer Mac layout US gửi tên phím như trước, nên host Windows layout khác US gõ theo layout của host. Viewer Windows AZERTY điều khiển Mac AZERTY: phím tắt đi theo vị trí phím, Ctrl+A thành Cmd+Q. Viewer Mac AZERTY điều khiển host Linux X11: phím tắt chọn theo mã VK trước. Phím riêng của bàn phím JIS chưa có ánh xạ. |
 | Cửa sổ phiên của bên điều khiển hiện đúng hình | Smoke đếm khung đã giải mã, không chụp cửa sổ phiên, nên không bắt được lỗi GPU hay present (cửa sổ trắng thật). |
 | Kết nối giữa hai máy thật, relay TURN, NAT, máy chủ báo hiệu | Hai bản chạy trên cùng máy qua IP trực tiếp; máy chủ báo hiệu trỏ vào cổng discard. |
@@ -472,6 +517,11 @@ Chưa chạy lần nào. Chỉ làm khi chủ máy ngồi trước cả hai máy
 | bất kỳ | Windows | Phím Pause | Không có Ctrl bị giữ, Num Lock không đổi |
 | Mac layout Pháp hoặc Đức | Windows cùng layout | Gõ `azerty` hoặc `qwertz`, `<` `>`, `ê` hoặc `â` bằng phím chết | Đúng chữ như in trên phím |
 | Mac layout US | Windows layout US | Gõ chữ, số, dấu câu, Cmd+C, Cmd+V | Không đổi so với bản trước |
+| Mac hoặc Windows, bộ gõ tắt | Mac bật Telex của macOS, hoặc Windows bật Unikey, EVKey | Gõ Telex câu `Đường phố Huế về đêm rất yên tĩnh.` trong ứng dụng ghi chú, trình duyệt và ứng dụng văn phòng | Đúng câu, không lặp chữ, không mất dấu |
+| Windows bật Unikey hoặc EVKey | Windows, Mac, Linux, bộ gõ của host tắt | Gõ cùng câu đó | Đúng câu ở cả ba host |
+| Mac bật OpenKey hoặc công cụ tương tự | Windows, Mac, bộ gõ của host tắt | Gõ cùng câu đó | Đúng câu, không có chữ `a` thừa |
+| Windows bật bàn phím Vietnamese có sẵn | Windows | Gõ chữ có mũ, móc rồi dấu thanh | Đúng chữ, dấu nằm trên nguyên âm |
+| bất kỳ | bất kỳ | Giữ Shift rồi bấm sang cửa sổ khác, quay lại gõ `xin chào`; bật Caps Lock gõ `đà nẵng` | Không có chữ hoa ngoài ý muốn, Caps Lock cho `ĐÀ NẴNG` |
 
 ## Thêm kiểm tra mới
 

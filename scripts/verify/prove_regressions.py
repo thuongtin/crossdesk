@@ -38,6 +38,7 @@ import regression_gates as gates  # noqa: E402
 import display_scenarios  # noqa: E402
 import input_scenarios  # noqa: E402
 import release_smoke_scenarios  # noqa: E402
+import typing_scenarios  # noqa: E402
 
 
 def overlay(revision, path):
@@ -1431,8 +1432,10 @@ SCENARIOS = [
 SCENARIOS += release_smoke_scenarios.SCENARIOS
 # Lớp 19 (hình vừa máy đang xem) và 21 (màn hình HDR) cũng vậy.
 SCENARIOS += display_scenarios.SCENARIOS
-# Lớp 20 (input sang máy kia).
+# Lớp 20 và 23 (input sang máy kia).
 SCENARIOS += input_scenarios.SCENARIOS
+# Lớp 24 (chữ có dấu gõ trong phiên).
+SCENARIOS += typing_scenarios.SCENARIOS
 
 
 class ScenarioError(Exception):

@@ -12,6 +12,7 @@ from unittest import mock
 
 import regression_gates  # noqa: F401  (đăng ký các cổng trước khi nhập input_gates)
 import input_gates
+import typing_gates
 
 SAFE = '''// CGEventPost(kCGHIDEventTap, event) chỉ được nhắc trong chú thích này.
 #define CGEventPost recorder::Post
@@ -57,8 +58,8 @@ class LiveInputTest(unittest.TestCase):
 
     def test_every_real_key_test_is_safe(self):
         root = Path(__file__).resolve().parents[2]
-        self.assertEqual(
-            input_gates.live_input_problems(root, input_gates.MACOS_KEY_TESTS + input_gates.WINDOWS_KEY_TESTS), [])
+        tests = input_gates.MACOS_KEY_TESTS + input_gates.WINDOWS_KEY_TESTS + typing_gates.MACOS_TYPING_TESTS
+        self.assertEqual(input_gates.live_input_problems(root, tests), [])
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@
 #include "captured_keyboard_queue.h"
 #include "features/clipboard/clipboard_text_channels.h"
 #include "input_outcome.h"
+#include "packet_key_text.h"
 #include "pending_key_releases.h"
 #include "window_shift_state.h"
 #if defined(__linux__) && !defined(__OHOS__)
@@ -25,6 +26,7 @@
 namespace crossdesk {
 
 class GuiRuntime;
+struct TextInputContext;
 
 // Synchronizes local and remote keyboard state, including heartbeat recovery
 // for keys whose key-up event was lost during a connection interruption.
@@ -75,6 +77,7 @@ private:
     uint32_t last_seq = 0;
     uint32_t last_seen_tick = 0;
     bool keyboard_state_seen = false;
+    PacketKeyText packet_text;
   };
 
 #if defined(__linux__) && !defined(__OHOS__)
@@ -102,7 +105,9 @@ private:
   int suppressed_paste_key_ = 0;
   void TrackPressedKey(int key_code, bool is_down, uint32_t scan_code,
                        bool extended);
-  InputOutcome InjectRemoteText(const std::string& text);
+  // Caller holds remote_input_mutex_.
+  InputOutcome ApplyRemoteTextLocked(const std::string& remote_id, const std::string& text);
+  InputOutcome InjectRemoteText(const std::string& text, const TextInputContext& context);
   bool InjectRemoteKey(int key_code, bool is_down, uint32_t scan_code,
                        bool extended);
   // Caller holds remote_input_mutex_. Copy the id because this erases state.

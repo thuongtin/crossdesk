@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import release_smoke as smoke  # noqa: E402
 import release_smoke_gates as smoke_gates  # noqa: E402
+import vietnamese_typing  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 # Giá trị giả theo RFC 5737 và chuỗi ngẫu nhiên giả: không có IP hay mật khẩu thật nào trong test.
@@ -51,17 +52,29 @@ def saved_signal_handlers():
             signal.signal(number, handler)
 
 
+TYPING_SEED = 7
+
+
+def correct_typing_log(profile):
+    """Nhật ký gõ mà một host đúng ghi vào hồ sơ của nó cho vết mang TYPING_SEED."""
+    steps = vietnamese_typing.trace_steps(vietnamese_typing.scenarios(TYPING_SEED))
+    events = vietnamese_typing.expected_log(steps, sys.platform == "win32")
+    (profile / vietnamese_typing.LOG_FILE).write_text(
+        "".join(vietnamese_typing.step_line(event) + "\n" for event in events), encoding="utf-8")
+
+
 def passing_reports():
     """Báo cáo app của một lượt đạt, kèm các khoá bí mật mà báo cáo phát hành không được chép sang."""
     secret = {"address": FAKE_ADDRESS, "password": FAKE_PASSWORD, "clipboard_to_host": FAKE_TOKENS[0],
               "clipboard_to_controller": FAKE_TOKENS[1]}
     return {
         "host": {"role": "host", "state": "passed", "listening": True, "connected": True, "input_events": 10,
-                 "input_ok": True, "clipboard_sent": 2, "clipboard_ok": True, **secret},
+                 "input_ok": True, "typing_events": 1300, "typing_ok": True, "clipboard_sent": 2,
+                 "clipboard_ok": True, **secret},
         "controller": {"role": "controller", "state": "passed", "connected": True, "frames": 60,
                        "frame_width": 1280, "frame_height": 720, "frames_ok": True, "resized_width": 640,
                        "resized_height": 360, "resize_ok": True, "switch_ok": True, "follow_ok": True,
-                       "input_rounds": 2,
+                       "input_rounds": 2, "typing_steps": 1900,
                        "clipboard_sent": 1, "clipboard_ok": True, **secret},
     }
 
@@ -126,9 +139,10 @@ class ScrubAndReportTest(unittest.TestCase):
         for secret in (FAKE_ADDRESS, FAKE_PASSWORD, *FAKE_TOKENS):
             self.assertNotIn(secret, text)
         self.assertEqual(set(report["host"]), set(smoke.REPORT_KEYS))
-        self.assertEqual((report["ok"], report["frames"], report["input_ok"], report["clipboard_to_host_ok"],
-                          report["clipboard_round_trip_ok"], report["resize_ok"], report["switch_ok"],
-                          report["follow_ok"]), (True, 60, True, True, True, True, True, True))
+        self.assertEqual((report["ok"], report["frames"], report["input_ok"], report["typing_ok"],
+                          report["clipboard_to_host_ok"], report["clipboard_round_trip_ok"], report["resize_ok"],
+                          report["switch_ok"], report["follow_ok"]),
+                         (True, 60, True, True, True, True, True, True, True))
         for role in smoke.ROLES:
             self.assertNotRegex(smoke.describe(reports[role]), "|".join([re.escape(FAKE_ADDRESS), *FAKE_TOKENS]))
 
@@ -354,18 +368,30 @@ class RunTest(unittest.TestCase):
             patcher = mock.patch.object(smoke, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        seed = mock.patch.object(vietnamese_typing, "new_seed", lambda: TYPING_SEED)
+        seed.start()
+        self.addCleanup(seed.stop)
 
-    def run_with(self, statuses, input_frame_version=None, skipped=(), **options):
+    def run_with(self, statuses, input_frame_version=None, skipped=(), typing_log=correct_typing_log, unaware=(),
+                 **options):
+        """unaware: các vai là bản cũ, báo cáo không có khoá nào của vết gõ."""
         created = {}
         self.binaries = {}
-        reports = passing_reports()
+        self.reports = reports = passing_reports()
+        for role in unaware:
+            for key in ("typing_events", "typing_steps", "typing_ok"):
+                reports[role].pop(key, None)
         for role, step in skipped:
             reports[role][step] = False
         if input_frame_version is not None:
             reports["controller"]["input_frame_version"] = input_frame_version
 
-        def instance(role, binary, *_):
+        def instance(role, binary, profile, *_):
             self.binaries[role] = Path(binary).name
+            if role == "host":
+                typing_log(profile)
+            else:
+                self.trace_given = (profile / vietnamese_typing.TRACE_FILE).is_file()
             created[role] = ExitingInstance(statuses[role], report=reports[role])
             return created[role]
 
@@ -394,6 +420,45 @@ class RunTest(unittest.TestCase):
                     self.assertEqual(
                         self.run_with(clean, skipped=[(role, step)], host_binary=self.root / "older"), [])
 
+    def test_typed_text_that_arrives_damaged_or_not_at_all_fails(self):
+        clean = {"host": "exit code 0", "controller": "exit code 0"}
+
+        def damaged_log(profile):
+            correct_typing_log(profile)
+            path = profile / vietnamese_typing.LOG_FILE
+            path.write_text(path.read_text(encoding="utf-8").rsplit("text", 1)[0], encoding="utf-8")
+
+        def no_log(_):
+            pass
+
+        self.assertTrue(self.run_with(clean, typing_log=damaged_log))
+        self.assertEqual(self.run_with(clean, typing_log=no_log),
+                         [f"typing: the host wrote no typing log (CROSSDESK_TYPING_SEED={TYPING_SEED})"])
+
+    def test_typing_is_judged_only_when_both_builds_know_the_trace(self):
+        clean = {"host": "exit code 0", "controller": "exit code 0"}
+
+        def no_log(_):
+            pass
+
+        def host_log_without_trace(profile):
+            (profile / vietnamese_typing.LOG_FILE).write_text("key 65 1\n", encoding="utf-8")
+
+        # (vai là bản cũ, nhật ký của host, có đặt vết không, typing_ok): vết làm đầy nhật ký input của host
+        # cũ, còn controller cũ không phát vết nên nhật ký của host mới chỉ có các phím của vòng input.
+        older = {"host_binary": self.root / "older"}
+        for unaware, log, trace, verdict in (((), correct_typing_log, True, True),
+                                             (("host",), no_log, False, None),
+                                             (("controller",), host_log_without_trace, True, None)):
+            with self.subTest(unaware=unaware):
+                self.assertEqual(self.run_with(clean, typing_log=log, unaware=unaware, **older), [])
+                self.assertEqual((self.trace_given, self.reports["host"]["typing_ok"]), (trace, verdict))
+        # Hai bản đều biết vết thì mất nhật ký là trượt, dù là hai bản khác nhau; cùng một bản mà báo cáo
+        # thiếu khoá cũng không được bỏ qua việc chấm.
+        missing = [f"typing: the host wrote no typing log (CROSSDESK_TYPING_SEED={TYPING_SEED})"]
+        self.assertEqual(self.run_with(clean, typing_log=no_log, **older), missing)
+        self.assertEqual(self.run_with(clean, typing_log=no_log, unaware=("host", "controller")), missing)
+
     def test_clean_exits_pass(self):
         self.assertEqual(self.run_with({"host": "exit code 0", "controller": "exit code 0"}), [])
 
@@ -414,7 +479,9 @@ class RunTest(unittest.TestCase):
         reports = passing_reports()
         timing = {"host": (0.8, 0.9), "controller": (0, 1.5)}
 
-        def instance(role, *_):
+        def instance(role, _, profile, *rest):
+            if role == "host":
+                correct_typing_log(profile)
             created[role] = TimedInstance("exit code 0", reports[role], *timing[role])
             return created[role]
 
@@ -432,7 +499,9 @@ class RunTest(unittest.TestCase):
         reports = passing_reports()
         timing = {"host": (0.8, 0.85), "controller": (0, 0.5)}
 
-        def instance(role, *_):
+        def instance(role, _, profile, *rest):
+            if role == "host":
+                correct_typing_log(profile)
             created[role] = TimedInstance("exit code 0", reports[role], *timing[role])
             return created[role]
 

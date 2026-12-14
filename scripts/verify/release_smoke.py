@@ -11,6 +11,8 @@ kiểm thử, không phải clipboard thật. Lượt chạy đạt khi:
   - bên điều khiển bấm tab màn hình 2 thì nhận khung của màn hình 2; khi một viewer khác (giả lập) đưa host
     về màn hình 1 thì tab tự đi theo và nhận khung của màn hình 1;
   - host ghi nhận đủ một vòng input theo đúng thứ tự;
+  - các vết gõ tiếng Việt (vietnamese_typing.py) phát trước vòng input tới host đủ và đúng thứ tự, dựng lại đúng
+    câu mẫu và không để phím nào bị giữ;
   - chuỗi clipboard đi từ điều khiển sang host và chuỗi trả lời đi từ host về điều khiển;
   - mỗi app tự thoát với mã 0 trong EXIT_GRACE giây sau báo cáo cuối của chính nó.
 
@@ -63,6 +65,10 @@ import time
 import traceback
 from pathlib import Path
 
+# python -I không đưa thư mục của script vào sys.path; thêm ở cuối để không che module chuẩn.
+sys.path.append(str(Path(__file__).resolve().parent))
+import vietnamese_typing  # noqa: E402
+
 CONFIG_FILE = "release-smoke.conf"
 REPORT_FILE = "smoke-report.json"
 ROLES = ("host", "controller")
@@ -94,7 +100,8 @@ REPORT_FORMAT = 1
 # Trường của báo cáo app được chép sang báo cáo phát hành (không trường nào chứa IP hay chuỗi clipboard).
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
                "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok",
-               "input_events", "input_ok", "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms")
+               "input_events", "input_ok", "input_rounds", "input_frame_version", "typing_steps", "typing_events",
+               "typing_ok", "clipboard_sent", "clipboard_ok", "elapsed_ms")
 # Bước mà app bỏ qua khi bản ở đầu kia chưa hỗ trợ (xem skipped_step_problems).
 SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok")}
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
@@ -386,8 +393,9 @@ class Instance:
 
     def keep_logs(self):
         with contextlib.suppress(OSError):
-            if (self.profile / REPORT_FILE).is_file():
-                shutil.copy2(self.profile / REPORT_FILE, self.out / REPORT_FILE)
+            for name in (REPORT_FILE, vietnamese_typing.LOG_FILE):
+                if (self.profile / name).is_file():
+                    shutil.copy2(self.profile / name, self.out / name)
             if (self.profile / "logs").is_dir():
                 shutil.copytree(self.profile / "logs", self.out / "app-logs", dirs_exist_ok=True)
 
@@ -409,6 +417,7 @@ def describe(report):
     if report.get("role") == "host":
         return (f"listening {report.get('listening')}, controller connected {report.get('connected')}, "
                 f"{report.get('input_events')} input events, script complete {report.get('input_ok')}, "
+                f"{report.get('typing_events')} typed events, Vietnamese text correct {report.get('typing_ok')}, "
                 f"clipboard reply {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
     encoding = {None: "", 0: " as JSON"}.get(report.get("input_frame_version"), " as binary frames")
     return (f"connected {report.get('connected')}, {report.get('frames')} frames at "
@@ -506,6 +515,15 @@ def skipped_step_problems(reports, same_build):
             for step in steps if reports[role].get(step) is not True]
 
 
+def check_typing(items, log):
+    """(đạt hay không, vấn đề) của vết gõ mà cả hai bên đều biết phát và ghi."""
+    if not log.is_file():
+        return False, ["typing: the host wrote no typing log"]
+    problems = vietnamese_typing.check_log(items, log.read_text(encoding="utf-8", errors="replace"),
+                                           windows=sys.platform == "win32")
+    return not problems, problems
+
+
 def run(binary, work, out, min_frames, deadline, host_binary=None):
     """Một lượt smoke; trả về (báo cáo theo vai, danh sách vấn đề đã che bí mật).
 
@@ -518,7 +536,10 @@ def run(binary, work, out, min_frames, deadline, host_binary=None):
     password = random_text(6)
     tokens = clipboard_tokens()
     hidden = (address, password, *tokens)
+    same_build = host_binary is None
     instances = {}
+    typing_seed = vietnamese_typing.new_seed()
+    typing_items = vietnamese_typing.scenarios(typing_seed)
 
     def focus_pids():
         return {instance.process.pid for instance in instances.values()}
@@ -538,6 +559,11 @@ def run(binary, work, out, min_frames, deadline, host_binary=None):
                 if not host.get("listening"):
                     raise SmokeFailure(f"host never listened ({host.get('failure') or 'no failure reported'}); "
                                        f"last report: {describe(reports['host'])}")
+                # Bản cũ không biết vết gõ: nhật ký input của nó đầy giữa chừng nên không còn nhận ra vòng
+                # input nào. Host ghi được nhật ký gõ thì luôn báo typing_events, kể cả khi còn là 0.
+                if same_build or "typing_events" in host:
+                    (profile / vietnamese_typing.TRACE_FILE).write_bytes(
+                        vietnamese_typing.trace_text(typing_items).encode("ascii"))
             instances[role] = Instance(role, host_binary if role == "host" and host_binary else binary,
                                        profile, role_work, out)
         reported_at, alive_at = {}, {}
@@ -561,9 +587,15 @@ def run(binary, work, out, min_frames, deadline, host_binary=None):
             failure = "" if report is None else report.get("failure")
             problems.append(f"{role}: {state} {failure}".rstrip() + f"; {describe(report)}")
         problems += [f"{role}: fatal log line {line}" for line in instance.fatal_lines()]
-    same_build = host_binary is None
     problems += exit_problems + input_encoding_problems(reports.get("controller"), same_build)
     problems += skipped_step_problems(reports, same_build)
+    played = same_build or all(key in (reports.get(role) or {})
+                               for role, key in (("host", "typing_events"), ("controller", "typing_steps")))
+    typing_ok, typing_problems = check_typing(
+        typing_items, Path(work) / "host-profile" / vietnamese_typing.LOG_FILE) if played else (None, [])
+    if reports.get("host") is not None:
+        reports["host"]["typing_ok"] = typing_ok
+    problems += [f"{problem} ({vietnamese_typing.SEED_VARIABLE}={typing_seed})" for problem in typing_problems]
     return reports, [scrub(problem, hidden) for problem in problems]
 
 
@@ -578,7 +610,7 @@ def build_report(version, min_frames, reports, problems, firewall_checked):
         "frames": controller.get("frames"), "frame_width": controller.get("frame_width"),
         "frame_height": controller.get("frame_height"), "resize_ok": controller.get("resize_ok"),
         "switch_ok": controller.get("switch_ok"), "follow_ok": controller.get("follow_ok"),
-        "input_ok": host.get("input_ok"),
+        "input_ok": host.get("input_ok"), "typing_ok": host.get("typing_ok"),
         "clipboard_to_host_ok": host.get("clipboard_ok"), "clipboard_round_trip_ok": controller.get("clipboard_ok"),
         "firewall_checked": firewall_checked, "problems": problems,
         "host": {key: host.get(key) for key in REPORT_KEYS},
