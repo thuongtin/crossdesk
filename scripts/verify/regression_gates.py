@@ -1485,14 +1485,15 @@ def find_nlohmann_include():
     return None
 
 
-def compile_cxx(compiler, sources, output, includes=(), timeout=600):
+def compile_cxx(compiler, sources, output, includes=(), timeout=600, libraries=()):
     """Biên dịch một chương trình C++20 nhỏ; trả về None khi thành công, không thì các dòng lỗi đầu tiên.
 
     Cắt theo dòng chứ không theo ký tự: cắt giữa một đường dẫn sẽ làm bộ che đường dẫn không nhận ra nó.
+    `libraries` (ví dụ -lws2_32) đứng sau tệp nguồn, vì ld của g++ chỉ lấy ký hiệu cho những gì đã gặp.
     """
     command = [compiler, "-std=c++20", "-O1", "-w"]
     command += [f"-I{shell_path(path)}" for path in includes]
-    command += [shell_path(path) for path in sources] + ["-o", shell_path(output)]
+    command += [shell_path(path) for path in sources] + list(libraries) + ["-o", shell_path(output)]
     if os.name == "nt" and Path(compiler).name.lower().startswith("g++"):
         command.append("-static")
     result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout)

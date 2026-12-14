@@ -258,6 +258,19 @@ function setup_targets()
         set_default(false)
         add_files("apps/desktop/tests/join_tracking_test.cpp")
 
+    -- Bench hai peer MiniRTC thật qua proxy UDP suy giảm mạng (docs/VERIFY.md, mục bench).
+    target("minirtc_impairment_bench")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("minirtc")
+        add_packages("nlohmann_json")
+        add_includedirs("apps/desktop/tests", "deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/minirtc_impairment_bench.cpp")
+        if is_os("windows") then
+            add_syslinks("ws2_32")
+        end
+
     target("clipboard_log_limiter_test")
         set_kind("binary")
         set_languages("c++20")

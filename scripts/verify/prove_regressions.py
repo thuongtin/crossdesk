@@ -78,6 +78,10 @@ SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_po
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
+IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
+BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
+ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
@@ -189,6 +193,50 @@ SCENARIOS = [
               "    case Phase::ResponseTimeout: return;\n")], None),
     ("cpp/join_tracking_test", 5, "closing a session leaves its tracked join running",
      [replace(CONNECTION_RUNTIME, "    MiniRtcCancelTrackedJoin(props->peer_, props->join_attempt_);\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that never enters the burst-loss state",
+     [replace(IMPAIRMENT_MODEL, "if (bad_state_ && loss_draw < profile_.burst_loss) {",
+              "if (false && loss_draw < profile_.burst_loss) {")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model whose bandwidth cap never fills its queue",
+     [replace(IMPAIRMENT_MODEL, "if (profile_.queue_bytes > 0 && BacklogBytes(now_us) + bytes_signed > profile_.queue_bytes) {",
+              "if (false) {")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that reorders packets when asked to keep order",
+     [replace(IMPAIRMENT_MODEL, "    if (profile_.keep_order) deliver_at = std::max(deliver_at, last_deliver_at_us_);\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that keeps delivering while the link is down",
+     [replace(IMPAIRMENT_MODEL, "    if (down_) {\n", "    if (false) {\n")], None),
+    ("cpp/udp_impairment_test", 5, "impairment model that skips random draws for lost packets (seed drift)",
+     [replace(IMPAIRMENT_MODEL, "    const double jitter_draw = random_.Unit();\n", ""),
+      replace(IMPAIRMENT_MODEL, "static_cast<int64_t>(jitter_draw * ", "static_cast<int64_t>(random_.Unit() * ")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that forwards packets before their delay is due",
+     [replace(IMPAIRMENT_PROXY, "while (!pending_.empty() && pending_.top().due_us <= now_us) {",
+              "while (!pending_.empty()) {")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that forwards every packet without asking the model",
+     [replace(IMPAIRMENT_PROXY, "      if (decision.fate != Fate::kDelivered) continue;\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that ignores a B side learned after start",
+     [replace(IMPAIRMENT_PROXY, "    b_side_ = b_side;\n", "")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy that learns its A side from any sender on the front port",
+     [replace(IMPAIRMENT_PROXY, "      if (!(from == (direction == 0 ? a_side_ : b_side_))) continue;\n",
+              "      if (direction == 0) a_side_ = from;\n      else if (!(from == b_side_)) continue;\n")], None),
+    ("cpp/udp_impairment_test", 5, "UDP proxy whose forwarded counters report model admissions",
+     [replace(IMPAIRMENT_PROXY, "    return forwarded_[direction == 0 ? 0 : 1];\n",
+              "    const LinkStats admitted = links_[direction == 0 ? 0 : 1].stats();\n"
+              "    return ForwardStats{admitted.delivered, admitted.delivered_bytes};\n")], None),
+    ("cpp/udp_impairment_test", 5, "candidate rewrite that accepts a port outside 1..65535",
+     [replace(ICE_REWRITE, "    if (mapped < 1 || mapped > 65535) return -1;\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
+     [replace(BENCH_METRICS, "  if (!frames.empty()) metrics.max_gap_us = std::max(metrics.max_gap_us, "
+              "observe_end_us - frames.back().at_us);\n", "")], None),
+    ("cpp/bench_metrics_test", 5, "bench loss count that ends at the last decoded frame instead of the run end",
+     [replace(BENCH_METRICS, "    if (!sent || sent + 1'000'000 > observe_end_us) continue;\n",
+              "    if (!sent || frames.empty() || sent + 1'000'000 > frames.back().at_us) continue;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench recovery that only counts versions first sent after the outage",
+     [replace(BENCH_METRICS, "      const int64_t resent = sends.sent_after_up_us[frame.version];\n",
+              "      const int64_t first = sends.first_sent_us[frame.version];\n"
+              "      const int64_t resent = first >= link_up_us ? first : 0;\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench recovery that credits a frame decoded before the host resent it",
+     [replace(BENCH_METRICS, "      if (resent && resent <= frame.at_us) {\n", "      if (resent) {\n")], None),
+    ("cpp/bench_metrics_test", 5, "bench static refresh that requests a keyframe between constant-capture ticks",
+     [replace(BENCH_METRICS, "  return !constant_capture || (capture_tick && !content_changed);\n",
+              "  return true;\n")], None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",
