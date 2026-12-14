@@ -1,8 +1,9 @@
 // Kiểm ConsumeLink: cờ "host vừa đóng phiên" chỉ được tiêu khi tracker đã thấy lần đóng đó và vẫn
-// giữ cửa sổ. Callback của transport chạy trên luồng khác, nên lần ghi của nó có thể rơi vào bất
+// giữ cửa sổ, và gợi ý "host sắp quay lại" luôn tới tracker cùng lúc hoặc trước lần Closed mà nó
+// giải thích. Callback của transport chạy trên luồng khác, nên lần ghi của nó có thể rơi vào bất
 // kỳ chỗ nào trong một tick của luồng UI. Test dùng ô giả để chen các lần ghi vào ngay trước lúc
-// lấy cờ, ngay trước lúc đọc trạng thái, trong on_change và trong keep; trước hết bằng ca đặt
-// tay, sau đó theo seed.
+// lấy cờ, ngay trước lúc đọc trạng thái, ngay trước lúc lấy gợi ý, trong on_change và trong keep;
+// trước hết bằng ca đặt tay, sau đó theo seed.
 
 #ifndef CROSSDESK_TESTS_CLOSE_NOTICE_CHECKS_H_
 #define CROSSDESK_TESTS_CLOSE_NOTICE_CHECKS_H_
@@ -21,12 +22,12 @@ using crossdesk::auto_resume::ConsumeLink;
 using display_keeper_checks::Check;
 using display_keeper_checks::SeededRng;
 
-// closed_with_hint: host báo sắp khởi động lại ngay trước khi đóng, tracker giữ cửa sổ.
-enum class Wire { connected, disconnected, closed, closed_with_hint };
+enum class Wire { connected, disconnected, closed };
 
-// Một lần ghi của callback: đổi trạng thái, hoặc bật cờ đóng phiên.
+// Một lần ghi của callback: đổi trạng thái, bật cờ đóng phiên, hoặc ghi gợi ý host sắp quay lại.
 struct Write {
-  bool is_flag = false;
+  enum class Kind { status, flag, hint };
+  Kind kind = Kind::status;
   Wire status = Wire::connected;
 };
 
@@ -35,6 +36,7 @@ struct Slots {
   int before = 0;
   int at_exchange = 0;
   int at_load = 0;
+  int at_hint = 0;
   int in_change = 0;
   int in_keep = 0;
   int between = 0;
@@ -52,41 +54,55 @@ struct StatusView {
   Session* session;
   Wire load() const;
 };
+struct HintView {
+  Session* session;
+  int64_t exchange(int64_t value) const;
+};
 
 // Mô hình một phiên: tracker rút gọn cùng hai bước UI thật mỗi tick (TickSessionResumes rồi
-// CloseDisconnectedSessions), cả hai gọi ConsumeLink như UpdateSessionResume.
+// CloseDisconnectedSessions), cả hai gọi ConsumeLink như UpdateSessionResume. Như tracker thật,
+// Closed chỉ được giữ khi tracker đã nhận gợi ý trước đó.
 struct Session {
   enum class Phase { live, recovering, closed };
   std::atomic<bool> pending{false};
   std::atomic<Wire> status{Wire::connected};
+  std::atomic<int64_t> hint{0};
   Wire seen = Wire::connected;
   Phase phase = Phase::live;
+  bool has_hint = false;
   bool window_closed = false;
   std::deque<Write> writes;
   Slots slots;
 
-  void Publish(Wire wire) {
-    writes.push_back({false, wire});
+  // hinted: host báo sắp khởi động lại ngay trước khi đóng (peer_data_callbacks.cpp ghi gợi ý
+  // khi nhận tin đó, trước lần Closed của peer).
+  void Publish(Wire wire, bool hinted = false) {
+    using Kind = Write::Kind;
+    if (hinted) writes.push_back({Kind::hint, wire});
+    writes.push_back({Kind::status, wire});
     // Callback ghi trạng thái trước rồi mới bật cờ, như peer_event_handler.cpp.
-    if (wire == Wire::closed || wire == Wire::closed_with_hint) writes.push_back({true, wire});
+    if (wire == Wire::closed) writes.push_back({Kind::flag, wire});
   }
   void Flush(int count) {
     for (; count > 0 && !writes.empty(); --count) {
       const Write next = writes.front();
       writes.pop_front();
-      if (next.is_flag) pending.store(true);
+      if (next.kind == Write::Kind::flag) pending.store(true);
+      else if (next.kind == Write::Kind::hint) hint.store(1);
       else status.store(next.status);
     }
   }
   bool Update() {
     FlagView flag{this};
     const StatusView cell{this};
+    HintView hint_cell{this};
     return ConsumeLink(
-        flag, cell, seen,
+        flag, cell, hint_cell, seen, [&](int64_t) { has_hint = true; },
         [&](Wire wire) {
           if (wire == Wire::connected) phase = Phase::live;
-          else if (wire == Wire::closed) phase = Phase::closed;
-          else phase = Phase::recovering;
+          else if (wire == Wire::disconnected) phase = Phase::recovering;
+          else phase = has_hint ? Phase::recovering : Phase::closed;
+          if (wire == Wire::closed) has_hint = false;
           Flush(slots.in_change);
         },
         [&] {
@@ -113,6 +129,10 @@ inline void FlagView::store(bool value) const { session->pending.store(value); }
 inline Wire StatusView::load() const {
   session->Flush(session->slots.at_load);
   return session->status.load();
+}
+inline int64_t HintView::exchange(int64_t value) const {
+  session->Flush(session->slots.at_hint);
+  return session->hint.exchange(value);
 }
 
 // Lỗi Codex tìm ra: Closed đến khi tracker đang hồi phục, sau lúc UI đã đọc trạng thái. Cửa sổ
@@ -161,8 +181,8 @@ inline bool CloseNoticeSurvivesRace() {
   }
   {
     auto session = recovering();
-    session->Publish(Wire::closed_with_hint);
-    session->Tick({.in_keep = 2});
+    session->Publish(Wire::closed, true);
+    session->Tick({.in_keep = 3});
     session->Tick({});
     ok &= Check(!session->window_closed && session->phase == Session::Phase::recovering &&
                     !session->pending.load(),
@@ -171,23 +191,67 @@ inline bool CloseNoticeSurvivesRace() {
   return ok;
 }
 
-// Thuộc tính: vài trạng thái ngẫu nhiên rồi tuỳ chọn một lần đóng; mỗi lần ghi rơi vào chỗ ngẫu
-// nhiên trong các tick. Cửa sổ đóng đúng khi lần cuối là Closed không có gợi ý, và không còn cờ
-// nào treo lại cho một tick về sau.
+// Lỗi Codex tìm ra: gợi ý host sắp khởi động lại được lấy trước khi đọc trạng thái. Gợi ý và
+// Closed cùng đến giữa hai lần đọc thì tracker thấy Closed mà không có gợi ý, đóng hẳn phiên và
+// cửa sổ đóng dù host sẽ quay lại.
+inline bool RestartHintTravelsWithClose() {
+  bool ok = true;
+  {
+    Session session;
+    session.Publish(Wire::closed, true);
+    session.Tick({.at_load = 3});
+    session.Tick({});
+    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering &&
+                    !session.pending.load() && session.hint.load() == 0,
+                "a hint and close that land just before the status is read must keep the window");
+  }
+  {
+    Session session;
+    session.Publish(Wire::closed, true);
+    session.Tick({.at_exchange = 3});
+    session.Tick({});
+    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering,
+                "a hint and close that land before the flag is taken must keep the window");
+  }
+  {
+    // Gợi ý và Closed đến lúc đang lấy gợi ý: trạng thái đọc trước đó còn cũ, tick sau thấy
+    // Closed cùng gợi ý đã nhận.
+    Session session;
+    session.Publish(Wire::closed, true);
+    session.Tick({.at_hint = 3});
+    session.Tick({});
+    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering,
+                "a hint and close that land while the hint is taken must keep the window");
+  }
+  {
+    // Chỉ gợi ý đã tới khi đọc trạng thái; Closed đến sau, ở tick kế tiếp.
+    Session session;
+    session.Publish(Wire::closed, true);
+    session.Tick({.at_load = 1});
+    session.Tick({.before = 2});
+    ok &= Check(!session.window_closed && session.phase == Session::Phase::recovering,
+                "a hint taken one tick before its close must still keep the window");
+  }
+  return ok;
+}
+
+// Thuộc tính: vài trạng thái ngẫu nhiên rồi tuỳ chọn một lần đóng, có hoặc không kèm gợi ý; mỗi
+// lần ghi rơi vào chỗ ngẫu nhiên trong các tick. Cửa sổ đóng đúng khi lần cuối là Closed không có
+// gợi ý, và không còn cờ hay gợi ý nào treo lại cho một tick về sau.
 inline bool CloseNoticeProperty(uint64_t seed) {
   SeededRng rng{seed};
   Session session;
   for (int event = rng.Range(0, 4); event > 0; --event)
     session.Publish(rng.Range(0, 1) ? Wire::disconnected : Wire::connected);
   const int last = rng.Range(0, 2);
-  if (last == 1) session.Publish(Wire::closed);
-  if (last == 2) session.Publish(Wire::closed_with_hint);
+  if (last > 0) session.Publish(Wire::closed, last == 2);
   for (int guard = 0; !session.writes.empty() && guard < 64; ++guard)
     session.Tick({rng.Range(0, 1), rng.Range(0, 2), rng.Range(0, 2), rng.Range(0, 2),
-                  rng.Range(0, 2), rng.Range(0, 1)});
+                  rng.Range(0, 2), rng.Range(0, 2), rng.Range(0, 1)});
   session.Tick({});
   session.Tick({});
-  return session.window_closed == (last == 1) && !session.pending.load();
+  return session.window_closed == (last == 1) && !session.pending.load() &&
+         session.hint.load() == 0;
 }
 
 }  // namespace close_notice_checks

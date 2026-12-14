@@ -62,12 +62,16 @@ inline bool ResumeRuntimeOrder() {
                   "resume runtime functions not found");
   constexpr auto npos = std::string::npos;
   // Cờ đóng phiên phải được lấy cùng trạng thái nó mô tả: xoá thẳng cờ khi tracker đang hồi phục
-  // làm mất lần Closed đến sau lúc đọc trạng thái, và cửa sổ kẹt mở.
+  // làm mất lần Closed đến sau lúc đọc trạng thái, và cửa sổ kẹt mở. Gợi ý host sắp quay lại
+  // cũng đi qua ConsumeLink: lấy nó trước khi đọc trạng thái thì Closed ghi ngay sau gợi ý bị
+  // xử lý như một lần đóng hẳn.
   ok &= Check(At(update, "returnauto_resume::ConsumeLink(props->remote_close_pending_,"
-                         "props->connection_status_,props->resume_seen_status_,on_change,keep);") != npos &&
+                         "props->connection_status_,props->resume_hint_at_,"
+                         "props->resume_seen_status_,on_hint,on_change,keep);") != npos &&
                   At(update, "remote_close_pending_.store(") == npos &&
-                  At(update, "connection_status_.load(") == npos,
-              "UpdateSessionResume must take the close flag together with the status it describes");
+                  At(update, "connection_status_.load(") == npos &&
+                  At(update, "resume_hint_at_.exchange(") == npos,
+              "UpdateSessionResume must take the close flag and restart hint with their status");
   // Callback cũ đã giữ lease vẫn đọc peer_events_ sau khi FindRemoteSession nhả khoá: thay
   // handler lúc nhả peer cũ là ghi đè shared_ptr trong khi luồng khác đang đọc nó.
   ok &= Check(At(release, "peer_events_=") == npos && At(release, "PeerEventHandler>(") == npos,

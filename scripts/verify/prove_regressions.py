@@ -501,11 +501,30 @@ SCENARIOS = [
     ("cpp/session_resume_test", 5, "session resume runtime that clears the close flag whenever recovery is active",
      [replace(SESSION_RESUME_RUNTIME,
               "  return auto_resume::ConsumeLink(props->remote_close_pending_, props->connection_status_,\n"
-              "                                  props->resume_seen_status_, on_change, keep);\n",
+              "                                  props->resume_hint_at_, props->resume_seen_status_, on_hint,\n"
+              "                                  on_change, keep);\n",
               "  const auto status = props->connection_status_.load();\n"
+              "  if (const auto hint = props->resume_hint_at_.exchange(0)) on_hint(hint);\n"
               "  if (status != props->resume_seen_status_) {\n"
               "    props->resume_seen_status_ = status;\n    on_change(status);\n  }\n"
               "  if (keep()) props->remote_close_pending_.store(false);\n  return keep();\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that takes the restart hint before it reads the status",
+     [replace(SESSION_RESUME, "  const bool close_noticed = close_pending.exchange(false);\n"
+              "  const Status current = status.load();\n"
+              "  if (const auto at = hint.exchange(0)) on_hint(at);\n",
+              "  if (const auto at = hint.exchange(0)) on_hint(at);\n"
+              "  const bool close_noticed = close_pending.exchange(false);\n"
+              "  const Status current = status.load();\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that hands the restart hint over after the status change",
+     [replace(SESSION_RESUME, "  if (const auto at = hint.exchange(0)) on_hint(at);\n"
+              "  if (current != seen) {\n    seen = current;\n    on_change(current);\n  }\n",
+              "  if (current != seen) {\n    seen = current;\n    on_change(current);\n  }\n"
+              "  if (const auto at = hint.exchange(0)) on_hint(at);\n")], None),
+    ("cpp/session_resume_test", 5, "session resume runtime that takes the restart hint before ConsumeLink",
+     [replace(SESSION_RESUME_RUNTIME,
+              "  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };\n",
+              "  if (const auto hint = props->resume_hint_at_.exchange(0)) resume.OnResumeHint(hint);\n"
+              "  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };\n")], None),
     ("cpp/session_resume_test", 5, "viewer that drops back to the first display after reconnecting",
      [replace(SESSION_RESUME, "        if (target > 0 && (host_display == 0 || host_display == target)) return {target, -1};\n",
               "")], None),

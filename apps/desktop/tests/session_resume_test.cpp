@@ -877,6 +877,7 @@ int main() {
     }
   }
   ok &= close_notice_checks::CloseNoticeSurvivesRace();
+  ok &= close_notice_checks::RestartHintTravelsWithClose();
   for (uint64_t seed = 1; seed <= (LongMode() ? 200000u : 4000u); ++seed) {
     if (!close_notice_checks::CloseNoticeProperty(seed)) {
       std::cerr << "close notice property failed, seed=" << seed << '\n';

@@ -301,17 +301,23 @@ inline ReconnectStep PlanManualConnect(bool closing, int resume_attempts, Phase 
   return ReconnectStep::proceed;
 }
 
-// Đọc trạng thái kết nối mới nhất cùng cờ "host vừa đóng phiên" mô tả nó. Callback ghi trạng
-// thái trước rồi mới bật cờ, nên lấy cờ trước: thấy cờ thì trạng thái đọc ngay sau chắc chắn đã
-// gồm lần đóng đó. on_change xử lý trạng thái khác lần trước; keep cho biết tracker còn giữ
-// cửa sổ không. Cờ chỉ bị tiêu khi tracker giữ cửa sổ sau khi đã thấy lần đóng; nếu không, cờ
-// được trả lại để CloseDisconnectedSessions đóng cửa sổ như trước. Flag và Cell thường là
-// std::atomic; test truyền ô giả để chen lần ghi của callback vào giữa hai lần đọc.
-template <class Flag, class Cell, class Status, class OnChange, class Keep>
-bool ConsumeLink(Flag& close_pending, const Cell& status, Status& seen, OnChange&& on_change,
-                 Keep&& keep) {
+// Đọc trạng thái kết nối mới nhất cùng cờ "host vừa đóng phiên" mô tả nó. Callback ghi trạng thái
+// trước rồi mới bật cờ, nên lấy cờ trước: thấy cờ thì trạng thái đọc ngay sau chắc chắn đã gồm lần
+// đóng đó. Gợi ý "host sắp quay lại" thì được ghi trước trạng thái Closed mà nó giải thích, nên lấy
+// sau khi đọc trạng thái: Closed vừa đọc luôn đi cùng gợi ý của nó; lấy gợi ý trước thì một cặp gợi
+// ý và Closed đến giữa hai lần đọc làm tracker thấy Closed trơ trọi và đóng hẳn phiên. on_hint chỉ
+// được gọi khi có gợi ý, với thời điểm của nó; on_change xử lý trạng thái khác lần trước; keep cho
+// biết tracker còn giữ cửa sổ không. Cờ chỉ bị tiêu khi tracker giữ cửa sổ sau khi đã thấy lần
+// đóng; nếu không, cờ được trả lại để CloseDisconnectedSessions đóng cửa sổ như trước. Flag, Cell
+// và Hint thường là std::atomic; test truyền ô giả để chen lần ghi của callback vào giữa các lần
+// đọc.
+template <class Flag, class Cell, class Hint, class Status, class OnHint, class OnChange,
+          class Keep>
+bool ConsumeLink(Flag& close_pending, const Cell& status, Hint& hint, Status& seen,
+                 OnHint&& on_hint, OnChange&& on_change, Keep&& keep) {
   const bool close_noticed = close_pending.exchange(false);
   const Status current = status.load();
+  if (const auto at = hint.exchange(0)) on_hint(at);
   if (current != seen) {
     seen = current;
     on_change(current);

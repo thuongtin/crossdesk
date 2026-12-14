@@ -57,8 +57,9 @@ bool GuiRuntime::ResumeEligible(const RemoteSession& props) const {
 bool GuiRuntime::UpdateSessionResume(const std::shared_ptr<RemoteSession>& props) {
   if (!props || props->closing_ || props->lan_session_) return false;
   auto& resume = props->resume_;
-  // Gợi ý phải vào trước trạng thái Closed mà nó giải thích.
-  if (const auto hint = props->resume_hint_at_.exchange(0)) resume.OnResumeHint(hint);
+  // Gợi ý phải vào trước trạng thái Closed mà nó giải thích; ConsumeLink lấy nó sau khi đọc
+  // trạng thái để Closed vừa đọc không bỏ lại gợi ý ghi ngay trước nó.
+  const auto on_hint = [&](int64_t at) { resume.OnResumeHint(at); };
   const auto on_change = [&](MiniRtcConnectionStatus status) {
     const auto before = resume.phase();
     resume.OnLink(ToLink(status), ResumeEligible(*props), auto_resume::NowMs());
@@ -76,7 +77,8 @@ bool GuiRuntime::UpdateSessionResume(const std::shared_ptr<RemoteSession>& props
   };
   // Cửa sổ ở lại: lần Closed đi kèm cờ đã được tracker xử lý, CloseDisconnectedSessions bỏ qua nó.
   return auto_resume::ConsumeLink(props->remote_close_pending_, props->connection_status_,
-                                  props->resume_seen_status_, on_change, keep);
+                                  props->resume_hint_at_, props->resume_seen_status_, on_hint,
+                                  on_change, keep);
 }
 
 void GuiRuntime::TickSessionResumes() {
