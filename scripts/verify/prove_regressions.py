@@ -1191,6 +1191,10 @@ SCENARIOS = [
      [replace(GUI_SMOKE_FUZZ, '        if self.language == "en" or not translated:\n', "        if True:\n")], None),
     ("py/scripts/verify", "-", "GUI fuzzer that fails on one press the accessibility tree lost while it was rebuilt",
      [replace(GUI_SMOKE_FUZZ, "MAX_REPEATED_PRESSES = 2\n", "MAX_REPEATED_PRESSES = 0\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that stops at the first lost press that opens DeskHub",
+     [replace(GUI_SMOKE_FUZZ, "        if states is None and self.press_again(kind, action, screen):\n",
+              "        if (states is None and action.expect != ANY_SCREEN\n"
+              "                and self.press_again(kind, action, screen)):\n")], None),
     ("py/scripts/verify", "-", "GUI fuzzer that repeats lost presses without a limit (buttons that need two presses pass)",
      [replace(GUI_SMOKE_FUZZ, "MAX_REPEATED_PRESSES = 2\n", "MAX_REPEATED_PRESSES = 1000\n")], None),
     ("py/scripts/verify", "-", "GUI fuzzer whose action choice ignores the seed",

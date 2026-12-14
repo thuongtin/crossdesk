@@ -513,17 +513,17 @@ class Run:
 
     def expect(self, kind, action, screen):
         target_window = action.window or kind
+
+        def arrived(states):
+            if action.expect == CLOSED:
+                return target_window not in states
+            return target_window in states and action.expect in (ANY_SCREEN, states[target_window][1].name)
+
         if action.expect == ANY_SCREEN:
             time.sleep(SETTLE_SECONDS)
-            states, last = self.wait_for(lambda states: target_window in states, EXPECT_TIMEOUT)
-        elif action.expect == CLOSED:
-            states, last = self.wait_for(lambda states: target_window not in states, EXPECT_TIMEOUT)
-        else:
-            def arrived(states):
-                return target_window in states and states[target_window][1].name == action.expect
+        states, last = self.wait_for(arrived, EXPECT_TIMEOUT)
+        if states is None and self.press_again(kind, action, screen):
             states, last = self.wait_for(arrived, EXPECT_TIMEOUT)
-            if states is None and self.press_again(kind, action, screen):
-                states, last = self.wait_for(arrived, EXPECT_TIMEOUT)
         if states is None:
             raise FuzzFailure(f"after {action.describe()} on {kind}:{screen.name} expected "
                               f"{target_window}:{action.expect}, got {last}")

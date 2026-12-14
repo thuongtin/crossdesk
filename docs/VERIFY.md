@@ -301,8 +301,8 @@ Backend:
   chen vào thì được thử lại tối đa năm lần.
   Slint bỏ im lặng cú bấm accessibility vào một phần tử vừa được dựng lại (`item_rc_for_node_id` trong
   `internal/backends/winit/accesskit.rs` trả về rỗng), còn `AXPress` vẫn báo thành công. Khi màn hình không đổi sau
-  một cú bấm đáng lẽ phải đổi, fuzzer tìm lại nút rồi bấm thêm đúng một lần, tối đa hai lần mỗi lượt, và ghi
-  `(no effect, pressed once more)` vào vết; nút không ăn cả hai lần, hay nút nào cũng phải bấm hai lần, vẫn làm cổng
+  một cú bấm đáng lẽ phải đổi, hay cửa sổ DeskHub không mở ra, fuzzer tìm lại nút rồi bấm thêm đúng một lần, tối đa
+  hai lần mỗi lượt, và ghi `(no effect, pressed once more)` vào vết; nút không ăn cả hai lần, hay nút nào cũng phải bấm hai lần, vẫn làm cổng
   trượt.
 - Windows (`gui_smoke_windows.py`): UI Automation qua trợ lý PowerShell `gui_smoke_windows_uia.ps1` (Invoke,
   Toggle, Value, ExpandCollapse), `SetWindowPos` với `SWP_NOACTIVATE` và `WM_CLOSE`. Lượt verify qua ssh chạy

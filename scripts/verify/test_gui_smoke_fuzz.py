@@ -131,15 +131,17 @@ class FakeApp:
         self.presses += 1
         if action is None or self.faulty("ignore-presses"):
             return
-        # "lose-one-press": đúng một cú bấm bị bỏ; "lose-first-presses": nút chuyển màn hình nào cũng phải bấm
-        # hai lần mới ăn. Chỉ tính cú bấm mà người dùng thấy được kết quả (màn hình đích khác màn hình đang mở).
-        target = action.window or kind
-        if action.expect not in (fuzz.ANY_SCREEN, fuzz.CLOSED, self.screens[target]):
-            lose = self.faulty("lose-one-press") or self.faulty("lose-first-presses")
+        # "lose-one-press": đúng một cú bấm bị bỏ; "lose-hub-press": cú bấm bị bỏ là cú mở cửa sổ DeskHub;
+        # "lose-first-presses": nút chuyển màn hình nào cũng phải bấm hai lần mới ăn. Chỉ tính cú bấm mà người
+        # dùng thấy được kết quả: màn hình đích khác màn hình đang mở, hoặc cửa sổ đích chưa mở.
+        opens_window = self.screens[action.window or kind] is None
+        if opens_window or action.expect not in (fuzz.ANY_SCREEN, fuzz.CLOSED, self.screens[action.window or kind]):
+            lose = (self.faulty("lose-one-press") or self.faulty("lose-first-presses")
+                    or (self.faulty("lose-hub-press") and opens_window))
             if lose and not self.lost:
                 self.lost = True
                 return
-            self.lost = self.fault == "lose-one-press" and self.lost
+            self.lost = self.fault != "lose-first-presses" and self.lost
         if action.window == fuzz.HUB_WINDOW:
             self.screens[fuzz.HUB_WINDOW] = self.screens[fuzz.HUB_WINDOW] or "hub"
         elif action.expect == fuzz.CLOSED:
@@ -278,6 +280,19 @@ class FuzzRunTest(unittest.TestCase):
             self.assertEqual(len(repeated), 1, trace)
             # Bấm lại không đổi chuỗi thao tác của seed và không tính là một bước mới.
             self.assertEqual([line.replace(" (no effect, pressed once more)", "") for line in trace], plain)
+
+    def test_a_lost_press_that_opens_a_window_is_repeated(self):
+        """Nút DeskHub chỉ đòi cửa sổ có mặt, không đòi màn hình nào, nhưng cú bấm mất vẫn được bấm lại."""
+        opened = 0
+        for seed in range(1, 6):
+            plain, _ = run_fake(seed=seed)
+            trace, failure = run_fake(seed=seed, fault="lose-hub-press")
+            self.assertIsNone(failure, seed)
+            repeated = [line for line in trace if line.endswith(" (no effect, pressed once more)")]
+            self.assertTrue(all(" main:home " in line and "DeskHub" in line for line in repeated), repeated)
+            self.assertEqual([line.replace(" (no effect, pressed once more)", "") for line in trace], plain)
+            opened += len(repeated)
+        self.assertGreater(opened, 0)
 
     def test_buttons_that_always_need_two_presses_are_caught(self):
         for seed in range(1, 6):
