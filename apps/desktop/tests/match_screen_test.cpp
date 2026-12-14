@@ -343,6 +343,8 @@ class World {
     switch (rng_.Range(0, 8)) {
       case 0: case 1:
         viewer.area = {rng_.Range(200, 3840), rng_.Range(150, 2160), rng_.Range(0, 1) ? 1.0 : 2.0};
+        // Hai người có cùng loại màn hình là chuyện thường, nên cửa sổ trùng cỡ phải hay gặp.
+        if (rng_.Range(0, 1)) viewer.area = viewers_[rng_.Range(0, int(viewers_.size()) - 1)].area;
         return;
       case 2:  // kéo mép cửa sổ
         for (int moves = rng_.Range(2, 30); moves > 0; --moves) {
@@ -366,7 +368,9 @@ class World {
     }
   }
 
-  static void SetMode(DisplayResolutionInfo& display, DisplayResolution mode) {
+  // Đổi kích thước thì hệ điều hành tự chọn tần số quét, và không phải lần nào cũng chọn như nhau.
+  void SetMode(DisplayResolutionInfo& display, DisplayResolution mode) {
+    if (!(display.current == mode)) display.refresh_rate = 60 * rng_.Range(1, 2);
     display.current = mode;
     if (display.pixel_size) display.pixel_size = {mode.width * 2, mode.height * 2};
   }
@@ -630,9 +634,10 @@ bool HostExamples() {
   int64_t now = 0;
   bool refuses = false;
   const std::string key = host[0].display_key;
-  const auto match = [&](const std::string& viewer, DisplayResolution mode) {
+  const auto match = [&](const std::string& viewer, DisplayResolution mode, double refresh_rate = 0) {
     const auto before = host;
     host[0].current = mode;
+    if (refresh_rate) host[0].refresh_rate = refresh_rate;
     present[viewer] = true;
     matched.Claim(viewer, [&present, viewer] { return present[viewer]; }, key, before, host);
   };
@@ -669,6 +674,11 @@ bool HostExamples() {
   match("a", first);
   match("a", second);
   ok &= Expect(leaves("a") == base, "went back to an older window size of the same viewer");
+  // Hai viewer cùng cỡ nhưng hệ điều hành đặt tần số quét khác nhau: cả hai rời đi thì vẫn phải trả.
+  match("a", first, 144);
+  match("b", second, 60);
+  match("b", first, 60);
+  ok &= Expect(leaves("b") == first && leaves("a") == base, "kept the size of two viewers that both left");
   // Tắt công tắc mà vẫn kết nối. Nhả một màn hình không giữ thì không có gì xảy ra.
   match("a", first);
   matched.Release("b", key);

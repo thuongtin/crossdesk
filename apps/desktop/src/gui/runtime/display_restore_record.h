@@ -99,6 +99,8 @@ class RecordedDisplayRestoration {
         ++entry;
         continue;
       }
+      // Chỉ cần so kích thước: riêng macOS có hai mật độ điểm ảnh cho một kích thước, và macOS tự trả chế độ
+      // của người dùng khi tiến trình chết.
       const bool still_ours = !(display->current == entry->original.resolution) &&
                               Includes(entry->ours, display->current);
       if (still_ours) {

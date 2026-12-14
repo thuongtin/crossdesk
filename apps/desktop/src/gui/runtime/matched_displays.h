@@ -78,7 +78,10 @@ class MatchedDisplays {
       }
       const auto* info = Find(displays, entry->first);
       bool keep = info && display.Top().Still(*info);
-      if (keep && !left.Top().SameSize(display.Top())) {
+      if (keep && left.Top().SameSize(display.Top())) {
+        // Không phải đổi gì, nhưng màn hình đang chạy ở tần số quét của người vừa rời đi.
+        left.Top().refresh_rate = info->refresh_rate;
+      } else if (keep) {
         if (apply(DisplayResolutionChange{info->display_id, entry->first, left.Top().resolution},
                   left.Top().pixel_size)) {
           ++changed;
