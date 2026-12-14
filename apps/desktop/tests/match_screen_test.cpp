@@ -962,7 +962,7 @@ bool SmokeDisplaysTakeExactSizes() {
                   "exact smoke window at scale " + std::to_string(scale));
   ok &= Expect(!displays.Query()[1].custom_limit, "the second smoke display offers exact sizes");
   ok &= Expect(!displays.Apply({0, key, exact}), "an exact size without its pixels was taken");
-  const auto original = displays.Capture({0, key, exact});
+  const auto original = displays.Capture({0, key, exact, 0, false, DisplayResolutionReason::kFitWindow, exact});
   ok &= Expect(take(exact) && displays.Matched() && !displays.AtOriginal() && displays.Current(0).height == exact.height,
                "the smoke display refused an exact size");
   ok &= Expect(original && original() && displays.AtOriginal(), "the smoke display does not go back from an exact size");

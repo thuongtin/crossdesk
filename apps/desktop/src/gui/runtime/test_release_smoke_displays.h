@@ -66,6 +66,7 @@ class SyntheticDisplays {
     if (change.display_id < 0 || change.display_id > 1 || change.display_key != Key(change.display_id)) return {};
     auto back = change;
     back.resolution = current_[change.display_id];
+    back.pixel_size.reset();  // số pixel của yêu cầu là của kích thước mới
     return [this, back] { return Apply(back); };
   }
 
