@@ -133,16 +133,23 @@ class ConfigAndProfileTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "file owners and ACLs of Windows")
     def test_record_of_a_killed_run_has_the_owner_and_acl_the_app_accepts(self):
         # Chủ sở hữu mặc định của tệp mới tuỳ nơi gọi script (PowerShell hay Git Bash): phải được đặt rõ.
-        profile = smoke.make_profile(self.root / "host's profile", "role=host\n")
+        # PowerShell đóng chuỗi ở cả nháy thẳng lẫn nháy cong, và Windows cho phép cả hai trong tên thư mục.
+        profile = smoke.make_profile(self.root / "host's \u2018first\u2019 profile", "role=host\n")
         smoke.leave_changed_display(profile)
-        path = str(profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).replace("'", "''")
+        path = smoke.powershell_quoted(profile / "cache" / smoke.CHANGED_DISPLAYS_FILE)
         result = smoke.powershell("[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "
-                                  f"[System.IO.File]::GetAccessControl('{path}')"
+                                  f"[System.IO.File]::GetAccessControl({path})"
                                   ".GetSecurityDescriptorSddlForm('Owner, Access')")
         self.assertEqual(result.returncode, 0, result.stderr)
         user, descriptor = result.stdout.split()
         # Windows thêm cờ AI (đã tính kế thừa) khi đặt DACL; app chỉ xét chủ sở hữu, cờ P và các mục quyền.
         self.assertIn(descriptor, [f"O:{user}D:{flags}(A;;FA;;;{user})" for flags in ("P", "PAI")])
+
+    def test_powershell_quoting_doubles_every_mark_that_ends_a_string(self):
+        for mark in "'\u2018\u2019\u201a\u201b":
+            with self.subTest(mark=f"U+{ord(mark):04X}"):
+                self.assertEqual(smoke.powershell_quoted(f"C:/a{mark}b"), f"'C:/a{mark}{mark}b'")
+        self.assertEqual(smoke.powershell_quoted(Path("plain")), "'plain'")
 
     def test_windows_record_that_cannot_be_made_private_stops_the_run(self):
         profile = smoke.make_profile(self.root / "host-profile", "role=host\n")

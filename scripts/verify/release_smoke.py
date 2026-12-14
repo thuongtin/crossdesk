@@ -231,7 +231,7 @@ WINDOWS_PRIVATE_FILE_SCRIPT = """$ErrorActionPreference = 'Stop'
 $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $acl = New-Object System.Security.AccessControl.FileSecurity
 $acl.SetSecurityDescriptorSddlForm("O:${{sid}}D:P(A;;FA;;;${{sid}})", 'Owner, Access')
-[System.IO.File]::SetAccessControl('{target}', $acl)
+[System.IO.File]::SetAccessControl({target}, $acl)
 """
 
 
@@ -241,7 +241,7 @@ def own_like_the_app(path):
     Tệp do Python tạo bằng token quản trị thuộc nhóm Administrators khi script chạy từ PowerShell (build phát
     hành), nhưng thuộc người dùng khi chạy từ Git Bash (verify_local.sh). App không đọc tệp loại đầu.
     """
-    result = powershell(WINDOWS_PRIVATE_FILE_SCRIPT.format(target=str(path).replace("'", "''")), timeout=60)
+    result = powershell(WINDOWS_PRIVATE_FILE_SCRIPT.format(target=powershell_quoted(path)), timeout=60)
     if result.returncode != 0:
         raise SmokeFailure("setup: cannot make the record of changed displays private: "
                            + result.stderr.strip()[:300])
@@ -302,7 +302,7 @@ def macos_frontmost_pid():
 # tiến trình PowerShell này mang mẫu đó trong dòng lệnh (-Command), nên phải loại $PID ra.
 WINDOWS_FIREWALL_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
-$target = [IO.Path]::GetFullPath('{target}')
+$target = [IO.Path]::GetFullPath({target})
 $rules = @(Get-NetFirewallApplicationFilter -PolicyStore ActiveStore | Where-Object {{
   $_.Program -and ([Environment]::ExpandEnvironmentVariables($_.Program) -ieq $target) }} |
   Get-NetFirewallRule | ForEach-Object {{ [pscustomobject]@{{ name = $_.Name; direction = "$($_.Direction)";
@@ -349,6 +349,11 @@ def app_bundle(binary):
     return None
 
 
+def powershell_quoted(text):
+    """Chuỗi trong nháy đơn của PowerShell; PowerShell coi cả các dấu nháy cong là dấu đóng chuỗi."""
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", str(text)) + "'"
+
+
 def powershell(script, timeout=180):
     return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                            "-Command", script], capture_output=True, text=True, errors="replace",
@@ -357,7 +362,7 @@ def powershell(script, timeout=180):
 
 def windows_firewall_snapshot(binary):
     """Rule tường lửa gắn với đúng đường dẫn exe, tiến trình hộp thoại tường lửa và trạng thái profile."""
-    result = powershell(WINDOWS_FIREWALL_SCRIPT.format(target=str(binary).replace("'", "''")))
+    result = powershell(WINDOWS_FIREWALL_SCRIPT.format(target=powershell_quoted(binary)))
     if result.returncode != 0:
         raise SmokeFailure("cannot read the Windows firewall rules: " + result.stderr.strip()[:300])
     data = json.loads(result.stdout or "{}")
@@ -373,7 +378,7 @@ def windows_firewall_changes(binary, before):
     new_rules = sorted(set(after["rules"]) - set(before["rules"]))
     for name in new_rules:
         rule = after["rules"][name]
-        removed = powershell("Remove-NetFirewallRule -Name '" + name.replace("'", "''") + "'", timeout=60)
+        removed = powershell("Remove-NetFirewallRule -Name " + powershell_quoted(name), timeout=60)
         outcome = "removed" if removed.returncode == 0 else "could not remove it"
         problems.append(f"Windows created a firewall rule for the test exe ({rule['direction']} "
                         f"{rule['action']}); {outcome}")
