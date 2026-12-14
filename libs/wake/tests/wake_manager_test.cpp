@@ -48,6 +48,8 @@ struct Session {
   SessionState state = SessionState::kConnecting;
   bool by_user = false;
   std::int64_t ready_at = 0, proven_at = 0;
+  // Lần chọn máy chủ của máy điều khiển lúc mở phiên.
+  std::uint64_t server_epoch = 0;
   bool introduced = false;
   bool gone = false;
 };
@@ -133,6 +135,8 @@ class World {
     session->viewer = viewer;
     session->host = host;
     session->by_user = by_user;
+    const auto& controller = machines_.at(viewer).manager;
+    session->server_epoch = controller ? controller->ServerEpoch() : 0;
     session->ready_at = now + rng_.In(0, 3'000);
     session->proven_at = session->ready_at + rng_.In(0, 4'000);
     if (!machines_.at(host).awake) session->ready_at = now + 1'000'000'000;
@@ -226,7 +230,9 @@ class World {
       target.foreign_messages += !MessageType(json::parse(item.text)).empty();
       return;
     }
-    if (target.manager->OnMessage(role, source, item.session.get(), item.text.data(), item.text.size())) return;
+    if (target.manager->OnMessage(role, source, item.session.get(), item.session->server_epoch, item.text.data(),
+                                  item.text.size()))
+      return;
     const auto message = json::parse(item.text);
     if (message.contains("host_info")) target.manager->OnPeerInfo(role, source, item.session.get(), message);
   }
@@ -414,13 +420,24 @@ void TestServersDoNotMix() {
   CHECK(manager->Knows(target) && manager->Knows(relay));
   const int token = 0;
   const auto late = RecordMessage(Record(kRelay, {Nic(kRelay, 7)})).dump();
-  CHECK(manager->OnMessage(PeerRole::kHost, relay, &token, late.data(), late.size()));
+  const auto epoch = manager->ServerEpoch();
+  const auto deliver = [&](std::uint64_t opened_under) {
+    CHECK(manager->OnMessage(PeerRole::kHost, relay, &token, opened_under, late.data(), late.size()));
+  };
+  deliver(epoch);
   manager->SelectServer(other);
   manager->Tick(world.now);
   CHECK(!manager->Knows(relay));
   viewer.saved.clear();
   manager->SelectServer(other);
   CHECK(viewer.saved.empty());
+  // Hồ sơ từ một phiên của máy chủ cũ tới sau khi hộp thư đã được dọn; phiên mở sau đó thì vẫn nhận.
+  deliver(epoch);
+  manager->Tick(world.now);
+  CHECK(!manager->Knows(relay) && viewer.saved.empty());
+  deliver(manager->ServerEpoch());
+  manager->Tick(world.now);
+  CHECK(manager->Knows(relay) && !viewer.saved.empty());
   manager->SelectServer(home);
   CHECK(manager->Start(target, world.now) && RunAttempt(world, viewer) == State::kOnline);
 }
@@ -571,7 +588,7 @@ void TestForgedMessages() {
 
   const int token = 0;
   const auto feed = [&](const std::string& text) {
-    return viewer.manager->OnMessage(PeerRole::kHost, IdOf(kRelay), &token, text.data(), text.size());
+    return viewer.manager->OnMessage(PeerRole::kHost, IdOf(kRelay), &token, 0, text.data(), text.size());
   };
   // Thông điệp khác không bị nuốt, kể cả khi hỏng hay quá lớn.
   for (const char* text : {"", "{", "[]", "{\"type\":3}", "{\"type\":\"device_trust_proof\"}", "{\"type\":\"wake\"}", "\xff"})
@@ -594,9 +611,10 @@ void TestInboxIsShared() {
     viewer.manager->OnPeerInfo(PeerRole::kHost, IdOf(device), &token, information);
   }
   const std::string junk = "{\"type\":\"wake_record\",\"version\":1,\"record\":{}}";
-  for (int i = 0; i < 500; ++i) viewer.manager->OnMessage(PeerRole::kHost, IdOf(kStranger), &token, junk.data(), junk.size());
+  for (int i = 0; i < 500; ++i)
+    viewer.manager->OnMessage(PeerRole::kHost, IdOf(kStranger), &token, 0, junk.data(), junk.size());
   const auto good = RecordMessage(Record(kRelay, world.Get(kRelay).nics)).dump();
-  viewer.manager->OnMessage(PeerRole::kHost, IdOf(kRelay), &token, good.data(), good.size());
+  viewer.manager->OnMessage(PeerRole::kHost, IdOf(kRelay), &token, 0, good.data(), good.size());
   viewer.manager->Tick(0);
   CHECK(viewer.manager->Knows(IdOf(kRelay)));
 }
@@ -641,7 +659,7 @@ void TestReconnectWithTheSameLabel() {
   const auto disconnect = [&] { manager.OnPeerGone(PeerRole::kController, viewer.id, &token); };
   const auto request = [&](const char* request_id) {
     const auto text = RequestMessage({request_id, Record(kTarget, target.nics)}).dump();
-    CHECK(manager.OnMessage(PeerRole::kController, viewer.id, &token, text.data(), text.size()));
+    CHECK(manager.OnMessage(PeerRole::kController, viewer.id, &token, 0, text.data(), text.size()));
   };
   const auto tick = [&] { manager.Tick(now += 1'000); };
 
@@ -751,7 +769,7 @@ void TestLateAnswer() {
   manager.OnPeerInfo(PeerRole::kHost, relay_id, &token, information);
   const auto answer = [&](const std::string& request_id) {
     const auto text = ResultMessage({request_id, RelayStatus::kSent}).dump();
-    CHECK(manager.OnMessage(PeerRole::kHost, relay_id, &token, text.data(), text.size()));
+    CHECK(manager.OnMessage(PeerRole::kHost, relay_id, &token, 0, text.data(), text.size()));
     manager.Tick(now += 100);
     return manager.Progress(now)->sent_through;
   };

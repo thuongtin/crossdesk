@@ -45,6 +45,8 @@ public:
   DeviceLogin& Login() { return device_login_; }
   void BindIdViewer(const std::string& target) { viewer_target_ = target; }
   bool IsDirect() const { return direct_bound_; }
+  // The signaling server selection this connection was opened under.
+  uint64_t WakeServerEpoch() const { return wake_server_epoch_; }
   void SetDirectPeer(MiniRtcPeerPtr* peer) { direct_peer_ = peer; }
   MiniRtcPeerPtr* DirectPeer() const { return direct_peer_; }
   void FlushEarlyData();
@@ -110,6 +112,7 @@ private:
 
   GuiRuntime& owner_;
   const std::shared_ptr<Thumbnail> incoming_history_;
+  const uint64_t wake_server_epoch_;
   DeviceLogin device_login_;
   ClipboardTextChannels clipboard_text_;
   gui_detail::SessionCallbackGate callbacks_;

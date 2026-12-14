@@ -50,6 +50,7 @@ DESKTOP_INCLUDES = ("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localiz
 DESKTOP_LIBRARIES = {"darwin": ["-framework", "CoreFoundation"]}
 DESKTOP_MARKER = "wake desktop: dialog texts, hidden sessions and message sizes passed"
 APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
+WAKE_RUNTIME = "apps/desktop/src/gui/runtime/wake_runtime.cpp"
 # Những hàm vẽ danh sách thiết bị và DeskHub, hoặc làm việc người dùng bấm ở đó. Phiên ứng dụng tự mở để
 # nhờ đánh thức không phải của người dùng, nên mỗi lần tìm phiên ở đây phải qua FindShownSession, trừ các
 # dòng dưới: hoặc người dùng đang xin kết nối, hoặc chỉ lấy tên máy, hoặc chỉ dành cho kết nối bằng IP.
@@ -178,6 +179,15 @@ def server_selection_problems(text):
     return problems
 
 
+def session_epoch_problems(root):
+    """Chỗ báo lần chọn máy chủ hiện tại thay cho lần lúc mở phiên: hồ sơ của máy chủ cũ sẽ lọt vào máy chủ mới."""
+    text = (root / WAKE_RUNTIME).read_text(encoding="utf-8")
+    body = gates.function_body(text, "bool GuiRuntime::ReceiveWakeMessage(") or ""
+    if "events->WakeServerEpoch()" in body and "wake_->ServerEpoch()" not in body:
+        return []
+    return [f"{WAKE_RUNTIME}: ReceiveWakeMessage must pass the server selection its connection was opened under"]
+
+
 @gate("wake-packets", 16)
 def gate_wake_packets(context):
     root = context.root / WAKE_DIR
@@ -216,7 +226,7 @@ def gate_wake_desktop(context):
     root = context.root
     application = (root / APPLICATION).read_text(encoding="utf-8")
     problems = hidden_session_problems(application) + server_selection_problems(application)
-    problems += opened_window_problems(root) + lost_transport_problems(root)
+    problems += opened_window_problems(root) + lost_transport_problems(root) + session_epoch_problems(root)
     compiler, include = find_tools()
     if not compiler:
         return [*problems, include]

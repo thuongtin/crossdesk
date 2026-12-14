@@ -32,8 +32,8 @@ void WakeManager::OnPeerInfo(PeerRole role, const std::string& id, const void* s
   peer.capable = capable;
 }
 
-bool WakeManager::OnMessage(PeerRole role, const std::string& id, const void* session, const char* data,
-                            std::size_t size) {
+bool WakeManager::OnMessage(PeerRole role, const std::string& id, const void* session, std::uint64_t server_epoch,
+                            const char* data, std::size_t size) {
   if (!data || size > kMaxMessageSize) return false;
   // Kênh này chở cả chuột và bàn phím, nên loại chúng trước khi phân tích JSON.
   if (std::string_view(data, size).find("\"wake_") == std::string_view::npos) return false;
@@ -41,6 +41,9 @@ bool WakeManager::OnMessage(PeerRole role, const std::string& id, const void* se
   if (MessageType(body).empty()) return false;
   PeerKey from{role, id};
   std::lock_guard lock(mutex_);
+  // Một callback đã vào trước khi phiên bị đóng có thể chạy tới đây sau khi hộp thư được dọn, mà ID
+  // trong hồ sơ của nó là ID của máy chủ cũ.
+  if (role == PeerRole::kHost && server_epoch != server_epoch_) return true;
   const auto peer = peers_.find(from);
   const bool introduced = peer != peers_.end() && peer->second.session == session;
   // Hồ sơ được ký và câu trả lời mang mã riêng, nên không cần biết trước máy gửi có hỗ trợ hay không.
@@ -60,6 +63,11 @@ void WakeManager::OnPeerGone(PeerRole role, const std::string& id, const void* s
 void WakeManager::OnTransportGone(const void* session) {
   std::lock_guard lock(mutex_);
   std::erase_if(peers_, [&](const auto& item) { return item.second.session == session; });
+}
+
+std::uint64_t WakeManager::ServerEpoch() const {
+  std::lock_guard lock(mutex_);
+  return server_epoch_;
 }
 
 bool WakeManager::Supports(PeerRole role, const std::string& id, const void* session) const {
@@ -197,6 +205,7 @@ void WakeManager::SelectServer(const std::string& server) {
     // Hồ sơ còn trong hộp thư là của máy chủ cũ.
     std::lock_guard lock(mutex_);
     inbox_.clear();
+    ++server_epoch_;
   }
   if (!book_.Empty()) ports_.save(book_.Dump());
 }

@@ -114,7 +114,8 @@ void PeerEventHandler::SendClientInfo(MiniRtcPeerPtr* peer,
 }
 
 PeerEventHandler::PeerEventHandler(GuiRuntime& owner, std::shared_ptr<Thumbnail> incoming_history)
-    : owner_(owner), incoming_history_(std::move(incoming_history)) {
+    : owner_(owner), incoming_history_(std::move(incoming_history)),
+      wake_server_epoch_(owner.wake_ ? owner.wake_->ServerEpoch() : 0) {
   owner_.transfers_.Connected(this, "");
 }
 

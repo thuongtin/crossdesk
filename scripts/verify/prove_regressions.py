@@ -172,6 +172,7 @@ WAKE_INTERFACES = "libs/wake/src/wake_interfaces.cpp"
 WAKE_MANAGER = "libs/wake/src/wake_manager.cpp"
 WAKE_VIEW = "apps/desktop/src/gui/ui/wake_dialog_view.h"
 WAKE_DIALOG = "apps/desktop/src/gui/ui/wake_dialog.slint"
+WAKE_RUNTIME = "apps/desktop/src/gui/runtime/wake_runtime.cpp"
 WAKE_SESSION_STATE = "apps/desktop/src/gui/runtime/wake_session_state.h"
 SESSION_START_MODE = "apps/desktop/src/gui/runtime/session_start_mode.h"
 DEVICE_TRUST_MESSAGE = "apps/desktop/src/gui/runtime/device_trust_message.h"
@@ -1182,7 +1183,11 @@ SCENARIOS = [
     ("wake-packets", 16, "list of the other Windows process that also brings its server",
      [replace(WAKE_MANAGER, "  if (server_) book_.SelectServer(*server_);\n", "")], None),
     ("wake-packets", 16, "record received from the old server stored under the new one",
-     [replace(WAKE_MANAGER, "    std::lock_guard lock(mutex_);\n    inbox_.clear();\n", "")], None),
+     [replace(WAKE_MANAGER, "    inbox_.clear();\n", "")], None),
+    ("wake-packets", 16, "record from a closing session of the old server queued after the switch (PR 46 Devin)",
+     [replace(WAKE_MANAGER, "  if (role == PeerRole::kHost && server_epoch != server_epoch_) return true;\n", "")], None),
+    ("wake-packets", 16, "server switch that older sessions cannot be told from",
+     [replace(WAKE_MANAGER, "    ++server_epoch_;\n", "")], None),
     ("wake-packets", 16, "record with the device ID of the old server shared on the new one",
      [replace(WAKE_MANAGER, "  if (own_ && own_->device_id != id) {\n", "  if (false) {\n")], None),
     ("wake-packets", 16, "record book of any size parsed",
@@ -1242,6 +1247,8 @@ SCENARIOS = [
     ("wake-desktop", 16, "wake list that stays on the old server when the user selects another one (PR 46 Devin)",
      [replace(GUI_APPLICATION, "    CloseAllRemoteSessions();\n    SelectWakeServer(settings_.HistoryDirectory());\n",
               "    CloseAllRemoteSessions();\n")], None),
+    ("wake-desktop", 16, "record from an old session reported under the current server (PR 46 Devin)",
+     [replace(WAKE_RUNTIME, "events->WakeServerEpoch()", "wake_->ServerEpoch()")], None),
     ("wake-desktop", 16, "helper whose saved password is wrong keeps the attempt waiting",
      [replace(WAKE_SESSION_STATE, "  if (facts.needs_password) return wake::SessionState::kFailed;\n", "")], None),
     ("wake-desktop", 16, "lost session to a helper treated as still connecting",

@@ -120,7 +120,7 @@ void GuiRuntime::ReceiveWakePeerInfo(const std::string& id, const PeerEventHandl
 bool GuiRuntime::ReceiveWakeMessage(const std::string& id, const PeerEventHandler* events, const char* data,
                                     size_t size) {
   const auto role = WakePeerRole(id, events);
-  return role && wake_->OnMessage(*role, id, events, data, size);
+  return role && wake_->OnMessage(*role, id, events, events->WakeServerEpoch(), data, size);
 }
 
 bool GuiRuntime::SendWakeMessage(wake::PeerRole to, const std::string& id, const void* session,

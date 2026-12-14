@@ -92,7 +92,11 @@ class WakeManager {
   // Trả true khi đây là thông điệp wake_*, tức là không bộ đọc nào khác cần xem nữa. Yêu cầu tới trước
   // thông tin máy của máy điều khiển thì bị bỏ. Hồ sơ và câu trả lời thì vẫn nhận: máy chủ phiên có thể
   // hoãn phần giới thiệu tới khi màn hình riêng tư sẵn sàng, trong khi hồ sơ chỉ được gửi một lần.
-  bool OnMessage(PeerRole role, const std::string& id, const void* session, const char* data, std::size_t size);
+  // `server_epoch` là ServerEpoch() lúc mở phiên: thứ tới muộn từ máy chủ báo hiệu cũ bị bỏ.
+  bool OnMessage(PeerRole role, const std::string& id, const void* session, std::uint64_t server_epoch,
+                 const char* data, std::size_t size);
+  // Tăng sau mỗi lần đổi máy chủ báo hiệu.
+  std::uint64_t ServerEpoch() const;
   void OnPeerGone(PeerRole role, const std::string& id, const void* session);
   // Tầng truyền tải này sắp bị huỷ: quên mọi peer đi qua nó.
   void OnTransportGone(const void* session);
@@ -173,6 +177,7 @@ class WakeManager {
   std::map<PeerKey, Peer> peers_;
   std::uint64_t last_serial_ = 0;
   std::deque<Message> inbox_;
+  std::uint64_t server_epoch_ = 0;
 
   RecordBook book_;
   std::optional<std::string> server_;
