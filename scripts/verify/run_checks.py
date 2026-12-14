@@ -49,7 +49,7 @@ CPP_TESTS = [
      "clipboard_property_test: URI, web protocol and viewer copy properties passed"),
     ("rich_clipboard_property_test", 3,
      ["apps/desktop/src/gui", "apps/desktop/src", "apps/desktop/src/tools", "libs/wire/include"],
-     "rich_clipboard_property_test: protocol and format properties passed"),
+     "rich_clipboard_property_test: protocol, format and two-machine sync properties passed"),
     ("window_fit_scale_test", 4, ["apps/desktop/src/gui"], "window_fit_scale_test passed"),
     ("session_return_policy_test", 2, ["apps/desktop/src"], "session_return_policy_test passed"),
     ("udp_impairment_test", 5, ["apps/desktop/tests"], "udp_impairment_test passed"),

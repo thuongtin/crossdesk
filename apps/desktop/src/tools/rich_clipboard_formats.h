@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "rich_clipboard_protocol.h"
 
@@ -362,6 +364,8 @@ inline std::string EncodeCfHtml(std::string_view html) {
 struct CfHtmlParts {
   std::string document;  // StartHTML..EndHTML
   std::string fragment;  // StartFragment..EndFragment
+  // Vị trí đầu fragment trong document; npos khi fragment không nằm trọn trong document.
+  size_t fragment_offset = std::string::npos;
 };
 
 inline bool ReadHeaderNumber(std::string_view header, std::string_view key, size_t* value) {
@@ -401,23 +405,328 @@ inline CfHtmlParts DecodeCfHtml(std::string_view data) {
                             ReadHeaderNumber(header, "EndFragment", &end_fragment) &&
                             start_fragment <= end_fragment && end_fragment <= data.size() &&
                             start_fragment >= header.size();
-  if (has_html) parts.document.assign(data.substr(start_html, end_html - start_html));
-  else if (header_end != std::string_view::npos) parts.document.assign(data.substr(header_end));
+  size_t document_start = std::string_view::npos;
+  if (has_html) {
+    document_start = start_html;
+    parts.document.assign(data.substr(start_html, end_html - start_html));
+  } else if (header_end != std::string_view::npos) {
+    document_start = header_end;
+    parts.document.assign(data.substr(header_end));
+  }
+  size_t fragment_start = std::string_view::npos;
   if (has_fragment) {
+    fragment_start = start_fragment;
     parts.fragment.assign(data.substr(start_fragment, end_fragment - start_fragment));
   } else {
     const auto marker = data.find(kStartMarker);
     const auto end = marker == std::string_view::npos
                          ? std::string_view::npos
                          : data.find(kEndMarker, marker + kStartMarker.size());
-    if (end != std::string_view::npos)
-      parts.fragment.assign(data.substr(marker + kStartMarker.size(),
-                                        end - marker - kStartMarker.size()));
-    else parts.fragment = parts.document;
+    if (end != std::string_view::npos) {
+      fragment_start = marker + kStartMarker.size();
+      parts.fragment.assign(data.substr(fragment_start, end - fragment_start));
+    } else {
+      parts.fragment = parts.document;
+    }
   }
   if (!ValidUtf8(parts.document, kMaxHtmlBytes)) parts.document.clear();
   if (!ValidUtf8(parts.fragment, kMaxHtmlBytes)) parts.fragment.clear();
+  if (document_start != std::string_view::npos && fragment_start != std::string_view::npos &&
+      !parts.document.empty() && !parts.fragment.empty() && fragment_start >= document_start &&
+      fragment_start - document_start + parts.fragment.size() <= parts.document.size())
+    parts.fragment_offset = fragment_start - document_start;
   return parts;
+}
+
+// Tên thẻ viết thường bắt đầu tại html[at]; rỗng khi '<' chỉ là chữ thường trong văn bản.
+inline std::string TagName(std::string_view html, size_t at) {
+  std::string name;
+  for (; at < html.size(); ++at) {
+    char c = html[at];
+    if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    const bool letter = c >= 'a' && c <= 'z';
+    const bool tail = (c >= '0' && c <= '9') || c == '-' || c == ':' || c == '_' || c == '.';
+    if (!letter && (name.empty() || !tail)) break;
+    name.push_back(c);
+  }
+  return name;
+}
+
+inline bool VoidElement(std::string_view name) {
+  static constexpr std::string_view kVoid[] = {"area",  "base", "br",   "col",    "embed",
+                                                "hr",    "img",  "input", "link",  "meta",
+                                                "param", "source", "track", "wbr"};
+  return std::find(std::begin(kVoid), std::end(kVoid), name) != std::end(kVoid);
+}
+
+inline constexpr size_t kMaxSelectionDepth = 256;
+
+// Public id của DTD HTML cũ khiến trình duyệt dùng chế độ quirks (so tiền tố, viết thường), theo
+// bảng của chuẩn HTML.
+inline constexpr std::string_view kQuirksPublicIds[] = {
+    "+//silmaril//dtd html pro v0r11 19970101//", "-//as//dtd html 3.0 aswedit + extensions//",
+    "-//advasoft ltd//dtd html 3.0 aswedit + extensions//", "-//ietf//dtd html 2.0 level 1//",
+    "-//ietf//dtd html 2.0 level 2//", "-//ietf//dtd html 2.0 strict level 1//",
+    "-//ietf//dtd html 2.0 strict level 2//", "-//ietf//dtd html 2.0 strict//",
+    "-//ietf//dtd html 2.0//", "-//ietf//dtd html 2.1e//", "-//ietf//dtd html 3.0//",
+    "-//ietf//dtd html 3.2 final//", "-//ietf//dtd html 3.2//", "-//ietf//dtd html 3//",
+    "-//ietf//dtd html level 0//", "-//ietf//dtd html level 1//", "-//ietf//dtd html level 2//",
+    "-//ietf//dtd html level 3//", "-//ietf//dtd html strict level 0//",
+    "-//ietf//dtd html strict level 1//", "-//ietf//dtd html strict level 2//",
+    "-//ietf//dtd html strict level 3//", "-//ietf//dtd html strict//", "-//ietf//dtd html//",
+    "-//metrius//dtd metrius presentational//",
+    "-//microsoft//dtd internet explorer 2.0 html strict//",
+    "-//microsoft//dtd internet explorer 2.0 html//",
+    "-//microsoft//dtd internet explorer 2.0 tables//",
+    "-//microsoft//dtd internet explorer 3.0 html strict//",
+    "-//microsoft//dtd internet explorer 3.0 html//",
+    "-//microsoft//dtd internet explorer 3.0 tables//", "-//netscape comm. corp.//dtd html//",
+    "-//netscape comm. corp.//dtd strict html//", "-//o'reilly and associates//dtd html 2.0//",
+    "-//o'reilly and associates//dtd html extended 1.0//",
+    "-//o'reilly and associates//dtd html extended relaxed 1.0//",
+    "-//sq//dtd html 2.0 hotmetal + extensions//",
+    "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+    "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+    "-//spyglass//dtd html 2.0 extended//", "-//sun microsystems corp.//dtd hotjava html//",
+    "-//sun microsystems corp.//dtd hotjava strict html//", "-//w3c//dtd html 3 1995-03-24//",
+    "-//w3c//dtd html 3.2 draft//", "-//w3c//dtd html 3.2 final//", "-//w3c//dtd html 3.2//",
+    "-//w3c//dtd html 3.2s draft//", "-//w3c//dtd html 4.0 frameset//",
+    "-//w3c//dtd html 4.0 transitional//", "-//w3c//dtd html experimental 19960712//",
+    "-//w3c//dtd html experimental 970421//", "-//w3c//dtd w3 html//",
+    "-//w3o//dtd w3 html 3.0//", "-//webtechs//dtd mozilla html 2.0//",
+    "-//webtechs//dtd mozilla html//"};
+
+// Tài liệu ở chế độ quirks theo DOCTYPE đứng đầu (chỉ sau khoảng trắng, comment và <?xml ?>):
+// không có DOCTYPE, tên khác html, DOCTYPE hỏng, hoặc public id của HTML cũ. Chế độ "limited
+// quirks" (XHTML 1.0 Transitional, HTML 4.01 Transitional có system id) không tính, vì ở đó
+// <table> vẫn đóng <p>.
+inline bool QuirksDocument(std::string_view document) {
+  constexpr std::string_view blank = " \t\r\n\f";
+  size_t at = StartsWithNoCase(document, 0, "\xef\xbb\xbf") ? 3 : 0;
+  for (;;) {
+    at = document.find_first_not_of(blank, at);
+    if (at == std::string_view::npos) return true;
+    const bool comment = StartsWithNoCase(document, at, "<!--");
+    if (!comment && !StartsWithNoCase(document, at, "<?")) break;
+    const auto end = comment ? document.find("-->", at + 4) : document.find('>', at);
+    if (end == std::string_view::npos) return true;
+    at = end + (comment ? 3 : 1);
+  }
+  const auto end = document.find('>', at);
+  if (!StartsWithNoCase(document, at, "<!doctype") || end == std::string_view::npos) return true;
+  // Các từ của DOCTYPE, viết thường; second đánh dấu chuỗi trong ngoặc. '>' trong ngoặc làm
+  // DOCTYPE hỏng.
+  std::vector<std::pair<std::string, bool>> words;
+  for (size_t i = at + 9; i < end;) {
+    const char c = document[i];
+    if (blank.find(c) != std::string_view::npos) {
+      ++i;
+      continue;
+    }
+    const bool quoted = c == '"' || c == '\'';
+    const auto stop = quoted ? document.find(c, i + 1) : document.find_first_of(" \t\r\n\f\"'>", i);
+    if (stop > end) return true;
+    std::string word(document.substr(i + quoted, stop - i - quoted));
+    for (auto& letter : word)
+      if (letter >= 'A' && letter <= 'Z') letter = char(letter - 'A' + 'a');
+    words.emplace_back(std::move(word), quoted);
+    i = stop + quoted;
+  }
+  if (words.empty() || words[0].second || words[0].first != "html") return true;
+  std::string public_id, system_id;
+  bool has_system = false;
+  if (words.size() > 1) {
+    const auto& keyword = words[1];
+    if (keyword.second || (keyword.first != "public" && keyword.first != "system")) return true;
+    if (words.size() < 3 || !words[2].second) return true;
+    (keyword.first == "public" ? public_id : system_id) = words[2].first;
+    has_system = keyword.first == "system";
+    if (keyword.first == "public" && words.size() > 3) {
+      if (!words[3].second) return true;
+      system_id = words[3].first;
+      has_system = true;
+    }
+  }
+  const auto starts = [&](std::string_view prefix) { return public_id.rfind(prefix, 0) == 0; };
+  if (public_id == "-//w3o//dtd w3 html strict 3.0//en//" ||
+      public_id == "-/w3c/dtd html 4.0 transitional/en" || public_id == "html" ||
+      system_id == "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd")
+    return true;
+  for (const auto prefix : kQuirksPublicIds)
+    if (starts(prefix)) return true;
+  return !has_system && (starts("-//w3c//dtd html 4.01 frameset//") ||
+                         starts("-//w3c//dtd html 4.01 transitional//"));
+}
+
+// Vị trí thẻ đầu tiên của fragment sau khoảng trắng và comment; npos khi fragment bắt đầu bằng
+// text. spaced: có khoảng trắng (không tính comment) đứng trước thẻ đó.
+inline size_t FragmentLead(std::string_view fragment, bool* spaced) {
+  *spaced = false;
+  for (size_t at = 0;;) {
+    const auto next = fragment.find_first_not_of(" \t\r\n\f", at);
+    if (next == std::string_view::npos) return next;
+    *spaced = *spaced || next != at;
+    if (!StartsWithNoCase(fragment, next, "<!--"))
+      return fragment[next] == '<' ? next : std::string_view::npos;
+    const auto close = fragment.find("-->", next + 4);
+    if (close == std::string_view::npos) return close;
+    at = close + 3;
+  }
+}
+
+// Một thẻ còn mở quanh vùng chọn: tên viết thường và nguyên văn thẻ mở.
+struct SelectionTag {
+  std::string name;
+  std::string_view tag;
+};
+
+// Số thẻ còn mở sau khi thẻ mở `name` đóng ngầm các thẻ trước nó. HTML cho phép bỏ thẻ đóng
+// của ô bảng, hàng, nhóm hàng, mục danh sách, mục định nghĩa, option và đoạn văn: thẻ mở kế
+// tiếp đóng thẻ đó cùng mọi thẻ con còn mở. Đây là bản rút gọn quy tắc của HTML, đủ cho HTML
+// mà trình duyệt và ứng dụng văn phòng đặt vào clipboard. quirks: tài liệu không có DOCTYPE,
+// khi đó <table> không đóng <p> (xem QuirksDocument).
+inline size_t ImpliedCloseDepth(const std::vector<SelectionTag>& open, std::string_view name,
+                                bool quirks) {
+  using Names = std::initializer_list<std::string_view>;
+  const auto in = [](std::string_view value, Names names) {
+    return std::find(names.begin(), names.end(), value) != names.end();
+  };
+  // Tìm từ trong ra ngoài, dừng ở thẻ chặn đầu tiên; trả độ sâu của thẻ ngoài cùng bị đóng.
+  const auto close = [&](Names closes, Names stops) {
+    size_t depth = open.size();
+    for (size_t i = open.size(); i > 0; --i) {
+      if (in(open[i - 1].name, closes)) depth = i - 1;
+      else if (in(open[i - 1].name, stops)) break;
+    }
+    return depth;
+  };
+  // Điểm tích hợp của SVG và MathML (foreignObject, desc, mi, mo, mn, ms, mtext, annotation-xml):
+  // HTML bên trong không đóng ngầm thẻ bên ngoài chúng. title của SVG là nội dung thô ở bước quét
+  // nên không bao giờ nằm trong open.
+  // Phần tử "đặc biệt" của HTML trừ address, div và p (bỏ các thẻ rỗng), cộng các điểm tích hợp
+  // trên: <li>, <dt>, <dd> không đóng ngầm mục bên ngoài chúng.
+  const Names special = {
+      "applet", "article", "aside", "blockquote", "body", "button", "caption", "center", "colgroup",
+      "dd", "details", "dir", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form",
+      "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "html", "iframe",
+      "li", "listing", "main", "marquee", "menu", "nav", "noembed", "noframes", "noscript",
+      "object", "ol", "plaintext", "pre", "script", "search", "section", "select", "style",
+      "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title",
+      "tr", "ul", "xmp", "foreignobject", "desc", "mi", "mo", "mn", "ms", "mtext",
+      "annotation-xml"};
+  const Names table_sections = {"table", "tbody", "thead", "tfoot"};
+  if (in(name, {"td", "th"}))
+    return close({"td", "th", "colgroup", "caption"}, {"tr", "table", "tbody", "thead", "tfoot"});
+  if (name == "tr") return close({"tr", "td", "th", "colgroup", "caption"}, table_sections);
+  if (in(name, {"tbody", "thead", "tfoot"}))
+    return close({"tbody", "thead", "tfoot", "tr", "td", "th", "colgroup", "caption"}, {"table"});
+  if (name == "option") return close({"option"}, {"select", "datalist", "optgroup"});
+  if (name == "optgroup") return close({"optgroup", "option"}, {"select", "datalist"});
+  size_t depth = open.size();
+  if (name == "li") depth = close({"li"}, special);
+  if (in(name, {"dt", "dd"})) depth = close({"dt", "dd"}, special);
+  const bool closes_paragraph =
+      in(name, {"address", "article", "aside", "blockquote", "center", "dd", "details", "dialog",
+                "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form",
+                "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr", "li", "listing",
+                "main", "menu", "nav", "ol", "p", "pre", "search", "section", "summary", "ul",
+                "xmp"}) ||
+      (name == "table" && !quirks);
+  if (closes_paragraph)
+    depth = std::min(depth, close({"p"}, {"table", "td", "th", "caption", "button", "object",
+                                          "marquee", "applet", "template", "html", "foreignobject",
+                                          "desc", "mi", "mo", "mn", "ms", "mtext",
+                                          "annotation-xml"}));
+  return depth;
+}
+
+// HTML của đúng vùng chọn trong CF_HTML: giữ nguyên phần đầu tài liệu tới hết thẻ mở body
+// (head với CSS), các thẻ tổ tiên còn mở quanh fragment (ví dụ <table> của Excel), rồi
+// fragment và các thẻ đóng tương ứng. Nội dung ngoài vùng chọn bị bỏ, vì máy nhận dán cả
+// tài liệu. Không biết vị trí fragment hoặc cấu trúc quá sâu thì chỉ trả fragment.
+inline std::string SelectionHtml(const CfHtmlParts& parts) {
+  if (parts.fragment_offset == std::string::npos ||
+      parts.fragment_offset + parts.fragment.size() > parts.document.size())
+    return parts.fragment;
+  const std::string_view context(parts.document.data(), parts.fragment_offset);
+  const bool quirks = QuirksDocument(context);
+  std::vector<SelectionTag> open;
+  size_t prefix_end = 0;
+  bool body = false, html = false;
+  // Thẻ mở body hoặc thẻ đóng head: mọi thứ tới đây là phần đầu giữ nguyên.
+  const auto keep_prefix = [&](size_t end) {
+    for (const auto& tag : open) html = html || tag.name == "html";
+    open.clear();
+    prefix_end = end;
+  };
+  for (size_t i = 0; i < context.size(); ++i) {
+    if (context[i] != '<') continue;
+    if (StartsWithNoCase(context, i, "<!--")) {
+      const auto end = context.find("-->", i + 4);
+      if (end == std::string_view::npos) break;
+      i = end + 2;
+      continue;
+    }
+    if (i + 1 < context.size() && (context[i + 1] == '!' || context[i + 1] == '?')) {
+      const auto end = context.find('>', i);
+      if (end == std::string_view::npos) break;
+      i = end;
+      continue;
+    }
+    const bool closing = i + 1 < context.size() && context[i + 1] == '/';
+    const auto name = TagName(context, i + (closing ? 2 : 1));
+    if (name.empty()) continue;
+    const auto end = TagEnd(context, i);
+    if (end == std::string_view::npos) break;
+    // Thẻ mở đóng ngầm ô bảng, hàng, mục danh sách hay đoạn văn trước nó khi thẻ đóng bị bỏ.
+    if (!closing) open.resize(ImpliedCloseDepth(open, name, quirks));
+    if (closing) {
+      if (name == "head") {
+        keep_prefix(end + 1);
+      } else {
+        for (size_t depth = open.size(); depth > 0; --depth) {
+          if (open[depth - 1].name != name) continue;
+          open.resize(depth - 1);
+          break;
+        }
+      }
+    } else if (name == "body") {
+      keep_prefix(end + 1);
+      body = true;
+    } else if (name == "script" || name == "style" || name == "textarea" || name == "title") {
+      // Nội dung thô: '<' bên trong không phải thẻ; bỏ qua tới thẻ đóng.
+      const auto close = FindNoCase(context, "</" + name, end + 1);
+      if (close == std::string_view::npos) break;
+      i = close;
+      continue;
+    } else if (!VoidElement(name) && context[end - 1] != '/') {
+      open.push_back({name, context.substr(i, end + 1 - i)});
+      if (open.size() > kMaxSelectionDepth) return parts.fragment;
+    }
+    i = end;
+  }
+  // Vùng chọn bắt đầu bằng thẻ mở (ví dụ <td> ngay sau một ô thiếu </td>) cũng đóng ngầm các
+  // thẻ trước nó; các thẻ đó không còn là tổ tiên của vùng chọn. Khoảng trắng đứng trước thẻ đó
+  // vẫn nằm trong các thẻ bị đóng (ví dụ đoạn văn white-space:pre-wrap), nên khi có khoảng trắng
+  // thì giữ các thẻ đó quanh nó rồi đóng ngay trước thẻ.
+  bool spaced = false;
+  const auto lead = FragmentLead(parts.fragment, &spaced);
+  size_t kept = open.size();
+  if (lead != std::string_view::npos) {
+    const auto name = TagName(parts.fragment, lead + 1);
+    if (!name.empty()) kept = ImpliedCloseDepth(open, name, quirks);
+  }
+  const size_t split = spaced && kept < open.size() ? lead : 0;
+  if (split == 0) open.resize(kept);
+  std::string out(context.substr(0, prefix_end));
+  for (const auto& tag : open) out.append(tag.tag);
+  out.append(parts.fragment, 0, split);
+  for (; open.size() > kept; open.pop_back()) out.append("</" + open.back().name + ">");
+  out.append(parts.fragment, split);
+  for (auto tag = open.rbegin(); tag != open.rend(); ++tag) out.append("</" + tag->name + ">");
+  if (body) out.append("</body>");
+  if (html) out.append("</html>");
+  return ValidUtf8(out, kMaxHtmlBytes) ? out : parts.fragment;
 }
 
 // ---------------- DIB (CF_DIB/CF_DIBV5) ----------------

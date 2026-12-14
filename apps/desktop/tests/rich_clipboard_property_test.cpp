@@ -1,6 +1,6 @@
 // Kiểm thử thuộc tính cho clipboard giàu định dạng (HTML, ảnh PNG) giữa hai máy desktop, chạy với
 // seed cố định. Lỗi "sao chép/dán giữa các máy ra sai nội dung hoặc không dán được" đã xảy ra hai
-// lần, nên tệp này phủ giao thức và phần chuyển đổi định dạng.
+// lần, nên tệp này phủ cả giao thức, phần chuyển đổi định dạng lẫn máy trạng thái đồng bộ.
 //
 // 1. Giao thức (libs/wire/include/rich_clipboard_protocol.h):
 //    P1 Encode rồi Decode trả lại đúng bundle ngẫu nhiên; HTML thiếu text dự phòng, magic sai,
@@ -23,15 +23,39 @@
 //       giá trị thuộc tính có ngoặc không lọt vào text; '<' không mở thẻ ("x < y") giữ nguyên;
 //       trong <pre> giữ nguyên xuống dòng, tab và thụt lề.
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
+//    F5 SelectionHtml của CF_HTML chỉ giữ phần đầu tài liệu tới thẻ body, thẻ tổ tiên còn mở
+//       quanh vùng chọn và vùng chọn; chữ và phần tử ngoài vùng chọn bị bỏ; cấu trúc quá sâu
+//       hay không rõ vị trí fragment thì chỉ trả fragment; ô bảng, hàng, mục danh sách và đoạn
+//       văn thiếu thẻ đóng không bị mở lại khi thẻ mở kế tiếp (kể cả thẻ đầu vùng chọn) đã đóng
+//       ngầm chúng. Các test F5 nằm trong rich_clipboard_selection_test.h.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
 //       BI_BITFIELDS header 40, DIB 8 bit có bảng màu và DIB lưu từ trên xuống (chiều cao âm)
 //       đều đọc đúng.
 //    I2 Ảnh khai báo quá 24 Mi điểm ảnh (kể cả chiều cao âm), DIB hỏng hoặc thiếu dữ liệu bị
 //       từ chối.
+// 3. Máy trạng thái đồng bộ: mô phỏng hai máy theo đúng logic của HandleLocalUpdate, SampleRich,
+//    SendRich, RichState::Install/Pump/Receive và ApplyRichWrite, dùng chung các hàm thuần với
+//    mã thật (rich_clipboard_sync.h, MakeBundle, RouteFor, Sender, Assembler,
+//    ClipboardTextChannels). Mỗi seed chọn ngẫu nhiên máy có số đếm clipboard (macOS, Windows)
+//    hay không (Linux), peer mới hay cũ, định dạng quảng bá, rồi chạy xen kẽ ngẫu nhiên các bước
+//    sao chép, lấy mẫu, gửi, nhận, ghi:
+//    S1 Không vọng lại: mọi thứ một máy gửi đi đều là một lần sao chép của người dùng máy đó.
+//    S2 Không đè bản mới hơn: lần ghi từ xa không đè lần sao chép người dùng làm sau khi lần
+//       truyền bắt đầu (trừ các giới hạn của Linux ghi trong docs/VERIFY.md).
+//    S3 Hội tụ: sau lần sao chép cuối, máy kia có đúng nội dung đó (peer cũ: đúng phần text).
+//    S4 Peer cũ chỉ nhận text như trước, không bao giờ nhận gói rich.
+//    S5 Mọi biên nhận phím dán đều kết thúc; lần sao chép cuối được xác nhận đã ghi.
+//    S6 Bundle gửi đi không trộn phần của hai lần sao chép khác nhau, kể cả khi người dùng sao
+//       chép xen giữa lúc đọc text và lúc đọc HTML hay ảnh (SameCopy bắt lượt lấy mẫu đọc lại).
+//    S7 Lần ghi từ xa chỉ bị bỏ khi máy nhận thật sự có lần sao chép mới hơn, kể cả khi lượt
+//       lấy mẫu ngay trước lúc ghi thất bại vì clipboard đang bận. Riêng Linux: lần sao chép
+//       làm trước khi truyền nhưng chưa kịp lấy mẫu cũng thắng (rồi được gửi sang máy kia).
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "rich_clipboard_sync_sim.h"
 #include "rich_clipboard_test_support.h"
+#include "rich_clipboard_selection_test.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -187,18 +211,6 @@ void TestAssemblerEdges() {
   CHECK(!oversized.started, "P3 chunk above kChunkBytes is ignored");
 }
 
-void Mutate(std::mt19937& random, std::string& data) {
-  for (auto edits = Pick(random, 1, 4); edits; --edits) {
-    const auto at = data.empty() ? 0 : Pick(random, 0, data.size() - 1);
-    switch (Pick(random, 0, 3)) {
-      case 0: if (!data.empty()) data[at] = char(random()); break;
-      case 1: data.resize(at); break;
-      case 2: data.insert(data.begin() + std::ptrdiff_t(at), char(random())); break;
-      default: data.push_back(char(random())); break;
-    }
-  }
-}
-
 void TestFuzzAndLimits(std::mt19937& random) {
   rc::Bundle decoded, again;
   for (int round = 0; round < 3000; ++round) {
@@ -305,17 +317,6 @@ void TestMakeBundle(std::mt19937& random) {
 }
 
 // ---------------- 2. Chuyển đổi định dạng ----------------
-
-std::string RandomFragment(std::mt19937& random) {
-  static const char* const kTags[] = {"<b>", "</b>", "<p>", "</p>", "<span style=\"color:red\">",
-                                      "</span>", "<br>", "<img src=\"x.png\">"};
-  std::string fragment;
-  for (auto parts = Pick(random, 1, 6); parts; --parts) {
-    fragment += kTags[Pick(random, 0, 7)];
-    fragment += SafeText(random, Pick(random, 1, 40));
-  }
-  return fragment;
-}
 
 void ReplaceNumber(std::string& cf, std::string_view key, std::string_view value) {
   const auto at = cf.find(std::string(key) + ":");
@@ -752,6 +753,30 @@ void TestImages(std::mt19937& random) {
   CHECK(rc::DibToBmp(v5.substr(0, 100)).empty(), "I2 truncated DIBV5 header is rejected");
 }
 
+
+void TestSync() {
+  CHECK(rc::SameCopy(7, 7, "a", std::nullopt) && !rc::SameCopy(7, 8, "a", std::string("a")) &&
+            rc::SameCopy(0, 0, "a", std::string("a")) && !rc::SameCopy(0, 0, "a", std::string("b")) &&
+            !rc::SameCopy(0, 0, "a", std::nullopt),
+        "S6 SameCopy trusts the counter where there is one, otherwise the text read again");
+  for (uint32_t seed = 1; seed <= 400; ++seed) sim::RunSeed(seed);
+  context_label.clear();
+  const auto& stats = sim::stats;
+  std::cout << "rich_clipboard_property_test: sim seeds=400 copies=" << stats.copies
+            << " rich_applied=" << stats.rich_applied << " legacy_applied=" << stats.legacy_applied
+            << " dropped_newer_local=" << stats.dropped_newer_local << " aborted=" << stats.aborted
+            << " cancels=" << stats.cancels << " superseded=" << stats.superseded
+            << " windowed=" << stats.windowed << " linux_limit=" << stats.exempt
+            << " linux_machines=" << stats.linux_seeds << " old_peer_seeds=" << stats.old_peer_seeds
+            << " busy_samples=" << stats.busy << " mid_sample_copies=" << stats.mid_sample_copies
+            << " resampled=" << stats.resampled << "\n";
+  // Mô phỏng phải thật sự đi qua các nhánh khó, nếu không thì "pass" không chứng minh gì.
+  CHECK(stats.rich_applied && stats.legacy_applied && stats.dropped_newer_local && stats.aborted &&
+            stats.cancels && stats.superseded && stats.windowed && stats.linux_seeds &&
+            stats.old_peer_seeds && stats.busy && stats.mid_sample_copies && stats.resampled,
+        "simulation covers every branch");
+}
+
 }  // namespace
 
 int main() {
@@ -763,12 +788,14 @@ int main() {
   TestRoutes(random);
   TestMakeBundle(random);
   TestCfHtml(random);
+  TestSelectionHtml(random);
   TestUtf16AndText(random);
   TestImages(random);
+  TestSync();
   if (!ok) {
     std::cerr << "rich_clipboard_property_test: " << failures << " failure(s)\n";
     return 1;
   }
-  std::cout << "rich_clipboard_property_test: protocol and format properties passed\n";
+  std::cout << "rich_clipboard_property_test: protocol, format and two-machine sync properties passed\n";
   return 0;
 }

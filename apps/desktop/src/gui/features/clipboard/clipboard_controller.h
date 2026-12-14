@@ -76,6 +76,8 @@ public:
   void SetFileSupport(const std::string& remote_id, PeerEventHandler* source, bool supported);
   void ReceiveFiles(const char* data, size_t size, const std::string& remote_id,
                     PeerEventHandler* source);
+  // Do fork sở hữu. Luồng mạng: peer quảng bá các định dạng giàu (HTML, PNG) nhận được.
+  void SetRichSupport(const std::string& remote_id, PeerEventHandler* source, uint32_t formats);
   struct TextSyncError {
     std::string remote;
     size_t bytes = 0, limit = 0;
@@ -94,6 +96,21 @@ public:
 private:
   struct WebSession;
   struct FileSession;
+  // Do fork sở hữu: clipboard giàu định dạng, cài đặt ở clipboard_rich_controller.cpp.
+  struct RichState;
+  struct RichSnapshot;
+  struct RichWrite;
+  static std::shared_ptr<RichState> MakeRichState(ClipboardController& owner);
+  void StopRich();
+  bool ReceiveRich(const char* data, size_t size, const std::string& remote,
+                   PeerEventHandler* source);
+  // nullopt: peer không nhận định dạng giàu, đi đường text cũ.
+  std::optional<int> SendRich(const std::string& remote, const std::string& text,
+                              const gui_detail::RemoteSession* viewer);
+  // Luồng giao diện. false: clipboard đang bận, lấy mẫu lại sau.
+  bool SampleRich(LocalUpdate update, uint64_t change, bool baseline, std::string_view text,
+                  bool* has_rich, bool* same_rich);
+  bool LastCopyHasRichContent() const;
   bool FileSessionActive(const std::string& remote_id, const std::shared_ptr<FileSession>& session);
   void SendLocalFiles(bool changed, uint64_t copy_sequence = 0);
   void ApplyPendingFiles();
@@ -105,7 +122,7 @@ private:
   void RecordLocalText(std::string text, uint64_t sequence);
   bool TryQueueRemoteText(uint64_t generation, std::string text,
                           const std::string& remote_id, std::function<void(bool)> complete,
-                          std::function<bool()> allowed);
+                          std::function<bool()> allowed, std::shared_ptr<RichWrite> rich = {});
   bool QueueRead(uint64_t generation, std::function<void(std::optional<std::string>)> complete);
   bool WebSessionActive(const std::string& remote_id,
                          const std::shared_ptr<WebSession>& session);
@@ -135,12 +152,16 @@ private:
     uint64_t input_generation;
     std::function<void(bool)> complete;
     std::function<bool()> allowed;
+    // Do fork sở hữu: khác rỗng khi là bundle giàu định dạng từ peer mới.
+    std::shared_ptr<RichWrite> rich;
 #ifdef _WIN32
     std::optional<uint64_t> retry_change{};
     std::chrono::steady_clock::time_point retry_at{};
 #endif
   };
   std::optional<PendingWrite> pending_write_;
+  void ApplyRichWrite(std::optional<PendingWrite>& write,
+                      const std::shared_ptr<gui_detail::RemoteSession>& source);
   std::string last_text_;
   size_t oversized_text_bytes_ = 0;
   // UI thread. A reconnect may replace the session for the same device.
@@ -189,6 +210,12 @@ private:
   std::optional<Notification> file_progress_, text_notice_;
   std::optional<uint64_t> text_notice_revision_;  // UI thread only
   std::weak_ptr<FileSession> file_progress_session_;
+  // Do fork sở hữu. Luồng giao diện: nội dung giàu của lần sao chép gần nhất, và dấu
+  // thay đổi clipboard ngay sau lần ghi gần nhất từ máy kia.
+  std::shared_ptr<RichSnapshot> last_rich_;
+  uint64_t last_remote_marker_ = 0;
+  // Khai báo cuối để huỷ trước: worker của nó dùng các thành viên ở trên.
+  std::shared_ptr<RichState> rich_;
 };
 
 } // namespace crossdesk

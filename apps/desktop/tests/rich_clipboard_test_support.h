@@ -140,4 +140,29 @@ inline rc::Bundle RandomBundle(std::mt19937& random, size_t max_bytes) {
   return bundle;
 }
 
+// Sửa ngẫu nhiên 1 tới 4 chỗ (đổi, cắt, chèn, nối byte) để tạo dữ liệu hỏng.
+inline void Mutate(std::mt19937& random, std::string& data) {
+  for (auto edits = Pick(random, 1, 4); edits; --edits) {
+    const auto at = data.empty() ? 0 : Pick(random, 0, data.size() - 1);
+    switch (Pick(random, 0, 3)) {
+      case 0: if (!data.empty()) data[at] = char(random()); break;
+      case 1: data.resize(at); break;
+      case 2: data.insert(data.begin() + std::ptrdiff_t(at), char(random())); break;
+      default: data.push_back(char(random())); break;
+    }
+  }
+}
+
+// Fragment HTML ngẫu nhiên gồm vài thẻ quen thuộc xen với chữ an toàn.
+inline std::string RandomFragment(std::mt19937& random) {
+  static const char* const kTags[] = {"<b>", "</b>", "<p>", "</p>", "<span style=\"color:red\">",
+                                      "</span>", "<br>", "<img src=\"x.png\">"};
+  std::string fragment;
+  for (auto parts = Pick(random, 1, 6); parts; --parts) {
+    fragment += kTags[Pick(random, 0, 7)];
+    fragment += SafeText(random, Pick(random, 1, 40));
+  }
+  return fragment;
+}
+
 }  // namespace rich_clipboard_test

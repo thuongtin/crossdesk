@@ -917,17 +917,20 @@ function setup_targets()
         add_files("apps/desktop/src/tools/*.cpp")
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/clipboard.cpp",
-                "apps/desktop/src/platform/windows/clipboard_file_offer.cpp")
+                "apps/desktop/src/platform/windows/clipboard_file_offer.cpp",
+                "apps/desktop/src/platform/windows/rich_clipboard.cpp")
             add_syslinks("ole32", "shlwapi", "uuid", {public = true})
         elseif is_os("macosx") then
             add_files("apps/desktop/src/platform/macos/clipboard.mm",
                 "apps/desktop/src/platform/macos/clipboard_file_offer.mm")
+            add_files("apps/desktop/src/platform/macos/rich_clipboard.mm", {mxxflags = "-fobjc-arc"})
             add_frameworks("CoreServices", {public = true})
         elseif is_os("linux") then
             add_files("apps/desktop/src/platform/linux/clipboard.cpp",
                 "apps/desktop/src/platform/linux/clipboard_file_offer.cpp",
                 "apps/desktop/src/platform/linux/clipboard_fuse2_mount.cpp",
-                "apps/desktop/src/platform/linux/clipboard_fuse3_mount.cpp")
+                "apps/desktop/src/platform/linux/clipboard_fuse3_mount.cpp",
+                "apps/desktop/src/platform/linux/rich_clipboard.cpp")
             -- Only the FUSE headers are needed at build time. Load the runtime
             -- dynamically so either installed major version can be used.
             add_defines("_FILE_OFFSET_BITS=64")
