@@ -23,7 +23,11 @@
 #ifdef __APPLE__
 #include <SystemConfiguration/SystemConfiguration.h>
 #include <net/if_dl.h>
+#include <net/if_media.h>
 #include <net/if_types.h>
+#include <sys/ioctl.h>
+#include <sys/sockio.h>
+#include <unistd.h>
 #else
 #include <netpacket/packet.h>
 
@@ -119,34 +123,58 @@ std::string Utf8(CFTypeRef value) {
   return text;
 }
 
+struct Release {
+  void operator()(const void* object) const { CFRelease(object); }
+};
+using Owned = std::unique_ptr<const void, Release>;
+
+const void* Lookup(const void* dictionary, CFStringRef key) {
+  if (!dictionary || CFGetTypeID(dictionary) != CFDictionaryGetTypeID()) return nullptr;
+  return CFDictionaryGetValue(static_cast<CFDictionaryRef>(dictionary), key);
+}
+
 // macOS giấu bảng ARP với tiến trình thường, nhưng configd công bố MAC của router mà nó đã phân giải
 // khi vào mạng. Thiếu khoá nào thì nhãn router để trống, tức là "không biết".
 Neighbours ReadNeighbours() {
   Neighbours result;
-  const auto release = [](const void* object) {
-    if (object) CFRelease(object);
-  };
-  using Owned = std::unique_ptr<const void, decltype(release)>;
-  const Owned store(SCDynamicStoreCreate(nullptr, CFSTR("crossdesk.wake"), nullptr, nullptr), release);
+  const Owned store(SCDynamicStoreCreate(nullptr, CFSTR("crossdesk.wake"), nullptr, nullptr));
   if (!store) return result;
   const auto store_ref = static_cast<SCDynamicStoreRef>(store.get());
-  const Owned keys(SCDynamicStoreCopyKeyList(store_ref, CFSTR("State:/Network/Service/[^/]+/IPv4")), release);
+  const Owned keys(SCDynamicStoreCopyKeyList(store_ref, CFSTR("State:/Network/Service/[^/]+/IPv4")));
   if (!keys) return result;
   const auto key_list = static_cast<CFArrayRef>(keys.get());
   for (CFIndex i = 0; i < CFArrayGetCount(key_list); ++i) {
     const Owned value(
-        SCDynamicStoreCopyValue(store_ref, static_cast<CFStringRef>(CFArrayGetValueAtIndex(key_list, i))), release);
-    if (!value || CFGetTypeID(value.get()) != CFDictionaryGetTypeID()) continue;
-    const auto service = static_cast<CFDictionaryRef>(value.get());
-    const auto name = Utf8(CFDictionaryGetValue(service, CFSTR("InterfaceName")));
-    const auto router = ParseIpv4(Utf8(CFDictionaryGetValue(service, CFSTR("ARPResolvedIPAddress"))));
-    const auto mac = ParseMac(Utf8(CFDictionaryGetValue(service, CFSTR("ARPResolvedHardwareAddress"))));
+        SCDynamicStoreCopyValue(store_ref, static_cast<CFStringRef>(CFArrayGetValueAtIndex(key_list, i))));
+    const auto name = Utf8(Lookup(value.get(), CFSTR("InterfaceName")));
+    const auto router = ParseIpv4(Utf8(Lookup(value.get(), CFSTR("ARPResolvedIPAddress"))));
+    const auto mac = ParseMac(Utf8(Lookup(value.get(), CFSTR("ARPResolvedHardwareAddress"))));
     const auto index = if_nametoindex(name.c_str());
     if (!index || !router || !mac) continue;
     result.gateways.emplace(index, *router);
     result.hardware[{index, *router}] = *mac;
   }
   return result;
+}
+
+std::map<std::string, std::vector<std::string>> ReadVirtualMembers() {
+  const Owned preferences(SCPreferencesCreate(nullptr, CFSTR("crossdesk.wake"), nullptr));
+  if (!preferences) return {};
+  // Giá trị thuộc về `preferences`, nên phải đọc xong trước khi nhả.
+  return detail::VirtualMembers(SCPreferencesGetValue(
+      static_cast<SCPreferencesRef>(const_cast<void*>(preferences.get())), CFSTR("VirtualNetworkInterfaces")));
+}
+
+// Cổng không cắm dây của macOS vẫn mang cờ IFF_RUNNING, nên hỏi trạng thái thật qua ifmedia.
+bool HasCarrier(const std::string& name) {
+  ifmediareq request{};
+  if (name.size() >= sizeof request.ifm_name) return false;
+  name.copy(request.ifm_name, name.size());
+  const int handle = ::socket(AF_INET, SOCK_DGRAM, 0);
+  if (handle < 0) return false;
+  const bool known = ioctl(handle, SIOCGIFMEDIA, &request) == 0;
+  close(handle);
+  return known && (request.ifm_status & IFM_ACTIVE) != 0;
 }
 
 #else
@@ -198,15 +226,44 @@ void ReadStack(const std::string& name, detail::Link& link) {
 std::optional<MacAddress> detail::PhysicalMac(const std::map<std::string, Link>& links, const std::string& name) {
   // Duyệt từ trên xuống; danh sách đã thăm chặn vòng lặp khi dữ liệu đọc giữa lúc card đang đổi chỗ.
   std::vector<std::string> pending{name};
+  std::optional<MacAddress> idle;
   for (std::size_t i = 0; i < pending.size(); ++i) {
     const auto link = links.find(pending[i]);
     if (link == links.end()) continue;
-    if (link->second.hardware) return link->second.mac;
+    if (link->second.hardware) {
+      if (link->second.active) return link->second.mac;
+      if (!idle) idle = link->second.mac;
+    }
     for (const auto& lower : link->second.lower)
       if (std::find(pending.begin(), pending.end(), lower) == pending.end()) pending.push_back(lower);
   }
-  return std::nullopt;
+  return idle;
 }
+
+#ifdef __APPLE__
+std::map<std::string, std::vector<std::string>> detail::VirtualMembers(const void* virtual_interfaces) {
+  std::map<std::string, std::vector<std::string>> result;
+  // Bridge và bond ghi danh sách "Interfaces", VLAN chỉ ghi một tên ở "Interface".
+  for (const auto kind : {CFSTR("Bridge"), CFSTR("Bond"), CFSTR("VLAN")}) {
+    const auto* group = Lookup(virtual_interfaces, kind);
+    if (!group || CFGetTypeID(group) != CFDictionaryGetTypeID()) continue;
+    const auto entries = static_cast<CFDictionaryRef>(group);
+    std::vector<const void*> names(static_cast<std::size_t>(CFDictionaryGetCount(entries)));
+    CFDictionaryGetKeysAndValues(entries, names.data(), nullptr);
+    for (const auto* key : names) {
+      const auto* entry = CFDictionaryGetValue(entries, key);
+      auto& lower = result[Utf8(key)];
+      if (auto parent = Utf8(Lookup(entry, CFSTR("Interface"))); !parent.empty()) lower.push_back(std::move(parent));
+      const auto* members = Lookup(entry, CFSTR("Interfaces"));
+      if (!members || CFGetTypeID(members) != CFArrayGetTypeID()) continue;
+      const auto list = static_cast<CFArrayRef>(members);
+      for (CFIndex i = 0; i < CFArrayGetCount(list); ++i)
+        if (auto member = Utf8(CFArrayGetValueAtIndex(list, i)); !member.empty()) lower.push_back(std::move(member));
+    }
+  }
+  return result;
+}
+#endif
 
 #ifdef _WIN32
 
@@ -255,20 +312,27 @@ std::vector<LanInterface> ActiveInterfaces() {
   const std::unique_ptr<ifaddrs, decltype(&freeifaddrs)> owner(list, freeifaddrs);
 
   std::map<std::string, detail::Link> links;
+#ifdef __APPLE__
+  auto members = ReadVirtualMembers();
+#endif
   for (const auto* item = list; item; item = item->ifa_next) {
     if (!item->ifa_addr) continue;
 #ifdef __APPLE__
     if (item->ifa_addr->sa_family != AF_LINK) continue;
     const auto* link = reinterpret_cast<const sockaddr_dl*>(item->ifa_addr);
-    // Card Ethernet và Wi-Fi của macOS luôn tên en*; bridge*, awdl*, utun*, vmenet* là mạng ảo.
-    if (link->sdl_type != IFT_ETHER || link->sdl_alen != 6 || std::strncmp(item->ifa_name, "en", 2) != 0) continue;
-    links[item->ifa_name] = {CopyMac(LLADDR(link)), true, {}};
+    if (link->sdl_alen != 6) continue;
+    // Card Ethernet và Wi-Fi của macOS luôn tên en*; awdl*, utun*, vmenet* là mạng ảo. Bridge và bond do
+    // người dùng tạo giữ địa chỉ IP thay cho card thật, nên phải lần xuống card thật bên dưới.
+    const bool hardware = link->sdl_type == IFT_ETHER && std::strncmp(item->ifa_name, "en", 2) == 0;
+    links[item->ifa_name] = {CopyMac(LLADDR(link)), hardware, std::move(members[item->ifa_name]),
+                             hardware && HasCarrier(item->ifa_name)};
 #else
     if (item->ifa_addr->sa_family != AF_PACKET) continue;
     const auto* link = reinterpret_cast<const sockaddr_ll*>(item->ifa_addr);
     if (link->sll_halen != 6) continue;
     auto& entry = links[item->ifa_name];
     entry.mac = CopyMac(link->sll_addr);
+    entry.active = (item->ifa_flags & IFF_RUNNING) != 0;
     ReadStack(item->ifa_name, entry);
 #endif
   }

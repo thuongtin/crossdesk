@@ -37,10 +37,19 @@ struct Link {
   bool hardware = false;
   // Các card nằm ngay dưới card này: cổng của bridge, thành viên của bond, card mẹ của VLAN.
   std::vector<std::string> lower;
+  // Đang có tín hiệu (cắm dây hoặc đã vào Wi-Fi).
+  bool active = true;
 };
-// MAC của card vật lý đầu tiên tính từ `name` trở xuống. Bridge có thể mang MAC riêng, nên phải đi
-// theo cấu trúc chứ không so MAC; bridge chỉ nối máy ảo hay container thì không có kết quả.
+// MAC của card vật lý gần nhất tính từ `name` trở xuống, ưu tiên card đang có tín hiệu: một bridge
+// hay gộp cả cổng không cắm dây. Bridge có thể mang MAC riêng, nên phải đi theo cấu trúc chứ không so
+// MAC; bridge chỉ nối máy ảo hay container thì không có kết quả.
 std::optional<MacAddress> PhysicalMac(const std::map<std::string, Link>& links, const std::string& name);
+
+#ifdef __APPLE__
+// Card nằm dưới từng bridge, bond và VLAN, đọc từ mục VirtualNetworkInterfaces trong cài đặt mạng của
+// macOS (một CFDictionary; nhận con trỏ trơn để header này không kéo theo CoreFoundation).
+std::map<std::string, std::vector<std::string>> VirtualMembers(const void* virtual_interfaces);
+#endif
 
 // Gửi tới danh sách cổng bất kỳ; tách ra để test nghe được trên loopback mà không cần quyền.
 SendReport SendPacket(const MacAddress& mac, const LanInterface* adapter, const std::vector<Ipv4Address>& destinations,

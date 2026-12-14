@@ -10,6 +10,9 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 #endif
 
 #include <cstdlib>
@@ -86,17 +89,58 @@ void TestPhysicalMac() {
       {"docker0", {mac(1), false, {"vnet0", "gone"}}},
       {"loop_a", {mac(0x12), false, {"loop_b"}}},
       {"loop_b", {mac(0x13), false, {"loop_a"}}},
+      // Bridge gộp cả cổng không cắm dây: lấy MAC của card đang có tín hiệu, không có card nào thì lấy
+      // card đầu tiên.
+      {"en2", {mac(3), true, {}, false}},
+      {"en3", {mac(4), true, {}, false}},
+      {"bridge0", {mac(0x14), false, {"en2", "en3"}}},
+      {"bridge1", {mac(0x15), false, {"en2", "enp3s0", "enp4s0"}}},
   };
   for (const auto& [name, expected] : std::map<std::string, std::optional<MacAddress>>{
            {"enp3s0", mac(1)}, {"br0", mac(1)}, {"br0.20", mac(1)}, {"bond0", mac(2)}, {"vnet0", std::nullopt},
-           {"docker0", std::nullopt}, {"loop_a", std::nullopt}, {"gone", std::nullopt}})
+           {"docker0", std::nullopt}, {"loop_a", std::nullopt}, {"gone", std::nullopt},
+           {"en3", mac(4)}, {"bridge0", mac(3)}, {"bridge1", mac(1)}})
     CHECK(detail::PhysicalMac(links, name) == expected);
 }
+
+#ifdef __APPLE__
+void TestVirtualMembers() {
+  const auto read = [](const std::string& body) {
+    const auto xml = "<plist version=\"1.0\">" + body + "</plist>";
+    const auto data = CFDataCreate(nullptr, reinterpret_cast<const UInt8*>(xml.data()), static_cast<CFIndex>(xml.size()));
+    const auto value = CFPropertyListCreateWithData(nullptr, data, kCFPropertyListImmutable, nullptr, nullptr);
+    CFRelease(data);
+    CHECK(value);
+    auto result = detail::VirtualMembers(value);
+    CFRelease(value);
+    return result;
+  };
+  using Members = std::map<std::string, std::vector<std::string>>;
+  // Đúng hình dạng macOS ghi trong cài đặt mạng.
+  CHECK((read("<dict><key>Bridge</key><dict>"
+              "<key>bridge0</key><dict><key>Interfaces</key><array><string>en2</string><string>en0</string></array>"
+              "<key>Options</key><dict/></dict>"
+              "<key>bridge1</key><dict><key>Interfaces</key><array/></dict></dict>"
+              "<key>Bond</key><dict><key>bond0</key><dict><key>Interfaces</key><array><string>en5</string></array></dict></dict>"
+              "<key>VLAN</key><dict><key>vlan0</key><dict><key>Interface</key><string>bond0</string>"
+              "<key>Tag</key><integer>20</integer></dict></dict></dict>") ==
+         Members{{"bridge0", {"en2", "en0"}}, {"bridge1", {}}, {"bond0", {"en5"}}, {"vlan0", {"bond0"}}}));
+  // Máy không có mục này, hoặc tệp cài đặt có kiểu khác mong đợi.
+  CHECK(detail::VirtualMembers(nullptr).empty());
+  CHECK(read("<string>Bridge</string>").empty() && read("<dict><key>Bridge</key><array/></dict>").empty());
+  CHECK((read("<dict><key>Bridge</key><dict><key>bridge0</key><string>en0</string>"
+              "<key>bridge1</key><dict><key>Interfaces</key><array><integer>1</integer><string>en0</string></array></dict>"
+              "</dict></dict>") == Members{{"bridge0", {}}, {"bridge1", {"en0"}}}));
+}
+#endif
 
 }  // namespace
 
 void TestLanIo() {
   TestPhysicalMac();
+#ifdef __APPLE__
+  TestVirtualMembers();
+#endif
   constexpr Ipv4Address kLoopback = 0x7F000001u;
   const MacAddress mac{0x02, 0x00, 0x5E, 0x00, 0x53, 0x01};
   LoopbackReceiver first, second;
