@@ -66,28 +66,39 @@ inline Size StreamSize(Size source, Size bound) {
 // kéo cạnh đó xuống thêm hai pixel; nhờ vậy luồng khớp vùng hình 1:1 và chữ không bị kéo giãn.
 inline int RequestSide(int pixels) { return std::min(pixels | 1, 16383); }
 
+// Số pixel mà một vùng thật sự cần. Vùng hình thường không cùng tỷ lệ với màn hình host nên có viền
+// đen; viền không cần pixel nào. Cạnh vừa khít vùng giữ nguyên, cạnh còn lại lấy dư một pixel để phần
+// lẻ của nó không kéo cả luồng nhỏ xuống.
+inline Size Needed(const View& view) {
+  if (!Known(view.source)) return view.area;
+  const double full = StreamScale(view.source, {}), fitted = StreamScale(view.source, view.area);
+  const bool native = fitted >= kFullSourceScale * full;
+  const double scale = native ? full : fitted;
+  const Size limit = native ? view.source : view.area;
+  return {std::min(limit.width, int(view.source.width * scale) + 1),
+          std::min(limit.height, int(view.source.height * scale) + 1)};
+}
+
 // Giới hạn nhỏ nhất đủ cho mọi vùng đang hiện; {} là không giới hạn. nullopt khi không có vùng nào
 // hiện: lúc đó không có gì để tính, nơi gọi giữ giới hạn cũ để khỏi dựng lại bộ mã hoá.
 inline std::optional<Size> Bound(const std::vector<View>& views) {
-  Size bound;
-  bool visible = false, limited = false;
+  Size bound = kMinArea;
+  bool visible = false;
   for (const auto& view : views) {
     if (!Known(view.area)) continue;
     visible = true;
-    const bool full = Known(view.source) &&
-        StreamScale(view.source, view.area) >= kFullSourceScale * StreamScale(view.source, {});
-    limited |= !full;
-    bound.width = std::max({bound.width, kMinArea.width, full ? view.source.width : view.area.width});
-    bound.height = std::max({bound.height, kMinArea.height, full ? view.source.height : view.area.height});
+    const auto needed = Needed(view);
+    bound = {std::max(bound.width, needed.width), std::max(bound.height, needed.height)};
   }
   if (!visible) return std::nullopt;
-  // Giới hạn là hộp chung cho mọi màn hình của phiên. Nếu không cắt bớt vùng nào thì bỏ hẳn nó.
-  limited &= std::any_of(views.begin(), views.end(), [&](const View& view) {
-    return Known(view.area) && (!Known(view.source) || bound.width < view.source.width ||
-                                bound.height < view.source.height);
+  bound = {RequestSide(bound.width), RequestSide(bound.height)};
+  // Giới hạn là hộp chung cho mọi màn hình của phiên. Nếu không cắt bớt luồng nào thì bỏ hẳn nó.
+  const bool limited = std::any_of(views.begin(), views.end(), [&](const View& view) {
+    return Known(view.area) && (!Known(view.source) ||
+                                !(StreamSize(view.source, bound) == StreamSize(view.source, {})));
   });
   if (!limited) return Size{};
-  return Size{RequestSide(bound.width), RequestSide(bound.height)};
+  return bound;
 }
 
 // Hai giới hạn có cho ra cùng kích thước luồng ở mọi vùng đang hiện hay không.

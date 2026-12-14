@@ -15,6 +15,10 @@ SCENARIOS = [
     ("cpp/session_viewport_test", 19, "bound that only fits the first window of the session",
      [replace(VIEWPORT, "    if (!Known(view.area)) continue;\n    visible = true;\n",
               "    if (!Known(view.area) || visible) continue;\n    visible = true;\n")], None),
+    ("cpp/session_viewport_test", 19, "bound that pays for the letterbox margins of two windows",
+     [replace(VIEWPORT, "  if (!Known(view.source)) return view.area;\n",
+              "  if (!Known(view.source) || StreamScale(view.source, view.area) <\n"
+              "      kFullSourceScale * StreamScale(view.source, {})) return view.area;\n")], None),
     ("cpp/session_viewport_test", 19, "bound without the spare pixel (rounding blurs text by two pixels)",
      [replace(VIEWPORT, "return std::min(pixels | 1, 16383);", "return std::min(pixels, 16383);")], None),
     ("cpp/session_viewport_test", 19, "bound above the limit the host accepts",

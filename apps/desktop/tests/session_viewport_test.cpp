@@ -125,6 +125,10 @@ bool Examples() {
   const std::vector<View> two{{{960, 540}, {3840, 2160}}, {{1920, 1080}, {3840, 2160}}};
   ok &= Expect(Bound(two) && HostStream({3840, 2160}, *Bound(two)) == std::pair(1920, 1080),
                "the bound must fit the largest window of the session");
+  // Hai cửa sổ có viền đen ngược hướng nhau: mỗi cửa sổ chỉ vẽ hình 800x450, viền không được tính.
+  const std::vector<View> letterboxed{{{1280, 450}, {3840, 2160}}, {{800, 900}, {3840, 2160}}};
+  ok &= Expect(Bound(letterboxed) && HostStream({3840, 2160}, *Bound(letterboxed)) == std::pair(800, 450),
+               "letterbox margins must not ask for pixels nobody sees");
   // Cửa sổ thu rất bé: không xin khung nhỏ tới mức bộ mã hoá phần cứng từ chối.
   const std::vector<View> tiny{{{40, 20}, {3840, 2160}}};
   ok &= Expect(Bound(tiny) && HostStream({3840, 2160}, *Bound(tiny)) == std::pair(320, 180),
@@ -174,6 +178,22 @@ bool BoundProperties(uint32_t seed) {
   bool ok = Expect(bound.has_value() == visible, where + ": bound must exist exactly when something is visible");
   if (!bound) return ok;
   ok &= CheckBound(views, *bound, where);
+  // Hộp không được lớn hơn hình lớn nhất đang vẽ: so với luồng mà từng cửa sổ một mình sẽ nhận.
+  const bool sources_known = std::all_of(views.begin(), views.end(), [](const View& view) {
+    return !Known(view.area) || Known(view.source);
+  });
+  if (sources_known && !(*bound == Size{})) {
+    Size largest{320, 180};
+    for (const auto& view : views) {
+      if (!Known(view.area)) continue;
+      const bool full = StreamScale(view.source, view.area) >= kFullSourceScale * StreamScale(view.source, {});
+      const auto [width, height] = HostStream(view.source, full ? Size{} : view.area);
+      largest = {std::max(largest.width, width), std::max(largest.height, height)};
+    }
+    ok &= Expect(bound->width <= largest.width + 3 && bound->height <= largest.height + 3,
+                 where + ": bound " + Text(*bound) + " is larger than any picture shown, " + Text(largest) +
+                     Text(views));
+  }
   // Một cửa sổ nhỏ hơn hẳn khung gốc thì luồng phải khớp đúng vùng vẽ, không gửi dư.
   if (views.size() == 1 && Known(views[0].source) &&
       StreamScale(views[0].source, views[0].area) < kFullSourceScale * StreamScale(views[0].source, {})) {
