@@ -184,10 +184,27 @@ inline bool OpensMarkup(std::string_view html, size_t at) {
          next == '!' || next == '?';
 }
 
-// Văn bản thuần rút từ HTML, dùng khi nguồn chỉ có HTML mà không có text.
+// Thẻ mở (hoặc đóng, nếu closing) đúng tên `name` tại at: khớp "<pre>", "<PRE class=x>",
+// "</pre>" nhưng không khớp "<preview>".
+inline bool IsTagNamed(std::string_view html, size_t at, std::string_view name, bool closing) {
+  const std::string_view lead = closing ? "</" : "<";
+  if (!StartsWithNoCase(html, at, lead) || !StartsWithNoCase(html, at + lead.size(), name))
+    return false;
+  const size_t after = at + lead.size() + name.size();
+  if (after >= html.size()) return true;
+  const char c = html[after];
+  return c == '>' || c == '/' || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
+}
+
+// Văn bản thuần rút từ HTML, dùng khi nguồn chỉ có HTML mà không có text. Trong <pre> xuống
+// dòng và tab giữ nguyên (code dán sang vẫn đúng thụt lề); ngoài <pre> chúng thành dấu cách.
 inline std::string HtmlToText(std::string_view html) {
   std::string out;
   size_t skip_until = std::string_view::npos;
+  int pre_depth = 0;
+  // Vị trí trong out của ký tự đầu tiên thuộc <pre>: bước cắt khoảng trắng đầu dừng ở đây để
+  // không ăn mất thụt lề dòng đầu.
+  size_t pre_first = std::string::npos;
   for (size_t i = 0; i < html.size(); ++i) {
     if (skip_until != std::string_view::npos) {
       if (i < skip_until) continue;
@@ -213,10 +230,20 @@ inline std::string HtmlToText(std::string_view html) {
           StartsWithNoCase(html, i, "</tr") || StartsWithNoCase(html, i, "</h")) {
         if (!out.empty() && out.back() != '\n') out.push_back('\n');
       }
+      const bool pre_open = IsTagNamed(html, i, "pre", false);
+      if (IsTagNamed(html, i, "pre", true) && pre_depth > 0) --pre_depth;
       // Thẻ không đóng thì phần còn lại đều nằm trong thẻ.
       const auto end = TagEnd(html, i);
       if (end == std::string_view::npos) break;
       i = end;
+      if (pre_open) {
+        // <pre> là khối: bắt đầu ở dòng mới.
+        if (!out.empty() && out.back() != '\n') out.push_back('\n');
+        if (pre_depth++ == 0 && pre_first == std::string::npos) pre_first = out.size();
+        // Như trình duyệt: bỏ một dấu xuống dòng ngay sau <pre>.
+        if (StartsWithNoCase(html, i + 1, "\r\n")) i += 2;
+        else if (i + 1 < html.size() && html[i + 1] == '\n') ++i;
+      }
       continue;
     }
     if (c == '&') {
@@ -238,6 +265,10 @@ inline std::string HtmlToText(std::string_view html) {
       if (matched) continue;
     }
     if (c == '\r') continue;
+    if (pre_depth > 0) {
+      out.push_back(c);
+      continue;
+    }
     if (c == '\n' || c == '\t') {
       if (!out.empty() && out.back() != ' ' && out.back() != '\n') out.push_back(' ');
       continue;
@@ -246,7 +277,8 @@ inline std::string HtmlToText(std::string_view html) {
   }
   while (!out.empty() && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
   size_t start = 0;
-  while (start < out.size() && (out[start] == '\n' || out[start] == ' ')) ++start;
+  while (start < out.size() && start < pre_first && (out[start] == '\n' || out[start] == ' '))
+    ++start;
   out.erase(0, start);
   return ValidUtf8(out, kMaxTextBytes) ? out : std::string{};
 }

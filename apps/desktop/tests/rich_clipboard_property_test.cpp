@@ -20,7 +20,8 @@
 //    F2 HTML UTF-16 (LE, BE có BOM) sang UTF-8 đúng; surrogate lẻ cho chuỗi rỗng.
 //    F3 HtmlToText rút đúng các đoạn văn, giải mã entity có tên và tham chiếu số (thập phân,
 //       thập lục phân, mã không hợp lệ thành U+FFFD), bỏ script, style và comment; '>' trong
-//       giá trị thuộc tính có ngoặc không lọt vào text; '<' không mở thẻ ("x < y") giữ nguyên.
+//       giá trị thuộc tính có ngoặc không lọt vào text; '<' không mở thẻ ("x < y") giữ nguyên;
+//       trong <pre> giữ nguyên xuống dòng, tab và thụt lề.
 //    F4 ValidUtf8 từ chối mã hoá thừa, surrogate, NUL; WithUtf8Meta không thêm hai lần.
 //    I1 RGBA sang DIBV5 rồi sang PNG giữ nguyên điểm ảnh; DIB 24 bit có đệm hàng, DIB 32 bit
 //       BI_BITFIELDS header 40, DIB 8 bit có bảng màu và DIB lưu từ trên xuống (chiều cao âm)
@@ -459,7 +460,24 @@ void TestUtf16AndText(std::mt19937& random) {
     std::string html = "<div>", expected;
     for (auto& segment : segments) {
       std::string encoded;
+      // Đoạn <pre>: nhiều dòng, mỗi dòng có thể thụt lề bằng tab hoặc dấu cách.
+      const bool pre = Chance(random, 25);
+      const auto indent = [&] {
+        static const char* const kIndent[] = {"\t", "  ", " "};
+        std::string pad;
+        for (auto pieces = Pick(random, 0, 3); pieces; --pieces) pad += kIndent[Pick(random, 0, 2)];
+        return pad;
+      };
+      if (pre) {
+        segment = indent();
+        encoded = segment;
+      }
       for (auto letters = Pick(random, 1, 12); letters; --letters) {
+        if (pre && !segment.empty() && Chance(random, 20)) {
+          const auto pad = indent();
+          segment += "\n" + pad;
+          encoded += (Chance(random, 50) ? "\n" : "\r\n") + pad;
+        }
         if (!segment.empty() && Chance(random, 15)) {
           segment += ' ';
           encoded += ' ';
@@ -479,7 +497,7 @@ void TestUtf16AndText(std::mt19937& random) {
       if (Chance(random, 30))
         html += Chance(random, 50) ? "<script>var a = '<p>x</p>';</script>" : "<style>p{x:y}</style>";
       if (Chance(random, 20)) html += "<!--[if mso]><b>a > b</b><![endif]-->";
-      html += "<p";
+      html += pre ? "<pre" : "<p";
       // Thuộc tính có giá trị trong ngoặc kép, ngoặc đơn hoặc không ngoặc; giá trị trong ngoặc
       // có thể chứa '>', '<' và dấu ngoặc còn lại.
       for (auto attributes = Pick(random, 0, 3); attributes; --attributes) {
@@ -499,7 +517,9 @@ void TestUtf16AndText(std::mt19937& random) {
         if (Chance(random, 30)) html += " ";
         html += style == 2 ? (value.empty() ? std::string("x") : value) : quote + value + quote;
       }
-      html += ">" + encoded + "</p>";
+      // Trình duyệt bỏ một dấu xuống dòng ngay sau <pre>, nên text mong đợi không có nó.
+      if (pre) html += Chance(random, 50) ? ">" + encoded + "</pre>" : ">\n" + encoded + "</pre>";
+      else html += ">" + encoded + "</p>";
       expected += (expected.empty() ? "" : "\n") + segment;
     }
     html += "</div>";
@@ -524,6 +544,13 @@ void TestUtf16AndText(std::mt19937& random) {
             rc::HtmlToText("a <3 b<=c <") == "a <3 b<=c <" &&
             rc::HtmlToText("a<b>b</b><?xml x?><!DOCTYPE html>c") == "abc",
         "F3 a '<' that opens no markup stays in the text");
+  CHECK(rc::HtmlToText("<pre>if (ok) {\n\twork();\n}</pre>") == "if (ok) {\n\twork();\n}" &&
+            rc::HtmlToText("<p>Intro</p><pre class=\"code\">\n  a\r\n\tb</pre><p>end</p>") ==
+                "Intro\n  a\n\tb\nend" &&
+            rc::HtmlToText("x<PRE>y\n z</PRE>w") == "x\ny\n z\nw" &&
+            rc::HtmlToText("<preview>a\n\tb</preview>") == "a b" &&
+            rc::HtmlToText("<div>a\n\tb</div>") == "a b",
+        "F3 whitespace inside <pre> is kept, outside it is folded");
 
   for (const auto* valid : {"a", "Tiếng Việt", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf"})
     CHECK(rc::ValidUtf8(valid, 100), std::string("F4 valid UTF-8 accepted: ") + valid);
