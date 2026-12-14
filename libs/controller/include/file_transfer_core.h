@@ -44,6 +44,8 @@ struct SendState {
   uint32_t id = 0;
   uint64_t total = 0, acknowledged = 0;
   Status status = Status::Idle;
+  // Bytes handed to the transport so far; a sender-side pacer times acks against it.
+  uint64_t sent = 0;
 };
 
 enum class ReceiveStatus { Receiving, Completed, Failed, Cancelled };
@@ -196,6 +198,14 @@ class Session {
     return (ack.flags & 2) == 0;
   }
   bool Sending() const { return Snapshot().status == Status::Sending; }
+  // Optional bounds set by an adapter that paces transfers during a remote
+  // session: unacknowledged bytes below the negotiated window, and the size of
+  // each chunk so acknowledgements keep flowing through a small window. Zero
+  // removes a bound. Receivers accept chunks of any size, so peers are unaware.
+  void SetWindowCap(uint64_t bytes, uint64_t chunk = 0) {
+    window_cap_.store(bytes, std::memory_order_relaxed);
+    chunk_cap_.store(chunk, std::memory_order_relaxed);
+  }
   SendState Snapshot() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return state_;
@@ -248,10 +258,16 @@ class Session {
   };
   std::vector<char> ReadChunkLocked(Outgoing& file) {
     const uint64_t in_flight = file.sent - file.acked;
-    if (file.last || in_flight >= file.window) return {};
+    const uint64_t cap = window_cap_.load(std::memory_order_relaxed);
+    const uint64_t window = cap ? (std::min)(file.window, cap) : file.window;
+    if (file.last || in_flight >= window) return {};
+    const uint64_t chunk_cap = chunk_cap_.load(std::memory_order_relaxed);
+    const uint64_t piece = chunk_cap ? (std::min<uint64_t>)(kFileChunkSize, chunk_cap) : kFileChunkSize;
+    // A capped window waits for a useful amount of room instead of sending slivers.
+    if (cap && in_flight && window - in_flight < (std::min)(piece, window / 4)) return {};
     std::array<char, kFileChunkSize> payload;
     const auto size = static_cast<uint32_t>((std::min<uint64_t>)(
-        {payload.size(), file.total - file.sent, file.window - in_flight}));
+        {piece, file.total - file.sent, window - in_flight}));
     if (size && !file.input.read(payload.data(), size)) {
       FinishSend(false);
       return {};
@@ -266,6 +282,7 @@ class Session {
     }
     // Reserve before calling transport: an ACK can arrive before Send returns.
     file.sent += size;
+    state_.sent = file.sent;
     file.last = last;
     return chunk;
   }
@@ -576,6 +593,7 @@ class Session {
   ReceiveProgress receive_progress_;
   Options options_;
   bool closed_ = false;
+  std::atomic<uint64_t> window_cap_{0}, chunk_cap_{0};
   SendState state_;
   std::filesystem::path directory_;
   std::optional<Outgoing> outgoing_;

@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <regex>
 #include <sstream>
@@ -28,6 +29,7 @@
 
 #include "minirtc.h"
 
+#include "bench_file_load.h"
 #include "bench_metrics.h"
 #include "bench_screen_scene.h"
 #include "ice_candidate_rewrite.h"
@@ -39,6 +41,7 @@ namespace {
 using crossdesk::impairment::DecodedFrame;
 using crossdesk::impairment::DeliveryMetrics;
 using crossdesk::impairment::Endpoint;
+using crossdesk::impairment::FileLoad;
 using crossdesk::impairment::MakeEndpoint;
 using crossdesk::impairment::MeasureDelivery;
 using crossdesk::impairment::MonotonicMicros;
@@ -78,6 +81,11 @@ struct Options {
   uint64_t seed = 1;
   bool hardware = false;
   bool timeline = false;
+  // Tải truyền file từ host sang viewer (cùng chiều video) bắt đầu sau file_at_ms, 0 là tắt.
+  int file_mb = 0;
+  int file_at_ms = 2000;
+  // Bật TransferPacer (điều tốc theo độ trễ ack của chính file) cho bên gửi file.
+  bool file_pacing = false;
   bool log = false;
 };
 
@@ -192,6 +200,14 @@ struct Bench {
   int64_t observe_end_us = 0;
   // Bitrate video thật sự đi qua proxy (chiều host tới viewer), mỗi phần tử là một giây sau khi nối.
   std::vector<double> media_kbps;
+  // Tải file theo từng giây: byte file viewer nhận, trần tốc độ (kbps) và cửa sổ (KiB) của pacer
+  // (0 là không giới hạn), độ trễ hàng đợi pacer ước lượng.
+  std::unique_ptr<FileLoad> files;
+  crossdesk::file_transfer::TransferPacer pacer;
+  std::vector<double> file_kbps;
+  std::vector<uint64_t> window_kib;
+  std::vector<uint64_t> rate_kbps;
+  std::vector<int64_t> queue_ms;
   Side host;
   Side viewer;
 
@@ -253,6 +269,16 @@ void OnVideoFrame(const MiniRtcVideoFrame* frame, const char*, size_t, const cha
     bench.first_decoded_us[decoded.version] = now;
 }
 
+void OnData(const char* data, size_t size, const char*, size_t, const char* source_id, size_t source_id_size,
+            void* user_data) {
+  auto* side = static_cast<Side*>(user_data);
+  FileLoad* files = side->bench->files.get();
+  if (!files || !data || !source_id) return;
+  const std::string stream(source_id, source_id_size);
+  if (side == &side->bench->host) files->OnSenderData(stream, data, size);
+  else files->OnReceiverData(stream, data, size);
+}
+
 MiniRtcPeerPtr* CreatePeer(Bench& bench, Side& side, bool host, const std::string& log_directory) {
   MiniRtcParams params{};
   params.hardware_acceleration = bench.options.hardware;
@@ -267,10 +293,12 @@ MiniRtcPeerPtr* CreatePeer(Bench& bench, Side& side, bool host, const std::strin
   params.on_connection_status = OnConnectionStatus;
   params.on_net_status_report = OnNetStatus;
   if (!host) params.on_receive_video_frame = OnVideoFrame;
+  params.on_receive_data_buffer = OnData;
   params.user_id = side.local_id.c_str();
   params.user_data = &side;
   MiniRtcPeerPtr* peer = MiniRtcCreatePeerWithVideoCodec(&params, log_directory.c_str(), MiniRtcVideoCodec::H264Only);
   if (peer && host) MiniRtcAddVideoStream(peer, kStream);
+  if (peer && bench.options.file_mb > 0) FileLoad::RegisterStreams(peer);
   return peer;
 }
 
@@ -416,7 +444,12 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
         }
       timeline << "TIMELINE t=" << second + 1 << "s media_kbps=" << Fixed(kbps[second], 0) << " rtt_ms=" << Fixed(rtt_ms)
                << " decoded=" << decoded << " version=" << (last ? last->version : -1)
-               << " psnr=" << Fixed(last ? last->psnr : 0) << '\n';
+               << " psnr=" << Fixed(last ? last->psnr : 0);
+      if (options.file_mb > 0 && second < bench.file_kbps.size())
+        timeline << " file_kbps=" << Fixed(bench.file_kbps[second], 0)
+                 << " rate_kbps=" << bench.rate_kbps[second] << " window_kib=" << bench.window_kib[second]
+                 << " queue_ms=" << bench.queue_ms[second];
+      timeline << '\n';
     }
   }
   double early_kbps = 0;
@@ -448,6 +481,25 @@ void Report(Bench& bench, const Proxy& proxy, int final_version, int64_t final_s
             << proxy.stats(1).random_loss + proxy.stats(1).burst_loss + proxy.stats(1).queue_full + proxy.stats(1).link_down
             << " statuses=" << (statuses.empty() ? "-" : statuses) << " log_warnings=" << g_log_warnings
             << " log_errors=" << g_log_errors << '\n';
+  if (options.file_mb > 0 && bench.files) {
+    // Trung bình trên các giây có tải file (từ file_at_ms tới khi xong hoặc hết giờ).
+    double file_sum = 0;
+    double video_sum = 0;
+    int load_seconds = 0;
+    for (size_t second = 0; second < bench.file_kbps.size() && second < kbps.size(); ++second) {
+      if (static_cast<int64_t>(second + 1) * 1000 <= options.file_at_ms) continue;
+      if (bench.file_kbps[second] <= 0 && load_seconds > 0 && bench.files->completed()) break;
+      file_sum += bench.file_kbps[second];
+      video_sum += std::max(0.0, kbps[second] - bench.file_kbps[second]);
+      ++load_seconds;
+    }
+    std::cout << "BENCH file_mb=" << options.file_mb << " pacing=" << (options.file_pacing ? 1 : 0)
+              << " file_received_mb=" << Fixed(bench.files->received() / 1048576.0)
+              << " file_kbps_mean=" << Fixed(load_seconds ? file_sum / load_seconds : 0, 0)
+              << " video_kbps_under_load=" << Fixed(load_seconds ? video_sum / load_seconds : 0, 0)
+              << " completed=" << (bench.files->completed() ? 1 : 0) << " pacer_cuts=" << bench.files->cuts()
+              << '\n';
+  }
 }
 
 bool ParseOptions(int argc, char** argv, Options* options) {
@@ -478,6 +530,9 @@ bool ParseOptions(int argc, char** argv, Options* options) {
     else if (flag == "--seed") options->seed = std::stoull(value());
     else if (flag == "--hardware") options->hardware = true;
     else if (flag == "--timeline") options->timeline = true;
+    else if (flag == "--file-mb") options->file_mb = std::stoi(value());
+    else if (flag == "--file-at-ms") options->file_at_ms = std::stoi(value());
+    else if (flag == "--file-pacing") options->file_pacing = true;
     else if (flag == "--log") options->log = true;
     else return false;
   }
@@ -495,7 +550,7 @@ int main(int argc, char** argv) {
                  "  [--scene static|scroll|scroll-stop] [--seconds N] [--size WxH] [--fps N] [--start-bitrate BPS]\n"
                  "  [--scroll-ms MS] [--outage-at-ms MS --outage-ms MS] [--stall-keyframe-ms MS] [--sharp-db DB]\n"
                  "  [--capture constant|on-change|app [--settle-fps N --settle-ms MS]] [--static-refresh-ms MS] [--seed N] [--hardware]\n"
-                 "  [--timeline] [--log] [--address IPV4]\n";
+                 "  [--file-mb N [--file-at-ms MS] [--file-pacing]] [--timeline] [--log] [--address IPV4]\n";
     return 2;
   }
   SocketRuntime sockets;
@@ -538,6 +593,10 @@ int main(int argc, char** argv) {
 
   bench.host.peer = CreatePeer(bench, bench.host, true, log_directory);
   bench.viewer.peer = CreatePeer(bench, bench.viewer, false, log_directory);
+  if (options.file_mb > 0 && bench.host.peer && bench.viewer.peer)
+    bench.files = std::make_unique<FileLoad>(bench.host.peer, bench.viewer.peer,
+                                             std::filesystem::path(log_directory) / "file-load",
+                                             options.file_pacing ? &bench.pacer : nullptr);
   bench.start_us = MonotonicMicros();
   if (!bench.host.peer || !bench.viewer.peer || !InitDirect(bench.host, bench.viewer.local_id, options.address, false) ||
       !InitDirect(bench.viewer, bench.host.local_id, options.address, true)) {
@@ -583,6 +642,8 @@ int main(int argc, char** argv) {
   int sent_frames = 0;
   int static_refreshes = 0;
   uint64_t media_bytes_mark = 0;
+  uint64_t file_bytes_mark = 0;
+  bool file_started = false;
   int exit_code = 0;
   for (;;) {
     const int64_t now = MonotonicMicros();
@@ -604,11 +665,27 @@ int main(int argc, char** argv) {
         const uint64_t bytes = proxy.forwarded(1).bytes;
         bench.media_kbps.push_back(static_cast<double>(bytes - media_bytes_mark) * 8 / 1000.0);
         media_bytes_mark = bytes;
+        if (bench.files) {
+          const uint64_t file_bytes = bench.files->received();
+          bench.file_kbps.push_back(static_cast<double>(file_bytes - file_bytes_mark) * 8 / 1000.0);
+          bench.window_kib.push_back(bench.files->window() / 1024);
+          bench.rate_kbps.push_back(bench.files->rate() * 8 / 1000);
+          bench.queue_ms.push_back(bench.files->queue_ms());
+          file_bytes_mark = file_bytes;
+        }
       }
       if (since >= static_cast<int64_t>(options.seconds) * 1'000'000) {
         std::lock_guard lock(bench.frames_mutex);
         bench.observe_end_us = now;
         break;
+      }
+      if (bench.files && !file_started && since >= options.file_at_ms * 1000LL) {
+        file_started = true;
+        if (!bench.files->Start(static_cast<uint64_t>(options.file_mb) << 20, options.seed)) {
+          std::cerr << "bench: file load failed to start\n";
+          exit_code = 1;
+          break;
+        }
       }
       if (options.outage_at_ms >= 0) {
         const bool should_be_down = since >= options.outage_at_ms * 1000LL &&
@@ -710,6 +787,7 @@ int main(int argc, char** argv) {
     if (options.static_refresh_ms > 0) std::cout << "BENCH static_refreshes=" << static_refreshes << '\n';
     if (options.capture != "constant") std::cout << "BENCH capture=" << options.capture << " sent_frames=" << sent_frames << '\n';
   }
+  if (bench.files) bench.files->Stop();
   for (Side* side : {&bench.viewer, &bench.host}) {
     MiniRtcCloseDirectSession(side->peer);
     MiniRtcDestroyPeer(&side->peer);

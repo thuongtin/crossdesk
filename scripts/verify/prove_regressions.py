@@ -101,6 +101,9 @@ SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
 SESSION_RESUME_RUNTIME = "apps/desktop/src/gui/runtime/session_resume_runtime.cpp"
 PEER_MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
+TRANSFER_CORE = "libs/controller/include/file_transfer_core.h"
+TRANSFER_PACER = "apps/desktop/src/gui/features/file_transfer/transfer_pacer.h"
+TRANSFER_MANAGER = "apps/desktop/src/gui/features/file_transfer/file_transfer_manager.cpp"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
 ICON_FONT_HELPER = "apps/desktop/src/gui/application/icon_font_registration.h"
@@ -707,6 +710,42 @@ SCENARIOS = [
      [overlay(BEFORE_LANE1, LAN_RUNTIME)], None),
     ("cpp/lan_start_bitrate_test", 17, "lan_identity.cpp where physical interfaces have no prefix (b560d91b)",
      [overlay(BEFORE_LANE1, LAN_IDENTITY)], None),
+    ("cpp/transfer_pacer_test", 5, "send core before transfer pacing (8fda464e, no window or chunk cap)",
+     [overlay("8fda464e", TRANSFER_CORE)], None),
+    ("cpp/transfer_pacer_test", 5, "send core that ignores the pacer window cap",
+     [replace(TRANSFER_CORE, "    const uint64_t window = cap ? (std::min)(file.window, cap) : file.window;\n",
+              "    const uint64_t window = file.window;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "send core that keeps 64 KiB chunks under the pacer chunk size",
+     [replace(TRANSFER_CORE, "    const uint64_t piece = chunk_cap ? (std::min<uint64_t>)(kFileChunkSize, chunk_cap) : kFileChunkSize;\n",
+              "    const uint64_t piece = kFileChunkSize;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "send core that fills a capped window with slivers",
+     [replace(TRANSFER_CORE, "    if (cap && in_flight && window - in_flight < (std::min)(piece, window / 4)) return {};\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "send worker that never updates the pacer after a Pump (unpaced transfer)",
+     [replace(TRANSFER_MANAGER, "        if (file_transfer::PaceSend(pacer, *session, progress, PacerMillis(now))) {\n",
+              "        if (false) {\n")], None),
+    ("cpp/transfer_pacer_test", 5, "send worker that starts a file before setting the cap",
+     [replace(TRANSFER_MANAGER, "      file_transfer::StartPacedFile(pacer, state.send_pacer_remote_, file.remote_id, *session,\n"
+              "                                    PacerMillis(std::chrono::steady_clock::now()));\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that keeps the target queue right after a cut (standing queue)",
+     [replace(TRANSFER_PACER, "      draining_ = true;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that keeps raising its rate past what the receiver takes",
+     [replace(TRANSFER_PACER, "    if (delivered && static_cast<double>(rate_) > config_.headroom * static_cast<double>(delivered)) return;\n",
+              "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that cuts on every ack of a congested round",
+     [replace(TRANSFER_PACER, "      if (acked < cut_guard_) return;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that grows 25% per round after the first cut",
+     [replace(TRANSFER_PACER, "    if (!slow_start_ && delivered) {\n", "    if (false) {\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that probes slowly after a network switch",
+     [replace(TRANSFER_PACER, "    if (base_ms_ > previous_base + config_.target_queue_ms) slow_start_ = true;\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that sends a whole window at the start of each file",
+     [replace(TRANSFER_PACER, "    if (ramp_start_ms_ >= 0)\n", "    if (false)\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that sends 64 KiB chunks on narrow links",
+     [replace(TRANSFER_PACER, "    return std::clamp(bytes, config_.min_chunk, config_.max_chunk);\n",
+              "    return config_.max_chunk;\n")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer that keeps a stale rate after a long pause",
+     [replace(TRANSFER_PACER, "    if (now_ms - last_activity_ms_ > config_.idle_reset_ms) *this = TransferPacer(config_);\n", "")], None),
+    ("cpp/transfer_pacer_test", 5, "pacer kept across a switch to another remote",
+     [replace("apps/desktop/src/gui/features/file_transfer/transfer_pacing.h", "    pacer = TransferPacer();\n", "")], None),
     ("cpp/clipboard_property_test", 3, "clipboard_file_uri.h before single-slash URIs (5aec9926^)",
      [overlay("5aec9926^", CLIPBOARD_URI)], None),
     ("cpp/clipboard_property_test", 3, "web clipboard chunks that ignore the header size",

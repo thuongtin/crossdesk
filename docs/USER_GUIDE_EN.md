@@ -250,6 +250,8 @@ Open the folder button in the session toolbar to view local and remote file list
 
 The task list shows transfer status and progress, with controls to cancel unfinished tasks and clear completed records. Paths, filenames, and completion states in the image are illustrative.
 
+While files and folders transfer, CrossDesk watches the delay of the file stream itself. When the network starts to congest, it slows the file down so the picture and mouse and keyboard input stay smooth, and speeds it back up once the network clears. On a slow network a transfer during remote control can therefore take a little longer. Files pasted through the clipboard are not paced this way yet.
+
 <p align="center">
   <img src="images/desktop-files-en.png" width="960" alt="File transfer window with local and remote file lists, transfer direction, and task status; all data is illustrative" />
 </p>

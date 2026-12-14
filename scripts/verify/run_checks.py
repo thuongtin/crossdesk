@@ -64,6 +64,9 @@ CPP_TESTS = [
     ("still_frame_refresh_test", 17, ["apps/desktop/src/screen_capturer"], "still_frame_refresh_test passed"),
     ("lan_start_bitrate_test", 17, ["apps/desktop/src"], "lan_start_bitrate_test passed"),
     ("test_release_smoke_core_test", 18, ["apps/desktop/src"], "test_release_smoke_core_test passed"),
+    ("transfer_pacer_test", 5,
+     ["apps/desktop/src/gui/features/file_transfer", "libs/controller/include", "libs/wire/include"],
+     "transfer_pacer_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
@@ -71,6 +74,8 @@ CPP_TEST_LIBRARIES = {
     "udp_impairment_test": {"windows": ["-lws2_32"]},
     "lan_start_bitrate_test": {"windows": ["-lws2_32"]},
 }
+# Nguồn .cpp phải biên dịch cùng test (đường dẫn tính từ gốc repo).
+CPP_TEST_SOURCES = {"transfer_pacer_test": ["libs/wire/src/file_transfer.cpp"]}
 # --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
 LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"
 
@@ -258,7 +263,8 @@ def compile_cpp_test(root, compiler, work, entry, platform_name):
         return f"missing source {gates.relative(root, source)}"
     output = work / (name + (".exe" if os.name == "nt" else ""))
     try:
-        error = gates.compile_cxx(compiler, [source], output, [root / item for item in includes],
+        sources = [source] + [root / item for item in CPP_TEST_SOURCES.get(name, [])]
+        error = gates.compile_cxx(compiler, sources, output, [root / item for item in includes],
                                   libraries=cpp_libraries(name, platform_name))
     except subprocess.TimeoutExpired:
         return "compile timed out"

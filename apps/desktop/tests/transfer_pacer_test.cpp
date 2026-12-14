@@ -1,0 +1,624 @@
+// Kiểm điều tốc truyền file (lớp lỗi 5: video đứng hình rồi treo ở "Receiving screen" khi truyền
+// file trong phiên trên đường mạng hẹp).
+//
+// Phần 1 mô phỏng theo từng ms một nút cổ chai có hàng đợi FIFO mà video và file dùng chung. Bên
+// gửi theo đúng luật cắt chunk của file_transfer::Session và đặt trần cửa sổ theo TransferPacer
+// sau mỗi lần Pump như worker của app; bên nhận ack từng chunk. Mỗi seed rút ngẫu nhiên băng
+// thông, độ trễ, phần của video, jitter chiều về và một kịch bản: nghẽn kéo dài, băng thông tụt
+// rồi hồi phục, đổi đường mạng làm độ trễ nền tăng, nhiều tệp nhỏ liền nhau, bên nhận ghi đĩa
+// chậm. Tính chất: hàng đợi mà video gặp bị chặn (bản không có trần thì hàng đợi lên tới hàng
+// giây, test kiểm cả điều đó để chắc mô phỏng phân biệt được), file vẫn dùng phần lớn băng thông
+// còn trống, hồi phục sau khi hết nghẽn, trần không dưới mức sàn và cửa sổ nằm trong giới hạn.
+//
+// Phần 2 chạy file_transfer::Session thật, khi thì trần cửa sổ và cỡ chunk đổi ngẫu nhiên, khi thì
+// qua chính đoạn nối StartPacedFile/PaceSend của worker: số byte đang bay không vượt trần, chunk
+// không lớn hơn cỡ cho phép, không gửi mẩu vụn, chunk liền nhau, và bên nhận (cùng mã với bản
+// upstream và mobile) ghép lại đúng từng byte của tệp. Đổi máy nhận thì pacer học lại từ đầu.
+//
+// Thêm vài tính chất riêng: nghỉ lâu thì tệp kế tiếp học lại từ đầu, bên gửi thiếu dữ liệu để gửi
+// thì trần không được nâng mãi, và worker gửi file của app thật sự gọi đoạn nối với pacer.
+//
+// Mặc định chạy 150 seed cho phần 1 (cộng các seed trong kCorpus) và 20 seed cho phần 2;
+// CROSSDESK_VERIFY_LONG=1 (scripts/verify_local.sh --long) chạy 3000 và 200.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "file_transfer_core.h"
+#include "transfer_pacer.h"
+#include "transfer_pacing.h"
+
+namespace {
+
+using crossdesk::kFileChunkSize;
+using crossdesk::file_transfer::kLargeWindow;
+using crossdesk::file_transfer::kLegacyWindow;
+using crossdesk::file_transfer::PacerConfig;
+using crossdesk::file_transfer::TransferPacer;
+
+// Seed từng làm lộ lỗi ở chế độ dài khi phát triển pacer (đổi đường mạng trên đường xa, rút hàng
+// đợi sau khi cắt, bên nhận chậm, tệp nhỏ trên đường xa); chế độ ngắn luôn chạy cả các seed này.
+constexpr uint64_t kCorpus[] = {202, 322, 427, 469, 539, 648, 1174, 2251, 2461, 2749};
+
+bool LongMode() {
+  const char* value = std::getenv("CROSSDESK_VERIFY_LONG");
+  return value && std::strcmp(value, "1") == 0;
+}
+
+enum class Kind { kSteady, kDrop, kPathChange, kSmallFiles, kSlowReceiver };
+
+const char* KindName(Kind kind) {
+  switch (kind) {
+    case Kind::kSteady: return "steady";
+    case Kind::kDrop: return "drop";
+    case Kind::kPathChange: return "path-change";
+    case Kind::kSmallFiles: return "small-files";
+    case Kind::kSlowReceiver: return "slow-receiver";
+  }
+  return "?";
+}
+
+struct Scenario {
+  uint64_t seed = 0;
+  Kind kind = Kind::kSteady;
+  double capacity = 0;  // byte/ms của nút cổ chai
+  int64_t rtt_ms = 0;
+  double video = 0;     // byte/ms, chạy đều như video ở tốc độ bộ điều khiển nghẽn đã chọn
+  int64_t jitter_ms = 0;
+  double receiver = 0;  // byte/ms bên nhận ghi được, 0 là không giới hạn
+
+  double spare() const { return capacity - video; }
+};
+
+Scenario MakeScenario(uint64_t seed) {
+  std::mt19937_64 random(seed * 0x9E3779B97F4A7C15ULL + 1);
+  std::uniform_real_distribution<double> unit(0.0, 1.0);
+  Scenario scenario;
+  scenario.seed = seed;
+  scenario.kind = static_cast<Kind>(seed % 5);
+  // Băng thông 2 tới 60 Mbps và RTT 2 tới 160 ms, rút theo thang log.
+  scenario.capacity = 125.0 * std::exp(std::log(2.0) + unit(random) * std::log(30.0));
+  scenario.rtt_ms = static_cast<int64_t>(std::lround(std::exp(std::log(2.0) + unit(random) * std::log(80.0))));
+  // Khi băng thông tụt còn 1/4 thì riêng video vẫn phải lọt, nếu không hàng đợi đầy vì video.
+  const double share = scenario.kind == Kind::kDrop ? 0.05 + unit(random) * 0.1 : 0.1 + unit(random) * 0.4;
+  scenario.video = scenario.capacity * share;
+  scenario.jitter_ms = unit(random) < 0.5 ? 0 : 1 + static_cast<int64_t>(unit(random) * 10);
+  if (scenario.kind == Kind::kSlowReceiver) scenario.receiver = scenario.spare() * (0.1 + unit(random) * 0.4);
+  return scenario;
+}
+
+class Simulation {
+ public:
+  static constexpr int64_t kEventMs = 10'000;     // lúc băng thông tụt hoặc đổi đường mạng
+  static constexpr int64_t kRecoverMs = 20'000;   // lúc băng thông trở lại
+  static constexpr int64_t kPathExtraMs = 80;     // RTT tăng thêm khi đổi đường mạng
+  static constexpr uint64_t kVideoPacket = 1200;
+
+  Simulation(const Scenario& scenario, bool paced)
+      : scenario_(scenario), paced_(paced), random_(scenario.seed * 31 + (paced ? 7 : 3)) {
+    NextFile();
+  }
+
+  // Chạy tới mốc end_ms; trả false nếu pacer phạm bất biến (lỗi đã in).
+  bool RunUntil(int64_t end_ms) {
+    for (; now_ < end_ms; ++now_)
+      if (!Tick()) return false;
+    return true;
+  }
+
+  // Phân vị 95 của độ trễ hàng đợi (ms) mà một gói video đến trong [from, to) gặp.
+  double QueueP95(int64_t from, int64_t to) const {
+    std::vector<double> window(queue_ms_.begin() + from, queue_ms_.begin() + to);
+    auto position = window.begin() + static_cast<std::ptrdiff_t>(window.size() * 95 / 100);
+    std::nth_element(window.begin(), position, window.end());
+    return *position;
+  }
+  // Byte file được ack mỗi ms trong [from, to).
+  double Throughput(int64_t from, int64_t to) const {
+    return static_cast<double>(acked_total_[to - 1] - acked_total_[from - 1]) / static_cast<double>(to - from);
+  }
+  double CapacityAt(int64_t now) const {
+    const bool dropped = scenario_.kind == Kind::kDrop && now >= kEventMs && now < kRecoverMs;
+    return dropped ? scenario_.capacity / 4 : scenario_.capacity;
+  }
+  const TransferPacer& pacer() const { return pacer_; }
+
+ private:
+  struct Item {
+    uint64_t bytes;
+    bool file;
+    uint64_t index;  // tệp thứ mấy
+    uint64_t end;    // offset cuối của chunk trong tệp
+  };
+  struct Ack {
+    int64_t at;
+    uint64_t index;
+    uint64_t offset;
+  };
+
+  bool Tick() {
+    const double capacity = CapacityAt(now_);
+    video_credit_ += scenario_.video;
+    for (; video_credit_ >= kVideoPacket; video_credit_ -= kVideoPacket) Enqueue({kVideoPacket, false, 0, 0});
+    credit_ += capacity;
+    while (!queue_.empty() && credit_ >= static_cast<double>(queue_.front().bytes)) {
+      credit_ -= static_cast<double>(queue_.front().bytes);
+      queued_bytes_ -= queue_.front().bytes;
+      if (queue_.front().file) Deliver(queue_.front());
+      queue_.pop_front();
+    }
+    if (queue_.empty()) credit_ = std::min(credit_, capacity);
+    queue_ms_.push_back(static_cast<double>(queued_bytes_) / capacity);
+
+    while (!acks_.empty() && acks_.front().at <= now_) {
+      if (acks_.front().index == file_index_ && acks_.front().offset > acked_) {
+        acked_bytes_ += acks_.front().offset - acked_;
+        acked_ = acks_.front().offset;
+      }
+      acks_.pop_front();
+    }
+    acked_total_.push_back(acked_bytes_);
+    if (acked_ == total_) NextFile();
+    Pump();
+    if (!paced_) return true;
+    pacer_.OnProgress(sent_, acked_, now_);
+    cap_ = pacer_.window();
+    chunk_ = pacer_.chunk();
+    const PacerConfig config;
+    if (pacer_.rate() < config.floor_rate || cap_ < config.min_window || cap_ > config.max_window) {
+      std::cerr << "FAIL: seed " << scenario_.seed << " t=" << now_ << " rate=" << pacer_.rate()
+                << " window=" << cap_ << " leaves the configured bounds\n";
+      return false;
+    }
+    return true;
+  }
+
+  // Theo đúng luật của file_transfer::Session::ReadChunkLocked, tối đa 8 chunk mỗi lần Pump.
+  void Pump() {
+    for (int i = 0; i < 8; ++i) {
+      const uint64_t in_flight = sent_ - acked_;
+      const uint64_t window = cap_ ? std::min<uint64_t>(kLargeWindow, cap_) : kLargeWindow;
+      if (sent_ == total_ || in_flight >= window) return;
+      const uint64_t piece = chunk_ ? std::min<uint64_t>(kFileChunkSize, chunk_) : kFileChunkSize;
+      if (cap_ && in_flight && window - in_flight < std::min(piece, window / 4)) return;
+      const uint64_t size = std::min<uint64_t>({piece, total_ - sent_, window - in_flight});
+      sent_ += size;
+      Enqueue({size, true, file_index_, sent_});
+    }
+  }
+
+  void Enqueue(const Item& item) {
+    queue_.push_back(item);
+    queued_bytes_ += item.bytes;
+  }
+
+  void Deliver(const Item& item) {
+    const int64_t extra = scenario_.kind == Kind::kPathChange && now_ >= kEventMs ? kPathExtraMs / 2 : 0;
+    const int64_t forward = scenario_.rtt_ms / 2 + extra;
+    const int64_t back = scenario_.rtt_ms - scenario_.rtt_ms / 2 + extra;
+    double done = static_cast<double>(now_ + forward);
+    if (scenario_.receiver > 0) {
+      receiver_free_ = std::max(receiver_free_, done) + static_cast<double>(item.bytes) / scenario_.receiver;
+      done = receiver_free_;
+    }
+    int64_t at = static_cast<int64_t>(std::ceil(done)) + back;
+    if (scenario_.jitter_ms) at += static_cast<int64_t>(random_() % static_cast<uint64_t>(scenario_.jitter_ms + 1));
+    // Kênh tin cậy giao theo thứ tự: ack sau không về trước ack trước.
+    last_ack_at_ = std::max(last_ack_at_, at);
+    acks_.push_back({last_ack_at_, item.index, item.end});
+  }
+
+  void NextFile() {
+    ++file_index_;
+    sent_ = acked_ = 0;
+    total_ = scenario_.kind == Kind::kSmallFiles ? 4096 + random_() % (768 * 1024) : (1ULL << 40);
+    if (!paced_) return;
+    pacer_.BeginFile(now_);
+    cap_ = pacer_.window();
+    chunk_ = pacer_.chunk();
+  }
+
+  Scenario scenario_;
+  bool paced_;
+  std::mt19937_64 random_;
+  TransferPacer pacer_;
+  int64_t now_ = 0;
+  uint64_t cap_ = 0, chunk_ = 0;
+  uint64_t file_index_ = 0, total_ = 0, sent_ = 0, acked_ = 0, acked_bytes_ = 0;
+  std::deque<Item> queue_;
+  uint64_t queued_bytes_ = 0;
+  double credit_ = 0, video_credit_ = 0, receiver_free_ = 0;
+  std::deque<Ack> acks_;
+  int64_t last_ack_at_ = 0;
+  std::vector<double> queue_ms_;
+  std::vector<uint64_t> acked_total_;
+};
+
+// Hàng đợi được phép: ba lần mục tiêu, nửa RTT cho đợt tăng trần cuối trước khi kịp thấy ack,
+// cộng hàng đợi của cửa sổ nhỏ nhất (trên đường rất hẹp thì một cửa sổ sàn cũng đã vượt mục tiêu)
+// và một gói video đang được phát dở ở nút cổ chai.
+double QueueBound(const Scenario& scenario, double capacity) {
+  const PacerConfig config;
+  return 3.0 * static_cast<double>(config.target_queue_ms) + static_cast<double>(scenario.rtt_ms) / 2 +
+         (1.5 * static_cast<double>(config.min_window) + static_cast<double>(Simulation::kVideoPacket)) / capacity;
+}
+
+bool Check(bool condition, const Scenario& scenario, const std::string& message) {
+  if (!condition) {
+    std::cerr << "FAIL: seed " << scenario.seed << " " << KindName(scenario.kind) << " capacity_kbps="
+              << std::lround(scenario.capacity * 8) << " rtt_ms=" << scenario.rtt_ms << " video_kbps="
+              << std::lround(scenario.video * 8) << " jitter_ms=" << scenario.jitter_ms << ": " << message << '\n';
+  }
+  return condition;
+}
+
+std::string Describe(double value, double limit) {
+  return std::to_string(std::lround(value * 10) / 10.0) + " vs " + std::to_string(std::lround(limit * 10) / 10.0);
+}
+
+bool SimulatedSeed(uint64_t seed) {
+  const Scenario scenario = MakeScenario(seed);
+  Simulation paced(scenario, true);
+  const int64_t end = scenario.kind == Kind::kPathChange ? 40'000 : 30'000;
+  if (!paced.RunUntil(end)) return false;
+  bool ok = true;
+  const double bound = QueueBound(scenario, scenario.capacity);
+  switch (scenario.kind) {
+    case Kind::kSteady: {
+      const double queue = paced.QueueP95(5'000, end);
+      ok &= Check(queue <= bound, scenario, "paced queue p95 " + Describe(queue, bound));
+      const double rate = paced.Throughput(10'000, end);
+      ok &= Check(rate >= 0.75 * scenario.spare(), scenario,
+                  "paced file throughput below 75% of spare capacity " + Describe(rate, scenario.spare()));
+      // Không có trần thì cùng đường đó phải phạm giới hạn hàng đợi, nếu không mô phỏng chẳng chứng minh gì.
+      Simulation unpaced(scenario, false);
+      unpaced.RunUntil(end);
+      const double old_queue = unpaced.QueueP95(5'000, end);
+      ok &= Check(old_queue > bound, scenario, "unpaced queue p95 stays within the bound " + Describe(old_queue, bound));
+      break;
+    }
+    case Kind::kDrop: {
+      const double dropped = QueueBound(scenario, scenario.capacity / 4);
+      const double queue = paced.QueueP95(Simulation::kEventMs + 2'000, Simulation::kRecoverMs);
+      ok &= Check(queue <= dropped, scenario, "queue p95 after the capacity drop " + Describe(queue, dropped));
+      const double rate = paced.Throughput(Simulation::kRecoverMs + 4'000, end);
+      ok &= Check(rate >= 0.6 * scenario.spare(), scenario,
+                  "throughput did not recover after the drop " + Describe(rate, scenario.spare()));
+      break;
+    }
+    case Kind::kPathChange: {
+      // Mức nền cũ hết hạn sau base_history_ms; sau đó file phải chạy lại gần hết tốc độ.
+      const PacerConfig config;
+      const int64_t settled = Simulation::kEventMs + config.base_history_ms + 10'000;
+      const double rate = paced.Throughput(settled, end);
+      ok &= Check(rate >= 0.6 * scenario.spare(), scenario,
+                  "throughput stuck after the network switch " + Describe(rate, scenario.spare()));
+      const double queue = paced.QueueP95(settled, end);
+      ok &= Check(queue <= bound + Simulation::kPathExtraMs / 2, scenario,
+                  "queue p95 after the network switch " + Describe(queue, bound + Simulation::kPathExtraMs / 2));
+      break;
+    }
+    case Kind::kSmallFiles: {
+      const double queue = paced.QueueP95(5'000, end);
+      ok &= Check(queue <= bound, scenario, "small files queue p95 " + Describe(queue, bound));
+      // Mỗi tệp nhỏ tốn ít nhất một RTT chờ ack hoàn tất, nên mốc so sánh là chính đường đó khi không
+      // có trần, không phải dung lượng trống: trần chỉ được lấy đi một phần nhỏ tốc độ ấy.
+      Simulation unpaced(scenario, false);
+      unpaced.RunUntil(end);
+      const double rate = paced.Throughput(10'000, end);
+      const double old_rate = unpaced.Throughput(10'000, end);
+      ok &= Check(rate >= 0.6 * old_rate, scenario, "small files throughput " + Describe(rate, old_rate));
+      break;
+    }
+    case Kind::kSlowReceiver: {
+      // Bên nhận chậm làm ack đến trễ, pacer đọc độ trễ đó như hàng đợi và lùi lại; trên đường RTT dài
+      // mỗi lần lùi để bên nhận rảnh gần một RTT. Mốc ở đây là không bỏ đói tệp, không phải đạt đủ tốc độ.
+      const double rate = paced.Throughput(10'000, end);
+      ok &= Check(rate >= 0.5 * scenario.receiver, scenario,
+                  "slow receiver throughput " + Describe(rate, scenario.receiver));
+      const double queue = paced.QueueP95(5'000, end);
+      ok &= Check(queue <= bound, scenario, "slow receiver queue p95 " + Describe(queue, bound));
+      // Trần không trôi xa khỏi tốc độ bên nhận: headroom lần tốc độ thực, cộng một bước tăng.
+      const PacerConfig config;
+      const double ceiling = config.headroom * (1 + config.growth) * scenario.receiver * 1000 +
+                             static_cast<double>(config.floor_rate);
+      ok &= Check(static_cast<double>(paced.pacer().rate()) <= ceiling, scenario,
+                  "pacer rate drifted above the receiver " +
+                      Describe(static_cast<double>(paced.pacer().rate()), ceiling));
+      break;
+    }
+  }
+  return ok;
+}
+
+// Sau một lúc nghỉ, tệp kế tiếp học lại từ đầu; nghỉ ngắn (giữa các tệp của một thư mục) thì giữ.
+bool IdleResetHolds() {
+  const PacerConfig config;
+  TransferPacer pacer;
+  pacer.BeginFile(1'000);
+  uint64_t sent = 0;
+  int64_t now = 1'000;
+  // Đường thông: mỗi chunk được ack sau đúng 10 ms nên trần tăng dần.
+  for (int i = 0; i < 400; ++i, now += 10) {
+    sent += 16 * 1024;
+    pacer.OnProgress(sent, sent - 16 * 1024, now);
+  }
+  const uint64_t learned = pacer.rate();
+  bool ok = true;
+  if (learned <= config.start_rate) {
+    std::cerr << "FAIL: the pacer never grew on a clear path (rate=" << learned << ")\n";
+    ok = false;
+  }
+  pacer.BeginFile(now + config.idle_reset_ms / 2);
+  if (pacer.rate() != learned) {
+    std::cerr << "FAIL: a short pause between files reset the pacer\n";
+    ok = false;
+  }
+  pacer.BeginFile(now + config.idle_reset_ms / 2 + config.idle_reset_ms + 1);
+  if (pacer.rate() != config.start_rate || pacer.queue_ms() != 0 || pacer.cuts() != 0) {
+    std::cerr << "FAIL: a long pause kept the old rate " << pacer.rate() << '\n';
+    ok = false;
+  }
+  return ok;
+}
+
+// Bên gửi không có đủ dữ liệu để lấp trần (đọc đĩa chậm, tệp nhỏ, cửa sổ phía nhận) thì trần không
+// được nâng mãi: trần phình to sẽ dồn cả cửa sổ vào đường truyền ngay khi giới hạn kia hết.
+bool AppLimitedHolds() {
+  const PacerConfig config;
+  TransferPacer pacer;
+  pacer.BeginFile(1'000);
+  uint64_t sent = 0;
+  int64_t now = 1'000;
+  // Đường thông (ack sau 10 ms) nhưng chỉ có 4 KiB mỗi 50 ms để gửi.
+  for (int i = 0; i < 600; ++i) {
+    sent += 4096;
+    pacer.OnProgress(sent, sent - 4096, now);
+    now += 10;
+    pacer.OnProgress(sent, sent, now);
+    now += 40;
+  }
+  // Trước khi đo được tốc độ đi qua (cần hai ack) pacer được tăng một bước.
+  const double delivered = 4096.0 * 1000 / 50;
+  const double limit = (1 + config.growth) * std::max(static_cast<double>(config.start_rate), config.headroom * delivered);
+  if (static_cast<double>(pacer.rate()) > limit) {
+    std::cerr << "FAIL: an application-limited sender raised the pacer rate to " << pacer.rate() << " (limit "
+              << std::lround(limit) << ")\n";
+    return false;
+  }
+  return true;
+}
+
+std::vector<char> ReadAll(const std::filesystem::path& path) {
+  std::ifstream input(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+// Session thật, ba chế độ theo seed: không trần (hành vi phải y như trước), trần cửa sổ và cỡ
+// chunk đổi ngẫu nhiên giữa các lần Pump, hoặc chính đoạn nối StartPacedFile/PaceSend mà worker
+// của app dùng, chạy với đồng hồ giả lập và ack về trễ. Ack về theo từng đợt ngẫu nhiên.
+bool SessionSeed(uint64_t seed, const std::filesystem::path& root) {
+  namespace ft = crossdesk::file_transfer;
+  enum class Mode { kUncapped, kRandomCap, kPaced };
+  const Mode mode = static_cast<Mode>(seed % 3);
+  std::mt19937_64 random(seed * 104729 + 5);
+  const auto directory = root / ("seed-" + std::to_string(seed));
+  std::filesystem::create_directories(directory / "in");
+  const uint64_t total = 1 + random() % (3 * 1024 * 1024);
+  std::vector<char> source(total);
+  for (auto& byte : source) byte = static_cast<char>(random());
+  const auto path = directory / "source.bin";
+  std::ofstream(path, std::ios::binary).write(source.data(), static_cast<std::streamsize>(source.size()));
+
+  // Trần mà bên gửi phải tôn trọng ở lần gửi kế tiếp (0 là không trần).
+  uint64_t cap = 0, chunk_cap = 0, expected = 0;
+  int64_t now = 1'000;
+  bool ok = true;
+  std::deque<std::pair<int64_t, std::vector<char>>> wire, feedback;
+  ft::Options options;
+  options.large_window = true;
+  ft::Session receiver([&](const char*, const char* data, size_t size) {
+    feedback.emplace_back(now, std::vector<char>(data, data + size));
+    return 0;
+  }, nullptr, options);
+  receiver.SetDirectory(directory / "in");
+  std::unique_ptr<ft::Session> sender;
+  sender = std::make_unique<ft::Session>([&](const char*, const char* data, size_t size) {
+    crossdesk::FileChunkView chunk;
+    if (!crossdesk::DecodeFileChunk(data, size, &chunk)) return -1;
+    const auto state = sender->Snapshot();
+    const bool last = chunk.header.offset + chunk.payload_size == total;
+    if (chunk.header.offset != expected) {
+      std::cerr << "FAIL: session seed " << seed << " chunk at " << chunk.header.offset << " expected " << expected << '\n';
+      ok = false;
+    }
+    const uint64_t window = cap ? std::min<uint64_t>(kLegacyWindow, cap) : kLegacyWindow;
+    const uint64_t piece = chunk_cap ? std::min<uint64_t>(kFileChunkSize, chunk_cap) : kFileChunkSize;
+    const uint64_t smallest = cap ? std::min<uint64_t>(piece, window / 4) : piece;
+    if (!last && chunk.payload_size < smallest) {
+      std::cerr << "FAIL: session seed " << seed << " sent a " << chunk.payload_size << " byte sliver under cap " << cap << '\n';
+      ok = false;
+    }
+    if (chunk.payload_size > piece) {
+      std::cerr << "FAIL: session seed " << seed << " sent " << chunk.payload_size << " bytes over chunk cap " << piece << '\n';
+      ok = false;
+    }
+    if (cap && state.sent - state.acknowledged > cap) {
+      std::cerr << "FAIL: session seed " << seed << " has " << state.sent - state.acknowledged << " bytes in flight over cap " << cap << '\n';
+      ok = false;
+    }
+    expected = chunk.header.offset + chunk.payload_size;
+    wire.emplace_back(now, std::vector<char>(data, data + size));
+    return 0;
+  }, nullptr, options);
+  if (!sender->Start(path, "source.bin")) {
+    std::cerr << "FAIL: session seed " << seed << " could not start\n";
+    return false;
+  }
+  TransferPacer pacer;
+  std::string paced_remote;
+  // Đường giả lập cho chế độ có pacer: mỗi chiều trễ cố định, bên nhận xử lý ngay.
+  const int64_t one_way_ms = 1 + static_cast<int64_t>(random() % 60);
+  if (mode == Mode::kPaced) {
+    ft::StartPacedFile(pacer, paced_remote, "remote-a", *sender, now);
+    cap = pacer.window();
+    chunk_cap = pacer.chunk();
+  }
+  for (int step = 0; step < 400'000 && sender->Snapshot().status == ft::Status::Sending && ok; ++step) {
+    if (mode == Mode::kRandomCap) {
+      const uint64_t choice = random() % 3;
+      cap = choice == 0   ? 4096 + random() % (60 * 1024)
+            : choice == 1 ? 16 * 1024 + random() % (512 * 1024)
+                          : 4096 + random() % kLargeWindow;
+      chunk_cap = random() % 2 ? 1024 + random() % kFileChunkSize : 0;
+      sender->SetWindowCap(cap, chunk_cap);
+    }
+    const auto before = sender->Snapshot();
+    sender->Pump();
+    const auto after = sender->Snapshot();
+    // Chỉ chunk đầu tiên khi chưa có gì đang bay được vượt trần, và chỉ tới đúng trần.
+    if (cap && after.sent - after.acknowledged > std::max(before.sent - before.acknowledged, cap)) {
+      std::cerr << "FAIL: session seed " << seed << " pump grew in-flight past cap " << cap << '\n';
+      ok = false;
+    }
+    if (mode == Mode::kPaced) {
+      ft::PaceSend(pacer, *sender, after, now);
+      cap = pacer.window();
+      chunk_cap = pacer.chunk();
+      now += 1;
+      for (; !wire.empty() && wire.front().first + one_way_ms <= now; wire.pop_front())
+        receiver.Receive(wire.front().second.data(), wire.front().second.size());
+      for (; !feedback.empty() && feedback.front().first + one_way_ms <= now; feedback.pop_front())
+        sender->Ack(feedback.front().second.data(), feedback.front().second.size());
+      continue;
+    }
+    for (uint64_t n = random() % 4; n-- && !wire.empty(); wire.pop_front())
+      receiver.Receive(wire.front().second.data(), wire.front().second.size());
+    for (uint64_t n = random() % 6; n-- && !feedback.empty(); feedback.pop_front())
+      sender->Ack(feedback.front().second.data(), feedback.front().second.size());
+  }
+  const auto state = sender->Snapshot();
+  if (ok && state.status != ft::Status::Completed) {
+    std::cerr << "FAIL: session seed " << seed << " did not complete (status " << static_cast<int>(state.status) << ")\n";
+    ok = false;
+  }
+  if (ok && ReadAll(directory / "in" / "source.bin") != source) {
+    std::cerr << "FAIL: session seed " << seed << " received bytes differ from the source\n";
+    ok = false;
+  }
+  if (ok && mode == Mode::kPaced && total > 256 * 1024 && pacer.rate() <= PacerConfig{}.start_rate) {
+    std::cerr << "FAIL: session seed " << seed << " pacer never grew on a clear path\n";
+    ok = false;
+  }
+  sender.reset();
+  return ok;
+}
+
+// Đổi máy nhận thì pacer học lại từ đầu; cùng máy thì giữ những gì đã học.
+bool RemoteChangeResets(const std::filesystem::path& root) {
+  namespace ft = crossdesk::file_transfer;
+  std::filesystem::create_directories(root);
+  const auto path = root / "remote.bin";
+  std::ofstream(path, std::ios::binary).write("x", 1);
+  ft::Session session([](const char*, const char*, size_t) { return 0; }, nullptr, ft::Options{});
+  if (!session.Start(path, "remote.bin")) return false;
+  TransferPacer pacer;
+  std::string paced_remote;
+  ft::StartPacedFile(pacer, paced_remote, "remote-a", session, 1'000);
+  uint64_t sent = 0;
+  int64_t now = 1'000;
+  for (int i = 0; i < 400; ++i, now += 10) {
+    sent += 16 * 1024;
+    pacer.OnProgress(sent, sent - 16 * 1024, now);
+  }
+  const uint64_t learned = pacer.rate();
+  ft::StartPacedFile(pacer, paced_remote, "remote-a", session, now + 10);
+  const bool kept = pacer.rate() == learned;
+  ft::StartPacedFile(pacer, paced_remote, "remote-b", session, now + 20);
+  const bool reset = pacer.rate() == PacerConfig{}.start_rate && paced_remote == "remote-b";
+  if (!kept || !reset || learned <= PacerConfig{}.start_rate) {
+    std::cerr << "FAIL: remote change handling (learned=" << learned << " kept=" << kept << " reset=" << reset << ")\n";
+    return false;
+  }
+  return true;
+}
+
+std::string ReadSource(const char* relative) {
+  // Đi ngược từ thư mục chạy test lên gốc repo để đọc mã nguồn thật.
+  for (auto dir = std::filesystem::current_path(); !dir.empty(); dir = dir.parent_path()) {
+    const auto file = dir / relative;
+    if (std::filesystem::exists(dir / "xmake.lua") && std::filesystem::exists(file)) {
+      std::ifstream stream(file, std::ios::binary);
+      return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    }
+    if (dir == dir.parent_path()) break;
+  }
+  return {};
+}
+
+// Worker gửi file của app phải đặt trần trước lần Pump đầu và cập nhật sau mỗi lần Pump; thiếu một
+// trong hai thì phần mô phỏng ở trên vẫn qua mà app thật lại gửi không điều tốc.
+bool WorkerUsesPacing() {
+  const std::string source = ReadSource("apps/desktop/src/gui/features/file_transfer/file_transfer_manager.cpp");
+  const auto body_start = source.find("void FileTransferManager::ProcessQueue(");
+  if (source.empty() || body_start == std::string::npos) {
+    std::cerr << "FAIL: could not read FileTransferManager::ProcessQueue\n";
+    return false;
+  }
+  const auto body_end = source.find("\n}\n", body_start);
+  const std::string body = source.substr(body_start, body_end - body_start);
+  const auto start = body.find("file_transfer::StartPacedFile(");
+  const auto loop = body.find("do {", start == std::string::npos ? 0 : start);
+  const auto pump = body.find("session->Pump();", loop == std::string::npos ? 0 : loop);
+  const auto pace = body.find("file_transfer::PaceSend(", pump == std::string::npos ? 0 : pump);
+  const auto loop_end = body.find("} while (true);", pump == std::string::npos ? 0 : pump);
+  if (start == std::string::npos || loop == std::string::npos || pump == std::string::npos ||
+      pace == std::string::npos || loop_end == std::string::npos || pace > loop_end) {
+    std::cerr << "FAIL: the send worker no longer paces (StartPacedFile before the loop, PaceSend after each Pump)\n";
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+int main() {
+  const bool long_mode = LongMode();
+  const uint64_t simulated = long_mode ? 3000 : 150;
+  const uint64_t sessions = long_mode ? 200 : 20;
+  int failures = 0;
+  for (uint64_t seed = 1; seed <= simulated; ++seed)
+    if (!SimulatedSeed(seed)) ++failures;
+  if (!long_mode)
+    for (const uint64_t seed : kCorpus)
+      if (!SimulatedSeed(seed)) ++failures;
+  if (!IdleResetHolds()) ++failures;
+  if (!AppLimitedHolds()) ++failures;
+  if (!WorkerUsesPacing()) ++failures;
+  std::error_code ec;
+  const auto root = std::filesystem::temp_directory_path() / ("crossdesk-pacer-test-" + std::to_string(std::random_device{}()));
+  for (uint64_t seed = 1; seed <= sessions; ++seed)
+    if (!SessionSeed(seed, root)) ++failures;
+  if (!RemoteChangeResets(root / "remote")) ++failures;
+  std::filesystem::remove_all(root, ec);
+  if (failures) {
+    std::cerr << "transfer_pacer_test: " << failures << " failing seeds\n";
+    return 1;
+  }
+  const uint64_t corpus = long_mode ? 0 : std::size(kCorpus);
+  std::cout << "transfer_pacer_test: " << simulated + corpus << " simulated paths, " << sessions << " session seeds\n";
+  std::cout << "transfer_pacer_test passed\n";
+  return 0;
+}
