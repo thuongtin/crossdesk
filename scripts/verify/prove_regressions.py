@@ -102,6 +102,8 @@ STILL_FRAME_REFRESH = "apps/desktop/src/screen_capturer/still_frame_refresh.h"
 SCREEN_CAPTURER = "apps/desktop/src/screen_capturer/screen_capturer.h"
 DXGI_CAPTURER = "apps/desktop/src/platform/windows/screen_capturer/screen_capturer_dxgi.cpp"
 WGC_PLUGIN_CAPTURER = "apps/desktop/src/platform/windows/screen_capturer/wgc_plugin_capturer.h"
+WGC_CAPTURER = "apps/desktop/src/platform/windows/screen_capturer/screen_capturer_wgc.cpp"
+WGC_SESSION = "apps/desktop/src/platform/windows/screen_capturer/wgc_session_impl.cpp"
 PEER_DATA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp"
 LAN_START_BITRATE = "apps/desktop/src/network/lan/lan_start_bitrate.h"
 LAN_RUNTIME = "apps/desktop/src/gui/runtime/lan_runtime.cpp"
@@ -660,6 +662,16 @@ SCENARIOS = [
     ("cpp/still_frame_refresh_test", 17, "old WGC plugin without the refresh export called anyway",
      [replace(WGC_PLUGIN_CAPTURER, "if (still_refresh_fn_) still_refresh_fn_(impl_);", "still_refresh_fn_(impl_);")],
      None),
+    ("cpp/still_frame_refresh_test", 17, "WGC refresh that reads session flags while the backend is stopping",
+     [replace(WGC_CAPTURER, "  still_refresh_requested_.store(true);\n  FrameAvailable();\n",
+              "  for (auto& session : sessions_) {\n"
+              "    if (session.running_ && !session.paused_) session.session_->RefreshStillFrame();\n"
+              "  }\n  FrameAvailable();\n")], None),
+    ("cpp/still_frame_refresh_test", 17, "WGC sampling thread that never applies the refresh request",
+     [replace(WGC_CAPTURER, "        if (refresh_still) session.session_->RefreshStillFrame();\n", "")], None),
+    ("cpp/still_frame_refresh_test", 17, "WGC session refresh that wakes a paused session",
+     [replace(WGC_SESSION, "  if (!is_running_ || is_paused_ || repeat_after_ == std::chrono::steady_clock::time_point{}) return;\n",
+              "  if (repeat_after_ == std::chrono::steady_clock::time_point{}) return;\n")], None),
     ("cpp/still_frame_refresh_test", 17, "RefreshStillFrame inserted before older ScreenCapturer virtuals",
      [replace(SCREEN_CAPTURER, "  virtual void RefreshStillFrame() {}\n};", "};"),
       replace(SCREEN_CAPTURER, "  virtual const char* CaptureMethod() const { return \"\"; }\n",

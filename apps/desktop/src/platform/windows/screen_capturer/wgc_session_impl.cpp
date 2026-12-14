@@ -504,8 +504,8 @@ void WgcSessionImpl::ReadFrameLocked(
 
 void WgcSessionImpl::RefreshStillFrame() {
   std::lock_guard<std::mutex> lock(lock_);
-  // Chỉ phiên đang giữ một khung mới có gì để gửi lại.
-  if (repeat_after_ == std::chrono::steady_clock::time_point{}) return;
+  // Chỉ phiên đang chạy, không tạm dừng và đang giữ một khung mới có gì để gửi lại.
+  if (!is_running_ || is_paused_ || repeat_after_ == std::chrono::steady_clock::time_point{}) return;
   last_change_ = std::chrono::steady_clock::now();
   repeat_after_ = last_change_;
 }

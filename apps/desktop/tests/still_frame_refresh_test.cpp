@@ -310,6 +310,45 @@ bool CapturersUsePolicy() {
   return ok;
 }
 
+// Thân một hàm, từ chữ ký tới dấu } đóng ở đầu dòng; rỗng nếu không thấy.
+std::string FunctionBody(const std::string& source, const char* signature) {
+  const auto start = source.find(signature);
+  if (start == std::string::npos) return {};
+  const auto end = source.find("\n}\n", start);
+  return end == std::string::npos ? std::string{} : source.substr(start, end - start);
+}
+
+// Luồng thiết bị gọi RefreshStillFrame trong lúc luồng quản lý có thể đang Stop backend WGC
+// (trở về từ secure desktop, nhận màn hình ảo). Nó chỉ được để lại yêu cầu; luồng sampling,
+// thứ mà Stop chờ xong mới đổi danh sách phiên, mới chạm tới các phiên.
+bool WgcRefreshStaysOnSamplingThread() {
+  const char* file = "apps/desktop/src/platform/windows/screen_capturer/screen_capturer_wgc.cpp";
+  const std::string source = ReadSource(file);
+  if (!Expect(!source.empty(), std::string("cannot read ") + file)) return false;
+  bool ok = true;
+  const std::string entry = FunctionBody(source, "void ScreenCapturerWgc::RefreshStillFrame() {");
+  ok &= Expect(entry.find("still_refresh_requested_.store(true);") != std::string::npos,
+               "WGC RefreshStillFrame must only post a request");
+  ok &= Expect(!entry.empty() && entry.find("sessions_") == std::string::npos &&
+                   entry.find("running_") == std::string::npos &&
+                   entry.find("paused_") == std::string::npos,
+               "WGC RefreshStillFrame reads session state outside the sampling thread");
+  const auto thread = source.find("sampling_thread_ = std::thread(");
+  const auto take = source.find("still_refresh_requested_.exchange(false)", thread);
+  const auto apply = source.find("session.session_->RefreshStillFrame();", thread);
+  const auto sample = source.find("session.session_->Sample(fps, pointer_changed)", thread);
+  ok &= Expect(thread != std::string::npos && take != std::string::npos && apply != std::string::npos &&
+                   sample != std::string::npos && take < apply && apply < sample,
+               "WGC sampling thread must take the refresh request before sampling the sessions");
+  const char* session_file = "apps/desktop/src/platform/windows/screen_capturer/wgc_session_impl.cpp";
+  const std::string session_body =
+      FunctionBody(ReadSource(session_file), "void WgcSessionImpl::RefreshStillFrame() {");
+  ok &= Expect(session_body.find("std::lock_guard<std::mutex> lock(lock_);") != std::string::npos &&
+                   session_body.find("!is_running_ || is_paused_") != std::string::npos,
+               "WgcSessionImpl::RefreshStillFrame must skip stopped or paused sessions under its lock");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -318,6 +357,7 @@ int main() {
   ok &= SeededTimelines(long_mode ? 500 : 40);
   ok &= LegacyCadenceIsRejected();
   ok &= CapturersUsePolicy();
+  ok &= WgcRefreshStaysOnSamplingThread();
   if (!ok) return 1;
   std::cout << "still_frame_refresh_test passed\n";
   return 0;

@@ -70,6 +70,8 @@ class ScreenCapturerWgc : public ScreenCapturer,
 
   std::atomic_bool running_{false};
   std::atomic_bool refresh_pointer_{false};
+  // Viewer vừa quay lại; luồng sampling gửi lại khung đang giữ của các phiên đang chạy.
+  std::atomic_bool still_refresh_requested_{false};
   std::atomic_bool inited_{false};
 
   int fps_ = 60;
