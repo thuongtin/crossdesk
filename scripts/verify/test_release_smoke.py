@@ -203,6 +203,19 @@ class WaitForTest(unittest.TestCase):
         self.assertEqual(reported_at["controller"], first, "a later poll moved the first sighting")
         self.assertGreater(reported_at["host"], first)
 
+    def test_records_when_each_finished_app_first_exited(self):
+        instances = {"host": FakeInstance(report={"state": "running"}),
+                     "controller": FakeInstance(report={"state": "passed"}, status="exit code 0")}
+        exited_at = {}
+        before = time.monotonic()
+        smoke.wait_for(instances, lambda found: False, 0.05, None, {}, exited_at)
+        self.assertEqual(set(exited_at), {"controller"})
+        first, status = exited_at["controller"]
+        self.assertEqual(status, "exit code 0")
+        self.assertTrue(before <= first <= time.monotonic())
+        smoke.wait_for(instances, lambda found: False, 0.05, None, {}, exited_at)
+        self.assertEqual(exited_at["controller"][0], first, "a later poll moved the first sighting")
+
 
 class ExitingInstance(FakeInstance):
     """Bản giả còn chạy thêm vài lần hỏi rồi mới có trạng thái thoát cuối."""
@@ -278,6 +291,17 @@ class AwaitExitsTest(unittest.TestCase):
                      "controller": TimedInstance("exit code 0", {}, 0, 0.2)}
         self.assertEqual(smoke.await_exits(instances, 1.0, {"host": now, "controller": now - 0.5}), [])
 
+    def test_exit_seen_while_waiting_counts_from_when_it_was_seen(self):
+        # Bên điều khiển đã thoát với mã 0 trước khi bước kiểm thoát bắt đầu. Thoát 1,5 giây sau báo cáo
+        # của nó là quá hạn 1 giây, dù lúc bước này hỏi thì trạng thái thoát trông vẫn sạch.
+        now = time.monotonic()
+        instances = {"host": ExitingInstance("exit code 0"), "controller": ExitingInstance("exit code 0")}
+        reported = {"host": now, "controller": now - 2.0}
+        self.assertEqual(smoke.await_exits(instances, 1.0, reported, {"controller": (now - 0.5, "exit code 0")}),
+                         ["controller: still running 1.0s after its final report"])
+        self.assertEqual(smoke.await_exits(instances, 1.0, reported, {"controller": (now - 1.5, "exit code 0")}),
+                         [])
+
 
 class RunTest(unittest.TestCase):
     """run() với app giả: cả hai báo "passed", chỉ cách app thoát là khác nhau."""
@@ -335,6 +359,23 @@ class RunTest(unittest.TestCase):
             _, problems = smoke.run(self.root / "crossdesk", work, self.root / "out", 60, 90)
         self.assertEqual(problems, ["controller: still running 1.0s after its final report"])
         self.assertTrue(all(fake.stopped for fake in created.values()), "an instance was left running")
+
+    def test_app_that_exits_late_while_the_other_still_works_fails(self):
+        # Bên điều khiển báo xong ngay, thoát lúc 0,5 giây (quá hạn 0,3 của nó) nhưng trước khi host báo
+        # xong lúc 0,8 giây. Lúc bước kiểm thoát bắt đầu thì nó đã thoát với mã 0, nên chỉ thời điểm thấy
+        # nó thoát mới lộ ra việc quá hạn.
+        created = {}
+        reports = passing_reports()
+        timing = {"host": (0.8, 0.85), "controller": (0, 0.5)}
+
+        def instance(role, *_):
+            created[role] = TimedInstance("exit code 0", reports[role], *timing[role])
+            return created[role]
+
+        work = Path(tempfile.mkdtemp(dir=self.root))
+        with mock.patch.object(smoke, "EXIT_GRACE", 0.3), mock.patch.object(smoke, "Instance", side_effect=instance):
+            _, problems = smoke.run(self.root / "crossdesk", work, self.root / "out", 60, 90)
+        self.assertEqual(problems, ["controller: still running 0.3s after its final report"])
 
 
 class FakePowerShell:
@@ -489,9 +530,9 @@ class MainTest(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def main(self, binary=None):
+    def main(self, binary=None, work_root=None):
         argv = ["--binary", str(binary or self.binary), "--out", str(self.root / "out"), "--work-root",
-                str(self.work), "--report", str(self.report), "--version", "v9.9.9-1-20991231"]
+                str(work_root or self.work), "--report", str(self.report), "--version", "v9.9.9-1-20991231"]
         output = io.StringIO()
         with saved_signal_handlers(), contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
             code = smoke.main(argv)
@@ -556,6 +597,34 @@ class MainTest(unittest.TestCase):
             code, _, _ = self.main()
         self.assertEqual(code, 0)
         self.assertFalse(self.work.exists())
+
+    @SMOKE_PLATFORM
+    def test_relative_work_root_reaches_the_apps_as_an_absolute_path(self):
+        # App từ chối hồ sơ kiểm thử có đường dẫn tương đối. Python 3.9-3.11 trả về đường dẫn tương đối
+        # từ mkdtemp khi dir tương đối (3.12 thì không), nên bản giả bên dưới giữ cách cũ trên mọi bản Python.
+        real_mkdtemp = tempfile.mkdtemp
+        seen = []
+
+        def old_mkdtemp(prefix=None, dir=None):
+            path = real_mkdtemp(prefix=prefix, dir=dir)
+            return path if dir is None or os.path.isabs(dir) else os.path.relpath(path)
+
+        def fake_run(binary, work, out, min_frames, deadline):
+            seen.append(Path(work))
+            return passing_reports(), []
+
+        previous = os.getcwd()
+        os.chdir(self.root)
+        try:
+            with self.firewall(), mock.patch.object(smoke, "run", side_effect=fake_run), \
+                    mock.patch.object(smoke.tempfile, "mkdtemp", side_effect=old_mkdtemp):
+                code, _, _ = self.main(work_root=self.work.name)
+        finally:
+            os.chdir(previous)
+        self.assertEqual(code, 0)
+        self.assertTrue(seen[0].is_absolute(), seen[0])
+        self.assertEqual(seen[0].parent.resolve(), self.work.resolve())
+        self.assert_work_root_untouched()
 
     @unittest.skipUnless(sys.platform == "darwin", "the macOS application firewall check")
     def test_macos_refuses_to_listen_behind_the_application_firewall(self):

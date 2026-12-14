@@ -404,10 +404,12 @@ def describe(report):
             f"rounds, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
 
-def wait_for(instances, predicate, timeout, focus_pids, reported_at=None):
+def wait_for(instances, predicate, timeout, focus_pids, reported_at=None, exited_at=None):
     """Chờ tới khi predicate(reports) đúng; kiểm app không thoát sớm và không giành focus.
 
-    Có reported_at thì ghi vào đó thời điểm đầu tiên thấy báo cáo cuối của từng bên.
+    Có reported_at thì ghi vào đó thời điểm đầu tiên thấy báo cáo cuối của từng bên. Có exited_at thì ghi
+    (thời điểm, trạng thái thoát) lần đầu thấy bên đã báo xong thoát ra, để bước kiểm thoát biết bên xong
+    trước có thoát kịp hạn của nó trong lúc bên kia còn chạy hay không.
     """
     deadline = time.monotonic() + timeout
     while True:
@@ -424,6 +426,8 @@ def wait_for(instances, predicate, timeout, focus_pids, reported_at=None):
             report = reports[role]
             if status is not None and (report is None or report.get("state") not in FINAL_STATES):
                 raise SmokeFailure(f"{role} exited before finishing ({status}); last report: {describe(report)}")
+            if status is not None and exited_at is not None:
+                exited_at.setdefault(role, (time.monotonic(), status))
         if focus_pids is not None:
             front = frontmost_pid()
             if front is not None and front in focus_pids():
@@ -433,31 +437,32 @@ def wait_for(instances, predicate, timeout, focus_pids, reported_at=None):
         time.sleep(POLL_SECONDS)
 
 
-def await_exits(instances, grace, reported_at=None):
+def await_exits(instances, grace, reported_at=None, exited_at=None):
     """Chờ app tự thoát sau báo cáo cuối; trả về vấn đề của bên còn chạy hoặc thoát không sạch.
 
     Báo cáo "passed" chỉ nói driver đã xong việc. App crash lúc tắt (giải phóng thiết bị, đóng phiên)
     hay treo tới mức phải giết vẫn là bản phát hành hỏng, nên mã thoát khác 0 cũng làm trượt lượt chạy.
     Mỗi bên có grace giây tính từ lúc thấy báo cáo cuối của chính nó (reported_at; thiếu thì tính từ bây
     giờ). Bên điều khiển thường xong trước, host còn chờ nó ngắt phiên; tính chung từ báo cáo sau cùng thì
-    bên xong trước được thêm cả quãng chờ đó.
+    bên xong trước được thêm cả quãng chờ đó. Lần thoát đã thấy trong lúc chờ bên kia (exited_at) được tính
+    theo lúc thấy nó, nên bên thoát quá hạn trước khi bước này bắt đầu vẫn trượt.
     """
     start = time.monotonic()
     limits = {role: (reported_at or {}).get(role, start) + grace for role in instances}
-    statuses = {}
-    while len(statuses) < len(instances):
+    seen = dict(exited_at or {})
+    while len(seen) < len(instances):
         now = time.monotonic()
         for role, instance in instances.items():
-            if role not in statuses:
+            if role not in seen:
                 status = instance.exit_status()
                 if status is not None or now >= limits[role]:
-                    statuses[role] = status
-        if len(statuses) < len(instances):
+                    seen[role] = (now, status)
+        if len(seen) < len(instances):
             time.sleep(POLL_SECONDS)
     problems = []
     for role in instances:
-        status = statuses[role]
-        if status is None:
+        when, status = seen[role]
+        if status is None or when > limits[role]:
             problems.append(f"{role}: still running {grace}s after its final report")
         elif status != "exit code 0":
             problems.append(f"{role}: {status} after its final report")
@@ -497,15 +502,15 @@ def run(binary, work, out, min_frames, deadline):
                     raise SmokeFailure(f"host never listened ({host.get('failure') or 'no failure reported'}); "
                                        f"last report: {describe(reports['host'])}")
             instances[role] = Instance(role, binary, profile, role_work, out)
-        reported_at = {}
+        reported_at, exited_at = {}, {}
         reports = wait_for(instances, lambda found: all((report or {}).get("state") in FINAL_STATES
                                                         for report in found.values()),
-                           deadline + HARD_MARGIN, focus_pids, reported_at)
+                           deadline + HARD_MARGIN, focus_pids, reported_at, exited_at)
         # Hai bên đã xong thì app phải tự thoát sạch (driver đặt exit_); bên nào chưa xong thì vấn đề
         # trạng thái bên dưới đã đủ, không chờ thêm.
         exit_problems = []
         if all((report or {}).get("state") in FINAL_STATES for report in reports.values()):
-            exit_problems = await_exits(instances, EXIT_GRACE, reported_at)
+            exit_problems = await_exits(instances, EXIT_GRACE, reported_at, exited_at)
     finally:
         for instance in instances.values():
             instance.stop()
@@ -574,7 +579,9 @@ def main(argv=None):
         out = Path(args.out) if args.out else Path(tempfile.mkdtemp(prefix="crossdesk-release-smoke-"))
         out.mkdir(parents=True, exist_ok=True)
         # --work-root có thể đã chứa thứ khác: lượt chạy chỉ xoá thư mục con do chính nó tạo (mkdtemp, 0700).
-        parent = Path(args.work_root) if args.work_root else None
+        # Đổi sang đường dẫn tuyệt đối trước: Python 3.9-3.11 trả về đường dẫn tương đối khi dir tương đối,
+        # còn app từ chối hồ sơ kiểm thử có đường dẫn tương đối.
+        parent = Path(os.path.abspath(args.work_root)) if args.work_root else None
         if parent is not None and not parent.exists():
             parent.mkdir(parents=True)
             created_parent = parent
