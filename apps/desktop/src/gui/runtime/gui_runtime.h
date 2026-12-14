@@ -349,6 +349,11 @@ class GuiRuntime : protected gui_detail::GuiState {
   void WaitForSessionCleanup();
   std::shared_ptr<RemoteSession> FindRemoteSession(
       const std::string& remote_id);
+  // Như FindRemoteSession nhưng bỏ qua phiên ứng dụng tự mở (StartMode::hidden). Giao diện dùng hàm
+  // này; chỉ chỗ người dùng xin kết nối mới được nhận phiên đó làm phiên của họ.
+  std::shared_ptr<RemoteSession> FindShownSession(const std::string& remote_id);
+  // Luồng giao diện: thiết bị chỉ có kết nối do ứng dụng tự mở.
+  bool OnlyHiddenSession(const std::string& remote_id);
   // UI thread: send mapped mouse/keyboard input to the current control target,
   // or every connected session while that target leads DeskHub group control.
   void SendRemoteInput(RemoteAction action, float wheel_delta = 0, bool precise_scroll = false);

@@ -17,4 +17,10 @@ struct SessionStartMode {
   void Share(const SessionStartMode& request) { hidden = hidden && request.hidden; }
 };
 
+// Thiết bị chỉ có kết nối do ứng dụng tự mở, người dùng chưa xin kết nối nào. Yêu cầu đang chờ phiên cũ
+// dọn xong, nếu có, quyết định phiên kế tiếp; phiên cũ lúc đó đang đóng nên không tính nữa.
+inline bool OnlyHidden(const SessionStartMode* waiting, bool session_exists, bool session_shown) {
+  return waiting ? waiting->hidden : session_exists && !session_shown;
+}
+
 }  // namespace crossdesk::gui_detail

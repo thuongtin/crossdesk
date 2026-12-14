@@ -13,7 +13,8 @@ của lệnh đó chạy với thư mục cấu hình tạm và không gửi gó
 
 Phần của ứng dụng desktop có cổng riêng: lời văn của hộp thoại ở mọi trạng thái và mọi ngôn ngữ, phiên
 nền không bao giờ hiện như kết nối của người dùng, và cỡ thông điệp tin cậy. Nó không cần Slint nên
-chạy được trên cả ba máy.
+chạy được trên cả ba máy. Danh sách thiết bị và DeskHub cần cả cửa sổ để chạy, nên cổng đọc mã của
+chúng: mọi lần tìm phiên ở đó phải bỏ qua phiên nền, trừ những dòng đã liệt kê.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -44,6 +45,33 @@ DESKTOP_TEST = "apps/desktop/tests/wake_desktop_test.cpp"
 DESKTOP_INCLUDES = ("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization", "libs/wire/include")
 DESKTOP_LIBRARIES = {"darwin": ["-framework", "CoreFoundation"]}
 DESKTOP_MARKER = "wake desktop: dialog texts, hidden sessions and message sizes passed"
+APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
+# Những hàm vẽ danh sách thiết bị và DeskHub, hoặc làm việc người dùng bấm ở đó. Phiên ứng dụng tự mở để
+# nhờ đánh thức không phải của người dùng, nên mỗi lần tìm phiên ở đây phải qua FindShownSession, trừ các
+# dòng dưới: hoặc người dùng đang xin kết nối, hoặc chỉ lấy tên máy, hoặc chỉ dành cho kết nối bằng IP.
+SHOWN_LOOKUPS = {
+    "void GuiApplication::SyncMainWindow()": (),
+    "bool GuiApplication::ImportGalleryRecent(": (),
+    "void GuiApplication::CloseGalleryWindow()": (),
+    "void GuiApplication::GalleryAction(": ("if (auto props = FindRemoteSession(id);\n"
+                                            "              props && props->connection_auth_.Get().password_required)",),
+    "void GuiApplication::SyncGallery()": (
+        "auto controlled = FindRemoteSession(ui_->gallery_control_id);",
+        "device.endpoint.empty() ? nullptr : FindRemoteSession(",
+        "device.remote_id = id;\n    const auto props = FindRemoteSession(id);",
+        "if (const auto active = FindRemoteSession(operation.id)) {",
+        'operation.action == "connect" ? FindRemoteSession(operation.id)',
+        "{.background = true});\n          props = FindRemoteSession(operation.id);",
+        "operation.session = FindRemoteSession(operation.id);",
+    ),
+}
+TRANSPORT_ENDS = (
+    ("apps/desktop/src/gui/runtime/connection_runtime.cpp", "void GuiRuntime::CloseRemoteSession("),
+    ("apps/desktop/src/gui/runtime/connection_runtime.cpp", "void GuiRuntime::CloseConnectionPeer("),
+    ("apps/desktop/src/gui/runtime/session_resume_runtime.cpp", "void GuiRuntime::ReleaseResumePeer("),
+)
+# Đóng DeskHub hay ngắt các máy đang chọn không được kết thúc lượt đánh thức đang nhờ một trong số đó.
+DISCONNECT_SHOWN = ("void GuiApplication::CloseGalleryWindow()", "void GuiApplication::GalleryAction(")
 
 
 def find_tools():
@@ -85,6 +113,38 @@ def check_cli(compiler, root, sources, includes, directory):
     return [f"{CLI_TEST}: exit {result.returncode}"] + (result.stdout + result.stderr).strip().splitlines()[:10]
 
 
+def hidden_session_problems(text):
+    """Chỗ danh sách thiết bị hoặc DeskHub coi phiên ứng dụng tự mở là kết nối của người dùng."""
+    problems = []
+    for signature, allowed in SHOWN_LOOKUPS.items():
+        name = signature.split("::")[1].split("(")[0]
+        body = gates.function_body(text, signature)
+        if not body:
+            problems.append(f"{APPLICATION}: cannot find {name}")
+            continue
+        for line in allowed:
+            if body.count(line) != 1:
+                problems.append(f"{name}: expected one `{' '.join(line.split())}`, found {body.count(line)}")
+            body = body.replace(line, "")
+        if "FindRemoteSession(" in body:
+            problems.append(f"{name}: look up sessions with FindShownSession, or list the line in SHOWN_LOOKUPS")
+        if signature in DISCONNECT_SHOWN and " DisconnectSession(" in body:
+            problems.append(f"{name}: disconnect with DisconnectShownSession, a wake request may use the session")
+        if "pending_reconnects_.count(id)" in body:
+            problems.append(f"{name}: a queued reconnect can belong to a wake request, check mode.hidden")
+    return problems
+
+
+def lost_transport_problems(root):
+    """Chỗ bỏ một kết nối mà không báo cho bộ đánh thức: nó sẽ giữ con trỏ tới kết nối đã huỷ."""
+    problems = []
+    for path, signature in TRANSPORT_ENDS:
+        body = gates.function_body((root / path).read_text(encoding="utf-8"), signature)
+        if not body or "wake_->OnTransportGone(" not in body:
+            problems.append(f"{path}: {signature.split('::')[1]}...) must report the lost transport to wake_")
+    return problems
+
+
 @gate("wake-packets", 16)
 def gate_wake_packets(context):
     root = context.root / WAKE_DIR
@@ -121,19 +181,21 @@ def gate_wake_packets(context):
 @gate("wake-desktop", 16)
 def gate_wake_desktop(context):
     root = context.root
+    problems = hidden_session_problems((root / APPLICATION).read_text(encoding="utf-8"))
+    problems += lost_transport_problems(root)
     compiler, include = find_tools()
     if not compiler:
-        return [include]
+        return [*problems, include]
     with tempfile.TemporaryDirectory(prefix="crossdesk-verify-wake-") as directory:
         binary = Path(directory) / ("desktop.exe" if os.name == "nt" else "desktop")
         includes = [root / WAKE_DIR / "include", *(root / item for item in DESKTOP_INCLUDES), include]
         error = gates.compile_cxx(compiler, [root / DESKTOP_TEST], binary, includes,
                                   libraries=DESKTOP_LIBRARIES.get(sys.platform, ()))
         if error:
-            return [f"cannot build {DESKTOP_TEST}: {error}"]
+            return [*problems, f"cannot build {DESKTOP_TEST}: {error}"]
         result = subprocess.run([str(binary)], capture_output=True, text=True, encoding="utf-8",
                                 errors="replace", timeout=120, stdin=subprocess.DEVNULL)
     if result.returncode == 0 and DESKTOP_MARKER in result.stdout.splitlines():
-        return []
+        return problems
     lines = (result.stdout + result.stderr).strip().splitlines()
-    return [f"{DESKTOP_TEST}: exit {result.returncode}"] + lines[:10]
+    return [*problems, f"{DESKTOP_TEST}: exit {result.returncode}"] + lines[:10]

@@ -21,6 +21,7 @@ namespace {
 
 using crossdesk::DescribeWake;
 using crossdesk::WakeDialogView;
+using crossdesk::gui_detail::OnlyHidden;
 using crossdesk::gui_detail::SessionStartMode;
 using crossdesk::gui_detail::WakeSessionFacts;
 using crossdesk::gui_detail::WakeSessionState;
@@ -203,6 +204,14 @@ void CheckStartMode() {
       Check(shared.hidden == (first.hidden && second.hidden),
             "a session the user also asked for must become visible");
     }
+  // Đóng DeskHub giữ lại thiết bị chỉ có phiên ẩn. Yêu cầu đang chờ thắng phiên cũ đang đóng.
+  for (const auto& waiting : {window, wall, wake})
+    for (int bits = 0; bits < 4; ++bits)
+      Check(OnlyHidden(&waiting, (bits & 1) != 0, (bits & 2) != 0) == waiting.hidden,
+            "the queued request decides whose connection this is");
+  Check(OnlyHidden(nullptr, true, false), "a session only a wake request uses is not the user's");
+  Check(!OnlyHidden(nullptr, true, true), "a session the user sees is the user's");
+  Check(!OnlyHidden(nullptr, false, false), "a device without any connection has nothing hidden to keep");
 }
 
 void CheckSessionState() {

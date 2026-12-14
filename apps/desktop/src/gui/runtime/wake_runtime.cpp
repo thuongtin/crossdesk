@@ -170,6 +170,8 @@ void GuiRuntime::CloseWakeSession(const std::string& id) {
   if (const auto pending = pending_reconnects_.find(id);
       pending != pending_reconnects_.end() && pending->second.mode.hidden)
     CancelPendingConnection(id);
+  if (const auto error = reconnect_errors_.find(id); error != reconnect_errors_.end() && error->second.mode.hidden)
+    reconnect_errors_.erase(error);
   const auto session = FindRemoteSession(id);
   // Trong lúc chờ, người dùng đã tự kết nối tới máy này thì phiên là của họ.
   if (!session || session->ShownToUser()) return;

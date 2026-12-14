@@ -902,6 +902,18 @@ std::shared_ptr<GuiRuntime::RemoteSession> GuiRuntime::FindRemoteSession(
   return it->second;
 }
 
+std::shared_ptr<GuiRuntime::RemoteSession> GuiRuntime::FindShownSession(const std::string& remote_id) {
+  auto session = FindRemoteSession(remote_id);
+  return session && session->ShownToUser() ? session : nullptr;
+}
+
+bool GuiRuntime::OnlyHiddenSession(const std::string& remote_id) {
+  const auto waiting = pending_reconnects_.find(remote_id);
+  const auto session = FindRemoteSession(remote_id);
+  return gui_detail::OnlyHidden(waiting == pending_reconnects_.end() ? nullptr : &waiting->second.mode,
+                                session != nullptr, session && session->ShownToUser());
+}
+
 int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
                           bool remember_password, bool bypass_presence_check,
                           RemoteSession::StartMode mode) {
