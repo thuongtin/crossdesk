@@ -428,5 +428,36 @@ int main() {
                    !legacy_host.i.supports_capture_status,
                "legacy host information should not advertise capture status");
   crossdesk::FreeRemoteAction(legacy_host);
+
+  // Gợi ý nối lại phiên: chỉ gửi cho controller đã quảng bá supports_session_resume.
+  // Host info của bản cũ, mobile và upstream không có trường này nên đọc ra false, và
+  // host mới không gửi gì khác cho chúng.
+  ok &= Expect(static_cast<int>(crossdesk::ControlType::session_resume) == 1002,
+               "session resume wire value changed");
+  crossdesk::RemoteAction resume_hint{};
+  resume_hint.type = crossdesk::ControlType::session_resume;
+  crossdesk::RemoteAction parsed_resume_hint{};
+  ok &= Expect(resume_hint.to_json() == "{\"type\":1002}" &&
+                   parsed_resume_hint.from_json(resume_hint.to_json()) &&
+                   parsed_resume_hint.type == crossdesk::ControlType::session_resume,
+               "session resume hint round trip failed");
+  auto resume_viewer = crossdesk::MakeHostInformation(
+      "viewer", {}, false, "1.0.0", crossdesk::HostPlatform::MacOS);
+  ok &= Expect(!resume_viewer.i.supports_session_resume,
+               "host information should not advertise session resume by default");
+  resume_viewer.i.supports_session_resume = true;
+  crossdesk::RemoteAction parsed_resume_viewer{};
+  ok &= Expect(parsed_resume_viewer.from_json(resume_viewer.to_json()) &&
+                   parsed_resume_viewer.i.supports_session_resume,
+               "session resume capability should round trip");
+  crossdesk::FreeRemoteAction(parsed_resume_viewer);
+  crossdesk::FreeRemoteAction(resume_viewer);
+  crossdesk::RemoteAction legacy_viewer{};
+  ok &= Expect(legacy_viewer.from_json(
+                   "{\"type\":3,\"host_info\":{\"host_name\":\"legacy\","
+                   "\"display_num\":0,\"displays\":[],\"supports_capture_status\":true}}") &&
+                   !legacy_viewer.i.supports_session_resume,
+               "legacy controllers should not receive session resume hints");
+  crossdesk::FreeRemoteAction(legacy_viewer);
   return ok ? 0 : 1;
 }

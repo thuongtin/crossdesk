@@ -20114,6 +20114,36 @@
       "tr": "Tanılamayı kopyala",
       "he": "העתקת נתוני אבחון",
       "vi": "Sao chép thông tin chẩn đoán"
+    },
+    "连接已中断，正在尝试重新连接...": {
+      "zh-Hans": "连接已中断，正在尝试重新连接...",
+      "en": "Connection lost. Trying to reconnect...",
+      "ru": "Соединение потеряно. Попытка переподключения...",
+      "zh-Hant": "連線已中斷，正在嘗試重新連線...",
+      "ja": "接続が切断されました。再接続を試みています...",
+      "ko": "연결이 끊어졌습니다. 다시 연결하는 중...",
+      "de": "Verbindung unterbrochen. Neuer Verbindungsversuch...",
+      "fr": "Connexion perdue. Tentative de reconnexion...",
+      "es": "Se perdió la conexión. Intentando reconectar...",
+      "pt-BR": "Conexão perdida. Tentando reconectar...",
+      "tr": "Bağlantı kesildi. Yeniden bağlanmaya çalışılıyor...",
+      "he": "החיבור נותק. מנסה להתחבר מחדש...",
+      "vi": "Mất kết nối. Đang thử kết nối lại..."
+    },
+    "无法重新连接到远程设备。": {
+      "zh-Hans": "无法重新连接到远程设备。",
+      "en": "Could not reconnect to the remote device.",
+      "ru": "Не удалось переподключиться к удалённому устройству.",
+      "zh-Hant": "無法重新連線到遠端裝置。",
+      "ja": "リモートデバイスに再接続できませんでした。",
+      "ko": "원격 장치에 다시 연결할 수 없습니다.",
+      "de": "Die Verbindung zum Remote-Gerät konnte nicht wiederhergestellt werden.",
+      "fr": "Impossible de se reconnecter à l’appareil distant.",
+      "es": "No se pudo volver a conectar con el dispositivo remoto.",
+      "pt-BR": "Não foi possível reconectar ao dispositivo remoto.",
+      "tr": "Uzak cihaza yeniden bağlanılamadı.",
+      "he": "לא ניתן להתחבר מחדש למכשיר המרוחק.",
+      "vi": "Không thể kết nối lại với thiết bị từ xa."
     }
   },
   "desktop": {
@@ -20293,6 +20323,8 @@
     "signal_disconnected": "未连接服务器",
     "signal_reconnect": "重新连接",
     "signal_reconnecting": "正在重新连接...",
+    "session_resume_retrying": "连接已中断，正在尝试重新连接...",
+    "session_resume_failed": "无法重新连接到远程设备。",
     "signal_tls_cert_error": "服务器证书无效或已过期，正在自动重试",
     "p2p_connected": "对等连接已建立",
     "p2p_disconnected": "对等连接已断开",
@@ -21761,7 +21793,9 @@
       "远端 → 本机",
       "本机 → 远端",
       "CrossDesk 无法在当前位置自行更新（需要管理员密码），也不会索要密码。请打开“系统设置 > 通用 > 登录项与扩展”，在“允许在后台”中开启 CrossDesk，然后重试；也可以下载安装包并手动打开。",
-      "复制诊断信息"
+      "复制诊断信息",
+      "连接已中断，正在尝试重新连接...",
+      "无法重新连接到远程设备。"
     ],
     "android": [
       "切换应用时进入画中画",

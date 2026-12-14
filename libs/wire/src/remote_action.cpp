@@ -150,6 +150,7 @@ void ResetHostInfo(HostInfo& info) {
   info.file_clipboard_version = 0;
   info.rich_clipboard_formats = 0;
   info.supports_capture_status = false;
+  info.supports_session_resume = false;
   info.supports_cursor_image = false;
 }
 
@@ -395,6 +396,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
         object["video_codec"]["hevc_timeout_stream"] = action.vcs.hevc_timeout_stream;
       break;
     case ControlType::capture_status_request:
+    case ControlType::session_resume:
       break;
     case ControlType::capture_status:
       object["capture_status"] = {{"state", CaptureStateName(action.cps.state)}};
@@ -509,7 +511,8 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"file_clipboard_version", action.i.file_clipboard_version},
           {"rich_clipboard_formats", action.i.rich_clipboard_formats},
           {"supports_cursor_image", action.i.supports_cursor_image},
-          {"supports_capture_status", action.i.supports_capture_status}};
+          {"supports_capture_status", action.i.supports_capture_status},
+          {"supports_session_resume", action.i.supports_session_resume}};
       if (action.lock_on_disconnect.has_value()) {
         object["host_info"]["lock_on_disconnect"] = *action.lock_on_disconnect;
         if (action.other_controllers_connected) object["host_info"]["other_controllers_connected"] = true;
@@ -742,6 +745,7 @@ bool RemoteAction::FromJson(const std::string& json_string,
         break;
       }
       case ControlType::capture_status_request:
+      case ControlType::session_resume:
         break;
       case ControlType::capture_status:
         output.cps.state = CaptureStateFromName(
@@ -929,6 +933,8 @@ bool RemoteAction::FromJson(const std::string& json_string,
             host_info_object.value("supports_file_clipboard", false);
         output.i.supports_capture_status =
             host_info_object.value("supports_capture_status", false);
+        output.i.supports_session_resume =
+            host_info_object.value("supports_session_resume", false);
         output.i.file_clipboard_version = host_info_object.value("file_clipboard_version", 0);
         // Peer cũ không gửi khoá này; giá trị sai kiểu cũng về 0 (chỉ text).
         const auto rich_formats = host_info_object.find("rich_clipboard_formats");

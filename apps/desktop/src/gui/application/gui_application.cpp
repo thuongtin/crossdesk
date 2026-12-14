@@ -4300,6 +4300,7 @@ void GuiApplication::Tick() {
   if (!ui_->gallery_control_id.empty()) keyboard_.SendHeartbeat(false);
   ShareLocalCursorState();
 
+  TickSessionResumes();
   CloseDisconnectedSessions();
   UpdateLocalization();
   SyncMainWindow();
@@ -6582,7 +6583,8 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   stream->set_status_text(UiText(
           status == MiniRtcConnectionStatus::MiniRtcConnectionConnected
               ? std::string{}
-              : ConnectionStatusText(status, localization_language_index_)));
+              : SessionResumeText(*props, localization_language_index_)
+                    .value_or(ConnectionStatusText(status, localization_language_index_))));
   stream->set_receiving_text(UiText(
           waiting_for_frame
               ? FrameWaitText(frame_wait::Select(now_ticks - *view.frame_wait_since,
@@ -7655,7 +7657,7 @@ void GuiApplication::FinishHostProxySave(uint64_t request, bool accepted) {
 void GuiApplication::StopIdConnections() {
   // Never close or recreate the LAN manager, its sessions, or the local host
   // IPC proxy. The Windows SYSTEM process closes its own network peer.
-  if (!managed_host_frontend_) CloseConnectionPeer();
+  if (!managed_host_frontend_) CloseConnectionPeer(false);  // ID bị tắt hẳn, không hẹn quay lại.
   else announcements_.Reset();
 #ifdef _WIN32
   local_reconnect_deadline_ = 0;
@@ -8339,6 +8341,7 @@ void GuiApplication::CloseDisconnectedSessions() {
   // CloseRemoteSession drains transport callbacks and takes the session map
   // lock. Do this on the UI thread, outside both the callback and map lock.
   for (const auto& props : closed) {
+    if (UpdateSessionResume(props)) continue;  // Host báo sẽ quay lại: giữ cửa sổ và nối lại.
     if (props->polling_join_) PollIdJoin(props);
     if (props->join_error_) continue;
     if (props->remote_trust_rejected_) {

@@ -91,6 +91,7 @@ MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
 IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
 BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
+SESSION_RESUME = "apps/desktop/src/gui/runtime/session_resume.h"
 ICE_REWRITE = "apps/desktop/tests/ice_candidate_rewrite.h"
 STREAM_WINDOW = "apps/desktop/src/gui/ui/stream_window.slint"
 LOCALIZATION_DATA = "apps/desktop/src/gui/assets/localization/localization_data.h"
@@ -440,6 +441,28 @@ SCENARIOS = [
               "    return ForwardStats{admitted.delivered, admitted.delivered_bytes};\n")], None),
     ("cpp/udp_impairment_test", 5, "candidate rewrite that accepts a port outside 1..65535",
      [replace(ICE_REWRITE, "    if (mapped < 1 || mapped > 65535) return -1;\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume that shows the error at once instead of a grace period",
+     [replace(SESSION_RESUME, "    return phase_ == Phase::recovering && now < lost_at_ + policy_.grace_ms;\n",
+              "    return false;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that reconnects after the host disconnected the viewer",
+     [replace(SESSION_RESUME, "      if (link == Link::closed && !TakeHint(now)) {\n",
+              "      if (link == Link::closed && false) {\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that keeps retrying after the host rejected the password",
+     [replace(SESSION_RESUME, "    if (rejected) {\n      phase_ = Phase::gave_up;\n      return;\n    }\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume that retries past the 120 s window",
+     [replace(SESSION_RESUME, "    if (now >= deadline_) {\n", "    if (false) {\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that retries a password the user did not save",
+     [replace(SESSION_RESUME, "    if (!eligible_) {\n", "    if (false) {\n"),
+      replace(SESSION_RESUME, "      if (link == Link::failed && !eligible) {\n", "      if (false) {\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that retries without backoff",
+     [replace(SESSION_RESUME, "    next_attempt_at_ = now + Backoff();\n", "    next_attempt_at_ = now;\n")], None),
+    ("cpp/session_resume_test", 5, "session resume that replaces the peer before ICE can recover from Disconnected",
+     [replace(SESSION_RESUME, "now + (link == Link::disconnected ? policy_.settle_ms",
+              "now + (link == Link::disconnected ? 0")], None),
+    ("cpp/session_resume_test", 5, "session resume closed by a late report from a failed attempt peer",
+     [replace(SESSION_RESUME, "    if (attempts_ > 0) return;\n", "")], None),
+    ("cpp/session_resume_test", 5, "session resume that keeps retrying after the user closed the window",
+     [replace(SESSION_RESUME, "    in_flight_ = false;\n    phase_ = Phase::closed;\n  }\n", "    in_flight_ = false;\n  }\n")], None),
     ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
      [replace(BENCH_METRICS, "  if (!frames.empty()) metrics.max_gap_us = std::max(metrics.max_gap_us, "
               "observe_end_us - frames.back().at_us);\n", "")], None),

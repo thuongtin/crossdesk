@@ -13,6 +13,7 @@
 #include <deque>
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
@@ -205,6 +206,22 @@ class GuiRuntime : protected gui_detail::GuiState {
   void HandlePendingRejoins();
   void PollPendingIdJoins();
   void PollIdJoin(const std::shared_ptr<RemoteSession>& props);
+  // Tự nối lại phiên ID sau khi mất kết nối (session_resume_runtime.cpp), luồng UI.
+  void TickSessionResumes();
+  // Đưa trạng thái mới của phiên vào tracker; true khi cửa sổ phải ở lại để chờ nối lại.
+  bool UpdateSessionResume(const std::shared_ptr<RemoteSession>& props);
+  bool ResumeJoinFinished(const std::shared_ptr<RemoteSession>& props, MiniRtcJoinProgress phase);
+  // Chữ trạng thái khi phiên đang/đã thử nối lại; nullopt thì dùng chữ trạng thái thường.
+  static std::optional<std::string> SessionResumeText(const RemoteSession& props, int language);
+  bool ResumeEligible(const RemoteSession& props) const;
+  void StartResumeAttempt(const std::shared_ptr<RemoteSession>& props);
+  void ContinueResumeAttempt(const std::shared_ptr<RemoteSession>& props);
+  void ReleaseResumePeer(const std::shared_ptr<RemoteSession>& props);
+  void GiveUpResume(const std::shared_ptr<RemoteSession>& props);
+  // Host: báo các controller hiểu session_resume rằng peer sắp đóng và sẽ quay lại.
+  bool SendSessionResumeHints();
+  MiniRtcPeerPtr* CreateViewerPeer(RemoteSession& props);
+  static uint64_t NextJoinAttempt();
   void CancelPendingConnection(const std::string& remote_id);
   void HandlePendingPresenceProbe();
   void HandlePresenceProbeTimeout();
@@ -298,7 +315,8 @@ class GuiRuntime : protected gui_detail::GuiState {
 
   void CloseRemoteSession(std::shared_ptr<RemoteSession> props);
   void CloseAllRemoteSessions();
-  void CloseConnectionPeer();
+  // resume_hint: host sẽ quay lại (thoát, khởi động lại, tạo lại peer), không phải tắt hẳn ID.
+  void CloseConnectionPeer(bool resume_hint = true);
   void CloseServerController(const std::string& remote_id);
   void ResetRemoteSessionResources(std::shared_ptr<RemoteSession> props);
   void HandleSessionCleanup();

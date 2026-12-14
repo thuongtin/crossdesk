@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -41,6 +42,7 @@
 #include "runtime/net_traffic_stats_cache.h"
 #include "runtime/received_video_stats.h"
 #include "runtime/connection_auth_state.h"
+#include "runtime/session_resume.h"
 #include "runtime/unlock_exchange.h"
 #include "runtime/confirmed_video_frame_rate.h"
 
@@ -216,6 +218,12 @@ struct RemoteSession {
   bool join_handed_off_ = false;
   const char* join_error_ = nullptr;
   std::chrono::steady_clock::time_point join_started_{};
+  // Tự nối lại sau khi mất kết nối. Tracker, trạng thái đã thấy và việc huỷ peer cũ
+  // chỉ thuộc luồng UI; resume_hint_at_ do callback dữ liệu ghi khi host báo sắp quay lại.
+  auto_resume::Tracker resume_;
+  MiniRtcConnectionStatus resume_seen_status_ = MiniRtcConnectionStatus::MiniRtcConnectionClosed;
+  std::atomic<int64_t> resume_hint_at_{0};
+  std::shared_future<void> resume_peer_close_;
 
   // Written by the decode callback thread and consumed by the UI thread.
   std::mutex video_frame_mutex_;

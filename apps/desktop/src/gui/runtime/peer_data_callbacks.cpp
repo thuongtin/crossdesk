@@ -476,6 +476,12 @@ void PeerEventHandler::OnReceiveDataBuffer(
     }
     return;
   }
+  if (remote_action.type == ControlType::session_resume) {
+    // Host sắp đóng peer và sẽ quay lại: ghi nhận để lần Closed kế tiếp được nối lại.
+    if (viewer && source_id == viewer->control_data_label_)
+      viewer->resume_hint_at_.store(auto_resume::NowMs());
+    return;
+  }
   if (remote_action.type == ControlType::privacy_status) {
     if (auto props = runtime->FindRemoteSession(remote_id)) {
       if (source_id != props->control_data_label_) return;
@@ -748,6 +754,10 @@ void PeerEventHandler::OnReceiveDataBuffer(
             runtime->codec_status_controllers_.insert(remote_id);
           else
             runtime->codec_status_controllers_.erase(remote_id);
+          if (remote_action.i.supports_session_resume)
+            runtime->session_resume_controllers_.insert(remote_id);
+          else
+            runtime->session_resume_controllers_.erase(remote_id);
         }
       }
       LOG_DEBUG("Remote hostname: [{}]", host_name);

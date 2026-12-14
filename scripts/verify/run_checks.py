@@ -43,6 +43,7 @@ PYTHON_SUITES = ["scripts/release", ".github/scripts", "localization", "scripts"
 CPP_TESTS = [
     ("join_tracking_test", 5, [], "join_tracking_test passed"),
     ("frame_wait_hint_test", 5, ["apps/desktop/src/gui", "libs/wire/include"], "frame_wait_hint_test passed"),
+    ("session_resume_test", 5, ["apps/desktop/src"], "session_resume_test passed"),
     ("clipboard_flow_test", 3, [], "clipboard_flow_test passed"),
     ("clipboard_log_limiter_test", 3, ["apps/desktop/src/gui"], "clipboard_log_limiter_test passed"),
     ("clipboard_property_test", 3, ["apps/desktop/src/gui", "apps/desktop/src", "libs/wire/include"],
