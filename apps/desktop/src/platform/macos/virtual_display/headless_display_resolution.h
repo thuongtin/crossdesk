@@ -26,17 +26,21 @@ inline std::vector<DisplayResolutionInfo> QueryMacHostResolutions(const std::vec
   return available;
 }
 
-// Chế độ gốc có thể không còn trong danh sách khi phải trả về, nên màn hình headless được dựng lại chế độ đó.
+// Chế độ gốc có thể không còn trong danh sách khi phải trả về, nên màn hình headless được dựng lại chế độ đó. Chỉ bản
+// thân nó mới biết khi nào là xong thật, nên restore của hệ điều hành chỉ trả nốt tần số quét.
 inline std::function<bool()> CaptureMacHostResolution(const std::vector<DisplayInfo>& displays,
                                                       const DisplayResolutionChange& change) {
   auto restore = CaptureMacDisplayResolution(displays, change);
   const CGDirectDisplayID id = MacDisplayOf(displays, change);
-  if (!restore || !MacHeadlessDisplay::CustomLimit(id)) return restore;
+  if (!restore || !MacHeadlessDisplay::Owns(id)) return restore;
   const MacResolutionModes modes(id);
-  auto original = change;
-  original.resolution = MacDisplayResolution(modes.current);
-  return [displays, original, pixels = MacDisplayPixelSize(modes.current), restore = std::move(restore)] {
-    return restore() || ShowOnHeadlessDisplay(displays, original, pixels);
+  const auto pixels = MacDisplayPixelSize(modes.current);
+  if (!pixels) return {};
+  return [id, original = virtual_display::Mode{MacDisplayResolution(modes.current), *pixels},
+          restore = std::move(restore)] {
+    if (!MacHeadlessDisplay::Restore(id, original)) return false;
+    restore();
+    return true;
   };
 }
 

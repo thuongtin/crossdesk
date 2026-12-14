@@ -29,9 +29,14 @@ class MacHeadlessDisplay {
   // Số pixel lớn nhất mà màn hình này dựng được cho một kích thước bất kỳ; để trống khi id không phải màn hình
   // headless đang sống của tiến trình này, hoặc khi một lần dựng đã hỏng. Gọi được từ mọi luồng.
   static std::optional<DisplayResolution> CustomLimit(CGDirectDisplayID id);
+  // Ba hàm dưới chỉ gọi trên luồng UI. Owns: id là màn hình headless đang sống của tiến trình này.
+  static bool Owns(CGDirectDisplayID id);
   // Đưa màn hình sang đúng mode, kể cả khi danh sách chế độ chưa có. Không được thì màn hình về chế độ cũ và
-  // CustomLimit để trống cho tới khi màn hình được tạo lại. Chỉ gọi trên luồng UI.
+  // CustomLimit để trống cho tới khi màn hình được tạo lại.
   static bool Show(CGDirectDisplayID id, const virtual_display::Mode& mode);
+  // Trả về chế độ gốc, cả khi CustomLimit đã để trống. false thì phải giữ chế độ gốc lại và thử lần nữa, kể cả khi
+  // màn hình đang ở chế độ đó: một danh sách tới muộn còn có thể kéo nó đi.
+  static bool Restore(CGDirectDisplayID id, const virtual_display::Mode& original);
 
   void Update(bool enabled, bool capturing, int frame_rate = 60);
   void Release();

@@ -184,18 +184,22 @@ MATCH_SCREEN_WIRING = {
          r"return ApplyMacDisplayResolution\(displays, change, pixel_size\) \|\|\s*"
          r"ShowOnHeadlessDisplay\(displays, change, pixel_size\);"),
         ("the mode from before is built again when it is no longer listed",
-         r"return restore\(\) \|\| ShowOnHeadlessDisplay\(displays, original, pixels\);"),
+         r"if \(!restore \|\| !MacHeadlessDisplay::Owns\(id\)\) return restore;[\s\S]*?"
+         r"if \(!MacHeadlessDisplay::Restore\(id, original\)\) return false;\s*restore\(\);\s*return true;"),
     ],
     f"{VIRTUAL_DISPLAY}/headless_display.mm": [
         ("the headless display starts with the same modes as before",
          r"return OfferModes\(screen, virtual_display::DefaultModes\(\)\) \? screen : nil;"),
         ("a size that could not be built withdraws the offer",
          r"exact_display = kCGNullDirectDisplay;\s*LOG_WARN\(\"Headless virtual display could not show"),
+        ("the original mode can be rebuilt after the offer is withdrawn",
+         r"bool MacHeadlessDisplay::Restore\([^)]*\) \{\s*if \(!Owns\(id\)\) return false;\s*@autoreleasepool \{\s*"
+         r"LiveDisplay backend\{[^}]*\};\s*return virtual_display::Restore\(backend, original, live_state\);"),
         ("a display that is gone offers nothing",
          r"void MacHeadlessDisplay::Release\(\) \{\s*if \(display_\) \{\s*live_display = nullptr;\s*"
          r"exact_display = kCGNullDirectDisplay;"),
         ("the offer belongs to the display that was just created",
-         r"live_display = display_;\s*exact_display = screen\.displayID;"),
+         r"live_display = display_;\s*live_state = \{\};\s*exact_display = screen\.displayID;"),
     ],
     "apps/desktop/src/platform/windows/screen_capturer/display_resolution_win.h": [
         ("the position of a Windows display is noted before the first change",
@@ -210,7 +214,7 @@ MATCH_SCREEN_WIRING = {
     ],
 }
 NATIVE_DISPLAY_CALL = re.compile(
-    r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)(?:Display|Host)Resolutions?\(|\bMacHeadlessDisplay::Show\("
+    r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)(?:Display|Host)Resolutions?\(|\bMacHeadlessDisplay::(?:Show|Restore)\("
     r"|\bShowOnHeadlessDisplay\(")
 NATIVE_WRAPPER = re.compile(
     r"^[^\n]*\b(?:Query|Capture|Apply)Native\([^{]*\{\n  if \(release_smoke::Active\(\)\) return "

@@ -44,6 +44,7 @@ constexpr uint32_t kProduct = 1;
 // Màn hình headless đang sống. MacHeadlessDisplay sở hữu nó và chỉ luồng UI dùng con trỏ; luồng khác chỉ hỏi
 // id, và id chỉ có mặt khi màn hình còn dựng được kích thước bất kỳ.
 CFTypeRef live_display = nullptr;
+virtual_display::State live_state;
 std::atomic<CGDirectDisplayID> exact_display{kCGNullDirectDisplay};
 
 // Áp danh sách chế độ lên màn hình, dùng cả lúc tạo lẫn lúc đổi. Chế độ đầu tiên là chế độ ưa dùng.
@@ -94,6 +95,9 @@ struct LiveDisplay {
     }
   }
   void Wait() const { std::this_thread::sleep_for(std::chrono::milliseconds(50)); }
+  std::chrono::milliseconds Now() const {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
+  }
 };
 
 CDVirtualDisplay* CreateDisplay(unsigned serial = 1) {
@@ -151,11 +155,15 @@ std::optional<DisplayResolution> MacHeadlessDisplay::CustomLimit(CGDirectDisplay
   return virtual_display::kLimit;
 }
 
+bool MacHeadlessDisplay::Owns(CGDirectDisplayID id) {
+  return live_display && id != kCGNullDirectDisplay && ((__bridge CDVirtualDisplay*)live_display).displayID == id;
+}
+
 bool MacHeadlessDisplay::Show(CGDirectDisplayID id, const virtual_display::Mode& mode) {
-  if (!CustomLimit(id)) return false;
+  if (!Owns(id) || !live_state.exact) return false;
   @autoreleasepool {
     LiveDisplay backend{(__bridge CDVirtualDisplay*)live_display};
-    if (backend.screen && backend.screen.displayID == id && virtual_display::Show(backend, mode)) {
+    if (virtual_display::Show(backend, mode, live_state)) {
       LOG_INFO("Headless virtual display shows {}x{} ({}x{} pixels)", mode.size.width, mode.size.height,
                mode.pixels.width, mode.pixels.height);
       return true;
@@ -165,6 +173,14 @@ bool MacHeadlessDisplay::Show(CGDirectDisplayID id, const virtual_display::Mode&
   LOG_WARN("Headless virtual display could not show {}x{} ({}x{} pixels); only listed modes are offered now",
            mode.size.width, mode.size.height, mode.pixels.width, mode.pixels.height);
   return false;
+}
+
+bool MacHeadlessDisplay::Restore(CGDirectDisplayID id, const virtual_display::Mode& original) {
+  if (!Owns(id)) return false;
+  @autoreleasepool {
+    LiveDisplay backend{(__bridge CDVirtualDisplay*)live_display};
+    return virtual_display::Restore(backend, original, live_state);
+  }
 }
 
 void MacHeadlessDisplay::Release() {
@@ -233,6 +249,7 @@ void MacHeadlessDisplay::Update(bool enabled, bool capturing, int frame_rate) {
     if (screen) {
       display_ = CFBridgingRetain(screen);
       live_display = display_;
+      live_state = {};
       exact_display = screen.displayID;
       release_after_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
       LOG_INFO("Created macOS headless virtual display: id={}", screen.displayID);
