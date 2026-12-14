@@ -2,7 +2,9 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include "private_file.h"
 #include "rd_log.h"
+#include "runtime/test_release_smoke.h"
 
 #ifdef _WIN32
 #include "interactive_desktop.h"
@@ -19,21 +21,102 @@ namespace {
 // Serialize native queries on transport threads with mode changes on the
 // application thread (EnumDisplaySettings also caches its enumeration).
 std::mutex native_display_resolution_mutex;
-} // namespace
 
-std::vector<DisplayResolutionInfo> GuiRuntime::QueryHostDisplayResolutions() {
+// Ba hàm dưới là chỗ duy nhất đọc và đổi màn hình thật. Cổng smoke phát hành dùng màn hình tổng hợp,
+// nên không bao giờ đi tiếp xuống các hàm của hệ điều hành.
+std::vector<DisplayResolutionInfo> QueryNative(const std::vector<DisplayInfo> &displays) {
+  if (release_smoke::Active()) return release_smoke::DisplayModes().Query();
 #ifdef _WIN32
-  std::lock_guard lock(native_display_resolution_mutex);
-  return QueryWindowsDisplayResolutions(devices_.display_info_list());
+  return QueryWindowsDisplayResolutions(displays);
 #elif defined(__APPLE__)
-  std::lock_guard lock(native_display_resolution_mutex);
-  return QueryMacDisplayResolutions(devices_.display_info_list());
+  return QueryMacDisplayResolutions(displays);
 #elif defined(__linux__) && !defined(__OHOS__)
-  std::lock_guard lock(native_display_resolution_mutex);
-  return QueryLinuxDisplayResolutions(devices_.display_info_list());
+  return QueryLinuxDisplayResolutions(displays);
 #else
   return {};
 #endif
+}
+
+std::function<bool()> CaptureNative(const std::vector<DisplayInfo> &displays,
+                                    const DisplayResolutionChange &change) {
+  if (release_smoke::Active()) return release_smoke::DisplayModes().Capture(change);
+#ifdef _WIN32
+  return CaptureWindowsDisplayResolution(displays, change);
+#elif defined(__APPLE__)
+  return CaptureMacDisplayResolution(displays, change);
+#elif defined(__linux__) && !defined(__OHOS__)
+  return CaptureLinuxDisplayResolution(displays, change);
+#else
+  return {};
+#endif
+}
+
+// recover: trả chế độ gốc do một tiến trình đã chết để lại, thay vì đổi theo yêu cầu của viewer.
+bool ApplyNative(const std::vector<DisplayInfo> &displays, const DisplayResolutionChange &change,
+                 const std::optional<DisplayResolution> &pixel_size, bool recover) {
+  if (release_smoke::Active()) return release_smoke::DisplayModes().Apply(change);
+#ifdef _WIN32
+  return ApplyWindowsDisplayResolution(displays, change, recover);
+#elif defined(__APPLE__)
+  return ApplyMacDisplayResolution(displays, change, pixel_size);
+#elif defined(__linux__) && !defined(__OHOS__)
+  return ApplyLinuxDisplayResolution(displays, change);
+#else
+  return false;
+#endif
+}
+
+// Windows chỉ cho đổi chế độ khi desktop của người dùng đang hiện, không phải màn hình khoá hay UAC.
+bool DesktopAllowsModeChange() {
+#ifdef _WIN32
+  return release_smoke::Active() || IsCurrentSessionUserDesktopActive();
+#else
+  return true;
+#endif
+}
+} // namespace
+
+std::vector<DisplayResolutionInfo> GuiRuntime::QueryHostDisplayResolutions() {
+  std::lock_guard lock(native_display_resolution_mutex);
+  return QueryNative(devices_.display_info_list());
+}
+
+void GuiRuntime::LoadChangedDisplays(const std::filesystem::path &path) {
+  std::string text;
+  try {
+    if (std::filesystem::exists(path)) text = private_file::Read(path);
+  } catch (const std::exception &error) {
+    LOG_WARN("Could not read the record of changed displays: {}", error.what());
+  }
+  display_resolution_restoration_.Load(text, [path](const std::string &record) {
+    try {
+      std::filesystem::create_directories(path.parent_path());
+      private_file::Write(path, record);
+      return true;
+    } catch (const std::exception &error) {
+      LOG_WARN("Could not save the record of changed displays: {}", error.what());
+      return false;
+    }
+  });
+}
+
+// Trả lại màn hình mà lần chạy trước đổi rồi chết giữa phiên, chưa kịp trả.
+void GuiRuntime::RecoverChangedDisplays() {
+  const auto now = SDL_GetTicks();
+  if (!display_resolution_restoration_.NeedsRecovery() || now < next_display_recovery_) return;
+  const auto displays = devices_.display_info_list();
+  if (displays.empty() || !DesktopAllowsModeChange()) return;
+  // Màn hình đang vắng mặt có thể cắm lại bất cứ lúc nào: thử dày lúc mới chạy, sau đó thưa dần.
+  next_display_recovery_ = now + (++display_recovery_rounds_ < 5 ? 2000 : 30000);
+  const auto available = QueryHostDisplayResolutions();
+  std::lock_guard lock(native_display_resolution_mutex);
+  const int restored = display_resolution_restoration_.Recover(
+      available, [&](const DisplayResolutionChange &change, const std::optional<DisplayResolution> &pixel_size) {
+        return ApplyNative(displays, change, pixel_size, true);
+      });
+  if (restored == 0) return;
+  LOG_INFO("Restored {} display mode(s) left by a session that ended abruptly", restored);
+  next_display_resolution_poll_ = 0;
 }
 
 void GuiRuntime::QueueDisplayResolutionChange(
@@ -99,22 +182,10 @@ bool GuiRuntime::ApplyHostDisplayResolution(const DisplayResolutionChange &chang
       (!pixel_size || selected->pixel_size == pixel_size)) return true;
   const auto displays = devices_.display_info_list();
   std::lock_guard lock(native_display_resolution_mutex);
-#ifdef _WIN32
-  if (!IsCurrentSessionUserDesktopActive()) return false;
-  return display_resolution_restoration_.Apply(change.display_key,
-      [&] { return CaptureWindowsDisplayResolution(displays, change); },
-      [&] { return ApplyWindowsDisplayResolution(displays, change); });
-#elif defined(__APPLE__)
-  return display_resolution_restoration_.Apply(change.display_key,
-      [&] { return CaptureMacDisplayResolution(displays, change); },
-      [&] { return ApplyMacDisplayResolution(displays, change, pixel_size); });
-#elif defined(__linux__) && !defined(__OHOS__)
-  return display_resolution_restoration_.Apply(change.display_key,
-      [&] { return CaptureLinuxDisplayResolution(displays, change); },
-      [&] { return ApplyLinuxDisplayResolution(displays, change); });
-#else
-  return false;
-#endif
+  if (!DesktopAllowsModeChange()) return false;
+  return display_resolution_restoration_.Apply(
+      selected->CurrentPreference(), change.resolution, [&] { return CaptureNative(displays, change); },
+      [&] { return ApplyNative(displays, change, pixel_size, false); });
 }
 
 void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
@@ -132,10 +203,8 @@ void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
     return;
   next_display_resolution_restore_ = now + 2000;
   std::lock_guard lock(native_display_resolution_mutex);
-#ifdef _WIN32
-  if (!IsCurrentSessionUserDesktopActive())
+  if (!DesktopAllowsModeChange())
     return;
-#endif
   if (display_resolution_restoration_.RestoreAll())
     LOG_INFO("Restored original display modes after remote control");
   else if (disconnected || force)
@@ -144,6 +213,7 @@ void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
 }
 
 void GuiRuntime::HandleDisplayResolutionChanges() {
+  RecoverChangedDisplays();
   RestoreHostDisplayResolutions();
   std::vector<std::pair<std::string, InitialDisplayResolutions>> initial;
   {

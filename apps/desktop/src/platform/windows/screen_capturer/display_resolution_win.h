@@ -106,6 +106,26 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
   return false;
 }
 
+// Trả về chế độ mà một tiến trình đã chết để lại chưa trả. Nó chỉ đổi chế độ tạm thời, nên registry vẫn giữ
+// chế độ gốc đủ cả tần số quét và vị trí: gọi với mode null là quay về đúng chế độ đó. Chế độ gốc vốn cũng
+// là chế độ tạm thời (registry ghi cỡ khác) thì chọn lại theo kích thước.
+inline bool RecoverWindowsResolutionMode(const wchar_t *device,
+                                         DisplayResolution original,
+                                         const WindowsResolutionApi &api = {}) {
+  const auto is_original = [&](DWORD which) {
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    return api.enumerate(device, which, &mode) &&
+           int(mode.dmPelsWidth) == original.width &&
+           int(mode.dmPelsHeight) == original.height;
+  };
+  if (is_original(ENUM_REGISTRY_SETTINGS) &&
+      api.change(device, nullptr, nullptr, 0, nullptr) == DISP_CHANGE_SUCCESSFUL &&
+      is_original(ENUM_CURRENT_SETTINGS))
+    return true;
+  return ApplyWindowsResolutionMode(device, original, api);
+}
+
 inline bool WindowsResolutionDeviceKey(const std::wstring &device,
                                        std::string &key) {
   DISPLAY_DEVICEW target{};
@@ -225,9 +245,11 @@ QueryWindowsDisplayResolutions(const std::vector<DisplayInfo> &displays) {
   return result;
 }
 
+// recover: trả chế độ gốc do một tiến trình đã chết để lại, thay vì đổi theo yêu cầu của viewer.
 inline bool
 ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
-                              const DisplayResolutionChange &change) {
+                              const DisplayResolutionChange &change,
+                              bool recover = false) {
   if (change.display_id < 0 || change.display_id >= int(displays.size()))
     return false;
   std::wstring device;
@@ -236,7 +258,8 @@ ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
                                        key) ||
       key != change.display_key)
     return false;
-  return ApplyWindowsResolutionMode(device.c_str(), change.resolution);
+  return recover ? RecoverWindowsResolutionMode(device.c_str(), change.resolution)
+                 : ApplyWindowsResolutionMode(device.c_str(), change.resolution);
 }
 
 } // namespace crossdesk

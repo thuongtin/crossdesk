@@ -7,7 +7,9 @@
 // Controller: nối LAN, gửi từng vòng input mẫu và text clipboard theo chu kỳ, đếm khung hình
 // liền nhau đã giải mã; đủ khung đúng kích thước thì thu nhỏ rồi phóng lại vùng hình để kiểm luồng
 // nhỏ theo cửa sổ, rồi bấm tab màn hình 2 và giả một viewer khác đưa host về màn hình 1 để kiểm việc
-// đổi màn hình giữa phiên. Đạt khi xong các bước đó và nhận được câu trả lời clipboard.
+// đổi màn hình giữa phiên. Sau đó bật, tắt rồi bật lại "Match my screen" và rời đi khi màn hình của host
+// đang bị đổi; host chỉ đạt khi đã trả màn hình về chế độ gốc. Đạt khi xong các bước đó và nhận được câu
+// trả lời clipboard.
 //
 // Cả hai ghi smoke-report.json mỗi khi trạng thái đổi và tự thoát khi xong hoặc quá hạn.
 
@@ -39,6 +41,7 @@ constexpr auto kConnectInterval = seconds(4);
 constexpr auto kReportInterval = seconds(1);
 constexpr auto kStartupLimit = seconds(20);
 constexpr auto kListenLimit = seconds(10);
+constexpr auto kRestoreLimit = seconds(10);
 
 struct DriverState {
   bool started = false;
@@ -51,6 +54,8 @@ struct DriverState {
   // Host.
   bool accepting = false;
   bool controller_seen = false;
+  Clock::time_point controller_left{};
+  bool display_matched = false;
   std::string answered;
   unsigned replies = 0;
   // Controller.
@@ -61,6 +66,7 @@ struct DriverState {
   unsigned copies = 0;
   std::optional<release_smoke::ResizeCheck> resize;
   std::optional<release_smoke::SwitchCheck> display_switch;
+  std::optional<release_smoke::MatchCheck> match;
 };
 
 DriverState& SharedState() {
@@ -177,6 +183,11 @@ class TestReleaseSmoke::Driver {
     const bool connected = !runtime_.ConnectedControllers().empty();
     if (connected) state_.controller_seen = report.connected = true;
 
+    // Màn hình khởi động ở chế độ một lần chạy đã chết để lại; chỉ tính là đã đổi khi viewer này xin đổi.
+    const auto& displays = release_smoke::DisplayModes();
+    if (!report.recover_ok) report.recover_ok = displays.AtOriginal();
+    else if (connected && displays.Matched()) state_.display_matched = true;
+
     report.input_events = release_smoke::Inputs().Total();
     // Nhật ký chỉ thêm chứ không bớt, nên một vòng đã đủ thì giữ nguyên kết quả.
     if (!report.input_ok) report.input_ok = release_smoke::AnyRoundInOrder(release_smoke::Inputs().Snapshot());
@@ -193,8 +204,15 @@ class TestReleaseSmoke::Driver {
     }
 
     // Controller ngắt sau khi đạt; host coi đó là kết thúc bình thường của lượt.
+    if (connected) state_.controller_left = {};
     if (state_.controller_seen && !connected) {
-      if (report.input_ok && report.clipboard_ok)
+      if (state_.controller_left == Clock::time_point{}) state_.controller_left = now;
+      report.restore_ok = state_.display_matched && displays.AtOriginal();
+      // Host trả màn hình sau khi đã dọn phiên, không phải ngay trong nhịp viewer rời đi.
+      if (state_.display_matched && !report.restore_ok && now - state_.controller_left < kRestoreLimit) return;
+      // Controller bản cũ không xin đổi màn hình, nên không có gì phải trả lại.
+      const bool restored = !state_.display_matched || report.restore_ok;
+      if (report.input_ok && report.clipboard_ok && report.recover_ok && restored)
         Finish(now, "passed", "");
       else
         Finish(now, "failed", "controller_left:" + Missing());
@@ -258,18 +276,40 @@ class TestReleaseSmoke::Driver {
       report.resized_height = state_.resize->Seen().height;
       report.resize_ok = state_.resize->Done();
     }
-    // Host bản cũ chỉ có một màn hình tổng hợp: không có gì để đổi, nên bước này bị bỏ qua và báo cáo giữ
-    // false. release_smoke.py chỉ nhận điều đó khi host là một bản build khác.
+    // Bản host cũ không có gì để thử ở hai bước sau: bước đó bị bỏ qua và báo cáo giữ false.
+    // release_smoke.py chỉ nhận điều đó khi host là một bản build khác.
     const bool can_switch = OffersSecondDisplay(*session);
     if (report.resize_ok && can_switch) CheckDisplaySwitch(*session, video.width, video.height, video.same_size);
     const bool switched = !can_switch || (report.switch_ok && report.follow_ok);
+    const bool can_match = OffersSyntheticModes(*session);
+    if (report.follow_ok && can_match) CheckMatchScreen(video.width, video.height, video.same_size);
+    const bool matched = !can_match || report.match_ok;
 
-    if (report.frames_ok && report.resize_ok && switched && report.clipboard_ok) Finish(now, "passed", "");
+    if (report.frames_ok && report.resize_ok && switched && matched && report.clipboard_ok) Finish(now, "passed", "");
   }
 
   static bool OffersSecondDisplay(gui_detail::RemoteSession& session) {
     std::lock_guard lock(session.remote_version_mutex_);
     return session.display_info_list_.size() > 1;
+  }
+
+  // Host smoke bản cũ quảng bá chế độ của màn hình THẬT trên máy build: chỉ bật "Match my screen" khi khoá
+  // màn hình đúng là của màn hình tổng hợp, nếu không lượt chạy sẽ đổi độ phân giải của chủ máy.
+  static bool OffersSyntheticModes(gui_detail::RemoteSession& session) {
+    std::lock_guard lock(session.display_resolution_mutex_);
+    const auto& displays = session.display_resolution_.displays;
+    return !displays.empty() && displays.front().display_key == release_smoke::SyntheticDisplays::Key(0);
+  }
+
+  void CheckMatchScreen(int width, int height, std::uint64_t same_size) {
+    auto& check = state_.match;
+    const bool started = check.has_value();
+    if (!started) check.emplace(config_.width, config_.height);
+    const bool enabled = started && check->Enabled();
+    check->Observe(width, height, same_size);
+    if (check->Enabled() != enabled) release_smoke::WantedMatchScreen() = check->Enabled();
+    release_smoke::SessionVideoArea() = check->Area();
+    state_.report.match_ok = check->Done();
   }
 
   void CheckDisplaySwitch(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {
@@ -339,6 +379,11 @@ class TestReleaseSmoke::Driver {
     if (config_.role == release_smoke::Role::kController && !report.resize_ok) add("resize");
     if (config_.role == release_smoke::Role::kController && !report.switch_ok) add("switch");
     if (config_.role == release_smoke::Role::kController && !report.follow_ok) add("follow");
+    if (config_.role == release_smoke::Role::kController && !report.match_ok) add("match");
+    if (config_.role == release_smoke::Role::kHost && !report.recover_ok) add("recover");
+    if (config_.role == release_smoke::Role::kHost && state_.controller_left != Clock::time_point{} &&
+        !report.restore_ok)
+      add("restore");
     if (!report.input_ok) add("input");
     if (!report.clipboard_ok) add("clipboard");
     return missing;

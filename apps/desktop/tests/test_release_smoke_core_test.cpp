@@ -357,6 +357,35 @@ bool SwitchNeedsBothDisplays(std::mt19937& random) {
   return ok;
 }
 
+// Đạt khi khung tới đúng cỡ của từng trạng thái công tắc: bật (chế độ vừa cửa sổ), tắt (chế độ gốc), bật
+// lại. Cỡ khung của luồng chỉ thu nhỏ theo cửa sổ mà host không đổi chế độ thì không bao giờ được tính.
+bool MatchNeedsTheHostToFollowTheSwitch(std::mt19937& random) {
+  bool ok = true;
+  const std::uint64_t enough = rs::kResizedFrames;
+  const auto below = [&](int bound) { return std::uniform_int_distribution<int>(0, bound - 1)(random); };
+  const auto matched = rs::MatchedMode(1280, 720);
+  ok &= Expect(matched.width == 1024 && matched.height == 720, "the matched mode has the wrong size");
+  const auto second = rs::SecondDisplay(1280, 720);
+  ok &= Expect(matched.width != second.width, "the matched mode cannot be told apart from the second display");
+  for (int round = 0; round < 500; ++round) {
+    rs::MatchCheck check(1280, 720);
+    int passed = 0;
+    for (int step = 0; step < 24; ++step) {
+      const bool wants_match = passed != 1;
+      ok &= Expect(check.Enabled() == wants_match && check.Done() == (passed == 3),
+                   "the match check disagrees with its model about the switch");
+      ok &= Expect(check.Area().width == (wants_match ? 1024 : 1280) && check.Area().height == 720,
+                   "the match check asks for the wrong window size");
+      // 0: chế độ vừa cửa sổ; 1: chế độ gốc; 2: chế độ gốc bị luồng thu nhỏ cho vừa cửa sổ hẹp.
+      const int kind = below(3);
+      const std::uint64_t frames = 1 + below(static_cast<int>(enough) * 2);
+      check.Observe(kind == 1 ? 1280 : 1024, kind == 2 ? 576 : 720, frames);
+      if (passed < 3 && kind == (wants_match ? 0 : 1) && frames >= enough) ++passed;
+    }
+  }
+  return ok;
+}
+
 bool ReportsStayParseable() {
   bool ok = true;
   rs::Report report;
@@ -374,7 +403,8 @@ bool ReportsStayParseable() {
                "the report lost its frame counters");
   for (const char* key : {"listening", "connected", "frame_width", "frame_height", "input_events", "input_ok",
                           "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms",
-                          "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok"})
+                          "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok", "match_ok",
+                          "recover_ok", "restore_ok"})
     ok &= Expect(json.find(std::string("\"") + key + "\":") != std::string::npos, std::string("report missing ") + key);
   return ok;
 }
@@ -390,6 +420,7 @@ int main(int argc, char** argv) {
   ok &= FramesCountAtOneSize(random);
   ok &= ResizeNeedsBothSizes(random);
   ok &= SwitchNeedsBothDisplays(random);
+  ok &= MatchNeedsTheHostToFollowTheSwitch(random);
   ok &= ClipboardTokensStayApart(random);
   ok &= ReportsStayParseable();
   if (!ok) {

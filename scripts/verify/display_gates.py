@@ -1,4 +1,5 @@
-"""Cổng lớp 19, 21 và 22: hình của phiên vừa máy đang xem, đúng màu khi host dùng HDR, và đúng màn hình.
+"""Cổng lớp 19, 21, 22 và 25: hình của phiên vừa máy đang xem, đúng màu khi host dùng HDR, đúng màn hình, và
+màn hình của host đổi theo viewer thì luôn được trả lại.
 
 Lớp 19 (gửi dư pixel, hoặc giới hạn nhầm làm chữ mờ): phần tính toán nằm trong `gui/rendering/session_viewport.h` và có test C++ theo seed
 (`session_viewport_test`). Cổng tĩnh `session-viewport-wiring` giữ phần nối dây trong cửa sổ phiên mà
@@ -12,6 +13,12 @@ khi màn hình là HDR, và chỉ khi đó, để đường SDR không đổi.
 Lớp 22 (tab một đằng, hình một nẻo): quyết định nằm trong `gui/runtime/display_switch.h` và có test mô phỏng
 (`display_switch_test`). Cổng tĩnh `display-switch-wiring` giữ phần nối dây: thời điểm của từng màn hình được ghi
 khi nhận khung, yêu cầu đã gửi được báo cho tracker, và đi theo host không bao giờ gửi gì cho host.
+
+Lớp 25 ("Match my screen" chọn sai chế độ, hoặc để màn hình của host kẹt ở chế độ của một phiên đã mất): phần
+chọn chế độ, bản ghi khôi phục và phần nhớ công tắc có test C++ (`match_screen_test`, `display_restore_record_test`,
+`match_screen_settings_test`). Cổng tĩnh `match-screen-wiring` giữ phần nối dây ở cả hai đầu: yêu cầu tự động
+không được nhớ như lựa chọn của người dùng, bản ghi được nạp lúc khởi động, việc khôi phục chạy trước mọi yêu
+cầu đổi mới, và smoke phát hành không bao giờ chạm tới màn hình thật.
 
 Module được `regression_gates.py` nhập ở cuối tệp để cổng đăng ký vào GATES.
 """
@@ -89,6 +96,58 @@ def wiring_problems(context, wiring):
 @gate("display-switch-wiring", 22)
 def gate_display_switch_wiring(context):
     return wiring_problems(context, DISPLAY_SWITCH_WIRING)
+
+
+RESOLUTION_RUNTIME = "apps/desktop/src/gui/runtime/display_resolution_runtime.cpp"
+MATCH_SCREEN_WIRING = {
+    GUI_APPLICATION: [
+        ("the session window matches the host display on every UI tick",
+         r"localization::video_settings_failed\[localization_language_index_\] : \"\"\)\);\s*\}\s*"
+         r"SyncMatchScreen\(view\);"),
+        ("the switch of this device decides whether the host display follows the window",
+         r"state\.enabled = remote_display_settings_\.MatchesScreen\(session\.device_preference_key_\);"),
+        ("a view-only session never changes the host display",
+         r"state\.ready = session\.peer_ && !session\.closing_ && !session\.view_only_ && state\.area\.width > 0 &&"),
+        ("an automatic request is marked, so it never replaces the resolution the user picked",
+         r"if \(!change \|\| !resolution\.Begin\(\*change, now, true\)\) return;"),
+        ("picking a fixed resolution turns the switch off and keeps the picked mode",
+         r"view\.screen_matcher\.Keep\(view\.resolution_choices\.display_key\);\s*"
+         r"view\.window->invoke_save_match_screen\(false\);"),
+        ("the record of changed displays is loaded at startup",
+         r"LoadChangedDisplays\(path_manager_->GetCachePath\(\) / \"changed_displays\.json\"\);"),
+    ],
+    "apps/desktop/src/gui/runtime/peer_event_handler.cpp": [
+        ("a matching session does not ask for the remembered resolution first",
+         r"remote_display_settings_\.StartupResolutions\(props->device_preference_key_\)"),
+    ],
+    RESOLUTION_RUNTIME: [
+        ("a display left changed by a killed run is restored before any new request",
+         r"void GuiRuntime::HandleDisplayResolutionChanges\(\) \{\s*RecoverChangedDisplays\(\);\s*"
+         r"RestoreHostDisplayResolutions\(\);"),
+        ("every change of a display goes through the record on disk",
+         r"return display_resolution_restoration_\.Apply\(\s*selected->CurrentPreference\(\), change\.resolution, "
+         r"\[&\] \{ return CaptureNative\(displays, change\); \},\s*"
+         r"\[&\] \{ return ApplyNative\(displays, change, pixel_size, false\); \}\);"),
+        ("a recovery uses the mode that Windows keeps in its registry",
+         r"return ApplyNative\(displays, change, pixel_size, true\);"),
+    ],
+}
+NATIVE_DISPLAY_CALL = re.compile(r"\b(?:Query|Capture|Apply)(?:Windows|Mac|Linux)DisplayResolutions?\(")
+NATIVE_WRAPPER = re.compile(
+    r"^[^\n]*\b(?:Query|Capture|Apply)Native\([^{]*\{\n  if \(release_smoke::Active\(\)\) return "
+    r"release_smoke::DisplayModes\(\)\.[\s\S]*?^\}\n", re.MULTILINE)
+
+
+@gate("match-screen-wiring", 25)
+def gate_match_screen_wiring(context):
+    problems = wiring_problems(context, MATCH_SCREEN_WIRING)
+    text = (context.root / RESOLUTION_RUNTIME).read_text(encoding="utf-8")
+    outside, wrappers = NATIVE_WRAPPER.subn("", text)
+    if wrappers != 3:
+        problems.append(f"{RESOLUTION_RUNTIME}: {wrappers} of 3 native display calls check for the release smoke first")
+    if NATIVE_DISPLAY_CALL.search(outside):
+        problems.append(f"{RESOLUTION_RUNTIME}: a real display is reachable without passing the release smoke check")
+    return problems
 
 
 CAPTURE = "apps/desktop/src/platform/windows/screen_capturer"

@@ -1,0 +1,132 @@
+// Kiểm phần nhớ của "Match my screen" ở máy viewer: công tắc lưu theo từng thiết bị, và độ phân giải mà nó tự
+// xin không bao giờ ghi đè lựa chọn cố định của người dùng.
+
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <random>
+#include <string>
+
+// Biên dịch thẳng phần lưu trữ, thay tầng tệp riêng tư bằng tệp thường: test này không kiểm quyền tệp.
+#include "gui/features/settings/remote_display_settings_store.cpp"
+#include "gui/runtime/display_resolution_state.h"
+
+namespace crossdesk::private_file {
+bool fail_writes = false;
+void EnsureDirectory(const std::filesystem::path& directory, bool) { std::filesystem::create_directories(directory); }
+void Write(const std::filesystem::path& path, const std::string& text) {
+  if (fail_writes) throw std::runtime_error("disk full");
+  std::ofstream(path, std::ios::binary | std::ios::trunc) << text;
+}
+}  // namespace crossdesk::private_file
+
+using namespace crossdesk;
+
+namespace {
+int failures = 0;
+
+void Check(bool ok, const std::string& what) {
+  if (ok) return;
+  ++failures;
+  std::fprintf(stderr, "FAIL: %s\n", what.c_str());
+}
+
+const std::string kDevice = "[\"signal\",\"fake-device\"]";
+const std::string kOther = "[\"lan\",\"another-fake\"]";
+const DisplayResolutionPreference kFixed{"display-a", {1920, 1080}, std::nullopt};
+
+DisplayResolutionInfo Display(DisplayResolution current) {
+  DisplayResolutionInfo display;
+  display.display_id = 0;
+  display.display_key = "display-a";
+  display.current = current;
+  display.modes = {{1280, 720}, {1600, 900}, {1920, 1080}};
+  return display;
+}
+
+struct TemporaryDirectory {
+  TemporaryDirectory()
+      : path(std::filesystem::temp_directory_path() /
+             ("crossdesk-match-screen-" + std::to_string(std::random_device{}()))) {
+    std::filesystem::create_directories(path);
+  }
+  ~TemporaryDirectory() {
+    std::error_code ignored;
+    std::filesystem::remove_all(path, ignored);
+  }
+  std::filesystem::path path;
+};
+
+void SwitchIsRememberedPerDevice(const std::filesystem::path& file) {
+  {
+    RemoteDisplaySettingsStore store;
+    Check(store.Load(file), "a missing file loads as empty");
+    Check(!store.MatchesScreen(kDevice), "the switch is off until the user turns it on");
+    Check(store.RememberResolution(kDevice, kFixed), "a fixed resolution is saved");
+    Check(store.StartupResolutions(kDevice).size() == 1, "a fixed resolution is sent when the session starts");
+    Check(store.RememberMatchScreen(kDevice, true), "the switch is saved");
+    Check(!store.MatchesScreen(kOther), "the switch of one device does not change another");
+    Check(store.StartupResolutions(kDevice).empty(),
+          "a matching session does not ask for the remembered resolution first");
+    Check(store.GetResolutions(kDevice).size() == 1, "the remembered resolution survives the switch");
+    // Ghi phần khác của tệp không được làm rơi công tắc.
+    Check(store.RememberVideoSettings(kDevice, {1, 60, 1}) && store.RememberResolution(kOther, kFixed),
+          "the other settings are saved");
+  }
+  RemoteDisplaySettingsStore store;
+  Check(store.Load(file), "the file loads again");
+  Check(store.MatchesScreen(kDevice) && !store.MatchesScreen(kOther), "the switch survives a restart");
+  Check(store.GetVideoSettings(kDevice).has_value() && store.GetResolutions(kOther).size() == 1,
+        "the other settings survive a restart");
+  private_file::fail_writes = true;
+  Check(!store.RememberMatchScreen(kDevice, false) && store.MatchesScreen(kDevice),
+        "a switch that could not be saved keeps its old position");
+  private_file::fail_writes = false;
+  Check(store.RememberMatchScreen(kDevice, false) && !store.MatchesScreen(kDevice), "the switch turns off");
+  Check(store.StartupResolutions(kDevice).size() == 1, "the fixed resolution is used again after that");
+}
+
+void DamagedSectionKeepsTheRest(const std::filesystem::path& file) {
+  std::ofstream(file, std::ios::binary | std::ios::trunc)
+      << R"({"version":1,"devices":{},"video_settings":{"d":[1,60,1]},"match_screen":["d",3,"",null]})";
+  RemoteDisplaySettingsStore store;
+  Check(store.Load(file) && store.MatchesScreen("d") && !store.MatchesScreen(""),
+        "only device names count as devices");
+  std::ofstream(file, std::ios::binary | std::ios::trunc)
+      << R"({"version":1,"devices":{},"video_settings":{"d":[1,60,1]},"match_screen":7})";
+  Check(store.Load(file) && !store.MatchesScreen("d") && store.GetVideoSettings("d").has_value(),
+        "a damaged section does not hide the other settings");
+}
+
+void OnlyFixedChoicesAreRemembered() {
+  for (const bool automatic : {false, true}) {
+    DisplayResolutionState state;
+    state.displays = {Display({1920, 1080})};
+    Check(state.Begin({0, "display-a", {1280, 720}}, 100, automatic), "the request starts");
+    auto reply = state.requested;
+    reply.accepted = true;
+    const auto remembered = state.Complete(reply, {Display({1280, 720})});
+    Check(!state.pending && !state.failed, "an accepted request succeeds");
+    Check(remembered.has_value() == !automatic, "only a resolution the user picked is remembered");
+    // Lần sau người dùng tự chọn: dấu "tự động" của lần trước không được dính lại.
+    Check(state.Begin({0, "display-a", {1600, 900}}, 200), "the next request starts");
+    reply = state.requested;
+    reply.accepted = true;
+    Check(state.Complete(reply, {Display({1600, 900})}).has_value(), "a later choice of the user is remembered");
+    Check(state.Begin({0, "display-a", {1280, 720}}, 300, automatic), "a third request starts");
+    reply = state.requested;
+    reply.accepted = true;
+    Check(!state.Complete(reply, {Display({1600, 900})}) && state.failed,
+          "a host that says yes but shows another mode counts as failed");
+  }
+}
+}  // namespace
+
+int main() {
+  const TemporaryDirectory directory;
+  SwitchIsRememberedPerDevice(directory.path / "settings.json");
+  DamagedSectionKeepsTheRest(directory.path / "damaged.json");
+  OnlyFixedChoicesAreRemembered();
+  if (failures) return 1;
+  std::puts("match_screen_settings_test passed");
+}

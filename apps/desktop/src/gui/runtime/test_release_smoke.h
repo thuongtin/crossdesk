@@ -8,8 +8,10 @@
 // không đọc hay ghi clipboard thật.
 
 #include <filesystem>
+#include <optional>
 
 #include "runtime/test_release_smoke_core.h"
+#include "runtime/test_release_smoke_displays.h"
 
 namespace crossdesk {
 
@@ -31,6 +33,9 @@ VideoArea& SessionVideoArea();
 // Tab màn hình mà driver muốn bấm; GuiApplication gọi đúng callback của cửa sổ phiên rồi đặt lại -1.
 // Chỉ đọc và ghi trên luồng GUI.
 int& PickedDisplayTab();
+// Trạng thái công tắc "Match my screen" mà driver muốn; GuiApplication gọi đúng callback của cửa sổ phiên
+// rồi xoá. Chỉ đọc và ghi trên luồng GUI.
+std::optional<bool>& WantedMatchScreen();
 // Ghi báo cáo vào hồ sơ kiểm thử theo kiểu tệp tạm rồi đổi tên, nên script đọc không bao giờ
 // thấy JSON viết dở.
 void WriteReport(const Report& report);
@@ -40,6 +45,7 @@ void WriteReport(const Report& report);
 void Prepare(const std::filesystem::path& lan_directory);
 
 // Thiết bị thay thế. Trả nullptr khi smoke không bật; caller xoá bằng delete như thiết bị thật.
+SyntheticDisplays& DisplayModes();  // chỉ gọi khi Active() trả true
 ScreenCapturer* NewScreenCapturer();
 MouseController* NewMouseController();
 KeyboardCapturer* NewKeyboardCapturer();

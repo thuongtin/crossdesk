@@ -33,6 +33,7 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  22 Tab màn hình không khớp với hình đang thấy     -> display-switch-wiring (display_gates.py)
  23 Phím này thành phím khác ở máy kia            -> macos-key-events, windows-key-injection
                                                     (input_gates.py)
+ 25 Màn hình của host kẹt ở chế độ của viewer      -> match-screen-wiring (display_gates.py)
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """

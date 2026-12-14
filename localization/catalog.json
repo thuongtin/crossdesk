@@ -16860,6 +16860,21 @@
       "he": "החלפת Ctrl ו-Command",
       "vi": "Hoán đổi Ctrl và Command"
     },
+    "匹配我的屏幕": {
+      "zh-Hans": "匹配我的屏幕",
+      "en": "Match my screen",
+      "ru": "Подогнать под мой экран",
+      "zh-Hant": "符合我的螢幕",
+      "ja": "自分の画面に合わせる",
+      "ko": "내 화면에 맞추기",
+      "de": "An meinen Bildschirm anpassen",
+      "fr": "Adapter à mon écran",
+      "es": "Ajustar a mi pantalla",
+      "pt-BR": "Ajustar à minha tela",
+      "tr": "Ekranıma uydur",
+      "he": "התאמה למסך שלי",
+      "vi": "Khớp với màn hình của tôi"
+    },
     "读取本地配置时，以下无效的起始码率已回落到默认值。": {
       "zh-Hans": "读取本地配置时，以下无效的起始码率已回落到默认值。",
       "en": "Invalid starting bitrates were reset to these defaults when loading config.ini.",
@@ -20815,6 +20830,7 @@
     "swap_macos_ctrl_cmd": "控制 macOS 时互换 Ctrl 与 Command",
     "swap_macos_ctrl_cmd_hint": "控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。",
     "stream_swap_ctrl_cmd": "互换 Ctrl 与 Command",
+    "match_screen": "匹配我的屏幕",
     "microphone_windows_enable": "共享麦克风。首次使用时，被控端会准备 VB-CABLE。",
     "receive_microphone": "接收远端麦克风",
     "microphone_enable": "共享麦克风",
@@ -21926,6 +21942,7 @@
       "控制 macOS 时互换 Ctrl 与 Command",
       "控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。",
       "互换 Ctrl 与 Command",
+      "匹配我的屏幕",
       "读取本地配置时，以下无效的起始码率已回落到默认值。",
       "被控记录",
       "上次连接",

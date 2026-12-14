@@ -343,6 +343,32 @@ class SwitchCheck {
   bool requested_ = false;
 };
 
+// Chế độ thứ hai của màn hình đầu: hẹp hơn, giữ chiều cao. Tỉ lệ khác chế độ gốc, nên luồng chỉ thu nhỏ
+// theo cửa sổ không bao giờ ra đúng cỡ này; host phải đổi chế độ màn hình mới ra.
+inline VideoArea MatchedMode(int width, int height) { return {(width * 4 / 5) & ~1, height}; }
+
+// "Match my screen": bật thì host phải đổi sang chế độ vừa cửa sổ, tắt thì phải về chế độ cũ, rồi bật lại
+// lần nữa để viewer rời đi khi màn hình của host đang bị đổi.
+class MatchCheck {
+ public:
+  MatchCheck(int width, int height) : full_{width, height}, matched_(MatchedMode(width, height)) {}
+
+  bool Enabled() const { return step_ != Step::kOff; }
+  VideoArea Area() const { return Enabled() ? matched_ : full_; }
+  bool Done() const { return step_ == Step::kDone; }
+
+  void Observe(int width, int height, std::uint64_t same_size) {
+    const auto wanted = Area();
+    if (Done() || width != wanted.width || height != wanted.height || same_size < kResizedFrames) return;
+    step_ = step_ == Step::kOn ? Step::kOff : step_ == Step::kOff ? Step::kAgain : Step::kDone;
+  }
+
+ private:
+  enum class Step { kOn, kOff, kAgain, kDone };
+  VideoArea full_, matched_;
+  Step step_ = Step::kOn;
+};
+
 struct Report {
   Role role = Role::kHost;
   // Trạng thái và lý do hỏng chỉ dùng chữ thường và gạch nối.
@@ -359,6 +385,10 @@ struct Report {
   bool resize_ok = false;
   bool switch_ok = false;
   bool follow_ok = false;
+  bool match_ok = false;
+  // Host: màn hình của một lần chạy đã chết được trả về lúc khởi động, và của phiên này sau khi viewer rời đi.
+  bool recover_ok = false;
+  bool restore_ok = false;
   std::uint64_t input_events = 0;
   bool input_ok = false;
   unsigned input_rounds = 0;
@@ -402,6 +432,12 @@ inline std::string ReportJson(const Report& report) {
   out += flag(report.switch_ok);
   out += ",\"follow_ok\":";
   out += flag(report.follow_ok);
+  out += ",\"match_ok\":";
+  out += flag(report.match_ok);
+  out += ",\"recover_ok\":";
+  out += flag(report.recover_ok);
+  out += ",\"restore_ok\":";
+  out += flag(report.restore_ok);
   out += ",\"input_events\":" + std::to_string(report.input_events);
   out += ",\"input_ok\":";
   out += flag(report.input_ok);

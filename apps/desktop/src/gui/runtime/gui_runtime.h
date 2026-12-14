@@ -34,7 +34,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "privacy_controller.h"
 #include "runtime/gui_state.h"
 #include "runtime/disconnect_lock_policy.h"
-#include "runtime/display_resolution_restoration.h"
+#include "runtime/display_restore_record.h"
 #include "runtime/announcement_inbox.h"
 #include "runtime/diagnostic_sources.h"
 #include "runtime/peer_event_handler.h"
@@ -334,6 +334,8 @@ class GuiRuntime : protected gui_detail::GuiState {
                                     PeerEventHandler* source,
                                     const DisplayResolutionChange& change);
   void HandleDisplayResolutionChanges();
+  void LoadChangedDisplays(const std::filesystem::path& path);
+  void RecoverChangedDisplays();
   void RestoreHostDisplayResolutions(bool force = false);
   bool ApplyHostDisplayResolution(const DisplayResolutionChange& change,
                                   std::optional<DisplayResolution> pixel_size = std::nullopt);
@@ -508,7 +510,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   std::atomic<uint64_t> display_resolution_epoch_{0};
   uint64_t handled_display_resolution_epoch_ = 0;
   uint64_t next_display_resolution_restore_ = 0;
-  DisplayResolutionRestoration display_resolution_restoration_;
+  RecordedDisplayRestoration display_resolution_restoration_;
+  uint64_t next_display_recovery_ = 0;
+  int display_recovery_rounds_ = 0;
   bool privacy_settings_changed_ = false;
   uint32_t last_privacy_revision_ = 0;
   uint64_t last_privacy_status_tick_ = 0;

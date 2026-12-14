@@ -1,5 +1,5 @@
-"""Kịch bản chứng minh đỏ của lớp 19 (hình không vừa máy đang xem), 21 (màn hình HDR bạc màu) và 22
-(tab không khớp màn hình đang chiếu).
+"""Kịch bản chứng minh đỏ của lớp 19 (hình không vừa máy đang xem), 21 (màn hình HDR bạc màu), 22
+(tab không khớp màn hình đang chiếu) và 25 (màn hình của host kẹt ở chế độ của một phiên đã mất).
 
 Nằm riêng như release_smoke_scenarios.py.
 """
@@ -12,6 +12,11 @@ TONE_MAP = f"{CAPTURE}/hdr_tone_map_math.h"
 DISPLAY_SWITCH = f"{APP}/gui/runtime/display_switch.h"
 MEDIA_CALLBACKS = f"{APP}/gui/runtime/peer_media_callbacks.cpp"
 FOLLOW = "    return frame.display;\n"
+MATCH_SCREEN = f"{APP}/gui/runtime/match_screen.h"
+RESTORE_RECORD = f"{APP}/gui/runtime/display_restore_record.h"
+RESOLUTION_STATE = f"{APP}/gui/runtime/display_resolution_state.h"
+RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
+SETTINGS_STORE = f"{APP}/gui/features/settings/remote_display_settings_store.cpp"
 
 
 def replace(path, old, new):
@@ -109,4 +114,76 @@ SCENARIOS = [
     ("display-switch-wiring", 22, "frames of a detached window counted as the host's main stream",
      [replace(MEDIA_CALLBACKS, "to_window ? -1 : auto_resume::StreamDisplayIndex(source)",
              "auto_resume::StreamDisplayIndex(source)")], None),
+    ("cpp/match_screen_test", 25, "host display flashed on every step of a window drag",
+     [replace(MATCH_SCREEN, "|| now - since_ < kSettleMs) return std::nullopt;", ") return std::nullopt;")], None),
+    ("cpp/match_screen_test", 25, "viewer that fights the host over its display mode",
+     [replace(MATCH_SCREEN, "    handled_ = true;\n", "")], None),
+    ("cpp/match_screen_test", 25, "switching off returns to a mode that somebody else had replaced",
+     [replace(MATCH_SCREEN, "    if (!(changed.applied == display->current)) changed.original = display->current;\n",
+              "    if (changed.original.width == 0) changed.original = display->current;\n")], None),
+    ("cpp/match_screen_test", 25, "switching off overrides the mode a person at the host picked",
+     [replace(MATCH_SCREEN, " || !(found->current == changed.applied) ||", " ||")], None),
+    ("cpp/match_screen_test", 25, "window resized during a request that is never matched",
+     [replace(MATCH_SCREEN, "      if (session.enabled && session.ready) Aim(session, displays, now);\n",
+              "      if (session.enabled && session.ready && Aim(session, displays, now)) handled_ = true;\n")], None),
+    ("cpp/match_screen_test", 25, "reconnected session that stays in the host's own mode",
+     [replace(MATCH_SCREEN, "    if (!session.enabled || displays.empty()) target_.reset();\n", "")], None),
+    ("cpp/match_screen_test", 25, "small window that forces the host down to 640x480",
+     [replace(MATCH_SCREEN, "|| (any_usable && !Usable(mode.width, mode.height))) continue;", ") continue;")], None),
+    ("cpp/match_screen_test", 25, "host display switched for a difference nobody sees",
+     [replace(MATCH_SCREEN, "<= best_misfit + kKeepCurrent)", "<= best_misfit)")], None),
+    ("cpp/match_screen_test", 25, "HiDPI viewer that makes the text of a 1x host too small to read",
+     [replace(MATCH_SCREEN, "kMaxExtraRoom = 4.0 / 3.0;", "kMaxExtraRoom = 4.0;")], None),
+    ("cpp/match_screen_test", 25, "Retina host treated like a 1x host",
+     [replace(MATCH_SCREEN, "Ideal(area, HostDensity(display));", "Ideal(area, 1.0);")], None),
+    ("cpp/match_screen_settings_test", 25, "matched mode remembered as the resolution the user picked",
+     [replace(RESOLUTION_STATE, "else if (!automatic) return", "else return")], None),
+    ("cpp/match_screen_settings_test", 25, "matching session that first asks for the remembered resolution",
+     [replace(SETTINGS_STORE, "  if (MatchesScreen(device)) return {};\n", "")], None),
+    ("cpp/display_restore_record_test", 25, "display changed although its original mode could not be recorded",
+     [replace(RESTORE_RECORD, "    if (!Remember(before, next)) return false;\n", "    Remember(before, next);\n")], None),
+    ("cpp/display_restore_record_test", 25, "original mode recorded only after the display changed",
+     [replace(RESTORE_RECORD, "    if (!Remember(before, next)) return false;\n"
+              "    const bool accepted = restoration_.Apply(before.display_key, std::move(capture), std::move(change));\n",
+              "    const bool accepted = restoration_.Apply(before.display_key, std::move(capture), std::move(change));\n"
+              "    if (accepted) Remember(before, next);\n")], None),
+    ("cpp/display_restore_record_test", 25, "recovery that overrides the mode a person picked after the crash",
+     [replace(RESTORE_RECORD, " &&\n                              Includes(entry->ours, display->current);", ";")], None),
+    ("cpp/display_restore_record_test", 25, "second crash that forgets the mode the first one left behind",
+     [replace(RESTORE_RECORD, "      if (!found->orphan) found->ours.clear();\n", "      found->ours.clear();\n")], None),
+    ("cpp/display_restore_record_test", 25, "host display that flashes forever when its mode cannot be set again",
+     [replace(RESTORE_RECORD, "} else if (++entry->attempts < kMaxAttempts) {", "} else {")], None),
+    ("cpp/display_restore_record_test", 25, "stale record that changes the display of a later run",
+     [replace(RESTORE_RECORD, "    if (changed || unsaved_) Write();\n", "")], None),
+    ("cpp/display_restore_record_test", 25, "record of a dead run that hides the mode picked since then",
+     [replace(RESTORE_RECORD, "        !Includes(found->ours, before.resolution)) {\n",
+              "        before.resolution.width == 0) {\n")], None),
+    ("match-screen-wiring", 25, "match my screen that never runs",
+     [replace(GUI_APPLICATION, "  SyncMatchScreen(view);\n\n  SyncStreamCursor(view);\n",
+              "  SyncStreamCursor(view);\n")], None),
+    ("match-screen-wiring", 25, "view-only session that changes the host display",
+     [replace(GUI_APPLICATION, "  state.ready = session.peer_ && !session.closing_ && !session.view_only_ &&",
+              "  state.ready = session.peer_ && !session.closing_ &&")], None),
+    ("match-screen-wiring", 25, "automatic request stored as the choice of the user",
+     [replace(GUI_APPLICATION, "!resolution.Begin(*change, now, true)) return;",
+              "!resolution.Begin(*change, now)) return;")], None),
+    ("match-screen-wiring", 25, "host that forgets its changed displays when it restarts",
+     [replace(GUI_APPLICATION, '  LoadChangedDisplays(path_manager_->GetCachePath() / "changed_displays.json");\n', "")],
+     None),
+    ("match-screen-wiring", 25, "host that never recovers the displays of a killed run",
+     [replace(RESOLUTION_RUNTIME, "  RecoverChangedDisplays();\n  RestoreHostDisplayResolutions();\n",
+              "  RestoreHostDisplayResolutions();\n")], None),
+    ("match-screen-wiring", 25, "display changed without a record on disk",
+     [replace(RESOLUTION_RUNTIME, "  return display_resolution_restoration_.Apply(\n"
+              "      selected->CurrentPreference(), change.resolution, [&] { return CaptureNative(displays, change); },\n"
+              "      [&] { return ApplyNative(displays, change, pixel_size, false); });\n",
+              "  return ApplyNative(displays, change, pixel_size, false);\n")], None),
+    ("match-screen-wiring", 25, "release smoke that reads the modes of a real display",
+     [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Query();\n", "")],
+     None),
+    ("match-screen-wiring", 25, "release smoke that changes the mode of a real display",
+     [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Apply(change);\n",
+              "")], None),
+    ("py/localization", "-", "string written to the generated header but not to the catalog",
+     [replace("localization/catalog.json", '    "match_screen": "匹配我的屏幕",\n', "")], None),
 ]

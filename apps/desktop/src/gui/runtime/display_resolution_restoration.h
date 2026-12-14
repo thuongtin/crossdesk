@@ -51,6 +51,7 @@ public:
   }
 
   bool Empty() const { return originals_.empty(); }
+  bool Holds(const std::string &key) const { return originals_.count(key) != 0; }
 
 private:
   std::map<std::string, Restore> originals_;

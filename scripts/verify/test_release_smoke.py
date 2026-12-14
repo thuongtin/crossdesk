@@ -57,11 +57,12 @@ def passing_reports():
               "clipboard_to_controller": FAKE_TOKENS[1]}
     return {
         "host": {"role": "host", "state": "passed", "listening": True, "connected": True, "input_events": 10,
-                 "input_ok": True, "clipboard_sent": 2, "clipboard_ok": True, **secret},
+                 "input_ok": True, "clipboard_sent": 2, "clipboard_ok": True, "recover_ok": True,
+                 "restore_ok": True, **secret},
         "controller": {"role": "controller", "state": "passed", "connected": True, "frames": 60,
                        "frame_width": 1280, "frame_height": 720, "frames_ok": True, "resized_width": 640,
                        "resized_height": 360, "resize_ok": True, "switch_ok": True, "follow_ok": True,
-                       "input_rounds": 2,
+                       "match_ok": True, "input_rounds": 2,
                        "clipboard_sent": 1, "clipboard_ok": True, **secret},
     }
 
@@ -109,6 +110,26 @@ class ConfigAndProfileTest(unittest.TestCase):
             smoke.make_profile(self.root / "host-profile", "role=host\n")
 
 
+    def test_host_profile_starts_with_the_display_of_a_killed_run(self):
+        profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
+        smoke.leave_changed_display(profile)
+        record = json.loads((profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(record, {"version": 1, "changed_to": [[[1024, 720]]],
+                                  "displays": [{"display_key": "synthetic-1", "width": 1280, "height": 720}]})
+        self.assertIn("still lists 1 changed display", smoke.unrestored_displays(profile))
+
+    def test_only_an_empty_record_means_the_display_was_restored(self):
+        profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
+        path = profile / "cache" / smoke.CHANGED_DISPLAYS_FILE
+        for text in (None, "", "[]", "{}", '{"displays": 3}'):
+            if text is not None:
+                path.write_text(text, encoding="utf-8")
+            with self.subTest(text=text):
+                self.assertIn("unreadable", smoke.unrestored_displays(profile))
+        path.write_text('{"version": 1, "displays": [], "changed_to": []}', encoding="utf-8")
+        self.assertIsNone(smoke.unrestored_displays(profile))
+
+
 class ScrubAndReportTest(unittest.TestCase):
     def test_scrub_hides_known_secrets_and_any_ipv4(self):
         line = f"controller: failed connect to {FAKE_ADDRESS} with {FAKE_PASSWORD}, saw 10.20.30.40"
@@ -128,7 +149,8 @@ class ScrubAndReportTest(unittest.TestCase):
         self.assertEqual(set(report["host"]), set(smoke.REPORT_KEYS))
         self.assertEqual((report["ok"], report["frames"], report["input_ok"], report["clipboard_to_host_ok"],
                           report["clipboard_round_trip_ok"], report["resize_ok"], report["switch_ok"],
-                          report["follow_ok"]), (True, 60, True, True, True, True, True, True))
+                          report["follow_ok"], report["match_ok"], report["recover_ok"], report["restore_ok"]),
+                         (True, 60, True, True, True, True, True, True, True, True, True))
         for role in smoke.ROLES:
             self.assertNotRegex(smoke.describe(reports[role]), "|".join([re.escape(FAKE_ADDRESS), *FAKE_TOKENS]))
 
@@ -355,7 +377,16 @@ class RunTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def run_with(self, statuses, input_frame_version=None, skipped=(), **options):
+    def keep(self, created, role, profile, fake, restores=True):
+        """Ghi lại bản giả. App host thật xoá bản ghi màn hình đã đổi trước khi báo đạt; bản giả cũng vậy."""
+        created[role] = fake
+        fake.profile = profile
+        if role == "host" and restores:
+            (profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).write_text(
+                '{"version": 1, "displays": [], "changed_to": []}', encoding="utf-8")
+        return fake
+
+    def run_with(self, statuses, input_frame_version=None, skipped=(), restores=True, **options):
         created = {}
         self.binaries = {}
         reports = passing_reports()
@@ -364,10 +395,9 @@ class RunTest(unittest.TestCase):
         if input_frame_version is not None:
             reports["controller"]["input_frame_version"] = input_frame_version
 
-        def instance(role, binary, *_):
+        def instance(role, binary, profile, *_):
             self.binaries[role] = Path(binary).name
-            created[role] = ExitingInstance(statuses[role], report=reports[role])
-            return created[role]
+            return self.keep(created, role, profile, ExitingInstance(statuses[role], report=reports[role]), restores)
 
         work = Path(tempfile.mkdtemp(dir=self.root))
         with mock.patch.object(smoke, "Instance", side_effect=instance):
@@ -397,6 +427,10 @@ class RunTest(unittest.TestCase):
     def test_clean_exits_pass(self):
         self.assertEqual(self.run_with({"host": "exit code 0", "controller": "exit code 0"}), [])
 
+    def test_host_that_passes_but_still_records_a_changed_display_fails(self):
+        self.assertEqual(self.run_with({"host": "exit code 0", "controller": "exit code 0"}, restores=False),
+                         ["host: the record still lists 1 changed display(s) after the session"])
+
     def test_passed_report_followed_by_a_crash_fails(self):
         self.assertEqual(self.run_with({"host": "exit code 0", "controller": "killed by signal 11"}),
                          ["controller: killed by signal 11 after its final report"])
@@ -414,9 +448,8 @@ class RunTest(unittest.TestCase):
         reports = passing_reports()
         timing = {"host": (0.8, 0.9), "controller": (0, 1.5)}
 
-        def instance(role, *_):
-            created[role] = TimedInstance("exit code 0", reports[role], *timing[role])
-            return created[role]
+        def instance(role, _binary, profile, *_):
+            return self.keep(created, role, profile, TimedInstance("exit code 0", reports[role], *timing[role]))
 
         work = Path(tempfile.mkdtemp(dir=self.root))
         with mock.patch.object(smoke, "EXIT_GRACE", 1.0), mock.patch.object(smoke, "Instance", side_effect=instance):
@@ -432,9 +465,8 @@ class RunTest(unittest.TestCase):
         reports = passing_reports()
         timing = {"host": (0.8, 0.85), "controller": (0, 0.5)}
 
-        def instance(role, *_):
-            created[role] = TimedInstance("exit code 0", reports[role], *timing[role])
-            return created[role]
+        def instance(role, _binary, profile, *_):
+            return self.keep(created, role, profile, TimedInstance("exit code 0", reports[role], *timing[role]))
 
         work = Path(tempfile.mkdtemp(dir=self.root))
         with mock.patch.object(smoke, "EXIT_GRACE", 0.3), mock.patch.object(smoke, "Instance", side_effect=instance):

@@ -11,6 +11,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 
 #include <remote_action.h>
 
@@ -23,18 +24,27 @@ public:
   bool RememberResolution(const std::string &device,
                           const DisplayResolutionPreference &preference);
 
+  // "Match my screen" của từng thiết bị, mặc định tắt. Khi bật, độ phân giải đã nhớ không được gửi lúc bắt
+  // đầu phiên: cửa sổ phiên sẽ tự chọn chế độ, gửi cả hai làm màn hình host đổi hai lần.
+  bool MatchesScreen(const std::string &device) const;
+  bool RememberMatchScreen(const std::string &device, bool enabled);
+  std::vector<DisplayResolutionPreference> StartupResolutions(const std::string &device) const;
+
   std::optional<VideoSettings> GetVideoSettings(const std::string &device) const;
   bool RememberVideoSettings(const std::string &device, const VideoSettings &settings);
 
 private:
   using Resolutions = std::map<std::string, std::vector<DisplayResolutionPreference>>;
   using VideoPreferences = std::map<std::string, VideoSettings>;
-  bool Save(const Resolutions &resolutions, const VideoPreferences &video) const;
+  using Devices = std::set<std::string>;
+  bool Save(const Resolutions &resolutions, const VideoPreferences &video,
+            const Devices &match_screen) const;
 
   mutable std::mutex mutex_;
   std::filesystem::path path_;
   Resolutions resolutions_;
   VideoPreferences video_;
+  Devices match_screen_;
 };
 
 } // namespace crossdesk

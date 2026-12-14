@@ -22,6 +22,13 @@ class LocalizationTest(unittest.TestCase):
         text = self.outputs[f'apps/android/app/src/main/res/{qualifier}/strings.xml']
         return {item.attrib['name']: item.text for item in ET.fromstring(text)}
 
+    def test_committed_resources_come_from_the_catalog(self):
+        # Chuỗi chỉ sửa trong tệp sinh ra sẽ mất ở lần chạy generate.py sau, mà app vẫn biên dịch được.
+        stale = [path for path, content in self.outputs.items()
+                 if not (generate.ROOT / path).exists()
+                 or (generate.ROOT / path).read_text(encoding='utf-8') != content]
+        self.assertEqual(stale, [], 'run python3 localization/generate.py')
+
     def test_android_defaults_and_explicit_languages(self):
         default = self.android_strings('values')
         self.assertEqual(default, self.android_strings('values-vi'))

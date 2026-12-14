@@ -19,8 +19,11 @@ struct DisplayResolutionState {
   bool pending = false;
   bool failed = false;
   uint64_t request_tick = 0;
+  // Yêu cầu do "Match my screen" gửi: nó đi theo cửa sổ, không phải độ phân giải người dùng chọn để nhớ.
+  bool automatic = false;
 
-  bool Begin(const DisplayResolutionChange &selection, uint64_t now) {
+  bool Begin(const DisplayResolutionChange &selection, uint64_t now,
+             bool automatic_request = false) {
     if (pending)
       return false;
     for (const auto &display : displays) {
@@ -35,6 +38,7 @@ struct DisplayResolutionState {
                    selection.resolution, next, false};
       pending = true;
       failed = false;
+      automatic = automatic_request;
       request_tick = now;
       return true;
     }
@@ -58,8 +62,8 @@ struct DisplayResolutionState {
                    display.display_key == response.display_key &&
                    display.current == response.resolution;
           });
-      if (found != displays.end()) return found->CurrentPreference();
-      failed = true;
+      if (found == displays.end()) failed = true;
+      else if (!automatic) return found->CurrentPreference();
     }
     return std::nullopt;
   }
