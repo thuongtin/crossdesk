@@ -371,6 +371,38 @@ void CheckCase(const Case& item, std::size_t round) {
   Check(twice == diag::Redact(error, item.snapshot.known_secrets), where + ": redaction is idempotent");
 }
 
+// Nhãn hệ điều hành Linux đi qua cùng luật che với mọi trường khác. Kernel của WSL có dạng
+// "6.6.87.2-microsoft-standard-WSL2": bốn phần số trông như IPv4, nên nhãn chỉ được giữ ba phần.
+void TestSystemLabel() {
+  const auto wsl = diag::LinuxSystemLabel("Ubuntu 26.04.1 LTS", "Linux", "6.6.87.2-microsoft-standard-WSL2");
+  Check(wsl == "Ubuntu 26.04.1 LTS (Linux 6.6.87)", "WSL kernel label is \"" + wsl + "\"");
+  Check(diag::Redact(wsl, {}) == wsl, "WSL kernel label is redacted to \"" + diag::Redact(wsl, {}) + "\"");
+  Check(diag::LinuxSystemLabel("", "Linux", "5.15.0-91-generic") == "Linux 5.15.0", "label without os-release");
+  Check(diag::LinuxSystemLabel("Arch Linux", "Linux", "custom") == "Arch Linux (Linux)", "kernel without a version");
+  Check(diag::LinuxSystemLabel("", "Lin;ux", "6.1") == "Linux 6.1", "odd kernel name falls back to Linux");
+}
+
+void CheckSystemLabel(Generator& generator, std::size_t round) {
+  const std::string where = "label round " + std::to_string(round);
+  const auto pretty = generator.Pick({"", "Ubuntu 24.04.1 LTS", "Ubuntu 26.04.1 LTS", "Debian GNU/Linux 12 (bookworm)",
+                                      "Fedora Linux 41 (Workstation Edition)", "Arch Linux", "openSUSE Tumbleweed"});
+  const std::size_t parts = 1 + generator.Below(5);
+  std::string release;
+  std::string expected;
+  for (std::size_t index = 0; index < parts; ++index) {
+    const auto part = std::to_string(generator.Below(1000));
+    release += (index ? "." : "") + part;
+    if (index < 3) expected += (index ? "." : "") + part;
+  }
+  release += generator.Pick({"", "-generic", "-91-generic", "-microsoft-standard-WSL2", "-arch1-1", "-rpi-v8", "+",
+                             ".fc41.x86_64", "-g" + generator.Chars("0123456789abcdef", 12)});
+  const auto label = diag::LinuxSystemLabel(pretty, "Linux", release);
+  const auto kernel = "Linux " + expected;
+  Check(label == (pretty.empty() ? kernel : pretty + " (" + kernel + ")"),
+        where + ": \"" + release + "\" gives \"" + label + "\"");
+  Check(diag::Redact(label, {}) == label, where + ": \"" + label + "\" is redacted to \"" + diag::Redact(label, {}) + "\"");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -378,8 +410,13 @@ int main(int argc, char** argv) {
   const std::size_t rounds = argc > 2 ? std::strtoull(argv[2], nullptr, 10) : 600;
   TestRules();
   TestParsing();
+  TestSystemLabel();
   Generator generator(seed);
-  for (std::size_t round = 0; round < rounds; ++round) CheckCase(MakeCase(generator), round);
+  Generator labels(seed + 1);
+  for (std::size_t round = 0; round < rounds; ++round) {
+    CheckCase(MakeCase(generator), round);
+    CheckSystemLabel(labels, round);
+  }
   if (failures) {
     std::fprintf(stderr, "%d diagnostic summary checks failed (seed %llu)\n", failures,
                  static_cast<unsigned long long>(seed));

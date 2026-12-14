@@ -107,6 +107,7 @@ UPDATER_POSIX = "apps/desktop/src/platform/common/updater_posix.cpp"
 MACOS_UPDATE_SMOKE = "scripts/release/macos_update_smoke.py"
 REDACTION = "libs/diagnostics/src/redaction.cpp"
 DIAGNOSTIC_SUMMARY = "libs/diagnostics/src/diagnostic_summary.cpp"
+DIAGNOSTIC_PLATFORM = "libs/diagnostics/src/platform_info.cpp"
 DIAGNOSTIC_SOURCES = "apps/desktop/src/gui/runtime/diagnostic_sources.h"
 RECEIVED_VIDEO_STATS = "apps/desktop/src/gui/runtime/received_video_stats.h"
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
@@ -293,6 +294,9 @@ SCENARIOS = [
     ("diagnostic-redaction", 13, "summary that prints the last error without redaction",
      [replace(DIAGNOSTIC_SUMMARY, "  const auto last_error = Clean(snapshot.last_error, snapshot);\n",
               "  const auto last_error = snapshot.last_error;\n")], None),
+    ("diagnostic-redaction", 13, "Linux label that keeps the whole kernel release (WSL reads \"Linux [IP][hidden]\")",
+     [replace(DIAGNOSTIC_PLATFORM, " && Digit(kernel_release[index]) && parts < 3;) {",
+              " && Digit(kernel_release[index]);) {")], None),
     ("cpp/diagnostic_sources_test", 13, "frames decoded that also counts empty frames",
      [replace(RECEIVED_VIDEO_STATS, "    if (width <= 0 || height <= 0) return;\n    std::lock_guard lock(mutex_);\n"
               "    ++snapshot_.decoded;\n",

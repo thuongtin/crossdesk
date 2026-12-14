@@ -94,6 +94,12 @@ std::string Format(const Snapshot& snapshot, Language language);
 // Tên và phiên bản hệ điều hành, không có tên máy.
 std::string OperatingSystem();
 
+// Nhãn hệ điều hành Linux từ PRETTY_NAME của /etc/os-release và uname. Chỉ giữ phần số đầu của
+// phiên bản kernel, tối đa ba phần: "6.6.87.2-microsoft-standard-WSL2" có bốn phần số giống một
+// địa chỉ IPv4 và hậu tố giống một token, nên để nguyên thì luật che biến nó thành "[IP][hidden]".
+std::string LinuxSystemLabel(std::string_view pretty_name, std::string_view kernel_name,
+                             std::string_view kernel_release);
+
 // Kiến trúc mà bản build này nhắm tới, kèm ghi chú khi chạy qua Rosetta.
 std::string Architecture();
 

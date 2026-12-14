@@ -48,7 +48,32 @@ void Add(std::vector<std::string>& secrets, std::string value) {
   secrets.push_back(std::move(value));
 }
 
+bool Digit(char c) { return c >= '0' && c <= '9'; }
+
 }  // namespace
+
+std::string LinuxSystemLabel(std::string_view pretty_name, std::string_view kernel_name,
+                             std::string_view kernel_release) {
+  // Phần số đầu của phiên bản kernel, dừng ở phần thứ ba hoặc ở ký tự đầu tiên không phải số.
+  std::string version;
+  std::size_t parts = 0;
+  for (std::size_t index = 0; index < kernel_release.size() && Digit(kernel_release[index]) && parts < 3;) {
+    std::size_t end = index;
+    while (end < kernel_release.size() && Digit(kernel_release[end]) && end - index < 6) ++end;
+    if (!version.empty()) version += '.';
+    version.append(kernel_release.substr(index, end - index));
+    ++parts;
+    if (end + 1 >= kernel_release.size() || kernel_release[end] != '.' || !Digit(kernel_release[end + 1])) break;
+    index = end + 1;
+  }
+  const bool plain_name = !kernel_name.empty() && kernel_name.size() <= 16 &&
+      std::all_of(kernel_name.begin(), kernel_name.end(),
+                  [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); });
+  std::string kernel = plain_name ? std::string(kernel_name) : "Linux";
+  if (!version.empty()) kernel += " " + version;
+  if (pretty_name.empty()) return kernel;
+  return std::string(pretty_name) + " (" + kernel + ")";
+}
 
 std::string OperatingSystem() {
 #if defined(_WIN32)
@@ -72,18 +97,19 @@ std::string OperatingSystem() {
     return std::string("macOS ") + version;
   return "macOS";
 #else
-  std::string kernel;
   utsname names{};
-  if (uname(&names) == 0) kernel = std::string(names.sysname) + " " + names.release;
+  const bool known = uname(&names) == 0;
+  const std::string kernel_name = known ? names.sysname : "Linux";
+  const std::string kernel_release = known ? names.release : "";
   std::ifstream release("/etc/os-release");
   for (std::string line; std::getline(release, line);) {
     if (line.rfind("PRETTY_NAME=", 0) != 0) continue;
     auto value = line.substr(12);
     if (value.size() >= 2 && (value.front() == '"' || value.front() == '\'') && value.back() == value.front())
       value = value.substr(1, value.size() - 2);
-    if (!value.empty()) return kernel.empty() ? value : value + " (" + kernel + ")";
+    if (!value.empty()) return LinuxSystemLabel(value, kernel_name, kernel_release);
   }
-  return kernel.empty() ? "Linux" : kernel;
+  return LinuxSystemLabel({}, kernel_name, kernel_release);
 #endif
 }
 
