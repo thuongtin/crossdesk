@@ -121,6 +121,22 @@ LAN_RUNTIME = "apps/desktop/src/gui/runtime/lan_runtime.cpp"
 HOST_LINKS = "libs/diagnostics/src/host_links.cpp"
 DIAGNOSTIC_RUNTIME = "apps/desktop/src/gui/runtime/diagnostic_runtime.cpp"
 LOCAL_HOST_APPLICATION = "apps/desktop/src/platform/windows/gui/application/local_host_application.cpp"
+# Commit gốc của nhánh hồ sơ kiểm thử: mọi tệp ở đó là bản trước khi có CROSSDESK_TEST_PROFILE.
+BEFORE_TEST_PROFILE = "5b1bd9c0"
+APP_MAIN = "apps/desktop/src/app/main.cpp"
+MACOS_PATH_BACKEND = "apps/desktop/src/platform/macos/path_backend.cpp"
+MACOS_CREDENTIAL_STORE = "apps/desktop/src/platform/macos/credential_store.mm"
+SETTINGS_MANAGER = "apps/desktop/src/gui/features/settings/settings_manager.cpp"
+TEST_PROFILE = "apps/desktop/src/common/test_profile.h"
+FRAME_EXPORT = "apps/desktop/src/gui/runtime/test_frame_export.cpp"
+FRAME_EXPORT_HEADER = "apps/desktop/src/gui/runtime/test_frame_export.h"
+GALLERY_MENU_BUTTON = "apps/desktop/src/gui/ui/gallery_menu_button.slint"
+GROUP_FILTER = "apps/desktop/src/gui/ui/group_filter.slint"
+CONFIG_FILE_COMMIT = "apps/desktop/src/config_center/config_file_commit.h"
+GUI_SMOKE_FUZZ = "scripts/verify/gui_smoke_fuzz.py"
+GUI_SMOKE_WINDOWS = "scripts/verify/gui_smoke_windows.py"
+
+
 # Bỏ một lệnh `if` kiểm tra của bundle_install.cpp: điều kiện thành `false`, lời gọi Fail giữ nguyên.
 def skip_check(condition):
     return replace(MACOS_BUNDLE_INSTALL, f"  if ({condition})\n", "  if (false)\n")
@@ -723,6 +739,69 @@ SCENARIOS = [
     ("cpp/session_return_policy_test", 2, "tick comparison that breaks when GetTickCount wraps",
      [replace(SESSION_RETURN_POLICY, "return static_cast<uint32_t>(tick - since) < 0x80000000u;",
               "return tick >= since;")], None),
+    ("test-profile-wiring", 14, f"main.cpp before the test profile ({BEFORE_TEST_PROFILE})",
+     [overlay(BEFORE_TEST_PROFILE, APP_MAIN)], None),
+    ("test-profile-wiring", 14, f"macOS path backend that ignores the test profile ({BEFORE_TEST_PROFILE})",
+     [overlay(BEFORE_TEST_PROFILE, MACOS_PATH_BACKEND)], None),
+    ("test-profile-wiring", 14, f"macOS credential store that opens the real Keychain ({BEFORE_TEST_PROFILE})",
+     [overlay(BEFORE_TEST_PROFILE, MACOS_CREDENTIAL_STORE)], None),
+    ("test-profile-wiring", 14, "frame export polled in every build, not only under a test profile",
+     [replace(GUI_APPLICATION, "  if (platform::TestProfileActive()) test_frame_export::Poll(",
+              "  test_frame_export::Poll(")], None),
+    ("test-profile-wiring", 14, "frame export that answers requests without an active test profile",
+     [replace(FRAME_EXPORT, "  if (!profile.active()) return;\n", "")], None),
+    ("test-profile-wiring", 14, f"first launch that saves defaults over config.ini ({BEFORE_TEST_PROFILE})",
+     [overlay(BEFORE_TEST_PROFILE, SETTINGS_MANAGER)], None),
+    ("cpp/test_profile_test", 14, "test profile that accepts a relative path",
+     [replace(TEST_PROFILE, "  if (!value.is_absolute()) {\n", "  if (false) {\n")], None),
+    ("cpp/test_profile_test", 14, "test profile that follows a symbolic link",
+     [replace(TEST_PROFILE, "std::filesystem::symlink_status(value, error)", "std::filesystem::status(value, error)")],
+     None),
+    ("cpp/test_profile_test", 14, "test profile that others can write into",
+     [replace(TEST_PROFILE, "(info.st_mode & (S_IWGRP | S_IWOTH)) != 0", "(info.st_mode & S_IWOTH) != 0")], None),
+    ("cpp/test_profile_test", 14, "every test profile shares one instance lock name",
+     [replace(TEST_PROFILE, "    hash ^= byte;\n", "    (void)byte;\n")], None),
+    ("cpp/test_frame_export_test", 14, "rendered frame written bottom-up (positive BMP height)",
+     [replace(FRAME_EXPORT_HEADER, "  put32(static_cast<std::uint32_t>(-static_cast<std::int64_t>(height)));\n",
+              "  put32(height);\n")], None),
+    ("cpp/test_frame_export_test", 14, "rendered frame with red and blue swapped",
+     [replace(FRAME_EXPORT_HEADER, "    out.push_back(static_cast<char>(rgba[offset + 2]));\n", ""),
+      replace(FRAME_EXPORT_HEADER, "    out.push_back(static_cast<char>(rgba[offset]));\n",
+              "    out.push_back(static_cast<char>(rgba[offset]));\n"
+              "    out.push_back(static_cast<char>(rgba[offset + 2]));\n")], None),
+    ("cpp/test_frame_export_test", 14, "frame request that accepts a token longer than the limit",
+     [replace(FRAME_EXPORT_HEADER, "  if (text.size() > kMaxTokenDigits) return std::nullopt;\n", "")], None),
+    ("slint-expand-action", 14, f"upstream menu button that UI Automation cannot expand ({BEFORE_TEST_PROFILE})",
+     [overlay(BEFORE_TEST_PROFILE, GALLERY_MENU_BUTTON)], None),
+    ("slint-expand-action", 14, "group filter that is expandable but has no expand action",
+     [replace(GROUP_FILTER, "    accessible-action-expand => { if !popup.is-open { root.open-menu(); } }\n", "")], None),
+    ("cpp/config_file_commit_test", 15, "first save without creating the cache directory (kunkundi issue 1011)",
+     [replace(CONFIG_FILE_COMMIT, "    std::filesystem::create_directories(path.parent_path(), error);\n", "")], None),
+    ("cpp/config_file_commit_test", 15, "half-written temporary config left behind after a failed save",
+     [replace(CONFIG_FILE_COMMIT, "    log_failure(\"Failed to write configuration: \" + PathToUtf8(path));\n"
+              "    std::filesystem::remove(temporary, error);\n",
+              "    log_failure(\"Failed to write configuration: \" + PathToUtf8(path));\n")], None),
+    ("cpp/config_file_commit_test", 15, "replacement that drops the previous file's permissions",
+     [replace(CONFIG_FILE_COMMIT, "    std::filesystem::permissions(temporary, previous.permissions(), error);\n", "")],
+     None),
+    ("py/scripts/verify", "-", "GUI fuzzer that never checks its window captures for a blank window",
+     [replace(GUI_SMOKE_FUZZ, "            reason = blank_reason(capture)\n", "            reason = None\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that accepts a window with only a few flat colours",
+     [replace(GUI_SMOKE_FUZZ, "BLANK_MIN_COLOURS = 12\n", "BLANK_MIN_COLOURS = 0\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that lets the app take focus",
+     [replace(GUI_SMOKE_FUZZ, "        if self.backend.app_is_frontmost():\n", "        if False:\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that ignores new crash reports",
+     [replace(GUI_SMOKE_FUZZ, "        if crashes:\n", "        if False:\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer without the final health check after the last step",
+     [replace(GUI_SMOKE_FUZZ, "        run.check_health(steps + 1)\n", "")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer that accepts English labels in a Vietnamese run",
+     [replace(GUI_SMOKE_FUZZ, '        if self.language == "en" or not translated:\n', "        if True:\n")], None),
+    ("py/scripts/verify", "-", "GUI fuzzer whose action choice ignores the seed",
+     [replace(GUI_SMOKE_FUZZ, "Labels(language), random.Random(seed)", "Labels(language), random.Random()")], None),
+    ("py/scripts/verify", "-", "rendered BMP frames read upside down (bottom-up rows not flipped)",
+     [replace(GUI_SMOKE_FUZZ, "    if height > 0:\n", "    if False:\n")], None),
+    ("py/scripts/verify", "-", "real window capture that runs in session 0 and checks flat captures",
+     [replace(GUI_SMOKE_WINDOWS, "    if real_window_capture and api().session_id() == 0:\n", "    if False:\n")], None),
 ]
 
 
