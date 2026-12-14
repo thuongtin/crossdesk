@@ -8,6 +8,7 @@
 #define _KEYBOARD_CAPTURER_H_
 
 #include <ApplicationServices/ApplicationServices.h>
+#include <Carbon/Carbon.h>
 
 #include <unordered_map>
 
@@ -43,6 +44,8 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
                   CGEventFlags flags);
   bool HasCapturedKey(CGKeyCode key) const { return presses_.count(key) != 0; }
   bool CaptureLayoutText(CGKeyCode key, CGEventRef event, bool down);
+  // Layout of the local keyboard, or null when it has no Unicode key data.
+  const UCKeyboardLayout* CurrentLayout();
   void ObserveKeyRelease(CGKeyCode native, CGEventTimestamp time);
   void ReleaseCapturedKeys(CGEventFlags flags);
   void ObserveModifierFlags(CGEventFlags flags, CGEventTimestamp time,

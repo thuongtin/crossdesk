@@ -204,6 +204,16 @@ function setup_targets()
                 "apps/desktop/src/log", "libs/wire/include")
             add_files("apps/desktop/tests/macos_keyboard_capturer_test.cpp")
             add_frameworks("ApplicationServices", "Carbon", "IOKit")
+
+        target("macos_key_event_test")
+            set_kind("binary")
+            set_default(false)
+            add_includedirs("apps/desktop/src/platform/macos/input",
+                "apps/desktop/src/platform/common/input",
+                "apps/desktop/src/device_controller", "apps/desktop/src/common",
+                "apps/desktop/src/log", "libs/wire/include")
+            add_files("apps/desktop/tests/macos_key_event_test.cpp")
+            add_frameworks("ApplicationServices", "Carbon", "IOKit")
     end
 
     target("cursor_position_test")
@@ -399,6 +409,15 @@ function setup_targets()
                 "apps/desktop/src/device_controller", "apps/desktop/src/common",
                 "apps/desktop/src/log", "libs/wire/include")
             add_files("apps/desktop/tests/windows_keyboard_capturer_test.cpp")
+            add_syslinks("user32")
+
+        target("windows_key_injection_test")
+            set_kind("binary")
+            set_default(false)
+            add_includedirs("apps/desktop/src/platform/windows/input",
+                "apps/desktop/src/platform/common/input",
+                "apps/desktop/src/common", "libs/wire/include")
+            add_files("apps/desktop/tests/windows_key_injection_test.cpp")
             add_syslinks("user32")
     end
 

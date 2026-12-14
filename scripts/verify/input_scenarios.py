@@ -1,7 +1,8 @@
-"""Kịch bản chứng minh đỏ của lớp 20 (input sang máy kia sai hoặc mất), nằm riêng cho gọn.
+"""Kịch bản chứng minh đỏ của lớp 20 (input sang máy kia sai hoặc mất) và lớp 23 (phím này thành phím khác).
 
 Khung nhị phân là tính năng mới nên không có commit hỏng để lấy mã cũ: mỗi đột biến gỡ đúng một chốt mà
-cổng phải bắt.
+cổng phải bắt. prove_regressions.py chạy trên Mac nên lớp 23 chỉ có kịch bản cho `macos-key-events`;
+`windows-key-injection` được chứng minh đỏ bằng tay trên Windows, kết quả ghi trong PR.
 """
 
 APP = "apps/desktop/src"
@@ -11,6 +12,11 @@ GUI_RUNTIME = f"{APP}/gui/runtime/gui_runtime.cpp"
 PEER_EVENTS = f"{APP}/gui/runtime/peer_event_handler.cpp"
 PEER_DATA = f"{APP}/gui/runtime/peer_data_callbacks.cpp"
 SMOKE = "scripts/verify/release_smoke.py"
+MAC_KEYBOARD = f"{APP}/platform/macos/input/keyboard/keyboard_capturer.cpp"
+MAC_KEY_EVENT = f"{APP}/platform/macos/input/keyboard/macos_key_event.h"
+MAC_KEY_POSITION = f"{APP}/platform/macos/input/keyboard/macos_key_position.h"
+MAC_TYPING_KEYS = f"{APP}/platform/common/input/mac_typing_keys.h"
+KEY_CONVERTER = f"{APP}/device_controller/keyboard_converter.h"
 
 
 def replace(path, old, new):
@@ -77,4 +83,32 @@ SMOKE_SCENARIOS = [
      [replace(SMOKE, 'host_binary if role == "host" and host_binary else binary', "binary")], None),
 ]
 
-SCENARIOS = FRAME_SCENARIOS + WIRING_SCENARIOS + SMOKE_SCENARIOS
+KEY_SCENARIOS = [
+    ("macos-key-events", 23, "function, navigation and keypad keys without the flags macOS shortcuts match",
+     [replace(MAC_KEY_EVENT, "held | MacKeyClassFlags(key)", "held")], None),
+    ("macos-key-events", 23, "Ctrl+arrow without the fn flag (Spaces do not switch)",
+     [replace(MAC_KEY_EVENT, "    kCGEventFlagMaskNumericPad | kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskHelp;",
+              "    kCGEventFlagMaskNumericPad | kCGEventFlagMaskHelp;")], None),
+    ("macos-key-events", 23, "a held modifier that is missing from the next key",
+     [replace(MAC_KEY_EVENT, "held | MacKeyClassFlags(key)", "MacKeyClassFlags(key)")], None),
+    ("macos-key-events", 23, "an injected key the capture code cannot tell from a real one",
+     [replace(MAC_KEY_EVENT, "  CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCrossDeskInjectedEvent);\n",
+              "")], None),
+    ("macos-key-events", 23, "a key of a French or German layout sent by its US name only",
+     [replace(MAC_KEY_POSITION, "character != static_cast<UniChar>(typing.us_character) ? typing.scan_code : 0",
+              "character != static_cast<UniChar>(typing.us_character) ? 0 : 0")], None),
+    ("macos-key-events", 23, "a US layout viewer that starts to send key positions",
+     [replace(MAC_KEY_POSITION, "character && character != static_cast<UniChar>(typing.us_character)", "character")],
+     None),
+    ("macos-key-events", 23, "the two swapped keys of an ISO keyboard sent unswapped",
+     [replace(MAC_KEY_POSITION, "  if (key == kMacGraveKey && angle_bracket_on_grave_key) return kPcIsoScanCode;\n", "")],
+     None),
+    ("macos-key-events", 23, "two letters swapped in the key position table",
+     [replace(MAC_TYPING_KEYS, "{0x2C, 'z'}", "{0x15, 'z'}")], None),
+    ("macos-key-events", 23, "the Mission Control key is dropped by the viewer",
+     [replace(KEY_CONVERTER, "    {0xA0, kVkMacMissionControl},\n", "    {0xA0, 0},\n")], None),
+    ("macos-key-events", 23, "F17 injected as another key",
+     [replace(KEY_CONVERTER, "    {0x80, 0x40},  // F17\n", "    {0x80, 0x4F},  // F17\n")], None),
+]
+
+SCENARIOS = KEY_SCENARIOS + FRAME_SCENARIOS + WIRING_SCENARIOS + SMOKE_SCENARIOS

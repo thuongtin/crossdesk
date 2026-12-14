@@ -11,6 +11,11 @@
 
 namespace crossdesk {
 
+// Phím Mission Control và Launchpad của bàn phím Apple không có mã VK. Hai mã này nằm trong khoảng
+// Windows để trống (0x97-0x9F), nên host khác macOS nhận được cũng không gõ ra gì.
+inline constexpr int kVkMacMissionControl = 0x9A;
+inline constexpr int kVkMacLaunchpad = 0x9B;
+
 // Windows vkCode to macOS CGKeyCode (104 keys)
 std::map<int, int> vkCodeToCGKeyCode = {
     // A-Z
@@ -67,6 +72,16 @@ std::map<int, int> vkCodeToCGKeyCode = {
     {0x7A, 0x67},  // F11
     {0x7B, 0x6F},  // F12
 
+    // F13-F20
+    {0x7C, 0x69},  // F13
+    {0x7D, 0x6B},  // F14
+    {0x7E, 0x71},  // F15
+    {0x7F, 0x6A},  // F16
+    {0x80, 0x40},  // F17
+    {0x81, 0x4F},  // F18
+    {0x82, 0x50},  // F19
+    {0x83, 0x5A},  // F20
+
     // control keys
     {0x1B, 0x35},  // Escape
     {0x0D, 0x24},  // Enter
@@ -74,6 +89,11 @@ std::map<int, int> vkCodeToCGKeyCode = {
     {0x08, 0x33},  // Backspace
     {0x09, 0x30},  // Tab
     {0x2C, 0x69},  // Print Screen(F13)
+    {0x91, 0x6B},  // Scroll Lock(F14)
+    {0x13, 0x71},  // Pause(F15)
+    {0x5D, 0x6E},  // Apps / kVK_ContextualMenu
+    {kVkMacMissionControl, 0xA0},
+    {kVkMacLaunchpad, 0x83},
     {0x2D, 0x72},  // Insert
     {0x2E, 0x75},  // Delete
     {0x24, 0x73},  // Home
@@ -190,6 +210,15 @@ std::map<int, int> CGKeyCodeToVkCode = {
     {0x67, 0x7A},  // F11
     {0x6F, 0x7B},  // F12
 
+    // F14-F20
+    {0x6B, 0x7D},  // F14
+    {0x71, 0x7E},  // F15
+    {0x6A, 0x7F},  // F16
+    {0x40, 0x80},  // F17
+    {0x4F, 0x81},  // F18
+    {0x50, 0x82},  // F19
+    {0x5A, 0x83},  // F20
+
     // control keys
     {0x35, 0x1B},  // Escape
     {0x24, 0x0D},  // Enter
@@ -197,6 +226,9 @@ std::map<int, int> CGKeyCodeToVkCode = {
     {0x33, 0x08},  // Backspace
     {0x30, 0x09},  // Tab
     {0x69, 0x2C},  // Print Screen(F13)
+    {0x6E, 0x5D},  // kVK_ContextualMenu / Apps
+    {0xA0, kVkMacMissionControl},
+    {0x83, kVkMacLaunchpad},
     {0x72, 0x2D},  // Insert
     {0x75, 0x2E},  // Delete
     {0x73, 0x24},  // Home
@@ -236,6 +268,7 @@ std::map<int, int> CGKeyCodeToVkCode = {
     {0x2F, 0xBE},  // . (Period)
     {0x2C, 0xBF},  // / (Slash)
     {0x2A, 0xDC},  // \ (Backslash)
+    {0x0A, 0xE2},  // kVK_ISO_Section / VK_OEM_102
     {0x21, 0xDB},  // [ (Left Bracket)
     {0x1E, 0xDD},  // ] (Right Bracket)
     {0x1B, 0xBD},  // - (Minus)

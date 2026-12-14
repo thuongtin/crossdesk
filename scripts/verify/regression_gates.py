@@ -31,6 +31,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  20 Input sang máy kia sai hoặc mất               -> input-frames, input-frame-wiring (input_gates.py)
  21 Màn hình HDR của host Windows bị bạc màu      -> hdr-capture-wiring (display_gates.py)
  22 Tab màn hình không khớp với hình đang thấy     -> display-switch-wiring (display_gates.py)
+ 23 Phím này thành phím khác ở máy kia            -> macos-key-events, windows-key-injection
+                                                    (input_gates.py)
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """

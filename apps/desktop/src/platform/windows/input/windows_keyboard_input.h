@@ -32,6 +32,11 @@ inline bool PreferSideSpecificVkInjection(int key_code) {
   }
 }
 
+// Các phím bàn phím số mà Num Lock của host đổi thành Home, End, mũi tên... khi chỉ nhận scan code.
+inline bool IsKeypadKeyChangedByNumLock(int key_code) {
+  return (key_code >= VK_NUMPAD0 && key_code <= VK_NUMPAD9) || key_code == VK_DECIMAL || key_code == VK_CLEAR;
+}
+
 inline INPUT BuildWindowsKeyboardInput(int key_code, bool is_down,
                                        uint32_t scan_code, bool extended) {
   INPUT input{};
@@ -58,6 +63,16 @@ inline INPUT BuildWindowsKeyboardInput(int key_code, bool is_down,
     return input;
   }
 
+  if (key_code == VK_PAUSE) {
+    // Pause dùng chung scan code 45 với Num Lock, còn MapVirtualKey trả về E1 1D mà SendInput đọc thành Ctrl phải.
+    input.ki.wScan = 0x45;
+    return input;
+  }
+
+  // Viewer không gửi scan code (Mac, điện thoại) chỉ nói người dùng muốn gõ gì: chữ số phải ra chữ số dù host đang
+  // tắt Num Lock, gồm cả màn hình đăng nhập. Viewer gửi scan code thật thì phím Num Lock của nó đổi trạng thái của
+  // host, nên host vẫn phải tự chọn nghĩa như với bàn phím cắm trực tiếp.
+  const bool keep_keypad_meaning = scan_code == 0 && IsKeypadKeyChangedByNumLock(key_code);
   if (scan_code == 0) {
     // Some layouts omit E0 for navigation in MapVirtualKey. Keep explicit
     // scan metadata, including non-extended keypad navigation.
@@ -73,7 +88,8 @@ inline INPUT BuildWindowsKeyboardInput(int key_code, bool is_down,
     input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
   }
   if ((scan_code != 0 || resolved_scan_code != 0) &&
-      !PreferSideSpecificVkInjection(key_code)) {
+      !PreferSideSpecificVkInjection(key_code) &&
+      !keep_keypad_meaning) {
     input.ki.wVk = 0;
     input.ki.dwFlags |= KEYEVENTF_SCANCODE;
   }

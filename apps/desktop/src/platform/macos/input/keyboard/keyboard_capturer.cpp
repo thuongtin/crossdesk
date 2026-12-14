@@ -9,8 +9,9 @@
 #include <string>
 
 #include "keyboard_converter.h"
-#include "../mac_injected_event.h"
 #include "../macos_modifier_keys.h"
+#include "macos_key_event.h"
+#include "macos_key_position.h"
 #include "rd_log.h"
 
 namespace crossdesk {
@@ -160,6 +161,22 @@ void PlatformKeyboardCapturer::ForwardKey(CGKeyCode native, KeyboardKey key,
   if (!down && forwarded_modifier_sides_) SyncModifiers(~CGEventFlags{0});
 }
 
+const UCKeyboardLayout* PlatformKeyboardCapturer::CurrentLayout() {
+  auto source = TISCopyCurrentKeyboardLayoutInputSource();
+  if (!source) return nullptr;
+  const auto data = static_cast<CFDataRef>(
+      TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData));
+  if (data != text_layout_ && (!data || !text_layout_ || !CFEqual(data, text_layout_))) {
+    if (data) CFRetain(data);
+    if (text_layout_) CFRelease(text_layout_);
+    text_layout_ = data;
+    dead_key_state_ = 0;
+  }
+  CFRelease(source);
+  if (!text_layout_) return nullptr;
+  return reinterpret_cast<const UCKeyboardLayout*>(CFDataGetBytePtr(text_layout_));
+}
+
 bool PlatformKeyboardCapturer::CaptureLayoutText(CGKeyCode key, CGEventRef event, bool down) {
   auto held = presses_.find(key);
   const bool owns_text = held != presses_.end() && !held->second.key.key_code;
@@ -175,23 +192,12 @@ bool PlatformKeyboardCapturer::CaptureLayoutText(CGKeyCode key, CGEventRef event
     dead_key_state_ = 0;
     return owns_text;
   }
-  auto source = TISCopyCurrentKeyboardLayoutInputSource();
-  if (!source) return owns_text;
-  const auto data = static_cast<CFDataRef>(
-      TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData));
-  if (data != text_layout_ && (!data || !text_layout_ || !CFEqual(data, text_layout_))) {
-    if (data) CFRetain(data);
-    if (text_layout_) CFRelease(text_layout_);
-    text_layout_ = data;
-    dead_key_state_ = 0;
-  }
-  CFRelease(source);
-  if (!text_layout_) return owns_text;
+  const auto layout = CurrentLayout();
+  if (!layout) return owns_text;
   UniChar chars[32];
   UniCharCount count = 0;
   const auto status = UCKeyTranslate(
-      reinterpret_cast<const UCKeyboardLayout*>(CFDataGetBytePtr(text_layout_)), key,
-      kUCKeyActionDown, (flags >> 16) & 0xff,
+      layout, key, kUCKeyActionDown, (flags >> 16) & 0xff,
       CGEventGetIntegerValueField(event, kCGKeyboardEventKeyboardType),
       0, &dead_key_state_, 32, &count, chars);
   if (status != noErr || (!count && !dead_key_state_)) return owns_text;
@@ -328,8 +334,14 @@ CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type,
       // distinguishable from the main Enter key on the remote side.
       keyboard_capturer->ForwardKey(key_code, {0x0D, 0x1C, true}, is_key_down, time, flags);
     } else {
-      const int vk_code = ResolveVkCodeFromMacEvent(event, key_code);
-      keyboard_capturer->ForwardKey(key_code, {vk_code}, is_key_down, time, flags);
+      KeyboardKey key{ResolveVkCodeFromMacEvent(event, key_code)};
+      if (is_key_down && !was_captured) {
+        // The release and the repeats reuse the key recorded by this press.
+        key.scan_code = MacKeyScanCode(key_code, keyboard_capturer->CurrentLayout(),
+            static_cast<UInt32>(CGEventGetIntegerValueField(
+                event, kCGKeyboardEventKeyboardType)));
+      }
+      keyboard_capturer->ForwardKey(key_code, key, is_key_down, time, flags);
     }
     if (!is_key_down && !was_captured) return event;
   } else if (type == kCGEventFlagsChanged) {
@@ -571,25 +583,11 @@ int PlatformKeyboardCapturer::SendKeyboardCommand(int key_code, bool is_down,
         ? static_cast<CGKeyCode>(kVK_ANSI_KeypadEnter)
         : static_cast<CGKeyCode>(key_it->second);
 
-    CGEventSourceRef source =
-        CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
-    if (!source) {
-      LOG_ERROR("CGEventSourceCreate failed");
-      return -1;
-    }
-    CGEventRef event = CGEventCreateKeyboardEvent(source, cg_key_code, is_down);
-    CFRelease(source);
-    if (!event) {
-      LOG_ERROR("CGEventCreateKeyboardEvent failed");
-      return -1;
-    }
-
     bool caps_locked =
         (CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState) &
          kCGEventFlagMaskAlphaShift) != 0;
     if (cg_key_code == kVK_CapsLock && is_down &&
         !ToggleMacCapsLockState(caps_locked)) {
-      CFRelease(event);
       LOG_ERROR("ToggleMacCapsLockState failed");
       return -1;
     }
@@ -599,16 +597,11 @@ int PlatformKeyboardCapturer::SendKeyboardCommand(int key_code, bool is_down,
     if (caps_locked) {
       flags |= kCGEventFlagMaskAlphaShift;
     }
-    if (keypad_enter) flags |= kCGEventFlagMaskNumericPad;
-    // Physical arrow events carry both flags. macOS uses them to match the
-    // user's Mission Control and Spaces shortcuts in the normal event stream.
-    if (cg_key_code == kVK_LeftArrow || cg_key_code == kVK_RightArrow ||
-        cg_key_code == kVK_DownArrow || cg_key_code == kVK_UpArrow) {
-      flags |= kCGEventFlagMaskNumericPad | kCGEventFlagMaskSecondaryFn;
+    CGEventRef event = CreateMacKeyEvent(cg_key_code, is_down, flags);
+    if (!event) {
+      LOG_ERROR("CreateMacKeyEvent failed");
+      return -1;
     }
-    CGEventSetFlags(event, flags);
-    CGEventSetIntegerValueField(event, kCGEventSourceUserData,
-                               kCrossDeskInjectedEvent);
     CGEventPost(kCGHIDEventTap, event);
     CFRelease(event);
 
