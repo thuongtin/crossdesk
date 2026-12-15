@@ -3563,8 +3563,7 @@ bool GuiApplication::SaveClipboardSyncSetting(bool enabled) {
   if (config_center_->IsClipboardSyncEnabled() == enabled) return true;
   if (config_center_->SetClipboardSyncEnabled(enabled) != 0) return false;
   clipboard_.SetSyncEnabled(enabled);
-  // Do fork sở hữu: HostInfo mang việc máy này có nhận văn bản clipboard hay không
-  // (supports_clipboard_write_ack), nên gửi lại cho các máy đang điều khiển.
+  // HostInfo carries supports_clipboard_write_ack, so connected controllers need it again.
   RefreshHostCapabilities();
   for (const auto& window : {ui_->main, ui_->wall})
     window->set_clipboard_sync_enabled(enabled);

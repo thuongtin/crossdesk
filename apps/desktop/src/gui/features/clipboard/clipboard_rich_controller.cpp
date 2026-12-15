@@ -718,13 +718,13 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   }
   uint64_t sequence = 0;
 #ifdef _WIN32
-  // Ghi có điều kiện ngay từ lần đầu theo đúng số đếm vừa kiểm: người dùng sao chép sau lần
-  // kiểm trên thì Write trả kSuperseded thay vì đè lên lần sao chép mới hơn đó.
   if (Clock::now() >= write->expires_at) {
     LOG_WARN("Rich clipboard write timed out: formats={}", bundle.Formats());
     finish(false);
     return;
   }
+  // Write conditionally from the first attempt on the sequence just checked: a copy made after
+  // that check makes Write return kSuperseded instead of overwriting the newer copy.
   if (!write->local.change) write->local.change = change;
   const auto result = WriteToClipboard(rich->prepared, write->local.change, &sequence);
   if (result == rc::WriteResult::kBusy) {

@@ -850,7 +850,8 @@ bool GuiRuntime::SupportsClipboardWriteAck() const {
 #ifdef _WIN32
   if (unattended_host_) return local_gui_ready_ && frontend_clipboard_sync_;
 #endif
-  return clipboard_.SyncEnabled();
+  // A host without a user session rejects every write, so it must not promise receipts.
+  return UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();
 }
 
 nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,

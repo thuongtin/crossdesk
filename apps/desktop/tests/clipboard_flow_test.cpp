@@ -171,12 +171,16 @@ int main() {
     // Host tắt đồng bộ clipboard từ chối mọi lần ghi; nếu vẫn quảng bá xác nhận ghi thì
     // máy điều khiển giữ biên nhận bị từ chối và nuốt mọi phím dán (Devin, PR 33).
     const auto host_info = FunctionBody(peer_events, "nlohmann::json GuiRuntime::BuildHostInformation(");
-    ok &= Expect(Contains(host_info,
-                          "action.i.supports_clipboard_write_ack=UserSessionFeaturesAvailable()&&clipboard_.SyncEnabled();"),
+    const auto announce = FunctionBody(peer_events, "void GuiRuntime::SendHostInformation(");
+    ok &= Expect(Contains(host_info, "action.i.supports_clipboard_write_ack=SupportsClipboardWriteAck();") &&
+                     Contains(announce, "[\"supports_clipboard_write_ack\"]=SupportsClipboardWriteAck();"),
+                 "HostInfo must take clipboard write acknowledgments from SupportsClipboardWriteAck");
+    const auto write_ack = FunctionBody(peer_events, "bool GuiRuntime::SupportsClipboardWriteAck(");
+    ok &= Expect(Contains(write_ack, "returnUserSessionFeaturesAvailable()&&clipboard_.SyncEnabled();"),
                  "a host with clipboard sync off must not advertise clipboard write acknowledgments");
     const auto save = FunctionBody(application, "bool GuiApplication::SaveClipboardSyncSetting(");
     const auto toggled = save.find("clipboard_.SetSyncEnabled(enabled);");
-    const auto announced = save.find("if(IsAuthorizedController(id))AnnounceHostCapabilities(id);");
+    const auto announced = save.find("RefreshHostCapabilities();");
     ok &= Expect(toggled != std::string::npos && announced != std::string::npos && toggled < announced,
                  "changing clipboard sync must resend HostInfo to connected controllers");
   }
@@ -207,7 +211,8 @@ int main() {
     ok &= Expect(Contains(Squash(controller), "if(constautorich=SendRich(remote_id,text,nullptr))return*rich;"
                                               "if(text.empty())return0;") &&
                      Contains(Squash(controller), "if(constautorich=SendRich(viewer.remote_id_,text,&viewer))"
-                                                  "return*rich;if(text.empty())return0;"),
+                                                  "return*rich==0?SendResult::Sent:SendResult::Failed;"
+                                                  "if(text.empty())returnSendResult::Sent;"),
                  "both send paths must try the rich route before the legacy text path");
     const auto send = FunctionBody(rich, "std::optional<int> ClipboardController::SendRich(");
     ok &= Expect(Contains(send, "constautosnapshot=last_rich_&&text==last_text_?last_rich_:nullptr;") &&
@@ -237,8 +242,8 @@ int main() {
                      Contains(apply, "constautochange=ChangeCount();"
                                      "constautocurrent=rc::ChangeMarker(change,clipboard_revision_.load());"),
                  "ApplyRichWrite must sample local copies, then refuse to overwrite a newer one");
-    ok &= Expect(Contains(apply, "if(!write->retry_change)write->retry_change=change;"
-                                 "constautoresult=WriteToClipboard(rich->prepared,write->retry_change,&sequence);"),
+    ok &= Expect(Contains(apply, "if(!write->local.change)write->local.change=change;"
+                                 "constautoresult=WriteToClipboard(rich->prepared,write->local.change,&sequence);"),
                  "the first Windows rich write must be conditional on the sequence just checked");
     ok &= Expect(Contains(apply, "last_remote_marker_=rc::ChangeMarker(sequence,clipboard_revision_.load());"),
                  "ApplyRichWrite must remember the marker of its own write");
