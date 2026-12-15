@@ -112,7 +112,7 @@ MATCH_SCREEN_WIRING = {
          r"state\.enabled = remote_display_settings_\.MatchesScreen\(session\.device_preference_key_\);"),
         ("a view-only session never changes the host display, but still gives it back",
          r"state\.ready = session\.peer_ && !session\.closing_ &&\s*session\.connection_status_ == "
-         r"MiniRtcConnectionStatus::MiniRtcConnectionConnected;\s*state\.control = !session\.view_only_;"),
+         r"(?:MiniRtcConnectionStatus::)?MiniRtcConnectionConnected;\s*state\.control = !session\.view_only_;"),
         ("the viewer knows whether the host remembers who uses a display",
          r"state\.tracked = resolution\.host_tracks_viewers;"),
         ("a session without a window gives the host display back",

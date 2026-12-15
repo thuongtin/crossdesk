@@ -108,7 +108,7 @@ int main() {
     ok &= Expect(!poll.empty(), "GuiRuntime::PollIdJoin not found");
     for (const char* phase : {"LoginTimeout", "ResponseTimeout", "ReceivedTimeout", "SendFailed",
                               "SignalInterrupted", "RemoteLeft"}) {
-      ok &= Expect(Contains(poll, std::string("casePhase::") + phase + ":props->join_error_="),
+      ok &= Expect(Contains(poll, std::string("caseMiniRtcJoinProgress") + phase + ":props->join_error_="),
                    std::string("PollIdJoin must turn ") + phase + " into a join_error_");
     }
     const auto failed = poll.find("if(props->join_error_){");

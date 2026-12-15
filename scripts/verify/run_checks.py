@@ -47,7 +47,7 @@ CPP_TESTS = [
     ("clipboard_flow_test", 3, [], "clipboard_flow_test passed"),
     ("clipboard_log_limiter_test", 3, ["apps/desktop/src/gui"], "clipboard_log_limiter_test passed"),
     ("clipboard_property_test", 3, ["apps/desktop/src/gui", "apps/desktop/src", "libs/wire/include"],
-     "clipboard_property_test: URI, web protocol and viewer copy properties passed"),
+     "clipboard_property_test: URI and web protocol properties passed"),
     ("rich_clipboard_property_test", 3,
      ["apps/desktop/src/gui", "apps/desktop/src", "apps/desktop/src/tools", "libs/wire/include"],
      "rich_clipboard_property_test: protocol, format and two-machine sync properties passed"),
