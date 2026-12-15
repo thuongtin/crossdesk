@@ -232,7 +232,7 @@ Quy tắc liên kết:
   `baseRepository` phải là `thuongtin/crossdesk`. PR mở nhầm lên `kunkundi/crossdesk` là lỗi nghiêm trọng, cần đóng ngay.
 - Tiêu đề viết bằng tiếng Anh. Phần mô tả nêu dải commit upstream, cách giải quyết từng nhóm xung đột, các chuỗi mới đã dịch, kết quả build và test, và những điểm còn chưa chắc chắn.
 - Cổng merge thay cho CI (check CI bị hủy là bình thường):
-  - Codex review sạch trên đúng head, không còn thread review chưa giải quyết;
+  - Devin Review sạch trên đúng head (comment `/devin review`, commit status `Devin Review` xong, 0 finding trên trang Devin), không còn thread review chưa giải quyết;
   - build desktop đầy đủ trên macOS arm64, Windows x64 và Linux x64 (WSL) cho đúng head sẽ merge;
   - một comment trên PR liệt kê từng máy, commit và kết quả pass/fail, không kèm tên người, Team ID hay bí mật.
 - Merge bằng `gh pr merge <số PR> -R thuongtin/crossdesk --merge` (không squash), chỉ thêm `--admin` khi một check bắt buộc chặn merge.
