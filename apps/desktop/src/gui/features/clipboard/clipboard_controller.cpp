@@ -115,6 +115,9 @@ uint64_t ClipboardController::RichChangeMarker(uint64_t change) const {
 void ClipboardController::CountUnwatchedSample(uint64_t revision,
                                                [[maybe_unused]] std::optional<uint64_t> previous) {
   if (clipboard_revision_.load() == revision) return;
+  // CopyText counted the copy this sample found. The watch may also have advanced for an
+  // earlier copy left unsampled, which does not make this one watched (PR 58 Devin).
+  if (std::exchange(copied_text_counted_, false)) return;
 #if defined(__linux__) && !defined(__OHOS__)
   // The watch advanced since the previous sample, so it counted the copy sampled here when SDL
   // queued its event. Counting it again would move the marker of a transfer whose first chunk
@@ -135,6 +138,7 @@ void ClipboardController::ResetLocalSamples(bool enabled) {
 #endif
   sampled_change_.reset();
   paused_text_ = {};
+  copied_text_counted_ = false;
   if (enabled) {
     PendingLocalUpdate();  // Ignore notifications queued before synchronization started.
     if (const auto change = LocalChangeCount()) paused_text_.change = change;
@@ -674,6 +678,15 @@ bool ClipboardController::SetLocalTextWithoutSync(std::string text) {
   sequence = LocalChangeCount();
 #endif
   RecordLocalText(std::move(text), sequence);
+  return true;
+}
+
+bool ClipboardController::CopyText(const char* text) {
+  if (!local_clipboard::SetText(text)) return false;
+  // The next sample finds this copy and sends it like any other. Count it now: on native Wayland
+  // the SDL watch skips it, and that sample may credit it to an earlier watched copy it never saw.
+  ++unwatched_changes_;
+  copied_text_counted_ = true;
   return true;
 }
 

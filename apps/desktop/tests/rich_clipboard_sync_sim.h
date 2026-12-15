@@ -10,6 +10,7 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace rich_clipboard_test {
 
@@ -99,12 +100,17 @@ struct Machine {
   Clip clip;
   uint64_t os_change = 1;
   bool external_pending = false;
+  // Lần ghi của chính tiến trình: SDL xếp CLIPBOARD_UPDATE có owner (lấy mẫu như Check), macOS
+  // thăm dò mỗi 250 ms.
+  bool check_pending = false;
   // ClipboardController (luồng giao diện). watch_change là sdl_clipboard_changes_, unwatched
   // là unwatched_changes_.
   std::optional<uint64_t> sampled_change;
   std::string last_text;
   std::shared_ptr<const Snapshot> last_rich;
   uint64_t revision = 0, last_remote_marker = 0, watch_change = 1, unwatched = 0;
+  // copied_text_counted_: CopyText đã đếm một bản sao mà chưa lần lấy mẫu nào tăng revision.
+  bool copied_text_counted = false;
   uint32_t peer_formats = 0;
   Channels channels;
   std::vector<std::shared_ptr<Channels::Receipt>> receipts;
@@ -130,7 +136,7 @@ struct Stats {
   size_t copies = 0, rich_applied = 0, legacy_applied = 0, dropped_newer_local = 0;
   size_t aborted = 0, cancels = 0, superseded = 0, windowed = 0, old_peer_seeds = 0;
   size_t linux_seeds = 0, exempt = 0, busy = 0, mid_sample_copies = 0, resampled = 0;
-  size_t wayland_seeds = 0, late_samples = 0, own_copies = 0;
+  size_t wayland_seeds = 0, late_samples = 0, own_copies = 0, in_app_copies = 0;
 };
 inline Stats stats;
 
@@ -209,6 +215,7 @@ inline void SampleOnce(World& world, int index, Update update) {
     return;
   }
   if (update == Update::kExternal) machine.external_pending = false;
+  machine.check_pending = false;
   const uint64_t change = LocalChange(machine);
   // Linux luôn đọc lại nội dung (kPollClipboardContents), kể cả khi số đếm của watch không đổi.
   if (machine.counter && machine.sampled_change == change) return;
@@ -260,13 +267,15 @@ inline void SampleOnce(World& world, int index, Update update) {
 }
 
 // HandleLocalUpdate cùng CountUnwatched: revision tăng ở lần lấy mẫu này là thay đổi watch bỏ
-// sót, trừ khi watch đã tiến từ lần lấy mẫu trước (watch đã đếm lần sao chép đó).
+// sót, trừ khi CopyText đã đếm nó hoặc watch đã tiến từ lần lấy mẫu trước (watch đã đếm lần
+// sao chép đó).
 inline void Sample(World& world, int index, Update update) {
   auto& machine = world.machines[index];
   const auto revision = machine.revision;
   const auto previous = machine.sampled_change;
   SampleOnce(world, index, update);
   if (machine.revision == revision) return;
+  if (std::exchange(machine.copied_text_counted, false)) return;
   const bool watched = machine.watch && previous && machine.sampled_change &&
                        *machine.sampled_change != *previous;
   if (!watched) ++machine.unwatched;
@@ -501,11 +510,28 @@ inline void OwnCopy(World& world, int index, uint32_t& next_tag) {
   RecordLocalText(machine, text, sequence);
 }
 
+// Copy Device ID, chẩn đoán, LAN hay thông tin ghép đôi (CopyText): ghi thẳng vào clipboard rồi
+// gửi đi như mọi bản sao khác (nên vào copies). Watch SDL bỏ qua lần ghi của chính tiến trình,
+// và lần lấy mẫu sau có thể gán bản sao này cho một bản sao watch đã đếm mà chưa ai lấy mẫu,
+// nên CopyText tự đếm nó (PR 58 Devin).
+inline void InAppCopy(World& world, int index, uint32_t& next_tag) {
+  auto& machine = world.machines[index];
+  machine.clip = Clip{"[d" + std::to_string(++next_tag) + "] device id", {}, {}};
+  machine.copies.push_back({machine.clip, {}});
+  ++machine.user_copies;
+  ++stats.copies;
+  ++stats.in_app_copies;
+  if (machine.counter) ++machine.os_change;
+  ++machine.unwatched;
+  machine.copied_text_counted = true;
+  machine.check_pending = true;
+}
+
 inline bool Quiet(const World& world) {
   for (int i = 0; i < 2; ++i) {
     const auto& machine = world.machines[i];
     if (!world.wire[i].empty() || machine.queued || machine.active || machine.pending ||
-        machine.external_pending) return false;
+        machine.external_pending || machine.check_pending) return false;
   }
   return true;
 }
@@ -593,6 +619,9 @@ inline void RunSeed(uint32_t seed) {
       default:
         if (Chance(random, 20)) Settle(world, random);
         else if (Chance(race_random, 30)) OwnCopy(world, i, next_tag);
+        // Linux không có số đếm lẫn watch chỉ thấy bản sao này khi đọc lại nội dung, có thể sau
+        // chunk đầu: giới hạn đã ghi trong docs/VERIFY.md, nên không mô phỏng ở đó.
+        else if ((machine.counter || machine.watch) && Chance(race_random, 30)) InAppCopy(world, i, next_tag);
         break;
     }
   }

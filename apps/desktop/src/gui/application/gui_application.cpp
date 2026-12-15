@@ -2940,7 +2940,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   });
   main->on_copy_local_id([this] {
     if (server_switching_ || !client_id_[0]) return false;
-    if (!local_clipboard::SetText(client_id_)) {
+    if (!clipboard_.CopyText(client_id_)) {
       LOG_WARN("Copy local id failed: {}", SDL_GetError());
       return false;
     }
@@ -3065,7 +3065,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     }
   });
   main->on_lan_copy_text([this](slint::SharedString value) {
-    if (!local_clipboard::SetText(std::string(value).c_str())) {
+    if (!clipboard_.CopyText(std::string(value).c_str())) {
       lan_error_ = "Cannot copy text";
       return false;
     }
@@ -3408,7 +3408,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_copy_diagnostics([this] {
-    return local_clipboard::SetText(DiagnosticReport().c_str());
+    return clipboard_.CopyText(DiagnosticReport().c_str());
   });
   main->on_export_diagnostic_logs([this] { ExportDiagnosticLogs(); });
   main->on_dismiss_release_welcome([this] {
@@ -7668,7 +7668,7 @@ void GuiApplication::BindTrustedDeviceCallbacks(bool gallery_window) {
     try {
       if (copying) {
         const auto text = trusted_devices_->PairingInfo(client_id_, GetHostName());
-        if (local_clipboard::SetText(text.c_str()))
+        if (clipboard_.CopyText(text.c_str()))
           main->set_trust_copy_notice(message("配对信息已复制。"));
         else set_error("无法访问剪贴板，请重试。");
       } else if (action == "import") {

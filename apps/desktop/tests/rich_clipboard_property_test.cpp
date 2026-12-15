@@ -794,9 +794,12 @@ void TestWatchLateSample() {
   sim::sim_race_random = &race_random;
   sim::sim_next_tag = nullptr;
   sim::sim_busy_percent = 0;
-  for (const bool own_copy : {false, true}) {
-    context_label = own_copy ? "Wayland password copied after the first chunk"
-                             : "Wayland copy sampled after the first chunk";
+  enum class Then { kNothing, kPassword, kDeviceId, kDeviceIdFirst };
+  for (const auto then : {Then::kNothing, Then::kPassword, Then::kDeviceId, Then::kDeviceIdFirst}) {
+    context_label = then == Then::kPassword ? "Wayland password copied after the first chunk"
+                    : then == Then::kDeviceId ? "Wayland device ID copied after the first chunk"
+                    : then == Then::kDeviceIdFirst ? "Wayland device ID copied before the first chunk"
+                                                   : "Wayland copy sampled after the first chunk";
     sim::World world;
     uint32_t next_tag = 0;
     for (int i = 0; i < 2; ++i) {
@@ -811,8 +814,10 @@ void TestWatchLateSample() {
     world.machines[0].channels.SetSupport(sim::kRemote, true, true);
     auto& sender = world.machines[0];
     auto& receiver = world.machines[1];
-    // The receiver copies first: the watch counts it now, the UI samples it later.
-    sim::UserCopy(world, 1, random, next_tag, true);
+    // The receiver copies first: the watch counts it now, the UI samples it later. A device ID
+    // copied in CrossDesk is counted by CopyText instead, and its sample must not count it again.
+    if (then == Then::kDeviceIdFirst) sim::InAppCopy(world, 1, next_tag);
+    else sim::UserCopy(world, 1, random, next_tag, true);
     const auto local = receiver.clip;
     sender.clip = sim::Clip{"remote paragraph", "<p><b>remote</b> paragraph</p>", {}};
     sender.copies.push_back({sender.clip, ""});
@@ -823,15 +828,26 @@ void TestWatchLateSample() {
       sim::Pump(world, 0, random);
       while (!world.wire[0].empty()) sim::Deliver(world, 0);
     }
-    CHECK(receiver.pending && receiver.pending_start.unsampled,
-          "the transfer's first chunk arrives after the watched copy and before its sample");
-    if (own_copy) sim::OwnCopy(world, 1, next_tag);
-    const auto password = receiver.clip;
+    CHECK(receiver.pending && (then == Then::kDeviceIdFirst ? receiver.check_pending
+                                                            : receiver.pending_start.unsampled),
+          "the transfer's first chunk arrives after the local copy and before its sample");
+    if (then == Then::kPassword) sim::OwnCopy(world, 1, next_tag);
+    // The watched copy is still unsampled, so the sample that finds the device ID sees the watch
+    // advanced since the previous one and must not take the ID for that copy (PR 58 Devin).
+    if (then == Then::kDeviceId) sim::InAppCopy(world, 1, next_tag);
+    const auto copied = receiver.clip;
     const auto applied = sim::stats.rich_applied;
     sim::Apply(world, 1);
-    if (own_copy) {
-      CHECK(receiver.clip == password && sim::stats.rich_applied == applied,
+    if (then == Then::kPassword) {
+      CHECK(receiver.clip == copied && sim::stats.rich_applied == applied,
             "S2 a password copied in CrossDesk after the first chunk keeps the clipboard");
+    } else if (then == Then::kDeviceId) {
+      CHECK(receiver.clip == copied && sim::stats.rich_applied == applied,
+            "S2 a device ID copied in CrossDesk after the first chunk keeps the clipboard");
+    } else if (then == Then::kDeviceIdFirst) {
+      CHECK(!(receiver.clip == local) && receiver.clip.html == sender.clip.html &&
+                sim::stats.rich_applied == applied + 1,
+            "S7 a Wayland transfer newer than a device ID copied in CrossDesk is written");
     } else {
       CHECK(!(receiver.clip == local) && receiver.clip.html == sender.clip.html &&
                 sim::stats.rich_applied == applied + 1,
@@ -860,12 +876,13 @@ void TestSync() {
             << " linux_machines=" << stats.linux_seeds << " old_peer_seeds=" << stats.old_peer_seeds
             << " busy_samples=" << stats.busy << " mid_sample_copies=" << stats.mid_sample_copies
             << " resampled=" << stats.resampled << " wayland_machines=" << stats.wayland_seeds
-            << " wayland_late_samples=" << stats.late_samples << " own_copies=" << stats.own_copies << "\n";
+            << " wayland_late_samples=" << stats.late_samples << " own_copies=" << stats.own_copies
+            << " in_app_copies=" << stats.in_app_copies << "\n";
   // Mô phỏng phải thật sự đi qua các nhánh khó, nếu không thì "pass" không chứng minh gì.
   CHECK(stats.rich_applied && stats.legacy_applied && stats.dropped_newer_local && stats.aborted &&
             stats.cancels && stats.superseded && stats.windowed && stats.linux_seeds &&
             stats.old_peer_seeds && stats.busy && stats.mid_sample_copies && stats.resampled &&
-            stats.wayland_seeds && stats.late_samples && stats.own_copies,
+            stats.wayland_seeds && stats.late_samples && stats.own_copies && stats.in_app_copies,
         "simulation covers every branch");
 }
 
