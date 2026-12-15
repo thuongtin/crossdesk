@@ -754,11 +754,45 @@ void TestImages(std::mt19937& random) {
 }
 
 
+// S2 on native Wayland (ClipboardController::RichChangeMarker): the SDL watch counts other
+// applications' copies and skips this process's own writes, which only the revision records.
+// Found by Devin Review on https://github.com/thuongtin/crossdesk/pull/58: with the watch counter
+// alone, a password copied in CrossDesk during a transfer was overwritten when the bundle landed.
+void TestWatchedMarker() {
+  CHECK(rc::WatchedChangeMarker(0, 9) == rc::ChangeMarker(0, 9),
+        "S2 a Wayland marker before any watched copy is the revision marker");
+  // Transfer starts after an earlier remote write (watch 3, revision 10 then).
+  const uint64_t last_remote = rc::WatchedChangeMarker(3, 10);
+  const uint64_t start = rc::WatchedChangeMarker(3, 11);
+  // Copy Password (SetLocalTextWithoutSync): the watch skips it, RecordLocalText bumps the revision.
+  CHECK(rc::LocalCopyIsNewer(start, rc::WatchedChangeMarker(3, 12), last_remote),
+        "S2 a Wayland copy made in CrossDesk during a transfer is newer than the transfer");
+  // Another application copies; the watch counts it before HandleLocalUpdate samples it.
+  CHECK(rc::LocalCopyIsNewer(start, rc::WatchedChangeMarker(4, 11), last_remote),
+        "S2 a Wayland copy counted only by the watch is newer than the transfer");
+  CHECK(!rc::LocalCopyIsNewer(start, start, last_remote),
+        "S2 an unchanged Wayland clipboard accepts the transfer");
+  CHECK(!rc::LocalCopyIsNewer(last_remote, start, start),
+        "S2 the previous remote write on Wayland does not block the next bundle of the same peer");
+  std::mt19937_64 random(20261215);
+  for (int i = 0; i < 20000; ++i) {
+    const uint64_t watch = random() % (uint64_t(1) << 32), revision = random() % (uint64_t(1) << 32);
+    const uint64_t other_watch = (watch + 1 + random() % 1000) % (uint64_t(1) << 32);
+    const uint64_t other_revision = (revision + 1 + random() % 1000) % (uint64_t(1) << 32);
+    if (rc::WatchedChangeMarker(watch, revision) == rc::WatchedChangeMarker(other_watch, revision) ||
+        rc::WatchedChangeMarker(watch, revision) == rc::WatchedChangeMarker(watch, other_revision)) {
+      CHECK(false, "S2 a Wayland marker changes when either the watch or the revision advances");
+      break;
+    }
+  }
+}
+
 void TestSync() {
   CHECK(rc::SameCopy(7, 7, "a", std::nullopt) && !rc::SameCopy(7, 8, "a", std::string("a")) &&
             rc::SameCopy(0, 0, "a", std::string("a")) && !rc::SameCopy(0, 0, "a", std::string("b")) &&
             !rc::SameCopy(0, 0, "a", std::nullopt),
         "S6 SameCopy trusts the counter where there is one, otherwise the text read again");
+  TestWatchedMarker();
   for (uint32_t seed = 1; seed <= 400; ++seed) sim::RunSeed(seed);
   context_label.clear();
   const auto& stats = sim::stats;

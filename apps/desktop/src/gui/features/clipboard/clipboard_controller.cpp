@@ -11,6 +11,7 @@
 
 #include "features/clipboard/clipboard_log_limiter.h"
 #include "features/clipboard/local_clipboard.h"
+#include "features/clipboard/rich_clipboard_sync.h"
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 #include "web_clipboard_protocol.h"
@@ -99,6 +100,16 @@ uint64_t ClipboardController::LocalChangeCount() const {
   if (const auto change = sdl_clipboard_changes_.load()) return change;
 #endif
   return local_clipboard::ChangeCount();
+}
+
+uint64_t ClipboardController::RichChangeMarker(uint64_t change) const {
+#if defined(__linux__) && !defined(__OHOS__)
+  // Native Wayland, where Initialize counts copies with the SDL watch: that counter alone misses
+  // a password copied in CrossDesk while a transfer is under way.
+  if (!local_clipboard::ChangeCount())
+    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());
+#endif
+  return rich_clipboard::ChangeMarker(change, clipboard_revision_.load());
 }
 
 ClipboardController::LocalVersion ClipboardController::CurrentLocalVersion() const {

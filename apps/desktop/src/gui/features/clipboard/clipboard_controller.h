@@ -121,6 +121,9 @@ private:
   void RevokeFileOffers();
   void ApplyPendingWrite();
   uint64_t LocalChangeCount() const;
+  // The local clipboard state a rich transfer records on its first chunk and compares before
+  // writing (rich_clipboard::LocalCopyIsNewer); `change` is the OS counter where there is one.
+  uint64_t RichChangeMarker(uint64_t change) const;
   using LocalVersion = ClipboardTextChannels::LocalVersion;
   LocalVersion CurrentLocalVersion() const;
   void ApplyRemoteCopyNotices();
