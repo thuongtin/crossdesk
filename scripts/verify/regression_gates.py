@@ -1916,11 +1916,11 @@ def fork_path_definitions(conformance):
 
 
 def build_fork_path_probe(root, compiler, directory):
-    """Build FORK_PATH_PROBE with the Linux release flags; return (binary, None) or (None, error)."""
+    """Build FORK_PATH_PROBE with the flags of the Linux release; return (binary, None) or (None, error)."""
     probe = Path(directory) / "fork_path_probe.cpp"
     probe.write_text(FORK_PATH_PROBE, encoding="utf-8")
     binary = Path(directory) / ("fork_path_probe.exe" if os.name == "nt" else "fork_path_probe")
-    command = [compiler, "-std=c++20", "-O2", "-w", "-ffunction-sections", "-fdata-sections",
+    command = [compiler, "-std=c++17", "-O3", "-w", "-ffunction-sections", "-fdata-sections",
                f"-I{shell_path(root / 'apps/desktop/src')}", shell_path(probe),
                shell_path(root / UPDATE_SOURCE_DEFINITIONS), "-o", shell_path(binary)]
     command.append("-Wl,-dead_strip" if sys.platform == "darwin" else "-Wl,--gc-sections")
@@ -1938,9 +1938,10 @@ def gate_fork_binary_strings(context):
 
     scripts/release/check_conformance.py refuses a release whose executables lack the fork's release
     asset path (and, for the app, the feed path). With those paths as inline constexpr arrays in
-    update_source.h, GCC 15 built each std::string from them with immediate stores, so the Linux
-    crossdesk_updater of v1.7.11-1 held only pieces of /thuongtin/crossdesk/releases and the dry-run
-    of the release stopped. The paths must therefore live in update_source.cpp only, as extern
+    update_source.h, the g++-10 of the Linux build rootfs (-O3, section garbage collection) built
+    each std::string from them with immediate stores, so the Linux crossdesk_updater of v1.7.11-1
+    held only pieces of /thuongtin/crossdesk/releases and the dry-run of the release stopped. GCC 15
+    on WSL does the same. The paths must therefore live in update_source.cpp only, as extern
     arrays the using code cannot see into, and that file must be part of updater_core. Where a C++
     compiler exists, a probe built with the Linux release flags must still hold both paths whole.
     """
