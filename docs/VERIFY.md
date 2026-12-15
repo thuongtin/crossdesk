@@ -255,7 +255,7 @@ Không máy nào được đổi bộ gõ hay nhận phím thật, nên việc g
 | Cách gõ | Viewer gửi | Host phải nhận |
 | --- | --- | --- |
 | Bộ gõ nằm ở host | Phím thô Telex hoặc VNI, có lúc gõ chồng phím, có lúc không có mã quét (bàn phím Mac) | Đúng từng phím, để bộ gõ của host tự ghép |
-| Unikey, EVKey, OpenKey ở viewer | Xoá lùi rồi gõ lại phần đã đổi bằng phím packet (Windows) hoặc chuỗi Unicode (macOS), có lúc lọt lần nhả của phím gốc | Đúng số lần xoá lùi, mỗi chữ một lần |
+| Unikey, EVKey, OpenKey ở viewer | Xoá lùi rồi gõ lại phần đã đổi bằng phím packet (Windows) hoặc chuỗi Unicode (macOS), có lúc lọt lần nhả của phím gốc | Đúng số lần xoá lùi, mỗi chữ một lần; host Mac chỉ nhả phím chính nó đã nhấn nên bỏ lần nhả lọt đó |
 | Bàn phím Vietnamese có sẵn của Windows | Nguyên âm có mũ hoặc móc, rồi dấu thanh là ký tự tổ hợp | Cùng chuỗi Unicode sau khi chuẩn hoá |
 | Vùng soạn (marked text), phím chết, emoji | Cả cụm từ, một ký tự đã ghép, cặp surrogate | Nguyên cụm, không vỡ ký tự |
 | Giữ Shift, bật Caps Lock, cửa sổ phiên mất focus khi còn giữ phím, nhịp giữ phím | Như trên, xen phím bổ trợ | Không phím nào bị giữ, chữ sau đó không thành chữ hoa |
