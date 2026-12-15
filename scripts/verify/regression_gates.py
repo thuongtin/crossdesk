@@ -40,6 +40,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  26 Dấu xung đột merge còn trong tệp sau khi sync -> merge-markers
  27 Máy chủ signaling mặc định của fork bị coi   -> signal-namespace
     là máy chủ tự host, hoặc api.crossdesk.cn quay lại
+ 28 Đường dẫn fork mà gate release tìm trong file  -> fork-binary-strings
+    thực thi bị trình biên dịch tách nhỏ
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
@@ -1866,6 +1868,153 @@ def gate_signal_namespace(context):
                               "(not self-hosted) server")
     if not scanned:
         report.append("found no native sources under apps/ or libs/; repo_files is out of date")
+    return report
+
+
+# ---------------------------------------------------------------------------------------------
+# Class 28: a fork string the release gate looks for in every executable is split by the compiler.
+# ---------------------------------------------------------------------------------------------
+
+UPDATE_SOURCE_HEADER = "apps/desktop/src/updater/update_source.h"
+UPDATE_SOURCE_DEFINITIONS = "apps/desktop/src/updater/update_source.cpp"
+UPDATER_TARGETS = "apps/desktop/xmake/targets.lua"
+RELEASE_CONFORMANCE = "scripts/release/check_conformance.py"
+CXX_STRING_OR_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', re.S)
+UPDATER_CORE_BLOCK = re.compile(r'target\("updater_core"\)(.*?)(?=\n[ \t]*target\(|\Z)', re.S)
+FORK_PATH_PROBE = r"""
+#include <cstdio>
+#include <string>
+#include "updater/update_source.h"
+int main(int argc, char** argv) {
+  using namespace crossdesk::updater;
+  const std::string url = ReleaseAssetUrl(argc > 1 ? argv[1] : "1", "f.deb");
+  const std::string feed = std::string(kManifestOrigin) + kManifestPath;
+  const std::string page = kReleasePage;
+  std::printf("%s\n%s\n%s\n", url.c_str(), feed.c_str(), page.c_str());
+  return 0;
+}
+"""
+
+
+def string_literals(text):
+    """(line, value) of every plain string literal of a C++ source, comments skipped."""
+    found = []
+    for match in CXX_STRING_OR_COMMENT.finditer(text):
+        token = match.group(0)
+        if token.startswith('"'):
+            found.append((text.count("\n", 0, match.start()) + 1, token[1:-1]))
+    return found
+
+
+def fork_path_definitions(conformance):
+    """Name and literal of each fork path update_source.cpp must define, as the release gate expects."""
+    return {
+        "kManifestPath": conformance.FEED_PATH,
+        "kReleasePath": conformance.RELEASE_PATH,
+        "kReleasePage": "https://github.com" + conformance.RELEASE_PATH,
+    }
+
+
+def build_fork_path_probe(root, compiler, directory):
+    """Build FORK_PATH_PROBE with the Linux release flags; return (binary, None) or (None, error)."""
+    probe = Path(directory) / "fork_path_probe.cpp"
+    probe.write_text(FORK_PATH_PROBE, encoding="utf-8")
+    binary = Path(directory) / ("fork_path_probe.exe" if os.name == "nt" else "fork_path_probe")
+    command = [compiler, "-std=c++20", "-O2", "-w", "-ffunction-sections", "-fdata-sections",
+               f"-I{shell_path(root / 'apps/desktop/src')}", shell_path(probe),
+               shell_path(root / UPDATE_SOURCE_DEFINITIONS), "-o", shell_path(binary)]
+    command.append("-Wl,-dead_strip" if sys.platform == "darwin" else "-Wl,--gc-sections")
+    if os.name == "nt" and Path(compiler).name.lower().startswith("g++"):
+        command.append("-static")
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600)
+    if result.returncode != 0:
+        return None, "\n".join((result.stderr or result.stdout).strip().splitlines()[:25])
+    return binary, None
+
+
+@gate("fork-binary-strings", 28)
+def gate_fork_binary_strings(context):
+    """The fork's feed and release paths stay whole strings in every executable.
+
+    scripts/release/check_conformance.py refuses a release whose executables lack the fork's release
+    asset path (and, for the app, the feed path). With those paths as inline constexpr arrays in
+    update_source.h, GCC 15 built each std::string from them with immediate stores, so the Linux
+    crossdesk_updater of v1.7.11-1 held only pieces of /thuongtin/crossdesk/releases and the dry-run
+    of the release stopped. The paths must therefore live in update_source.cpp only, as extern
+    arrays the using code cannot see into, and that file must be part of updater_core. Where a C++
+    compiler exists, a probe built with the Linux release flags must still hold both paths whole.
+    """
+    root = context.root
+    report = []
+    try:
+        conformance = load_repo_module(root, RELEASE_CONFORMANCE)
+    except (OSError, SyntaxError) as error:
+        return [f"{RELEASE_CONFORMANCE}: cannot load ({error})"]
+    expected = fork_path_definitions(conformance)
+    fork_paths = (conformance.FEED_PATH, conformance.RELEASE_PATH)
+
+    header = root / UPDATE_SOURCE_HEADER
+    definitions = root / UPDATE_SOURCE_DEFINITIONS
+    if not header.is_file() or not definitions.is_file():
+        return [f"{name}: missing" for name, path in ((UPDATE_SOURCE_HEADER, header),
+                                                     (UPDATE_SOURCE_DEFINITIONS, definitions))
+                if not path.is_file()]
+    header_text = CXX_STRING_OR_COMMENT.sub(
+        lambda match: match.group(0) if match.group(0).startswith('"') else " ",
+        header.read_text(encoding="utf-8", errors="replace"))
+    definition_text = definitions.read_text(encoding="utf-8", errors="replace")
+    for name, value in expected.items():
+        declaration = re.compile(rf"(?m)^[ \t]*extern[ \t]+const[ \t]+char[ \t]+{name}[ \t]*\[[ \t]*\][ \t]*;")
+        if not declaration.search(header_text):
+            report.append(f"{UPDATE_SOURCE_HEADER}: does not declare extern const char {name}[]; the "
+                          "release gate needs it whole in the executable, so define it in "
+                          f"{UPDATE_SOURCE_DEFINITIONS}")
+        definition = re.compile(
+            rf'(?m)^[ \t]*extern[ \t]+const[ \t]+char[ \t]+{name}[ \t]*\[[ \t]*\][ \t]*=\s*"((?:\\.|[^"\\\n])*)"\s*;')
+        literals = definition.findall(definition_text)
+        if literals != [value]:
+            report.append(f"{UPDATE_SOURCE_DEFINITIONS}: {name} is {literals or 'not defined'}, "
+                          f"expected [{value!r}] to match {RELEASE_CONFORMANCE}")
+
+    scanned = 0
+    for path in repo_files(root):
+        name = relative(root, path)
+        if (not name.startswith(("apps/", "libs/")) or path.suffix not in NATIVE_SOURCE_SUFFIXES
+                or "/tests/" in name or name == UPDATE_SOURCE_DEFINITIONS or not path.is_file()):
+            continue
+        scanned += 1
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not any(fork_path in text for fork_path in fork_paths):
+            continue
+        for number, value in string_literals(text):
+            if any(fork_path in value for fork_path in fork_paths):
+                report.append(f"{name}:{number}: holds the fork path {value!r} as a literal; the "
+                              "compiler may build strings from it with immediate stores and leave only "
+                              f"pieces in the executable. Use the extern arrays of {UPDATE_SOURCE_HEADER}")
+    if not scanned:
+        report.append("found no native sources under apps/ or libs/; repo_files is out of date")
+
+    targets = root / UPDATER_TARGETS
+    block = UPDATER_CORE_BLOCK.search(targets.read_text(encoding="utf-8")) if targets.is_file() else None
+    if not block:
+        report.append(f"{UPDATER_TARGETS}: target updater_core not found")
+    elif f'"{UPDATE_SOURCE_DEFINITIONS}"' not in block.group(1):
+        report.append(f"{UPDATER_TARGETS}: updater_core does not build {UPDATE_SOURCE_DEFINITIONS}")
+
+    compiler = find_cxx()
+    if not compiler:
+        context.note("fork-binary-strings: no C++ compiler, the probe binary was not built")
+        return report
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-probe-") as directory:
+        binary, error = build_fork_path_probe(root, compiler, directory)
+        if error:
+            report.append(f"cannot build the fork path probe: {error}")
+            return report
+        data = binary.read_bytes()
+        for fork_path in fork_paths:
+            if fork_path.encode("ascii") not in data:
+                report.append(f"fork path probe built by {Path(compiler).name} with the Linux release flags "
+                              f"lacks the whole string {fork_path}")
     return report
 
 

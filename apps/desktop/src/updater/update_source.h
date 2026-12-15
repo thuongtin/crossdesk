@@ -7,11 +7,16 @@
 
 namespace crossdesk::updater {
 inline constexpr char kManifestOrigin[] = "https://raw.githubusercontent.com";
-inline constexpr char kManifestPath[] =
-    "/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json";
 inline constexpr char kReleaseOrigin[] = "https://github.com";
-inline constexpr char kReleasePath[] = "/thuongtin/crossdesk/releases";
-inline constexpr char kReleasePage[] = "https://github.com/thuongtin/crossdesk/releases";
+
+// The fork's feed and release paths, defined once in update_source.cpp. The release gate
+// (scripts/release/check_conformance.py) looks for them in every executable. Defined inline here,
+// GCC built each std::string from a short constant with immediate stores, so the Linux
+// crossdesk_updater of v1.7.11-1 held only pieces of the release path. Copied from an extern
+// array whose contents the compiler cannot see, the whole string stays in the binary.
+extern const char kManifestPath[];
+extern const char kReleasePath[];
+extern const char kReleasePage[];
 
 inline std::string ReleaseAssetPath(const std::string& version, const std::string& filename) {
   return std::string(kReleasePath) + "/download/v" + version + "/" + filename;
