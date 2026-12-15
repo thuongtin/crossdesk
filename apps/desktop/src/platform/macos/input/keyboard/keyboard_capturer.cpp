@@ -185,9 +185,17 @@ bool PlatformKeyboardCapturer::CaptureSystemKey(CGKeyCode key, MacSystemKey acti
                                                 CGEventRef event, bool down) {
   // A system action is a single tap. Own its repeat and release locally,
   // without keeping a synthetic Windows key held until the physical up.
-  if (!down) return presses_.erase(key) != 0;
+  const auto held = presses_.find(key);
+  // A press forwarded as the key itself (no Windows shortcut for it) repeats and
+  // releases through the ordinary key path, so a Mac host gets the same key back.
+  if (held != presses_.end() && held->second.key.key_code) return false;
+  if (!down) {
+    if (held == presses_.end()) return false;
+    presses_.erase(held);
+    return true;
+  }
   if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat))
-    return HasCapturedKey(key);
+    return held != presses_.end();
   if (!on_system_key_ || !on_system_key_(action)) return false;
   presses_.insert_or_assign(key, KeyPress{{}, CGEventGetTimestamp(event)});
   dead_key_state_ = 0;
@@ -218,9 +226,10 @@ bool PlatformKeyboardCapturer::CaptureLayoutText(CGKeyCode key, CGEventRef event
   UniChar layout_chars[32];
   UniCharCount count = 0;
   UInt32 dead = dead_key_state_;
+  const auto keyboard_type = static_cast<UInt32>(
+      CGEventGetIntegerValueField(event, kCGKeyboardEventKeyboardType));
   const auto status = UCKeyTranslate(
-      layout, key, kUCKeyActionDown, MacLayoutModifiers(flags),
-      CGEventGetIntegerValueField(event, kCGKeyboardEventKeyboardType),
+      layout, key, kUCKeyActionDown, MacLayoutModifiers(flags), keyboard_type,
       0, &dead, 32, &count, layout_chars);
 
   // Posted Unicode often has key code zero, which also names the physical A
@@ -235,6 +244,10 @@ bool PlatformKeyboardCapturer::CaptureLayoutText(CGKeyCode key, CGEventRef event
       posted.resize(length);
       if (status == noErr && length == count &&
           std::equal(posted.begin(), posted.end(), layout_chars))
+        posted.clear();
+      // The character printed on the key also stays a key press, as in MacToolText:
+      // the string of a synthetic event may lack the modifiers it carries.
+      else if (length == 1 && posted[0] == MacKeyBaseCharacter(key, layout, keyboard_type))
         posted.clear();
     }
   }
@@ -380,8 +393,9 @@ CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type,
     if (key_code == 0xA0 || key_code == 0x83) {
       const auto action = key_code == 0xA0 ? MacSystemKey::MissionControl
                                            : MacSystemKey::Launchpad;
-      return keyboard_capturer->CaptureSystemKey(key_code, action, event, is_key_down)
-                 ? nullptr : event;
+      // Without a Windows shortcut to run, the key goes on as an ordinary key.
+      if (keyboard_capturer->CaptureSystemKey(key_code, action, event, is_key_down))
+        return nullptr;
     }
     if (keyboard_capturer->ConsumeLocalFullscreenKey(key_code, event, is_key_down)) {
       return nullptr;
@@ -666,13 +680,10 @@ int PlatformKeyboardCapturer::SendKeyboardCommand(int key_code, bool is_down,
       return -1;
     }
 
-    // Quartz classifies function, navigation and keypad keys on both edges.
-    // Keep those bits while taking shortcut modifiers from the remote session.
-    constexpr CGEventFlags key_class = kCGEventFlagMaskSecondaryFn |
-                                       kCGEventFlagMaskNumericPad |
-                                       kCGEventFlagMaskHelp;
-    CGEventFlags flags = CGEventGetFlags(event) & key_class;
-    flags |= ToCGEventFlags(injected_modifier_state_.Update(key_code, is_down));
+    // CreateMacKeyEvent adds the function, navigation and keypad class bits that
+    // Quartz gives the key; shortcut modifiers come from the remote session.
+    CGEventFlags flags =
+        ToCGEventFlags(injected_modifier_state_.Update(key_code, is_down));
     if (caps_locked) {
       flags |= kCGEventFlagMaskAlphaShift;
     }
