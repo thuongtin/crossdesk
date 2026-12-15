@@ -3145,6 +3145,8 @@ export component MainWindow inherits Window {
                     accepted => { root.save-edited-password(); }
                 }
                 if root.edit-windows-lock: PostcardCheckbox {
+                    // The checkbox is only as wide as its box by default; the label needs the form width.
+                    width: password-form.width - 2 * Space.xl;
                     show-label: true;
                     label: GalleryStrings.texts[293];
                     checked <=> root.edit-blank-password;
