@@ -194,11 +194,20 @@ Thao tác cụ thể tùy quyền thiết bị, quyền hệ thống từ xa và
 
 | Bạn muốn làm gì | Thao tác trong bảng |
 | --- | --- |
+<<<<<<< db5712e7
 | Tạm dừng thao tác Agent | Nhấn **Tạm dừng Agent**; khi cần tiếp tục, chính bạn nhấn **Tiếp tục Agent** |
 | Tự thao tác máy từ xa | Mở **Tùy chọn phiên → Tiếp quản thủ công**, xong nhấn **Trả lại Agent** |
 | Nghe âm thanh từ xa | Mở **Tùy chọn phiên → Phát âm thanh**, chỉnh âm lượng theo nhu cầu |
 | Phóng to hình ảnh | Mở **Tùy chọn phiên → Phóng to hình ảnh** |
 | Kết thúc phiên từ xa | Mở **Tùy chọn phiên → Ngắt kết nối** hoặc nhờ Agent ngắt |
+=======
+| 暂停 Agent 操作 | 点击 **暂停 Agent**；需要继续时由你点击 **恢复 Agent** |
+| 自己操作远端 | 打开 **会话选项 → 人工接管**，结束后点击 **交还 Agent** |
+| 翻转上下滚动方向 | 人工接管后，打开 **会话选项 → 翻转滚轮方向**。已保存的设备会记住此设置，临时连接仅本次生效。水平滚动和 Agent 的滚动指令保持不变 |
+| 听远端声音 | 打开 **会话选项 → 播放声音**，按需调整音量 |
+| 放大画面 | 打开 **会话选项 → 放大画面** |
+| 结束远程会话 | 打开 **会话选项 → 断开连接**，或让 Agent 断开 |
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Tiếp quản thủ công cần đã cấp quyền thao tác cho kết nối này. **Đóng thanh bên không ngắt kết nối từ xa**; khi dùng xong hãy chọn “Ngắt kết nối”.
 
@@ -240,7 +249,19 @@ Gỡ cài đặt không xóa cấu hình thiết bị và thông tin xác thực
 | Báo `NATIVE_PACKAGE_MISSING` hoặc `NATIVE_PROTOCOL_MISMATCH` | Cài lại gói đầy đủ đúng nền tảng trong bảng; chạy nguồn thì kiểm tra [cấu hình chương trình native](DEVELOPMENT.md#chạy-từ-mã-nguồn) |
 | Vì sao không tự kết nối lại | Bật “Tự khôi phục khi mất kết nối” theo nhu cầu trong **Chi tiết phiên**; cần quyền tự kết nối đã lưu và thông tin xác thực khả dụng, chủ động ngắt không kích hoạt khôi phục |
 
+<<<<<<< db5712e7
 Nếu vẫn lỗi, hãy báo cho quản trị viên CrossDesk, nêu hệ thống cục bộ và từ xa, phiên bản Codex / DSH, nguồn gói cài, lỗi và bước tái hiện. Không đính kèm mật khẩu thiết bị hoặc địa chỉ trang có thông tin ghép nối.
+=======
+### 注册阶段连接失败
+
+Linux 控制端注册时无需本地显示器、声卡、Xvfb 或 `DISPLAY`。原生程序需要 glibc、libstdc++、zlib 和可用的系统 CA 证书，具体运行库版本见平台包内的 `build-info.json`。`doctor --json` 只报告本机能力，不会连接信令服务器。被控端仍需要可供捕获的桌面。
+
+自建信令服务器可以填写域名、IPv4 或 IPv6 地址。`::1` 与 `[::1]` 均可使用，建议在端口栏单独填写端口。遇到 `invalid_network_proxy` 时，请检查 `CROSSDESK_NETWORK_PROXY` 和代理认证设置。遇到 `resource_exhausted` 时，请检查运行 MCP 的进程或容器能否创建线程，以及可用内存和文件描述符上限。
+
+会话日志默认为 `~/.config/crossdesk/mcp/logs/<会话 ID>/transport.log`。使用自定义配置目录时，请在该目录下查找 `logs`。如果出现 `diagnostics_initialization_failed`，请检查目录写入权限和磁盘空间。旧版 `media_initialization_failed` 可能对应多种启动错误，详见 [CLI 故障排查](../cli/docs/terminal-client.md#故障排查与边界)。
+
+如果仍有问题，可 [提交反馈](https://github.com/kunkundi/crossdesk/issues)，说明本机和远端系统、Codex / DSH 版本、安装包来源、报错内容及复现步骤。不要附上设备密码或带配对凭据的页面地址。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 <a id="从源码运行"></a>
 

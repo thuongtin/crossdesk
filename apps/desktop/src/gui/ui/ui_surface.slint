@@ -1,4 +1,18 @@
+<<<<<<< db5712e7
 import { Palette, Border } from "design_tokens.slint";
+=======
+import { UiTheme } from "ui_theme.slint";
+
+// Flat surfaces share solid outlines in software and GPU renderers.
+export global UiSurface {
+    out property <color> edge: UiTheme.pick(#d7dfe9, #393b40);
+    out property <color> hover: UiTheme.pick(#8eabd2, #636770);
+    out property <color> focus: UiTheme.pick(#3564e3, #82adff);
+    out property <color> error: UiTheme.pick(#d65252, #ff878b);
+    out property <color> separator: UiTheme.pick(#e1e7ef, #36383d);
+}
+
+>>>>>>> upstream-v1.7.11-2-20261215
 export component FlatSurface inherits Rectangle {
     in property <color> outline-color: Palette.border;
     in property <bool> outline-enabled: true;

@@ -132,11 +132,15 @@ Cũng có thể cài hai tarball cục bộ bằng `npm install --ignore-scripts
 | Đẩy `cli-v0.2.0-rc.1` | Kiểm tra nguồn phiên bản `0.2.0-rc.1`, biên dịch và phát hành vào `next` |
 | Chạy thủ công trên nhãn `cli-v*` tương ứng, bỏ `dry_run` | Phát hành thật; trên nhánh không được tắt diễn tập |
 
+<<<<<<< db5712e7
 Chuẩn bị bản tiếp theo bằng `python3 scripts/version.py set cli <phiên-bản>` tại gốc kho, đồng bộ CLI, MCP, plugin DSH và phụ thuộc native của MCP, rồi chạy `python3 scripts/version.py check cli`. `set mcp <phiên-bản>` có cùng phạm vi sửa, xem [quản lý phiên bản thành phần](../../../docs/VERSIONING.md). Phát hành gói nền tảng và đầu vào CLI trước, rồi MCP cùng phiên bản. Commit và đẩy mã rồi tạo nhãn cùng phiên bản. Ví dụ nguồn đã lên `0.2.1`:
+=======
+在仓库根目录运行 `python3 scripts/version.py set client <版本>` 时，CLI、MCP、DSH 插件和 MCP 的原生依赖会同步更新。单独准备工具版本可用 `set cli <版本>` 或 `set mcp <版本>`，详见[组件版本管理](../../../docs/VERSIONING.md)。先发布 CLI 的平台包和入口包，再发布同版本 MCP。提交并推送代码后创建同版本标签。以下以 `1.7.12` 为例。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ```sh
-git tag cli-v0.2.1
-git push origin cli-v0.2.1
+git tag cli-v1.7.12
+git push origin cli-v1.7.12
 ```
 
 Gói `0.1.0` đã tải lên không được ghi đè bằng bản biên dịch mới; lần phát hành chương trình native sau nên dùng phiên bản mới. Diễn tập thủ công dùng `npm pack --dry-run` và kiểm tra nội dung, không gọi `npm publish` hay trao đổi thông tin xác thực OIDC; có thể chạy trên nhánh và kiểm tra bản đã phát hành, nhưng không kiểm chứng quyền phát hành npm. Chạy nhãn luôn kiểm tra phiên bản khớp. Mục chạy thủ công GitHub cần quy trình đã có trong nhánh mặc định.

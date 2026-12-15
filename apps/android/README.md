@@ -10,7 +10,13 @@ Bạn có thể tải APK đã ký từ [trang chủ](https://www.crossdesk.cn/)
 
 Khi điện thoại và máy tính thấy nhau trong mạng, bạn cũng có thể dán `IP:cổng` mà máy tính hiển thị vào trang chủ, rồi nhập **Mật khẩu kết nối IP trực tiếp** của máy tính. Trong phiên, mục **Cảm ứng gốc** của menu nổi chuyển cử chỉ nhiều ngón cho máy tính có hỗ trợ nhập liệu cảm ứng. Xem [kết nối IP trực tiếp](../../docs/USER_GUIDE.md#lan-direct) và [các cách điều khiển cảm ứng](../../docs/USER_GUIDE.md#mobile-input).
 
+<<<<<<< db5712e7
 ## Bàn phím vật lý và ánh xạ lại phím
+=======
+在 **设置 → 主题模式** 可选择“跟随系统”“亮色”或“暗色”，默认跟随系统，选项保存在本机。远程会话中切换系统外观时，返回首页后应用新配色。
+
+## 实体键盘与按键替代
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Khi bàn phím ngoài điều khiển máy Windows, Android 16 QPR2 (API 36.1) trở lên có thể bắt trực tiếp phím Win và các tổ hợp phím mà hệ thống cho phép chuyển tiếp ngay trong cửa sổ điều khiển từ xa. Nhấn giữ Esc để thoát chế độ bắt phím hệ thống. Khi chuyển sang ứng dụng khác, chế độ chỉ xem hoặc hình trong hình, máy này lại tự xử lý phím tắt. Trên hệ thống cũ hơn, hoặc với phím tắt do nhà sản xuất giữ lại, hãy gửi qua bàn phím máy tính của CrossDesk.
 
@@ -25,13 +31,27 @@ Trong **Cài đặt → Ánh xạ lại phím vật lý** có hai tùy chọn b�
 
 Tính năng này chỉ thay các sự kiện phím vật lý mà ứng dụng thực sự nhận được trong phiên từ xa đang có focus ở foreground, không cần quyền trợ năng và không thể cho các tổ hợp phím gốc mà Android hoặc firmware của nhà sản xuất giữ lại đi thẳng qua. Nếu hệ thống không chuyển chính phím thay thế tới ứng dụng, ánh xạ cũng không kích hoạt. Hệ thống có thể đảo trạng thái Caps Lock hoặc đèn báo bàn phím trên máy này trước khi sự kiện tới ứng dụng; ứng dụng không khôi phục trạng thái đó. Hình trong hình, chạy nền và trang chủ không bật ánh xạ; văn bản từ bộ gõ hệ thống và phím tắt trên màn hình vẫn dùng được.
 
+<<<<<<< db5712e7
 ## Chế độ chơi game trên màn hình cảm ứng
 
 Sau khi kết nối máy được điều khiển, mở “Chế độ chơi game” trong menu nổi của phiên. Cần điều hướng bên trái mặc định ứng với WASD và hỗ trợ di chuyển chéo. Nút thao tác có thể gán phím bàn phím hoặc nút chuột, mặc định là chuột trái, chuột phải, Space và R. Khi kết nối máy Windows, macOS hoặc Linux hỗ trợ nhập chuột tương đối, vuốt vùng trống để xoay hướng liên tục; giữ LMB hoặc RMB rồi kéo để vừa bắn hoặc ngắm vừa xoay. Với máy được điều khiển đời cũ hoặc máy tính HarmonyOS, cần điều hướng và nút thao tác vẫn dùng được; nút chuột nhấp tại vị trí con trỏ hiện tại của ứng dụng.
+=======
+## 游戏模式
+
+外接鼠标时，打开会话悬浮菜单中的「游戏模式」，把鼠标移入远端画面。被控端支持相对鼠标输入时，Android 会隐藏并捕获本机指针，向同一方向移动鼠标即可持续转动视角。鼠标左、中、右键和横纵滚轮仍可使用，也可以同时操作触屏摇杆和动作键。
+
+按 **Ctrl+Alt+Enter** 切换鼠标捕获，**Esc** 仍发送给远端。也可以用系统返回手势或点按悬浮球释放鼠标。切换应用、进入画中画或退出游戏模式会释放鼠标和按下的按钮。仍在游戏模式时，单击远端画面即可重新捕获，这次点击仅用于捕获。
+
+使用触屏时，左侧摇杆默认对应 WASD，支持斜向移动。动作键可绑定键盘或鼠标键，默认是鼠标左键、右键、空格和 R。接入支持相对鼠标输入的 Windows、macOS 或 Linux 主机时，滑动空白区域可以持续转向，按住 LMB 或 RMB 拖动可以边开火或瞄准边转向。连接较旧的主机或鸿蒙电脑时也可使用摇杆和动作键，鼠标按钮在客户端当前指针位置点击。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Khi máy được điều khiển hỗ trợ nhập cảm ứng, ở chế độ chơi game bạn có thể chạm vào vùng ảnh ngoài các điều khiển để chọn điểm dịch chuyển trên bản đồ, kể cả trong lúc đang giữ cần điều hướng. Vuốt vùng trống vẫn xoay hướng nhìn. Khi cần kéo bản đồ hoặc thu phóng bằng hai ngón, có thể bật đồng thời “Cảm ứng gốc” để trò chơi tự xử lý cử chỉ ngoài các điều khiển; lúc đó giữ LMB hoặc RMB rồi kéo để xoay hướng.
 
+<<<<<<< db5712e7
 Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát chế độ chơi game” để chỉnh bố cục ngay trên màn hình hiện tại. Chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác, nhấn “✓” để hoàn tất và quay lại trò chơi. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; mỗi bộ có tối đa 12 nút thao tác, máy này lưu được tối đa 12 bộ.
+=======
+在悬浮菜单中点「退出游戏模式」旁的「编辑游戏按键」，即可在当前画面调整布局。轻点按键或摇杆即可选中。黄色描边和百分比标出当前控件。单指拖动可移动位置，双指捏合或张开可在 50% 至 300% 之间缩放，抬起一指即保存。再点一次选中的控件，可以改键、指定大小或删除动作键。点「+」添加动作键，每套布局的动作键数量没有固定上限。按键和摇杆都可以拖到画面顶部。编辑栏挡住控件时，点「⇅」把编辑栏移到另一侧。点「✓」完成编辑并返回游戏。在「布局方案」菜单中可以复制、命名和切换方案，本机最多可保存 12 套布局。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ## Xác thực thiết bị đáng tin cậy
 
@@ -41,6 +61,7 @@ Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát c
 
 ## Tính năng hiện tại
 
+<<<<<<< db5712e7
 - Hỗ trợ signaling server WSS chính thức hoặc tự triển khai. Sau khi được cấp quyền, ứng dụng tự đăng ký/đăng nhập danh tính máy này khi trở lại màn hình; trang chủ hiển thị trực tiếp trạng thái kết nối, kết nối lại hoặc lỗi. Khi kết nối máy tính, ứng dụng dùng lại danh tính đó; đổi máy chủ sẽ đăng nhập lại, rút quyền sẽ đóng kết nối. Phiên từ xa đã có ưu tiên duy trì qua PiP hệ thống; khi không có PiP, dịch vụ foreground kèm thông báo kết nối được dùng làm dự phòng. Kết nối signaling rảnh của trang chủ sẽ đóng khi vào nền.
 - Hỗ trợ giải mã phần cứng H.265 Main (8 bit 4:2:0) qua MediaCodec; thiết bị có khả năng giải mã phần cứng HEVC sẽ tham gia thương lượng H.265. H.264 và AV1 cũng ưu tiên giải mã phần cứng; khi không dùng được phần cứng, ứng dụng chuyển lần lượt về OpenH264 và dav1d. Đệm giải mã phần cứng được gửi thẳng tới Surface. Khi giải mã phần mềm, luồng hiển thị chỉ giữ khung chờ mới nhất. Surface hỗ trợ YV12 và thiết lập không gian màu nhận trực tiếp dữ liệu YUV, các thiết bị còn lại dùng RGBA. Hàng đợi giải mã khung nén chung trước đây của MiniRTC không thay đổi.
 - Phát PCM đơn kênh 48 kHz, hỗ trợ tắt tiếng và giới hạn dung lượng hàng đợi âm thanh.
@@ -67,6 +88,35 @@ Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát c
 - Sau khi kết nối và nhận thông tin máy từ xa, ứng dụng kiểm phiên bản máy tính theo cùng quy tắc phiên bản/bản vá của iOS. Bản cũ hiện “Khuyến nghị cập nhật”; nhấn “Đã hiểu” để tiếp tục điều khiển. Mỗi kết nối chỉ kiểm/nhắc tối đa một lần; phiên bản thiếu hoặc không hợp lệ được nhắc như bản cũ, lỗi kiểm tra không làm gián đoạn kết nối. Chỉ lấy siêu dữ liệu phiên bản HTTPS công khai, không tải lên danh tính hay phiên bản máy từ xa. Chưa cấp quyền thì không yêu cầu; ngắt hoặc vào nền thì hủy kiểm tra và bỏ phản hồi hết hạn.
 - Có tùy chọn lưu ảnh xem trước từ xa, mặc định tắt. Sau khi xác nhận bật, từ kết nối tiếp theo ứng dụng lưu một ảnh 640×360 cho thẻ kết nối gần đây. Bạn có thể xóa ảnh xem trước; tắt tùy chọn hoặc rút quyền sẽ xóa ảnh đã có.
 - “Giới thiệu CrossDesk” đồng nhất với iOS về trang phiên bản, giấy phép phần mềm, thành phần nguồn mở và nguồn/hướng dẫn biên dịch, gồm thông báo OpenFEC, chi tiết thành phần và toàn văn giấy phép có thể chọn/sao chép ngoại tuyến. Số phiên bản đọc từ APK hiện tại; quá trình biên dịch ghi phiên bản nền của ứng dụng và MiniRTC.
+=======
+- 官方或自托管 WSS 信令服务器；授权后进入前台即自动注册或登录本机身份，首页实时显示连接、重连及失败状态。发起桌面连接时复用该身份；切换服务器会重新登录，撤回授权会关闭连接。已有远程会话优先通过系统画中画保持连接，画中画不可用时由带连接通知的前台服务兜底；首页空闲信令在后台关闭。
+- 支持通过 MediaCodec 硬件解码 H.265 Main（8 位 4:2:0），设备具备 HEVC 硬解能力时参与 H.265 协商。H.264 和 AV1 也优先使用硬解，硬解不可用时分别回退到 OpenH264 和 dav1d。硬解优先直接提交 Surface。H.265 直接输出失败时，支持 NV12 或 I420 的硬件解码器可改用缓冲区输出。显示线程只保留最新待显示帧。对于 CPU 可读的画面，支持 YV12 和色彩空间设置的 Surface 直接接收 YUV 数据，其余设备使用 RGBA。
+- 48 kHz 单声道 PCM 播放，支持静音，音频队列有容量限制。
+- 支持相对鼠标（触控板）、绝对位置模式和外接键鼠。外接键盘支持组合键和数字小键盘。实体鼠标可按住左、中、右键拖动，并可使用横向和纵向滚轮。在鼠标模式下，两指同向滑动控制远端纵向或横向滚轮，原始比例和放大后均可用；捏合只缩放本机画面（1–10 倍，可从黑边开始），放大后用三指拖动平移本机画面。在相对和绝对鼠标模式下，单指轻点左击，连点两次双击，直接滑动移动光标。拖动文件时，先在目标上长按，等左键按住后再移动，抬手放下。双指轻点一次可右击，也可点虚拟右键。双指轻点在绝对模式下点击两指中点，在相对模式下点击当前指针位置。
+- 部分华为、荣耀设备会把外接鼠标的中键和滚轮操作上报为悬停事件和触屏滑动。客户端可识别这些事件，支持中键点击、按住拖动和连续滚动。被控端支持相对鼠标输入且已在当前屏幕定位光标时，滚动无需再次移动光标。
+- 触控指针、虚拟鼠标和外接鼠标会按被控端上报的形态显示文本光标、手形或调整大小箭头。光标已嵌入视频时不再叠加本地指针。本地光标在屏幕上保持固定大小，普通箭头可见高度约为 15 dp。自定义光标按可见部分等比缩放，点击热点随位图对齐。位图尚未到达或无法解码时使用标准形态。
+- 初始倍率下，移动光标时画面保持原位。放大后，相对鼠标靠近屏幕四边时画面会跟随平移，沿对角线移动时两个方向可同时跟随。按住虚拟鼠标键拖动也支持跟随。松手保留当前位置，捏合缩回 1 倍或切换显示器时恢复居中。横向和纵向分别判断：该方向有画面被遮住时，光标可以带动画面，直到画面边缘与屏幕边缘贴齐。
+- 在「自动平移」模式下，打开键盘会将最近点击的远端位置移到工具栏上方，已经可见时保持原位。捏合结束后按新倍率重新避让，收起键盘会撤销临时上移；手动平移过则保留所选位置。画面放大后，也可以把光标移到工具栏上沿来浏览被遮住的内容，按住虚拟鼠标键拖拽时同样有效。
+- 连接成功后，会话自动隐藏 Android 状态栏和导航栏。从屏幕边缘滑动可临时唤出系统栏，断开连接后恢复。分屏和画中画使用系统窗口布局。
+- 横竖屏等比例显示、远端多显示器切换。与 iOS 一致的画面质量（低/中/高）、采集帧率（30/60/120/144 fps）、画面偏好；支持能力检测、电脑端确认、失败/5 秒超时回退及连续操作的应答排序。
+- 手机全屏会话默认开启“自动旋转屏幕”，画面随手机方向旋转。关闭时，横屏会锁定当前朝向，竖屏会先转为横屏再锁定。可在会话控制栏即时切换，也可在“设置 → 会话设置 → 屏幕方向”修改。开启设备专属设置后，选择随被控设备保存，否则使用全局默认值。平板和多窗口遵循系统旋转设置。
+- 根据常见移动设备解码能力和屏幕尺寸设置起始参数：显示长边不超过 1280 像素时默认低画质（最高 720p）/30 fps，其余默认中画质（最高 1080p）/30 fps。用户保存的画面偏好不变，仍可手动选择高画质或更高帧率。
+- 网络状态按视频、音频、数据、合计展示收发速率和丢包率，并显示实际提交帧率、分辨率、画面延时、平滑 RTT、P2P/TURN 和实际 SRTP 状态。每秒刷新，过期或无效测量显示“—”。
+- 可拖动的悬浮控制球、三列控制菜单；默认使用系统输入法，保留候选词、纠错和听写，确认文字后直接输入远端。电脑键盘固定底部，分“字母数字 / 符号功能”两页，共用末两行布局，按系统键盘高度适配横竖屏；统一切换、收起按钮和 Android 键盘触感反馈。
+- 远端画面出现时，右下角默认显示 140 × 68 dp 的虚拟鼠标。拖动顶边可单独摆放按键面板。相对模式下轻点画面或按虚拟左键，会在箭头尖端左击。绝对模式下轻点画面会点击手指所在位置。按虚拟右键可在同一位置右击。在「鼠标控制」中开启「固定虚拟鼠标指针」后，桌面初始居中，按键面板固定在右下区域并与底边留出间距，指针位于面板外部上方靠左的位置，单指拖动远端桌面即可将目标移到箭头尖端。在悬浮菜单中可收起或展开鼠标，松开后同一会话内再展开会保留位置。显隐是独立于相对/绝对鼠标的偏好：会话中的切换与设置页「鼠标控制」里的「虚拟鼠标」使用同一项保存值，断开后重新连接或重启应用都会沿用上次的选择；游戏模式、原生触控、画中画和等待首帧只是临时隐藏，不改变该偏好，升级后默认仍为显示。按住左键或右键后，同一根手指拖动即可拖拽，滑出按键范围仍继续，松开结束；也支持另一指在画面上移动光标。采用无文字的扁平分体按键，中间滚轮外观为 18 × 30 dp，三键均保留 44 × 44 dp 触控范围，通过留白分隔。无阴影、凹凸或按压位移，按压仅变色。等色横条随手指上下循环移动，松手停止；上下滑动可超出按键范围，在画面放大后仍控制远端滚动。切换模式、显示器、进入后台或取消触摸会释放按键。状态菜单按内容高度完整展开，只有安全区域空间不足时才滚动。
+- 悬浮菜单提供“隐私屏”直接开关，无需进入详情页；按钮按电脑确认的状态显示“隐私屏已开启”或“隐私屏已关闭”，开启与关闭使用相同配色，正常切换不显示额外文字，仅在异常时显示提示。开启时与桌面端一致屏蔽电脑本地键鼠；声明控制能力后可使用电脑的连接时自动开启设置。状态超过 5 秒未更新时停止显示成功，指令 15 秒未确认时提示超时；后台保活与画中画恢复沿用同一会话状态。
+- 隐私保护无法确认时，远控画面会提示现场可能看到你的操作。电脑报告异常并确认遮罩已退出后，提示显示“当前屏幕未受保护”。收起提示后仍可在悬浮菜单查看失败原因，点击隐私屏按钮即可重试。
+- 悬浮控制栏的“文件传输”支持多选发送、浏览电脑目录并下载文件、查看逐项进度及保存收到的文件。
+- 设备身份与选择保存的连接密码使用 Android Keystore / AES-GCM 加密；首次联网需同意。远程会话在切换应用时自动使用系统画中画，不可用时自动使用通知保活。
+- 与 iOS 一致的首页卡片、顶部状态/公告/设置入口、密码弹层及分组设置页；最近连接按服务器隔离，长按可删除记录及密码。
+- 平板首页支持横竖屏和分屏，按当前可用宽度自动适配：900 dp 起连接与最近连接并排，较窄窗口纵向排列；最近连接随宽度显示 1–4 列，手机常规宽度仍为两列。首页最大宽度为 1200 dp，设置、公告及阅读页最大宽度为 720 dp，宽窗口中的密码和隐私弹窗居中限宽。旋转或调整分屏直接重排现有页面，保留输入、设置编辑和当前会话；手机全屏首页保持竖屏。
+- 页面转场沿用 iOS 的交互方式：设置、隐私、关于及公告页面进入时从右滑入，返回时反向滑出，背景页面轻微跟随；进入和退出远程会话使用 0.2 秒淡入淡出。遵循 Android 系统动画开关及速度设置。
+- 设置页的鼠标控制、画面偏好，以及悬浮控制栏的画质、帧率和画面偏好使用 0.2 秒的选中底块滑动动画；连续点击从当前位置转向，电脑端拒绝或超时后平滑回退，系统关闭动画时直接切换。
+- 通知公告与 iOS 共用信令协议，支持未读角标、分页、下拉刷新、更新推送、详情和网页链接；已读及删除状态按服务器、本机身份和公告版本保存在本机。
+- 连接建立并收到对端信息后，按 iOS 相同的版本号及补丁规则检查桌面端版本；旧版本弹出“升级提示”，点击“知道了”继续控制。每次连接最多检查、提醒一次；缺失或无效版本按旧版提醒，检查失败不打断连接。仅获取公共 HTTPS 版本元数据，不上传对端身份或版本；未授权不请求，断开及进入后台取消检查并忽略过期回复。
+- 可选保存远程画面预览：默认关闭，经确认开启后，从下一次连接起保存一张 640×360 预览，用于最近连接卡片。支持清除预览，关闭选项或撤回授权会清除已有图片。
+- “关于 CrossDesk”对齐 iOS 的版本、软件许可、开源组件及源码与构建说明页面，包含 OpenFEC 告知、组件详情和可离线选择复制的完整许可；版本号读取当前 APK，构建时记录应用与 MiniRTC 的基础版本。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Hiện chưa có chức năng Android được điều khiển hoặc toàn bộ tính năng bổ sung của iOS. Khả năng phần cứng tùy thiết bị và định dạng mã hóa; khi chuyển về phần mềm, độ phân giải hoặc tốc độ khung hình cao có thể tăng điện năng. Bạn có thể giảm chất lượng hoặc tốc độ ghi hình trong menu nổi. Hiện chỉ biên dịch `arm64-v8a`, không hỗ trợ giả lập x86 hoặc thiết bị 32 bit.
 
@@ -189,7 +239,13 @@ Các phiên bản sau tiếp tục dùng Secrets này; không được tạo kh�
 
 Sau khi được cấp quyền, trang chủ tự kết nối máy chủ. “Đã kết nối máy chủ” màu xanh nghĩa là đăng nhập signaling hoàn tất; nếu lỗi, bạn có thể nhấn trạng thái để thử lại. Trang cài đặt hiển thị ID máy này. Giữ máy tính trực tuyến, nhập ID thiết bị 9 chữ số trên trang chủ Android rồi nhấn “Kết nối”; lần đầu, nhập mật khẩu trong bảng bật lên ở dưới và có thể chọn lưu mã hóa. Sau khi lưu thành công, nhấn kết nối gần đây hoặc nhập lại cùng ID sẽ dùng trực tiếp mật khẩu đã lưu theo máy chủ, kể cả sau khi khởi động lại ứng dụng. Nếu không đọc được mật khẩu hoặc máy từ xa từ chối, bảng nhập sẽ hiện lại. Chỉ thay mật khẩu mới sau khi kết nối thành công; hủy hoặc kết nối lỗi không ghi đè mật khẩu cũ. Với máy chủ tự triển khai, mở “Cài đặt → Máy chủ” để sửa hostname và cổng, không nhập `https://`, đường dẫn hoặc URL đầy đủ. Mặc định là `api.crossdesk.cn:9099`.
 
+<<<<<<< db5712e7
 Như iOS, thẻ kết nối gần đây hiển thị biểu tượng khóa cho mật khẩu đã lưu và trạng thái trực tuyến／ngoại tuyến cạnh ID. Thiết bị trực tuyến được ưu tiên, cùng trạng thái thì giữ thứ tự kết nối gần đây trước đó. Sau khi cấp quyền và đăng nhập máy chủ, ứng dụng đăng ký `recent_connections_presence` qua signaling danh tính, nhận snapshot đầy đủ và `presence_update`. Dữ liệu làm mới mỗi 30 giây; quá 60 giây không cập nhật thì hiển thị ngoại tuyến. Mất kết nối, đổi máy chủ hoặc vào nền sẽ xóa trạng thái trực tuyến; kết nối lại sẽ đợi snapshot mới. Dịch vụ tự triển khai cần hỗ trợ cùng giao thức trạng thái trực tuyến thiết bị.
+=======
+连接已锁屏的 Windows 电脑时，先选中“保存密码”，再在解锁窗口输入 Windows 账号密码并勾选“下次直接登录”。Windows 验证通过后，Android 使用 Keystore 密钥单独加密保存锁屏密码。下次前台连接同一设备和账号时会自动解锁。[使用 PIN、无密码账号和删除锁屏密码](../../docs/USER_GUIDE.md#连接时自动解锁-windows)
+
+最近连接卡片与 iOS 一样，在设备 ID 旁显示已保存密码的钥匙图标和在线／离线状态，在线设备优先，同一状态内保留原来的最近连接顺序。授权并登录服务器后，通过身份信令订阅 `recent_connections_presence`，接收完整快照与 `presence_update`；每 30 秒刷新，状态超过 60 秒未更新则显示离线。断线、切换服务器或进入后台会清除在线状态，重连后等待新的快照。自托管服务需要支持相同的设备在线状态协议。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Tin cậy chứng chỉ lấy từ các chứng chỉ gốc do TrustManager mặc định Android xuất ra; Network Security Configuration của ứng dụng tin tường minh CA hệ thống và CA do người dùng cài. Sau khi JNI đặt đường dẫn tệp chứng chỉ, nhánh Android MiniRTC tải tường minh bằng `SSL_CTX_load_verify_locations`, xác minh chuỗi chứng chỉ và tên máy DNS / IP, không bỏ qua TLS. Tiến trình ứng dụng Android mang cờ `AT_SECURE`, nên không thể dựa vào trình tải đường dẫn mặc định OpenSSL để đọc `SSL_CERT_FILE`; nếu làm vậy, mọi máy chủ đều không dựng được chuỗi tin cậy. Máy chủ tự triển khai có thể dùng chứng chỉ được hệ thống tin hoặc cài CA ký chứng chỉ máy chủ qua cài đặt Android. Sau khi cài/gỡ CA, hãy khởi động lại CrossDesk rồi kết nối; chứng chỉ máy chủ cần còn hạn và chứa tên miền hoặc IP khớp địa chỉ kết nối.
 
@@ -199,7 +255,15 @@ Mở **Clipboard** trong menu nổi, nhập văn bản hoặc nhấn **Dán từ
 
 Nhập văn bản Windows dùng sự kiện bàn phím Unicode, không cần đổi bộ gõ trên máy tính hay ghi đè clipboard. Bản Windows hỗ trợ chuyển tiếp văn bản sẽ gửi đầy đủ UTF-8 qua dịch vụ Windows tới màn hình khóa, đăng nhập và desktop an toàn UAC, giữ nguyên số, chữ hoa/thường, ký hiệu, dấu cách và chữ Trung, không đổi mật khẩu thành phím số hoặc ASCII. Kênh này cần cập nhật đồng thời ứng dụng Windows, CrossDesk Service và chương trình trợ giúp phiên. Chỉ cập nhật Android hoặc chỉ xác nhận dịch vụ cũ đang chạy đều không bật bản sửa. Bản cũ có thể đã khai `supports_text_input` nhưng chỉ hỗ trợ nhập ở desktop thông thường, nên vẫn có thể gặp “bàn phím máy tính nhập được, bộ gõ hệ thống như Sogou không nhập được”. Hiệu quả nhập trên màn hình khóa cần kiểm chứng trong môi trường Windows đã cập nhật.
 
+<<<<<<< db5712e7
 “Gửi tệp” gọi bộ chọn tệp hệ thống, đọc tệp đã chọn ở nền rồi truyền bằng cùng giao thức `file` / `file_feedback` của máy tính, hỗ trợ tệp rỗng và tên tiếng Trung. Mỗi lần gửi một tệp, chia khối 64 KiB và giới hạn tối đa 1 MiB dữ liệu chưa xác nhận để khống chế hàng đợi gửi. Tiến độ theo xác nhận của bên nhận; 30 giây không có tiến triển hợp lệ sẽ báo thất bại. Khi nhận, ứng dụng kiểm kích thước và theo dõi phạm vi byte đầy đủ, cho phép callback khác luồng đến đảo thứ tự; tệp chưa xong không có mục lưu. Tệp trùng tên lưu riêng, không ghi đè tệp có sẵn. “Lưu tệp đã nhận” xuất tệp nhận gần nhất; nếu nhận liên tiếp nhiều tệp, nên lưu từng tệp.
+=======
+在悬浮菜单中打开“文件传输”，点“远端文件”浏览电脑的主目录或磁盘。进入文件夹，勾选文件后点“下载”。每次最多选择同一目录中的 256 个文件。下载沿用收件和保存流程。仅观看时不能主动浏览或传输。若电脑未提供文件浏览功能，可以在电脑端的“被控中”面板选择手机发送。
+
+“发送文件”支持在系统文件选择器里多选。文件按返回顺序逐个发送，某个文件失败后会继续发送下一份。操作面板显示当前进度、已处理数量和失败数量。打开“文件传输”可以按序号查看本次会话中每份文件的方向、进度和结果。对发送失败的文件点“重试”，会重新读取原文件并排到队尾。若原文件已移动或读取授权失效，请重新选择文件。仅观看模式下暂停启动后续发送。
+
+接收完成后可以逐份保存，保存失败可以重试。多个同名文件有各自的进度和保存入口，缓存互不覆盖。只收到一个文件时，可直接在操作面板保存。传输沿用桌面端的 `file` / `file_feedback` 协议，支持空文件和中文文件名。发送以 64 KiB 分块，最多保留 1 MiB 未确认数据，30 秒没有有效进展则报告失败。接收时校验大小和完整字节范围，允许跨线程回调乱序。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Trong khi chọn hoặc lưu tệp, phiên được giữ và PiP tự động tạm tắt; hủy chọn không ngắt kết nối. Nếu ở đó quá 5 phút mà ứng dụng vẫn không ở foreground, phiên sẽ kết thúc. Bản sao gửi và tệp nhận tạm lưu trong đệm riêng của ứng dụng, xóa khi kết thúc phiên. Bạn nên xuất tệp nhận cần giữ trước khi ngắt; ứng dụng không xin quyền truy cập toàn bộ bộ nhớ lưu trữ.
 
@@ -282,10 +346,18 @@ Dịch vụ foreground dự phòng cần kiểm trên máy thật không có PiP
 
 Triển khai theo phân lớp NVCodec của MiniRTC: `src/media/mediacodec/` phụ trách backend phần cứng, hỏi khả năng và tài nguyên JNI/Surface; `src/media/video/encode/mediacodec/` và `src/media/video/decode/mediacodec/` lần lượt nối giao diện mã hóa/giải mã, đồng thời xử lý quay về phần mềm với cùng định dạng. Dự án Android biên dịch trực tiếp các nguồn này. API chung chỉ cần bật `hardware_acceleration` và `native_video_output`. Lớp thích ứng JNI Android đặt JavaVM vào triển khai riêng của backend trong `JNI_OnLoad`; cầu nối không được cài làm header SDK hay xuất symbol thư viện động. Hiện hỏi khả năng và tạo SurfaceTexture phụ thuộc JNI; thiếu JavaVM vẫn dùng codec phần mềm được. Luồng xuất riêng vẫn lấy khung cuối sau khi hình ngừng cập nhật và ngủ khi rảnh.
 
+<<<<<<< db5712e7
 - H.264 / AV1 chọn thành phần phần cứng qua truy vấn khả năng hệ thống, hỗ trợ chỉnh bitrate mã hóa, yêu cầu khung khóa và đổi độ phân giải. Đầu vào mã hóa là NV12 8 bit; phần cứng cần nhận NV12 / I420 ByteBuffer, không đáp ứng thì quay về OpenH264 / SVT-AV1. Ứng dụng hiện vẫn là bên điều khiển; khả năng mã hóa của thư viện không có nghĩa đã triển khai Android được điều khiển.
 - Đầu ra giải mã native là đệm MediaCodec có thể giữ/nhả, được luồng hiển thị gửi trực tiếp tới Surface. Đổi màn hình, hủy Surface hoặc quay về đầu ra phần mềm đều bỏ gắn Surface cũ. Đệm không được hiển thị lại sau khi dựng lại hoặc hủy bộ giải mã; đệm chưa hiển thị tự được trả về.
 - Khi tắt đầu ra gốc, ứng dụng hỗ trợ chuyển đầu ra NV12 / I420 phần cứng thành NV12 gọn theo stride, chiều cao đệm và vùng cắt; bố trí không rõ sẽ quay về phần mềm.
 - `OMX.sprd.av1.decoder` trên Retroid Pocket 2S thực tế tải dav1d phần mềm. Dù hệ thống đánh dấu là thành phần phần cứng, nó vẫn bị loại tường minh và AV1 quay về phần mềm. H.264 có thể dùng `OMX.sprd.h264.encoder` / `OMX.sprd.h264.decoder`.
+=======
+- H.264 / AV1 由系统能力查询选择硬件组件，支持编码码率调整、请求关键帧和分辨率变化。编码输入为 8 位 NV12，硬件需支持 NV12 / I420 ByteBuffer 输入；不满足时回退 OpenH264 / SVT-AV1。当前应用仍是控制端，库的编码能力不代表已实现安卓被控端。
+- 解码原生输出为可保留/释放的 MediaCodec 缓冲区，显示线程直接提交 Surface。切换显示器、销毁 Surface 和切回软件输出时解除旧 Surface 绑定。缓冲区在解码器重建或销毁后不可再次显示；未显示的缓冲区自动归还。
+- 压缩帧解码任务队列上限仍为两帧。部分 H.265 硬件解码器需要先缓存多帧才能输出首帧，因此每路 H.265 硬解允许最多八帧等待解码结果。队列满且持续两秒没有输出时，可用新关键帧重建解码器。
+- H.265 配置 Surface 失败时立即尝试 ByteBuffer 输出。若解码器拒绝切换到显示窗口或提交画面失败，则在下一个关键帧优先尝试 ByteBuffer 输出。此路径仍使用硬解，按行距、填充高度和裁剪范围将 NV12 / I420 转换为紧凑 NV12。H.265 没有软件解码回退，设备不支持这两种输出方式时可在被控端选择 H.264 后重连。
+- Retroid Pocket 2S 的 `OMX.sprd.av1.decoder` 实际加载软件 dav1d，虽被系统标成硬件组件，仍明确排除；AV1 使用软件回退。H.264 可使用 `OMX.sprd.h264.encoder` / `OMX.sprd.h264.decoder`。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Đường AV1 phần cứng chưa được kiểm chứng trên máy thật tương ứng; Retroid dùng dav1d phần mềm.
 

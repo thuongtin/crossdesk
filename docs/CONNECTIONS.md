@@ -68,7 +68,11 @@ Thông tin ghép đôi không chứa mật khẩu kết nối hay khóa riêng. 
 
 ### Máy tính
 
+<<<<<<< db5712e7
 Trong chế độ máy tính thông thường, để di chuyển danh tính gốc cần giữ cùng nhau **bộ nhớ đệm ID / mật khẩu và `identity.json`**. Nếu còn muốn giữ danh sách được phép điều khiển máy này, đồng thời sao lưu `trusted-devices/devices.json` trong thư mục cấu hình.
+=======
+普通桌面模式下，迁移原身份需要一起保留 **ID / 密码缓存、自建身份表 `server_identities.json` 与 `identity.json`**。还要保留允许控制本机的名单时，同时备份配置目录中的 `trusted-devices/devices.json`。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 Vị trí dữ liệu mặc định như sau. Khi di chuyển, giữ cả thư mục bộ nhớ đệm và cấu hình để tránh bỏ sót danh tính, danh sách và cài đặt.
 

@@ -6,11 +6,19 @@ Tài liệu này mô tả những thao tác chạy được ngay trên máy tín
 
 | Việc cần làm | Windows | macOS | Console headless trên Linux |
 | --- | --- | --- | --- |
+<<<<<<< db5712e7
 | Đổi mật khẩu kết nối ID | Không có tham số dòng lệnh. Trong cửa sổ chính, ở “Màn hình máy này”, nhấn nút bút chì cạnh mật khẩu | Giống Windows | Dùng `password` để nhập thủ công, hoặc `random` để tạo ngẫu nhiên |
 | Chuyển sang máy chủ signaling tự dựng | Không có tham số dòng lệnh. Mở **Cài đặt → Chung → Cấu hình máy chủ self-host** | Giống Windows | Dùng `settings set` để cấu hình `server_host`, `server_port` và `self_hosted` |
 | Đổi cách relay của kết nối ID | Không có tham số dòng lệnh. Đổi trong nhóm Kết nối mạng ở **Cài đặt → Chung** | Giống Windows | `settings set turn <off\|auto\|udp\|tcp\|relay>` |
 | Xem ID thiết bị, mật khẩu và trạng thái trực tuyến | Xem trong cửa sổ chính. Khi đã cấu hình chế độ không giám sát, quản trị viên cũng có thể chạy `CrossDesk.exe --unattended-status` | Xem trong cửa sổ chính | `status` |
 | Kiểm tra dịch vụ Windows bằng script | `crossdesk_service.exe --ping` hoặc `--status`, đọc JSON từ đầu ra chuẩn | Không áp dụng | Không áp dụng |
+=======
+| 修改 ID 连接密码 | 无命令行参数。在主窗口「本桌面」点击密码旁的铅笔 | 同 Windows | `password` 手动输入，或用 `random` 随机生成 |
+| 切换自建信令服务器 | 无命令行参数。打开「设置 → 常规 → 信令服务器」 | 同 Windows | 输入 `server list` 查看列表，用 `server use` 切换 |
+| 修改 ID 连接的中继方式 | 无命令行参数。在「设置 → 常规」的网络连接分组修改 | 同 Windows | `settings set turn <off\|auto\|udp\|tcp\|relay>` |
+| 查看设备 ID、密码和在线状态 | 主窗口可查看。已配置无人值守时，管理员也可运行 `CrossDesk.exe --unattended-status` | 在主窗口查看 | `status` |
+| 用脚本检查 Windows 服务 | `crossdesk_service.exe --ping` 或 `--status`，从标准输出读取 JSON | 不适用 | 不适用 |
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ## Linux Wayland: chế độ tương thích nhập văn bản GTK
 
@@ -26,6 +34,7 @@ Chạy `crossdesk --headless` bằng chính người dùng chạy CrossDesk, ho�
 
 | Lệnh console | Tác dụng |
 | --- | --- |
+<<<<<<< db5712e7
 | `status` | Xem ID thiết bị, trạng thái trực tuyến và mật khẩu kết nối ID hiện tại |
 | `settings show` | Xem cài đặt |
 | `settings set server_host <địa-chỉ>` | Đặt địa chỉ máy chủ signaling tự dựng |
@@ -36,6 +45,22 @@ Chạy `crossdesk --headless` bằng chính người dùng chạy CrossDesk, ho�
 | `help` / `quit` | Xem danh sách lệnh hoặc thoát chương trình |
 
 Trước khi đổi cài đặt kết nối, hãy kết thúc phiên từ xa và chờ lần đổi mật khẩu đang chạy hoàn tất. Bật máy chủ tự dựng hoặc đổi địa chỉ, cổng của máy chủ đang dùng sẽ khiến ứng dụng kết nối lại. Mật khẩu mới chỉ có hiệu lực sau khi máy chủ xác nhận, sau đó ứng dụng kết nối lại. Khi chạy không tương tác, đầu ra trạng thái ẩn mật khẩu dạng rõ. Ví dụ đầy đủ xem ở [hướng dẫn console headless trên Linux](HEADLESS.md#console-dòng-lệnh).
+=======
+| `status` | 查看设备 ID、在线状态和当前 ID 连接密码 |
+| `settings show` | 查看设置 |
+| `server list` / `server status` | 查看服务器列表、当前服务器或切换状态，不显示密码 |
+| `server use rd.example.com:443/team` / `server use public` | 保存并切换自建服务器，或切回公共服务 |
+| `server reuse <端点> <旧ID>` / `server new <端点> <旧ID>` | 按确认提示使用旧 ID 登录或注册新 ID。仅向签发原 ID 的端点提交旧 ID |
+| `server cancel` | 取消当前切换 |
+| `settings set server_host <地址>` | 使用公共服务器时预设自建地址 |
+| `settings set server_port <端口>` | 使用公共服务器时预设端口，范围为 1–65535 |
+| `settings set self_hosted <on\|off>` | 填好地址和端口后用 `on` 启用自建服务器，用 `off` 切回公共服务器 |
+| `settings set turn <off\|auto\|udp\|tcp\|relay>` | 选 `relay` 仅使用服务端提供的中继；`udp`、`tcp` 分别固定协议，`auto` 允许直连，`off` 关闭中继。下次远程连接生效 |
+| `password` / `random` | 输入 6 位英文字母或数字作为新密码，或生成随机密码，提交给信令服务器 |
+| `help` / `quit` | 查看命令或退出程序 |
+
+更改连接设置前，先结束远程会话并等待进行中的密码修改完成。自建服务器之间请使用 `server use` 一次提交完整端点。密码修改收到服务器确认后才会生效，随后客户端重新连接。非交互运行时，状态输出会隐藏明文密码。完整示例见 [Linux 无头控制台说明](HEADLESS.md#命令行控制台)。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ## Dịch vụ Windows, chế độ không giám sát và bảo trì driver
 
@@ -56,7 +81,15 @@ if ($reply.ok -ne $true) {
 
 ### Lệnh quản trị
 
+<<<<<<< db5712e7
 | Tham số của `CrossDesk.exe` | Tác dụng và điều kiện |
+=======
+Windows 安装器直接调用 `crossdesk_service.exe --install` 注册服务。它与 `CrossDesk.exe --service-install` 使用相同的注册流程，成功返回 0，失败返回 Windows 错误码。注册不会启动服务，也不会更改开机自启偏好。
+
+如果安装器提示服务注册失败，请记录退出码和安装详情中的失败步骤。安装版还会尝试将结果写入执行安装的账户下的 `%LOCALAPPDATA%\CrossDesk\logs\crossdesk-service-cli.log`。若注册程序未能启动，可能没有这份日志。
+
+| `CrossDesk.exe` 参数 | 作用与条件 |
+>>>>>>> upstream-v1.7.11-2-20261215
 | --- | --- |
 | `--service-help` | Hiện trợ giúp cho các tham số quản lý dịch vụ và chế độ không giám sát |
 | `--service-ping` / `--service-status` | Xem phản hồi hoặc trạng thái hoạt động của dịch vụ trong terminal; truy vấn bằng script xem ví dụ ở trên |

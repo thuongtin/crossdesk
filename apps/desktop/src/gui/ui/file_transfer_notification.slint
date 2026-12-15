@@ -1,4 +1,9 @@
+<<<<<<< db5712e7
 import { SurfaceSeparator } from "ui_surface.slint";
+=======
+import { UiTheme } from "ui_theme.slint";
+import { SurfaceSeparator, UiSurface } from "ui_surface.slint";
+>>>>>>> upstream-v1.7.11-2-20261215
 import { FileTransferEntry } from "stream_window.slint";
 import { DialogSurface, FontAwesomeIcons, IconButton } from "common.slint";
 import { PostcardButton } from "postcard_button.slint";
@@ -68,9 +73,15 @@ export component FileTransferNotification inherits Window {
             x: 16px; y: 68px; width: parent.width - 32px; height: 16px; spacing: Space.sm;
             Text {
                 text: root.entry.status;
+<<<<<<< db5712e7
                 color: root.failed ? Palette.danger : root.completed ? Palette.success
                     : root.transferring ? Palette.accent : Palette.icon-muted;
                 font-size: Type.small; vertical-alignment: center; overflow: elide;
+=======
+                color: root.failed ? UiTheme.failure-text : root.completed ? WorkbenchStyle.success
+                    : root.transferring ? WorkbenchStyle.accent : WorkbenchStyle.muted;
+                font-size: ImGuiFontStyle.body; vertical-alignment: center; overflow: elide;
+>>>>>>> upstream-v1.7.11-2-20261215
             }
             Text {
                 text: root.transferring ? round(root.entry.progress * 100) + "%  " + root.entry.speed : root.completed ? "100%" : "";

@@ -25,6 +25,7 @@ class MacHeadlessDisplay {
   MacHeadlessDisplay& operator=(const MacHeadlessDisplay&) = delete;
 
   static const char* NameFor(CGDirectDisplayID id);
+<<<<<<< db5712e7
 
   // Số pixel lớn nhất mà màn hình này dựng được cho một kích thước bất kỳ; để trống khi id không phải màn hình
   // headless đang sống của tiến trình này, hoặc khi một lần dựng đã hỏng. Gọi được từ mọi luồng.
@@ -38,11 +39,15 @@ class MacHeadlessDisplay {
   // màn hình đang ở chế độ đó: một danh sách tới muộn còn có thể kéo nó đi.
   static bool Restore(CGDirectDisplayID id, const virtual_display::Mode& original);
 
+=======
+  static bool IsPrivacyDisplay(CGDirectDisplayID id);
+>>>>>>> upstream-v1.7.11-2-20261215
   void Update(bool enabled, bool capturing, int frame_rate = 60);
   void Release();
 
  private:
   CFTypeRef display_ = nullptr;
+  CGDirectDisplayID display_id_ = kCGNullDirectDisplay;
   std::chrono::steady_clock::time_point next_check_{};
   std::chrono::steady_clock::time_point release_after_{};
 };

@@ -43,8 +43,6 @@
 #include "interactive_desktop.h"
 #include "platform/windows/input/absolute_mouse_coordinates.h"
 #include "service_host.h"
-#include "session_helper_shared.h"
-#include "unattended_config.h"
 #endif
 
 namespace crossdesk {
@@ -53,12 +51,10 @@ namespace {
 #if _WIN32
 constexpr uint32_t kSecureDesktopInputLogIntervalMs = 2000;
 
-bool BuildAbsoluteMousePosition(const std::vector<DisplayInfo> &displays,
+bool BuildAbsoluteMousePosition(const std::vector<DisplayInfo>& displays,
                                 int display_index, float normalized_x,
-                                float normalized_y, int *absolute_x_out,
-                                int *absolute_y_out) {
-  if (absolute_x_out == nullptr || absolute_y_out == nullptr ||
-      display_index < 0 || display_index >= static_cast<int>(displays.size())) {
+                                float normalized_y, POINT& point) {
+  if (display_index < 0 || display_index >= static_cast<int>(displays.size())) {
     return false;
   }
 
@@ -68,8 +64,8 @@ bool BuildAbsoluteMousePosition(const std::vector<DisplayInfo> &displays,
     return false;
   }
 
-  *absolute_x_out = MouseDisplayCoordinate(normalized_x, display.left, display.width);
-  *absolute_y_out = MouseDisplayCoordinate(normalized_y, display.top, display.height);
+  point.x = MouseDisplayCoordinate(normalized_x, display.left, display.width);
+  point.y = MouseDisplayCoordinate(normalized_y, display.top, display.height);
   return true;
 }
 
@@ -98,15 +94,17 @@ bool PeerEventHandler::QueueEarlyData(const char* data, size_t size,
                                       const char* label, size_t label_size) {
   if (!direct_bound_) return false;
   auto session = direct_.lock();
-  if (!session || session->closing) return true;
+  if (!session || session->closing || session->failed) return true;
   std::lock_guard lock(early_data_mutex_);
   if (session->authorized) return false;
   // Keep bounded reliable metadata until the manager commits Connected. Mouse,
   // keyboard, clipboard and files never enter this pre-authorization queue.
   if (std::string_view(label, label_size) != owner_.control_data_label_)
     return true;
-  if (size > 8192 || early_data_.size() >= 16 ||
-      early_data_bytes_ + size > 65536) {
+  // A display mode list can exceed the per-frame limit. Keep the total queue
+  // bounded and only allow that exception for HostInfo.
+  if (early_data_.size() >= 16 || size > 65536 - early_data_bytes_ ||
+      (size > 8192 && GuiRuntime::ParseLargeHostInfo(data, size).is_null())) {
     session->failed = true;
     return true;
   }
@@ -122,7 +120,7 @@ void PeerEventHandler::FlushEarlyData() {
     early_data_bytes_ = 0;
   }
   const auto session = direct_.lock();
-  if (!session || !session->authorized || session->closing) return;
+  if (!session || !session->DataAllowed()) return;
   const auto& label = owner_.control_data_label_;
   for (const auto& data : queued)
     OnReceiveDataBuffer(data.data(), data.size(), session->remote_id.data(),
@@ -147,8 +145,15 @@ void PeerEventHandler::OnReceiveDataBuffer(
       runtime->HandleDeviceTrustMessage(remote_id, handler, data, size)) return;
   const auto viewer = runtime->FindRemoteSession(remote_id);
   if (viewer && viewer->peer_events_.get() != handler) return;
+<<<<<<< db5712e7
   if (source_id == runtime->control_data_label_ &&
       runtime->ReceiveWakeMessage(remote_id, handler, data, size)) return;
+=======
+#ifdef _WIN32
+  if (!viewer && IsFilePayload(source_id, data, size))
+    runtime->CountEndpointPayload(remote_id, handler->endpoint_epoch_, false, false, size);
+#endif
+>>>>>>> upstream-v1.7.11-2-20261215
   if (!viewer) {
     const bool trusted = runtime->TrustedControllerAllowed(remote_id);
 #ifdef _WIN32
@@ -195,10 +200,15 @@ void PeerEventHandler::OnReceiveDataBuffer(
 
   const std::string wire_id = handler->WireId(remote_id);
   MiniRtcPeerPtr* bound_peer =
+<<<<<<< db5712e7
       handler->IsDirect() ? handler->DirectPeer() : runtime->peer_;
   // Khung input nhị phân đi chung kênh với JSON; chuỗi rỗng bỏ qua mọi phép tìm bên dưới.
   const bool is_input_frame = input_frame::IsFrame(data, size);
   std::string json_str(data, is_input_frame ? 0 : size);
+=======
+      handler->BoundPeer(runtime->peer_);
+  std::string json_str(data, size);
+>>>>>>> upstream-v1.7.11-2-20261215
   if (viewer && source_id == viewer->control_data_label_ &&
       json_str.find("\"automation_result\"") != std::string::npos) {
     const auto reply = nlohmann::json::parse(json_str, nullptr, false);
@@ -233,7 +243,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
       return;
     const auto subscription = PreviewSubscription::Parse(preview_json);
     if (!subscription) return;
-    if (runtime->managed_host_frontend_ && !handler->IsDirect()) {
+    if (runtime->UsesHostMirror(remote_id)) {
       runtime->preview_subscriptions_.Set(remote_id, *subscription);
       if (subscription->audio) runtime->devices_.StartSpeakerCapturer();
       return;  // The persistent host has already applied/acknowledged this.
@@ -372,7 +382,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
   if (remote_action.type == ControlType::display_resolution_status) {
     if (auto props = runtime->FindRemoteSession(remote_id);
         props && source_id == props->control_data_label_ && !props->closing_ &&
-        props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
+        props->connection_status_ == MiniRtcConnectionConnected) {
       std::lock_guard lock(props->display_resolution_mutex_);
       const auto confirmed = props->display_resolution_.Complete(
           remote_action.resolution_change, std::move(remote_action.display_resolutions));
@@ -391,7 +401,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
     if (auto props = runtime->FindRemoteSession(remote_id);
         props && source_id == props->control_data_label_ &&
         !props->closing_ &&
-        props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
+        props->connection_status_ == MiniRtcConnectionConnected) {
       props->net_traffic_stats_.StoreRemoteVideoStatus(remote_action.vcs);
     }
     return;
@@ -496,8 +506,10 @@ void PeerEventHandler::OnReceiveDataBuffer(
     return;
   }
   if (remote_action.type == ControlType::privacy_status) {
-    if (auto props = runtime->FindRemoteSession(remote_id)) {
-      if (source_id != props->control_data_label_) return;
+    const auto& props = viewer;
+    if (!props || source_id != props->control_data_label_) return;
+    std::optional<bool> confirmed;
+    {
       std::lock_guard lock(props->privacy_status_mutex_);
       if (!props->privacy_status_received_ ||
           static_cast<int32_t>(remote_action.ps.revision - props->privacy_status_.revision) >= 0) {
@@ -510,12 +522,14 @@ void PeerEventHandler::OnReceiveDataBuffer(
         props->privacy_status_ = remote_action.ps;
         props->privacy_status_received_ = true;
         props->privacy_status_tick_ = SDL_GetTicks();
-        if (static_cast<int32_t>(remote_action.ps.revision - props->privacy_request_revision_) > 0 &&
-            remote_action.ps.state != PrivacyState::starting &&
-            remote_action.ps.state != PrivacyState::stopping)
-          props->privacy_command_pending_ = false;
+        if (props->privacy_unlock_notice_ || remote_action.ps.state == PrivacyState::on ||
+            remote_action.ps.state == PrivacyState::starting)
+          props->privacy_restore_pending_ = false;
+        confirmed = props->privacy_request_.Confirm(remote_action.ps, props->privacy_status_tick_);
       }
     }
+    if (confirmed && !props->closing_ && props->connection_status_ == MiniRtcConnectionConnected)
+      runtime->SaveToolbarPreference(*props, &ToolbarPreferences::privacy_screen, *confirmed);
     return;
   }
   if (remote_action.type == ControlType::privacy_command) {
@@ -616,13 +630,24 @@ void PeerEventHandler::OnReceiveDataBuffer(
 
   if (remote_action.type == ControlType::host_infomation) {
     if (source_id == runtime->control_data_label_ || source_id == kWebControlStream) {
-      handler->ClipboardText().SetSupport(remote_id, remote_action.i.supports_chunked_clipboard_text,
-                                          remote_action.i.supports_clipboard_write_ack);
+      // Mobile panels send explicit requests, never a queued desktop copy.
+      // HarmonyOS desktop advertises chunked text, unlike the mobile app.
+      const auto& info = remote_action.i;
+      const bool manual = info.platform == HostPlatform::IOS || info.platform == HostPlatform::Android ||
+          (info.platform == HostPlatform::HarmonyOS && !info.supports_chunked_clipboard_text);
+      handler->ClipboardText().SetSupport(remote_id, info.supports_chunked_clipboard_text,
+                                          info.supports_clipboard_write_ack, manual);
       runtime->transfers_.SetBrowserSupport(handler, remote_id,
           remote_action.i.supports_file_browser, remote_action.i.platform, remote_action.i.supports_file_drag_out);
       runtime->clipboard_.SetFileSupport(remote_id, handler,
+<<<<<<< db5712e7
           remote_action.i.supports_file_clipboard && remote_action.i.file_clipboard_version == 2);
       runtime->clipboard_.SetRichSupport(remote_id, handler, remote_action.i.rich_clipboard_formats);
+=======
+          remote_action.i.supports_file_clipboard && remote_action.i.file_clipboard_version == 2,
+          info.supports_clipboard_folders,
+          info.supports_clipboard_images && info.supports_clipboard_write_ack);
+>>>>>>> upstream-v1.7.11-2-20261215
     }
     bool is_client_mode = false;
     std::shared_ptr<GuiRuntime::RemoteSession> props;
@@ -654,19 +679,36 @@ void PeerEventHandler::OnReceiveDataBuffer(
         props->display_windows_reported_ = remote_action.i.display_windows_reported;
         props->relative_mouse_supported_ = remote_action.i.supports_relative_mouse;
         props->precise_wheel_supported_ = remote_action.i.supports_precise_wheel;
+<<<<<<< db5712e7
         props->input_frame_version_ = remote_action.i.input_frame_version;
+=======
+        props->side_buttons_supported_ = remote_action.i.supports_side_buttons;
+>>>>>>> upstream-v1.7.11-2-20261215
         const auto platform = remote_action.i.platform;
         auto layout_mode = KeyboardLayoutMode::Physical;
         if (remote_action.i.supports_text_input) {
+          layout_mode = KeyboardLayoutMode::PhysicalWithText;
           if (platform == HostPlatform::Linux) layout_mode = KeyboardLayoutMode::Text;
 #if defined(__linux__) && !defined(__OHOS__)
-          if (platform == HostPlatform::Windows) layout_mode = KeyboardLayoutMode::WindowsIme;
-#endif
-#if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
-          if (platform == HostPlatform::MacOS) layout_mode = KeyboardLayoutMode::Text;
+          if (platform == HostPlatform::Windows) layout_mode = KeyboardLayoutMode::Ime;
 #endif
         }
+<<<<<<< db5712e7
         props->text_input_supported_ = TakesCommittedText(remote_action.i);
+=======
+#if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
+        if (platform == HostPlatform::MacOS) {
+          // Older Macs can advertise text while an IME is already active.
+          // Keep ordinary typing keys available to that IME until the host
+          // explicitly identifies a plain keyboard layout.
+          if (remote_action.prefers_ime_keys.value_or(remote_action.i.supports_text_input))
+            layout_mode = KeyboardLayoutMode::Ime;
+          else if (remote_action.i.supports_text_input)
+            layout_mode = KeyboardLayoutMode::Text;
+        }
+#endif
+        props->supports_text_input_ = remote_action.i.supports_text_input;
+>>>>>>> upstream-v1.7.11-2-20261215
         props->keyboard_layout_mode_ = layout_mode;
         props->microphone_supported_ = remote_action.i.supports_microphone;
         props->remote_platform_ = remote_action.i.platform;
@@ -711,7 +753,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
           settings.vs = props->video_settings_;
           const auto message = settings.to_json();
           MiniRtcSendReliableDataFrame(
-              handler->IsDirect() ? handler->DirectPeer() : props->peer_,
+              handler->BoundPeer(props->peer_),
               message.data(), message.size(),
               props->control_data_label_.c_str());
         }
@@ -788,7 +830,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
   } else {
     if (remote_action.type == ControlType::audio_capture) {
       runtime->preview_subscriptions_.SetLegacyAudio(remote_id, remote_action.a);
-      if (runtime->managed_host_frontend_ && !handler->IsDirect()) {
+      if (runtime->UsesHostMirror(remote_id)) {
         if (remote_action.a) runtime->devices_.StartSpeakerCapturer();
         return;
       }
@@ -906,14 +948,29 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
     }
   }
   if (!translated) locked_mouse_motion_.erase(remote_id);
+<<<<<<< db5712e7
   if (is_server_mode_ && !isolated) {
     static const bool process_elevated = IsAdministratorProcess();
+=======
+  if (is_server_mode_) {
+    POINT target{};
+    const auto map_position = [&] {
+      return BuildAbsoluteMousePosition(devices_.display_info_list(), display,
+                                        mouse.x, mouse.y, target);
+    };
+    // A first click may activate a background VM. Avoid hit testing and
+    // copying the display list on the ordinary mouse-move path.
+    const bool has_target = mouse.flag != MouseFlag::move &&
+                            (mouse.relative ? GetPhysicalCursorPos(&target) != FALSE
+                                            : map_position());
+>>>>>>> upstream-v1.7.11-2-20261215
     std::string response;
     bool attempted_user_input = false;
     const bool delivered = DispatchDesktopInput(
         [&] {
           return ShouldTryUserDesktopInput(windows_consent_ui_.load(),
-                                           local_service_available_.load(), process_elevated);
+                                           local_service_available_.load(),
+                                           has_target ? &target : nullptr);
         },
         [&] {
           attempted_user_input = true;
@@ -936,23 +993,19 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
               y = std::lround(std::clamp(mouse.dy, -kMaxRelativeMouseDelta,
                                          kMaxRelativeMouseDelta));
             }
-          } else if (!BuildAbsoluteMousePosition(devices_.display_info_list(), display,
-                                                 mouse.x, mouse.y, &x, &y)) {
-            LOG_WARN(
-                "Secure desktop mouse injection skipped, invalid display "
-                "mapping: display_index={}, x={}, y={}",
-                display, remote_action.m.x, remote_action.m.y);
-            return {};
+          } else {
+            if (!has_target && !map_position()) {
+              LOG_WARN(
+                  "Secure desktop mouse injection skipped, invalid display "
+                  "mapping: display_index={}, x={}, y={}",
+                  display, remote_action.m.x, remote_action.m.y);
+              return {};
+            }
+            x = target.x;
+            y = target.y;
           }
 
-          int flag = static_cast<int>(mouse.flag);
-          int wheel = mouse.s;
-          if (mouse.wheel_delta != 0) {
-            flag = mouse.flag == MouseFlag::wheel_vertical
-                       ? kServicePreciseWheelVertical : kServicePreciseWheelHorizontal;
-            wheel = mouse.wheel_delta;
-          }
-          response = devices_.SendServiceMouseCommand(x, y, wheel, flag, mouse.relative);
+          response = devices_.SendServiceMouseCommand(x, y, mouse);
           auto json = nlohmann::json::parse(response, nullptr, false);
           const bool sent = json.is_object() && json.value("ok", false);
           static thread_local bool logged_service_input = false;
@@ -964,7 +1017,9 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
           const std::string error =
               json.is_object() ? json.value("error", "") : "";
           // An older service explicitly rejected the new command before injection.
-          if (mouse.relative && !attempted_user_input && error == "unknown_command" &&
+          if (!attempted_user_input &&
+              ((mouse.relative && error == "unknown_command") ||
+               (IsSideButton(mouse.flag) && error == "invalid_mouse_flag")) &&
               PreferUserDesktopInput(IsCurrentSessionUserDesktopActive(),
                                      windows_consent_ui_.load()))
             return {devices_.SendMouseCommand(remote_action, display)};

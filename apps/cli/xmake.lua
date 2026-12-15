@@ -18,10 +18,8 @@ target("crossdesk_controller")
         path.join(minirtc_dir, "src/api"), {public = true})
     add_files(path.join(controller_dir, "src/*.cpp"))
     remove_files(path.join(controller_dir, "src/file_browser.cpp"))
-    -- Mobile targets build the device trust and direct connection helpers separately.
-    remove_files(path.join(controller_dir, "src/mobile_device_trust.cpp"))
-    remove_files(path.join(controller_dir, "src/mobile_game_layout.cpp"))
-    remove_files(path.join(controller_dir, "src/mobile_direct_connection.cpp"))
+    -- Mobile targets build their controller helpers separately.
+    remove_files(path.join(controller_dir, "src/mobile_*.cpp"))
 target_end()
 
 target("crossdesk_terminal")
@@ -38,12 +36,17 @@ target_end()
 
 target("crossdesk-cli")
     set_kind("binary")
+<<<<<<< db5712e7
     set_version("0.2.0")
     add_deps("crossdesk_terminal", "crossdesk_diagnostics", "crossdesk_wake")
     -- "status" reports this version; pack-npm.cjs keeps it equal to package.json.
     on_load(function (target)
         target:add("defines", "CROSSDESK_CLI_VERSION=\"" .. target:version() .. "\"")
     end)
+=======
+    set_version("1.7.11-2")
+    add_deps("crossdesk_terminal", "path_manager")
+>>>>>>> upstream-v1.7.11-2-20261215
     add_files("main.cpp")
     add_files("agent.cpp", "automation_protocol.cpp", "video_server.cpp", "wake_command.cpp", "wake_device.cpp")
     add_packages("asio", "websocketpp")

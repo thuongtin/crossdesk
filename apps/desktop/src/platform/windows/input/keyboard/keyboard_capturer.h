@@ -9,21 +9,17 @@
 
 #include <Windows.h>
 
-#include <array>
-#include <atomic>
-#include <bitset>
-#include <condition_variable>
-#include <functional>
-#include <mutex>
+#include <memory>
 #include <thread>
-#include <utility>
-#include <vector>
 
 #include "device_controller.h"
+<<<<<<< db5712e7
 #include "captured_key_press.h"
 #include "packet_key_text.h"
 #include "windows_fullscreen_shortcut.h"
 #include "../windows_raw_keyboard_guard.h"
+=======
+>>>>>>> upstream-v1.7.11-2-20261215
 
 namespace crossdesk {
 
@@ -35,6 +31,9 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   int Hook(OnKeyAction on_key_action, void* user_ptr) override;
   int Unhook() override;
   bool IsHookActive() const override;
+  bool ShouldRetryHook() const override;
+  void SetLayoutMode(KeyboardLayoutMode mode) override;
+  void DrainPendingInput();
   void ObserveWindowKeyRelease(const MSG& message);
   bool SupportsTextInput() const override { return true; }
   int SendTextCommand(const std::string& text) override;
@@ -42,27 +41,13 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
                           bool extended = false) override;
 
  private:
-  template <bool Alternate>
-  static LRESULT CALLBACK KeyboardHookProc(int code, WPARAM message,
-                                           LPARAM data);
-  static thread_local PlatformKeyboardCapturer* active_capturer_;
-
-  void CaptureThreadMain();
-  bool RenewKeyboardHook();
-  void RemoveKeyboardHook();
-  void SnapshotLocalKeys();
-  void ForwardLocalModifiers();
-  void ReleaseCapturedKeys();
-  void DrainWindowKeyReleases();
-  void RecoverWindowKeyRelease(size_t slot, DWORD time);
-  void ForwardKey(int code, bool down, uint32_t scan_code, bool extended);
-  bool CaptureLayoutText(int code, uint32_t scan_code);
-  void CancelDeadKey();
-  bool HandleKeyboardInput(WPARAM message, const KBDLLHOOKSTRUCT& keyboard,
-                           HWND foreground_window);
-
+  struct Capture;
+  std::shared_ptr<Capture> capture_;
+  std::weak_ptr<Capture> retiring_;
+  std::thread capture_thread_;
   OnKeyAction on_key_action_ = nullptr;
   void* user_ptr_ = nullptr;
+<<<<<<< db5712e7
   HWND capture_window_ = nullptr;
   DWORD capture_window_thread_ = 0;
   std::atomic<bool> hook_active_{false};
@@ -87,6 +72,8 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   std::mutex capture_state_mutex_;
   std::vector<std::pair<int, DWORD>> window_key_releases_;
   std::condition_variable capture_start_condition_;
+=======
+>>>>>>> upstream-v1.7.11-2-20261215
 };
 }  // namespace crossdesk
 

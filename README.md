@@ -376,7 +376,11 @@ Bản PC có thể điều khiển và được điều khiển, tái sử dụn
 
 ## Self-host
 
+<<<<<<< db5712e7
 Bạn có thể tự triển khai dịch vụ signaling và TURN relay, rồi bật trong “Cài đặt → Chung → Cấu hình máy chủ self-host” của ứng dụng. Máy điều khiển và máy được điều khiển cần kết nối cùng dịch vụ.
+=======
+Host your own signaling and TURN services, then enable them under **Settings → General → Signaling server**. Both the controller and host must use the same service.
+>>>>>>> upstream-v1.7.11-2-20261215
 
 [Hướng dẫn triển khai](docs/SELF_HOSTING.md) · [Cấu hình ứng dụng](docs/USER_GUIDE.md#self-hosting) · [Mã nguồn máy chủ](https://github.com/kunkundi/crossdesk-server) · [Triển khai ứng dụng Web](https://github.com/kunkundi/crossdesk-web-client)
 

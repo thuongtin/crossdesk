@@ -9,6 +9,7 @@
 
 #include "network/https_proxy.h"
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -19,6 +20,9 @@
 namespace crossdesk::updater {
 namespace fs = std::filesystem;
 
+inline constexpr std::uint64_t kMaxPackageSize = 2ULL * 1024 * 1024 * 1024;
+inline constexpr char kDownloadOrigin[] = "https://downloads.crossdesk.cn";
+
 struct Artifact {
   std::string platform;
   std::string version;
@@ -26,6 +30,14 @@ struct Artifact {
   std::string url;
   std::string sha256;
   std::uint64_t size = 0;
+};
+
+// Only temporary transfer failures may restart a background download.
+class TransientDownloadError : public std::runtime_error {
+ public:
+  explicit TransientDownloadError(const std::string& message, std::chrono::seconds delay = {})
+      : std::runtime_error(message), retry_after(delay) {}
+  std::chrono::seconds retry_after;
 };
 
 // The envelope contains the exact signed UTF-8 payload and a hex Ed25519 signature.

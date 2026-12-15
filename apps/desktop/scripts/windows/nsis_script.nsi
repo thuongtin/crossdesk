@@ -11,6 +11,8 @@ Unicode true
     !error "Package the installer with pkg.ps1 to supply the expected service build."
 !endif
 
+Unicode true
+
 ; Installer initial constants
 !define PRODUCT_NAME "CrossDesk"
 !define PRODUCT_VERSION "${VERSION}"
@@ -33,10 +35,14 @@ Unicode true
 ; IDs of the firewall rules AddFirewallRules creates start with this text.
 !define FIREWALL_RULE_ID_PREFIX "CrossDesk Installer "
 !define REPAIR_FILENAME "Repair-CrossDesk-Service.cmd"
+<<<<<<< db5712e7
 ; The Start menu name stays English in every language so the uninstaller
 ; always deletes the shortcut the installer created.
 !define REPAIR_TITLE "CrossDesk Service Repair"
 !define REPAIR_SHORTCUT "${REPAIR_TITLE}.lnk"
+=======
+Var DriverName
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ; Installer and uninstaller icon path
 !define MUI_ICON "${__FILEDIR__}\..\..\resources\windows\crossdesk.ico"
@@ -52,12 +58,17 @@ RequestExecutionLevel admin
 BrandingText "${PRODUCT_NAME}"
 
 ; ------ MUI Modern UI Definition ------
-!include "MUI.nsh"
+!include "MUI2.nsh"
 !include "nsDialogs.nsh"
 !define MUI_ABORTWARNING
+<<<<<<< db5712e7
 ; MUI writes a custom welcome text to the InstallOptions page file as is, so
 ; CD_WelcomeText breaks lines with a literal \r\n, not $\r$\n.
 !define MUI_WELCOMEPAGE_TEXT "$(CD_WelcomeText)"
+=======
+!define MUI_WELCOMEPAGE_TITLE_3LINES
+!define MUI_WELCOMEPAGE_TEXT "$(WelcomeDrivers)"
+>>>>>>> upstream-v1.7.11-2-20261215
 !insertmacro MUI_PAGE_WELCOME
 ; Upgrades stay in the folder of the existing installation, see
 ; LocateExistingInstall.
@@ -67,7 +78,11 @@ BrandingText "${PRODUCT_NAME}"
 
 ; Add run-after-install option
 !define MUI_FINISHPAGE_RUN
+<<<<<<< db5712e7
 !define MUI_FINISHPAGE_RUN_TEXT "$(CD_RunApp)"
+=======
+!define MUI_FINISHPAGE_TITLE_3LINES
+>>>>>>> upstream-v1.7.11-2-20261215
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
 ; A driver that waits for a restart (3010) is reported in the details and
 ; through the exit code of a silent install; never offer to restart here.
@@ -86,6 +101,7 @@ UninstPage custom un.DataPage un.LeaveDataPage
 !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "$UninstallFinishTitle"
 !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "$UninstallFinishSubtitle"
 !insertmacro MUI_UNPAGE_INSTFILES
+<<<<<<< db5712e7
 
 ; Every language the app ships, plus Turkish and Hebrew, which the app does not
 ; translate yet. English must stay first: NSIS falls back to the first language
@@ -104,6 +120,9 @@ UninstPage custom un.DataPage un.LeaveDataPage
 !insertmacro MUI_LANGUAGE "Turkish"
 !insertmacro MUI_LANGUAGE "Hebrew"
 !insertmacro MUI_RESERVEFILE_INSTALLOPTIONS
+=======
+!include "installer_languages.nsh"
+>>>>>>> upstream-v1.7.11-2-20261215
 ; ------ End of MUI Definition ------
 
 ; Include LogicLib for process handling
@@ -116,10 +135,12 @@ Var UpdateMode
 Var ExistingInstall
 Var DriverSetupResult
 Var UnattendedBeforeInstall
+Var ServiceFailure
 Var InstallFailureCode
 Var PurgeCheckbox
 Var PurgeLocalData
 
+<<<<<<< db5712e7
 ; NSIS picks the language matching the Windows display language exactly,
 ; then by primary language, so zh-HK and zh-MO would get Simplified Chinese.
 ; Map them to Traditional Chinese like the app does.
@@ -131,11 +152,23 @@ Var PurgeLocalData
         ${OrIf} $0 = 0x0C04
         ${OrIf} $0 = 0x1404
         ${OrIf} $0 = 0x7C04
+=======
+; NSIS matches the UI language before .onInit. The primary language alone
+; cannot distinguish Hong Kong and Macao from other Chinese variants.
+!macro SelectChineseVariant
+    ${If} $LANGUAGE = ${LANG_SIMPCHINESE}
+    ${OrIf} $LANGUAGE = ${LANG_TRADCHINESE}
+        System::Call 'kernel32::GetUserDefaultUILanguage() i .r0'
+        ${If} $0 = 0x0c04 ; zh-HK
+        ${OrIf} $0 = 0x1404 ; zh-MO
+        ${OrIf} $0 = ${LANG_TRADCHINESE}
+>>>>>>> upstream-v1.7.11-2-20261215
             StrCpy $LANGUAGE ${LANG_TRADCHINESE}
         ${Else}
             StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
         ${EndIf}
     ${EndIf}
+<<<<<<< db5712e7
     ; Translation review builds only, for example
     ; makensis /DCROSSDESK_FORCE_LANGUAGE=1066 forces Vietnamese.
     !ifdef CROSSDESK_FORCE_LANGUAGE
@@ -149,12 +182,29 @@ Function .onInit
     StrCpy $InstallFailureCode 1
     ${IfNot} ${AtLeastWin10}
         MessageBox MB_ICONSTOP|MB_OK "$(CD_RequiresWindows10)" /SD IDOK
+=======
+!macroend
+
+Function un.onInit
+    !insertmacro SelectChineseVariant
+FunctionEnd
+
+Function .onInit
+    !insertmacro SelectChineseVariant
+    StrCpy $InstallFailureCode 1
+    ${IfNot} ${AtLeastWin10}
+        MessageBox MB_ICONSTOP|MB_OK "$(WindowsVersion)" /SD IDOK
+>>>>>>> upstream-v1.7.11-2-20261215
         SetErrorLevel 1
         Abort
     ${EndIf}
     !if "${TARGET_ARCH}" == "x64"
         ${IfNot} ${RunningX64}
+<<<<<<< db5712e7
             MessageBox MB_ICONSTOP|MB_OK "$(CD_UseX86Installer)" /SD IDOK
+=======
+            MessageBox MB_ICONSTOP|MB_OK "$(UseX86)" /SD IDOK
+>>>>>>> upstream-v1.7.11-2-20261215
             SetErrorLevel 1
             Abort
         ${EndIf}
@@ -194,12 +244,21 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "Copyright (C) CrossDesk 
 VIAddVersionKey /LANG=${LANG_ENGLISH} "OriginalFilename" "crossdesk-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${PRODUCT_VERSION}"
+<<<<<<< db5712e7
 ; The x64 installer installs to the 64-bit Program Files folder. Existing
 ; installations, including v1.7.7-3 and older in Program Files (x86), are
 ; found by LocateExistingInstall. No InstallDirRegKey: it would apply the
 ; per-user InstallDir before .onInit, and LocateExistingInstall would take it
 ; for a folder passed with /D.
 InstallDir "${DEFAULT_INSTALL_DIR}"
+=======
+!if "${TARGET_ARCH}" == "x64"
+    InstallDir "$PROGRAMFILES64\CrossDesk"
+!else
+    InstallDir "$PROGRAMFILES\CrossDesk"
+!endif
+InstallDirRegKey HKCU "Software\${PRODUCT_NAME}" "InstallDir"
+>>>>>>> upstream-v1.7.11-2-20261215
 ShowInstDetails show
 
 Section "MainSection" SEC_MAIN
@@ -214,7 +273,11 @@ Section "MainSection" SEC_MAIN
     nsProcess::_FindProcess "$1"
     Pop $R0
     ${If} $R0 = 0  ;
+<<<<<<< db5712e7
         MessageBox MB_ICONQUESTION|MB_YESNO "$(CD_CloseRunningInstall)" IDYES closeApp IDNO cancelInstall
+=======
+        MessageBox MB_ICONQUESTION|MB_YESNO "$(CloseToInstall)" IDYES closeApp IDNO cancelInstall
+>>>>>>> upstream-v1.7.11-2-20261215
     ${Else}
         Goto installApp
     ${EndIf}
@@ -227,7 +290,11 @@ closeApp:
 
 cancelInstall:
     SetDetailsPrint both
+<<<<<<< db5712e7
     MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_InstallAborted)"
+=======
+    MessageBox MB_ICONEXCLAMATION|MB_OK "$(MUI_TEXT_ABORT_TITLE)"
+>>>>>>> upstream-v1.7.11-2-20261215
     Abort
 
 installApp:
@@ -251,7 +318,8 @@ installApp:
     ; Publish the repair entry before service registration or verification can fail.
     File "/oname=${REPAIR_FILENAME}" "${REPAIR_SCRIPT}"
     SetShellVarContext all
-    CreateShortCut "$SMPROGRAMS\${REPAIR_SHORTCUT}" "$INSTDIR\${REPAIR_FILENAME}" "" "$INSTDIR\CrossDesk.exe"
+    !insertmacro RemoveRepairShortcuts
+    CreateShortCut "$SMPROGRAMS\$(RepairShortcut).lnk" "$INSTDIR\${REPAIR_FILENAME}" "" "$INSTDIR\CrossDesk.exe"
     SetShellVarContext current
     File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
     File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
@@ -302,9 +370,15 @@ installApp:
     ExecWait '"$INSTDIR\CrossDesk.exe" --autostart-migrate' $0
     ${If} ${Errors}
     ${OrIf} $0 != 0
+<<<<<<< db5712e7
         DetailPrint "$(CD_AutostartRetry)"
         IfSilent +2
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRetry)"
+=======
+        DetailPrint "$(RetryAutostart)"
+        IfSilent +2
+        MessageBox MB_ICONEXCLAMATION|MB_OK "$(RetryAutostart)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ${EndIf}
 
     ; Write uninstall information. The entry stays in the 32-bit registry view
@@ -341,7 +415,11 @@ Section "Uninstall"
     nsProcess::_FindProcess "$1"
     Pop $R0
     ${If} $R0 = 0
+<<<<<<< db5712e7
         MessageBox MB_ICONQUESTION|MB_YESNO "$(CD_CloseRunningUninstall)" IDYES closeApp IDNO cancelUninstall
+=======
+        MessageBox MB_ICONQUESTION|MB_YESNO "$(CloseToUninstall)" IDYES closeApp IDNO cancelUninstall
+>>>>>>> upstream-v1.7.11-2-20261215
     ${Else}
         Goto uninstallApp
     ${EndIf}
@@ -354,7 +432,11 @@ closeApp:
 
 cancelUninstall:
     SetDetailsPrint both
+<<<<<<< db5712e7
     MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_UninstallAborted)"
+=======
+    MessageBox MB_ICONEXCLAMATION|MB_OK "$(MUI_UNTEXT_ABORT_TITLE)"
+>>>>>>> upstream-v1.7.11-2-20261215
     Abort
 
 uninstallApp:
@@ -363,7 +445,11 @@ uninstallApp:
     ExecWait '"$INSTDIR\CrossDesk.exe" --autostart-uninstall' $0
     ${If} ${Errors}
     ${OrIf} $0 != 0
+<<<<<<< db5712e7
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRemoveFailed)"
+=======
+        MessageBox MB_ICONEXCLAMATION|MB_OK "$(RemoveAutostartFailed)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ${EndIf}
 
     ; LogonUI loads this DLL as SYSTEM. Always use the native, protected
@@ -396,7 +482,11 @@ uninstallApp:
         ExecWait '"$INSTDIR\CrossDesk.exe" --purge-local-data' $0
         ${If} ${Errors}
         ${OrIf} $0 != 0
+<<<<<<< db5712e7
             MessageBox MB_ICONSTOP|MB_OK "$(CD_PurgeLocalDataFailed)" /SD IDOK
+=======
+            MessageBox MB_ICONSTOP|MB_OK "$(PurgeFailed)" /SD IDOK
+>>>>>>> upstream-v1.7.11-2-20261215
             SetErrorLevel 1
             Quit
         ${EndIf}
@@ -423,7 +513,7 @@ uninstallApp:
     Delete "$DESKTOP\${PRODUCT_NAME}.lnk"
     Delete "$SMPROGRAMS\${PRODUCT_NAME}.lnk"
     SetShellVarContext all
-    Delete "$SMPROGRAMS\${REPAIR_SHORTCUT}"
+    !insertmacro RemoveRepairShortcuts
     SetShellVarContext current
 
     ; Delete registry uninstall entry
@@ -455,15 +545,24 @@ SectionEnd
 ; device setup later, 3017 that a previous removal still waits for a restart.
 ; A failed driver never stops the installation.
 !macro PrepareDriver name argument
+<<<<<<< db5712e7
     StrCpy $R1 "${name}"
     DetailPrint "$(CD_PreparingDriver)"
+=======
+    StrCpy $DriverName "${name}"
+    DetailPrint "$(PrepareDriver)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ClearErrors
     ExecWait '"$INSTDIR\CrossDesk.exe" ${argument}' $0
     ${If} ${Errors}
         StrCpy $0 1603
     ${EndIf}
     ${If} $0 = 3010
+<<<<<<< db5712e7
         DetailPrint "$(CD_DriverSetupFinishing)"
+=======
+        DetailPrint "$(DriverPending)"
+>>>>>>> upstream-v1.7.11-2-20261215
         ${If} $DriverSetupResult = 0
             StrCpy $DriverSetupResult 3010
         ${EndIf}
@@ -471,6 +570,7 @@ SectionEnd
         ${If} $DriverSetupResult != 1603
             StrCpy $DriverSetupResult 3017
         ${EndIf}
+<<<<<<< db5712e7
         DetailPrint "$(CD_DriverSetupPostponed)"
     ${ElseIf} $0 != 0
         StrCpy $DriverSetupResult 1603
@@ -478,6 +578,15 @@ SectionEnd
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_DriverSetupFailed)$\r$\n$\r$\n$(CD_DriverSetupRetry)" /SD IDOK
     ${Else}
         DetailPrint "$(CD_DriverInstalled)"
+=======
+        DetailPrint "$(DriverDeferred)"
+    ${ElseIf} $0 != 0
+        StrCpy $DriverSetupResult 1603
+        DetailPrint "$(DriverFailed)"
+        MessageBox MB_ICONEXCLAMATION|MB_OK "$(DriverFailed)$\r$\n$(DriverRetry)" /SD IDOK
+    ${Else}
+        DetailPrint "$(DriverInstalled)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ${EndIf}
 !macroend
 
@@ -499,15 +608,26 @@ FunctionEnd
 
 ; Uninstaller page that keeps the local data unless the box is checked.
 Function un.DataPage
+<<<<<<< db5712e7
     !insertmacro MUI_HEADER_TEXT "$(CD_DataPageTitle)" "$(CD_DataPageSubtitle)"
+=======
+    !insertmacro MUI_HEADER_TEXT "$(^UninstallCaption)" "$(KeepData)"
+>>>>>>> upstream-v1.7.11-2-20261215
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
         Abort
     ${EndIf}
+<<<<<<< db5712e7
     ${NSD_CreateCheckbox} 0 4u 100% 14u "$(CD_PurgeLocalData)"
     Pop $PurgeCheckbox
     ${NSD_CreateLabel} 12u 23u 94% 42u "$(CD_PurgeLocalDataDetail)"
+=======
+    nsDialogs::SetRTL $(^RTL)
+    ${NSD_CreateCheckbox} 0 4u 100% 18u "$(PurgeData)"
+    Pop $PurgeCheckbox
+    ${NSD_CreateLabel} 12u 27u 94% 90u "$(PurgeWarning)"
+>>>>>>> upstream-v1.7.11-2-20261215
     Pop $0
     ; The next page removes CrossDesk at once, so name the button after it,
     ; as the confirmation page this one replaces did.
@@ -631,7 +751,11 @@ Function StopInstalledService
     IfFileExists "$INSTDIR\CrossDesk.exe" 0 stop_with_sc
     IfFileExists "$INSTDIR\crossdesk_service.exe" 0 stop_with_sc
 
+<<<<<<< db5712e7
     DetailPrint "$(CD_StoppingService)"
+=======
+    DetailPrint "$(StopService)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ClearErrors
     ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
     ${IfNot} ${Errors}
@@ -640,7 +764,11 @@ Function StopInstalledService
     ${EndIf}
 
 stop_with_sc:
+<<<<<<< db5712e7
     DetailPrint "$(CD_StoppingServiceSc)"
+=======
+    DetailPrint "$(StopService) (SCM)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ClearErrors
     ExecWait '"$SYSDIR\sc.exe" stop ${PRODUCT_SERVICE_NAME}' $0
     ${If} ${Errors}
@@ -649,7 +777,11 @@ stop_with_sc:
     ${If} $0 != 0
     ${AndIf} $0 != 1060
     ${AndIf} $0 != 1062
+<<<<<<< db5712e7
         MessageBox MB_ICONSTOP|MB_OK "$(CD_StopServiceFailed)" /SD IDOK
+=======
+        MessageBox MB_ICONSTOP|MB_OK "$(StopFailed)$\r$\n$(MUI_TEXT_ABORT_TITLE)" /SD IDOK
+>>>>>>> upstream-v1.7.11-2-20261215
         Abort
     ${EndIf}
     Sleep 1500
@@ -660,6 +792,7 @@ Function RegisterInstalledService
     IfFileExists "$INSTDIR\crossdesk_service.exe" 0 missing_service_binary
     IfFileExists "$INSTDIR\crossdesk_session_helper.exe" 0 missing_service_binary
 
+<<<<<<< db5712e7
     DetailPrint "$(CD_RegisteringService)"
     ClearErrors
     ExecWait '"$INSTDIR\CrossDesk.exe" --service-install' $0
@@ -671,19 +804,51 @@ Function RegisterInstalledService
         ${EndIf}
         MessageBox MB_ICONSTOP|MB_OK "$(CD_RegisterServiceFailed)" /SD IDOK
         Abort
+=======
+    ; Register without loading the GUI and media runtime. Keep the command's
+    ; output in the installer details even if it cannot open the user log.
+    DetailPrint "$(RegisterService)"
+    nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --install'
+    Pop $0
+    StrCmp $0 "0" registered
+    ${If} $0 == "error"
+        StrCpy $ServiceFailure "$(ServiceLaunchFailed)"
+    ${Else}
+        StrCpy $ServiceFailure "$(RegistrationFailed)$\r$\n$LOCALAPPDATA\CrossDesk\logs\crossdesk-service-cli.log"
+>>>>>>> upstream-v1.7.11-2-20261215
     ${EndIf}
+    DetailPrint "$ServiceFailure"
+    ${If} $UnattendedBeforeInstall = 1
+        Call FailUnattendedUpgrade
+    ${EndIf}
+    MessageBox MB_ICONSTOP|MB_OK "$ServiceFailure$\r$\n$(MUI_TEXT_ABORT_TITLE)" /SD IDOK
+    Abort
 
+<<<<<<< db5712e7
     DetailPrint "$(CD_ServiceRegistered)"
     Return
 
 missing_service_binary:
     MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceFilesMissing)" /SD IDOK
+=======
+registered:
+    DetailPrint "$(ServiceRegistered)"
+    Return
+
+missing_service_binary:
+    MessageBox MB_ICONSTOP|MB_OK "$(NoServiceFiles)$\r$\n$(MUI_TEXT_ABORT_TITLE)" /SD IDOK
+>>>>>>> upstream-v1.7.11-2-20261215
     Abort
 FunctionEnd
 
 Function FailUnattendedUpgrade
+<<<<<<< db5712e7
     DetailPrint "$(CD_ServiceUpgradeIncompleteLog)"
     MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceUpgradeIncomplete)$\r$\n$INSTDIR\${REPAIR_FILENAME}" /SD IDOK
+=======
+    DetailPrint "$(UpgradeIncomplete)$\r$\n$(RepairHint)$\r$\n$INSTDIR\${REPAIR_FILENAME}"
+    MessageBox MB_ICONSTOP|MB_OK "$ServiceFailure$\r$\n$(RepairHint)$\r$\n$INSTDIR\${REPAIR_FILENAME}" /SD IDOK
+>>>>>>> upstream-v1.7.11-2-20261215
     StrCpy $InstallFailureCode 42
     SetErrorLevel 42
     Abort
@@ -707,6 +872,7 @@ Function VerifyUnattendedUpgrade
             Pop $0
             StrCmp $0 "0" verified_upgrade
         ${EndIf}
+        StrCpy $ServiceFailure "$(UpgradeIncomplete)"
         Call FailUnattendedUpgrade
     ${EndIf}
 verified_upgrade:
@@ -745,10 +911,17 @@ Function un.UnregisterInstalledService
     SetRegView 32
     IfFileExists "$INSTDIR\CrossDesk.exe" 0 unregister_with_sc
 
+<<<<<<< db5712e7
     DetailPrint "$(CD_StoppingService)"
     ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
     ${If} $0 = 0
         DetailPrint "$(CD_RemovingService)"
+=======
+    DetailPrint "$(StopService)"
+    ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
+    ${If} $0 = 0
+        DetailPrint "$(RemoveService)"
+>>>>>>> upstream-v1.7.11-2-20261215
         ExecWait '"$INSTDIR\CrossDesk.exe" --service-uninstall' $0
         ${If} $0 = 0
             Return
@@ -756,12 +929,20 @@ Function un.UnregisterInstalledService
     ${EndIf}
 
 unregister_with_sc:
+<<<<<<< db5712e7
     DetailPrint "$(CD_RemovingServiceSc)"
+=======
+    DetailPrint "$(RemoveService) (SCM)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ExecWait '"$SYSDIR\sc.exe" stop ${PRODUCT_SERVICE_NAME}' $0
     ${If} $0 != 0
     ${AndIf} $0 != 1060
     ${AndIf} $0 != 1062
+<<<<<<< db5712e7
         MessageBox MB_ICONSTOP|MB_OK "$(CD_UnStopServiceFailed)"
+=======
+        MessageBox MB_ICONSTOP|MB_OK "$(StopFailed)$\r$\n$(MUI_UNTEXT_ABORT_TITLE)"
+>>>>>>> upstream-v1.7.11-2-20261215
         Abort
     ${EndIf}
     Sleep 1500
@@ -769,7 +950,11 @@ unregister_with_sc:
     ExecWait '"$SYSDIR\sc.exe" delete ${PRODUCT_SERVICE_NAME}' $0
     ${If} $0 != 0
     ${AndIf} $0 != 1060
+<<<<<<< db5712e7
         MessageBox MB_ICONSTOP|MB_OK "$(CD_UnRemoveServiceFailed)"
+=======
+        MessageBox MB_ICONSTOP|MB_OK "$(RemoveFailed)$\r$\n$(MUI_UNTEXT_ABORT_TITLE)"
+>>>>>>> upstream-v1.7.11-2-20261215
         Abort
     ${EndIf}
 FunctionEnd
@@ -803,8 +988,12 @@ Function un.RemoveUsbmmiddDriver
         ClearErrors
         WriteRegDWORD HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled" 2
         ${If} ${Errors}
+<<<<<<< db5712e7
             DetailPrint "$(CD_DriverRemovalNotRecorded)"
             StrCpy $UninstallIncomplete 1
+=======
+            DetailPrint "$(DriverMarkerFailed)"
+>>>>>>> upstream-v1.7.11-2-20261215
             Goto done
         ${EndIf}
     ${ElseIf} $0 != 2
@@ -817,7 +1006,11 @@ Function un.RemoveUsbmmiddDriver
         Goto confirm_absence
     ${EndIf}
 
+<<<<<<< db5712e7
     DetailPrint "$(CD_RemovingDriver)"
+=======
+    DetailPrint "$(RemoveDriver)"
+>>>>>>> upstream-v1.7.11-2-20261215
     ; Unplug every virtual monitor first (the driver allows up to four).
     StrCpy $1 0
 unplug_loop:
@@ -836,6 +1029,7 @@ unplug_loop:
     ; finds no device, which a later uninstall repeats after the restart.
     nsExec::ExecToLog '"$3" remove usbmmidd'
     Pop $2
+<<<<<<< db5712e7
     ${If} $2 == "1"
         DetailPrint "$(CD_DriverRemovedOnRestart)"
         SetRebootFlag true
@@ -843,6 +1037,13 @@ unplug_loop:
     ${ElseIf} $2 != "0"
         DetailPrint "$(CD_DriverRemoveFailed) $2"
         StrCpy $UninstallIncomplete 1
+=======
+    ${If} $2 = 1
+        DetailPrint "$(RestartToRemove)"
+        Goto leave_driver_dir
+    ${ElseIf} $2 != 0
+        DetailPrint "$(DriverRemovalFailed)"
+>>>>>>> upstream-v1.7.11-2-20261215
         Goto leave_driver_dir
     ${EndIf}
 
@@ -855,10 +1056,15 @@ confirm_absence:
     Pop $4
     ${If} $2 != "0"
     ${OrIf} $4 S!= "No matching devices found.$\r$\n"
+<<<<<<< db5712e7
         Push $4
         Call un.PrintToolOutput
         DetailPrint "$(CD_DriverRemoveFailed) $2"
         StrCpy $UninstallIncomplete 1
+=======
+        DetailPrint "$(DriverRemovalUnknown)"
+        DetailPrint "$4"
+>>>>>>> upstream-v1.7.11-2-20261215
         Goto leave_driver_dir
     ${EndIf}
 

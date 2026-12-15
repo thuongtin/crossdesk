@@ -15,11 +15,20 @@ Thành viên, nhóm, thứ tự và bố cục cửa sổ được giữ. Sau kh
 
 ## Sắp xếp và xem hình ảnh
 
+<<<<<<< db5712e7
 - Lọc thiết bị qua nhóm; lật trang không ngắt kết nối.
 - Kéo đường phân cách lưới để điều chỉnh đồng bộ kích thước thẻ.
 - Kéo thiết bị lên thiết bị khác để đổi chỗ; kéo đến mép trái/phải cửa sổ hoặc nút lật trang và dừng một chút để chuyển qua trang.
 - Bật **Chế độ thu gọn** để ẩn tên và thanh công cụ quản lý; toàn màn hình mở rộng vùng hình ảnh.
 - Nhấn hình ảnh để vào chế độ phóng to chỉ xem. Hình thu nhỏ phía trên dùng chuyển thiết bị, thanh phân cách giữa dùng chỉnh kích thước hình thu nhỏ và hình chính.
+=======
+- 通过分组筛选设备；翻页不会断开连接。
+- 拖动网格分隔线统一调整卡片大小。
+- 将设备拖到另一台设备上可以交换位置；拖到窗口左右边缘或翻页按钮并稍作停留，可以跨页移动。
+- 开启 **精简模式** 可隐藏名称和管理工具栏；全屏可扩大画面区域。
+- 点击画面进入只读放大视图。上方缩略图用于切换设备，中间分隔条用于调整缩略图与主画面的大小。
+- 在网格、缩略图和只读放大视图中，可以看到各台电脑的鼠标光标。多屏电脑的光标只出现在鼠标所在的屏幕上。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ## Tiếp quản và nhả điều khiển
 

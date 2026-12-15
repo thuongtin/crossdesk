@@ -1,3 +1,4 @@
+<<<<<<< db5712e7
 import { GalleryStrings } from "device_strings.slint";
 import { ScrollView, ListView, Spinner } from "std-widgets.slint";
 import { PostcardButton } from "postcard_button.slint";
@@ -7,6 +8,15 @@ import { PostcardInput } from "postcard_fields.slint";
 import { FontAwesomeIcons } from "common.slint";
 import { PostcardCheckbox } from "postcard_toggles.slint";
 import { Palette, Radius, Type, Border, Space } from "design_tokens.slint";
+=======
+import { UiTheme } from "ui_theme.slint";
+import { ScrollView, ListView, Spinner } from "std-widgets.slint";
+import { WorkbenchStyle, WorkbenchButton, WorkbenchCard } from "workbench_controls.slint";
+import { FlatSurface, UiSurface, SurfaceSeparator } from "ui_surface.slint";
+import { UiRadius } from "ui_radius.slint";
+import { RoundedLineEdit } from "rounded_line_edit.slint";
+import { FontAwesomeIcons, ControlStyle, ImGuiFontStyle, ButtonStyle } from "common.slint";
+>>>>>>> upstream-v1.7.11-2-20261215
 
 export struct BrowserEntry {
     name: string, path: string, directory: bool, selected: bool,
@@ -40,6 +50,78 @@ component BrowserScrollView inherits Rectangle {
     }
 }
 
+<<<<<<< db5712e7
+=======
+// Keep the visual compact while retaining a generous pointer target.
+// Selection stays model-owned so refreshing rows cannot toggle it accidentally.
+component BrowserCheckBox inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> indeterminate;
+    in property <bool> enabled: true;
+    in property <string> label;
+    in property <bool> show-label: false;
+    private property <bool> keyboard-focus: false;
+    callback toggled;
+    width: 24px; height: 24px;
+    forward-focus: focus;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.toggled(); } }
+    box := FlatSurface {
+        x: 4px; y: (parent.height - self.height) / 2; width: 16px; height: 16px;
+        border-radius: 4px;
+        background: !root.enabled ? UiTheme.neutral-fill(#f4f6f9)
+            : touch.pressed ? UiTheme.accent-fill(#dce7fb)
+            : root.checked || root.indeterminate ? (touch.has-hover ? UiTheme.accent-fill(#dfe9fc) : UiTheme.accent-fill(#edf2fc))
+            : touch.has-hover ? UiTheme.accent-fill(#f5f8fe) : UiTheme.surface;
+        outline-color: !root.enabled ? UiTheme.pick(#dce2eb, #414348)
+            : touch.has-hover || touch.pressed ? UiTheme.pick(#7d9edb, #779bd0)
+            : root.checked || root.indeterminate ? UiTheme.pick(#a6bce6, #779bd0) : UiTheme.pick(#b7c3d4, #52555c);
+        animate background, outline-color { duration: 100ms; }
+        if root.checked && !root.indeterminate: Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 16; viewbox-height: 16;
+            commands: "M 4 8 L 6.75 10.75 L 12 5.5";
+            stroke: root.enabled ? WorkbenchStyle.accent : UiTheme.inactive-text(#aab5c6);
+            stroke-width: 1.7px; stroke-line-cap: round; stroke-line-join: round;
+        }
+        if root.indeterminate: Rectangle {
+            x: 4px; y: 7px; width: 8px; height: 2px; border-radius: 1px;
+            background: root.enabled ? WorkbenchStyle.accent : UiTheme.inactive-text(#aab5c6);
+        }
+    }
+    if root.show-label: Text {
+        x: 30px; width: parent.width - self.x; height: parent.height;
+        text: root.label; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.base;
+        vertical-alignment: center; overflow: elide; accessible-role: none;
+    }
+    if root.keyboard-focus && focus.has-focus: FlatSurface {
+        x: 1px; y: box.y - 3px; width: 22px; height: 22px;
+        border-radius: 6px; outline-color: UiSurface.focus;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-gained(reason) => { root.keyboard-focus = reason == FocusReason.tab-navigation; }
+        focus-lost => { root.keyboard-focus = false; }
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.keyboard-focus = true; root.toggled(); return accept;
+            }
+            reject
+        }
+        touch := TouchArea {
+            enabled: root.enabled; mouse-cursor: default;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down { root.keyboard-focus = false; }
+            }
+            clicked => { focus.focus(); root.keyboard-focus = false; root.toggled(); }
+        }
+    }
+}
+
+>>>>>>> upstream-v1.7.11-2-20261215
 component BrowserSortHeader inherits FlatSurface {
     in property <string> text;
     in property <bool> chinese;
@@ -772,7 +854,11 @@ export component FileBrowserWindow inherits Window {
             visible: root.drag-count > 1;
             x: parent.width - self.width - (parent.label-on-left ? 38px : 10px); y: 10px;
             width: root.drag-count > 1 ? max(24px, count-label.preferred-width + 12px) : 0px;
+<<<<<<< db5712e7
             height: 20px; border-radius: Radius.control; background: Palette.accent;
+=======
+            height: 20px; border-radius: 10px; background: ButtonStyle.selected;
+>>>>>>> upstream-v1.7.11-2-20261215
             count-label := Text {
                 width: parent.width; height: parent.height; text: root.drag-count;
                 color: Palette.on-accent; font-size: Type.small; font-weight: 600;

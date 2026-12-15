@@ -9,10 +9,12 @@
 
 #include <memory>
 
+#include "config_center/keep_awake_mode.h"
+
 namespace crossdesk {
 
-// Wakes the display on the first admitted controller and holds idle-sleep
-// inhibitors until the last one leaves. Call on the UI thread.
+// Only an admitted controller wakes the display. The system can stay awake
+// independently between sessions. Call on the UI thread.
 class ScreenSharingPower {
  public:
   ScreenSharingPower();
@@ -20,15 +22,19 @@ class ScreenSharingPower {
   ScreenSharingPower(const ScreenSharingPower&) = delete;
   ScreenSharingPower& operator=(const ScreenSharingPower&) = delete;
 
+<<<<<<< db5712e7
   void SetSharing(bool sharing);
   // Turns a sleeping display back on while sharing, so capture can resume.
   // Only macOS can wake it this way; elsewhere this does nothing.
   void WakeDisplay();
+=======
+  void Update(bool sharing, KeepAwakeMode mode);
+  void Reset();
+>>>>>>> upstream-v1.7.11-2-20261215
 
  private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
-  bool sharing_ = false;
 };
 
 }  // namespace crossdesk

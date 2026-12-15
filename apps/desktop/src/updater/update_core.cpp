@@ -2,13 +2,11 @@
 #include "updater/update_source.h"
 
 #include <app_version.h>
-#include <httplib.h>
 #include <nlohmann/json.hpp>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
 #include <array>
-#include <chrono>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
@@ -23,8 +21,11 @@
 
 namespace crossdesk::updater {
 namespace {
+<<<<<<< db5712e7
 constexpr std::uint64_t kMaxPackageSize = 2ULL * 1024 * 1024 * 1024;
 
+=======
+>>>>>>> upstream-v1.7.11-2-20261215
 std::string Hex(const unsigned char* data, std::size_t length) {
   constexpr char digits[] = "0123456789abcdef";
   std::string result;
@@ -198,6 +199,7 @@ void VerifyPackage(const fs::path& file, const Artifact& artifact) {
     throw std::runtime_error("Update package verification failed");
 }
 
+<<<<<<< db5712e7
 void DownloadPackage(const Artifact& artifact, const fs::path& destination,
                      std::atomic<int>& progress, const std::atomic<bool>& cancel,
                      const HttpProxyRoute& proxy) {
@@ -282,6 +284,8 @@ void DownloadPackage(const Artifact& artifact, const fs::path& destination,
   VerifyPackage(destination, artifact);
 }
 
+=======
+>>>>>>> upstream-v1.7.11-2-20261215
 void CopyPackage(const fs::path& source, const fs::path& destination, const Artifact& artifact) {
   std::ifstream input(source, std::ios::binary);
   std::ofstream output(destination, std::ios::binary | std::ios::trunc);

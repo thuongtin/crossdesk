@@ -22,7 +22,27 @@ Khi kết nối bằng ID, máy được điều khiển phải trả lời yêu
 
 ## Mac mini không cắm màn hình thì kết nối từ xa thế nào?
 
+<<<<<<< db5712e7
 Trên máy Mac đã đăng nhập, cấp quyền ghi màn hình cho CrossDesk. Tùy chọn “Tự tạo màn hình ảo khi không cắm màn hình” trong **Cài đặt** được bật mặc định. Khi chỉ còn màn hình giữ chỗ của macOS hoặc không có màn hình nào, CrossDesk tạo **CrossDesk Virtual Display** với độ phân giải mặc định 1920×1080. Sau khi kết nối, bạn có thể chuyển sang 2560×1440 hoặc 3840×2160 (4K) trong **Cài đặt → Độ phân giải** trên thanh điều khiển. Khi đã có màn hình thật hoặc màn hình ảo của Snug, CrossDesk dùng màn hình hiện có. Ngắt kết nối lúc không có màn hình sẽ giữ lại màn hình ảo cho lần kết nối sau. Sau khi cắm lại màn hình hoặc tắt tùy chọn này, CrossDesk gỡ màn hình do chính nó tạo khi máy rảnh.
+=======
+### Mac 作为控制端，工具栏正常但远程画面全黑
+
+当 Slint 无法提供可叠加视频的 Metal 图层时，CrossDesk 会自动改用 CPU 处理视频帧，在窗口内直接绘制，并在日志中记录回退。如果仍然黑屏，从菜单栏彻底退出 CrossDesk，在终端运行以下命令，让界面和视频都使用软件渲染。
+
+```bash
+SLINT_BACKEND=winit-software CROSSDESK_MACOS_VIDEO_RENDERER=software /Applications/CrossDesk.app/Contents/MacOS/CrossDesk
+```
+
+如需单独排查 VideoToolbox 原生纹理，退出后运行下面的命令。有可用的 Metal 图层时，CrossDesk 会通过 CPU 拷贝并上传 NV12 帧，再由 Metal 绘制。两条命令都只影响本次启动，正常重新打开应用即可恢复原设置。
+
+```bash
+CROSSDESK_MACOS_VIDEO_RENDERER=cpu-upload /Applications/CrossDesk.app/Contents/MacOS/CrossDesk
+```
+
+### Mac 作为被控端，无法共享屏幕或操作键鼠
+
+在“系统设置 → 隐私与安全性”中检查 CrossDesk 的屏幕录制与辅助功能权限。更换应用位置或签名、更新开发构建后，可能需要重新授权并重启应用。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 ## macOS đã kết nối nhưng màn hình đen hoặc không thao tác được bàn phím và chuột
 
@@ -128,8 +148,13 @@ Bản cũ hơn v1.7.7-11 có thể để cửa sổ chính, DeskHub hay cửa s�
 | Server disconnected / TLS error | Network access, signaling endpoint, certificate dates, hostname, and system trust. See [self-hosting](SELF_HOSTING_EN.md). |
 | Remote device offline | Keep the host running, connect both sides to the same signaling server, and copy its current ID again. |
 | P2P connection failed | The default connection policy already allows TURN relay fallback. Enable Force Relay in Settings, save, and reconnect to troubleshoot direct connections. For self-hosting, check Coturn and relay/media firewall ports. Review [release compatibility notes](https://github.com/kunkundi/crossdesk/releases). |
+<<<<<<< db5712e7
 | Stuck at "P2P Connecting ..." then "did not answer" | With an ID connection the remote device must answer within 30 seconds and the whole attempt must finish within 60 seconds, counted from when the request is actually sent. Before that the session must sign in to the server within 30 seconds; if it cannot, CrossDesk reports a server sign-in problem instead of a silent remote device. After that CrossDesk stops the attempt, shows the reason and closes the session, so Connect works again right away. If the remote device shows Online but does not answer, CrossDesk on it may have stopped: restart it or update it to the latest release. If it answers but the connection does not finish, check the network on both sides as for P2P failures. Connect actions from DeskHub keep their own limit and stop an attempt that has not connected after 30 seconds. |
 | Black screen / no input on macOS | Grant Screen Recording and Accessibility, then reopen the app. Release updates with compatible signing identities normally retain permissions. For migration or stale grants, see [macOS permission repair](#repair-macos-permissions). |
+=======
+| Mac client shows the toolbar but the remote video is black | [Try software video rendering](#mac-client-video-rendering). |
+| Black screen / no input on a Mac host | Grant Screen Recording and Accessibility, then reopen the app. Release updates with compatible signing identities normally retain permissions. For migration or stale grants, see [macOS permission repair](#repair-macos-permissions). |
+>>>>>>> upstream-v1.7.11-2-20261215
 | Microphone icon missing | Open the session toolbar or the mobile floating menu and turn off view-only mode. Both the controller and the desktop host need a version that supports microphone forwarding. |
 | Host app receives no microphone audio | Enable microphone sharing on the controller and check its default input and microphone permission. Select the virtual microphone in the host app. [Device names by platform](USER_GUIDE_EN.md#microphone-forwarding) |
 | Virtual microphone unavailable on a Mac host | Look for `CrossDesk Microphone` in **System Settings → Sound → Input** on that Mac. [Check the Mac host’s virtual microphone](USER_GUIDE_EN.md#macos-virtual-microphone) |
@@ -149,6 +174,20 @@ Bản cũ hơn v1.7.7-11 có thể để cửa sổ chính, DeskHub hay cửa s�
 | Main window closed but app still running | Closing hides the window. Use the tray/menu-bar exit command to quit. |
 | Windows build without CUDA | Build with `--USE_CUDA=false`, or follow the [CUDA build instructions](BUILD_EN.md). Use `$env:CUDA_PATH` in PowerShell. |
 | iOS artifact cannot be installed directly | Install from the [App Store](https://apps.apple.com/app/id6828859211), or sign the unsigned build yourself. See [iOS installation](../apps/ios/README.md). |
+
+### Mac client video rendering
+
+If Slint has no compatible Metal layer, CrossDesk draws video in the window using CPU pixel buffers and logs the fallback. If the video stays black, quit CrossDesk from the menu bar and run this command in Terminal to use software rendering for both the interface and the video.
+
+```bash
+SLINT_BACKEND=winit-software CROSSDESK_MACOS_VIDEO_RENDERER=software /Applications/CrossDesk.app/Contents/MacOS/CrossDesk
+```
+
+To isolate native VideoToolbox texture handling, quit the app and try the command below. When a compatible Metal layer is available, CrossDesk copies NV12 frames through the CPU and uploads them to Metal for drawing. Both commands apply to one launch. Reopen the app normally to restore your usual settings.
+
+```bash
+CROSSDESK_MACOS_VIDEO_RENDERER=cpu-upload /Applications/CrossDesk.app/Contents/MacOS/CrossDesk
+```
 
 ### Repair macOS permissions
 

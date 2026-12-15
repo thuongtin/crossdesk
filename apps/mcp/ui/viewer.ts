@@ -7,6 +7,7 @@ import { PreviewPlayer } from "./preview-player.js";
 
 declare const CROSSDESK_APPS: boolean;
 declare const CROSSDESK_LOGO: string;
+declare const CROSSDESK_MCP_VERSION: string;
 type Data = Record<string, any>;
 type Invoke = (name: string, args?: Data) => Promise<Data>;
 const icons = {
@@ -14,6 +15,7 @@ const icons = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
   volume: '<path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   mouse: '<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v6"/>',
+  wheel: '<rect x="1" y="3" width="12" height="18" rx="6"/><path d="M7 6v4M19 4v16M16 7l3-3 3 3M16 17l3 3 3-3"/>',
   pause: '<path d="M8 5v14m8-14v14"/>',
   power: '<path d="M12 2v10m6-7a9 9 0 1 1-12 0"/>',
   expand: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
@@ -93,6 +95,7 @@ root.innerHTML = `
     <p id="panel-status" class="panel-status" role="status" hidden></p>
   </section>
 </main>
+<<<<<<< db5712e7
 <div id="session-menu" class="session-menu" role="dialog" aria-label="Tùy chọn phiên" hidden>
   <p class="menu-caption">Xem và can thiệp thủ công</p>
   <button id="focus-view" class="quiet" aria-label="Phóng to hình ảnh" aria-pressed="false" disabled>${icon("expand")}<span id="focus-label">Phóng to hình ảnh</span></button>
@@ -100,6 +103,16 @@ root.innerHTML = `
   <div class="menu-audio"><button id="audio-play" class="quiet" aria-label="Phát âm thanh" aria-pressed="false" disabled>${icon("volume")}<span id="audio-label">Phát âm thanh</span></button><label class="audio-volume"><span>Âm lượng</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" disabled></label></div>
   <button id="disconnect" class="quiet danger" disabled>${icon("power")}<span>Ngắt kết nối</span></button>
   <p class="menu-note">Ngắt kết nối sẽ kết thúc phiên từ xa hiện tại.</p>
+=======
+<div id="session-menu" class="session-menu" role="dialog" aria-label="会话选项" hidden>
+  <p class="menu-caption">查看与人工干预</p>
+  <button id="focus-view" class="quiet" aria-label="放大画面" aria-pressed="false" disabled>${icon("expand")}<span id="focus-label">放大画面</span></button>
+  <button id="take-over" class="quiet" disabled>${icon("mouse")}<span id="take-over-label">人工接管</span></button>
+  <button id="invert-wheel" class="quiet" aria-pressed="false" hidden>${icon("wheel")}<span>翻转滚轮方向</span></button>
+  <div class="menu-audio"><button id="audio-play" class="quiet" aria-label="播放声音" aria-pressed="false" disabled>${icon("volume")}<span id="audio-label">播放声音</span></button><label class="audio-volume"><span>音量</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" disabled></label></div>
+  <button id="disconnect" class="quiet danger" disabled>${icon("power")}<span>断开连接</span></button>
+  <p class="menu-note">断开会结束当前远程会话。</p>
+>>>>>>> upstream-v1.7.11-2-20261215
 </div>
 <dialog id="unlock-dialog" class="unlock-dialog" aria-labelledby="unlock-title" aria-describedby="unlock-status">
   <div class="unlock-dialog-header"><h2 id="unlock-title">Mở khóa máy tính từ xa</h2><button id="unlock-close" type="button" aria-label="Đóng hộp mở khóa">×</button></div>
@@ -143,8 +156,10 @@ let busy = false,
 const audioPlayer = new AudioPlayer();
 const humanInput = new HumanInput(element("screen"), element<HTMLTextAreaElement>("remote-input"),
   (args) => invoke("input", args), showError);
+const invertWheel = element<HTMLButtonElement>("invert-wheel");
 function ownsInput() { return status.control_owner === "human" && status.human_view === context?.view_id; }
 const messages: Record<string, string> = {
+<<<<<<< db5712e7
   AUDIO_INVALID: "Định dạng âm thanh từ xa không hợp lệ.",
   AUDIO_UNAVAILABLE: "Chưa nhận được âm thanh từ xa, hãy kiểm tra quyền ghi âm phía từ xa.",
   HUMAN_CONTROL_ACTIVE: "Người dùng đang thao tác máy từ xa, hãy trả quyền cho Agent trước.",
@@ -185,6 +200,54 @@ const messages: Record<string, string> = {
   DEVICE_BUSY: "Thiết bị này đã có kết nối hoạt động.",
   CREDENTIAL_STORE_UNAVAILABLE: "Kho xác thực hệ thống không khả dụng, mật khẩu chưa được lưu.",
   CREDENTIAL_ROLLBACK_FAILED: "Lưu thông tin xác thực bị gián đoạn, hãy cấu hình lại mật khẩu qua setup trên máy này.",
+=======
+  AUDIO_INVALID: "远端音频格式无效。",
+  AUDIO_UNAVAILABLE: "尚未收到远端声音，请检查远端音频捕获权限。",
+  HUMAN_CONTROL_ACTIVE: "远端正在由人工操作，请先交还 Agent。",
+  STALE_OBSERVATION: "画面已变化，请等待新画面后继续操作。",
+  STALE_CONTROL: "控制权已交接。",
+  INPUT_QUEUE_FULL: "输入过快，已释放按键，请稍后继续。",
+  NATIVE_INPUT_UNSUPPORTED: "请更新原生 CLI 以启用人工接管。",
+  VIDEO_UNSUPPORTED: "当前浏览器不支持此视频格式，请使用支持 WebCodecs 的浏览器。",
+  VIDEO_UNAVAILABLE: "视频通道暂不可用。可重新加载画面；内嵌面板受限时请在浏览器中观看。",
+  VIDEO_FIRST_FRAME_TIMEOUT: "等待视频首帧超时。可重新加载画面。",
+  VIDEO_POLICY_BLOCKED: "宿主的安全策略阻止了实时视频连接。",
+  VIDEO_INVALID: "视频格式发生变化，请重新加载画面。",
+  VIDEO_LIMIT: "观看面板数量已达上限，请关闭其他面板。",
+  AUTH_FAILED: "访问密码错误，请重新输入。",
+  AUTH_REQUIRED: "请输入访问密码，或在本机 setup 中配置凭据。",
+  CONNECTION_FAILED: "连接失败，请检查设备是否在线及服务器设置。",
+  CONNECTION_TIMEOUT: "等待远端画面超时，请检查远端状态后重试。",
+  CONNECTION_LOST: "远程连接已中断。请检查远端状态并重新连接。",
+  signaling_timeout: "连接信令服务器超时，请检查本机网络、代理和服务器状态。",
+  signaling_disconnected: "信令连接已中断，请检查本机网络、代理和服务器状态。",
+  server_restarting: "服务器升级中",
+  signaling_login_failed: "信令服务器登录失败，请检查服务器配置。",
+  tls_certificate_error: "信令服务器证书验证失败，请检查证书和本机时间。",
+  cli_identity_not_supported: "信令服务器需要支持 CLI 身份注册，请更新服务器。",
+  join_request_failed: "发送设备连接请求失败，请检查信令连接。",
+  incorrect_password: "访问密码错误，请重新输入。",
+  device_not_found: "设备 ID 无效或已过期，请确认设备 ID。",
+  device_offline_or_unavailable: "远端设备暂不可连接，请检查被控端的在线状态。",
+  connection_timeout: "等待远端连接超时，请检查被控端和网络状态。",
+  connection_failed: "远端连接建立失败，请检查双方网络和中继服务器状态。",
+  connection_lost: "远端连接已中断，请检查双方网络状态。",
+  remote_disconnected: "远端已断开连接。",
+  display_not_available: "所选显示器当前不可用，请检查显示器索引。",
+  invalid_signaling_address: "信令服务器地址无效，请检查地址和端口。IPv6 地址可填写为 [::1]。",
+  invalid_network_proxy: "代理配置无效，请检查 HTTP 或 SOCKS5 代理地址和认证设置。",
+  diagnostics_initialization_failed: "无法初始化本机会话日志，请检查配置目录的写入权限和磁盘空间。",
+  peer_creation_failed: "本机无法创建连接或注册数据流，请查看本次会话的 transport.log。",
+  signaling_initialization_failed: "本机无法启动信令连接，请查看本次会话的 transport.log。",
+  resource_exhausted: "本机资源不足，请检查进程和线程数上限、可用内存及文件描述符上限。",
+  media_initialization_failed: "本机连接初始化失败，请检查信令地址、代理和系统资源，或更新原生 CLI 获取更具体的提示。",
+  control_event_overflow: "连接事件队列已满，请稍后重新连接。",
+  SESSION_REPLACED: "连接已恢复，请使用更新后的会话。",
+  SESSION_LIMIT: "活动连接已达到八个，请先断开一个连接。",
+  DEVICE_BUSY: "此设备已有活动连接。",
+  CREDENTIAL_STORE_UNAVAILABLE: "系统凭据库不可用，密码未保存。",
+  CREDENTIAL_ROLLBACK_FAILED: "凭据保存中断，请通过本机 setup 重新配置密码。",
+>>>>>>> upstream-v1.7.11-2-20261215
   PAIRING_REQUIRED:
     "Hãy chạy lệnh ghép đôi setup --open-panel từ kết quả công cụ Agent trong terminal, rồi mở lại bảng.",
   PANEL_UNAUTHORIZED: "Quyền của bảng đã hết hiệu lực, hãy mở lại.",
@@ -477,7 +540,14 @@ function renderStatus(s: Data) {
   element("audio-play").title = audioLabel;
   if (!connected || changedSession) audioPlayer.flush();
   humanInput.update(connected && ownsInput() ? s.human_input_epoch : undefined);
+<<<<<<< db5712e7
   text("take-over-label", ownsInput() ? "Trả quyền cho Agent" : "Tiếp quản thủ công");
+=======
+  humanInput.invertWheel = s.invert_wheel === true;
+  invertWheel.hidden = !connected || !ownsInput();
+  invertWheel.setAttribute("aria-pressed", String(humanInput.invertWheel));
+  text("take-over-label", ownsInput() ? "交还 Agent" : "人工接管");
+>>>>>>> upstream-v1.7.11-2-20261215
   element("take-over").setAttribute("aria-pressed", String(ownsInput()));
   element<HTMLButtonElement>("take-over").disabled = !connected || !s.control_allowed ||
     s.viewer_input_protocol !== "events/1" || controlBusy || (!imageAt && !ownsInput());
@@ -621,6 +691,16 @@ element("audio-play").onclick = async () => {
   finally { renderStatus(status); }
 };
 input("audio-volume").oninput = () => audioPlayer.volume(Number(input("audio-volume").value));
+invertWheel.onclick = async () => {
+  if (!ownsInput() || invertWheel.disabled) return;
+  const session_id = status.session_id;
+  invertWheel.disabled = true;
+  try {
+    const result = await invoke("wheel", { session_id, inverted: !humanInput.invertWheel });
+    if (session_id === status.session_id) renderStatus({ ...status, invert_wheel: result.invert_wheel });
+  } catch (error) { showError(error); }
+  finally { invertWheel.disabled = false; }
+};
 element("take-over").onclick = element("return-agent").onclick = async () => {
   if (controlBusy) return;
   setSessionMenu(false);
@@ -856,7 +936,7 @@ async function ready(next: Data) {
 async function start() {
   if (CROSSDESK_APPS) {
     const { App } = await import("@modelcontextprotocol/ext-apps");
-    app = new App({ name: "CrossDesk MCP", version: "0.1.0" }, {});
+    app = new App({ name: "CrossDesk MCP", version: CROSSDESK_MCP_VERSION }, {});
     const names: Record<string, string> = {
       ready: "crossdesk_ui_ready",
       devices: "crossdesk_ui_list_devices",
@@ -868,6 +948,7 @@ async function start() {
       unlock: "crossdesk_ui_unlock",
       recovery: "crossdesk_ui_recovery",
       input: "crossdesk_ui_input",
+      wheel: "crossdesk_ui_wheel",
       audio: "crossdesk_ui_audio",
     };
     let connected = false,

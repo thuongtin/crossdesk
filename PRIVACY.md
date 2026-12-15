@@ -1,12 +1,16 @@
 # CrossDesk Privacy Policy
 
-Last updated: December 9, 2026
+Last updated: December 14, 2026
 
 [Tiếng Việt](#tiếng-việt) | [English](#english)
 
 ## Tiếng Việt
 
+<<<<<<< db5712e7
 Cập nhật ngày: 9 tháng 12 năm 2026
+=======
+更新日期：2026 年 12 月 14 日
+>>>>>>> upstream-v1.7.11-2-20261215
 
 CrossDesk coi trọng việc bảo vệ thông tin cá nhân và quyền riêng tư của bạn. Chính sách này giải thích cách chúng tôi xử lý thông tin liên quan khi cung cấp dịch vụ máy tính từ xa, cũng như cách bạn quản lý quyền đã cấp, nội dung đã lưu và yêu cầu dữ liệu. Hãy đọc và tìm hiểu chính sách trước khi sử dụng. Bản tiếng Việt này là bản dịch của chính sách gốc tiếng Trung.
 
@@ -46,7 +50,13 @@ Máy chủ self-host do nhà vận hành bạn chọn quản lý. Sau khi đổi
 
 Trên Android, danh tính thiết bị và mật khẩu truy cập bạn chọn lưu được mã hóa bằng khóa Android Keystore rồi lưu trên máy này; dữ liệu cục bộ ứng dụng không nằm trong bản sao lưu thiết bị.
 
+<<<<<<< db5712e7
 **Ảnh xem trước màn hình từ xa.** iOS và Android mặc định không lưu ảnh xem trước màn hình từ xa. Chỉ sau khi bạn bật riêng và xác nhận trong “Cài đặt → Quyền riêng tư”, từ lần kết nối tiếp theo, mỗi lần kết nối mới lưu một ảnh màn hình từ xa để xem trước kết nối gần đây. Ảnh xem trước chỉ lưu trên máy này, không tải lên và được đặt không đưa vào bản sao lưu thiết bị. Bạn có thể xóa riêng ảnh xem trước; tắt lưu hoặc rút lại chấp thuận quyền riêng tư cũng xóa ảnh hiện có. Ảnh được bản cũ lưu mà chưa có lựa chọn này sẽ được dọn sau khi nâng cấp.
+=======
+**移动端 Windows 自动解锁。** 在 Android、iOS / iPadOS 和鸿蒙移动端，您可以在解锁窗口单独选择“下次直接登录”。Windows 验证成功后，应用将锁屏密码与该账号绑定。您也可以在最近连接中编辑本机保存的连接密码和锁屏密码。两种密码分别保存在本机安全存储中。尚未绑定账号的锁屏密码需在解锁时确认后才会发送。下次从前台连接同一设备和账号时，应用会将密码加密发送给该设备以请求解锁。删除最近连接记录会同时删除相应的锁屏密码。
+
+**远程画面预览。** iOS 与 Android 默认不保存远程画面预览。只有您在“设置 → 隐私”单独开启并确认后，才会从下一次连接起，每次连接保存一张远程画面，用于最近连接预览。预览仅保存在本机，不上传，并设置为不纳入设备备份。您可以单独清除预览；关闭保存或撤回隐私授权也会清除已有预览。旧版本未经此选择保存的预览会在升级后清理。
+>>>>>>> upstream-v1.7.11-2-20261215
 
 **Tệp nhận được.** Tệp nhận trên iOS lưu trong thư mục tệp của ứng dụng này; bạn có thể quản lý hoặc xóa bằng ứng dụng “Tệp” của hệ thống. Xóa ảnh xem trước không xóa tệp nhận hay lịch sử kết nối gần đây.
 
@@ -94,7 +104,7 @@ Email: [junkun.di@hotmail.com](mailto:junkun.di@hotmail.com)
 
 ## English
 
-Updated: December 9, 2026
+Updated: December 14, 2026
 
 CrossDesk respects your privacy. This policy explains how information is processed when we provide remote desktop services and how you can manage consent, locally saved content and data requests. Please read this policy before using the software.
 
@@ -133,6 +143,8 @@ Self-hosted servers are managed by the operator you choose. If you change the co
 **Local client data.** The software stores connection settings, preferences, recent connections and necessary operational logs on the device for subsequent use and troubleshooting. On iOS, local login credentials and remote connection passwords you choose to remember are stored in the system Keychain without iCloud Keychain synchronization. Legacy local login credentials in preferences are removed after successful migration to the Keychain.
 
 On Android, device identities and access passwords you choose to save are encrypted with Android Keystore keys and stored locally. The app's local data is excluded from device backups.
+
+**Automatic Windows unlock on mobile.** On Android, iOS, iPadOS and HarmonyOS mobile, you can select “Sign in automatically next time” in the unlock dialog. After Windows accepts the password, the app links it to that account. You can also edit the saved connection and lock-screen passwords in recent connections. The app keeps them separately in local secure storage. If the lock-screen password is not yet linked to an account, the app asks you to confirm before sending it. When you reconnect to the same device and account in the foreground, the app sends the encrypted password to that device to request an unlock. Removing the recent connection also deletes its saved Windows password.
 
 **Remote desktop previews.** Saving previews is off by default on iOS and Android. Only after you separately enable and confirm it in Settings → Privacy will the app save one remote frame per connection, starting with the next connection, for recent-connection previews. Previews remain local, are not uploaded and are marked as excluded from device backups. You can clear them separately. Disabling saving or withdrawing network consent also clears them. Previews saved by older versions without this choice are cleared on upgrade.
 
