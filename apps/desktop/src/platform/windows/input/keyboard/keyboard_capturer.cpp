@@ -11,6 +11,10 @@
 #include <utility>
 #include <vector>
 
+#ifdef __MINGW32__
+#include <pthread.h>
+#endif
+
 #include "../windows_raw_keyboard_guard.h"
 #include "captured_key_press.h"
 #include "packet_key_text.h"
@@ -31,6 +35,17 @@ constexpr ULONGLONG kCallbackBudgetMs = 100;
 constexpr UINT kHookRenewIntervalMs = 500;
 constexpr ULONGLONG kHookStallTimeoutMs = 2000;
 constexpr UINT kWindowKeyRelease = WM_APP + 1;  // Private capture-thread queue.
+
+// MSVC's std::thread::native_handle() is the thread HANDLE. MinGW's
+// winpthreads, used by the local key-injection test build, returns a
+// pthread_t and maps it to the HANDLE itself.
+HANDLE ThreadHandle(std::thread& thread) {
+#ifdef __MINGW32__
+  return pthread_gethandle(thread.native_handle());
+#else
+  return thread.native_handle();
+#endif
+}
 
 // CallNextHookEx can dispatch another input while a downstream hook is
 // running. Each active call records the event the retiring hook should skip.
@@ -211,7 +226,7 @@ int PlatformKeyboardCapturer::Unhook() {
   const DWORD id = capture_->capture_thread_id_.load();
   if (id) PostThreadMessageW(id, WM_QUIT, 0, 0);
 
-  if (WaitForSingleObject(capture_thread_.native_handle(), kStopTimeoutMs) == WAIT_OBJECT_0) {
+  if (WaitForSingleObject(ThreadHandle(capture_thread_), kStopTimeoutMs) == WAIT_OBJECT_0) {
     capture_thread_.join();
     // Complete delivery to the current session's queue before it is cleared.
     if (!cancelled && !capture_->PumpStalled()) DrainPendingInput();
