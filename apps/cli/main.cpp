@@ -1,6 +1,8 @@
 #include "terminal_io.h"
 #include "agent.h"
+#include "common/filesystem_utf8.h"
 #include "diagnostic_summary.h"
+#include "path_manager.h"
 #include "wake_command.h"
 #include <algorithm>
 #include <cerrno>
@@ -1179,6 +1181,7 @@ int main(int argc, char **argv) {
     options.proxy_username = Env("CROSSDESK_PROXY_USERNAME");
     options.proxy_password = Env("CROSSDESK_PROXY_PASSWORD");
     options.diagnostic_directory = DiagnosticDirectory();
+    options.cache_directory = PathToUtf8(PathManager("CrossDesk").GetCachePath());
     bool last_failure = false, custom_server = false;
     auto language = LocaleLanguage();
     std::string renderer = "auto", device;

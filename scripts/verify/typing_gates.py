@@ -34,10 +34,12 @@ PACKET_INCLUDES = (f"{APP}/platform/common/input", f"{APP}/gui/features/input")
 COMMITTED_TEXT_WIRING = (
     (input_gates.PEER_EVENTS, input_gates.ADVERTISE,
      "a Mac that asks for key events must still say that it types composed text",
-     r'if \(key_events\) AskForKeyEvents\(information\["host_info"\]\);'),
+     r"if \(\*key_events\) AskForKeyEvents\(info\);"),
     (input_gates.PEER_DATA, input_gates.RECEIVE,
      "the controller must route composed text by both capabilities of the host",
-     r"props->text_input_supported_ = TakesCommittedText\(remote_action\.i\);"),
+     # An upstream Mac host that sends prefers_ime_keys also takes committed text.
+     r"props->text_input_supported_ =\s*TakesCommittedText\(remote_action\.i\)"
+     r"(?: \|\| remote_action\.prefers_ime_keys\.has_value\(\))?;"),
 )
 MACOS_TYPING_TESTS = (
     ("macos_typed_text_test.cpp", "macos_typed_text_test passed", ()),

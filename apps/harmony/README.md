@@ -11,7 +11,7 @@ HarmonyOS PC chỉ giữ ứng dụng máy tính Slint chung; điện thoại v�
 
 Cả hai vẫn là bản phát triển. Xem kiểm chứng giả lập đã hoàn tất và nghiệm thu thiết bị thật chưa hoàn tất trong tài liệu từng bản.
 
-Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, xoay theo hướng điện thoại; khi tắt thì giữ hướng ngang. Có thể đổi ngay trên thanh điều khiển phiên, hoặc trong “Cài đặt → Cài đặt phiên → Hướng màn hình”. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ dùng hướng của hệ thống.
+Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, ảnh xoay theo hướng điện thoại. Khi tắt, nếu đang nằm ngang thì khóa hướng hiện tại; nếu đang dọc thì chuyển sang ngang trước rồi khóa. Có thể đổi ngay trên thanh điều khiển phiên, hoặc trong “Cài đặt → Cài đặt phiên → Hướng màn hình”. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ theo cài đặt xoay của hệ thống.
 
 ## Chuột và bàn phím trên điện thoại và máy tính bảng
 
@@ -23,7 +23,7 @@ Sau khi kết nối máy được điều khiển, mở “Chế độ chơi gam
 
 Khi máy được điều khiển hỗ trợ nhập cảm ứng, ở chế độ chơi game bạn có thể chạm vào vùng ảnh ngoài các điều khiển để chọn điểm dịch chuyển trên bản đồ, kể cả trong lúc đang giữ cần điều hướng. Vuốt vùng trống vẫn xoay hướng nhìn. Khi cần kéo bản đồ hoặc thu phóng bằng hai ngón, có thể bật đồng thời “Cảm ứng gốc” để trò chơi tự xử lý cử chỉ ngoài các điều khiển; lúc đó giữ LMB hoặc RMB rồi kéo để xoay hướng.
 
-Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát chế độ chơi game” để chỉnh bố cục ngay trên màn hình hiện tại. Chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác, nhấn “✓” để hoàn tất và quay lại trò chơi. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; mỗi bộ có tối đa 12 nút thao tác, máy này lưu được tối đa 12 bộ.
+Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát chế độ chơi game” để chỉnh bố cục ngay trên màn hình hiện tại. Chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác; số nút thao tác trong mỗi bộ bố cục không có giới hạn cố định. Nút và cần điều hướng đều kéo được lên mép trên màn hình. Khi thanh chỉnh sửa che điều khiển, nhấn “⇅” để chuyển thanh chỉnh sửa sang phía bên kia. Nhấn “✓” để hoàn tất và quay lại trò chơi. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; máy này lưu được tối đa 12 bộ.
 
 ## Phím tắt di động
 
@@ -90,12 +90,14 @@ Khi thành công, tải hai Actions artifact `crossdesk-harmony-desktop-arm64-un
 
 ## Dự án và sản phẩm
 
-| Ứng dụng | Dự án DevEco được tạo |
-| --- | --- |
-| PC | `apps/harmony/.native/slint-poc/desktop-project` |
-| Điện thoại / máy tính bảng | `apps/harmony/.native/mobile-project` |
+| Ứng dụng | Tên gói ứng dụng trên Huawei Developer | Dự án DevEco được tạo |
+| --- | --- | --- |
+| PC | `com.chunkdash.crossdesk` | `apps/harmony/.native/slint-poc/desktop-project` |
+| Điện thoại / máy tính bảng | `com.chunkdash.crossdesk.mobile` | `apps/harmony/.native/mobile-project` |
 
-HAP đều nằm trong `entry/build/default/outputs/default/entry-default-unsigned.hap` của dự án tương ứng. Tên bộ nhớ đệm PC `slint-poc` được giữ để tái dùng bộ nhớ đệm Rust hiện có; mã nguồn không còn chương trình kiểm chứng. PC và điện thoại / máy tính bảng dùng chung `AppScope/app.json5` và tài nguyên tên ứng dụng, thống nhất tên gói `com.chunkdash.crossdesk`, tên **CrossDesk**. Gói kiểm chứng PC cũ `cn.crossdesk.slintdesktop` là ứng dụng khác gói mới; dữ liệu cũ không tự chuyển.
+HAP đều nằm trong `entry/build/default/outputs/default/entry-default-unsigned.hap` của dự án tương ứng. Tên bộ nhớ đệm PC `slint-poc` được giữ để tái dùng bộ nhớ đệm Rust hiện có; mã nguồn không còn chương trình kiểm chứng.
+
+`AppScope/app.json5` dùng tên gói di động. Khi script build PC tạo dự án máy tính, nó ghi tên gói PC riêng; hai bên dùng chung số phiên bản, biểu tượng và tài nguyên tên **CrossDesk**. Khi ký, chọn Profile của đúng ứng dụng tương ứng. Dữ liệu cục bộ của bản di động dùng tên gói cũ và của gói kiểm chứng PC cũ `cn.crossdesk.slintdesktop` không tự chuyển sang tên gói mới.
 
 Dùng DevEco mở dự án được tạo để gỡ lỗi và ký. Hãy sửa mã nguồn thư mục này rồi chạy lại script; dự án được tạo không phải điểm vào mã nguồn. Biên dịch di động tạo lại thư mục nguồn và thư viện; PC dọn sản phẩm đích cầu nối cũ khi chuyển từ bản biên dịch cũ lần đầu. Đóng gói cả hai đều kiểm tra loại thiết bị, quyền, ArkTS, thư viện ARM64, SONAME và phụ thuộc trong HAP thực, từ chối thư viện có điểm vào đã bỏ.
 
@@ -111,7 +113,9 @@ Dùng DevEco mở dự án được tạo để gỡ lỗi và ký. Hãy sửa m
 - `libs/wire`: giao thức chung của kho mã.
 - `libs/controller/include/file_transfer_core.h`: lõi truyền tệp chung cho HarmonyOS PC, nền tảng máy tính khác và di động; `mobile_file_transfer_session.h` chỉ giữ thích ứng vòng đời tệp di động.
 
-Truyền tệp dùng chung logic chia khối, cửa sổ xác nhận, ghép lại sai thứ tự, hết hạn và hủy, giữ định dạng wire hiện có. PC tiếp tục dùng hàng đợi nhiều tệp, danh sách tiến độ, cài đặt thư mục và quy tắc thêm dấu thời gian khi trùng tên của máy tính chung, không xóa tệp gốc gửi; di động tiếp tục dùng bản sao tạm từ bộ chọn tệp và dọn sau thành công hoặc thất bại, tệp nhận vẫn lưu trong thư mục con riêng. Trạng thái nhận máy tính cách ly theo kết nối và máy từ xa, phản hồi chỉ nhận ACK đúng máy từ xa, ngắt kết nối dọn tệp nhận chưa xong.
+Truyền tệp dùng chung logic chia khối, cửa sổ xác nhận, ghép lại sai thứ tự, hết hạn và hủy, giữ định dạng wire hiện có. PC tiếp tục dùng hàng đợi nhiều tệp, danh sách tiến độ, cài đặt thư mục và quy tắc thêm dấu thời gian khi trùng tên của máy tính chung, không xóa tệp gốc gửi. Trạng thái nhận máy tính cách ly theo kết nối và máy từ xa, phản hồi chỉ nhận ACK đúng máy từ xa, ngắt kết nối dọn tệp nhận chưa xong.
+
+Trên điện thoại và máy tính bảng, mở “Truyền tệp” trong menu điều khiển từ xa, chọn “Tệp trên máy từ xa” để duyệt thư mục chính và ổ đĩa của máy tính, đánh dấu các tệp trong cùng một thư mục rồi nhấn “Tải xuống”. Mỗi lần chọn được tối đa 256 tệp. Chọn “Gửi tệp” để chọn nhiều tệp trên máy này; trong lúc đang gửi vẫn thêm tiếp được. Danh sách truyền hiển thị tiến độ từng mục và số tệp lỗi; từng mục gửi lỗi có thể thử lại riêng. Hàng đợi đọc lần lượt từng tệp, dọn bản sao tạm sau mỗi lần gửi xong hoặc thất bại. Tệp nhận được lưu trong thư mục con riêng và có thể lưu từng mục vào thư mục hệ thống. Khi xuất các tệp trùng tên, ứng dụng gợi ý tên tệp khác nhau.
 
 ```bash
 python3 apps/harmony/tests/run.py --desktop --mobile

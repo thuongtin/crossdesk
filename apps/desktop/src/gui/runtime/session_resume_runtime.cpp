@@ -209,10 +209,10 @@ bool GuiRuntime::ResumeJoinFinished(const std::shared_ptr<RemoteSession>& props,
   auto& resume = props->resume_;
   if (!resume.attempt_in_flight()) return false;
   // Negotiating: Join đã giao cho ICE, kết quả đến qua trạng thái kết nối.
-  if (phase == MiniRtcJoinProgress::Negotiating) return false;
+  if (phase == MiniRtcJoinProgressNegotiating) return false;
   // Host đổi mật khẩu hoặc chứng chỉ sai: thử lại cũng vô ích, và không hỏi lại mật khẩu.
-  const bool rejected = phase == MiniRtcJoinProgress::CertificateError ||
-      (phase == MiniRtcJoinProgress::Rejected && props->connection_auth_.Get().password_required);
+  const bool rejected = phase == MiniRtcJoinProgressCertificateError ||
+      (phase == MiniRtcJoinProgressRejected && props->connection_auth_.Get().password_required);
   props->join_error_ = nullptr;
   props->connection_auth_.Complete();
   resume.OnAttemptFailed(rejected, auto_resume::NowMs());

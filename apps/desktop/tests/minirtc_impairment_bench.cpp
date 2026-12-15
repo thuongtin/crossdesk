@@ -297,11 +297,11 @@ MiniRtcPeerPtr* CreatePeer(Bench& bench, Side& side, bool host, const std::strin
   MiniRtcParams params{};
   params.hardware_acceleration = bench.options.hardware;
   params.enable_srtp = true;
-  params.turn_mode = MiniRtcTurnMode::MiniRtcTurnDisabled;
-  params.video_content_type = MiniRtcVideoContentType::ScreenContent;
-  params.video_quality = MiniRtcVideoQuality::MiniRtcVideoQualityHigh;
+  params.turn_mode = MiniRtcTurnDisabled;
+  params.video_content_type = MiniRtcVideoContentTypeScreenContent;
+  params.video_quality = MiniRtcVideoQualityHigh;
   params.video_frame_rate = static_cast<uint32_t>(bench.options.fps);
-  params.video_degradation_preference = MiniRtcVideoDegradationPreference::MaintainResolution;
+  params.video_degradation_preference = MiniRtcVideoDegradationPreferenceMaintainResolution;
   params.direct_start_bitrate_bps = bench.options.start_bitrate_bps;
   params.on_signal_status = OnSignalStatus;
   params.on_connection_status = OnConnectionStatus;
@@ -310,7 +310,7 @@ MiniRtcPeerPtr* CreatePeer(Bench& bench, Side& side, bool host, const std::strin
   params.on_receive_data_buffer = OnData;
   params.user_id = side.local_id.c_str();
   params.user_data = &side;
-  MiniRtcPeerPtr* peer = MiniRtcCreatePeerWithVideoCodec(&params, log_directory.c_str(), MiniRtcVideoCodec::H264Only);
+  MiniRtcPeerPtr* peer = MiniRtcCreatePeerWithVideoCodec(&params, log_directory.c_str(), MiniRtcVideoCodecH264Only);
   if (peer && host) MiniRtcAddVideoStream(peer, kStream);
   if (peer && bench.options.file_mb > 0) FileLoad::RegisterStreams(peer);
   return peer;

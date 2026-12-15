@@ -107,6 +107,15 @@ KEY_SCENARIOS = [
      [replace(MAC_TYPING_KEYS, "{0x2C, 'z'}", "{0x15, 'z'}")], None),
     ("macos-key-events", 23, "the Mission Control key is dropped by the viewer",
      [replace(KEY_CONVERTER, "    {0xA0, kVkMacMissionControl},\n", "    {0xA0, 0},\n")], None),
+    ("macos-key-events", 23, "the Mission Control key left to the viewer's own desktop without a Windows relay "
+     "(upstream v1.7.11-2 merge)",
+     [replace(MAC_KEYBOARD,
+              "      if (keyboard_capturer->CaptureSystemKey(key_code, action, event, is_key_down))\n"
+              "        return nullptr;\n",
+              "      return keyboard_capturer->CaptureSystemKey(key_code, action, event, is_key_down)\n"
+              "                 ? nullptr : event;\n")], None),
+    ("macos-key-events", 23, "the release of a Mission Control key forwarded as a key swallowed by the system path",
+     [replace(MAC_KEYBOARD, "  if (held != presses_.end() && held->second.key.key_code) return false;\n", "")], None),
     ("macos-key-events", 23, "F17 injected as another key",
      [replace(KEY_CONVERTER, "    {0x80, 0x40},  // F17\n", "    {0x80, 0x4F},  // F17\n")], None),
 ]

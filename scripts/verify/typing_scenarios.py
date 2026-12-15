@@ -51,8 +51,8 @@ PACKET_SCENARIOS = [
     ("packet-key-text", 24, "a packet key that is pressed and never released",
      [replace(TEXT_ROUTE, "{KeyFlag::key_down, KeyFlag::key_up}", "{KeyFlag::key_down}")], None),
     ("packet-key-text", 24, "a Mac with its input method on taken for an older Mac (PR 54 Devin)",
-     [replace(PEER_EVENTS, 'AskForKeyEvents(information["host_info"]);',
-              'information["host_info"]["supports_text_input"] = false;')], None),
+     [replace(PEER_EVENTS, 'if (*key_events) AskForKeyEvents(info);',
+              'if (*key_events) info["supports_text_input"] = false;')], None),
     ("packet-key-text", 24, "a controller that reads only the capability for layout text",
      [replace(PEER_DATA, "TakesCommittedText(remote_action.i)", "remote_action.i.supports_text_input")], None),
     ("packet-key-text", 24, "a Mac with its input method on sent letters instead of keys",
@@ -92,6 +92,10 @@ MAC_SCENARIOS = [
     ("macos-typed-text", 24, "a pending dead key that changes the letter after typed text",
      [replace(MAC_KEYBOARD, "  if (text.empty()) return false;\n  dead_key_state_ = 0;\n",
               "  if (text.empty()) return false;\n")], None),
+    ("macos-typed-text", 24, "Shift+A from a tool that posts the plain letter typed lowercase (upstream v1.7.11-2 merge)",
+     [replace(MAC_KEYBOARD,
+              "      else if (length == 1 && posted[0] == MacKeyBaseCharacter(key, layout, keyboard_type))\n"
+              "        posted.clear();\n", "")], None),
     ("macos-typed-text", 24, "an ordinary posted key turned into text",
      [replace(MAC_TYPED_TEXT, "std::equal(chars, chars + count, printed, printed + printed_count)", "false")], None),
 ]

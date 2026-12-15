@@ -38,11 +38,13 @@ class MacHeadlessDisplay {
   // màn hình đang ở chế độ đó: một danh sách tới muộn còn có thể kéo nó đi.
   static bool Restore(CGDirectDisplayID id, const virtual_display::Mode& original);
 
+  static bool IsPrivacyDisplay(CGDirectDisplayID id);
   void Update(bool enabled, bool capturing, int frame_rate = 60);
   void Release();
 
  private:
   CFTypeRef display_ = nullptr;
+  CGDirectDisplayID display_id_ = kCGNullDirectDisplay;
   std::chrono::steady_clock::time_point next_check_{};
   std::chrono::steady_clock::time_point release_after_{};
 };

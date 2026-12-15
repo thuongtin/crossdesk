@@ -6,7 +6,7 @@ Tài liệu này giới thiệu biên dịch từ nguồn, tích hợp MCP host,
 
 ## Phiên bản và phụ thuộc
 
-CLI, gói MCP `@chunkdash/crossdesk-mcp` và plugin DSH tích hợp dùng chung phiên bản, hiện đều là 0.2.0; phụ thuộc native của MCP cũng cố định ở 0.2.0. Dùng [script phiên bản](../../docs/VERSIONING.md) sửa phiên bản một công cụ sẽ đồng bộ cả nhóm. Phiên bản nguồn và gói tạo cục bộ không có nghĩa phiên bản đã phát hành trên npm; gói nền tảng chứa chương trình native có thể phân phối độc lập.
+Khi dùng [script phiên bản](../../docs/VERSIONING.md) đặt hoặc tăng phiên bản phát hành của ứng dụng khách, CLI, gói MCP `@chunkdash/crossdesk-mcp`, plugin DSH tích hợp và phụ thuộc native của MCP được cập nhật cùng lúc. Chạy `python3 scripts/version.py show mcp` để xem phiên bản nguồn. Phiên bản nguồn và gói tạo cục bộ không có nghĩa phiên bản đã phát hành trên npm; gói nền tảng chứa chương trình native có thể phân phối độc lập.
 
 Hiện có 31 công cụ dành cho mô hình và 11 API riêng cho bảng MCP Apps. MCP cục bộ dùng stdio, không cung cấp MCP Streamable HTTP hoặc công cụ shell từ xa dùng chung. CLI native bên điều khiển, máy được điều khiển và signaling server cần hỗ trợ giao thức tự động hóa tương ứng.
 
@@ -504,7 +504,7 @@ rm -rf "$native_package_dir"
 
 Gói nền tảng giữ chương trình, nguồn, giấy phép và thông tin biên dịch của gói native, đặt giới hạn OS / CPU / libc tương ứng và không tải phụ thuộc native theo nền tảng nữa; phụ thuộc JavaScript khác vẫn do trình quản lý gói cài. Quy trình CLI sinh sản phẩm `crossdesk-mcp-<nen-tang>` cho từng nền tảng. Phiên bản CLI, MCP, DSH và phụ thuộc native không khớp sẽ dừng biên dịch hoặc đóng gói ngay. Gói chung và gói nền tảng cùng tên/phiên bản nên đặt ở thư mục đầu ra khác nhau; không phát hành gói nền tảng lên npm như bản chung.
 
-`doctor` native bắt buộc khai đồng thời giao thức tự động hóa, `automation_video_protocols: ["h264-annexb/1", "nv12/1"]`, `automation_video_decoders: ["auto", "software"]`, `automation_video_transport: "loopback-websocket/1"` và `automation_terminal_protocol: "ansi/1"`. Phân phối npm chung cần phát hành gói nền tảng 0.2.0 tương ứng trước rồi mới MCP; gói nền tảng chứa chương trình native không chịu thứ tự này. Biên dịch thành công không có nghĩa tích hợp trên từng host/thiết bị đã hoàn tất.
+`doctor` native bắt buộc khai đồng thời giao thức tự động hóa, `automation_video_protocols: ["h264-annexb/1", "nv12/1"]`, `automation_video_decoders: ["auto", "software"]`, `automation_video_transport: "loopback-websocket/1"` và `automation_terminal_protocol: "ansi/1"`. Phân phối npm chung cần phát hành gói nền tảng cùng phiên bản trước rồi mới MCP; gói nền tảng chứa chương trình native không chịu thứ tự này. Biên dịch thành công không có nghĩa tích hợp trên từng host/thiết bị đã hoàn tất.
 
 Khi biên dịch lại TypeScript/bảng từ tarball phát hành, sao `build-package.json` trong gói thành `package.json` rồi chạy `npm ci && npm run build`. Nguồn gốc và nguồn phụ thuộc kèm gói nền tảng, xem [nguồn gốc mã nguồn](../cli/docs/source-provenance.md).
 
@@ -516,8 +516,8 @@ Khi biên dịch lại TypeScript/bảng từ tarball phát hành, sao `build-pa
 | --- | --- |
 | Commit/PR thường | `MCP package` biên dịch/tải `mcp-package`, không phát hành npm |
 | Actions → Publish MCP to npm → Run workflow, giữ chọn `dry_run` | Biên dịch/kiểm gói, không dùng thông tin xác thực npm, không cần duyệt environment GitHub `npm` |
-| Đẩy `mcp-v0.2.1` | Kiểm phiên bản nguồn chung `0.2.1`, biên dịch/kiểm phụ thuộc native/phát hành `latest` |
-| Đẩy `mcp-v0.3.0-rc.1` | Kiểm nguồn chung `0.3.0-rc.1`, phát hành `next` |
+| Đẩy `mcp-v1.7.12` | Kiểm phiên bản nguồn chung `1.7.12`, biên dịch/kiểm phụ thuộc native/phát hành `latest` |
+| Đẩy `mcp-v1.8.0-rc.1` | Kiểm nguồn chung `1.8.0-rc.1`, phát hành `next` |
 | Chạy thủ công ở nhãn `mcp-v*` khớp, bỏ `dry_run` | Phát hành thật; không cho phát hành thật trên nhánh |
 
 Nhãn MCP không kích hoạt biên dịch máy tính, CLI độc lập hay biên dịch MCP lặp. Điểm chạy thủ công cần quy trình đã vào nhánh mặc định; chạy thử có thể chọn nhánh, nhưng chạy thử trên nhãn cũng bắt buộc khớp phiên bản nguồn.
@@ -540,20 +540,20 @@ Nếu **Settings → Environments → npm** của kho GitHub đang chỉ cho `cl
 
 ### Phát hành bản mới
 
-1. Tại gốc kho, đặt chung phiên bản CLI, MCP, DSH và phụ thuộc native. Ví dụ chuẩn bị `0.2.1`:
+1. Tại gốc kho, đặt phiên bản phát hành của ứng dụng khách; CLI, MCP, DSH và phụ thuộc native được cập nhật theo. Nếu ứng dụng khách đã được đặt sẵn, chỉ cần chạy lệnh kiểm tra. Ví dụ dưới đây dùng `1.7.12`.
 
    ```sh
-   python3 scripts/version.py set mcp 0.2.1
-   python3 scripts/version.py check
+   python3 scripts/version.py set client 1.7.12
+   python3 scripts/version.py check --release v1.7.12
    ```
 
 2. Commit và đẩy thay đổi rồi chạy một `dry_run` của quy trình phát hành MCP. Script phiên bản cũng đồng bộ cấu hình CLI, tệp khóa MCP và siêu dữ liệu tích hợp DSH; xem [quản lý phiên bản thành phần](../../docs/VERSIONING.md). Chạy thử kiểm tên, phiên bản, SHA-512, điểm vào thực thi, trang, bundle DSH và khai báo phụ thuộc native cố định trong tarball; không kiểm quyền phát hành npm hay gói native đã có trên registry chưa.
-3. Theo [phát hành CLI](../cli/docs/npm-distribution.md#ci-và-phát-hành), đẩy `cli-v0.2.1` từ commit đó để phát hành năm gói native theo nền tảng và điểm vào CLI trước. Xác nhận truy vấn được `0.2.1` của cả năm gói trong [`platforms.json`](../cli/npm/platforms.json) rồi mới MCP. Dù chỉ sửa MCP, vẫn cần phát hành CLI cùng phiên bản; bản đã phát hành không được ghi đè bằng nội dung khác.
+3. Theo [phát hành CLI](../cli/docs/npm-distribution.md#ci-và-phát-hành), đẩy `cli-v1.7.12` từ commit đó để phát hành năm gói native theo nền tảng và điểm vào CLI trước. Xác nhận truy vấn được `1.7.12` của cả năm gói trong [`platforms.json`](../cli/npm/platforms.json) rồi mới MCP. Dù chỉ sửa MCP, vẫn cần phát hành CLI cùng phiên bản; bản đã phát hành không được ghi đè bằng nội dung khác.
 4. Sau khi xác nhận cấu hình tin cậy npm MCP khả dụng, tạo và đẩy nhãn MCP từ cùng commit:
 
    ```sh
-   git tag mcp-v0.2.1
-   git push origin mcp-v0.2.1
+   git tag mcp-v1.7.12
+   git push origin mcp-v1.7.12
    ```
 
 Trước khi phát hành thật, quy trình kiểm phiên bản chính xác, trường nền tảng và thông tin phân phối của năm gói native. Thiếu bất kỳ gói nào hoặc registry lỗi quyền/mạng đều dừng phát hành. Phiên bản native không phụ thuộc dist-tag `latest` hay `next`, chỉ cần đúng phiên bản MCP tham chiếu có sẵn. Gói cài `crossdesk-mcp-<nen-tang>` bị từ chối; npm chỉ phát hành gói chung trong `mcp-package`.
@@ -564,12 +564,12 @@ Job phát hành chỉ tải artifact `mcp-package` của quy trình hiện tại
 
 Nếu phát hành thất bại, ưu tiên **Re-run failed jobs** để dùng lại artifact cũ. Gói đã phát hành cùng phiên bản, checksum và dist-tag khớp sẽ bỏ tải lên. Nếu cùng phiên bản khác nội dung, dist-tag trỏ bản mới hơn, dist-tag bản đã có không khớp hoặc registry chỉ có bản giữ chỗ `0.0.0-stage`, quy trình sẽ dừng và nêu nguyên nhân. Đợi xử lý xong hoặc sửa phụ thuộc/quyền rồi chạy lại, không dựng lại toàn bộ hay ghi đè bản cũ để khôi phục tải. Quy trình không tự sửa dist-tag của phiên bản hiện có.
 
-Sau khi phát hành thành công, kiểm ngoài dự án để tránh `npx` khớp gói cùng tên trong thư mục nguồn. Ví dụ `0.2.1`:
+Sau khi phát hành thành công, kiểm ngoài dự án để tránh `npx` khớp gói cùng tên trong thư mục nguồn. Ví dụ dưới đây dùng `1.7.12`.
 
 ```sh
 cd "$(mktemp -d)"
-npm view @chunkdash/crossdesk-mcp@0.2.1 version optionalDependencies --registry=https://registry.npmjs.org/
-npx --yes --registry=https://registry.npmjs.org/ @chunkdash/crossdesk-mcp@0.2.1 --help
+npm view @chunkdash/crossdesk-mcp@1.7.12 version optionalDependencies --registry=https://registry.npmjs.org/
+npx --yes --registry=https://registry.npmjs.org/ @chunkdash/crossdesk-mcp@1.7.12 --help
 ```
 
 `--help` chỉ kiểm điểm vào lệnh. Nghiệm thu đầy đủ vẫn cần theo [hướng dẫn người dùng](README.md), kết nối thiết bị đã cấp quyền trong Codex hoặc DSH.

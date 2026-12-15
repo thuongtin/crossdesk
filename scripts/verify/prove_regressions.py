@@ -83,9 +83,10 @@ LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
-VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
 RICH_SYNC = "apps/desktop/src/gui/features/clipboard/rich_clipboard_sync.h"
 RICH_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp"
+FILES_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_files_controller.cpp"
+RICH_SIM = "apps/desktop/tests/rich_clipboard_sync_sim.h"
 RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
 RICH_FORMATS = "apps/desktop/src/tools/rich_clipboard_formats.h"
 RICH_IMAGE = "apps/desktop/src/tools/rich_clipboard_image.h"
@@ -96,6 +97,22 @@ SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_po
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+UI_THEME_HEADER = "apps/desktop/src/gui/ui/ui_theme.h"
+UI_THEME_SLINT = "apps/desktop/src/gui/ui/ui_theme.slint"
+THEME_PREFERENCE = "apps/desktop/src/config_center/theme_preference.h"
+SLINT_RULE = "apps/desktop/xmake/rules/slint.lua"
+IOS_README = "apps/ios/README.md"
+MOBILE_WINDOWS_UNLOCK = "libs/controller/src/mobile_windows_unlock.cpp"
+MOBILE_UNLOCK_ROUTES = "libs/controller/src/mobile_unlock_routes.h"
+SIGNAL_CONFIG_CENTER = "apps/desktop/src/config_center/config_center.cpp"
+UPDATE_SOURCE_HEADER = "apps/desktop/src/updater/update_source.h"
+UPDATE_SOURCE_DEFINITIONS = "apps/desktop/src/updater/update_source.cpp"
+UPDATE_CORE = "apps/desktop/src/updater/update_core.cpp"
+UPDATER_TARGETS = "apps/desktop/xmake/targets.lua"
+# The last commit whose update_source.h defined the fork paths inline (release dry-run of v1.7.11-1).
+INLINE_FORK_PATHS = "3ae0b4a2a26db0520b4291b77a5a77773c50f0eb"
+# Commit of the upstream tag v1.7.11-2-20261215 (kunkundi/crossdesk), merged into the fork in December 2026.
+UPSTREAM_V1_7_11_2 = "9d5711e147307f017d15ecea99cb42a3d1d8b8ec"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
 IMPAIRMENT_PROXY = "apps/desktop/tests/udp_impairment_proxy.h"
 BENCH_METRICS = "apps/desktop/tests/bench_metrics.h"
@@ -342,6 +359,55 @@ SCENARIOS = [
               "text: root.opt-out-label; color: Palette.muted-text;")], None),
     ("slint-style-members", 10, "Palette missing a color main_window.slint reads",
      [replace(DESIGN_TOKENS, "    out property <color> accent: #bd4118;\n", "")], None),
+    ("postcard-light-only", 10, "ui_theme.h of upstream v1.7.11-2 applying the saved theme (sync v1.7.11-2)",
+     [overlay(UPSTREAM_V1_7_11_2, UI_THEME_HEADER)], None),
+    ("postcard-light-only", 10, "ui_theme.slint of upstream v1.7.11-2 with dark colors",
+     [overlay(UPSTREAM_V1_7_11_2, UI_THEME_SLINT)], None),
+    ("postcard-light-only", 10, "main_window.slint of upstream v1.7.11-2 with the theme selector",
+     [overlay(UPSTREAM_V1_7_11_2, MAIN_WINDOW)], None),
+    ("postcard-light-only", 10, "ApplyWindowThemes following the saved theme as upstream does",
+     [replace(GUI_APPLICATION, "  const auto preference = kAppliedThemePreference;\n",
+              "  const auto preference = config_center_->GetThemePreference();\n")], None),
+    ("postcard-light-only", 10, "kAppliedThemePreference flipped to dark",
+     [replace(THEME_PREFERENCE, "kAppliedThemePreference = ThemePreference::light;",
+              "kAppliedThemePreference = ThemePreference::dark;")], None),
+    ("postcard-light-only", 10, "Slint compiled with the plain fluent style that follows the system",
+     [replace(SLINT_RULE, '"--style", "fluent-light"', '"--style", "fluent"')], None),
+    ("postcard-light-only", 10, "the DeskHub window forcing the dark scheme outside ui_theme.h",
+     [replace(GUI_APPLICATION, "  ui_theme::Apply(ui_->wall, preference);\n",
+              "  ui_theme::Apply(ui_->wall, preference);\n"
+              "  ui_->wall->global<ui::UiTheme>().set_color_scheme(ui_theme::ColorScheme::Dark);\n")], None),
+    ("merge-markers", 26, "apps/ios/README.md staged with conflict markers (sync v1.7.11-2)",
+     [replace(IOS_README, "## Trusted device authentication\n",
+              "<<<<<<< HEAD\n## Trusted device authentication\n||||||| base\n=======\n"
+              "## Trusted device sign-in\n>>>>>>> upstream-v1.7.11-2-20261215\n")], None),
+    ("merge-markers", 26, "a conflict marker in a C++ source with CRLF line endings",
+     [replace(GUI_APPLICATION, "void GuiApplication::ApplyWindowThemes() {\n",
+              ">>>>>>>\r\nvoid GuiApplication::ApplyWindowThemes() {\n")], None),
+    ("signal-namespace", 27, "mobile_windows_unlock.cpp of upstream v1.7.11-2 naming the fork server custom",
+     [overlay(UPSTREAM_V1_7_11_2, MOBILE_WINDOWS_UNLOCK)], None),
+    ("signal-namespace", 27, "the upstream host comparison written the other way round",
+     [replace(MOBILE_UNLOCK_ROUTES, "  const bool custom = !IsCompiledInServer(server, port);\n",
+              '  const bool custom = "api.crossdesk.cn" != server || port != 9099;\n')], None),
+    ("cpp/mobile_unlock_route_test", 27,
+     "mobile unlock verifying only the expected mode of the endpoint (PR 58 Devin)",
+     [overlay("dffd7193", MOBILE_WINDOWS_UNLOCK)], None),
+    ("cpp/mobile_unlock_route_test", 27, "the second unlock route signed in the same mode as the first",
+     [replace(MOBILE_UNLOCK_ROUTES, '{"signal", !custom, server, port, remote}',
+              '{"signal", custom, server, port, remote}')], None),
+    ("signal-namespace", 27, "the desktop default signaling host set back to api.crossdesk.cn",
+     [replace(SIGNAL_CONFIG_CENTER, 'kDefaultSignalServerHost = "crossdesk.ecom.io.vn";',
+              'kDefaultSignalServerHost = "api.crossdesk.cn";')], None),
+    ("fork-binary-strings", 28, "update_source.h defining the fork paths inline (Linux updater of v1.7.11-1)",
+     [overlay(INLINE_FORK_PATHS, UPDATE_SOURCE_HEADER)], None),
+    ("fork-binary-strings", 28, "updater_core no longer building update_source.cpp",
+     [replace(UPDATER_TARGETS, ',\n            "apps/desktop/src/updater/update_source.cpp")', ")")], None),
+    ("fork-binary-strings", 28, "the release page written as a literal in update_core.cpp",
+     [replace(UPDATE_CORE, "  return kReleasePage;\n",
+              '  return "https://github.com/thuongtin/crossdesk/releases";\n')], None),
+    ("fork-binary-strings", 28, "the release path of update_source.cpp drifting from check_conformance.py",
+     [replace(UPDATE_SOURCE_DEFINITIONS, 'kReleasePath[] = "/thuongtin/crossdesk/releases";',
+              'kReleasePath[] = "/thuongtin/crossdesk/release";')], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
      [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",
@@ -458,10 +524,10 @@ SCENARIOS = [
     ("cpp/diagnostic_sources_test", 13, "service link details that override the desktop's own stats",
      [replace(DIAGNOSTIC_RUNTIME, "!local && found != mirrored.end()", "found != mirrored.end()")], None),
     ("cpp/diagnostic_sources_test", 13, "Windows service status that never sends link details",
-     [replace(LOCAL_HOST_APPLICATION, '''      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()},
+     [replace(LOCAL_HOST_APPLICATION, '''{"identity_rejected", CanRegisterDevice()},
       {"controller_diagnostics", diagnostics::EncodeHostLinks(links)}};
 ''',
-              '''      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()}};
+              '''{"identity_rejected", CanRegisterDevice()}};
 ''')], None),
     ("cpp/diagnostic_sources_test", 13, "link details sent without the controller's connection epoch",
      [replace(LOCAL_HOST_APPLICATION, '    link.epoch = info.at("epoch").get<uint64_t>();\n', "")], None),
@@ -474,8 +540,9 @@ SCENARIOS = [
     ("cpp/join_tracking_test", 5, "GUI tick no longer polls pending ID joins",
      [replace(GUI_APPLICATION, "    PollPendingIdJoins();\n", "")], None),
     ("cpp/join_tracking_test", 5, "an answer timeout that leaves the session open",
-     [replace(CONNECTION_RUNTIME, '    case Phase::ResponseTimeout: props->join_error_ = "等待连接应答超时，请重试。"; break;\n',
-              "    case Phase::ResponseTimeout: return;\n")], None),
+     [replace(CONNECTION_RUNTIME,
+              '    case MiniRtcJoinProgressResponseTimeout: props->join_error_ = "等待连接应答超时，请重试。"; break;\n',
+              "    case MiniRtcJoinProgressResponseTimeout: return;\n")], None),
     ("cpp/join_tracking_test", 5, "closing a session leaves its tracked join running",
      [replace(CONNECTION_RUNTIME, "    MiniRtcCancelTrackedJoin(props->peer_, props->join_attempt_);\n", "")], None),
     ("cpp/udp_impairment_test", 5, "impairment model that never enters the burst-loss state",
@@ -865,34 +932,91 @@ SCENARIOS = [
      [replace(CLIPBOARD_CONTROLLER, "    const auto& device = session->device_preference_key_;",
               "    const auto& device = session->remote_id_;")], None),
     ("cpp/clipboard_flow_test", 3, "a viewer's copy relayed back to it (echo)",
-     [replace(CLIPBOARD_CONTROLLER, "if (!device.empty() && device != source_device) devices.insert(device);",
-              "if (!device.empty()) devices.insert(device);")], None),
+     [replace(CLIPBOARD_CONTROLLER, "if (!device.empty() && device != source_device) devices.try_emplace(device);",
+              "if (!device.empty()) devices.try_emplace(device);")], None),
     ("cpp/clipboard_flow_test", 3, "a copy made with no recipient dropped instead of paused",
      [replace(CLIPBOARD_CONTROLLER, "      paused_text_.change = sampled_change_;\n", "")], None),
     ("cpp/clipboard_flow_test", 3, "refocusing the stream window no longer resyncs the clipboard",
      [replace(GUI_APPLICATION, "  if (focus_on_stream_window_ && owns_input) {\n    RestoreClipboardFocus(*props);\n",
               "  if (focus_on_stream_window_ && owns_input) {\n")], None),
-    ("cpp/clipboard_property_test", 3, "a viewer's own copy no longer cancels older queued text (PR 33 Devin)",
-     [replace(VIEWER_COPIES, "    if (local_change && *local_change == change) pending_devices.erase(device);\n",
-              "    (void)local_change;\n")], None),
-    ("cpp/clipboard_property_test", 3, "an unsampled older local copy still sent over a viewer's copy",
-     [replace(VIEWER_COPIES, "    excluded_changes[device] = change;\n", "")], None),
     ("cpp/clipboard_flow_test", 3, "an unfocused viewer's copy dropped without a note (upstream v1.7.10)",
      [replace(CLIPBOARD_CONTROLLER,
-              "      viewer_copies_.Note(viewer->device_preference_key_, ClipboardChangeCount());\n",
-              "      (void)size;\n")], None),
+              "        remote_copy_notices_[device] = {LocalChangeCount(), viewer, notice};\n",
+              "        (void)device;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "an unfocused viewer's rich copy dropped without a note",
+     [replace(RICH_CONTROLLER,
+              "        owner.remote_copy_notices_[device] = {owner.LocalChangeCount(), viewer, 0};\n",
+              "        (void)device;\n")], None),
     ("cpp/clipboard_flow_test", 3, "HandleLocalUpdate sends queued text without applying viewer copies",
-     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  // Linux has no clipboard sequence number.",
-              "  // Linux has no clipboard sequence number.")], None),
+     [replace(CLIPBOARD_CONTROLLER, "  read_interrupted_ = false;\n  ApplyRemoteCopyNotices();\n",
+              "  read_interrupted_ = false;\n")], None),
     ("cpp/clipboard_flow_test", 3, "a paste waits for older queued text after a viewer's copy",
-     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  if (sample_local)", "  if (sample_local)")], None),
+     [replace(CLIPBOARD_CONTROLLER, "  } else {\n    ApplyRemoteCopyNotices();\n  }\n", "  }\n")], None),
     ("cpp/clipboard_flow_test", 3, "write acks advertised while host clipboard sync is off (upstream v1.7.10)",
      [replace(PEER_EVENT_HANDLER, "UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();",
               "UserSessionFeaturesAvailable();")], None),
     ("cpp/clipboard_flow_test", 3, "toggling host clipboard sync without resending HostInfo",
-     [replace(GUI_APPLICATION, "  for (const auto& id : ConnectedControllers())\n"
-              "    if (IsAuthorizedController(id)) AnnounceHostCapabilities(id);\n  for (const auto& window : {ui_->main, ui_->wall})",
-              "  for (const auto& window : {ui_->main, ui_->wall})")], None),
+     [replace(GUI_APPLICATION, "  RefreshHostCapabilities();\n  for (const auto& window : {ui_->main, ui_->wall})\n"
+              "    window->set_clipboard_sync_enabled(enabled);",
+              "  for (const auto& window : {ui_->main, ui_->wall})\n    window->set_clipboard_sync_enabled(enabled);")],
+     None),
+    ("cpp/clipboard_flow_test", 3, "rich clipboard compared on the native counter, dropping Wayland copies (PR 58 Devin)",
+     [overlay("dffd7193", RICH_CONTROLLER)], None),
+    ("cpp/clipboard_flow_test", 3, "SampleRich checks the SDL watch counter against the native one",
+     [replace(RICH_CONTROLLER, "rc::SameCopy(change, LocalChangeCount(), text, text_after)",
+              "rc::SameCopy(change, local_clipboard::ChangeCount(), text, text_after)")], None),
+    ("cpp/clipboard_flow_test", 3, "a rich write on native Wayland not recorded on the SDL watch counter",
+     [replace(RICH_CONTROLLER, "  if (written && sdl_clipboard_changes_.load()) sequence = LocalChangeCount();\n", "")],
+     None),
+    ("cpp/clipboard_flow_test", 3,
+     "rich transfer marker on the SDL watch counter alone, missing Copy Password (PR 58 Devin)",
+     [overlay("eb01fa62", RICH_CONTROLLER)], None),
+    ("cpp/clipboard_flow_test", 3, "RichChangeMarker on native Wayland dropping the unwatched changes",
+     [replace(CLIPBOARD_CONTROLLER,
+              "    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), unwatched_changes_.load());\n",
+              "    return rich_clipboard::ChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());\n")],
+     None),
+    ("cpp/clipboard_flow_test", 3,
+     "Wayland rich marker moved again when a watched copy is sampled after the first chunk (PR 58 Devin)",
+     [overlay("8f4ef929", CLIPBOARD_CONTROLLER)], None),
+    ("cpp/clipboard_flow_test", 3, "a sample of a copy the SDL watch already counted counted again as unwatched",
+     [replace(CLIPBOARD_CONTROLLER,
+              "  if (sdl_clipboard_changes_.load() && previous && sampled_change_ && *sampled_change_ != *previous)\n"
+              "    return;\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "HandleLocalUpdate returning without settling the unwatched count",
+     [replace(CLIPBOARD_CONTROLLER, "    ~CountUnwatched() { self.CountUnwatchedSample(revision, previous); }\n",
+              "    ~CountUnwatched() {}\n")], None),
+    ("cpp/clipboard_flow_test", 3, "Copy Password on native Wayland not counted as an unwatched change",
+     [replace(CLIPBOARD_CONTROLLER,
+              "  ++unwatched_changes_;  // The SDL watch skips this process's own writes.\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "a received file offer on native Wayland not counted as an unwatched change",
+     [replace(FILES_CONTROLLER, "  ++clipboard_revision_;\n  ++unwatched_changes_;\n", "  ++clipboard_revision_;\n")],
+     None),
+    ("cpp/clipboard_flow_test", 3, "in-app copy buttons writing the clipboard behind the controller (PR 58 Devin)",
+     [overlay("ddd1d479", GUI_APPLICATION)], None),
+    ("cpp/clipboard_flow_test", 3, "Copy Diagnostics writing the clipboard directly",
+     [replace(GUI_APPLICATION, "return clipboard_.CopyText(DiagnosticReport().c_str());",
+              "return local_clipboard::SetText(DiagnosticReport().c_str());")], None),
+    ("cpp/clipboard_flow_test", 3, "CopyText not counting its write as an unwatched change",
+     [replace(CLIPBOARD_CONTROLLER, "  ++unwatched_changes_;\n  copied_text_counted_ = true;\n",
+              "  copied_text_counted_ = true;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "a sample counting again a copy CopyText already counted",
+     [replace(CLIPBOARD_CONTROLLER, "  if (std::exchange(copied_text_counted_, false)) return;\n", "")], None),
+    ("cpp/rich_clipboard_property_test", 3,
+     "a device ID copied in CrossDesk missing from the Wayland rich marker (PR 58 Devin)",
+     [replace(RICH_SIM, "  ++machine.unwatched;\n  machine.copied_text_counted = true;\n", "")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a Wayland sample counting again a device ID CopyText counted",
+     [replace(RICH_SIM, "  if (std::exchange(machine.copied_text_counted, false)) return;\n", "")], None),
+    ("cpp/rich_clipboard_property_test", 3, "the Wayland marker built from the watch counter alone",
+     [replace(RICH_SYNC, "  return watch_change << 32 | (unwatched_changes & 0xffffffffu);\n",
+              "  return watch_change ? watch_change : unwatched_changes;\n")], None),
+    ("cpp/rich_clipboard_property_test", 3,
+     "a Wayland transfer dropped when the copy before its first chunk is sampled later (PR 58 Devin)",
+     [replace(RICH_SIM, "  const bool watched = machine.watch && previous && machine.sampled_change &&\n"
+                        "                       *machine.sampled_change != *previous;\n",
+              "  const bool watched = false;\n")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a Wayland write of this process missing from the rich marker",
+     [replace(RICH_SIM, "  ++machine.unwatched;  // watch SDL bỏ qua lần ghi của chính tiến trình\n", "")], None),
     ("cpp/rich_clipboard_property_test", 3, "a remote rich write that overwrites a newer local copy",
      [replace(RICH_SYNC, "return current_marker != start_marker && current_marker != last_remote_marker;",
               "return false;")], None),
@@ -939,13 +1063,13 @@ SCENARIOS = [
      [replace(CLIPBOARD_CONTROLLER, "if (text == last_text_ && same_rich && !repeated_copy",
               "if (text == last_text_ && !repeated_copy")], None),
     ("cpp/clipboard_flow_test", 3, "a remote rich write applied without sampling local copies first",
-     [replace(RICH_CONTROLLER, "  HandleLocalUpdate();\n  const auto change = ChangeCount();\n",
-              "  const auto change = ChangeCount();\n")], None),
+     [replace(RICH_CONTROLLER, "  HandleLocalUpdate();\n  const auto change = LocalChangeCount();\n",
+              "  const auto change = LocalChangeCount();\n")], None),
     ("cpp/rich_clipboard_property_test", 3, "a bundle mixing the text of one copy with the HTML or image of the next",
      [replace(RICH_SYNC, "  if (change_before) return change_before == change_after;\n"
               "  return text_after && *text_after == text_before;\n", "  return true;\n")], None),
     ("cpp/clipboard_flow_test", 3, "SampleRich keeps a sample taken across two copies (PR 39 Codex)",
-     [replace(RICH_CONTROLLER, "  if (!rc::SameCopy(change, ChangeCount(), text, text_after)) {",
+     [replace(RICH_CONTROLLER, "  if (!rc::SameCopy(change, LocalChangeCount(), text, text_after)) {",
               "  if (false) {")], None),
     ("cpp/rich_clipboard_property_test", 3, "CF_HTML text outside the selection sent with it (PR 39 Devin)",
      [replace(RICH_FORMATS, "inline std::string SelectionHtml(const CfHtmlParts& parts) {\n",
@@ -982,7 +1106,7 @@ SCENARIOS = [
      [replace(RICH_WINDOWS, "NormalizeHtml(SelectionHtml(DecodeCfHtml(html)))",
               "NormalizeHtml(DecodeCfHtml(html).document)")], None),
     ("cpp/clipboard_flow_test", 3, "the first Windows rich write overwrites a copy made after the check (PR 39 Devin)",
-     [replace(RICH_CONTROLLER, "  if (!write->retry_change) write->retry_change = change;\n"
+     [replace(RICH_CONTROLLER, "  if (!write->local.change) write->local.change = change;\n"
               "  const auto result = WriteToClipboard(", "  const auto result = WriteToClipboard(")], None),
     ("cpp/clipboard_flow_test", 3, "Windows empties the clipboard before it knows every format fits in memory",
      [replace(RICH_WINDOWS, "  if (!ok || blocks.empty()) return WriteResult::kFailed;\n"
@@ -1003,8 +1127,8 @@ SCENARIOS = [
      [replace(PEER_EVENT_HANDLER, "action.i.supports_file_clipboard && !unattended_host_ ? rich_clipboard::kKnownFormats : 0;",
               "rich_clipboard::kKnownFormats;")], None),
     ("rich-clipboard-capability", 3, "a HostInfo without rich_clipboard_formats read as a rich peer",
-     [replace(REMOTE_ACTION, "                : 0;\n        output.i.supports_cursor_image",
-              "                : rich_clipboard::kKnownFormats;\n        output.i.supports_cursor_image")], None),
+     [replace(REMOTE_ACTION, "                : 0;\n        output.i.supports_clipboard_folders",
+              "                : rich_clipboard::kKnownFormats;\n        output.i.supports_clipboard_folders")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale that ignores the window frame (window overflows the screen)",
      [replace(WINDOW_GEOMETRY, "std::min((usable_width - frame_width) / design_width,\n"
               "               (usable_height - frame_height) / design_height)",

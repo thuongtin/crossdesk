@@ -42,14 +42,6 @@ constexpr auto kIdleWait = std::chrono::milliseconds(1000);
 constexpr size_t kMaxIncoming = 4;
 constexpr size_t kMaxControls = 256;
 
-uint64_t ChangeCount() {
-#ifdef __OHOS__
-  return 0;
-#else
-  return local_clipboard::ChangeCount();
-#endif
-}
-
 #ifndef __OHOS__
 // Text clipboard đọc lại giống HandleLocalUpdate; nullopt khi clipboard đang bận hay lỗi.
 std::optional<std::string> CurrentText() {
@@ -89,7 +81,7 @@ rc::WriteResult WriteToClipboard(const rc::PreparedWrite& prepared,
     LOG_ERROR("Failed to write clipboard text: {}", SDL_GetError());
     return rc::WriteResult::kFailed;
   }
-  *sequence = ChangeCount();
+  *sequence = local_clipboard::ChangeCount();
   return rc::WriteResult::kWritten;
 #endif
 }
@@ -347,9 +339,14 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
   const bool focused = !viewer || viewer->CanSyncClipboard();
   if (!generation || !focused) {
     // Máy kia tự sao chép lúc stream không focus: bỏ, nhưng nhớ rằng nó mới hơn nội dung
-    // máy này đang có, giống đường text (viewer_copies).
-    if (!focused && first && generation && viewer->clipboard_sync_enabled_)
-      owner.viewer_copies_.Note(viewer->device_preference_key_, ChangeCount());
+    // máy này đang có, giống đường text (remote_copy_notices_ của ReceiveNativeText).
+    if (!focused && first && generation && viewer->clipboard_sync_enabled_) {
+      std::lock_guard notice_lock(owner.pending_mutex_);
+      const auto& device = viewer->device_preference_key_;
+      if (generation == owner.sync_generation_.load() && owner.events_enabled_.load() &&
+          !viewer->closing_ && !viewer->view_only_ && !device.empty())
+        owner.remote_copy_notices_[device] = {owner.LocalChangeCount(), viewer, 0};
+    }
     uint32_t request = chunk_request;
     bool cancelled = false;
     {
@@ -364,7 +361,10 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
   }
   // Dấu thay đổi lúc bắt đầu nhận: lúc ghi, nếu clipboard đã đổi vì người dùng sao chép
   // thì không đè lên. GetClipboardSequenceNumber và changeCount đọc được ở mọi luồng.
-  const auto marker = first ? rc::ChangeMarker(ChangeCount(), owner.clipboard_revision_.load()) : 0;
+  // RichChangeMarker is the marker ApplyRichWrite compares. On native Wayland, where the native
+  // counter stays zero, it carries the SDL watch counter and the revision, which records this
+  // process's own writes the watch skips.
+  const auto marker = first ? owner.RichChangeMarker(owner.LocalChangeCount()) : 0;
   const auto input = viewer ? viewer->input_generation_.load() : 0;
   rc::Assembler::Event event;
   uint64_t start_marker = 0, start_input = 0, start_generation = 0;
@@ -599,7 +599,7 @@ void ClipboardController::RichState::HandleIncoming(Incoming task) {
     return controller.owner_.IsAuthorizedController(target.remote) &&
            controller.owner_.ControllerEvents(target.remote) == events;
   };
-  if (!owner.TryQueueRemoteText(task.generation, {}, task.target.controlling ? task.target.remote : std::string{},
+  if (!owner.TryQueueRemoteText(task.generation, {}, {}, task.target.controlling ? task.target.remote : std::string{},
                                 reply, std::move(allowed), std::move(write)))
     reply(false);
 }
@@ -669,7 +669,9 @@ bool ClipboardController::SampleRich(LocalUpdate update, uint64_t change, bool b
   if (!content) return false;
   // Có lần sao chép xen giữa lúc đọc text và lúc đọc phần giàu: bỏ mẫu này, lượt sau đọc lại.
   const auto text_after = change ? std::optional<std::string>{} : CurrentText();
-  if (!rc::SameCopy(change, ChangeCount(), text, text_after)) {
+  // `change` came from LocalChangeCount; comparing it with the native counter fails every
+  // sample on native Wayland, where only the SDL watch counts copies.
+  if (!rc::SameCopy(change, LocalChangeCount(), text, text_after)) {
     CLIPBOARD_LOG("Rich clipboard sample retried: clipboard changed while reading");
     return false;
   }
@@ -704,8 +706,8 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   const auto& bundle = rich->prepared.bundle;
   // Lấy mẫu lần sao chép cục bộ có thể chưa được báo, như ApplyPendingFiles.
   HandleLocalUpdate();
-  const auto change = ChangeCount();
-  const auto current = rc::ChangeMarker(change, clipboard_revision_.load());
+  const auto change = LocalChangeCount();
+  const auto current = RichChangeMarker(change);
   if (rc::LocalCopyIsNewer(rich->start_marker, current, last_remote_marker_)) {
     CLIPBOARD_LOG("Rich clipboard write dropped: newer local copy, formats={}", bundle.Formats());
     finish(false);
@@ -713,10 +715,15 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   }
   uint64_t sequence = 0;
 #ifdef _WIN32
-  // Ghi có điều kiện ngay từ lần đầu theo đúng số đếm vừa kiểm: người dùng sao chép sau lần
-  // kiểm trên thì Write trả kSuperseded thay vì đè lên lần sao chép mới hơn đó.
-  if (!write->retry_change) write->retry_change = change;
-  const auto result = WriteToClipboard(rich->prepared, write->retry_change, &sequence);
+  if (Clock::now() >= write->expires_at) {
+    LOG_WARN("Rich clipboard write timed out: formats={}", bundle.Formats());
+    finish(false);
+    return;
+  }
+  // Write conditionally from the first attempt on the sequence just checked: a copy made after
+  // that check makes Write return kSuperseded instead of overwriting the newer copy.
+  if (!write->local.change) write->local.change = change;
+  const auto result = WriteToClipboard(rich->prepared, write->local.change, &sequence);
   if (result == rc::WriteResult::kBusy) {
     write->retry_at = Clock::now() + std::chrono::milliseconds(50);
     std::lock_guard lock(pending_mutex_);
@@ -730,6 +737,12 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   const auto result = WriteToClipboard(rich->prepared, std::nullopt, &sequence);
 #endif
   const bool written = result == rc::WriteResult::kWritten;
+#if defined(__linux__) && !defined(__OHOS__)
+  // WriteToClipboard returns the native counter, which stays zero on native Wayland. Record
+  // this write on the SDL watch counter HandleLocalUpdate compares, as SetLocalTextWithoutSync
+  // does; the watch skips updates this process owns.
+  if (written && sdl_clipboard_changes_.load()) sequence = LocalChangeCount();
+#endif
   if (written) {
 #ifdef _WIN32
     ClearFileOffer();
@@ -737,7 +750,7 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
     RecordLocalText(bundle.text, sequence);
     if (bundle.Formats())
       last_rich_ = std::make_shared<RichSnapshot>(bundle.html, bundle.png, rc::ImageKind::kPng);
-    last_remote_marker_ = rc::ChangeMarker(sequence, clipboard_revision_.load());
+    last_remote_marker_ = RichChangeMarker(sequence);
     if (source) pending_text_devices_ = TextViewerDevices(source->device_preference_key_);
   } else if (result == rc::WriteResult::kFailed) {
     LOG_ERROR("Failed to write rich clipboard content");

@@ -1,0 +1,9 @@
+import { Palette as FluentPalette } from "std-widgets.slint";
+
+// CrossDesk Postcard is light-only: ui_theme.h pins every window to the light
+// scheme and colors come from design_tokens.slint. The global only carries the
+// scheme so native code (the Windows caption) reads the same value as Fluent.
+export global UiTheme {
+    in-out property <ColorScheme> color-scheme <=> FluentPalette.color-scheme;
+    out property <bool> dark: false;
+}

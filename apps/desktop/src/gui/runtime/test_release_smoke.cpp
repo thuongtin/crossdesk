@@ -244,7 +244,7 @@ class TestReleaseSmoke::Driver {
       return;
     }
     if (!usable ||
-        session->connection_status_.load() != MiniRtcConnectionStatus::MiniRtcConnectionConnected)
+        session->connection_status_.load() != MiniRtcConnectionConnected)
       return;
 
     report.connected = true;

@@ -41,6 +41,7 @@ struct MacTrayImpl {
         tooltip(std::move(tray_tooltip)),
         language_index(language_index_value),
         target([[CrossDeskMacTrayTarget alloc] initWithOwner:this]) {
+    ConfigureApplicationIcon();
     EnsureStatusItem();
     InstallReopenHandler();
   }
@@ -57,7 +58,10 @@ struct MacTrayImpl {
         tooltip(std::move(tray_tooltip)),
         language_index(language_index_value),
         target([[CrossDeskMacTrayTarget alloc] initWithOwner:this]) {
-    EnsureStatusItem();
+    ConfigureApplicationIcon();
+    // Winit brings every visible NSWindow forward at launch, including
+    // AppKit's status item replica. Wait for the first Slint tick.
+    status_item_pending = true;
     InstallReopenHandler();
   }
 
@@ -69,9 +73,15 @@ struct MacTrayImpl {
     target = nil;
   }
 
+  void CreatePendingStatusItem() {
+    if (std::exchange(status_item_pending, false)) EnsureStatusItem();
+  }
+
+  bool IsReady() const { return [status_item button] != nil; }
+
   bool MinimizeToTray() {
     EnsureStatusItem();
-    if (![status_item button]) return false;
+    if (!IsReady()) return false;
     if (hide_window) {
       hide_window();
     } else if (app_window) {
@@ -121,6 +131,7 @@ struct MacTrayImpl {
   }
 
   void RemoveTrayIcon() {
+    status_item_pending = false;
     if (!status_item) {
       return;
     }
@@ -149,7 +160,7 @@ struct MacTrayImpl {
     }
 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"CrossDesk"];
-    [menu setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]];
+    menu.appearance = NSApp.appearance;
 
     NSString *show_main_window_title =
         NSStringFromUtf8(localization::show_main_window
@@ -248,22 +259,24 @@ struct MacTrayImpl {
              andEventID:kAEReopenApplication];
   }
 
-  void EnsureStatusItem() {
-    if (status_item) {
-      return;
-    }
-
+  void ConfigureApplicationIcon() {
     // Standalone builds need their own icon regardless of the launch directory.
     NSData *dock_data = [NSData dataWithBytes:kDockIcon length:sizeof(kDockIcon)];
     NSImage *dock_icon = [[NSImage alloc] initWithData:dock_data];
     if (dock_icon) {
       [NSApp setApplicationIconImage:dock_icon];
     }
+  }
+
+  void EnsureStatusItem() {
+    // --autostart can request minimization before the event loop starts.
+    if (status_item_pending || status_item) return;
 
     status_item = [[NSStatusBar systemStatusBar]
         statusItemWithLength:NSSquareStatusItemLength];
     NSStatusBarButton *button = [status_item button];
     if (!button) {
+      RemoveTrayIcon();
       return;
     }
 
@@ -296,6 +309,7 @@ struct MacTrayImpl {
   std::function<void()> exit_app;
   std::string tooltip;
   int language_index = 0;
+  bool status_item_pending = false;
   NSStatusItem *status_item = nil;
   CrossDeskMacTrayTarget *target = nil;
   bool had_dock_window = false;
@@ -336,6 +350,10 @@ void MacActivateWindow(void *appkit_view) {
   [NSApp activateIgnoringOtherApps:YES];
   [window makeKeyAndOrderFront:nil];
 }
+
+void MacTray::CreatePendingStatusItem() { impl_->CreatePendingStatusItem(); }
+
+bool MacTray::IsReady() const { return impl_->IsReady(); }
 
 bool MacTray::MinimizeToTray() { return impl_->MinimizeToTray(); }
 

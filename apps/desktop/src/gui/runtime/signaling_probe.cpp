@@ -67,7 +67,7 @@ int SignalingProbe::Exchange(MiniRtcSignalExchangeStage stage, const char* messa
   if (Done()) return -1;
   try {
     const auto parsed = json::parse(message, message + size);
-    if (stage != MiniRtcSignalExchangeStage::PrepareLogin)
+    if (stage != MiniRtcSignalExchangeStagePrepareLogin)
       return Incoming(parsed, response, capacity);
     if (!tracked_) {
       Reach(kWebSocketOpen);
@@ -97,7 +97,7 @@ std::string SignalingProbe::LoginId() {
 int SignalingProbe::Answer(const json& message, char* response, size_t capacity,
                            const std::string& user_id, bool signed_login, const char* stage,
                            const char* missing, const char* unexpected) {
-  const int result = login_.Exchange(MiniRtcSignalExchangeStage::IncomingMessage, message,
+  const int result = login_.Exchange(MiniRtcSignalExchangeStageIncomingMessage, message,
                                      identity_.get(), response, capacity);
   if (result <= 0) {
     Finish(false, missing);

@@ -17,7 +17,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
   7 Bộ cài Windows và ứng dụng mặc định English -> installer-language, app-default-language
   8 Đường dẫn máy build lọt vào binary         -> build-path-wiring, build-path-artefacts
   9 ssh không có -n nuốt stdin                 -> ssh-stdin, shellcheck
- 10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members
+ 10 Style Postcard thiếu thuộc tính upstream thêm -> slint-style-members, postcard-light-only
+    hoặc bị theme upstream ghi đè
  11 Build Linux của fork lệch khỏi CI upstream    -> linux-ci-mirror
  12 Trình gỡ macOS tự xoá dù xoá thất bại          -> macos-uninstall-failure
  13 Bản chẩn đoán sao chép lộ ID, mật khẩu, IP    -> diagnostic-redaction (diagnostics_gates.py)
@@ -36,6 +37,11 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  24 Chữ có dấu gõ sang máy kia sai, mất, lặp      -> packet-key-text, remote-text-cancel,
                                                     macos-typed-text, linux-x11-typing (typing_gates.py)
  25 Màn hình của host kẹt ở chế độ của viewer      -> match-screen-wiring (display_gates.py)
+ 26 Dấu xung đột merge còn trong tệp sau khi sync -> merge-markers
+ 27 Máy chủ signaling mặc định của fork bị coi   -> signal-namespace
+    là máy chủ tự host, hoặc api.crossdesk.cn quay lại
+ 28 Đường dẫn fork mà gate release tìm trong file  -> fork-binary-strings
+    thực thi bị trình biên dịch tách nhỏ
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
@@ -1688,6 +1694,329 @@ def gate_slint_checkbox_label(context):
         return [f"{SLINT_UI_DIR}: found no labelled PostcardCheckbox; the parser in this gate is out of date"]
     return report
 
+
+POSTCARD_SLINT_RULE = "apps/desktop/xmake/rules/slint.lua"
+POSTCARD_THEME_PREFERENCE = "apps/desktop/src/config_center/theme_preference.h"
+POSTCARD_UI_THEME_HEADER = "apps/desktop/src/gui/ui/ui_theme.h"
+POSTCARD_UI_THEME_SLINT = "apps/desktop/src/gui/ui/ui_theme.slint"
+POSTCARD_GUI_APPLICATION = "apps/desktop/src/gui/application/gui_application.cpp"
+POSTCARD_MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+POSTCARD_SET_SCHEME = re.compile(r"\bset_color_scheme\s*\(([^;]*)\)\s*;")
+POSTCARD_THEME_SETTINGS = ("theme-options", "theme-index", "theme-mode")
+
+
+@gate("postcard-light-only", 10)
+def gate_postcard_light_only(context):
+    """The Postcard UI ships one light palette; an upstream dark theme must not reach any window.
+
+    Upstream v1.7.11 added a system/light/dark theme: a `UiTheme` global full of colors, a theme
+    selector in Settings and `ui_theme::Apply` following the saved preference. Postcard colors live
+    in design_tokens.slint and have no dark variant, so a dark scheme gives dark Fluent widgets
+    (and a dark Windows caption or macOS appearance) around light Postcard surfaces. A sync takes
+    those files from upstream unless something stops it, so this gate pins every place that picks
+    the scheme.
+    """
+    root = context.root
+    report = []
+
+    def source(name):
+        path = root / name
+        if not path.is_file():
+            report.append(f"{name}: missing")
+            return ""
+        return path.read_text(encoding="utf-8")
+
+    rule = source(POSTCARD_SLINT_RULE)
+    if rule and not re.search(r'"--style"\s*,\s*"fluent-light"', rule):
+        report.append(f'{POSTCARD_SLINT_RULE}: slint-compiler is not called with "--style", "fluent-light"')
+
+    preference = source(POSTCARD_THEME_PREFERENCE)
+    if preference and not re.search(
+            r"\bkAppliedThemePreference\s*=\s*ThemePreference::light\s*;", preference):
+        report.append(f"{POSTCARD_THEME_PREFERENCE}: kAppliedThemePreference is not ThemePreference::light")
+
+    header = source(POSTCARD_UI_THEME_HEADER)
+    if header:
+        calls = POSTCARD_SET_SCHEME.findall(header)
+        if not calls:
+            report.append(f"{POSTCARD_UI_THEME_HEADER}: ui_theme::Apply no longer sets the color scheme")
+        for argument in calls:
+            if argument.strip() != "ColorScheme::Light":
+                report.append(f"{POSTCARD_UI_THEME_HEADER}: set_color_scheme({argument.strip()}) "
+                              "must pin ColorScheme::Light")
+
+    # Every other place in the desktop app that sets a Slint color scheme must also pin Light.
+    for path in sorted((root / "apps/desktop/src").rglob("*")):
+        if path.suffix not in (".cpp", ".h", ".mm") or relative(root, path) == POSTCARD_UI_THEME_HEADER:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for match in POSTCARD_SET_SCHEME.finditer(text):
+            if "ColorScheme::Light" not in match.group(1):
+                line = text.count("\n", 0, match.start()) + 1
+                report.append(f"{relative(root, path)}:{line}: set_color_scheme({match.group(1).strip()}) "
+                              "must pin ColorScheme::Light")
+
+    application = source(POSTCARD_GUI_APPLICATION)
+    if application:
+        body = re.search(r"void GuiApplication::ApplyWindowThemes\(\)\s*\{(.*?)\n\}", application, re.S)
+        if not body:
+            report.append(f"{POSTCARD_GUI_APPLICATION}: GuiApplication::ApplyWindowThemes not found")
+        elif not re.search(r"\bpreference\s*=\s*kAppliedThemePreference\s*;", body.group(1)):
+            report.append(f"{POSTCARD_GUI_APPLICATION}: ApplyWindowThemes must apply kAppliedThemePreference, "
+                          "not the saved theme (the macOS appearance follows it)")
+
+    theme = strip_slint_comments(source(POSTCARD_UI_THEME_SLINT))
+    if theme:
+        if not re.search(r"\bout\s+property\s*<bool>\s*dark\s*:\s*false\s*;", theme):
+            report.append(f"{POSTCARD_UI_THEME_SLINT}: UiTheme.dark must be the constant false")
+        if re.search(r"property\s*<(?:color|brush)>", theme):
+            report.append(f"{POSTCARD_UI_THEME_SLINT}: UiTheme declares colors; Postcard colors come from "
+                          "design_tokens.slint")
+
+    # The theme selector stays out of Settings: its properties may exist for the C++ setters,
+    # but no element may read them.
+    window = strip_slint_comments(source(POSTCARD_MAIN_WINDOW))
+    for name in POSTCARD_THEME_SETTINGS:
+        uses = re.findall(rf"(?<![\w-])(?:root|UiStrings)\.{re.escape(name)}(?![\w-])", window)
+        if uses:
+            report.append(f"{POSTCARD_MAIN_WINDOW}: reads {name} {len(uses)} time(s); "
+                          "the theme selector must stay out of the Postcard settings")
+    return report
+
+
+MERGE_MARKER = re.compile(rb"(?m)^(?:<{7}|\|{7}|>{7})(?: |\r?$)")
+
+
+@gate("merge-markers", 26)
+def gate_merge_markers(context):
+    """No tracked text file may keep a merge conflict marker.
+
+    An upstream sync resolves hundreds of hunks across files nothing compiles (READMEs, docs,
+    strings, scripts). A marker left in one of them reaches the release untouched: the v1.7.11-2
+    sync staged apps/ios/README.md with `<<<<<<<` and `>>>>>>>` lines still in it. Only the
+    `<<<<<<<`, `|||||||` and `>>>>>>>` lines are matched; a bare `=======` is a valid Markdown
+    heading underline.
+    """
+    root = context.root
+    report, scanned = [], 0
+    for path in repo_files(root):
+        if not path.is_file() or path.is_symlink():
+            continue
+        data = path.read_bytes()
+        if b"\0" in data[:8192]:
+            continue
+        scanned += 1
+        for match in MERGE_MARKER.finditer(data):
+            line = data.count(b"\n", 0, match.start()) + 1
+            report.append(f"{relative(root, path)}:{line}: merge conflict marker "
+                          f"{match.group(0).decode('ascii', 'replace').strip()!r}")
+    if not scanned:
+        return ["found no text files to scan; repo_files is out of date"]
+    return report
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 27: máy chủ signaling mặc định của fork bị coi là tự host, hoặc api.crossdesk.cn quay lại.
+# ---------------------------------------------------------------------------------------------
+
+FORK_SIGNAL_HOST = "crossdesk.ecom.io.vn"
+UPSTREAM_SIGNAL_HOST = "api.crossdesk.cn"
+SIGNAL_DEFAULT_SOURCE = "apps/desktop/src/config_center/config_center.cpp"
+SIGNAL_DEFAULT_HOST = re.compile(r'\bkDefaultSignalServerHost\s*=\s*"([^"]*)"\s*;')
+UPSTREAM_HOST_COMPARISON = re.compile(r'[!=]=\s*"api\.crossdesk\.cn"|"api\.crossdesk\.cn"\s*[!=]=')
+FORK_HOST_COMPARISON = re.compile(r'[!=]=\s*"crossdesk\.ecom\.io\.vn"|"crossdesk\.ecom\.io\.vn"\s*[!=]=')
+NATIVE_SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".mm"})
+
+
+@gate("signal-namespace", 27)
+def gate_signal_namespace(context):
+    """The fork's compiled-in signaling server stays the default, and native code agrees on it.
+
+    The desktop app signs routes and keys device IDs by (self_hosted, host, port), where a desktop
+    on its compiled-in server is not self-hosted. Upstream code tells that server apart by comparing
+    the host with api.crossdesk.cn, so after a sync the same comparison names the fork's default
+    custom: v1.7.11 mobile Windows unlock built ["signal", true, "crossdesk.ecom.io.vn", ...] while
+    the fork desktop signed ["signal", false, ...], and every unlock offer failed its signature.
+    Every native comparison with the upstream host must therefore also accept the fork host on the
+    same line, and the desktop default must stay the fork host.
+    """
+    root = context.root
+    report = []
+    path = root / SIGNAL_DEFAULT_SOURCE
+    if not path.is_file():
+        report.append(f"{SIGNAL_DEFAULT_SOURCE}: missing")
+    else:
+        hosts = SIGNAL_DEFAULT_HOST.findall(path.read_text(encoding="utf-8", errors="replace"))
+        if hosts != [FORK_SIGNAL_HOST]:
+            report.append(f"{SIGNAL_DEFAULT_SOURCE}: kDefaultSignalServerHost is {hosts or 'not defined'}, "
+                          f"expected {FORK_SIGNAL_HOST!r}")
+    scanned = 0
+    for path in repo_files(root):
+        name = relative(root, path)
+        if not name.startswith(("apps/", "libs/")) or path.suffix not in NATIVE_SOURCE_SUFFIXES:
+            continue
+        if not path.is_file():
+            continue
+        scanned += 1
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if UPSTREAM_SIGNAL_HOST not in text:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if UPSTREAM_HOST_COMPARISON.search(line) and not FORK_HOST_COMPARISON.search(line):
+                report.append(f"{name}:{number}: compares the signaling host with {UPSTREAM_SIGNAL_HOST} "
+                              f"only; the fork desktop treats {FORK_SIGNAL_HOST} as its compiled-in "
+                              "(not self-hosted) server")
+    if not scanned:
+        report.append("found no native sources under apps/ or libs/; repo_files is out of date")
+    return report
+
+
+# ---------------------------------------------------------------------------------------------
+# Class 28: a fork string the release gate looks for in every executable is split by the compiler.
+# ---------------------------------------------------------------------------------------------
+
+UPDATE_SOURCE_HEADER = "apps/desktop/src/updater/update_source.h"
+UPDATE_SOURCE_DEFINITIONS = "apps/desktop/src/updater/update_source.cpp"
+UPDATER_TARGETS = "apps/desktop/xmake/targets.lua"
+RELEASE_CONFORMANCE = "scripts/release/check_conformance.py"
+CXX_STRING_OR_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', re.S)
+UPDATER_CORE_BLOCK = re.compile(r'target\("updater_core"\)(.*?)(?=\n[ \t]*target\(|\Z)', re.S)
+FORK_PATH_PROBE = r"""
+#include <cstdio>
+#include <string>
+#include "updater/update_source.h"
+int main(int argc, char** argv) {
+  using namespace crossdesk::updater;
+  const std::string url = ReleaseAssetUrl(argc > 1 ? argv[1] : "1", "f.deb");
+  const std::string feed = std::string(kManifestOrigin) + kManifestPath;
+  const std::string page = kReleasePage;
+  std::printf("%s\n%s\n%s\n", url.c_str(), feed.c_str(), page.c_str());
+  return 0;
+}
+"""
+
+
+def string_literals(text):
+    """(line, value) of every plain string literal of a C++ source, comments skipped."""
+    found = []
+    for match in CXX_STRING_OR_COMMENT.finditer(text):
+        token = match.group(0)
+        if token.startswith('"'):
+            found.append((text.count("\n", 0, match.start()) + 1, token[1:-1]))
+    return found
+
+
+def fork_path_definitions(conformance):
+    """Name and literal of each fork path update_source.cpp must define, as the release gate expects."""
+    return {
+        "kManifestPath": conformance.FEED_PATH,
+        "kReleasePath": conformance.RELEASE_PATH,
+        "kReleasePage": "https://github.com" + conformance.RELEASE_PATH,
+    }
+
+
+def build_fork_path_probe(root, compiler, directory):
+    """Build FORK_PATH_PROBE with the flags of the Linux release; return (binary, None) or (None, error)."""
+    probe = Path(directory) / "fork_path_probe.cpp"
+    probe.write_text(FORK_PATH_PROBE, encoding="utf-8")
+    binary = Path(directory) / ("fork_path_probe.exe" if os.name == "nt" else "fork_path_probe")
+    command = [compiler, "-std=c++17", "-O3", "-w", "-ffunction-sections", "-fdata-sections",
+               f"-I{shell_path(root / 'apps/desktop/src')}", shell_path(probe),
+               shell_path(root / UPDATE_SOURCE_DEFINITIONS), "-o", shell_path(binary)]
+    command.append("-Wl,-dead_strip" if sys.platform == "darwin" else "-Wl,--gc-sections")
+    if os.name == "nt" and Path(compiler).name.lower().startswith("g++"):
+        command.append("-static")
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600)
+    if result.returncode != 0:
+        return None, "\n".join((result.stderr or result.stdout).strip().splitlines()[:25])
+    return binary, None
+
+
+@gate("fork-binary-strings", 28)
+def gate_fork_binary_strings(context):
+    """The fork's feed and release paths stay whole strings in every executable.
+
+    scripts/release/check_conformance.py refuses a release whose executables lack the fork's release
+    asset path (and, for the app, the feed path). With those paths as inline constexpr arrays in
+    update_source.h, the g++-10 of the Linux build rootfs (-O3, section garbage collection) built
+    each std::string from them with immediate stores, so the Linux crossdesk_updater of v1.7.11-1
+    held only pieces of /thuongtin/crossdesk/releases and the dry-run of the release stopped. GCC 15
+    on WSL does the same. The paths must therefore live in update_source.cpp only, as extern
+    arrays the using code cannot see into, and that file must be part of updater_core. Where a C++
+    compiler exists, a probe built with the Linux release flags must still hold both paths whole.
+    """
+    root = context.root
+    report = []
+    try:
+        conformance = load_repo_module(root, RELEASE_CONFORMANCE)
+    except (OSError, SyntaxError) as error:
+        return [f"{RELEASE_CONFORMANCE}: cannot load ({error})"]
+    expected = fork_path_definitions(conformance)
+    fork_paths = (conformance.FEED_PATH, conformance.RELEASE_PATH)
+
+    header = root / UPDATE_SOURCE_HEADER
+    definitions = root / UPDATE_SOURCE_DEFINITIONS
+    if not header.is_file() or not definitions.is_file():
+        return [f"{name}: missing" for name, path in ((UPDATE_SOURCE_HEADER, header),
+                                                     (UPDATE_SOURCE_DEFINITIONS, definitions))
+                if not path.is_file()]
+    header_text = CXX_STRING_OR_COMMENT.sub(
+        lambda match: match.group(0) if match.group(0).startswith('"') else " ",
+        header.read_text(encoding="utf-8", errors="replace"))
+    definition_text = definitions.read_text(encoding="utf-8", errors="replace")
+    for name, value in expected.items():
+        declaration = re.compile(rf"(?m)^[ \t]*extern[ \t]+const[ \t]+char[ \t]+{name}[ \t]*\[[ \t]*\][ \t]*;")
+        if not declaration.search(header_text):
+            report.append(f"{UPDATE_SOURCE_HEADER}: does not declare extern const char {name}[]; the "
+                          "release gate needs it whole in the executable, so define it in "
+                          f"{UPDATE_SOURCE_DEFINITIONS}")
+        definition = re.compile(
+            rf'(?m)^[ \t]*extern[ \t]+const[ \t]+char[ \t]+{name}[ \t]*\[[ \t]*\][ \t]*=\s*"((?:\\.|[^"\\\n])*)"\s*;')
+        literals = definition.findall(definition_text)
+        if literals != [value]:
+            report.append(f"{UPDATE_SOURCE_DEFINITIONS}: {name} is {literals or 'not defined'}, "
+                          f"expected [{value!r}] to match {RELEASE_CONFORMANCE}")
+
+    scanned = 0
+    for path in repo_files(root):
+        name = relative(root, path)
+        if (not name.startswith(("apps/", "libs/")) or path.suffix not in NATIVE_SOURCE_SUFFIXES
+                or "/tests/" in name or name == UPDATE_SOURCE_DEFINITIONS or not path.is_file()):
+            continue
+        scanned += 1
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not any(fork_path in text for fork_path in fork_paths):
+            continue
+        for number, value in string_literals(text):
+            if any(fork_path in value for fork_path in fork_paths):
+                report.append(f"{name}:{number}: holds the fork path {value!r} as a literal; the "
+                              "compiler may build strings from it with immediate stores and leave only "
+                              f"pieces in the executable. Use the extern arrays of {UPDATE_SOURCE_HEADER}")
+    if not scanned:
+        report.append("found no native sources under apps/ or libs/; repo_files is out of date")
+
+    targets = root / UPDATER_TARGETS
+    block = UPDATER_CORE_BLOCK.search(targets.read_text(encoding="utf-8")) if targets.is_file() else None
+    if not block:
+        report.append(f"{UPDATER_TARGETS}: target updater_core not found")
+    elif f'"{UPDATE_SOURCE_DEFINITIONS}"' not in block.group(1):
+        report.append(f"{UPDATER_TARGETS}: updater_core does not build {UPDATE_SOURCE_DEFINITIONS}")
+
+    compiler = find_cxx()
+    if not compiler:
+        context.note("fork-binary-strings: no C++ compiler, the probe binary was not built")
+        return report
+    with tempfile.TemporaryDirectory(prefix="crossdesk-verify-probe-") as directory:
+        binary, error = build_fork_path_probe(root, compiler, directory)
+        if error:
+            report.append(f"cannot build the fork path probe: {error}")
+            return report
+        data = binary.read_bytes()
+        for fork_path in fork_paths:
+            if fork_path.encode("ascii") not in data:
+                report.append(f"fork path probe built by {Path(compiler).name} with the Linux release flags "
+                              f"lacks the whole string {fork_path}")
+    return report
 
 
 # ---------------------------------------------------------------------------------------------

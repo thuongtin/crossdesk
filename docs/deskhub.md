@@ -19,6 +19,7 @@ Thành viên, nhóm, thứ tự và bố cục cửa sổ được giữ. Sau kh
 - Kéo đường phân cách lưới để điều chỉnh đồng bộ kích thước thẻ.
 - Kéo thiết bị lên thiết bị khác để đổi chỗ; kéo đến mép trái/phải cửa sổ hoặc nút lật trang và dừng một chút để chuyển qua trang.
 - Bật **Chế độ thu gọn** để ẩn tên và thanh công cụ quản lý; toàn màn hình mở rộng vùng hình ảnh.
+- Trong lưới, hình thu nhỏ và chế độ phóng to chỉ xem, bạn thấy được con trỏ chuột của từng máy. Với máy nhiều màn hình, con trỏ chỉ hiện trên màn hình đang có chuột.
 - Nhấn hình ảnh để vào chế độ phóng to chỉ xem. Hình thu nhỏ phía trên dùng chuyển thiết bị, thanh phân cách giữa dùng chỉnh kích thước hình thu nhỏ và hình chính.
 
 ## Tiếp quản và nhả điều khiển

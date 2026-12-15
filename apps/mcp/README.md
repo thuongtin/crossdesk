@@ -196,6 +196,7 @@ Thao tác cụ thể tùy quyền thiết bị, quyền hệ thống từ xa và
 | --- | --- |
 | Tạm dừng thao tác Agent | Nhấn **Tạm dừng Agent**; khi cần tiếp tục, chính bạn nhấn **Tiếp tục Agent** |
 | Tự thao tác máy từ xa | Mở **Tùy chọn phiên → Tiếp quản thủ công**, xong nhấn **Trả lại Agent** |
+| Đảo chiều cuộn lên/xuống | Sau khi tiếp quản thủ công, mở **Tùy chọn phiên → Đảo chiều cuộn**. Thiết bị đã lưu sẽ nhớ cài đặt này, kết nối tạm thời chỉ áp dụng cho lần này. Cuộn ngang và lệnh cuộn của Agent không thay đổi |
 | Nghe âm thanh từ xa | Mở **Tùy chọn phiên → Phát âm thanh**, chỉnh âm lượng theo nhu cầu |
 | Phóng to hình ảnh | Mở **Tùy chọn phiên → Phóng to hình ảnh** |
 | Kết thúc phiên từ xa | Mở **Tùy chọn phiên → Ngắt kết nối** hoặc nhờ Agent ngắt |
@@ -239,6 +240,14 @@ Gỡ cài đặt không xóa cấu hình thiết bị và thông tin xác thực
 | Báo `serverName ... already in use` | Kiểm tra cài đặt/cấu hình dịch vụ CrossDesk trùng, chỉ bật một phiên bản |
 | Báo `NATIVE_PACKAGE_MISSING` hoặc `NATIVE_PROTOCOL_MISMATCH` | Cài lại gói đầy đủ đúng nền tảng trong bảng; chạy nguồn thì kiểm tra [cấu hình chương trình native](DEVELOPMENT.md#chạy-từ-mã-nguồn) |
 | Vì sao không tự kết nối lại | Bật “Tự khôi phục khi mất kết nối” theo nhu cầu trong **Chi tiết phiên**; cần quyền tự kết nối đã lưu và thông tin xác thực khả dụng, chủ động ngắt không kích hoạt khôi phục |
+
+### Lỗi kết nối ở bước đăng ký
+
+Bên điều khiển Linux đăng ký mà không cần màn hình cục bộ, card âm thanh, Xvfb hay `DISPLAY`. Chương trình native cần glibc, libstdc++, zlib và chứng chỉ CA hệ thống dùng được; phiên bản thư viện chạy cụ thể xem `build-info.json` trong gói nền tảng. `doctor --json` chỉ báo khả năng của máy này, không kết nối signaling server. Máy được điều khiển vẫn cần desktop để ghi hình.
+
+Signaling server tự triển khai có thể điền tên miền, địa chỉ IPv4 hoặc IPv6. Dùng được cả `::1` lẫn `[::1]`; nên điền cổng riêng trong ô cổng. Gặp `invalid_network_proxy` thì kiểm tra `CROSSDESK_NETWORK_PROXY` và cài đặt xác thực proxy. Gặp `resource_exhausted` thì kiểm tra tiến trình hoặc container chạy MCP có tạo được luồng không, cùng bộ nhớ khả dụng và giới hạn file descriptor.
+
+Nhật ký phiên mặc định nằm ở `~/.config/crossdesk/mcp/logs/<ID phiên>/transport.log`. Khi dùng thư mục cấu hình tùy chỉnh, hãy tìm `logs` trong thư mục đó. Nếu gặp `diagnostics_initialization_failed`, kiểm tra quyền ghi thư mục và dung lượng đĩa. `media_initialization_failed` của bản cũ có thể ứng với nhiều lỗi khởi động khác nhau, xem [khắc phục sự cố CLI](../cli/docs/terminal-client.md#khắc-phục-sự-cố-và-giới-hạn).
 
 Nếu vẫn lỗi, hãy báo cho quản trị viên CrossDesk, nêu hệ thống cục bộ và từ xa, phiên bản Codex / DSH, nguồn gói cài, lỗi và bước tái hiện. Không đính kèm mật khẩu thiết bị hoặc địa chỉ trang có thông tin ghép nối.
 

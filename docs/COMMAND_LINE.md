@@ -7,7 +7,7 @@ Tài liệu này mô tả những thao tác chạy được ngay trên máy tín
 | Việc cần làm | Windows | macOS | Console headless trên Linux |
 | --- | --- | --- | --- |
 | Đổi mật khẩu kết nối ID | Không có tham số dòng lệnh. Trong cửa sổ chính, ở “Màn hình máy này”, nhấn nút bút chì cạnh mật khẩu | Giống Windows | Dùng `password` để nhập thủ công, hoặc `random` để tạo ngẫu nhiên |
-| Chuyển sang máy chủ signaling tự dựng | Không có tham số dòng lệnh. Mở **Cài đặt → Chung → Cấu hình máy chủ self-host** | Giống Windows | Dùng `settings set` để cấu hình `server_host`, `server_port` và `self_hosted` |
+| Chuyển sang máy chủ signaling tự dựng | Không có tham số dòng lệnh. Mở **Cài đặt → Chung → Signaling server** | Giống Windows | Nhập `server list` để xem danh sách, dùng `server use` để chuyển |
 | Đổi cách relay của kết nối ID | Không có tham số dòng lệnh. Đổi trong nhóm Kết nối mạng ở **Cài đặt → Chung** | Giống Windows | `settings set turn <off\|auto\|udp\|tcp\|relay>` |
 | Xem ID thiết bị, mật khẩu và trạng thái trực tuyến | Xem trong cửa sổ chính. Khi đã cấu hình chế độ không giám sát, quản trị viên cũng có thể chạy `CrossDesk.exe --unattended-status` | Xem trong cửa sổ chính | `status` |
 | Kiểm tra dịch vụ Windows bằng script | `crossdesk_service.exe --ping` hoặc `--status`, đọc JSON từ đầu ra chuẩn | Không áp dụng | Không áp dụng |
@@ -28,14 +28,18 @@ Chạy `crossdesk --headless` bằng chính người dùng chạy CrossDesk, ho�
 | --- | --- |
 | `status` | Xem ID thiết bị, trạng thái trực tuyến và mật khẩu kết nối ID hiện tại |
 | `settings show` | Xem cài đặt |
-| `settings set server_host <địa-chỉ>` | Đặt địa chỉ máy chủ signaling tự dựng |
-| `settings set server_port <cổng>` | Đặt cổng, trong khoảng 1–65535 |
+| `server list` / `server status` | Xem danh sách máy chủ, máy chủ hiện tại hoặc trạng thái chuyển đổi; không hiển thị mật khẩu |
+| `server use rd.example.com:443/team` / `server use public` | Lưu và chuyển sang máy chủ tự dựng, hoặc quay về dịch vụ công cộng |
+| `server reuse <điểm-cuối> <ID-cũ>` / `server new <điểm-cuối> <ID-cũ>` | Theo lời nhắc xác nhận, đăng nhập bằng ID cũ hoặc đăng ký ID mới. Chỉ gửi ID cũ tới điểm cuối đã cấp ID đó |
+| `server cancel` | Hủy lần chuyển hiện tại |
+| `settings set server_host <địa-chỉ>` | Đặt sẵn địa chỉ máy chủ tự dựng khi đang dùng máy chủ công cộng |
+| `settings set server_port <cổng>` | Đặt sẵn cổng khi đang dùng máy chủ công cộng, trong khoảng 1–65535 |
 | `settings set self_hosted <on\|off>` | Sau khi điền địa chỉ và cổng, dùng `on` để bật máy chủ tự dựng, `off` để quay về máy chủ công cộng |
 | `settings set turn <off\|auto\|udp\|tcp\|relay>` | `relay` chỉ dùng relay do máy chủ cung cấp; `udp`, `tcp` cố định giao thức tương ứng, `auto` cho phép kết nối trực tiếp, `off` tắt relay. Có hiệu lực từ lần kết nối từ xa tiếp theo |
 | `password` / `random` | Nhập mật khẩu mới gồm 6 chữ cái tiếng Anh hoặc chữ số, hoặc tạo mật khẩu ngẫu nhiên, rồi gửi lên máy chủ signaling |
 | `help` / `quit` | Xem danh sách lệnh hoặc thoát chương trình |
 
-Trước khi đổi cài đặt kết nối, hãy kết thúc phiên từ xa và chờ lần đổi mật khẩu đang chạy hoàn tất. Bật máy chủ tự dựng hoặc đổi địa chỉ, cổng của máy chủ đang dùng sẽ khiến ứng dụng kết nối lại. Mật khẩu mới chỉ có hiệu lực sau khi máy chủ xác nhận, sau đó ứng dụng kết nối lại. Khi chạy không tương tác, đầu ra trạng thái ẩn mật khẩu dạng rõ. Ví dụ đầy đủ xem ở [hướng dẫn console headless trên Linux](HEADLESS.md#console-dòng-lệnh).
+Trước khi đổi cài đặt kết nối, hãy kết thúc phiên từ xa và chờ lần đổi mật khẩu đang chạy hoàn tất. Khi chuyển giữa các máy chủ tự dựng, hãy dùng `server use` để gửi đầy đủ điểm cuối trong một lần. Mật khẩu mới chỉ có hiệu lực sau khi máy chủ xác nhận, sau đó ứng dụng kết nối lại. Khi chạy không tương tác, đầu ra trạng thái ẩn mật khẩu dạng rõ. Ví dụ đầy đủ xem ở [hướng dẫn console headless trên Linux](HEADLESS.md#console-dòng-lệnh).
 
 ## Dịch vụ Windows, chế độ không giám sát và bảo trì driver
 
@@ -55,6 +59,10 @@ if ($reply.ok -ne $true) {
 `ping` thành công chỉ cho biết dịch vụ trên máy này phản hồi được yêu cầu. Muốn xem trạng thái trực tuyến và thông tin kết nối của máy không giám sát, hãy chạy `.\CrossDesk.exe --unattended-status` trong terminal quyền quản trị. Đầu ra có thể chứa ID thiết bị, chế độ của tiến trình chủ và mật khẩu kết nối dạng rõ, nên tránh ghi vào nhật ký triển khai. Các tham số dịch vụ và không giám sát của `CrossDesk.exe` gắn lại đầu ra vào console.
 
 ### Lệnh quản trị
+
+Trình cài đặt Windows gọi thẳng `crossdesk_service.exe --install` để đăng ký dịch vụ. Lệnh này dùng cùng quy trình đăng ký với `CrossDesk.exe --service-install`, trả về 0 khi thành công và mã lỗi Windows khi thất bại. Việc đăng ký không khởi động dịch vụ và không đổi tùy chọn tự khởi động cùng máy.
+
+Nếu trình cài đặt báo đăng ký dịch vụ thất bại, hãy ghi lại mã thoát và bước lỗi trong chi tiết cài đặt. Bản cài đặt còn thử ghi kết quả vào `%LOCALAPPDATA%\CrossDesk\logs\crossdesk-service-cli.log` của tài khoản chạy cài đặt. Nếu chương trình đăng ký không khởi động được thì có thể không có nhật ký này.
 
 | Tham số của `CrossDesk.exe` | Tác dụng và điều kiện |
 | --- | --- |

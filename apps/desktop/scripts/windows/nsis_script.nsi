@@ -116,6 +116,8 @@ Var UpdateMode
 Var ExistingInstall
 Var DriverSetupResult
 Var UnattendedBeforeInstall
+; Why service registration failed, shown before the repair instructions.
+Var ServiceFailure
 Var InstallFailureCode
 Var PurgeCheckbox
 Var PurgeLocalData
@@ -660,19 +662,25 @@ Function RegisterInstalledService
     IfFileExists "$INSTDIR\crossdesk_service.exe" 0 missing_service_binary
     IfFileExists "$INSTDIR\crossdesk_session_helper.exe" 0 missing_service_binary
 
+    ; Register without loading the GUI and media runtime. Keep the command's
+    ; output in the installer details even if it cannot open the user log.
     DetailPrint "$(CD_RegisteringService)"
-    ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" --service-install' $0
-    ${If} ${Errors}
-    ${OrIf} $0 != 0
-        DetailPrint "$(CD_RegisterServiceFailed)"
-        ${If} $UnattendedBeforeInstall = 1
-            Call FailUnattendedUpgrade
-        ${EndIf}
-        MessageBox MB_ICONSTOP|MB_OK "$(CD_RegisterServiceFailed)" /SD IDOK
-        Abort
+    nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --install'
+    Pop $0
+    StrCmp $0 "0" registered
+    ${If} $0 == "error"
+        StrCpy $ServiceFailure "$(CD_ServiceLaunchFailed)"
+    ${Else}
+        StrCpy $ServiceFailure "$(CD_RegisterServiceFailed)$\r$\n$LOCALAPPDATA\CrossDesk\logs\crossdesk-service-cli.log"
     ${EndIf}
+    DetailPrint "$ServiceFailure"
+    ${If} $UnattendedBeforeInstall = 1
+        Call FailUnattendedUpgrade
+    ${EndIf}
+    MessageBox MB_ICONSTOP|MB_OK "$ServiceFailure$\r$\n$(CD_InstallAborted)" /SD IDOK
+    Abort
 
+registered:
     DetailPrint "$(CD_ServiceRegistered)"
     Return
 
@@ -682,8 +690,13 @@ missing_service_binary:
 FunctionEnd
 
 Function FailUnattendedUpgrade
+    ; A failed registration explains its cause before the repair instructions.
     DetailPrint "$(CD_ServiceUpgradeIncompleteLog)"
-    MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceUpgradeIncomplete)$\r$\n$INSTDIR\${REPAIR_FILENAME}" /SD IDOK
+    ${If} $ServiceFailure == ""
+        MessageBox MB_ICONSTOP|MB_OK "$(CD_ServiceUpgradeIncomplete)$\r$\n$INSTDIR\${REPAIR_FILENAME}" /SD IDOK
+    ${Else}
+        MessageBox MB_ICONSTOP|MB_OK "$ServiceFailure$\r$\n$(CD_ServiceUpgradeIncomplete)$\r$\n$INSTDIR\${REPAIR_FILENAME}" /SD IDOK
+    ${EndIf}
     StrCpy $InstallFailureCode 42
     SetErrorLevel 42
     Abort

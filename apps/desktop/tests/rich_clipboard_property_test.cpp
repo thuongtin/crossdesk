@@ -754,11 +754,117 @@ void TestImages(std::mt19937& random) {
 }
 
 
+// S2 on native Wayland (ClipboardController::RichChangeMarker): the SDL watch counts other
+// applications' copies and skips this process's own writes, which only the revision records.
+// Found by Devin Review on https://github.com/thuongtin/crossdesk/pull/58: with the watch counter
+// alone, a password copied in CrossDesk during a transfer was overwritten when the bundle landed.
+void TestWatchedMarker() {
+  // Transfer starts after an earlier remote write (watch 3, 10 unwatched changes then).
+  const uint64_t last_remote = rc::WatchedChangeMarker(3, 10);
+  const uint64_t start = rc::WatchedChangeMarker(3, 11);
+  // Copy Password (SetLocalTextWithoutSync): the watch skips it, RecordLocalText counts it unwatched.
+  CHECK(rc::LocalCopyIsNewer(start, rc::WatchedChangeMarker(3, 12), last_remote),
+        "S2 a Wayland copy made in CrossDesk during a transfer is newer than the transfer");
+  // Another application copies; the watch counts it before HandleLocalUpdate samples it.
+  CHECK(rc::LocalCopyIsNewer(start, rc::WatchedChangeMarker(4, 11), last_remote),
+        "S2 a Wayland copy counted only by the watch is newer than the transfer");
+  CHECK(!rc::LocalCopyIsNewer(start, start, last_remote),
+        "S2 an unchanged Wayland clipboard accepts the transfer");
+  CHECK(!rc::LocalCopyIsNewer(last_remote, start, start),
+        "S2 the previous remote write on Wayland does not block the next bundle of the same peer");
+  std::mt19937_64 random(20261215);
+  for (int i = 0; i < 20000; ++i) {
+    const uint64_t watch = random() % (uint64_t(1) << 32), revision = random() % (uint64_t(1) << 32);
+    const uint64_t other_watch = (watch + 1 + random() % 1000) % (uint64_t(1) << 32);
+    const uint64_t other_revision = (revision + 1 + random() % 1000) % (uint64_t(1) << 32);
+    if (rc::WatchedChangeMarker(watch, revision) == rc::WatchedChangeMarker(other_watch, revision) ||
+        rc::WatchedChangeMarker(watch, revision) == rc::WatchedChangeMarker(watch, other_revision)) {
+      CHECK(false, "S2 a Wayland marker changes when either the watch or the unwatched count advances");
+      break;
+    }
+  }
+}
+
+// PR 58 Devin: on native Wayland the watch counts another application's copy when SDL queues its
+// event, before HandleLocalUpdate samples it. A transfer whose first chunk lands in between is the
+// newer copy and must be written; a password copied in CrossDesk after that chunk must still win.
+void TestWatchLateSample() {
+  std::mt19937 random(20261215), race_random(20261216);
+  sim::sim_random = &random;
+  sim::sim_race_random = &race_random;
+  sim::sim_next_tag = nullptr;
+  sim::sim_busy_percent = 0;
+  enum class Then { kNothing, kPassword, kDeviceId, kDeviceIdFirst };
+  for (const auto then : {Then::kNothing, Then::kPassword, Then::kDeviceId, Then::kDeviceIdFirst}) {
+    context_label = then == Then::kPassword ? "Wayland password copied after the first chunk"
+                    : then == Then::kDeviceId ? "Wayland device ID copied after the first chunk"
+                    : then == Then::kDeviceIdFirst ? "Wayland device ID copied before the first chunk"
+                                                   : "Wayland copy sampled after the first chunk";
+    sim::World world;
+    uint32_t next_tag = 0;
+    for (int i = 0; i < 2; ++i) {
+      auto& machine = world.machines[i];
+      machine.counter = false;
+      machine.watch = i == 1;
+      machine.controlling = i == 0;
+      machine.peer_formats = rc::kKnownFormats;
+      machine.clip = sim::Clip{"baseline " + std::to_string(i), {}, {}};
+      sim::Sample(world, i, sim::Update::kCheck);
+    }
+    world.machines[0].channels.SetSupport(sim::kRemote, true, true);
+    auto& sender = world.machines[0];
+    auto& receiver = world.machines[1];
+    // The receiver copies first: the watch counts it now, the UI samples it later. A device ID
+    // copied in CrossDesk is counted by CopyText instead, and its sample must not count it again.
+    if (then == Then::kDeviceIdFirst) sim::InAppCopy(world, 1, next_tag);
+    else sim::UserCopy(world, 1, random, next_tag, true);
+    const auto local = receiver.clip;
+    sender.clip = sim::Clip{"remote paragraph", "<p><b>remote</b> paragraph</p>", {}};
+    sender.copies.push_back({sender.clip, ""});
+    ++sender.user_copies;
+    sender.external_pending = true;
+    sim::Sample(world, 0, sim::Update::kExternal);
+    for (int round = 0; round < 100 && !receiver.pending; ++round) {
+      sim::Pump(world, 0, random);
+      while (!world.wire[0].empty()) sim::Deliver(world, 0);
+    }
+    CHECK(receiver.pending && (then == Then::kDeviceIdFirst ? receiver.check_pending
+                                                            : receiver.pending_start.unsampled),
+          "the transfer's first chunk arrives after the local copy and before its sample");
+    if (then == Then::kPassword) sim::OwnCopy(world, 1, next_tag);
+    // The watched copy is still unsampled, so the sample that finds the device ID sees the watch
+    // advanced since the previous one and must not take the ID for that copy (PR 58 Devin).
+    if (then == Then::kDeviceId) sim::InAppCopy(world, 1, next_tag);
+    const auto copied = receiver.clip;
+    const auto applied = sim::stats.rich_applied;
+    sim::Apply(world, 1);
+    if (then == Then::kPassword) {
+      CHECK(receiver.clip == copied && sim::stats.rich_applied == applied,
+            "S2 a password copied in CrossDesk after the first chunk keeps the clipboard");
+    } else if (then == Then::kDeviceId) {
+      CHECK(receiver.clip == copied && sim::stats.rich_applied == applied,
+            "S2 a device ID copied in CrossDesk after the first chunk keeps the clipboard");
+    } else if (then == Then::kDeviceIdFirst) {
+      CHECK(!(receiver.clip == local) && receiver.clip.html == sender.clip.html &&
+                sim::stats.rich_applied == applied + 1,
+            "S7 a Wayland transfer newer than a device ID copied in CrossDesk is written");
+    } else {
+      CHECK(!(receiver.clip == local) && receiver.clip.html == sender.clip.html &&
+                sim::stats.rich_applied == applied + 1,
+            "S7 a Wayland transfer newer than a copy sampled late is written");
+    }
+  }
+  sim::sim_busy_percent = 5;
+  context_label.clear();
+}
+
 void TestSync() {
   CHECK(rc::SameCopy(7, 7, "a", std::nullopt) && !rc::SameCopy(7, 8, "a", std::string("a")) &&
             rc::SameCopy(0, 0, "a", std::string("a")) && !rc::SameCopy(0, 0, "a", std::string("b")) &&
             !rc::SameCopy(0, 0, "a", std::nullopt),
         "S6 SameCopy trusts the counter where there is one, otherwise the text read again");
+  TestWatchedMarker();
+  TestWatchLateSample();
   for (uint32_t seed = 1; seed <= 400; ++seed) sim::RunSeed(seed);
   context_label.clear();
   const auto& stats = sim::stats;
@@ -769,11 +875,14 @@ void TestSync() {
             << " windowed=" << stats.windowed << " linux_limit=" << stats.exempt
             << " linux_machines=" << stats.linux_seeds << " old_peer_seeds=" << stats.old_peer_seeds
             << " busy_samples=" << stats.busy << " mid_sample_copies=" << stats.mid_sample_copies
-            << " resampled=" << stats.resampled << "\n";
+            << " resampled=" << stats.resampled << " wayland_machines=" << stats.wayland_seeds
+            << " wayland_late_samples=" << stats.late_samples << " own_copies=" << stats.own_copies
+            << " in_app_copies=" << stats.in_app_copies << "\n";
   // Mô phỏng phải thật sự đi qua các nhánh khó, nếu không thì "pass" không chứng minh gì.
   CHECK(stats.rich_applied && stats.legacy_applied && stats.dropped_newer_local && stats.aborted &&
             stats.cancels && stats.superseded && stats.windowed && stats.linux_seeds &&
-            stats.old_peer_seeds && stats.busy && stats.mid_sample_copies && stats.resampled,
+            stats.old_peer_seeds && stats.busy && stats.mid_sample_copies && stats.resampled &&
+            stats.wayland_seeds && stats.late_samples && stats.own_copies && stats.in_app_copies,
         "simulation covers every branch");
 }
 

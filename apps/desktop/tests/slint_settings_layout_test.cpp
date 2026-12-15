@@ -534,8 +534,9 @@ bool VerifyManageNames() {
 const std::vector<RowProbe>& RowProbes() {
   static const std::vector<RowProbe> probes = {
       // Hai nút đầu mở hộp thoại riêng nên không kiểm Escape trên Settings.
-      {"self-hosted Edit", 0, 60.0f,
-       [](crossdesk::ui::MainWindow& main) { main.set_self_hosted_enabled(true); }, nullptr},
+      // The server row has no switch of its own: Force relay right above it is the anchor.
+      {"signal server Manage", 1, kToggleInset,
+       [](crossdesk::ui::MainWindow& main) { main.set_force_relay_enabled(true); }, nullptr},
       {"trusted devices Manage", 1, kToggleInset,
        [](crossdesk::ui::MainWindow& main) { main.set_trusted_devices_only(true); }, nullptr},
       // Hai hàng chỉ có trên một nền tảng, nằm ngay dưới hàng thiết bị tin cậy: quyền

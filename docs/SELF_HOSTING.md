@@ -44,19 +44,18 @@ sudo docker compose ps
 
 Khi dùng chứng chỉ tự ký, trước hết nhập chứng chỉ gốc trên cả hai bên theo [các bước tin cậy chứng chỉ](#3-cấu-hình-tin-cậy-chứng-chỉ), rồi kiểm tra trạng thái kết nối.
 
-1. Ngắt các phiên hiện có, nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính.
-2. Cuộn xuống trong danh sách cài đặt, nhấn nút **Chỉnh sửa** ở hàng **Cấu hình máy chủ self-host**.
-3. Nhập **Địa chỉ máy chủ**, **Cổng dịch vụ signaling**, nhấn “Xác nhận”. Địa chỉ hỗ trợ tên máy hoặc IP (như `my-server.example.com`), địa chỉ signaling có đường dẫn (như `my-server.example.com/signal-path`) hoặc URL `https://` / `wss://`. Cổng được ghi rõ trong URL được ưu tiên; nếu không, dùng cổng dịch vụ signaling nhập riêng. Mọi kết nối đều dùng WSS; địa chỉ có đường dẫn cần proxy ngược chuyển tiếp đường dẫn đó đến dịch vụ WebSocket signaling, địa chỉ trang web thông thường không thể dùng trực tiếp cho kết nối signaling.
-4. Trở về cửa sổ cài đặt, bật công tắc bên phải **Cấu hình máy chủ self-host** rồi nhấn “Lưu”.
-5. Cấu hình giống nhau trên máy điều khiển và máy được điều khiển. Chờ cả hai bên hiển thị “Đã kết nối máy chủ”, rồi dùng ID hiện hiển thị trên máy được điều khiển để kết nối.
+1. Mở **Cài đặt → Chung → Signaling server** trong cửa sổ chính hoặc DeskHub, nhấn **Quản lý → Thêm**.
+2. Nhập tên (không bắt buộc), địa chỉ máy chủ và cổng signaling. Có thể nhập tên miền, IP, địa chỉ có đường dẫn hoặc URL HTTPS/WSS. Cổng ghi rõ trong địa chỉ được ưu tiên, ví dụ `wss://rd.example.com:443/team`. Ứng dụng luôn kết nối qua WSS; proxy ngược phải chuyển tiếp đường dẫn đó đến dịch vụ signaling.
+3. Lưu mục, quay lại cài đặt và chọn máy chủ đích, rồi nhấn **Lưu** ở cửa sổ cài đặt bên ngoài. Chỉ thêm mục thì chưa kết nối. Hủy cửa sổ cài đặt bên ngoài sẽ bỏ các thay đổi trong danh sách.
+4. Máy điều khiển và máy được điều khiển phải chọn cùng một máy chủ. Hãy kết thúc phiên điều khiển từ xa và hoàn tất đổi mật khẩu trước khi chuyển. Nếu xác thực với máy chủ mới thất bại, ứng dụng sẽ thử khôi phục kết nối cũ.
 
-Địa chỉ và cổng được lưu cùng nhau khi xác nhận cài đặt cuối cùng; nếu định dạng không hợp lệ hoặc lưu thất bại, nội dung nhập được giữ và lỗi được hiển thị.
+Mỗi máy chủ tự dựng lưu danh tính riêng của máy này. Khi chuyển về máy chủ mặc định hoặc một địa chỉ đã dùng trước đó, hãy kiểm tra ID ứng dụng hiển thị. Xóa một mục vẫn giữ thông tin xác thực và lịch sử; muốn xóa máy chủ đang dùng thì phải chuyển sang máy chủ khác trước.
 
-<p align="center">
-  <img src="images/desktop-self-hosted-zh.png" width="720" alt="Cài đặt self-host của ứng dụng Slint hiện tại: địa chỉ máy chủ và cổng signaling" />
-</p>
+### Nâng cấp từ phiên bản cũ
 
-Sau khi chuyển máy chủ, hãy kiểm tra lại ID máy này; danh tính thiết bị gắn với máy chủ, không nên áp dụng trực tiếp ID của dịch vụ cũ.
+ID self-host của phiên bản cũ không ghi địa chỉ máy chủ đã cấp ID. Chỉ chọn **Dùng ID cũ** khi chắc chắn máy chủ trong lời nhắc xác nhận đã cấp ID đó. Bạn cũng có thể đăng ký ID mới cho máy chủ đích hoặc hủy. Nếu cơ sở dữ liệu của cùng một địa chỉ đã được dựng lại, sau khi máy chủ từ chối ID cũ, bạn có thể thử lại hoặc đăng ký ID mới. Sau khi đăng ký mới thành công, máy điều khiển phải dùng ID và mật khẩu mới.
+
+Thiết bị không giám sát nên giữ sẵn một cách truy cập cục bộ hoặc dự phòng trước khi nâng cấp, và sao lưu đầy đủ [danh tính thiết bị](CONNECTIONS.md#backup). Khi không có giao diện tương tác, có thể tạo trước tệp `server-approval` trong thư mục bộ nhớ đệm của tiến trình thực sự đăng ký, chỉ tài khoản đó được đọc và ghi. Tệp chỉ có một dòng gồm ID cũ, một dấu cách và endpoint đã chuẩn hóa, ví dụ `123456789 rd.example.com:443/team`; không ghi mật khẩu. Tên máy viết thường, đường dẫn phân biệt chữ hoa chữ thường. Chỉ khi cả hai cùng khớp, ứng dụng mới dùng tệp này và thử đăng nhập. Tiến trình chủ chạy nền trên Windows dùng `%ProgramData%\CrossDeskUnattended\host`, Linux mặc định dùng `~/.cache/CrossDesk`. Khi chưa xác nhận, ứng dụng giữ thông tin xác thực cũ và chờ lựa chọn.
 
 ## 3. Cấu hình tin cậy chứng chỉ
 

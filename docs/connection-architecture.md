@@ -76,16 +76,20 @@ sequenceDiagram
     end
 ```
 
-1. `GuiRuntime::CreateConnectionPeer()` tạo MiniRTC Peer thường trú máy này, `MiniRtcInit()` kết nối signaling và đăng nhập. Khi điều khiển thiết bị khác, `ConnectTo()` tạo hoặc tái dùng `RemoteSession` và Peer điều khiển tương ứng; Peer phiên đó đăng nhập dưới danh tính `C-<ID-máy-này>`, dùng kết nối signaling riêng.
+1. Ở chế độ máy tính thông thường, `GuiRuntime::CreateConnectionPeer()` tạo MiniRTC Peer thường trú máy này, `MiniRtcInit()` kết nối signaling và đăng nhập. Khi điều khiển thiết bị khác, `ConnectTo()` tạo hoặc tái dùng `RemoteSession` và Peer điều khiển tương ứng; Peer phiên đó đăng nhập dưới danh tính `C-<ID-máy-này>`, dùng kết nối signaling riêng.
 2. Kết nối tương tác thường dò trực tuyến khi cần; kết nối nền DeskHub có thể xác định khả dụng trực tiếp từ kết quả Join. Nếu chưa có mật khẩu, hỏi bằng hộp thoại cục bộ trước, không gửi trước một yêu cầu mật khẩu rỗng.
-3. Từ v1.7.10, máy tính gọi `MiniRtcStartTrackedJoin(peer, "ID-đích@mật-khẩu", lần-thử, 30000)`; MiniRTC đặt chuỗi đó vào `transmission_id` của `join_transmission`, gửi qua WSS đến signaling và theo dõi tiến trình của đúng lần thử này. Nếu chưa đăng nhập xong, Join chờ kết quả đăng nhập.
+3. Từ v1.7.10, máy tính gọi `MiniRtcStartTrackedJoin(peer, "ID-đích@mật-khẩu", lần-thử, 30000)` để kết nối. Mô-đun signaling gửi `join_transmission` qua WSS, trong đó `transmission_id` là “ID-đích@mật-khẩu”. Khi máy chủ hỗ trợ xác nhận chuyển phát, thông điệp còn mang `request_id` của yêu cầu này. MiniRTC theo dõi tiến trình của đúng lần thử này. Nếu chưa đăng nhập xong, Join chờ kết quả đăng nhập.
 4. Thông báo tham gia từ máy chủ khiến máy được điều khiển khởi tạo offer, máy điều khiển trả answer; cả hai chuyển tiếp ICE candidate qua máy chủ. Máy chủ hỗ trợ giao thức mới cung cấp cấu hình ICE và thời hạn cho mỗi kết nối, ứng dụng vẫn giữ đường tương thích máy chủ cũ.
 5. Máy điều khiển là bên trả lời, nên MiniRTC chỉ báo trạng thái cho phiên này sau khi nhận offer; nếu máy được điều khiển không bao giờ gửi offer (ví dụ tiến trình của nó dừng ngay sau khi nhận Join), phiên sẽ không tự kết thúc. Vì vậy Join có theo dõi ghi nhận từng giai đoạn (chờ đăng nhập, đã gửi, máy đích đã nhận, đang thương lượng) với hạn chót 30 giây, và khung hình GUI gọi `PollPendingIdJoins()` mỗi giây để `PollIdJoin()` đọc giai đoạn bằng `MiniRtcPollTrackedJoin`. Quá hạn ở giai đoạn nào thì `join_error_` nhận lý do tương ứng (không đăng nhập được signaling, không có trả lời, máy đích nhận nhưng không bắt đầu kết nối), phiên bị đóng như khi người dùng bấm Hủy và hộp thoại hiện lý do kèm nút Thử lại. Đóng phiên thì `MiniRtcCancelTrackedJoin` hủy lần thử, nên trạng thái muộn của nó bị bỏ qua. Cơ chế này không tự đặt trạng thái Failed khi ICE còn chạy (`connection_status_protocol_test` chặn cách đó); `join_tracking_test` giữ các lời gọi trên. Thao tác kết nối nền của DeskHub vẫn có giới hạn 30 giây riêng trong `SyncGallery`.
 6. MiniRTC chọn trực tiếp hay relay theo cài đặt relay, khả năng máy từ xa và mạng. Dữ liệu không truyền qua WebSocket signaling. Ứng dụng máy tính hiện luôn yêu cầu SRTP; phiên ID native vẫn cho phép tương thích bản cũ ở phần 4.1, nên yêu cầu SRTP không có nghĩa cuối cùng mọi dữ liệu đều được mã hóa.
 
+Tiến trình chủ không giám sát trên Windows giữ phiên đăng nhập thiết bị qua `MiniRtcInitRegistration`. MiniRTC quản lý biên nhận chuyển phát, vé phiên và báo lại khi WSS kết nối lại. Mỗi lần cấp quyền nhận một `session_id` mới; tiến trình chủ dùng nó làm `epoch` của IPC và bỏ thông điệp của phiên cũ hoặc đường ống cũ. Đầu media gắn signaling qua `MiniRtcInitWithSignaling`, đầu đăng ký nhận trạng thái kết nối, đóng và trực tiếp hay relay qua `MiniRtcReportSessionEvent`.
+
+Trước khi đăng nhập hoặc khi màn hình máy tính chưa sẵn sàng, tiến trình chủ đảm nhận phiên. Khi GUI đã sẵn sàng, kết nối mới trước hết yêu cầu bất đồng bộ để GUI chuẩn bị đầu media, luồng signaling vẫn xử lý các thông điệp khác. Trong lúc chuẩn bị, thông điệp được giữ tạm theo thứ tự, tối đa 64 thông điệp và tổng 1 MiB. Khi GUI từ chối, ngắt kết nối, quá 800 mili giây chưa chuẩn bị xong hoặc hàng đợi vượt giới hạn, tiến trình chủ tiếp nhận lần thương lượng đó. Khi thông điệp mở đầu đã vào hàng đợi thành công, chỉ GUI thương lượng phiên đó. Phiên do tiến trình chủ đảm nhận giữ nguyên chủ sở hữu tới khi kết thúc.
+
 Dịch vụ chính thức và self-host dùng cùng đường xử lý, khác địa chỉ, tin cậy chứng chỉ và cấu hình triển khai. Cả hai đầu bắt buộc vào cùng dịch vụ. Trạng thái đăng nhập ID và kết nối dữ liệu điều khiển quản lý riêng, signaling có xử lý kết nối lại và phục hồi phiên; không thể coi mỗi lần signaling kết nối lại là tạo phiên điều khiển mới.
 
-Mã tương ứng: [quy trình kết nối máy tính](../apps/desktop/src/gui/runtime/connection_runtime.cpp), [Join có theo dõi](../deps/submodules/minirtc/src/pc/tracked_join.h), [khởi tạo Peer máy này](../apps/desktop/src/gui/runtime/gui_runtime.cpp), [đăng nhập và Join MiniRTC](../deps/submodules/minirtc/src/pc/peer_connection.cpp), [TLS signaling và kết nối lại](../deps/submodules/minirtc/src/ws/ws_client.cpp).
+Mã tương ứng: [quy trình kết nối máy tính](../apps/desktop/src/gui/runtime/connection_runtime.cpp), [Join có theo dõi](../deps/submodules/minirtc/src/signaling/tracked_join.h), [khởi tạo Peer máy này](../apps/desktop/src/gui/runtime/gui_runtime.cpp), [đăng nhập MiniRTC](../deps/submodules/minirtc/src/signaling/signaling_client.cpp), [thiết bị vào phiên, vé phiên và báo lại khi kết nối lại](../deps/submodules/minirtc/src/signaling/session_signaling.cpp), [TLS signaling và kết nối lại](../deps/submodules/minirtc/src/ws/ws_client.cpp).
 
 ## 3. Chế độ IP trực tiếp
 
@@ -274,7 +278,7 @@ Mã tương ứng: [giao thức và gói tin](../libs/wake), [nối vào phiên 
 flowchart TD
     UI["MainWindow / GuiApplication"] --> ID["GuiRuntime::ConnectTo"]
     UI --> IP["GuiRuntime::ConnectLan"]
-    ID --> Managed["MiniRtcInit / MiniRtcJoinConnection"]
+    ID --> Managed["MiniRtcInit / MiniRtcStartTrackedJoin"]
     IP --> LAN["LAN SessionManager / Transport"]
     LAN --> Direct["MiniRTC InitDirectPeer / StartDirectSession"]
     Managed --> Common["MiniRtcConnection / IceTransport / IceAgent"]

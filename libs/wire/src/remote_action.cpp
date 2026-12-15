@@ -136,6 +136,7 @@ void ResetHostInfo(HostInfo& info) {
   info.wayland_share_ended = false;
   info.supports_relative_mouse = false;
   info.supports_precise_wheel = false;
+  info.supports_side_buttons = false;
   info.supports_display_windows = false;
   info.supports_display_input = false;
   info.supports_separate_display_cursor = false;
@@ -149,6 +150,8 @@ void ResetHostInfo(HostInfo& info) {
   info.supports_chunked_clipboard_text = false;
   info.supports_clipboard_write_ack = false;
   info.supports_file_clipboard = false;
+  info.supports_clipboard_folders = false;
+  info.supports_clipboard_images = false;
   info.file_clipboard_version = 0;
   info.rich_clipboard_formats = 0;
   info.supports_capture_status = false;
@@ -508,6 +511,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_separate_display_cursor", action.i.supports_separate_display_cursor},
           {"supports_relative_mouse", action.i.supports_relative_mouse},
           {"supports_precise_wheel", action.i.supports_precise_wheel},
+          {"supports_side_buttons", action.i.supports_side_buttons},
           {"supports_deskhub_preview", action.i.supports_deskhub_preview},
           {"supports_deskhub_resolution", action.i.supports_deskhub_resolution},
           {"supports_deskhub_fps15", action.i.supports_deskhub_fps15},
@@ -517,11 +521,15 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_clipboard_write_ack", action.i.supports_clipboard_write_ack},
           {"supports_chunked_clipboard_text", action.i.supports_chunked_clipboard_text},
           {"supports_file_clipboard", action.i.supports_file_clipboard},
+          {"supports_clipboard_folders", action.i.supports_clipboard_folders},
+          {"supports_clipboard_images", action.i.supports_clipboard_images},
           {"file_clipboard_version", action.i.file_clipboard_version},
           {"rich_clipboard_formats", action.i.rich_clipboard_formats},
           {"supports_cursor_image", action.i.supports_cursor_image},
           {"supports_capture_status", action.i.supports_capture_status},
           {"supports_session_resume", action.i.supports_session_resume}};
+      if (action.prefers_ime_keys.has_value())
+        object["host_info"]["prefers_ime_keys"] = *action.prefers_ime_keys;
       if (action.lock_on_disconnect.has_value()) {
         object["host_info"]["lock_on_disconnect"] = *action.lock_on_disconnect;
         if (action.other_controllers_connected) object["host_info"]["other_controllers_connected"] = true;
@@ -613,7 +621,7 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.m.y = mouse.at("y").get<float>();
         output.m.s = mouse.at("s").get<int>();
         int64_t flag = 0;
-        if (!ReadInteger(mouse, "flag", MouseFlag::move, MouseFlag::wheel_horizontal, flag))
+        if (!ReadInteger(mouse, "flag", MouseFlag::move, MouseFlag::forward_up, flag))
           return false;
         output.m.flag = static_cast<MouseFlag>(flag);
         int64_t wheel_delta = 0;
@@ -883,6 +891,10 @@ bool RemoteAction::FromJson(const std::string& json_string,
         ResetHostInfo(output.i);
         owns_host_info = true;
         const auto& host_info_object = object.at("host_info");
+        output.prefers_ime_keys.reset();
+        if (auto it = host_info_object.find("prefers_ime_keys");
+            it != host_info_object.end() && it->is_boolean())
+          output.prefers_ime_keys = it->get<bool>();
         output.lock_on_disconnect.reset();
         if (auto it = host_info_object.find("lock_on_disconnect"); it != host_info_object.end() && it->is_boolean())
           output.lock_on_disconnect = it->get<bool>();
@@ -924,6 +936,7 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.i.display_windows_reported = host_info_object.contains("supports_display_windows");
         output.i.supports_display_windows = host_info_object.value("supports_display_windows", false);
         output.i.supports_precise_wheel = host_info_object.value("supports_precise_wheel", false);
+        output.i.supports_side_buttons = host_info_object.value("supports_side_buttons", false);
         output.i.supports_relative_mouse =
             host_info_object.value("supports_relative_mouse", false);
         output.i.supports_high_frame_rate =
@@ -970,6 +983,8 @@ bool RemoteAction::FromJson(const std::string& json_string,
             rich_formats != host_info_object.end() && rich_formats->is_number_unsigned()
                 ? uint32_t(rich_formats->get<uint64_t>() & rich_clipboard::kKnownFormats)
                 : 0;
+        output.i.supports_clipboard_folders = host_info_object.value("supports_clipboard_folders", false);
+        output.i.supports_clipboard_images = host_info_object.value("supports_clipboard_images", false);
         output.i.supports_cursor_image = host_info_object.value("supports_cursor_image", false);
         const std::string host_name =
             host_info_object.at("host_name").get<std::string>();
