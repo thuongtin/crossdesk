@@ -254,12 +254,45 @@ int main() {
     ok &= Expect(Contains(receive, "first?owner.RichChangeMarker(owner.LocalChangeCount()):0;"),
                  "a transfer must record the local change marker on its first chunk");
     // The SDL watch on native Wayland skips this process's own writes (Copy Password, remote
-    // writes), so the rich marker there must also carry the revision (PR 58 Devin).
+    // writes), so the rich marker there must also carry the changes the watch misses (PR 58 Devin).
     const auto marker = FunctionBody(controller, "uint64_t ClipboardController::RichChangeMarker(");
     ok &= Expect(Contains(marker, "if(!local_clipboard::ChangeCount())returnrich_clipboard::WatchedChangeMarker("
-                                  "sdl_clipboard_changes_.load(),clipboard_revision_.load());") &&
+                                  "sdl_clipboard_changes_.load(),unwatched_changes_.load());") &&
                      Contains(marker, "returnrich_clipboard::ChangeMarker(change,clipboard_revision_.load());"),
-                 "RichChangeMarker must carry the SDL watch counter and the revision on native Wayland");
+                 "RichChangeMarker must carry the SDL watch counter and the unwatched changes on native Wayland");
+    // The revision a sample adds for a copy the watch already counted must not move that marker
+    // again, or a transfer whose first chunk arrived between the copy and its sample is dropped
+    // (PR 58 Devin). Every return of HandleLocalUpdate settles it through CountUnwatched.
+    const auto guard = update.find("}count_unwatched{*this,clipboard_revision_.load(),"
+                                   "sampled_change_?sampled_change_:paused_text_.change};");
+    const std::string sync_check = "if(!sync_generation_.load())return;";
+    const auto first_return = update.find("return;");
+    ok &= Expect(first_return != std::string::npos && update.find(sync_check) + sync_check.size() ==
+                                                          first_return + 7 &&
+                     guard != std::string::npos && update.find("return;", first_return + 1) > guard &&
+                     Contains(update, "~CountUnwatched(){self.CountUnwatchedSample(revision,previous);}"),
+                 "HandleLocalUpdate must count unwatched changes on every return after the sync check");
+    const auto count = FunctionBody(controller, "void ClipboardController::CountUnwatchedSample(");
+    ok &= Expect(Contains(count, "if(clipboard_revision_.load()==revision)return;") &&
+                     Contains(count, "if(sdl_clipboard_changes_.load()&&previous&&sampled_change_&&"
+                                     "*sampled_change_!=*previous)return;#endif++unwatched_changes_;"),
+                 "a sample may skip the unwatched count only when the SDL watch advanced since the previous one");
+    // A revision bump outside HandleLocalUpdate (this process's own write, a file offer, a sync
+    // toggle) is a change the SDL watch never sees, so it must advance unwatched_changes_ too.
+    const auto update_start = controller.find("void ClipboardController::HandleLocalUpdate(");
+    const auto update_end = controller.find("\n}\n", update_start);
+    size_t bumps = 0, unpaired = 0;
+    for (const auto* source : {&controller, &rich, &files}) {
+      for (auto at = source->find("++clipboard_revision_;"); at != std::string::npos;
+           at = source->find("++clipboard_revision_;", at + 1)) {
+        if (source == &controller && at > update_start && at < update_end) continue;
+        ++bumps;
+        if (Squash(source->substr(at, 80)).rfind("++clipboard_revision_;++unwatched_changes_;", 0) != 0)
+          ++unpaired;
+      }
+    }
+    ok &= Expect(update_end != std::string::npos && bumps >= 3 && unpaired == 0,
+                 "every revision bump outside HandleLocalUpdate must also advance unwatched_changes_");
     ok &= Expect(!Contains(rich, "rc::ChangeMarker("),
                  "every rich transfer marker must come from RichChangeMarker");
     // Upstream v1.7.11 counts native Wayland copies with an SDL clipboard watch because the

@@ -105,11 +105,24 @@ uint64_t ClipboardController::LocalChangeCount() const {
 uint64_t ClipboardController::RichChangeMarker(uint64_t change) const {
 #if defined(__linux__) && !defined(__OHOS__)
   // Native Wayland, where Initialize counts copies with the SDL watch: that counter alone misses
-  // a password copied in CrossDesk while a transfer is under way.
+  // a password copied in CrossDesk while a transfer is under way, which unwatched_changes_ counts.
   if (!local_clipboard::ChangeCount())
-    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());
+    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), unwatched_changes_.load());
 #endif
   return rich_clipboard::ChangeMarker(change, clipboard_revision_.load());
+}
+
+void ClipboardController::CountUnwatchedSample(uint64_t revision,
+                                               [[maybe_unused]] std::optional<uint64_t> previous) {
+  if (clipboard_revision_.load() == revision) return;
+#if defined(__linux__) && !defined(__OHOS__)
+  // The watch advanced since the previous sample, so it counted the copy sampled here when SDL
+  // queued its event. Counting it again would move the marker of a transfer whose first chunk
+  // arrived after that copy but before this sample, and drop it as older (PR 58 Devin).
+  if (sdl_clipboard_changes_.load() && previous && sampled_change_ && *sampled_change_ != *previous)
+    return;
+#endif
+  ++unwatched_changes_;
 }
 
 ClipboardController::LocalVersion ClipboardController::CurrentLocalVersion() const {
@@ -162,6 +175,7 @@ void ClipboardController::SetSyncEnabled(bool enabled) {
 
   sync_generation_.store(0);
   ++clipboard_revision_;
+  ++unwatched_changes_;
   std::function<void(bool)> write;
   decltype(pending_reads_) reads;
   {
@@ -672,6 +686,7 @@ void ClipboardController::RecordLocalText(std::string text, uint64_t sequence) {
   last_text_ = std::move(text);
   last_rich_.reset();
   ++clipboard_revision_;
+  ++unwatched_changes_;  // The SDL watch skips this process's own writes.
   last_files_.clear(); last_image_ = {}; local_files_ = false;
   deferred_file_session_.reset();
   SendLocalFiles(true);
@@ -735,6 +750,14 @@ void ClipboardController::ApplyRemoteCopyNotices() {
 
 void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   if (!sync_generation_.load()) return;
+  // Settle on every return whether a revision this sample advances is a change the watch missed.
+  struct CountUnwatched {
+    ClipboardController& self;
+    uint64_t revision;
+    std::optional<uint64_t> previous;
+    ~CountUnwatched() { self.CountUnwatchedSample(revision, previous); }
+  } count_unwatched{*this, clipboard_revision_.load(),
+                    sampled_change_ ? sampled_change_ : paused_text_.change};
   read_interrupted_ = false;
   ApplyRemoteCopyNotices();
   if (kPollClipboardContents && update == LocalUpdate::ExternalChange && !LocalChangeCount()) {

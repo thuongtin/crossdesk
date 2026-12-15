@@ -124,6 +124,9 @@ private:
   // The local clipboard state a rich transfer records on its first chunk and compares before
   // writing (rich_clipboard::LocalCopyIsNewer); `change` is the OS counter where there is one.
   uint64_t RichChangeMarker(uint64_t change) const;
+  // Run as HandleLocalUpdate returns: counts a revision it advanced in unwatched_changes_ unless
+  // the SDL watch already counted that copy. `previous` is the change the previous sample saw.
+  void CountUnwatchedSample(uint64_t revision, std::optional<uint64_t> previous);
   using LocalVersion = ClipboardTextChannels::LocalVersion;
   LocalVersion CurrentLocalVersion() const;
   void ApplyRemoteCopyNotices();
@@ -202,6 +205,10 @@ private:
   std::mutex file_sessions_mutex_;
   std::unordered_map<std::string, std::shared_ptr<FileSession>> file_sessions_;
   std::atomic<uint64_t> clipboard_revision_{0};
+  // Local clipboard changes the native Wayland SDL watch does not count: this process's own writes
+  // and copies found only by polling. With the watch counter it forms the rich transfer marker
+  // there (RichChangeMarker). Advance it with every revision bump outside HandleLocalUpdate.
+  std::atomic<uint64_t> unwatched_changes_{0};
   std::vector<std::string> last_files_;
   ClipboardImage last_image_;
   // No sample until the first eligible peer establishes a local baseline.

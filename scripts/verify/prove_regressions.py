@@ -85,6 +85,8 @@ CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
 RICH_SYNC = "apps/desktop/src/gui/features/clipboard/rich_clipboard_sync.h"
 RICH_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp"
+FILES_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_files_controller.cpp"
+RICH_SIM = "apps/desktop/tests/rich_clipboard_sync_sim.h"
 RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
 RICH_FORMATS = "apps/desktop/src/tools/rich_clipboard_formats.h"
 RICH_IMAGE = "apps/desktop/src/tools/rich_clipboard_image.h"
@@ -953,14 +955,37 @@ SCENARIOS = [
     ("cpp/clipboard_flow_test", 3,
      "rich transfer marker on the SDL watch counter alone, missing Copy Password (PR 58 Devin)",
      [overlay("eb01fa62", RICH_CONTROLLER)], None),
-    ("cpp/clipboard_flow_test", 3, "RichChangeMarker on native Wayland dropping the revision",
+    ("cpp/clipboard_flow_test", 3, "RichChangeMarker on native Wayland dropping the unwatched changes",
      [replace(CLIPBOARD_CONTROLLER,
-              "    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());\n",
+              "    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), unwatched_changes_.load());\n",
               "    return rich_clipboard::ChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());\n")],
      None),
+    ("cpp/clipboard_flow_test", 3,
+     "Wayland rich marker moved again when a watched copy is sampled after the first chunk (PR 58 Devin)",
+     [overlay("8f4ef929", CLIPBOARD_CONTROLLER)], None),
+    ("cpp/clipboard_flow_test", 3, "a sample of a copy the SDL watch already counted counted again as unwatched",
+     [replace(CLIPBOARD_CONTROLLER,
+              "  if (sdl_clipboard_changes_.load() && previous && sampled_change_ && *sampled_change_ != *previous)\n"
+              "    return;\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "HandleLocalUpdate returning without settling the unwatched count",
+     [replace(CLIPBOARD_CONTROLLER, "    ~CountUnwatched() { self.CountUnwatchedSample(revision, previous); }\n",
+              "    ~CountUnwatched() {}\n")], None),
+    ("cpp/clipboard_flow_test", 3, "Copy Password on native Wayland not counted as an unwatched change",
+     [replace(CLIPBOARD_CONTROLLER,
+              "  ++unwatched_changes_;  // The SDL watch skips this process's own writes.\n", "")], None),
+    ("cpp/clipboard_flow_test", 3, "a received file offer on native Wayland not counted as an unwatched change",
+     [replace(FILES_CONTROLLER, "  ++clipboard_revision_;\n  ++unwatched_changes_;\n", "  ++clipboard_revision_;\n")],
+     None),
     ("cpp/rich_clipboard_property_test", 3, "the Wayland marker built from the watch counter alone",
-     [replace(RICH_SYNC, "  return watch_change << 32 | (revision & 0xffffffffu);\n",
-              "  return watch_change ? watch_change : revision;\n")], None),
+     [replace(RICH_SYNC, "  return watch_change << 32 | (unwatched_changes & 0xffffffffu);\n",
+              "  return watch_change ? watch_change : unwatched_changes;\n")], None),
+    ("cpp/rich_clipboard_property_test", 3,
+     "a Wayland transfer dropped when the copy before its first chunk is sampled later (PR 58 Devin)",
+     [replace(RICH_SIM, "  const bool watched = machine.watch && previous && machine.sampled_change &&\n"
+                        "                       *machine.sampled_change != *previous;\n",
+              "  const bool watched = false;\n")], None),
+    ("cpp/rich_clipboard_property_test", 3, "a Wayland write of this process missing from the rich marker",
+     [replace(RICH_SIM, "  ++machine.unwatched;  // watch SDL bỏ qua lần ghi của chính tiến trình\n", "")], None),
     ("cpp/rich_clipboard_property_test", 3, "a remote rich write that overwrites a newer local copy",
      [replace(RICH_SYNC, "return current_marker != start_marker && current_marker != last_remote_marker;",
               "return false;")], None),

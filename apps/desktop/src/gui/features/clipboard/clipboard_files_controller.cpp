@@ -299,6 +299,7 @@ void ClipboardController::ApplyPendingFiles() {
     return;
   }
   ++clipboard_revision_;
+  ++unwatched_changes_;
   if (pending->offer->IsImage()) session->transfer->Published(pending->token);
   last_image_ = {};
   last_files_.clear();
