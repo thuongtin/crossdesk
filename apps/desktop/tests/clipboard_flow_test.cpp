@@ -230,7 +230,7 @@ int main() {
                                   "text!=last_text_)"),
                  "SampleRich must use ShouldSampleRich with the text change");
     const auto read = sample.find("autocontent=local_clipboard::ReadRich();");
-    const auto same_copy = sample.find("if(!rc::SameCopy(change,ChangeCount(),text,text_after)){");
+    const auto same_copy = sample.find("if(!rc::SameCopy(change,LocalChangeCount(),text,text_after)){");
     ok &= Expect(read != std::string::npos && same_copy != std::string::npos && read < same_copy &&
                      Contains(sample, "constautotext_after=change?std::optional<std::string>{}:CurrentText();") &&
                      Contains(sample.substr(same_copy), "returnfalse;}"),
@@ -239,7 +239,7 @@ int main() {
     const auto sampled = apply.find("HandleLocalUpdate();");
     const auto newer = apply.find("if(rc::LocalCopyIsNewer(rich->start_marker,current,last_remote_marker_)){");
     ok &= Expect(sampled != std::string::npos && newer != std::string::npos && sampled < newer &&
-                     Contains(apply, "constautochange=ChangeCount();"
+                     Contains(apply, "constautochange=LocalChangeCount();"
                                      "constautocurrent=rc::ChangeMarker(change,clipboard_revision_.load());"),
                  "ApplyRichWrite must sample local copies, then refuse to overwrite a newer one");
     ok &= Expect(Contains(apply, "if(!write->local.change)write->local.change=change;"
@@ -251,8 +251,24 @@ int main() {
     ok &= Expect(Contains(install, "rc::MakeBundle(std::move(job.text),std::move(html),std::move(png));"),
                  "Install must build the bundle with MakeBundle");
     const auto receive = FunctionBody(rich, "void ClipboardController::RichState::Receive(");
-    ok &= Expect(Contains(receive, "first?rc::ChangeMarker(ChangeCount(),owner.clipboard_revision_.load()):0;"),
+    ok &= Expect(Contains(receive, "first?rc::ChangeMarker(owner.LocalChangeCount(),owner.clipboard_revision_.load()):0;"),
                  "a transfer must record the local change marker on its first chunk");
+    // Upstream v1.7.11 counts native Wayland copies with an SDL clipboard watch because the
+    // native counter stays zero there; HandleLocalUpdate passes LocalChangeCount to SampleRich.
+    // Mixing the two counters made SampleRich drop every local copy once the peer took rich
+    // content, so the rich code must read the native counter only where it writes.
+    ok &= Expect(Contains(apply, "if(written&&sdl_clipboard_changes_.load())sequence=LocalChangeCount();"),
+                 "ApplyRichWrite must record its own write on the SDL watch counter on native Wayland");
+    const auto write_text = FunctionBody(rich, "rc::WriteResult WriteToClipboard(");
+    size_t native_reads = 0, outside_write = 0;
+    for (auto at = rich.find("ChangeCount("); at != std::string::npos; at = rich.find("ChangeCount(", at + 1)) {
+      if (at >= 5 && rich.compare(at - 5, 5, "Local") == 0) continue;
+      ++native_reads;
+      const auto line_start = rich.rfind('\n', at) + 1;
+      if (!Contains(write_text, Squash(rich.substr(line_start, rich.find('\n', at) - line_start)))) ++outside_write;
+    }
+    ok &= Expect(native_reads == 1 && outside_write == 0 && !Contains(rich, "uint64_t ChangeCount()"),
+                 "rich clipboard code must compare copies with LocalChangeCount, not the native counter");
     ok &= Expect(Contains(receive, "if(!first&&slot.generation!=generation){"
                                    "stale=slot.assembler.Cancel(chunk_id,&stale_request);}") &&
                      Contains(receive, "if(event.started){slot.generation=generation;") &&
