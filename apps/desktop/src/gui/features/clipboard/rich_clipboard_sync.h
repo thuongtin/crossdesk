@@ -52,6 +52,14 @@ inline uint64_t ChangeMarker(uint64_t os_change, uint64_t revision) {
   return os_change ? os_change : revision;
 }
 
+// Native Wayland has no OS counter. The SDL watch counts other applications' copies but skips
+// this process's own writes (Copy Password, remote writes), which only the revision records, so
+// the marker carries both. Each stays far below 2^32 in one session, so two different states never
+// pack to the same marker; with no watched copy yet this equals ChangeMarker(0, revision).
+inline uint64_t WatchedChangeMarker(uint64_t watch_change, uint64_t revision) {
+  return watch_change << 32 | (revision & 0xffffffffu);
+}
+
 // Có đọc lại HTML và ảnh ở lần lấy mẫu này không. Nơi có số đếm (change khác 0) thì đọc
 // mỗi lần số đếm đổi. Linux không có số đếm: chỉ đọc khi có dấu hiệu một lần sao chép mới
 // (lấy mẫu đầu, ứng dụng khác báo đổi clipboard, hoặc text đổi); nếu đọc lại mọi lần thì

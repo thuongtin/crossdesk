@@ -361,9 +361,10 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
   }
   // Dấu thay đổi lúc bắt đầu nhận: lúc ghi, nếu clipboard đã đổi vì người dùng sao chép
   // thì không đè lên. GetClipboardSequenceNumber và changeCount đọc được ở mọi luồng.
-  // LocalChangeCount is the counter HandleLocalUpdate samples (the SDL watch on native
-  // Wayland, where the native counter stays zero), so every marker uses the same one.
-  const auto marker = first ? rc::ChangeMarker(owner.LocalChangeCount(), owner.clipboard_revision_.load()) : 0;
+  // RichChangeMarker is the marker ApplyRichWrite compares. On native Wayland, where the native
+  // counter stays zero, it carries the SDL watch counter and the revision, which records this
+  // process's own writes the watch skips.
+  const auto marker = first ? owner.RichChangeMarker(owner.LocalChangeCount()) : 0;
   const auto input = viewer ? viewer->input_generation_.load() : 0;
   rc::Assembler::Event event;
   uint64_t start_marker = 0, start_input = 0, start_generation = 0;
@@ -706,7 +707,7 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
   // Lấy mẫu lần sao chép cục bộ có thể chưa được báo, như ApplyPendingFiles.
   HandleLocalUpdate();
   const auto change = LocalChangeCount();
-  const auto current = rc::ChangeMarker(change, clipboard_revision_.load());
+  const auto current = RichChangeMarker(change);
   if (rc::LocalCopyIsNewer(rich->start_marker, current, last_remote_marker_)) {
     CLIPBOARD_LOG("Rich clipboard write dropped: newer local copy, formats={}", bundle.Formats());
     finish(false);
@@ -749,7 +750,7 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
     RecordLocalText(bundle.text, sequence);
     if (bundle.Formats())
       last_rich_ = std::make_shared<RichSnapshot>(bundle.html, bundle.png, rc::ImageKind::kPng);
-    last_remote_marker_ = rc::ChangeMarker(sequence, clipboard_revision_.load());
+    last_remote_marker_ = RichChangeMarker(sequence);
     if (source) pending_text_devices_ = TextViewerDevices(source->device_preference_key_);
   } else if (result == rc::WriteResult::kFailed) {
     LOG_ERROR("Failed to write rich clipboard content");

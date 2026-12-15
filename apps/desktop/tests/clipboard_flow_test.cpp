@@ -240,19 +240,28 @@ int main() {
     const auto newer = apply.find("if(rc::LocalCopyIsNewer(rich->start_marker,current,last_remote_marker_)){");
     ok &= Expect(sampled != std::string::npos && newer != std::string::npos && sampled < newer &&
                      Contains(apply, "constautochange=LocalChangeCount();"
-                                     "constautocurrent=rc::ChangeMarker(change,clipboard_revision_.load());"),
+                                     "constautocurrent=RichChangeMarker(change);"),
                  "ApplyRichWrite must sample local copies, then refuse to overwrite a newer one");
     ok &= Expect(Contains(apply, "if(!write->local.change)write->local.change=change;"
                                  "constautoresult=WriteToClipboard(rich->prepared,write->local.change,&sequence);"),
                  "the first Windows rich write must be conditional on the sequence just checked");
-    ok &= Expect(Contains(apply, "last_remote_marker_=rc::ChangeMarker(sequence,clipboard_revision_.load());"),
+    ok &= Expect(Contains(apply, "last_remote_marker_=RichChangeMarker(sequence);"),
                  "ApplyRichWrite must remember the marker of its own write");
     const auto install = FunctionBody(rich, "void ClipboardController::RichState::Install(");
     ok &= Expect(Contains(install, "rc::MakeBundle(std::move(job.text),std::move(html),std::move(png));"),
                  "Install must build the bundle with MakeBundle");
     const auto receive = FunctionBody(rich, "void ClipboardController::RichState::Receive(");
-    ok &= Expect(Contains(receive, "first?rc::ChangeMarker(owner.LocalChangeCount(),owner.clipboard_revision_.load()):0;"),
+    ok &= Expect(Contains(receive, "first?owner.RichChangeMarker(owner.LocalChangeCount()):0;"),
                  "a transfer must record the local change marker on its first chunk");
+    // The SDL watch on native Wayland skips this process's own writes (Copy Password, remote
+    // writes), so the rich marker there must also carry the revision (PR 58 Devin).
+    const auto marker = FunctionBody(controller, "uint64_t ClipboardController::RichChangeMarker(");
+    ok &= Expect(Contains(marker, "if(!local_clipboard::ChangeCount())returnrich_clipboard::WatchedChangeMarker("
+                                  "sdl_clipboard_changes_.load(),clipboard_revision_.load());") &&
+                     Contains(marker, "returnrich_clipboard::ChangeMarker(change,clipboard_revision_.load());"),
+                 "RichChangeMarker must carry the SDL watch counter and the revision on native Wayland");
+    ok &= Expect(!Contains(rich, "rc::ChangeMarker("),
+                 "every rich transfer marker must come from RichChangeMarker");
     // Upstream v1.7.11 counts native Wayland copies with an SDL clipboard watch because the
     // native counter stays zero there; HandleLocalUpdate passes LocalChangeCount to SampleRich.
     // Mixing the two counters made SampleRich drop every local copy once the peer took rich

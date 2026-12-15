@@ -2,6 +2,7 @@
 
 #include "mobile_device_trust.h"
 #include "mobile_direct_connection.h"
+#include "mobile_unlock_routes.h"
 #include "remote_action.h"
 #include "runtime/unlock_exchange.h"
 
@@ -10,19 +11,13 @@ namespace {
 using json = nlohmann::json;
 using unlock::Clock;
 using unlock::Step;
-
-// The route carries the signaling namespace the host signs. A desktop on its
-// compiled-in server is not self-hosted: upstream's is api.crossdesk.cn, the
-// fork's is crossdesk.ecom.io.vn (kDefaultSignalServerHost in config_center.cpp).
-bool IsCompiledInServer(const std::string& server, int port) {
-  return port == 9099 && (server == "api.crossdesk.cn" || server == "crossdesk.ecom.io.vn");
-}
 }  // namespace
 
 struct WindowsUnlock::Impl {
   std::mutex mutex;
   bool enabled = false, lan = false, hello_sent = false;
   std::string device, route, nonce, target;
+  std::vector<std::string> routes;  // Candidates until an offer verifies one.
   unlock::Offer offer;
   Clock::time_point deadline{};
   Step step = Step::idle;
@@ -45,8 +40,8 @@ void WindowsUnlock::Start(bool enabled, const std::string& server, int port,
   s.lan = remote.find(':') != std::string::npos;
   try {
     s.device = json::array({server, port, remote}).dump();
-    const bool custom = !IsCompiledInServer(server, port);
-    s.route = s.lan ? "" : json::array({"signal", custom, server, port, remote}).dump();
+    s.route.clear();
+    s.routes = s.lan ? std::vector<std::string>{} : SignalUnlockRoutes(server, port, remote);
     s.enabled = true;
   } catch (const json::exception&) { /* Invalid endpoint encoding disables unlock only. */ }
 }
@@ -94,10 +89,13 @@ WindowsUnlock::Response WindowsUnlock::Handle(std::string_view data, const Devic
       if (s.lan) {
         auto binding = direct.UnlockChannelBinding();
         if (binding.empty()) return out;
-        s.route = json::array({"lan", binding}).dump();
+        s.routes = {json::array({"lan", binding}).dump()};
       }
-      if (!DeviceTrustIdentity::VerifySignature(offer.host_key, offer.Transcript(s.route), signature))
-        return out;
+      auto route = VerifiedRoute(s.routes, [&](const std::string& candidate) {
+        return DeviceTrustIdentity::VerifySignature(offer.host_key, offer.Transcript(candidate), signature);
+      });
+      if (route.empty()) return out;
+      s.route = std::move(route);  // Submit seals to the route the host signed.
       s.target = unlock::VaultTarget(offer, s.device);
       s.offer = std::move(offer);
       s.deadline = Clock::now() + std::chrono::minutes(2);

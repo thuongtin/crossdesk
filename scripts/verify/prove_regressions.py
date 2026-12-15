@@ -101,6 +101,7 @@ THEME_PREFERENCE = "apps/desktop/src/config_center/theme_preference.h"
 SLINT_RULE = "apps/desktop/xmake/rules/slint.lua"
 IOS_README = "apps/ios/README.md"
 MOBILE_WINDOWS_UNLOCK = "libs/controller/src/mobile_windows_unlock.cpp"
+MOBILE_UNLOCK_ROUTES = "libs/controller/src/mobile_unlock_routes.h"
 SIGNAL_CONFIG_CENTER = "apps/desktop/src/config_center/config_center.cpp"
 # Commit of the upstream tag v1.7.11-2-20261215 (kunkundi/crossdesk), merged into the fork in December 2026.
 UPSTREAM_V1_7_11_2 = "9d5711e147307f017d15ecea99cb42a3d1d8b8ec"
@@ -378,8 +379,14 @@ SCENARIOS = [
     ("signal-namespace", 27, "mobile_windows_unlock.cpp of upstream v1.7.11-2 naming the fork server custom",
      [overlay(UPSTREAM_V1_7_11_2, MOBILE_WINDOWS_UNLOCK)], None),
     ("signal-namespace", 27, "the upstream host comparison written the other way round",
-     [replace(MOBILE_WINDOWS_UNLOCK, "    const bool custom = !IsCompiledInServer(server, port);\n",
-              '    const bool custom = "api.crossdesk.cn" != server || port != 9099;\n')], None),
+     [replace(MOBILE_UNLOCK_ROUTES, "  const bool custom = !IsCompiledInServer(server, port);\n",
+              '  const bool custom = "api.crossdesk.cn" != server || port != 9099;\n')], None),
+    ("cpp/mobile_unlock_route_test", 27,
+     "mobile unlock verifying only the expected mode of the endpoint (PR 58 Devin)",
+     [overlay("dffd7193", MOBILE_WINDOWS_UNLOCK)], None),
+    ("cpp/mobile_unlock_route_test", 27, "the second unlock route signed in the same mode as the first",
+     [replace(MOBILE_UNLOCK_ROUTES, '{"signal", !custom, server, port, remote}',
+              '{"signal", custom, server, port, remote}')], None),
     ("signal-namespace", 27, "the desktop default signaling host set back to api.crossdesk.cn",
      [replace(SIGNAL_CONFIG_CENTER, 'kDefaultSignalServerHost = "crossdesk.ecom.io.vn";',
               'kDefaultSignalServerHost = "api.crossdesk.cn";')], None),
@@ -943,6 +950,17 @@ SCENARIOS = [
     ("cpp/clipboard_flow_test", 3, "a rich write on native Wayland not recorded on the SDL watch counter",
      [replace(RICH_CONTROLLER, "  if (written && sdl_clipboard_changes_.load()) sequence = LocalChangeCount();\n", "")],
      None),
+    ("cpp/clipboard_flow_test", 3,
+     "rich transfer marker on the SDL watch counter alone, missing Copy Password (PR 58 Devin)",
+     [overlay("eb01fa62", RICH_CONTROLLER)], None),
+    ("cpp/clipboard_flow_test", 3, "RichChangeMarker on native Wayland dropping the revision",
+     [replace(CLIPBOARD_CONTROLLER,
+              "    return rich_clipboard::WatchedChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());\n",
+              "    return rich_clipboard::ChangeMarker(sdl_clipboard_changes_.load(), clipboard_revision_.load());\n")],
+     None),
+    ("cpp/rich_clipboard_property_test", 3, "the Wayland marker built from the watch counter alone",
+     [replace(RICH_SYNC, "  return watch_change << 32 | (revision & 0xffffffffu);\n",
+              "  return watch_change ? watch_change : revision;\n")], None),
     ("cpp/rich_clipboard_property_test", 3, "a remote rich write that overwrites a newer local copy",
      [replace(RICH_SYNC, "return current_marker != start_marker && current_marker != last_remote_marker;",
               "return false;")], None),

@@ -83,6 +83,7 @@ CPP_TESTS = [
     ("virtual_display_modes_test", 25, ["apps/desktop/src", "libs/wire/include"], "virtual_display_modes_test passed"),
     ("match_screen_settings_test", 25, ["apps/desktop/src", "apps/desktop/src/gui", "libs/wire/include"],
      "match_screen_settings_test passed"),
+    ("mobile_unlock_route_test", 27, ["libs/controller/src"], "mobile_unlock_route_test passed"),
     ("display_restore_record_test", 25,
      ["apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/platform/windows/screen_capturer",
       "apps/desktop/tests", "libs/wire/include"],
