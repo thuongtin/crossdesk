@@ -2,12 +2,39 @@
 
 [Về trang chủ](../README.md) · [Cài đặt và cập nhật](USER_GUIDE.md#settings) · [Biên dịch và phát hành](#biên-dịch-và-phát-hành-trình-nâng-cấp)
 
-Trên máy tính, bạn có thể xem phiên bản mới tại **Menu chính → Giới thiệu → Kiểm tra cập nhật**. Sau khi phát hiện bản mới, đọc ghi chú cập nhật trước, rồi tiếp tục qua “Cài đặt bản cập nhật” hoặc liên kết tải xuống trên giao diện.
+Ứng dụng máy tính kiểm tra phiên bản khi khởi động, sau đó cứ 6 giờ kiểm tra lại một lần. Bạn cũng có thể kiểm tra thủ công tại **Menu chính → Giới thiệu → Kiểm tra cập nhật**.
+
+## Tự tải và cài khi rảnh
+
+Bản cài đặt trên máy tính có hỗ trợ cập nhật trong ứng dụng bật sẵn **Tự động tải bản cập nhật**. Khi nâng cấp từ bản cũ chưa có tùy chọn này, tùy chọn cũng được bật sẵn; lựa chọn đã lưu được giữ nguyên. Muốn tắt, vào **Menu chính → Cài đặt → Chung → Khởi động và chạy nền**, tắt tùy chọn rồi nhấn **Lưu**.
+
+Khi tự tải, góc dưới bên phải cửa sổ chính hiện thanh tiến độ và phần trăm; nhấn vào đó để xem chi tiết bản cập nhật. Khi tải xong và gói cài đặt qua kiểm tra, góc dưới bên phải đổi thành **Cài phiên bản mới**. Nhấn vào đó để mở ngay cửa sổ xác nhận cài đặt.
+
+Tải nền và cài thủ công trên macOS, Windows và Linux dùng chung một logic tải. Khi máy chủ hỗ trợ tải theo đoạn, ứng dụng tự điều chỉnh số kết nối song song theo tốc độ thực tế, tối đa 8 phân đoạn cùng lúc. Khi máy chủ không hỗ trợ, ứng dụng tải cả gói qua một kết nối. Tiến độ đạt 100% nghĩa là kích thước và SHA-256 của gói cài đặt đều đã qua kiểm tra.
+
+Khi việc tự tải nền bị gián đoạn do lỗi mạng tạm thời hoặc máy chủ giới hạn tần suất, CrossDesk xóa tệp tải dở rồi lần lượt chờ 1, 5, 15, 30 phút để tải lại cả gói. Sau đó, mỗi lần thất bại sẽ chờ 6 giờ. Nếu máy chủ yêu cầu chờ lâu hơn qua `Retry-After`, ứng dụng theo thời gian máy chủ chỉ định. Trong thời gian chờ, bạn vẫn có thể thử lại thủ công.
+
+Tắt tự tải hoặc khi bản cập nhật bị thu hồi sẽ hủy việc chờ. Khi phát hiện bản cập nhật hợp lệ mới hơn, ứng dụng tải ngay phiên bản mới; khởi động lại ứng dụng cũng kiểm tra cập nhật lại. Lỗi xác minh chữ ký hoặc hash, lỗi ghi tệp, lỗi cài đặt hoặc cấp quyền sẽ không tự thử lại.
+
+**macOS** chỉ có tự tải. Muốn cài, bạn xác nhận trong CrossDesk; cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên, xem [Cài đặt bản cập nhật](#cài-đặt-bản-cập-nhật). Kể cả khi cấu hình cũ từng bật cài khi rảnh, ứng dụng cũng không tự cài.
+
+**Windows và Linux** có thêm công tắc riêng **Tự cài bản cập nhật khi rảnh**, mặc định tắt. Hai tùy chọn có thể dùng kết hợp.
+
+| Tự động tải bản cập nhật | Tự cài bản cập nhật khi rảnh | Sau khi phát hiện bản mới xác minh được |
+| --- | --- | --- |
+| Tắt | Tắt | Báo có bản mới, chỉ tải sau khi bạn xác nhận cài |
+| Bật | Tắt | Tải và kiểm tra ngay trong nền, chờ bạn xác nhận cài (mặc định) |
+| Tắt | Bật | Tải và cài sau 5 phút rảnh liên tục |
+| Bật | Bật | Tải và kiểm tra trong nền trước, rồi cài sau 5 phút rảnh liên tục |
+
+“Rảnh” ở đây tính theo cách dùng CrossDesk. Đang kết nối, đang điều khiển hoặc bị điều khiển, thao tác hàng loạt trên DeskHub, truyền tệp và đang sửa cài đặt đều làm hoãn việc cài. Có hoạt động trong lúc chờ thì tính giờ lại từ đầu. Nếu có kết nối hoặc lượt truyền mới trong lúc chuẩn bị tự cài, ứng dụng hủy lần cài này. Windows không tự cài khi chưa xác nhận được trạng thái tiến trình chủ chạy nền. Chế độ không giao diện (headless) trên Linux chỉ tự tải.
+
+Nhấn **Hủy** trong cửa sổ cập nhật để bỏ qua việc tự cài gói cập nhật này trong lần chạy hiện tại; việc tải nền đã bật vẫn tiếp tục. Có thể mở lại chi tiết bản cập nhật trong **Giới thiệu** để xem tiến độ tải hoặc cài thủ công. Riêng việc tải không đóng CrossDesk. Trên Windows và Linux, việc cài vẫn cần hệ thống cấp quyền; macOS không hỏi mật khẩu quản trị viên. Cài xong CrossDesk sẽ khởi động lại.
 
 ## Cài đặt bản cập nhật
 
 1. Lưu nội dung đang sửa trên máy từ xa, chờ truyền tệp hoàn tất. Cài đặt sẽ ngắt kết nối.
-2. Nhấn **Cài đặt bản cập nhật** và xác nhận, chờ tải xuống và xác minh hoàn tất.
+2. Nhấn **Cài đặt bản cập nhật** và xác nhận. Ứng dụng kiểm tra lại gói cài đặt đã tải; chỉ tải lại khi chưa có bản lưu tạm hợp lệ.
 3. Cấp quyền cài đặt theo lời nhắc hệ điều hành (Windows, Linux). Trên macOS, các bản phát hành sau
    v1.7.10-2 không bao giờ hỏi mật khẩu quản trị viên khi cập nhật trong ứng dụng: helper cập nhật cài
    cùng gói nhận việc cài; khi helper không dùng được (bị tắt trong Login Items hoặc bị trình dọn dẹp như
@@ -38,7 +65,7 @@ Postcard bằng bản upstream, mất cấu hình máy chủ báo hiệu nội b
 | --- | --- |
 | Bản cài đặt Windows | Dùng gói đầy đủ cập nhật chương trình chính, dịch vụ và trình trợ giúp; cần quyền quản trị viên |
 | Bản Windows portable | Tải và giải nén gói portable đầy đủ; nếu đã đăng ký dịch vụ, còn cần cập nhật thư mục dịch vụ trỏ đến, xem [quản lý dịch vụ](USER_GUIDE.md#windows-service-development-update) |
-| macOS | Cài trong ứng dụng hỗ trợ `/Applications/CrossDesk.app`; vị trí khác cài PKG thủ công. Sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên: dùng helper cập nhật, hoặc thay ứng dụng tại chỗ khi quyền người dùng đủ, không thì báo cách sửa. Cập nhật lên từ bản cũ hơn vẫn có thể hỏi một lần |
+| macOS | `/Applications/CrossDesk.app` hỗ trợ tự tải; cài cần bạn xác nhận trong ứng dụng. Vị trí khác cài PKG thủ công. Sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên: dùng helper cập nhật, hoặc thay ứng dụng tại chỗ khi quyền người dùng đủ, không thì báo cách sửa. Cập nhật lên từ bản cũ hơn vẫn có thể hỏi một lần |
 | Linux | Bản cài DEB cần thành phần cấp quyền hệ thống và trình quản lý gói khả dụng; cập nhật chọn gói thường hoặc màn hình ảo theo loại đã cài |
 | iOS / iPadOS | Cập nhật từ App Store; ứng dụng tự ký cài lại theo cách ký cũ |
 | Android / HarmonyOS | Tải qua liên kết do ứng dụng hoặc trang phát hành cung cấp, cài bằng cách ký tương thích |
@@ -66,7 +93,7 @@ Cài đặt gián đoạn không bảo đảm tự quay lui, trừ đường tha
 Với bản cài đặt Windows đã bật “Tự khởi động cùng hệ thống”, sau khi cập nhật trình cài đặt kiểm tra đường dẫn đăng ký và đường dẫn đang chạy của dịch vụ, rồi so mã bản dựng mà dịch vụ và tiến trình không giám sát tự báo với mã của gói cài đặt. Tiến trình không giám sát được chờ khởi động tối đa khoảng hai phút. Việc kiểm tra chạy được ở màn hình đăng nhập Windows và cả trên thiết bị chỉ kết nối trực tiếp qua IP. Lần đầu nâng cấp từ bản cũ ngay trong ứng dụng, trình nâng cấp cũ có thể chỉ hiện lỗi cài đặt chung chung.
 
 1. Trên máy Windows được điều khiển, tìm và mở **CrossDesk Service Repair** trong menu Start. Cũng có thể nhấp đúp `Repair-CrossDesk-Service.cmd` trong thư mục cài đặt theo đường dẫn trong thông báo lỗi.
-2. Chọn “Yes” trong cửa sổ cấp quyền quản trị của Windows. Script khởi động lại dịch vụ, nên phiên điều khiển từ xa hiện tại có thể ngắt trong giây lát. Sau đó script kiểm tra dịch vụ và tiến trình không giám sát có cùng chạy phiên bản của gói vừa cài không; cửa sổ được giữ lại để xem kết quả.
+2. Chọn “Yes” trong cửa sổ cấp quyền quản trị của Windows. Script khởi động lại dịch vụ, nên phiên điều khiển từ xa hiện tại có thể ngắt trong giây lát. Sau đó script kiểm tra đường dẫn đăng ký và phiên bản đang chạy của dịch vụ. Khi đã bật “Tự khởi động cùng hệ thống”, script còn kiểm tra phiên bản đang chạy của tiến trình không giám sát. Bản cài khởi động thủ công thông thường không cần bật tự khởi động chỉ để sửa. Cửa sổ được giữ lại để xem kết quả.
 3. Khi thấy “Đã sửa dịch vụ và xác minh phiên bản”, hãy đăng nhập Windows và xác nhận biểu tượng CrossDesk đã có trong khay hệ thống. Kết nối lại, mở nút tệp, xác nhận thấy thư mục của cả hai bên và gửi thử một tệp nhỏ.
 
 Script hiện thông báo bằng tiếng Việt khi ngôn ngữ hiển thị của Windows là tiếng Việt, các trường hợp khác bằng tiếng Anh. Nếu script báo chưa bật tự khởi động mà thiết bị này cần điều khiển từ xa trước khi đăng nhập, hãy bật “Tự khởi động cùng hệ thống” trong cài đặt của ứng dụng rồi chạy lại script. Nếu thư mục cài đặt thiếu script, mã bản dựng không khớp hoặc việc kiểm tra liên tục quá thời gian, hãy cài đè gói cài đặt đầy đủ có kèm script sửa lỗi, cùng kiến trúc, vào đúng thư mục cũ. Nếu vẫn lỗi, xuất gói ZIP qua **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, kèm lỗi trong cửa sổ script và thời điểm xảy ra sự cố.
@@ -85,10 +112,19 @@ Bản CrossDesk Postcard không phát hành bằng GitHub Actions. Gói, chữ k
 được ký bằng khóa riêng của bản fork. Các mục về `Build and Release`, Actions variable và
 `update_version_manifest.py` bên dưới mô tả quy trình của upstream, giữ lại để đối chiếu khi đồng bộ.
 
+### Tải theo phân đoạn
+
+Gói cài đặt lớn hơn 1 MiB được chia thành các phân đoạn 1 MiB. Sau khi phân đoạn đầu xác nhận máy chủ trả đúng khoảng byte và tổng kích thước tệp, ứng dụng tải với 4 kết nối song song và đo tổng tốc độ mỗi 2 giây.
+
+- Khi đạt 1,6 MiB/s, thử 6 kết nối. Nếu lần đo kế tiếp nhanh hơn lúc dùng 4 kết nối trên 20%, thử tiếp 8 kết nối.
+- Tăng kết nối mà tốc độ tăng dưới 10% thì lùi về mức trước. Khi thời gian còn lại ước tính dưới 3 giây thì không tăng thêm.
+- Nhận HTTP 429 thì tạm dừng yêu cầu mới, giảm một nửa giới hạn kết nối song song, tối thiểu 1. Thời gian chờ theo `Retry-After` của máy chủ. Mỗi đợt giới hạn chỉ giảm một lần; các yêu cầu đang chạy được phép hoàn tất.
+- Phân đoạn gặp lỗi mạng tạm thời hoặc bị giới hạn sẽ thử lại tối đa hai lần, lần lượt chờ ít nhất 1 giây và 2 giây. Lần tải này không tăng kết nối nữa. Khi hủy, các phân đoạn chưa kiểm tra không được giữ lại cho lần sau.
+
 ### Quy trình phối hợp cài đặt
 
-1. Người dùng nhấn “Cài đặt bản cập nhật” và xác nhận kết nối và truyền tệp sẽ bị ngắt.
-2. Chương trình chính tải bất đồng bộ, hiện tiến độ và xác minh chữ ký, kích thước, SHA-256.
+1. Ứng dụng kiểm tra vị trí cài đặt, chữ ký manifest, nền tảng và phiên bản. Khi bật tự tải, chương trình chính tải bất đồng bộ vào `updates/package.partial` trong bộ nhớ đệm của người dùng, kiểm tra kích thước và SHA-256 rồi đổi tên thành `package`. Chỉ lưu một gói hoàn chỉnh; sau khi khởi động lại, gói được kiểm tra lại theo manifest đã ký hiện tại. Giai đoạn này không tạo tác vụ cài đặt, không khởi động trình nâng cấp.
+2. Sau khi người dùng xác nhận cài (kết nối và truyền tệp sẽ bị ngắt), hoặc khi Windows / Linux thỏa điều kiện cài khi rảnh, chương trình chính sao chép gói đã kiểm tra vào thư mục tạm riêng và kiểm tra bản sao. Không có bản lưu tạm hợp lệ thì tải thẳng vào thư mục tạm riêng rồi kiểm tra. Tự cài phải thỏa điều kiện rảnh cho tới trước khi gửi xác nhận cài.
 3. Trình nâng cấp khởi động từ thư mục tạm riêng. Trên Windows, tiến trình điều phối lấy khóa bảo trì cho thư mục cài đặt tương ứng.
 4. macOS/Linux yêu cầu quyền hệ thống trước, sau đó tiến trình cài đã nâng quyền xác minh lại chữ ký,
    sao chép gói vào thư mục riêng chỉ quản trị viên ghi được, xác minh bản sao rồi lấy khóa bảo trì hệ thống cho đường dẫn cài đặt. Chỉ sau các bước này mới
@@ -100,6 +136,8 @@ Bản CrossDesk Postcard không phát hành bằng GitHub Actions. Gói, chữ k
    [Khi helper không dùng được](#khi-helper-không-dùng-được).
 5. Khi nhận thông báo sẵn sàng, chương trình chính gửi xác nhận cài và thoát bình thường. Windows giữ quy trình cũ:
    chờ GUI và tiến trình nền cùng người dùng thoát trước, rồi chạy tiến trình cài nâng quyền để xác minh bản sao.
+   Tự cài trên Windows còn chờ tiến trình chủ chạy nền xác nhận khóa bảo trì và trạng thái rảnh, tránh có phiên mới
+   kết nối trong lúc chờ hệ thống cấp quyền.
 6. Sau khi xác nhận chương trình liên quan đã thoát, tiến trình cài gọi trình cài nền tảng. macOS/Linux không cài nếu chưa nhận
    xác nhận cài của chương trình chính, nhận thông báo hủy hoặc hết thời gian chờ xác nhận.
 7. Trình nâng cấp khởi động lại chương trình bằng danh tính bên gọi ban đầu. Chương trình mới xác nhận khởi động sau khi vào vòng lặp sự kiện GUI;

@@ -8,22 +8,22 @@ for /f "delims=" %%L in ('%SystemRoot%\System32\WindowsPowerShell\v1.0\powershel
 if /i "%CROSSDESK_REPAIR_LANGUAGE%"=="vi" goto messages_vi
 set "MSG_TITLE=CrossDesk Service Repair"
 set "MSG_REPAIRING=Repairing the CrossDesk service. Approve the Windows administrator prompt. The current remote session will disconnect briefly."
-set "MSG_VERIFYING=Checking the running service and the unattended host. This takes up to about two minutes."
+set "MSG_VERIFYING=Checking the service version. If Auto Start is on, checking the unattended host takes up to about two minutes."
 set "MSG_DONE=The service is repaired and its version is verified. You can reconnect now."
 set "MSG_MISSING=Installation files are missing. Install the full package again into the same folder, then retry."
 set "MSG_REPAIR_FAILED=The service repair did not finish. If you declined the administrator prompt, run this file again. If it still fails after you approve, install the full package again into the same folder."
-set "MSG_VERIFY_FAILED=Verification failed. See the reason above. If it says unattended boot startup is not enabled, turn on “Auto Start” in CrossDesk settings and retry."
+set "MSG_VERIFY_FAILED=Verification failed. See the reason above. If it says unattended boot startup is not enabled and this device needs remote control before sign-in, turn on “Auto Start” in CrossDesk settings and retry."
 set "MSG_VERIFY_RETRY=If the version does not match or the check timed out, install the full package again into the same folder."
 goto messages_ready
 
 :messages_vi
 set "MSG_TITLE=Sửa dịch vụ CrossDesk"
 set "MSG_REPAIRING=Đang sửa dịch vụ CrossDesk. Hãy đồng ý yêu cầu quyền quản trị của Windows. Phiên điều khiển từ xa hiện tại sẽ ngắt trong giây lát."
-set "MSG_VERIFYING=Đang kiểm tra dịch vụ đang chạy và tiến trình không giám sát, tối đa khoảng hai phút."
+set "MSG_VERIFYING=Đang kiểm tra phiên bản dịch vụ. Nếu đã bật tự khởi động, việc kiểm tra tiến trình không giám sát mất tối đa khoảng hai phút."
 set "MSG_DONE=Đã sửa dịch vụ và xác minh phiên bản. Bây giờ có thể kết nối lại."
 set "MSG_MISSING=Thiếu tệp cài đặt. Hãy cài lại gói đầy đủ vào đúng thư mục cũ rồi thử lại."
 set "MSG_REPAIR_FAILED=Chưa sửa xong dịch vụ. Nếu đã từ chối cấp quyền quản trị, hãy chạy lại tệp này. Nếu đã cấp quyền mà vẫn lỗi, hãy cài lại gói đầy đủ vào đúng thư mục cũ."
-set "MSG_VERIFY_FAILED=Kiểm tra không đạt, xem lý do ở phía trên. Nếu báo “Unattended boot startup is not enabled”, hãy bật “Tự khởi động cùng hệ thống” trong cài đặt CrossDesk rồi thử lại."
+set "MSG_VERIFY_FAILED=Kiểm tra không đạt, xem lý do ở phía trên. Nếu báo “Unattended boot startup is not enabled” và máy này cần điều khiển từ xa trước khi đăng nhập, hãy bật “Tự khởi động cùng hệ thống” trong cài đặt CrossDesk rồi thử lại."
 set "MSG_VERIFY_RETRY=Nếu phiên bản không khớp hoặc kiểm tra quá thời gian, hãy cài lại gói đầy đủ vào đúng thư mục cũ."
 
 :messages_ready
@@ -39,7 +39,8 @@ set "result=%errorlevel%"
 if not "%result%"=="0" goto repair_failed
 
 echo %MSG_VERIFYING%
-"%~dp0crossdesk_service.exe" --verify-upgrade "@PACKAGE_BUILD_ID@"
+rem A manual service is valid here; an enabled unattended host must also run this build.
+"%~dp0crossdesk_service.exe" --verify-repair "@PACKAGE_BUILD_ID@"
 set "result=%errorlevel%"
 if not "%result%"=="0" goto verify_failed
 echo %MSG_DONE%

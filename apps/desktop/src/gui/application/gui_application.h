@@ -62,6 +62,7 @@ private:
   bool InitializeSDL();
   void InitializeModules();
   void InitializeUi();
+  void ApplyWindowThemes();
   void InitializeSystemTray();
   void PresentInitialMainWindow();
   void ShowMainWindow(const std::string& activation_token = {});
@@ -80,6 +81,13 @@ private:
 #ifdef _WIN32
   bool stop_service_on_tray_exit_ = false;
   void TickLocalHost();
+  // Host thread only. Preserve the original expiry across retries.
+  struct DeferredRelay {
+    nlohmann::json packet;
+    uint64_t expires;
+  };
+  std::vector<DeferredRelay> deferred_relays_;
+  uint64_t relay_generation_ = 0;
   void FinishHostProxySave(uint64_t request, bool accepted);
   uint64_t host_proxy_save_request_ = 0;
   bool host_proxy_save_gallery_ = false;
@@ -98,6 +106,10 @@ private:
   void RedrawAfterDisplayWake();
 #endif
   void PollUpdateCheck();
+  bool SessionWorkPending();
+#if CROSSDESK_HAS_UPDATER
+  bool IdleForUpdate();
+#endif
   std::string DiagnosticReport();
   void ExportDiagnosticLogs();
   void PollDiagnosticExport();
@@ -130,7 +142,7 @@ private:
                    bool gallery_window);
   bool DeleteGroup(const std::string& name);
   void ReleasePressedInput(bool preserve_local_ui = false);
-  void ReleasePressedMouseButtons(bool relative = false);
+  void ReleasePressedMouseButtons(bool relative = false, int only_button = 0);
   void EndGameMouse(StreamView& view);
   bool FlushGameMouseMotion(StreamView& view);
   void ReleaseControl(bool preserve_local_ui = false);
@@ -142,6 +154,7 @@ private:
   void SyncPlatformDialogs();
   void SyncStreamWindows();
   void InitializeStreamWindow(StreamView& view);
+  void SetStreamFullscreen(StreamView& view, bool fullscreen);
   void SyncStreamWindow(StreamView& view);
   void SyncStreamDisplayTabs(StreamView& view, bool connected);
   void SyncDisplayWindows(StreamView& view);
@@ -189,7 +202,6 @@ private:
   void UpdateLocalization();
   void ResetSettingsUi(bool gallery_window = false);
   bool SaveClipboardSyncSetting(bool enabled);
-  void SyncMacosModifierSwapSetting();
   bool ValidateSelfHostedSettingsFromUi(bool gallery_window = false);
   bool SaveSettingsFromUi(bool gallery_window = false);
   bool PersistSettingsFromUi(bool gallery_window);
@@ -202,6 +214,37 @@ private:
   bool ip_only_conflict_ = false;
 #endif
   void ApplySettingsFromConfig(bool reconnect);
+
+  enum class SwitchState { Idle, Confirm, Connecting, Rejected, Tls, Failed, Busy, Storage, Recovery };
+  enum class SwitchAction { Select, Reuse, Register };
+  struct ServerTrial;
+  struct ServerSwitch {
+    SwitchState state = SwitchState::Idle;
+    SignalServer target;
+    std::string from, expected_id;
+    SwitchAction action = SwitchAction::Select;
+    uint64_t request = 0;
+    bool sent = false;
+    std::chrono::steady_clock::time_point deadline;
+    std::shared_ptr<ServerTrial> trial;
+  } server_switch_;
+  uint64_t next_switch_request_ = 0;
+  bool legacy_check_done_ = false;
+  bool ServerBusy();
+  void SwitchServer(SignalServer target, SwitchAction action = SwitchAction::Select,
+                    std::string expected_id = {}, uint64_t request = 0);
+  void CancelServerSwitch();
+  void FinishServerSwitch(SwitchState state);
+  void TickServerSwitch();
+  void ResetServerDraft(bool gallery);
+  void SelectDraftServer(bool gallery, int index);
+  void SyncServerControls();
+  std::vector<SignalServer> server_drafts_[2];
+  std::string draft_server_key_[2];
+  bool server_draft_dirty_[2]{};
+  void EditDraftServer(bool gallery, int index);
+  void RefreshServerDraft(bool gallery, int index);
+  std::string ServerCommand(const std::string& command);
 #if _WIN32 && CROSSDESK_PORTABLE
   void CheckPortableWindowsService();
   void StartPortableWindowsServiceInstall();

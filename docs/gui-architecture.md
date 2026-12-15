@@ -177,7 +177,7 @@ MainWindow::connect_requested
   → GuiRuntime::ConnectTo
   → Dò trạng thái trực tuyến
   → Tạo hoặc tái sử dụng RemoteSession
-  → MiniRtcJoinConnection
+  → MiniRtcStartTrackedJoin
   → PeerEventHandler nhận trạng thái kết nối
   → SyncStreamWindows tạo cửa sổ điều khiển và bộ dựng hình video cho phiên đó
 ```

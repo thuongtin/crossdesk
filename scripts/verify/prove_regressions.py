@@ -83,7 +83,6 @@ LINUX_REMOTE_BUILD = "scripts/release/linux/remote_build.sh"
 UNINSTALL = "apps/desktop/scripts/macos/uninstall.sh"
 CLIPBOARD_URI = "apps/desktop/src/tools/clipboard_file_uri.h"
 WEB_CLIPBOARD = "libs/wire/include/web_clipboard_protocol.h"
-VIEWER_COPIES = "apps/desktop/src/gui/features/clipboard/viewer_copies.h"
 RICH_SYNC = "apps/desktop/src/gui/features/clipboard/rich_clipboard_sync.h"
 RICH_CONTROLLER = "apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp"
 RICH_PROTOCOL = "libs/wire/include/rich_clipboard_protocol.h"
@@ -872,20 +871,19 @@ SCENARIOS = [
     ("cpp/clipboard_flow_test", 3, "refocusing the stream window no longer resyncs the clipboard",
      [replace(GUI_APPLICATION, "  if (focus_on_stream_window_ && owns_input) {\n    RestoreClipboardFocus(*props);\n",
               "  if (focus_on_stream_window_ && owns_input) {\n")], None),
-    ("cpp/clipboard_property_test", 3, "a viewer's own copy no longer cancels older queued text (PR 33 Devin)",
-     [replace(VIEWER_COPIES, "    if (local_change && *local_change == change) pending_devices.erase(device);\n",
-              "    (void)local_change;\n")], None),
-    ("cpp/clipboard_property_test", 3, "an unsampled older local copy still sent over a viewer's copy",
-     [replace(VIEWER_COPIES, "    excluded_changes[device] = change;\n", "")], None),
     ("cpp/clipboard_flow_test", 3, "an unfocused viewer's copy dropped without a note (upstream v1.7.10)",
      [replace(CLIPBOARD_CONTROLLER,
-              "      viewer_copies_.Note(viewer->device_preference_key_, ClipboardChangeCount());\n",
-              "      (void)size;\n")], None),
+              "        remote_copy_notices_[device] = {LocalChangeCount(), viewer, notice};\n",
+              "        (void)device;\n")], None),
+    ("cpp/clipboard_flow_test", 3, "an unfocused viewer's rich copy dropped without a note",
+     [replace(RICH_CONTROLLER,
+              "        owner.remote_copy_notices_[device] = {owner.LocalChangeCount(), viewer, 0};\n",
+              "        (void)device;\n")], None),
     ("cpp/clipboard_flow_test", 3, "HandleLocalUpdate sends queued text without applying viewer copies",
-     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  // Linux has no clipboard sequence number.",
-              "  // Linux has no clipboard sequence number.")], None),
+     [replace(CLIPBOARD_CONTROLLER, "  read_interrupted_ = false;\n  ApplyRemoteCopyNotices();\n",
+              "  read_interrupted_ = false;\n")], None),
     ("cpp/clipboard_flow_test", 3, "a paste waits for older queued text after a viewer's copy",
-     [replace(CLIPBOARD_CONTROLLER, "  ApplyViewerCopies();\n  if (sample_local)", "  if (sample_local)")], None),
+     [replace(CLIPBOARD_CONTROLLER, "  } else {\n    ApplyRemoteCopyNotices();\n  }\n", "  }\n")], None),
     ("cpp/clipboard_flow_test", 3, "write acks advertised while host clipboard sync is off (upstream v1.7.10)",
      [replace(PEER_EVENT_HANDLER, "UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();",
               "UserSessionFeaturesAvailable();")], None),

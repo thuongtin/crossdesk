@@ -16,22 +16,35 @@ function load(name) {
   assert.equal(compiled.diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error).length, 0);
   vm.runInNewContext(compiled.outputText, {
     exports, console, Observed: value => value,
-    require: name => ['Localization', 'LocalizationData', 'ControllerModels'].includes(name.slice(2))
+    require: name => ['Localization', 'LocalizationData', 'ControllerModels', 'MobileTransfers'].includes(name.slice(2))
       ? load(name.slice(2)) : {}
   });
   return exports;
 }
 
 const { tr, setLanguageProvider } = load('Localization');
-const { fileTransferStatus } = load('ControllerModels');
+const { MobileTransfers, TransferItem, TransferState } = load('MobileTransfers');
 const { MobileController } = load('MobileController');
+const han = /[\u3400-\u9fff]/;
 setLanguageProvider(() => 'vi-VN');
-assert.equal(fileTransferStatus(true, 'report.txt', 0.42), 'Gửi report.txt · 42%');
-assert.equal(fileTransferStatus(false, 'report.txt', 1), `Nhận report.txt · ${tr('已完成')}`);
-assert.equal(fileTransferStatus(true, '', 0), 'Gửi  · 0%');
+const sending = new TransferItem(1, 'report.txt', 'file://report.txt');
+sending.state = TransferState.Transferring;
+sending.percent = 42;
+assert.equal(sending.caption(), '#1  Gửi  ·  42%');
+const receiving = new TransferItem(2, 'report.txt');
+receiving.state = TransferState.Completed;
+assert.equal(receiving.caption(), `#2  Nhận  ·  ${tr('已完成')}`);
+// Every row state and the batch counters must be translated, never shown as the Chinese key.
+for (const state of Object.values(TransferState).filter(value => typeof value === 'number')) {
+  receiving.state = state;
+  assert(!han.test(receiving.caption()), receiving.caption());
+}
+const counted = new MobileTransfers();
+counted.sendCount = 3;
+counted.sent = 1;
+counted.failed = 1;
+assert(!han.test(counted.counts()), counted.counts());
 const filename = '报告{0}.txt';
-assert.equal(fileTransferStatus(false, filename, -1), tr('{0} 传输失败', [filename]));
-assert(fileTransferStatus(true, filename, 0.5).includes(filename));
 
 const controller = Object.create(MobileController.prototype);
 controller.session = 7;
@@ -66,8 +79,11 @@ feed({ type: 'feedback' });
 assert.equal(shown.at(-1), '');
 feed({ type: 'clipboard', text: '复制' });
 assert.equal(controller.state.remoteClipboard, '复制');
-feed({ type: 'file', sending: true, name: filename, progress: 1 });
-assert.equal(controller.state.transfer, fileTransferStatus(true, filename, 1));
+controller.state.transfers = new MobileTransfers();
+feed({ type: 'file', sending: false, fileId: 3, name: filename, progress: 1, path: '/data/report' });
+// File names are user data: keep them as received, with only the status localized.
+assert.equal(controller.state.transfers.items[0].name, filename);
+assert.equal(controller.state.transfers.items[0].caption(), `#1  Nhận  ·  ${tr('已完成')}`);
 
 controller.state.connecting = true;
 feed({ type: 'error', text: reasons[2][0] });
@@ -86,7 +102,7 @@ feed({ type: 'feedback', text: 'ignored', session: 8 });
 assert.equal(shown.length, before);
 
 setLanguageProvider(() => 'en-US');
-assert.equal(fileTransferStatus(true, 'report.txt', 0.42), 'Send report.txt · 42%');
+assert.equal(sending.caption(), '#1  Send  ·  42%');
 feed({ type: 'ended', reason: reasons[1][0] });
 assert.equal(ended.at(-1), 'Unable to initiate connection');
 console.log('PASS: localized native feedback/errors/end reasons, file progress/empty/error states, English override, stale events and unchanged clipboard/file-name data');

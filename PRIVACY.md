@@ -1,12 +1,12 @@
 # CrossDesk Privacy Policy
 
-Last updated: December 9, 2026
+Last updated: December 14, 2026
 
 [Tiếng Việt](#tiếng-việt) | [English](#english)
 
 ## Tiếng Việt
 
-Cập nhật ngày: 9 tháng 12 năm 2026
+Cập nhật ngày: 14 tháng 12 năm 2026
 
 CrossDesk coi trọng việc bảo vệ thông tin cá nhân và quyền riêng tư của bạn. Chính sách này giải thích cách chúng tôi xử lý thông tin liên quan khi cung cấp dịch vụ máy tính từ xa, cũng như cách bạn quản lý quyền đã cấp, nội dung đã lưu và yêu cầu dữ liệu. Hãy đọc và tìm hiểu chính sách trước khi sử dụng. Bản tiếng Việt này là bản dịch của chính sách gốc tiếng Trung.
 
@@ -45,6 +45,8 @@ Máy chủ self-host do nhà vận hành bạn chọn quản lý. Sau khi đổi
 **Dữ liệu cục bộ của ứng dụng.** Phần mềm lưu cài đặt kết nối, tùy chọn người dùng, lịch sử kết nối gần đây và nhật ký vận hành cần thiết trên máy này để hỗ trợ sử dụng sau và khắc phục sự cố. Thông tin đăng nhập máy này và mật khẩu kết nối từ xa bạn chọn ghi nhớ trên iOS được lưu trong chuỗi khóa hệ thống, không đồng bộ qua Chuỗi khóa iCloud; thông tin đăng nhập máy này trong tùy chọn cũ được xóa sau khi chuyển thành công vào chuỗi khóa.
 
 Trên Android, danh tính thiết bị và mật khẩu truy cập bạn chọn lưu được mã hóa bằng khóa Android Keystore rồi lưu trên máy này; dữ liệu cục bộ ứng dụng không nằm trong bản sao lưu thiết bị.
+
+**Tự động mở khóa Windows trên thiết bị di động.** Trên Android, iOS / iPadOS và HarmonyOS di động, bạn có thể chọn riêng “Tự đăng nhập lần sau” trong cửa sổ mở khóa. Sau khi Windows xác minh thành công, ứng dụng gắn mật khẩu màn hình khóa với tài khoản đó. Bạn cũng có thể sửa mật khẩu kết nối và mật khẩu màn hình khóa đã lưu trên máy này trong mục kết nối gần đây. Hai loại mật khẩu được lưu riêng trong kho bảo mật của máy này. Mật khẩu màn hình khóa chưa gắn với tài khoản chỉ được gửi sau khi bạn xác nhận lúc mở khóa. Lần sau khi kết nối tới cùng thiết bị và tài khoản từ nền trước, ứng dụng mã hóa mật khẩu rồi gửi tới thiết bị đó để yêu cầu mở khóa. Xóa bản ghi kết nối gần đây cũng xóa mật khẩu màn hình khóa tương ứng.
 
 **Ảnh xem trước màn hình từ xa.** iOS và Android mặc định không lưu ảnh xem trước màn hình từ xa. Chỉ sau khi bạn bật riêng và xác nhận trong “Cài đặt → Quyền riêng tư”, từ lần kết nối tiếp theo, mỗi lần kết nối mới lưu một ảnh màn hình từ xa để xem trước kết nối gần đây. Ảnh xem trước chỉ lưu trên máy này, không tải lên và được đặt không đưa vào bản sao lưu thiết bị. Bạn có thể xóa riêng ảnh xem trước; tắt lưu hoặc rút lại chấp thuận quyền riêng tư cũng xóa ảnh hiện có. Ảnh được bản cũ lưu mà chưa có lựa chọn này sẽ được dọn sau khi nâng cấp.
 
@@ -94,7 +96,7 @@ Email: [junkun.di@hotmail.com](mailto:junkun.di@hotmail.com)
 
 ## English
 
-Updated: December 9, 2026
+Updated: December 14, 2026
 
 CrossDesk respects your privacy. This policy explains how information is processed when we provide remote desktop services and how you can manage consent, locally saved content and data requests. Please read this policy before using the software.
 
@@ -133,6 +135,8 @@ Self-hosted servers are managed by the operator you choose. If you change the co
 **Local client data.** The software stores connection settings, preferences, recent connections and necessary operational logs on the device for subsequent use and troubleshooting. On iOS, local login credentials and remote connection passwords you choose to remember are stored in the system Keychain without iCloud Keychain synchronization. Legacy local login credentials in preferences are removed after successful migration to the Keychain.
 
 On Android, device identities and access passwords you choose to save are encrypted with Android Keystore keys and stored locally. The app's local data is excluded from device backups.
+
+**Automatic Windows unlock on mobile.** On Android, iOS, iPadOS and HarmonyOS mobile, you can select “Sign in automatically next time” in the unlock dialog. After Windows accepts the password, the app links it to that account. You can also edit the saved connection and lock-screen passwords in recent connections. The app keeps them separately in local secure storage. If the lock-screen password is not yet linked to an account, the app asks you to confirm before sending it. When you reconnect to the same device and account in the foreground, the app sends the encrypted password to that device to request an unlock. Removing the recent connection also deletes its saved Windows password.
 
 **Remote desktop previews.** Saving previews is off by default on iOS and Android. Only after you separately enable and confirm it in Settings → Privacy will the app save one remote frame per connection, starting with the next connection, for recent-connection previews. Previews remain local, are not uploaded and are marked as excluded from device backups. You can clear them separately. Disabling saving or withdrawing network consent also clears them. Previews saved by older versions without this choice are cleared on upgrade.
 

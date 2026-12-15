@@ -68,7 +68,7 @@ Thông tin ghép đôi không chứa mật khẩu kết nối hay khóa riêng. 
 
 ### Máy tính
 
-Trong chế độ máy tính thông thường, để di chuyển danh tính gốc cần giữ cùng nhau **bộ nhớ đệm ID / mật khẩu và `identity.json`**. Nếu còn muốn giữ danh sách được phép điều khiển máy này, đồng thời sao lưu `trusted-devices/devices.json` trong thư mục cấu hình.
+Trong chế độ máy tính thông thường, để di chuyển danh tính gốc cần giữ cùng nhau **bộ nhớ đệm ID / mật khẩu, bảng danh tính máy chủ tự dựng `server_identities.json` và `identity.json`**. Nếu còn muốn giữ danh sách được phép điều khiển máy này, đồng thời sao lưu `trusted-devices/devices.json` trong thư mục cấu hình.
 
 Vị trí dữ liệu mặc định như sau. Khi di chuyển, giữ cả thư mục bộ nhớ đệm và cấu hình để tránh bỏ sót danh tính, danh sách và cài đặt.
 

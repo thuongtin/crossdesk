@@ -72,7 +72,7 @@ Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ư
 | `turn` | `off` / `auto` / `udp` / `tcp` | Kết nối lại sau khi lưu; `udp` / `tcp` nghĩa là buộc dùng relay |
 | `network_proxy` | `http://proxy:8080`, `socks5://proxy:1080`, `system` hoặc `off` | Kết nối dịch vụ ID qua proxy cố định, và truyền dữ liệu phiên điều khiển từ xa qua relay TCP đi qua proxy |
 | `signaling_proxy` | Proxy HTTP, ví dụ `proxy.example:8080`, hoặc `off` để kết nối trực tiếp | Sau khi lưu, kết nối lại máy chủ ID theo đường đã chọn |
-| `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Nếu chưa bật self-host thì lưu dự phòng, nếu đã bật thì kết nối lại |
+| `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Khi dùng máy chủ mặc định có thể điền từng bước. Giữa các máy chủ tự dựng, hãy dùng `server use` để chỉ định đầy đủ địa chỉ trong một lần |
 | `server_port` | `1`–`65535` | Như trên |
 | `self_hosted` | `on` / `off` | Cấu hình địa chỉ, cổng trước rồi bật; kết nối lại sau khi lưu |
 | `privacy` | `on` / `off` | Mặc định tắt. Khi bật, các kết nối từ xa sau đó sẽ tự bật chế độ riêng tư |
@@ -80,6 +80,7 @@ Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ư
 | `file_path` | Thư mục tuyệt đối đã tồn tại và ghi được; `default` khôi phục mặc định | Tệp nhận sau đó; đường dẫn có thể có dấu cách, không cần thêm dấu ngoặc kép |
 | `autostart` | `on` / `off` | Khởi động khi đăng nhập màn hình đồ họa lần sau; không đồng nghĩa dịch vụ hệ thống khởi động cùng máy |
 | `daemon` | `on` / `off` | Có hiệu lực ở lần khởi động sau trong chế độ thường; console headless vẫn ở foreground |
+| `keep_awake` | `off` / `ac` / `always` | Ngăn hệ thống ngủ do rảnh khi không có ai kết nối. Mặc định tắt; `ac` chỉ có hiệu lực khi đang cắm nguồn, `always` áp dụng cả khi chạy pin. Màn hình vẫn có thể tự tắt |
 
 Ví dụ, nhập trong console đang chạy:
 
@@ -91,6 +92,8 @@ back
 settings set codec av1
 settings set file_path /home/user/Received Files
 ```
+
+Nhập `server list` để liệt kê các máy chủ đã lưu, dùng `server use rd.example.com:443/team` để lưu và chuyển sang máy chủ đó, hoặc `server use public` để quay về máy chủ mặc định. `server status` hiện trạng thái chuyển máy chủ, không in mật khẩu. Dùng `server cancel` để hủy việc chuyển. Sau khi nâng cấp, hãy đối chiếu ID cũ và endpoint theo lời nhắc, xem chi tiết ở [xác nhận danh tính](SELF_HOSTING.md#nâng-cấp-từ-phiên-bản-cũ).
 
 Khi có phiên từ xa (kể cả đang kết nối) hoặc đổi mật khẩu chưa hoàn tất, cài đặt liên quan kết nối bị từ chối để tránh gián đoạn phiên. Nên kết thúc phiên từ xa trước khi đổi địa chỉ và cổng máy chủ. Chuyển self-host có thể chuyển sang ID và mật khẩu tương ứng máy chủ đó; căn cứ `status` sau kết nối lại. Chất lượng hình ảnh và tốc độ khung hình do máy điều khiển quản lý, chế độ Linux headless dùng ghi hình X11, không có thêm mục sửa toàn cục cho các mục này.
 

@@ -9,6 +9,7 @@
  */
 
 #include "screen_capturer_sck.h"
+#include "display_topology_mac.h"
 #include "../virtual_display/headless_display.h"
 
 #include <AppKit/AppKit.h>
@@ -268,11 +269,22 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSckImpl : public ScreenCapturer {
   // A check started by a fallback found the slot's requested display listed.
   void RequestedDisplayListed(uint64_t session);
   void CaptureConfigurationChanged() { StartOrReconfigureCapturer(); }
-  void ScreenParametersChanged() {
+  void ScreenParametersChanged(CGDirectDisplayID retired) {
     {
       std::lock_guard lock(lock_);
       refresh_displays_after_ = Clock::now() + std::chrono::seconds(2);
       idle_image_ = nil;
+      // Drop the retired input target even if SCK is stopped or still
+      // enumerating. Keep the negotiated slots until the idle refresh.
+      if (retired && CGDisplayIsOnline(retired) != 1) {
+        if (current_display_ == retired) current_display_ = kCGNullDirectDisplay;
+        for (auto& [slot, mapped] : display_id_map_) {
+          if (mapped == retired) mapped = kCGNullDirectDisplay;
+          auto& info = display_info_list_[slot];
+          if (reinterpret_cast<uintptr_t>(info.handle) == retired)
+            info = DisplayInfo(nullptr, MakeDisplayStreamId(slot), false, 0, 0, 0, 0);
+        }
+      }
     }
     StartOrReconfigureCapturer();
   }
@@ -425,15 +437,7 @@ ScreenCapturerSckImpl::~ScreenCapturerSckImpl() {
 }
 
 static bool GetOnlineCaptureDisplays(std::vector<CGDirectDisplayID>& displays) {
-  uint32_t count = 0;
-  if (CGGetOnlineDisplayList(0, nullptr, &count) != kCGErrorSuccess) return false;
-  displays.resize(count);
-  if (!count) return true;
-  if (CGGetOnlineDisplayList(count, displays.data(), &count) != kCGErrorSuccess) {
-    displays.clear();
-    return false;
-  }
-  displays.resize(count);
+  if (!GetMacOnlineDisplays(displays)) return false;
   displays.erase(std::remove_if(displays.begin(), displays.end(),
                                 [](CGDirectDisplayID id) {
                                   return CGDisplayMirrorsDisplay(id) != kCGNullDirectDisplay;
@@ -483,8 +487,10 @@ int ScreenCapturerSckImpl::Init(const int fps, cb_desktop_data cb) {
 
   std::vector<CGDirectDisplayID> listed;
   if (completed && !capture_error) {
-    for (SCDisplay *display in content.displays)
-      listed.push_back(display.displayID);
+    for (SCDisplay *display in content.displays) {
+      if (display.displayID && CGDisplayIsOnline(display.displayID) == 1)
+        listed.push_back(display.displayID);
+    }
   }
 
   std::vector<CGDirectDisplayID> online;
@@ -518,7 +524,7 @@ void ScreenCapturerSckImpl::SetCaptureDisplays(const std::vector<CGDirectDisplay
   }
   for (CGDirectDisplayID display_id : display_ids) {
     CGRect bounds = CGDisplayBounds(display_id);
-    bool is_primary = CGDisplayIsMain(display_id);
+    bool is_primary = CGDisplayIsMain(display_id) == 1;
 
     std::string name = GetDisplayName(display_id);
     if (name.empty()) {
@@ -763,6 +769,16 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
     return;
   }
 
+  // SCK can still return a detached display alongside its replacement. Never
+  // select an offline entry, even by index or as the first-display fallback.
+  std::vector<CGDirectDisplayID> online;
+  if (!GetMacOnlineDisplays(online)) {
+    RecoverCapture(generation, "Could not verify online displays", CaptureInterruption::display_loss);
+    return;
+  }
+  const auto is_online = [&](CGDirectDisplayID id) {
+    return id && std::find(online.begin(), online.end(), id) != online.end();
+  };
   SCDisplay *captured_display = nil;
   bool show_cursor = false;
   {
@@ -790,17 +806,24 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       // streams capture nothing while the physical displays are off.
       if (privacy_) {
         for (SCDisplay *display in content.displays) {
-          if (display.displayID == privacy_display) {
+          if (display.displayID == privacy_display && is_online(display.displayID)) {
             captured_display = display;
             break;
           }
         }
       }
     } else {
+      // SCK can still list a detached display next to its replacement, and
+      // the privacy virtual display never stands in for a physical slot.
       std::vector<uint32_t> listed;
+      NSMutableArray<SCDisplay*>* candidates =
+          [NSMutableArray arrayWithCapacity:content.displays.count];
       listed.reserve(content.displays.count);
       for (SCDisplay *display in content.displays) {
+        if (!is_online(display.displayID) ||
+            MacHeadlessDisplay::IsPrivacyDisplay(display.displayID)) continue;
         listed.push_back(display.displayID);
+        [candidates addObject:display];
       }
       // The slot keeps the display it was opened for apart from the one it
       // captures now, so a fallback ends once the requested display is listed
@@ -810,8 +833,7 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       // a display that is still available.
       // WindowServer returns UINT32_MAX for queries against a retired display,
       // so a removed placeholder must not count as an online or mirrored panel.
-      const bool requested_online =
-          requested != kCGNullDirectDisplay && CGDisplayIsOnline(requested) == 1;
+      const bool requested_online = is_online(requested);
       const bool requested_builtin_online =
           requested_online && CGDisplayIsBuiltin(requested) == 1;
       // A display that mirrors another is not listed. Its mirror source shows
@@ -835,11 +857,16 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
         // new geometry once the stream captures it.
         if (privacy_ || requested == kCGNullDirectDisplay || chosen == requested ||
             chosen == mirror_source) {
-          captured_display = content.displays[choice.index];
+          captured_display = candidates[choice.index];
         }
       }
     }
 
+    CGRect bounds = CGRectZero;
+    if (captured_display) {
+      bounds = CGDisplayBounds(captured_display.displayID);
+      if (CGRectIsEmpty(bounds)) captured_display = nil;
+    }
     if (captured_display) {
       // The slot's published geometry names the display viewers see now.
       const auto old_display = static_cast<CGDirectDisplayID>(
@@ -863,10 +890,9 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
         display_id_map_[logical_index] = new_display;
       }
 
-      CGRect bounds = CGDisplayBounds(new_display);
       DisplayInfo info = display_info_list_[logical_index];
       info.handle = (void *)(uintptr_t)new_display;
-      info.is_primary = CGDisplayIsMain(new_display);
+      info.is_primary = CGDisplayIsMain(new_display) == 1;
       info.left = static_cast<int>(bounds.origin.x);
       info.top = static_cast<int>(bounds.origin.y);
       info.right = static_cast<int>(bounds.origin.x + bounds.size.width);
@@ -876,6 +902,8 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       const std::string refreshed_name = GetDisplayName(new_display);
       if (!refreshed_name.empty()) {
         info.name = refreshed_name;
+      } else if (old_display != new_display) {
+        info.name = stable_stream_id;
       }
       // Remote input maps through the slot's published geometry. Publish the
       // new display's geometry only once ScreenCaptureKit confirms the stream
@@ -900,19 +928,23 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
   const auto privacy_capture = GetMacPrivacyCaptureState();
   // The cursor sprite is included only when this stream embeds the cursor.
   // Other controllers receive the unchanged cursor metadata separately.
-  auto excluded_ids = privacy_capture.excluded_windows;
+  auto missing_ids = privacy_capture.excluded_windows;
   if (!show_cursor && privacy_capture.cursor_window)
-    excluded_ids.push_back(privacy_capture.cursor_window);
+    missing_ids.push_back(privacy_capture.cursor_window);
+  const auto requested = missing_ids.size();
   NSMutableArray<SCWindow*>* excluded = [NSMutableArray array];
   for (SCWindow* window in content.windows) {
-    if (std::find(excluded_ids.begin(), excluded_ids.end(), window.windowID) != excluded_ids.end())
-      [excluded addObject:window];
+    auto it = std::find(missing_ids.begin(), missing_ids.end(), window.windowID);
+    if (it == missing_ids.end()) continue;
+    [excluded addObject:window];
+    missing_ids.erase(it);
+    if (missing_ids.empty()) break;
   }
   // Newly registered transparent covers may need another enumeration. Never
   // acknowledge a partial exclusion or remove an active cover's filter.
-  const bool privacy_filter_complete = excluded.count == excluded_ids.size();
+  const bool privacy_filter_complete = missing_ids.empty();
   LOG_INFO("macOS privacy filter: generation={}, revision={}, requested={}, excluded={}",
-           generation, privacy_capture.revision, excluded_ids.size(),
+           generation, privacy_capture.revision, requested,
            excluded.count);
   if (!privacy_filter_complete) {
     if (!privacy_) {
@@ -921,6 +953,7 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       RetryPrivacyFilter();
       return;
     }
+    RetryMacPrivacyCoverDiscovery(revision, missing_ids);
     bool wait_for_windows, layout_settling;
     {
       std::lock_guard lock(lock_);
@@ -1140,7 +1173,9 @@ void ScreenCapturerSckImpl::RecoverCapture(uint64_t generation,
       // The enumeration or reconfiguration failure can beat didStopWithError.
       // Check the old target as well as SCK's specific no-source error.
       const bool lost_target = cause == CaptureInterruption::failure && current_display_ &&
-          CGRectIsEmpty(CGDisplayBounds(current_display_)) && CGPreflightScreenCaptureAccess();
+          (CGDisplayIsOnline(current_display_) != 1 ||
+           CGRectIsEmpty(CGDisplayBounds(current_display_))) &&
+          CGPreflightScreenCaptureAccess();
       if (privacy_->Engaged() && (cause == CaptureInterruption::display_loss || lost_target)) {
         // SCK destroyed the filtered stream. Keep the local covers and require
         // the replacement stream to acknowledge its own complete filter.
@@ -1504,6 +1539,8 @@ void ScreenCapturerSckImpl::StartOrReconfigureCapturer(bool return_check) {
         name:@"CrossDeskPrivacyCoversChanged" object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screenParametersChanged:)
         name:NSApplicationDidChangeScreenParametersNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screenParametersChanged:)
+        name:@"CrossDeskHeadlessDisplayLost" object:nil];
   }
   return self;
 }
@@ -1542,9 +1579,10 @@ void ScreenCapturerSckImpl::StartOrReconfigureCapturer(bool return_check) {
 - (void)screenParametersChanged:(NSNotification*)notification {
   // Defer until the mode switch has completed, then fetch fresh SCDisplay
   // geometry and update the stream's pixel dimensions and input bounds.
+  const CGDirectDisplayID retired = [notification.userInfo[@"retiredDisplayID"] unsignedIntValue];
   dispatch_async(_completion_queue, ^{
     std::lock_guard<std::mutex> lock(self->_capturer_lock);
-    if (self->_capturer) self->_capturer->ScreenParametersChanged();
+    if (self->_capturer) self->_capturer->ScreenParametersChanged(retired);
   });
 }
 - (void)configurationFinished:(SCStream*)stream generation:(uint64_t)generation

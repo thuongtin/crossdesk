@@ -22,7 +22,7 @@ MiniRtcPeerPtr* GuiRuntime::CreateViewerPeer(RemoteSession& props) {
   if (!peer) return nullptr;
   MiniRtcSetDiagnosticDirectory(peer, DiagnosticDirectory().c_str());
   MiniRtcAddAudioStreamWithContentType(peer, props.audio_label_.c_str(),
-                                       MiniRtcAudioContentType::SystemAudio);
+                                       MiniRtcAudioContentTypeSystemAudio);
   MiniRtcAddAudioStream(peer, kMicrophoneStream);
   MiniRtcAddDataStream(peer, props.data_label_.c_str(), false);
   MiniRtcAddDataStream(peer, props.mouse_label_.c_str(), true);

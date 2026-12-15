@@ -123,6 +123,7 @@ export component GalleryMenuButton inherits Rectangle {
                 background: Palette.overlay;
             }
             more-touch := TouchArea {
+                y: -2px; height: parent.height + 4px;
                 enabled: root.enabled;
                 mouse-cursor: pointer;
                 clicked => { trigger-focus.focus(); root.open-menu(); }

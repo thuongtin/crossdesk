@@ -5,7 +5,7 @@
 //   theo phiên, và không gửi ngược về chính thiết bị nguồn (vòng lặp echo);
 // - bản sao lúc chưa có người nhận được giữ lại để gửi khi có người nhận;
 // - lấy lại focus cửa sổ stream hay quyền điều khiển trên DeskHub phải đồng bộ lại;
-// - bản máy đang xem tự sao chép lúc stream không focus được ghi nhận (viewer_copies.h)
+// - bản máy đang xem tự sao chép lúc stream không focus được ghi nhận (remote_copy_notices_)
 //   để bản cũ hơn đang chờ của máy này không ghi đè lên nó khi lấy lại focus hay khi dán.
 // - host tắt đồng bộ clipboard thì không quảng bá xác nhận ghi, và gửi lại HostInfo khi
 //   cài đặt đổi, để máy điều khiển không chặn mãi phím dán vì biên nhận bị từ chối.
@@ -138,25 +138,16 @@ int main() {
   }
 
   {
-    // Máy đang xem tự sao chép lúc stream không focus: upstream bỏ gói đó, fork ghi lại
-    // số đếm clipboard của máy này rồi áp ở luồng giao diện trước khi gửi hay dán.
+    // Máy đang xem tự sao chép lúc stream không focus: upstream v1.7.11 (sửa issue 938 mà
+    // fork báo) ghi số đếm clipboard của máy này vào remote_copy_notices_ rồi áp ở luồng giao
+    // diện trước khi gửi hay dán. Fork chỉ thêm đường clipboard giàu định dạng vào cùng cơ chế.
     const auto receive = FunctionBody(controller, "void ClipboardController::ReceiveNativeText(");
-    const auto unfocused = receive.find("if(data&&viewer&&!viewer->CanSyncClipboard()){");
-    ok &= Expect(unfocused != std::string::npos,
+    ok &= Expect(Contains(receive, "if(notice||!viewer->clipboard_focused_){"),
                  "ReceiveNativeText must handle text from an unfocused viewer on its own");
-    if (unfocused != std::string::npos) {
-      const auto note = receive.find(
-          "viewer_copies_.Note(viewer->device_preference_key_,ClipboardChangeCount());", unfocused);
-      const auto done = receive.find("return;}", unfocused);
-      ok &= Expect(note != std::string::npos && done != std::string::npos && note < done,
-                   "a copy made on an unfocused viewer must be noted before it is dropped");
-    }
-    const auto apply = FunctionBody(controller, "void ClipboardController::ApplyViewerCopies(");
-    ok &= Expect(Contains(apply, "viewer_copies::Apply(copies,sampled_change_?sampled_change_:paused_text_.change,"
-                                 "pending_text_devices_,excluded_text_changes_);"),
-                 "ApplyViewerCopies must compare against the sampled or paused local change");
+    ok &= Expect(Contains(receive, "remote_copy_notices_[device]={LocalChangeCount(),viewer,notice};return;"),
+                 "a copy made on an unfocused viewer must be noted before it is dropped");
     const auto update = FunctionBody(controller, "void ClipboardController::HandleLocalUpdate(");
-    const auto applied = update.find("ApplyViewerCopies();");
+    const auto applied = update.find("ApplyRemoteCopyNotices();");
     const auto recipient = update.find("if(!HasLocalRecipient()){");
     ok &= Expect(applied != std::string::npos && recipient != std::string::npos && applied < recipient,
                  "HandleLocalUpdate must apply viewer copies before it sends or pauses");
@@ -164,13 +155,16 @@ int main() {
     ok &= Expect(external == std::string::npos || applied < external,
                  "a real Linux copy must still clear the exclusions just applied");
     const auto paste = FunctionBody(controller, "ClipboardController::PreparePaste(");
-    const auto paste_apply = paste.find("ApplyViewerCopies();");
-    const auto paste_wait = paste.find("if(pending_text_devices_.contains(");
-    ok &= Expect(paste_apply != std::string::npos && paste_wait != std::string::npos && paste_apply < paste_wait,
+    ok &= Expect(Contains(paste, "if(sample_local){HandleLocalUpdate(PendingLocalUpdate());") &&
+                     Contains(paste, "}else{ApplyRemoteCopyNotices();}"),
                  "PreparePaste must apply viewer copies before waiting for queued text");
-    const auto reset = FunctionBody(controller, "void ClipboardController::ResetLocalSamples(");
-    ok &= Expect(Contains(reset, "viewer_copies_.Take();"),
+    const auto disable = FunctionBody(controller, "void ClipboardController::SetSyncEnabled(");
+    ok &= Expect(Contains(disable, "remote_copy_notices_.clear();"),
                  "turning sync off and on must forget viewer copies noted before");
+    const auto rich = ReadSource("apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp");
+    ok &= Expect(Contains(Squash(rich),
+                          "owner.remote_copy_notices_[device]={owner.LocalChangeCount(),viewer,0};"),
+                 "a rich copy made on an unfocused viewer must be noted like text");
   }
 
   {

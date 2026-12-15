@@ -376,7 +376,7 @@ Bản PC có thể điều khiển và được điều khiển, tái sử dụn
 
 ## Self-host
 
-Bạn có thể tự triển khai dịch vụ signaling và TURN relay, rồi bật trong “Cài đặt → Chung → Cấu hình máy chủ self-host” của ứng dụng. Máy điều khiển và máy được điều khiển cần kết nối cùng dịch vụ.
+Bạn có thể tự triển khai dịch vụ signaling và TURN relay, rồi bật trong “Cài đặt → Chung → Signaling server” của ứng dụng. Máy điều khiển và máy được điều khiển cần kết nối cùng dịch vụ.
 
 [Hướng dẫn triển khai](docs/SELF_HOSTING.md) · [Cấu hình ứng dụng](docs/USER_GUIDE.md#self-hosting) · [Mã nguồn máy chủ](https://github.com/kunkundi/crossdesk-server) · [Triển khai ứng dụng Web](https://github.com/kunkundi/crossdesk-web-client)
 

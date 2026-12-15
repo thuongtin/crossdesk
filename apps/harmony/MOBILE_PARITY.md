@@ -34,6 +34,7 @@ Khi chưa xác nhận được chế độ riêng tư hoặc màn hình riêng t
 | Màn hình riêng tư máy tính | Bật/tắt trực tiếp menu nổi, không trang chi tiết; nút theo trạng thái máy tính xác nhận hiện “Đã bật màn hình riêng tư” hoặc “Đã tắt màn hình riêng tư”, cùng màu khi bật/tắt, đổi thường không thêm chữ, chỉ gợi ý khi lỗi; bật thì chặn bàn phím/chuột cục bộ như máy tính; trạng thái hết hạn 5 giây, lệnh quá hạn 15 giây, cách ly phiên |
 | Xác nhận quyền riêng tư lần đầu, rút lại, đọc ngoại tuyến | Trước đồng ý không yêu cầu mạng danh tính/thông báo/trực tuyến/phiên bản; rút lại kết thúc phiên và xóa xem trước |
 | Danh tính mã hóa, tùy chọn nhớ mật khẩu truy cập | Asset Store hệ thống, đọc sau mở khóa thiết bị đầu tiên, cấm đồng bộ thiết bị; Preferences thường không lưu mật khẩu |
+| Tự mở khóa Windows | Khi kết nối máy tính đang khóa màn hình bằng ID thiết bị hoặc IP trực tiếp, cần chọn lưu mật khẩu kết nối trước. Trong hộp mở khóa, đánh dấu riêng “Tự đăng nhập lần sau”; sau khi xác minh thành công, mật khẩu Windows được lưu trong Asset Store của máy này và chỉ dùng khi điều khiển cùng thiết bị và tài khoản ở tiền cảnh. |
 | Kết nối gần đây, xóa, trực tuyến | 20 máy gần nhất, ưu tiên trực tuyến, đăng ký tín hiệu thật, làm mới 30 giây/hết hạn 60 giây; xóa đồng thời mật khẩu/xem trước |
 | H.265 Main | Thiết bị điều khiển có khả năng giải mã phần cứng HEVC thì tham gia thương lượng H.265, ưu tiên để OHCodec đưa thẳng khung hình vào XComponent Surface; khi không xuất được ra Surface thì dùng NV12 giải mã phần cứng và hiển thị bằng GLES |
 | H.264 / AV1 | Ưu tiên cùng đường giải mã phần cứng và hiển thị như H.265. Khi không giải mã phần cứng được thì dùng OpenH264 hoặc dav1d tương ứng, hiển thị NV12 bằng GLES |
@@ -49,7 +50,7 @@ Khi chưa xác nhận được chế độ riêng tư hoặc màn hình riêng t
 | Chẩn đoán mạng | Lưu lượng video/âm thanh/dữ liệu/tổng, tốc độ hai chiều, mất gói, FPS/kích thước gửi thực, trễ hình, RTT mượt, P2P/TURN, SRTP; hết hạn 3 giây |
 | Nhiều màn hình, Ctrl+Alt+Del | Chuyển theo danh sách từ xa; chỉ gửi SAS khi dịch vụ Windows từ xa báo khả dụng |
 | Bảng nhớ tạm | Dùng nút “Dán” của hệ thống để nạp văn bản trên máy hoặc tự sửa, nhấn “Gửi văn bản” để gửi tới máy tính hiện tại (tối đa 128 KiB UTF-8), rồi nhấn “Dán vào máy từ xa” để nhập. Hỗ trợ sao chép thủ công văn bản nhận; thoát phiên xóa bản nháp và văn bản đã nhận |
-| Truyền tệp hai chiều | Chọn/xuất tệp hệ thống, tiến độ, chia khối/ACK đáng tin, phủ thứ tự đảo, dọn lỗi/quá hạn; dùng thẳng engine tệp Android chung |
+| Truyền tệp hai chiều | Duyệt thư mục máy từ xa và chọn nhiều tệp để tải xuống, chọn nhiều tệp trên máy này để xếp hàng gửi, tiến độ từng mục, thử lại riêng tệp gửi lỗi và lưu độc lập các tệp nhận trùng tên. Dùng chung logic chia khối, ACK, ghép lại sai thứ tự và dọn khi quá hạn với Android. |
 | PiP hệ thống, duy trì nền | VIDEO_LIVE PiP với tắt tiếng, tác vụ truyền dữ liệu nền/thông báo dự phòng; chặn PiP trong chọn tệp, hệ thống từ chối nền thì kết thúc phiên |
 | Thông báo | Tóm tắt 200/trang, nội dung 20/trang, đã đọc/xóa/sửa, phân trang, làm mới, quá hạn 12 giây, cách ly danh tính/máy chủ, lọc trả lời trễ |
 | Gợi ý phiên bản | Mỗi phiên kiểm phiên bản từ xa; cập nhật máy này dùng `harmony-arm64`, thiếu mục phát hành thì báo rõ không có thông tin bản HarmonyOS |

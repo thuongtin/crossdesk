@@ -347,9 +347,14 @@ void ClipboardController::RichState::Receive(std::string_view packet, const std:
   const bool focused = !viewer || viewer->CanSyncClipboard();
   if (!generation || !focused) {
     // Máy kia tự sao chép lúc stream không focus: bỏ, nhưng nhớ rằng nó mới hơn nội dung
-    // máy này đang có, giống đường text (viewer_copies).
-    if (!focused && first && generation && viewer->clipboard_sync_enabled_)
-      owner.viewer_copies_.Note(viewer->device_preference_key_, ChangeCount());
+    // máy này đang có, giống đường text (remote_copy_notices_ của ReceiveNativeText).
+    if (!focused && first && generation && viewer->clipboard_sync_enabled_) {
+      std::lock_guard notice_lock(owner.pending_mutex_);
+      const auto& device = viewer->device_preference_key_;
+      if (generation == owner.sync_generation_.load() && owner.events_enabled_.load() &&
+          !viewer->closing_ && !viewer->view_only_ && !device.empty())
+        owner.remote_copy_notices_[device] = {owner.LocalChangeCount(), viewer, 0};
+    }
     uint32_t request = chunk_request;
     bool cancelled = false;
     {
@@ -599,7 +604,7 @@ void ClipboardController::RichState::HandleIncoming(Incoming task) {
     return controller.owner_.IsAuthorizedController(target.remote) &&
            controller.owner_.ControllerEvents(target.remote) == events;
   };
-  if (!owner.TryQueueRemoteText(task.generation, {}, task.target.controlling ? task.target.remote : std::string{},
+  if (!owner.TryQueueRemoteText(task.generation, {}, {}, task.target.controlling ? task.target.remote : std::string{},
                                 reply, std::move(allowed), std::move(write)))
     reply(false);
 }
@@ -715,8 +720,13 @@ void ClipboardController::ApplyRichWrite(std::optional<PendingWrite>& write,
 #ifdef _WIN32
   // Ghi có điều kiện ngay từ lần đầu theo đúng số đếm vừa kiểm: người dùng sao chép sau lần
   // kiểm trên thì Write trả kSuperseded thay vì đè lên lần sao chép mới hơn đó.
-  if (!write->retry_change) write->retry_change = change;
-  const auto result = WriteToClipboard(rich->prepared, write->retry_change, &sequence);
+  if (Clock::now() >= write->expires_at) {
+    LOG_WARN("Rich clipboard write timed out: formats={}", bundle.Formats());
+    finish(false);
+    return;
+  }
+  if (!write->local.change) write->local.change = change;
+  const auto result = WriteToClipboard(rich->prepared, write->local.change, &sequence);
   if (result == rc::WriteResult::kBusy) {
     write->retry_at = Clock::now() + std::chrono::milliseconds(50);
     std::lock_guard lock(pending_mutex_);

@@ -4,7 +4,7 @@
 
 Mục tiêu là dùng cùng giao diện và hành vi sản phẩm với Windows, macOS, Linux. Thư mục này biên dịch trực tiếp `apps/desktop/src/gui/application/gui_application.cpp`, `gui/runtime`, `gui/features` và `crossdesk_ui.slint` gốc. HarmonyOS PC chỉ duy trì điểm vào này; phiên ArkUI PC và chương trình kiểm chứng Slint cũ đã được loại bỏ.
 
-**Hiện đây là bản phát triển chuyển nền tảng chạy được, chưa đạt tiêu chuẩn nghiệm thu mọi hành vi PC đồng nhất.** PC và di động dùng chung thông tin ứng dụng, tên gói thống nhất `com.chunkdash.crossdesk`, tên trên desktop là **CrossDesk**. Di động dùng dự án ArkUI riêng. Dữ liệu gói kiểm chứng PC cũ `cn.crossdesk.slintdesktop` không tự chuyển sang ứng dụng mới với tên gói chung.
+**Hiện đây là bản phát triển chuyển nền tảng chạy được, chưa đạt tiêu chuẩn nghiệm thu mọi hành vi PC đồng nhất.** PC đăng ký với tên gói `com.chunkdash.crossdesk`, di động đăng ký riêng với `com.chunkdash.crossdesk.mobile`. Tên trên desktop của cả hai đều là **CrossDesk**. Dữ liệu gói kiểm chứng PC cũ `cn.crossdesk.slintdesktop` không tự chuyển sang ứng dụng PC hiện tại.
 
 ## Ràng buộc đồng nhất
 
@@ -21,10 +21,10 @@ Thích ứng desktop hiện dùng hành vi [cửa sổ con độc lập](https:/
 
 ```bash
 # Biên dịch MiniRTC, Slint runtime, ứng dụng máy tính chung, HAP; cài vào giả lập đang chạy
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --install
+python3 apps/harmony/scripts/build.py --install
 
 # Biên dịch tăng dần sau đó; đổi bản vá runtime vẫn tự biên dịch lại
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime --install
+python3 apps/harmony/scripts/build.py --reuse-runtime --install
 
 # Hồi quy ghi hình/nhập gốc, wire, thích ứng nền tảng Slint
 python3 apps/harmony/tests/run.py --desktop
@@ -82,7 +82,7 @@ Quyền đọc bảng nhớ tạm do Ctrl+V hệ thống cung cấp chỉ dùng 
 Sau khi có profile được duyệt, xuất một cấu hình `signingConfigs` DevEco ra JSON riêng ngoài kho; `material.certpath`, `material.storeFile` và `material.profile` dùng đường tuyệt đối:
 
 ```sh
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime \
+python3 apps/harmony/scripts/build.py --reuse-runtime \
   --desktop-permissions --signing-config /absolute/private/signing.json --install
 ```
 
@@ -103,34 +103,36 @@ Biên bản: HAP thường và HAP khai quyền biên dịch thành công. Cài 
 | `ohos.permission.CUSTOM_SCREEN_RECORDING` | Quyền ghi bền, ghi màn hình chỉ định không cần xác nhận lặp | Từ API 22, `system_basic / manual_settings` |
 | `ohos.permission.CONTROL_DEVICE` | Chèn chuột/phím trực tiếp, không xin nhập tạm mỗi lần | Từ API 26, `system_basic / manual_settings`, PC/2in1 |
 
-Cả hai quyền cần ACL của Profile ký và người dùng cấp trong cài đặt hệ thống. `CUSTOM_SCREEN_CAPTURE` là quyền chụp ảnh, không thay quyền ghi màn hình trên. `HOOK_KEY_EVENT` là quyền bắt phím tắt bên điều khiển, cũng không thay `CONTROL_DEVICE` ở máy được điều khiển.
+Khi phát hành qua chợ ứng dụng, cả hai quyền cần ACL của Profile ký và người dùng cấp trong cài đặt hệ thống. `CUSTOM_SCREEN_CAPTURE` là quyền chụp ảnh, không thay quyền ghi màn hình trên. `HOOK_KEY_EVENT` là quyền bắt phím tắt bên điều khiển, cũng không thay `CONTROL_DEVICE` ở máy được điều khiển.
 
 Dùng tùy chọn riêng `--host-permissions` để sinh khai báo, giải thích mục đích và hướng dẫn cài đặt, không yêu cầu xin đồng thời hook bàn phím toàn cục hoặc quyền bảng nhớ:
 
 ```sh
 # Sinh dự án DevEco và biên dịch gói chưa ký để xin quyền/kiểm biên dịch.
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime --host-permissions
+python3 apps/harmony/scripts/build.py --reuse-runtime --host-permissions
 ```
 
 ### Xin quyền và ký
 
-1. Mở `apps/harmony/.native/slint-poc/desktop-project` trong DevEco Studio. PC và di động đều có bundle name `com.chunkdash.crossdesk`; ứng dụng AGC, Profile ký và tên gói bắt buộc khớp. Biên dịch đọc tên gói từ `AppScope/app.json5` chung, không hỗ trợ ghi đè riêng cho PC.
+1. Mở `apps/harmony/.native/slint-poc/desktop-project` trong DevEco Studio. Script build PC đặt tên gói của dự án được tạo là `com.chunkdash.crossdesk`; ứng dụng AGC và Profile ký đều phải khớp tên gói này. Kiểm thiết bị hỗ trợ trong “Thông tin cơ bản” của trung tâm nhà phát triển và kết quả kiểm tra thông tin ứng dụng trên trang xin “Quyền ACL”, xác nhận có hỗ trợ **PC/2in1**. `entry/src/main/module.json5` của dự án PC chỉ khai báo `"deviceTypes": ["2in1"]`, đây là [giá trị enum PC theo quy định của Huawei](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/module-configuration-file/). Dự án nguồn `apps/harmony/entry` dành cho điện thoại và máy tính bảng, chỉ làm bên điều khiển, không khai báo `CONTROL_DEVICE`.
 2. Trong **File > Project Structure > Project > Signing Configs**, đăng nhập tài khoản Huawei developer của bạn và liên kết ứng dụng đã đăng ký AGC. Ở DevEco Studio hỗ trợ quy trình này, dùng **Enable ACL Permissions** xin hai quyền trên cho `entry / EntryAbility`. Chọn thời điểm gọi `always` vì thu nhỏ vào nền vẫn cần nhận kết nối đã xác thực. Nếu không có `CONTROL_DEVICE`, kiểm hỗ trợ API 26 của IDE/SDK và xác nhận phạm vi mở quyền trên thẻ “Quyền ACL” của dự án AGC. Phía web cần lấy ACL trước rồi thêm vào Profile mới sinh.
 3. Điền mục đích và lý do riêng cho từng quyền, gửi tài liệu trình diễn chức năng thực. Bạn có thể dùng phần dưới làm nháp rồi sửa theo tình huống phát hành thực tế:
 
    - `CUSTOM_SCREEN_RECORDING`: CrossDesk cung cấp chức năng desktop từ xa được điều khiển cho HarmonyOS PC. Sau khi chủ thiết bị chủ động cấp quyền trong cài đặt máy này, ứng dụng chỉ ghi màn hình chỉ định và truyền hình khi kết nối từ xa qua xác minh mật khẩu, phiên còn hợp lệ; ngắt sẽ dừng ghi. Xin quyền bền vững để chủ truy cập khi rời thiết bị, tránh yêu cầu xác nhận tại chỗ mỗi kết nối.
-   - `CONTROL_DEVICE`: Trong phiên từ xa đã xác thực và ghi hình hợp lệ, chuyển thao tác từ xa thành nhập chuột/phím cục bộ. Khi dừng chia sẻ, hệ thống vào cảnh riêng tư hoặc quyền hết hiệu lực, ứng dụng không nhận nhập từ xa. Người dùng có thể rút quyền trong cài đặt hệ thống.
+   - `CONTROL_DEVICE`: CrossDesk chỉ xin quyền này cho bên được điều khiển trên HarmonyOS PC; loại thiết bị của gói cài đặt chỉ là 2in1 (PC/2in1, API 26 trở lên). Sau khi chủ thiết bị tự bật “Thao tác hỗ trợ” trong cài đặt hệ thống của máy tính đó, có thể điều khiển từ xa máy tính không người trông mà không cần xác nhận tại chỗ mỗi lần. Ứng dụng chỉ nhận nhập chuột/phím từ xa khi mật khẩu kết nối đã xác minh và chia sẻ màn hình còn hiệu lực, ngắt kết nối thì dừng. Người dùng có thể rút quyền bất cứ lúc nào. Điện thoại và máy tính bảng chỉ làm bên điều khiển, không xin quyền này.
+
+   Trang xin `CONTROL_DEVICE` yêu cầu video MP4 trình diễn chức năng dựa trên quyền này. Nên trình bày thông tin thiết bị hệ thống của máy được điều khiển và công tắc “Thao tác hỗ trợ” của CrossDesk trước, rồi tới cảnh thiết bị khác kết nối, máy được điều khiển phản hồi thao tác chuột và bàn phím, ngắt và kết nối lại. Khi hai bên cùng xuất hiện trên màn hình, ghi rõ “HarmonyOS PC được điều khiển” và “Bên điều khiển”, che ID thiết bị, mật khẩu và các thông tin tương tự. Trước khi quay, xác nhận đang dùng bản build có quyền với `--host-permissions`; quyền nhập tạm thời của gói thường không chứng minh được tình huống dùng quyền này. Phạm vi xin và nội dung khai báo theo [hướng dẫn quyền mở có giới hạn của Huawei](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/restricted-permissions/) và trang xin quyền.
 
 4. Kiểm ACL của Profile sinh thực sự chứa hai quyền. Giai đoạn debug, quy trình ký tự động chính thức có thể cấp Profile tạm; hạn và quyền theo kết quả cấp thực tế. Giai đoạn phát hành cần hoàn tất xin quyền chính thức và Profile phát hành. Chủ tài khoản/thiết bị cần thực hiện đăng nhập, nộp đơn và cấp quyền trong cài đặt.
 5. Lưu một đối tượng `app.signingConfigs` từ `build-profile.json5` dự án ra JSON riêng ngoài kho, không kèm mảng bọc. Giữ trường ký gốc; `material.certpath`, `material.storeFile` và `material.profile` đều dùng đường tuyệt đối. Script biên dịch sẽ sinh lại cấu hình dự án, nên xuất đối tượng trước khi chạy script lại.
 
 ```sh
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime \
+python3 apps/harmony/scripts/build.py --reuse-runtime \
   --host-permissions --signing-config /absolute/private/signing.json \
   --device YOUR_DEVICE_ID --install
 ```
 
-Profile bắt buộc ứng với `com.chunkdash.crossdesk`, không cần thêm `--bundle-name`. Tùy chọn này chỉ giữ tương thích lệnh cũ và chỉ nhận tên gói chung. Nếu đích đã có ứng dụng cùng tên gói, script thử cập nhật, cần thỏa điều kiện chữ ký/phiên bản. Script chỉ dùng cấu hình ký truyền tường minh, không tự kế thừa chữ ký nguồn. ACL DevEco ghi vào nguồn cũng sinh lại theo công tắc lần biên dịch này, tránh khai lặp hoặc vô tình bật quyền trong bản thường.
+Profile bắt buộc ứng với `com.chunkdash.crossdesk`, không cần thêm `--bundle-name`. Tùy chọn này chỉ giữ tương thích lệnh cũ và chỉ nhận tên gói PC. Nếu đích đã có ứng dụng cùng tên gói, script thử cập nhật, cần thỏa điều kiện chữ ký/phiên bản. Script chỉ dùng cấu hình ký truyền tường minh, không tự kế thừa chữ ký nguồn. ACL DevEco ghi vào nguồn cũng sinh lại theo công tắc lần biên dịch này, tránh khai lặp hoặc vô tình bật quyền trong bản thường.
 
 Nếu cần cả phím tắt bên điều khiển và đồng bộ bảng nhớ nền, có thể thêm `--desktop-permissions`; Profile khi đó còn cần hai ACL tương ứng. Biên dịch gói chưa ký thành công không có nghĩa có quyền hay cài máy thật được.
 

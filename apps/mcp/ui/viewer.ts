@@ -7,6 +7,7 @@ import { PreviewPlayer } from "./preview-player.js";
 
 declare const CROSSDESK_APPS: boolean;
 declare const CROSSDESK_LOGO: string;
+declare const CROSSDESK_MCP_VERSION: string;
 type Data = Record<string, any>;
 type Invoke = (name: string, args?: Data) => Promise<Data>;
 const icons = {
@@ -14,6 +15,7 @@ const icons = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
   volume: '<path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   mouse: '<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v6"/>',
+  wheel: '<rect x="1" y="3" width="12" height="18" rx="6"/><path d="M7 6v4M19 4v16M16 7l3-3 3 3M16 17l3 3 3-3"/>',
   pause: '<path d="M8 5v14m8-14v14"/>',
   power: '<path d="M12 2v10m6-7a9 9 0 1 1-12 0"/>',
   expand: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
@@ -97,6 +99,7 @@ root.innerHTML = `
   <p class="menu-caption">Xem và can thiệp thủ công</p>
   <button id="focus-view" class="quiet" aria-label="Phóng to hình ảnh" aria-pressed="false" disabled>${icon("expand")}<span id="focus-label">Phóng to hình ảnh</span></button>
   <button id="take-over" class="quiet" disabled>${icon("mouse")}<span id="take-over-label">Tiếp quản thủ công</span></button>
+  <button id="invert-wheel" class="quiet" aria-pressed="false" hidden>${icon("wheel")}<span>Đảo chiều cuộn</span></button>
   <div class="menu-audio"><button id="audio-play" class="quiet" aria-label="Phát âm thanh" aria-pressed="false" disabled>${icon("volume")}<span id="audio-label">Phát âm thanh</span></button><label class="audio-volume"><span>Âm lượng</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" disabled></label></div>
   <button id="disconnect" class="quiet danger" disabled>${icon("power")}<span>Ngắt kết nối</span></button>
   <p class="menu-note">Ngắt kết nối sẽ kết thúc phiên từ xa hiện tại.</p>
@@ -143,6 +146,7 @@ let busy = false,
 const audioPlayer = new AudioPlayer();
 const humanInput = new HumanInput(element("screen"), element<HTMLTextAreaElement>("remote-input"),
   (args) => invoke("input", args), showError);
+const invertWheel = element<HTMLButtonElement>("invert-wheel");
 function ownsInput() { return status.control_owner === "human" && status.human_view === context?.view_id; }
 const messages: Record<string, string> = {
   AUDIO_INVALID: "Định dạng âm thanh từ xa không hợp lệ.",
@@ -178,7 +182,13 @@ const messages: Record<string, string> = {
   connection_lost: "Kết nối từ xa đã bị ngắt, hãy kiểm tra trạng thái mạng hai bên.",
   remote_disconnected: "Máy từ xa đã ngắt kết nối.",
   display_not_available: "Màn hình đã chọn hiện không khả dụng, hãy kiểm tra chỉ số màn hình.",
-  media_initialization_failed: "Khởi tạo thành phần media cục bộ thất bại, hãy kiểm tra môi trường chạy CLI native.",
+  invalid_signaling_address: "Địa chỉ signaling server không hợp lệ, hãy kiểm tra địa chỉ và cổng. Địa chỉ IPv6 có thể nhập dạng [::1].",
+  invalid_network_proxy: "Cấu hình proxy không hợp lệ, hãy kiểm tra địa chỉ proxy HTTP hoặc SOCKS5 và cài đặt xác thực.",
+  diagnostics_initialization_failed: "Không thể khởi tạo log phiên trên máy này, hãy kiểm tra quyền ghi thư mục cấu hình và dung lượng đĩa.",
+  peer_creation_failed: "Máy này không thể tạo kết nối hoặc đăng ký luồng dữ liệu, hãy xem transport.log của phiên này.",
+  signaling_initialization_failed: "Máy này không thể khởi động kết nối signaling, hãy xem transport.log của phiên này.",
+  resource_exhausted: "Máy này không đủ tài nguyên, hãy kiểm tra giới hạn số tiến trình và luồng, bộ nhớ trống và giới hạn file descriptor.",
+  media_initialization_failed: "Khởi tạo kết nối trên máy này thất bại, hãy kiểm tra địa chỉ signaling, proxy và tài nguyên hệ thống, hoặc cập nhật CLI native để có thông báo cụ thể hơn.",
   control_event_overflow: "Hàng đợi sự kiện kết nối đã đầy, hãy kết nối lại sau.",
   SESSION_REPLACED: "Kết nối đã khôi phục, hãy dùng phiên đã cập nhật.",
   SESSION_LIMIT: "Đã có tám kết nối hoạt động, hãy ngắt một kết nối trước.",
@@ -477,6 +487,9 @@ function renderStatus(s: Data) {
   element("audio-play").title = audioLabel;
   if (!connected || changedSession) audioPlayer.flush();
   humanInput.update(connected && ownsInput() ? s.human_input_epoch : undefined);
+  humanInput.invertWheel = s.invert_wheel === true;
+  invertWheel.hidden = !connected || !ownsInput();
+  invertWheel.setAttribute("aria-pressed", String(humanInput.invertWheel));
   text("take-over-label", ownsInput() ? "Trả quyền cho Agent" : "Tiếp quản thủ công");
   element("take-over").setAttribute("aria-pressed", String(ownsInput()));
   element<HTMLButtonElement>("take-over").disabled = !connected || !s.control_allowed ||
@@ -621,6 +634,16 @@ element("audio-play").onclick = async () => {
   finally { renderStatus(status); }
 };
 input("audio-volume").oninput = () => audioPlayer.volume(Number(input("audio-volume").value));
+invertWheel.onclick = async () => {
+  if (!ownsInput() || invertWheel.disabled) return;
+  const session_id = status.session_id;
+  invertWheel.disabled = true;
+  try {
+    const result = await invoke("wheel", { session_id, inverted: !humanInput.invertWheel });
+    if (session_id === status.session_id) renderStatus({ ...status, invert_wheel: result.invert_wheel });
+  } catch (error) { showError(error); }
+  finally { invertWheel.disabled = false; }
+};
 element("take-over").onclick = element("return-agent").onclick = async () => {
   if (controlBusy) return;
   setSessionMenu(false);
@@ -856,7 +879,7 @@ async function ready(next: Data) {
 async function start() {
   if (CROSSDESK_APPS) {
     const { App } = await import("@modelcontextprotocol/ext-apps");
-    app = new App({ name: "CrossDesk MCP", version: "0.1.0" }, {});
+    app = new App({ name: "CrossDesk MCP", version: CROSSDESK_MCP_VERSION }, {});
     const names: Record<string, string> = {
       ready: "crossdesk_ui_ready",
       devices: "crossdesk_ui_list_devices",
@@ -868,6 +891,7 @@ async function start() {
       unlock: "crossdesk_ui_unlock",
       recovery: "crossdesk_ui_recovery",
       input: "crossdesk_ui_input",
+      wheel: "crossdesk_ui_wheel",
       audio: "crossdesk_ui_audio",
     };
     let connected = false,

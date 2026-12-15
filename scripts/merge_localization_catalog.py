@@ -12,6 +12,10 @@ kết quả vào localization/catalog.json. Quy tắc:
   nối các literal chỉ có ở fork vào cuối, rồi đánh lại chỉ số
   `GalleryStrings.texts[N]` trong những tệp .slint mà chỉ fork dùng chỉ số mới.
 
+- Section `installer` và `repair` của upstream (chuỗi bộ cài Windows và script sửa dịch vụ) bị bỏ:
+  fork dịch bộ cài trong apps/desktop/scripts/windows/installer_strings.nsh và script sửa dịch vụ
+  tự mang thông báo English/Tiếng Việt. Chuỗi mới chỉ hai section đó dùng cũng bị bỏ theo.
+
 Script không đụng tới remote và không commit. In ra các chuỗi còn thiếu bản dịch
 của ngôn ngữ mặc định để người đồng bộ dịch tiếp.
 """
@@ -26,6 +30,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = 'localization/catalog.json'
 SLINT_DIR = 'apps/desktop/src/gui/ui'
 SLINT_REF = re.compile(r'GalleryStrings\.texts\[(\d+)\]')
+# Section upstream dùng để sinh bộ cài Windows; fork không sinh từ catalog nên bỏ chúng khi merge.
+FORK_DROPPED_SECTIONS = ('installer', 'repair')
 
 
 def git(*args):
@@ -185,7 +191,7 @@ def main():
     base, ours, theirs = (load_catalog(ref) for ref in (base_ref, args.ours, args.theirs))
     # Script chỉ biết merge năm section này; section mới ở bất kỳ phía nào sẽ bị bỏ mất âm thầm
     # nếu không dừng lại ở đây, nên phải kiểm tra trên catalog nguồn chứ không phải bản đã merge.
-    known_sections = {'languages', 'strings', 'desktop', 'slint', 'platforms'}
+    known_sections = {'languages', 'strings', 'desktop', 'slint', 'platforms', *FORK_DROPPED_SECTIONS}
     for side, catalog in (('base', base), ('ours', ours), ('theirs', theirs)):
         unknown_sections = sorted(set(catalog) - known_sections)
         if unknown_sections:
@@ -222,6 +228,13 @@ def main():
     referenced = set(merged['slint']) | set(merged['desktop'].values())
     for keys in merged['platforms'].values():
         referenced.update(keys)
+    # Chuỗi upstream thêm chỉ cho section bị bỏ thì không còn nơi dùng; chuỗi fork đã có thì giữ nguyên.
+    dropped_keys = {key for section in FORK_DROPPED_SECTIONS
+                    for key in theirs.get(section, {}).values()}
+    dropped_strings = [key for key in merged['strings']
+                       if key in dropped_keys and key not in referenced and key not in ours['strings']]
+    for key in dropped_strings:
+        del merged['strings'][key]
     unknown = sorted(key for key in referenced if key not in merged['strings'])
     missing = [key for key in merged['strings'] if args.language not in merged['strings'][key]]
 
@@ -234,6 +247,9 @@ def main():
     print(f'merge base: {base_ref}')
     print(f'strings: {len(merged["strings"])}, slint literals: {len(merged["slint"])} '
           f'(upstream {len(theirs["slint"])}, fork-only appended {len(merged["slint"]) - len(theirs["slint"])})')
+    if dropped_strings:
+        print(f'dropped {len(dropped_strings)} strings used only by the upstream sections '
+              f'{", ".join(FORK_DROPPED_SECTIONS)}')
     if changed_slint:
         print('remapped fork slint indexes in:\n  ' + '\n  '.join(changed_slint))
     if conflicts:
