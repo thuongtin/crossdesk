@@ -105,6 +105,12 @@ IOS_README = "apps/ios/README.md"
 MOBILE_WINDOWS_UNLOCK = "libs/controller/src/mobile_windows_unlock.cpp"
 MOBILE_UNLOCK_ROUTES = "libs/controller/src/mobile_unlock_routes.h"
 SIGNAL_CONFIG_CENTER = "apps/desktop/src/config_center/config_center.cpp"
+UPDATE_SOURCE_HEADER = "apps/desktop/src/updater/update_source.h"
+UPDATE_SOURCE_DEFINITIONS = "apps/desktop/src/updater/update_source.cpp"
+UPDATE_CORE = "apps/desktop/src/updater/update_core.cpp"
+UPDATER_TARGETS = "apps/desktop/xmake/targets.lua"
+# The last commit whose update_source.h defined the fork paths inline (release dry-run of v1.7.11-1).
+INLINE_FORK_PATHS = "3ae0b4a2a26db0520b4291b77a5a77773c50f0eb"
 # Commit of the upstream tag v1.7.11-2-20261215 (kunkundi/crossdesk), merged into the fork in December 2026.
 UPSTREAM_V1_7_11_2 = "9d5711e147307f017d15ecea99cb42a3d1d8b8ec"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
@@ -392,6 +398,16 @@ SCENARIOS = [
     ("signal-namespace", 27, "the desktop default signaling host set back to api.crossdesk.cn",
      [replace(SIGNAL_CONFIG_CENTER, 'kDefaultSignalServerHost = "crossdesk.ecom.io.vn";',
               'kDefaultSignalServerHost = "api.crossdesk.cn";')], None),
+    ("fork-binary-strings", 28, "update_source.h defining the fork paths inline (Linux updater of v1.7.11-1)",
+     [overlay(INLINE_FORK_PATHS, UPDATE_SOURCE_HEADER)], None),
+    ("fork-binary-strings", 28, "updater_core no longer building update_source.cpp",
+     [replace(UPDATER_TARGETS, ',\n            "apps/desktop/src/updater/update_source.cpp")', ")")], None),
+    ("fork-binary-strings", 28, "the release page written as a literal in update_core.cpp",
+     [replace(UPDATE_CORE, "  return kReleasePage;\n",
+              '  return "https://github.com/thuongtin/crossdesk/releases";\n')], None),
+    ("fork-binary-strings", 28, "the release path of update_source.cpp drifting from check_conformance.py",
+     [replace(UPDATE_SOURCE_DEFINITIONS, 'kReleasePath[] = "/thuongtin/crossdesk/releases";',
+              'kReleasePath[] = "/thuongtin/crossdesk/release";')], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
      [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",

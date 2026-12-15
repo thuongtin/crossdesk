@@ -977,7 +977,8 @@ function setup_targets()
             assert(update_key == "" or (#update_key == 64 and update_key:match("^[0-9a-f]+$")),
                 "CROSSDESK_UPDATE_PUBLIC_KEY must be a 32-byte lowercase hex Ed25519 public key")
         end)
-        add_files("apps/desktop/src/updater/package_download.cpp")
+        add_files("apps/desktop/src/updater/package_download.cpp",
+            "apps/desktop/src/updater/update_source.cpp")
         add_files("apps/desktop/src/updater/update_core.cpp",
             {defines = {version_define, "CROSSDESK_UPDATE_PUBLIC_KEY=\"" .. update_key .. "\""}})
         if is_os("windows") then
