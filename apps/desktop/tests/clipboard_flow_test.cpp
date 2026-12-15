@@ -41,6 +41,16 @@ std::string ReadSource(const char* relative) {
   return {};
 }
 
+// Gốc repo: thư mục tổ tiên đầu tiên có xmake.lua và apps/desktop/src.
+std::filesystem::path RepoRoot() {
+  for (auto dir = std::filesystem::current_path(); !dir.empty(); dir = dir.parent_path()) {
+    if (std::filesystem::exists(dir / "xmake.lua") && std::filesystem::exists(dir / "apps/desktop/src"))
+      return dir;
+    if (dir == dir.parent_path()) break;
+  }
+  return {};
+}
+
 // Bỏ mọi khoảng trắng để so đoạn mã mà không phụ thuộc cách xuống dòng.
 std::string Squash(const std::string& text) {
   std::string out;
@@ -293,6 +303,53 @@ int main() {
     }
     ok &= Expect(update_end != std::string::npos && bumps >= 3 && unpaired == 0,
                  "every revision bump outside HandleLocalUpdate must also advance unwatched_changes_");
+    // Buttons that copy in CrossDesk (device ID, diagnostics, LAN or pairing details) write through
+    // CopyText, which counts the write the SDL watch skips on native Wayland. A sample may credit
+    // a direct write to an earlier watched copy it never saw, and a transfer then overwrites the
+    // newer copy (PR 58 Devin).
+    const auto copy_text = FunctionBody(controller, "bool ClipboardController::CopyText(");
+    ok &= Expect(Contains(copy_text, "if(!local_clipboard::SetText(text))returnfalse;") &&
+                     Contains(copy_text, "++unwatched_changes_;copied_text_counted_=true;returntrue;"),
+                 "CopyText must count the copy it writes in unwatched_changes_ and mark it counted");
+    ok &= Expect(Contains(count, "if(std::exchange(copied_text_counted_,false))return;"
+                                 "#ifdefined(__linux__)&&!defined(__OHOS__)"),
+                 "a sample must not count again a copy CopyText already counted");
+    ok &= Expect(Contains(FunctionBody(controller, "void ClipboardController::ResetLocalSamples("),
+                          "copied_text_counted_=false;"),
+                 "ResetLocalSamples must forget a copy CopyText counted");
+    size_t copy_buttons = 0;
+    for (auto at = application.find("clipboard_.CopyText("); at != std::string::npos;
+         at = application.find("clipboard_.CopyText(", at + 1))
+      ++copy_buttons;
+    ok &= Expect(copy_buttons >= 4, "the device ID, diagnostics, LAN and pairing copy buttons must use CopyText");
+    // No code outside the clipboard layer may write the clipboard behind the controller's back.
+    const auto root = RepoRoot();
+    ok &= Expect(!root.empty(), "repo root with apps/desktop/src not found");
+    size_t scanned = 0;
+    if (!root.empty()) {
+      for (const auto& entry : std::filesystem::recursive_directory_iterator(root / "apps/desktop/src")) {
+        const auto extension = entry.path().extension().string();
+        if (!entry.is_regular_file() || (extension != ".cpp" && extension != ".h" && extension != ".mm"))
+          continue;
+        ++scanned;
+        const auto relative = std::filesystem::relative(entry.path(), root).generic_string();
+        std::ifstream stream(entry.path(), std::ios::binary);
+        std::ostringstream content;
+        content << stream.rdbuf();
+        const auto text = content.str();
+        // ClipboardController itself, whose own writes go through RecordLocalText.
+        const bool controller_file =
+            relative == "apps/desktop/src/gui/features/clipboard/clipboard_controller.cpp" ||
+            relative == "apps/desktop/src/gui/features/clipboard/clipboard_rich_controller.cpp";
+        ok &= Expect(controller_file || (!Contains(text, "local_clipboard::SetText(") &&
+                                         !Contains(text, "local_clipboard::TrySetText(")),
+                     relative + " writes the clipboard directly; use ClipboardController::CopyText");
+        ok &= Expect(relative == "apps/desktop/src/gui/features/clipboard/local_clipboard.h" ||
+                         !Contains(text, "SDL_SetClipboardText("),
+                     relative + " calls SDL_SetClipboardText; use ClipboardController::CopyText");
+      }
+    }
+    ok &= Expect(scanned > 100, "the clipboard write scan must cover the desktop sources");
     ok &= Expect(!Contains(rich, "rc::ChangeMarker("),
                  "every rich transfer marker must come from RichChangeMarker");
     // Upstream v1.7.11 counts native Wayland copies with an SDL clipboard watch because the

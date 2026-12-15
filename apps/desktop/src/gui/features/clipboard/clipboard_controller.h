@@ -57,6 +57,10 @@ public:
   void ApplyPendingRemoteText();
   // UI thread only. Write to the OS clipboard without broadcasting to peers.
   bool SetLocalTextWithoutSync(std::string text);
+  // UI thread only. Write text copied with a CrossDesk button (device ID, diagnostics, LAN or
+  // pairing details). It syncs like any other copy, but the SDL watch on native Wayland skips
+  // this process's writes, so the write itself advances the rich transfer marker.
+  bool CopyText(const char* text);
   enum class LocalUpdate { Poll, Check, ExternalChange };
   void HandleLocalUpdate(LocalUpdate update = LocalUpdate::Check);
   // UI thread. Sample a copy that may have arrived just before the paste key.
@@ -125,7 +129,8 @@ private:
   // writing (rich_clipboard::LocalCopyIsNewer); `change` is the OS counter where there is one.
   uint64_t RichChangeMarker(uint64_t change) const;
   // Run as HandleLocalUpdate returns: counts a revision it advanced in unwatched_changes_ unless
-  // the SDL watch already counted that copy. `previous` is the change the previous sample saw.
+  // the SDL watch or CopyText already counted that copy. `previous` is the change the previous
+  // sample saw.
   void CountUnwatchedSample(uint64_t revision, std::optional<uint64_t> previous);
   using LocalVersion = ClipboardTextChannels::LocalVersion;
   LocalVersion CurrentLocalVersion() const;
@@ -209,6 +214,8 @@ private:
   // and copies found only by polling. With the watch counter it forms the rich transfer marker
   // there (RichChangeMarker). Advance it with every revision bump outside HandleLocalUpdate.
   std::atomic<uint64_t> unwatched_changes_{0};
+  // UI thread only. CopyText counted a copy that no sample has advanced the revision for yet.
+  bool copied_text_counted_ = false;
   std::vector<std::string> last_files_;
   ClipboardImage last_image_;
   // No sample until the first eligible peer establishes a local baseline.
