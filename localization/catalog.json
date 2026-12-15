@@ -20623,11 +20623,11 @@
       "pt-BR": "Servidor de sinalização",
       "tr": "Sinyal sunucusu",
       "he": "שרת איתות",
-      "vi": "Signaling server"
+      "vi": "Máy chủ signaling"
     },
     "公共服务器": {
       "zh-Hans": "公共服务器",
-      "en": "Public server",
+      "en": "Default server",
       "ru": "Публичный сервер",
       "zh-Hant": "公共伺服器",
       "ja": "公開サーバー",
@@ -20638,7 +20638,7 @@
       "pt-BR": "Servidor público",
       "tr": "Genel sunucu",
       "he": "שרת ציבורי",
-      "vi": "Máy chủ công cộng"
+      "vi": "Máy chủ mặc định"
     },
     "管理": {
       "zh-Hans": "管理",
@@ -20649,7 +20649,7 @@
       "ko": "관리",
       "de": "Verwalten",
       "fr": "Gérer",
-      "es": "Gestionar",
+      "es": "Administrar",
       "pt-BR": "Gerenciar",
       "tr": "Yönet",
       "he": "ניהול",
