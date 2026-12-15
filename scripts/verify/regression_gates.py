@@ -38,6 +38,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
                                                     macos-typed-text, linux-x11-typing (typing_gates.py)
  25 Màn hình của host kẹt ở chế độ của viewer      -> match-screen-wiring (display_gates.py)
  26 Dấu xung đột merge còn trong tệp sau khi sync -> merge-markers
+ 27 Máy chủ signaling mặc định của fork bị coi   -> signal-namespace
+    là máy chủ tự host, hoặc api.crossdesk.cn quay lại
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
@@ -1808,6 +1810,62 @@ def gate_merge_markers(context):
                           f"{match.group(0).decode('ascii', 'replace').strip()!r}")
     if not scanned:
         return ["found no text files to scan; repo_files is out of date"]
+    return report
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 27: máy chủ signaling mặc định của fork bị coi là tự host, hoặc api.crossdesk.cn quay lại.
+# ---------------------------------------------------------------------------------------------
+
+FORK_SIGNAL_HOST = "crossdesk.ecom.io.vn"
+UPSTREAM_SIGNAL_HOST = "api.crossdesk.cn"
+SIGNAL_DEFAULT_SOURCE = "apps/desktop/src/config_center/config_center.cpp"
+SIGNAL_DEFAULT_HOST = re.compile(r'\bkDefaultSignalServerHost\s*=\s*"([^"]*)"\s*;')
+UPSTREAM_HOST_COMPARISON = re.compile(r'[!=]=\s*"api\.crossdesk\.cn"|"api\.crossdesk\.cn"\s*[!=]=')
+FORK_HOST_COMPARISON = re.compile(r'[!=]=\s*"crossdesk\.ecom\.io\.vn"|"crossdesk\.ecom\.io\.vn"\s*[!=]=')
+NATIVE_SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".mm"})
+
+
+@gate("signal-namespace", 27)
+def gate_signal_namespace(context):
+    """The fork's compiled-in signaling server stays the default, and native code agrees on it.
+
+    The desktop app signs routes and keys device IDs by (self_hosted, host, port), where a desktop
+    on its compiled-in server is not self-hosted. Upstream code tells that server apart by comparing
+    the host with api.crossdesk.cn, so after a sync the same comparison names the fork's default
+    custom: v1.7.11 mobile Windows unlock built ["signal", true, "crossdesk.ecom.io.vn", ...] while
+    the fork desktop signed ["signal", false, ...], and every unlock offer failed its signature.
+    Every native comparison with the upstream host must therefore also accept the fork host on the
+    same line, and the desktop default must stay the fork host.
+    """
+    root = context.root
+    report = []
+    path = root / SIGNAL_DEFAULT_SOURCE
+    if not path.is_file():
+        report.append(f"{SIGNAL_DEFAULT_SOURCE}: missing")
+    else:
+        hosts = SIGNAL_DEFAULT_HOST.findall(path.read_text(encoding="utf-8", errors="replace"))
+        if hosts != [FORK_SIGNAL_HOST]:
+            report.append(f"{SIGNAL_DEFAULT_SOURCE}: kDefaultSignalServerHost is {hosts or 'not defined'}, "
+                          f"expected {FORK_SIGNAL_HOST!r}")
+    scanned = 0
+    for path in repo_files(root):
+        name = relative(root, path)
+        if not name.startswith(("apps/", "libs/")) or path.suffix not in NATIVE_SOURCE_SUFFIXES:
+            continue
+        if not path.is_file():
+            continue
+        scanned += 1
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if UPSTREAM_SIGNAL_HOST not in text:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if UPSTREAM_HOST_COMPARISON.search(line) and not FORK_HOST_COMPARISON.search(line):
+                report.append(f"{name}:{number}: compares the signaling host with {UPSTREAM_SIGNAL_HOST} "
+                              f"only; the fork desktop treats {FORK_SIGNAL_HOST} as its compiled-in "
+                              "(not self-hosted) server")
+    if not scanned:
+        report.append("found no native sources under apps/ or libs/; repo_files is out of date")
     return report
 
 

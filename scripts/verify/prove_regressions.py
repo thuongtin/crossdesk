@@ -100,6 +100,8 @@ UI_THEME_SLINT = "apps/desktop/src/gui/ui/ui_theme.slint"
 THEME_PREFERENCE = "apps/desktop/src/config_center/theme_preference.h"
 SLINT_RULE = "apps/desktop/xmake/rules/slint.lua"
 IOS_README = "apps/ios/README.md"
+MOBILE_WINDOWS_UNLOCK = "libs/controller/src/mobile_windows_unlock.cpp"
+SIGNAL_CONFIG_CENTER = "apps/desktop/src/config_center/config_center.cpp"
 # Commit of the upstream tag v1.7.11-2-20261215 (kunkundi/crossdesk), merged into the fork in December 2026.
 UPSTREAM_V1_7_11_2 = "9d5711e147307f017d15ecea99cb42a3d1d8b8ec"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
@@ -373,6 +375,14 @@ SCENARIOS = [
     ("merge-markers", 26, "a conflict marker in a C++ source with CRLF line endings",
      [replace(GUI_APPLICATION, "void GuiApplication::ApplyWindowThemes() {\n",
               ">>>>>>>\r\nvoid GuiApplication::ApplyWindowThemes() {\n")], None),
+    ("signal-namespace", 27, "mobile_windows_unlock.cpp of upstream v1.7.11-2 naming the fork server custom",
+     [overlay(UPSTREAM_V1_7_11_2, MOBILE_WINDOWS_UNLOCK)], None),
+    ("signal-namespace", 27, "the upstream host comparison written the other way round",
+     [replace(MOBILE_WINDOWS_UNLOCK, "    const bool custom = !IsCompiledInServer(server, port);\n",
+              '    const bool custom = "api.crossdesk.cn" != server || port != 9099;\n')], None),
+    ("signal-namespace", 27, "the desktop default signaling host set back to api.crossdesk.cn",
+     [replace(SIGNAL_CONFIG_CENTER, 'kDefaultSignalServerHost = "crossdesk.ecom.io.vn";',
+              'kDefaultSignalServerHost = "api.crossdesk.cn";')], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
      [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",

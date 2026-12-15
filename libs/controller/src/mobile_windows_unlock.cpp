@@ -10,6 +10,13 @@ namespace {
 using json = nlohmann::json;
 using unlock::Clock;
 using unlock::Step;
+
+// The route carries the signaling namespace the host signs. A desktop on its
+// compiled-in server is not self-hosted: upstream's is api.crossdesk.cn, the
+// fork's is crossdesk.ecom.io.vn (kDefaultSignalServerHost in config_center.cpp).
+bool IsCompiledInServer(const std::string& server, int port) {
+  return port == 9099 && (server == "api.crossdesk.cn" || server == "crossdesk.ecom.io.vn");
+}
 }  // namespace
 
 struct WindowsUnlock::Impl {
@@ -38,7 +45,7 @@ void WindowsUnlock::Start(bool enabled, const std::string& server, int port,
   s.lan = remote.find(':') != std::string::npos;
   try {
     s.device = json::array({server, port, remote}).dump();
-    const bool custom = server != "api.crossdesk.cn" || port != 9099;
+    const bool custom = !IsCompiledInServer(server, port);
     s.route = s.lan ? "" : json::array({"signal", custom, server, port, remote}).dump();
     s.enabled = true;
   } catch (const json::exception&) { /* Invalid endpoint encoding disables unlock only. */ }
