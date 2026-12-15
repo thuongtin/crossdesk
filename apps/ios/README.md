@@ -653,13 +653,6 @@ a data-channel problem:
 4. **Displays:** open the display menu, switch every listed monitor, and check
    that the selected monitor appears and the displayed resolution updates
    after a new key frame.
-<<<<<<< db5712e7
-5. **Files:** choose **Gửi tệp** (Send file) from the floating menu to pick a
-   small file, then send a file back
-   from the desktop. Progress is ACK-driven. Received files are stored in the
-   app's `Documents/Received` directory and can be exported with the share
-   button beside the transfer status or Finder's Files tab.
-=======
 5. Open **File transfers** in the floating menu on iPhone or iPad.
    Choose **Remote files** to browse the computer’s home folder or drives,
    select up to 256 files from one folder, and tap **Download**. Choose
@@ -668,7 +661,6 @@ a data-channel problem:
    a failure. Send two files with the same name back
    from the desktop and verify that both appear in `Documents/Received`
    under distinct names. Each entry can be saved or shared separately.
->>>>>>> upstream-v1.7.11-2-20261215
 6. **Ctrl+Alt+Del:** when connected to Windows, open the remote keyboard and
    select **More → System → Security options**. This sends the command when the
    remote Windows service is available. If the service is unavailable, the

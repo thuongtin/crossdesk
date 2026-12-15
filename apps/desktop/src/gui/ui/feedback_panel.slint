@@ -1,4 +1,3 @@
-import { UiTheme } from "ui_theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SettingsDialog } from "settings_controls.slint";
 import { PostcardButton } from "postcard_button.slint";
@@ -57,25 +56,15 @@ export component FeedbackPanel inherits SettingsDialog {
             }
             if root.status != "": Rectangle {
                 height: result.preferred-height + 24px;
-<<<<<<< db5712e7
                 background: root.succeeded ? Palette.success-soft : Palette.danger-soft;
                 border-radius: Radius.control;
-=======
-                background: root.succeeded ? UiTheme.success-fill(#e9f6ef) : UiTheme.error-fill(#fef2f2);
-                border-radius: UiRadius.control;
->>>>>>> upstream-v1.7.11-2-20261215
                 result := VerticalLayout {
                     x: 12px; y: 12px; width: parent.width - 24px;
                     height: self.preferred-height; padding: 0px; spacing: Space.xs;
                     Text {
                         text: root.status;
-<<<<<<< db5712e7
                         color: root.succeeded ? Palette.success : Palette.danger;
                         font-size: Type.body; wrap: word-wrap;
-=======
-                        color: root.succeeded ? WorkbenchStyle.success : UiTheme.error-text(#b3261e);
-                        font-size: 12px; wrap: word-wrap;
->>>>>>> upstream-v1.7.11-2-20261215
                         accessible-role: text;
                     }
                     if root.saved-path != "": Text {

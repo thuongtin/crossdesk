@@ -70,16 +70,11 @@ public:
   // Lưu ID mà server mặc định vừa cấp thay cho ID bị từ chối, và bỏ lần đổi
   // mật khẩu dang dở của ID cũ trong cùng một lần ghi: dừng giữa hai lần ghi
   // sẽ để lại yêu cầu không bao giờ phát lại được và chặn mọi lần đổi sau.
-  int SaveReplacedPublicIdentity();
+  bool StoreReplacedPublicIdentity(const std::string& identity);
 
 private:
-<<<<<<< db5712e7
-  // Copies the settings kept in config.ini into the owner's Settings state.
-  void LoadConfigValues();
-=======
   void LoadPreferences();
 
->>>>>>> upstream-v1.7.11-2-20261215
   using Aliases = std::unordered_map<std::string, std::string>;
   static int WriteAliases(const std::filesystem::path& path, const Aliases& aliases);
   static int ReadAliases(const std::filesystem::path& path, Aliases& aliases);
@@ -90,16 +85,12 @@ private:
   using CacheV2 = credential_cache::CacheV2;
   using CacheV3 = credential_cache::CacheV3;
 
-<<<<<<< db5712e7
-  int SaveLocked();
-  void ResetPendingLocked();
-=======
   int SaveLocked(bool publish = true);
+  void ResetPendingLocked();
   void LoadIdentitiesLocked();
   bool BindLocked(const std::string& key, const std::string& identity, bool reuse);
   std::string IdentityLocked(const std::string& key) const;
   ServerIdentities identities_;
->>>>>>> upstream-v1.7.11-2-20261215
   bool ReadV3Locked();
   bool ReadV2Locked();
   void ActivateIdentity(const char *identity, bool self_hosted);

@@ -106,15 +106,11 @@ private:
   void RedrawAfterDisplayWake();
 #endif
   void PollUpdateCheck();
-<<<<<<< db5712e7
-  std::string DiagnosticReport();
-=======
   bool SessionWorkPending();
 #if CROSSDESK_HAS_UPDATER
   bool IdleForUpdate();
 #endif
-  std::string DiagnosticReport(bool failure) const;
->>>>>>> upstream-v1.7.11-2-20261215
+  std::string DiagnosticReport();
   void ExportDiagnosticLogs();
   void PollDiagnosticExport();
   void ShareLocalCursorState();

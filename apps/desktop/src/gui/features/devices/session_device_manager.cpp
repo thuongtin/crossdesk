@@ -647,14 +647,9 @@ std::string SessionDeviceManager::SendServiceMouseCommand(int x, int y, const Mo
 #endif
 
 void SessionDeviceManager::StartSpeakerCapturer() {
-<<<<<<< db5712e7
   // The release smoke never records the machine's real audio.
   if (owner_.unattended_host_ || release_smoke::Active()) return;
-  speaker_capture_.SetEnabled(true);
-=======
-  if (owner_.unattended_host_) return;
   speaker_capture_.SetEnabled(true, [demand = capture_demand_] { return demand->Needed(false); });
->>>>>>> upstream-v1.7.11-2-20261215
 }
 
 void SessionDeviceManager::StopSpeakerCapturer() {
@@ -736,18 +731,11 @@ int SessionDeviceManager::StartMouseController() {
 #endif
 
   SyncDisplayInfo();
-<<<<<<< db5712e7
-  std::lock_guard lock(mouse_controller_mutex_);
+  std::unique_lock lock(mouse_controller_mutex_);
   mouse_controller_ = recording
       ? release_smoke::NewMouseController()
       : static_cast<MouseController *>(device_controller_factory_->Create(
             DeviceControllerFactory::Device::Mouse));
-=======
-  std::unique_lock lock(mouse_controller_mutex_);
-  mouse_controller_ =
-      static_cast<MouseController *>(device_controller_factory_->Create(
-          DeviceControllerFactory::Device::Mouse));
->>>>>>> upstream-v1.7.11-2-20261215
   if (!mouse_controller_) {
     LOG_ERROR("Create mouse controller failed");
     return -1;
@@ -1005,7 +993,6 @@ void SessionDeviceManager::RefreshIdleDisplays() {
   if (recreate_peer) owner_.CloseConnectionPeer();
 }
 
-<<<<<<< db5712e7
 void SessionDeviceManager::UpdateCaptureState(bool capture_needed) {
   using namespace std::chrono_literals;
   const auto now = std::chrono::steady_clock::now();
@@ -1046,8 +1033,6 @@ void SessionDeviceManager::UpdateCaptureState(bool capture_needed) {
   }
 }
 
-void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress) {
-=======
 void SessionDeviceManager::UpdateSpeakerCaptureOptions(const std::vector<std::string>& controllers) {
   SpeakerCaptureController::Options options;
   options.mute_local_output = !owner_.unattended_host_ && SpeakerCapturer::SupportsMutedOutput() &&
@@ -1060,7 +1045,6 @@ void SessionDeviceManager::UpdateSpeakerCaptureOptions(const std::vector<std::st
 
 void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress,
                                               bool gallery_keyboard_active) {
->>>>>>> upstream-v1.7.11-2-20261215
 #if defined(__linux__) && !defined(__OHOS__)
   uint64_t newest_epoch;
   auto controllers = owner_.ConnectedControllers(&newest_epoch);
@@ -1348,7 +1332,7 @@ void SessionDeviceManager::UpdateMacRelayTarget(bool active) {
     const auto target = owner_.FindRemoteSession(owner_.controlled_remote_id_);
     if (target && !target->view_only_ && target->control_mouse_ && !target->closing_ && target->peer_ &&
         target->connection_status_ ==
-            MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
+            MiniRtcConnectionConnected) {
       std::lock_guard lock(target->remote_version_mutex_);
       if (target->remote_platform_ == HostPlatform::Windows)
         relay_target = owner_.controlled_remote_id_;

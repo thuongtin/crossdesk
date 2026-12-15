@@ -17,11 +17,8 @@ bool RemoteDisplaySettingsStore::Load(const std::filesystem::path &path) {
   path_ = path;
   resolutions_.clear();
   video_.clear();
-<<<<<<< db5712e7
   match_screen_.clear();
-=======
   toolbars_.clear();
->>>>>>> upstream-v1.7.11-2-20261215
   try {
     if (!std::filesystem::exists(path_)) return true;
     if (std::filesystem::file_size(path_) > kMaxStoreBytes) return false;
@@ -46,13 +43,12 @@ bool RemoteDisplaySettingsStore::Load(const std::filesystem::path &path) {
         if (ValidVideoSettings(settings)) video_.emplace(device, settings);
       }
     }
-<<<<<<< db5712e7
     const auto match_screen = json.find("match_screen");
     if (match_screen != json.end() && match_screen->is_array()) {
       for (const auto &device : *match_screen)
         if (device.is_string() && !device.get_ref<const std::string &>().empty())
           match_screen_.insert(device.get<std::string>());
-=======
+    }
     const auto toolbars = json.find("toolbar");
     if (toolbars != json.end() && toolbars->is_object()) {
       for (const auto &[device, value] : toolbars->items()) {
@@ -66,7 +62,6 @@ bool RemoteDisplaySettingsStore::Load(const std::filesystem::path &path) {
         read("audio", saved.audio);
         read("fullscreen", saved.fullscreen);
       }
->>>>>>> upstream-v1.7.11-2-20261215
     }
     return true;
   } catch (const std::exception &) {
@@ -100,11 +95,7 @@ bool RemoteDisplaySettingsStore::RememberResolution(
       preferences.erase(preferences.begin());
     preferences.push_back(preference);
   }
-<<<<<<< db5712e7
-  if (!Save(updated, video_, match_screen_)) return false;
-=======
-  if (!Save(updated, video_, toolbars_)) return false;
->>>>>>> upstream-v1.7.11-2-20261215
+  if (!Save(updated, video_, match_screen_, toolbars_)) return false;
   resolutions_ = std::move(updated);
   return true;
 }
@@ -121,7 +112,7 @@ bool RemoteDisplaySettingsStore::RememberMatchScreen(const std::string &device, 
   auto updated = match_screen_;
   if (enabled) updated.insert(device);
   else updated.erase(device);
-  if (!Save(resolutions_, video_, updated)) return false;
+  if (!Save(resolutions_, video_, updated, toolbars_)) return false;
   match_screen_ = std::move(updated);
   return true;
 }
@@ -150,11 +141,7 @@ bool RemoteDisplaySettingsStore::RememberVideoSettings(
       it->second.preference == settings.preference) return true;
   auto updated = video_;
   updated[device] = {settings.quality, settings.frame_rate, settings.preference};
-<<<<<<< db5712e7
-  if (!Save(resolutions_, updated, match_screen_)) return false;
-=======
-  if (!Save(resolutions_, updated, toolbars_)) return false;
->>>>>>> upstream-v1.7.11-2-20261215
+  if (!Save(resolutions_, updated, match_screen_, toolbars_)) return false;
   video_ = std::move(updated);
   return true;
 }
@@ -175,18 +162,15 @@ bool RemoteDisplaySettingsStore::RememberToolbarSetting(
   if (it != toolbars_.end() && it->second.*setting == enabled) return true;
   auto updated = toolbars_;
   updated[device].*setting = enabled;
-  if (!Save(resolutions_, video_, updated)) return false;
+  if (!Save(resolutions_, video_, match_screen_, updated)) return false;
   toolbars_ = std::move(updated);
   return true;
 }
 
 bool RemoteDisplaySettingsStore::Save(const Resolutions &resolutions,
                                       const VideoPreferences &video,
-<<<<<<< db5712e7
-                                      const Devices &match_screen) const {
-=======
+                                      const Devices &match_screen,
                                       const Toolbars &toolbars) const {
->>>>>>> upstream-v1.7.11-2-20261215
   if (path_.empty()) return false;
   try {
     nlohmann::json json{{"version", 1}, {"devices", nlohmann::json::object()}};
@@ -194,13 +178,10 @@ bool RemoteDisplaySettingsStore::Save(const Resolutions &resolutions,
       json["devices"][id] = DisplayResolutionPreferencesJson(saved);
     for (const auto &[id, settings] : video)
       json["video_settings"][id] = {settings.quality, settings.frame_rate, settings.preference};
-<<<<<<< db5712e7
     if (!match_screen.empty()) json["match_screen"] = match_screen;
-=======
     for (const auto &[id, saved] : toolbars)
       json["toolbar"][id] = {{"privacy_screen", saved.privacy_screen},
                              {"audio", saved.audio}, {"fullscreen", saved.fullscreen}};
->>>>>>> upstream-v1.7.11-2-20261215
     const auto text = json.dump(2);
     if (text.size() > kMaxStoreBytes) return false;
     private_file::EnsureDirectory(path_.parent_path());

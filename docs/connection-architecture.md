@@ -76,32 +76,20 @@ sequenceDiagram
     end
 ```
 
-<<<<<<< db5712e7
-1. `GuiRuntime::CreateConnectionPeer()` tạo MiniRTC Peer thường trú máy này, `MiniRtcInit()` kết nối signaling và đăng nhập. Khi điều khiển thiết bị khác, `ConnectTo()` tạo hoặc tái dùng `RemoteSession` và Peer điều khiển tương ứng; Peer phiên đó đăng nhập dưới danh tính `C-<ID-máy-này>`, dùng kết nối signaling riêng.
+1. Ở chế độ máy tính thông thường, `GuiRuntime::CreateConnectionPeer()` tạo MiniRTC Peer thường trú máy này, `MiniRtcInit()` kết nối signaling và đăng nhập. Khi điều khiển thiết bị khác, `ConnectTo()` tạo hoặc tái dùng `RemoteSession` và Peer điều khiển tương ứng; Peer phiên đó đăng nhập dưới danh tính `C-<ID-máy-này>`, dùng kết nối signaling riêng.
 2. Kết nối tương tác thường dò trực tuyến khi cần; kết nối nền DeskHub có thể xác định khả dụng trực tiếp từ kết quả Join. Nếu chưa có mật khẩu, hỏi bằng hộp thoại cục bộ trước, không gửi trước một yêu cầu mật khẩu rỗng.
-3. Từ v1.7.10, máy tính gọi `MiniRtcStartTrackedJoin(peer, "ID-đích@mật-khẩu", lần-thử, 30000)`; MiniRTC đặt chuỗi đó vào `transmission_id` của `join_transmission`, gửi qua WSS đến signaling và theo dõi tiến trình của đúng lần thử này. Nếu chưa đăng nhập xong, Join chờ kết quả đăng nhập.
+3. Từ v1.7.10, máy tính gọi `MiniRtcStartTrackedJoin(peer, "ID-đích@mật-khẩu", lần-thử, 30000)` để kết nối. Mô-đun signaling gửi `join_transmission` qua WSS, trong đó `transmission_id` là “ID-đích@mật-khẩu”. Khi máy chủ hỗ trợ xác nhận chuyển phát, thông điệp còn mang `request_id` của yêu cầu này. MiniRTC theo dõi tiến trình của đúng lần thử này. Nếu chưa đăng nhập xong, Join chờ kết quả đăng nhập.
 4. Thông báo tham gia từ máy chủ khiến máy được điều khiển khởi tạo offer, máy điều khiển trả answer; cả hai chuyển tiếp ICE candidate qua máy chủ. Máy chủ hỗ trợ giao thức mới cung cấp cấu hình ICE và thời hạn cho mỗi kết nối, ứng dụng vẫn giữ đường tương thích máy chủ cũ.
 5. Máy điều khiển là bên trả lời, nên MiniRTC chỉ báo trạng thái cho phiên này sau khi nhận offer; nếu máy được điều khiển không bao giờ gửi offer (ví dụ tiến trình của nó dừng ngay sau khi nhận Join), phiên sẽ không tự kết thúc. Vì vậy Join có theo dõi ghi nhận từng giai đoạn (chờ đăng nhập, đã gửi, máy đích đã nhận, đang thương lượng) với hạn chót 30 giây, và khung hình GUI gọi `PollPendingIdJoins()` mỗi giây để `PollIdJoin()` đọc giai đoạn bằng `MiniRtcPollTrackedJoin`. Quá hạn ở giai đoạn nào thì `join_error_` nhận lý do tương ứng (không đăng nhập được signaling, không có trả lời, máy đích nhận nhưng không bắt đầu kết nối), phiên bị đóng như khi người dùng bấm Hủy và hộp thoại hiện lý do kèm nút Thử lại. Đóng phiên thì `MiniRtcCancelTrackedJoin` hủy lần thử, nên trạng thái muộn của nó bị bỏ qua. Cơ chế này không tự đặt trạng thái Failed khi ICE còn chạy (`connection_status_protocol_test` chặn cách đó); `join_tracking_test` giữ các lời gọi trên. Thao tác kết nối nền của DeskHub vẫn có giới hạn 30 giây riêng trong `SyncGallery`.
 6. MiniRTC chọn trực tiếp hay relay theo cài đặt relay, khả năng máy từ xa và mạng. Dữ liệu không truyền qua WebSocket signaling. Ứng dụng máy tính hiện luôn yêu cầu SRTP; phiên ID native vẫn cho phép tương thích bản cũ ở phần 4.1, nên yêu cầu SRTP không có nghĩa cuối cùng mọi dữ liệu đều được mã hóa.
 
+Tiến trình chủ không giám sát trên Windows giữ phiên đăng nhập thiết bị qua `MiniRtcInitRegistration`. MiniRTC quản lý biên nhận chuyển phát, vé phiên và báo lại khi WSS kết nối lại. Mỗi lần cấp quyền nhận một `session_id` mới; tiến trình chủ dùng nó làm `epoch` của IPC và bỏ thông điệp của phiên cũ hoặc đường ống cũ. Đầu media gắn signaling qua `MiniRtcInitWithSignaling`, đầu đăng ký nhận trạng thái kết nối, đóng và trực tiếp hay relay qua `MiniRtcReportSessionEvent`.
+
+Trước khi đăng nhập hoặc khi màn hình máy tính chưa sẵn sàng, tiến trình chủ đảm nhận phiên. Khi GUI đã sẵn sàng, kết nối mới trước hết yêu cầu bất đồng bộ để GUI chuẩn bị đầu media, luồng signaling vẫn xử lý các thông điệp khác. Trong lúc chuẩn bị, thông điệp được giữ tạm theo thứ tự, tối đa 64 thông điệp và tổng 1 MiB. Khi GUI từ chối, ngắt kết nối, quá 800 mili giây chưa chuẩn bị xong hoặc hàng đợi vượt giới hạn, tiến trình chủ tiếp nhận lần thương lượng đó. Khi thông điệp mở đầu đã vào hàng đợi thành công, chỉ GUI thương lượng phiên đó. Phiên do tiến trình chủ đảm nhận giữ nguyên chủ sở hữu tới khi kết thúc.
+
 Dịch vụ chính thức và self-host dùng cùng đường xử lý, khác địa chỉ, tin cậy chứng chỉ và cấu hình triển khai. Cả hai đầu bắt buộc vào cùng dịch vụ. Trạng thái đăng nhập ID và kết nối dữ liệu điều khiển quản lý riêng, signaling có xử lý kết nối lại và phục hồi phiên; không thể coi mỗi lần signaling kết nối lại là tạo phiên điều khiển mới.
 
-Mã tương ứng: [quy trình kết nối máy tính](../apps/desktop/src/gui/runtime/connection_runtime.cpp), [Join có theo dõi](../deps/submodules/minirtc/src/pc/tracked_join.h), [khởi tạo Peer máy này](../apps/desktop/src/gui/runtime/gui_runtime.cpp), [đăng nhập và Join MiniRTC](../deps/submodules/minirtc/src/pc/peer_connection.cpp), [TLS signaling và kết nối lại](../deps/submodules/minirtc/src/ws/ws_client.cpp).
-=======
-1. `GuiRuntime::CreateConnectionPeer()` 在普通桌面模式创建本机常驻 MiniRTC Peer，`MiniRtcInit()` 连接信令服务并登录。控制另一个设备时，`ConnectTo()` 创建或复用对应的 `RemoteSession` 和控制端 Peer；该会话 Peer 以 `C-<本机ID>` 作为登录身份，使用独立的信令连接。
-2. 普通交互连接在需要时进行在线探测；桌面墙后台连接可以直接由 Join 结果判定可用性。没有密码时先在本地弹窗收集，不先发送一次空密码请求。
-3. 桌面调用 `MiniRtcStartTrackedJoin` 发起连接。信令模块通过 WSS 发送 `join_transmission`，其中 `transmission_id` 为“目标ID@密码”。服务端支持投递确认时，消息还带有本次请求的 `request_id`。登录尚未完成时，Join 会等待登录结果。
-4. 服务端的加入通知驱动被控端发起 offer，控制端回复 answer；双方通过服务端转发 ICE 候选。支持新版协议的服务端提供每次连接的 ICE 配置及有效期，客户端仍保留旧服务端兼容路径。
-5. MiniRTC 根据中继设置、对端能力和网络条件选择直连或中继。数据不通过信令 WebSocket 搬运。当前桌面端始终请求 SRTP；原生 ID 会话仍允许第 4.1 节所述的旧端兼容行为，因此请求 SRTP 不代表所有数据最终都经过加密。
-
-Windows 无人值守宿主通过 `MiniRtcInitRegistration` 持有设备登录。MiniRTC 管理投递回执、会话票据和 WSS 重连上报。每次授权分配一个新的 `session_id`，宿主把它用作 IPC 的 `epoch`，丢弃旧会话或旧管道的消息。媒体端通过 `MiniRtcInitWithSignaling` 绑定信令，注册端通过 `MiniRtcReportSessionEvent` 接收连接、关闭和直连或中继状态。
-
-登录前或桌面尚未就绪时由宿主承载会话。GUI 就绪后，新连接先异步请求 GUI 准备媒体端，信令线程继续处理其他消息。准备期间按序暂存至多 64 条消息、共 1 MiB。GUI 拒绝、断开、超过 800 毫秒未完成准备或队列超限时，宿主接手该次协商。一旦起始消息成功入队，该会话只由 GUI 协商。已由宿主承载的会话保持原归属直至结束。
-
-官方服务与自托管服务采用同一路径，区别是服务地址、证书信任和部署配置。两端必须接入同一服务。ID 登录状态和远控数据连接是分别管理的，信令存在重连与会话恢复处理，不能把每次信令重连都视为新建远控会话。
-
-对应代码：[桌面连接流程](../apps/desktop/src/gui/runtime/connection_runtime.cpp)、[本机 Peer 初始化](../apps/desktop/src/gui/runtime/gui_runtime.cpp)、[MiniRTC 登录](../deps/submodules/minirtc/src/signaling/signaling_client.cpp)、[设备接入、票据和重连重报](../deps/submodules/minirtc/src/signaling/session_signaling.cpp)、[信令 TLS 与重连](../deps/submodules/minirtc/src/ws/ws_client.cpp)。
->>>>>>> upstream-v1.7.11-2-20261215
+Mã tương ứng: [quy trình kết nối máy tính](../apps/desktop/src/gui/runtime/connection_runtime.cpp), [Join có theo dõi](../deps/submodules/minirtc/src/signaling/tracked_join.h), [khởi tạo Peer máy này](../apps/desktop/src/gui/runtime/gui_runtime.cpp), [đăng nhập MiniRTC](../deps/submodules/minirtc/src/signaling/signaling_client.cpp), [thiết bị vào phiên, vé phiên và báo lại khi kết nối lại](../deps/submodules/minirtc/src/signaling/session_signaling.cpp), [TLS signaling và kết nối lại](../deps/submodules/minirtc/src/ws/ws_client.cpp).
 
 ## 3. Chế độ IP trực tiếp
 

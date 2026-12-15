@@ -37,11 +37,8 @@
 #include "runtime/display_resolution_state.h"
 #include "runtime/display_window_frames.h"
 #include "runtime/legacy_display_input.h"
-<<<<<<< db5712e7
 #include "runtime/match_screen.h"
-=======
 #include "runtime/privacy_control_state.h"
->>>>>>> upstream-v1.7.11-2-20261215
 #include "cursor_presentation.h"
 #include "cursor_image.h"
 #include "minirtc.h"
@@ -237,7 +234,7 @@ struct RemoteSession {
   // Tự nối lại sau khi mất kết nối. Tracker, trạng thái đã thấy và việc huỷ peer cũ
   // chỉ thuộc luồng UI; resume_hint_at_ do callback dữ liệu ghi khi host báo sắp quay lại.
   auto_resume::Tracker resume_;
-  MiniRtcConnectionStatus resume_seen_status_ = MiniRtcConnectionStatus::MiniRtcConnectionClosed;
+  MiniRtcConnectionStatus resume_seen_status_ = MiniRtcConnectionClosed;
   std::atomic<int64_t> resume_hint_at_{0};
   std::shared_future<void> resume_peer_close_;
 
@@ -294,14 +291,10 @@ struct RemoteSession {
   bool wayland_share_ended_ = false;
   std::atomic<bool> relative_mouse_supported_{false};
   std::atomic<bool> precise_wheel_supported_{false};
-<<<<<<< db5712e7
   std::atomic<uint32_t> input_frame_version_{0};  // 0: the host reads input as JSON only.
   std::atomic<bool> text_input_supported_{false};  // The host types text that is already composed.
   std::atomic<bool> typed_text_dropped_{false};  // Already logged for this session.
-=======
   std::atomic<bool> side_buttons_supported_{false};
-  bool supports_text_input_ = false;  // Guarded by remote_version_mutex_.
->>>>>>> upstream-v1.7.11-2-20261215
   std::atomic<KeyboardLayoutMode> keyboard_layout_mode_{KeyboardLayoutMode::Physical};
   std::string remote_app_version_;
   HostPlatform remote_platform_ = HostPlatform::Unknown;

@@ -109,14 +109,7 @@ nlohmann::json GuiRuntime::ParseLargeHostInfo(const char* data, size_t size) {
 bool GuiRuntime::HandleDeviceTrustMessage(const std::string& id, PeerEventHandler* events,
                                          const char* data, size_t size) {
   if (!data) return false;
-<<<<<<< db5712e7
   const auto message = ReadDeviceTrustMessage({data, size});
-=======
-  constexpr size_t kMaxTrustMessageBytes = 4096;
-  const auto message = size > kMaxTrustMessageBytes
-      ? ParseLargeHostInfo(data, size)
-      : nlohmann::json::parse(data, data + size, nullptr, false);
->>>>>>> upstream-v1.7.11-2-20261215
   if (!message.is_object()) return false;
   const auto type_it = message.find("type");
   if (type_it == message.end()) return false;

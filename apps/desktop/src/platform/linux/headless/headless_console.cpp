@@ -158,18 +158,14 @@ void HeadlessConsole::BindSettings(ConfigCenter* config,
   if (config_) SetLanguage(static_cast<int>(config_->GetLanguage()));
 }
 
-<<<<<<< db5712e7
 void HeadlessConsole::BindDiagnostics(std::function<std::string()> report) {
   diagnostics_ = std::move(report);
 }
 
-void HeadlessConsole::Help() { NotifyKey("console_help"); }
-=======
 void HeadlessConsole::Help() {
   NotifyKey("console_help");
   if (servers_) Notify(servers_("help"));
 }
->>>>>>> upstream-v1.7.11-2-20261215
 
 void HeadlessConsole::ShowSettings() {
   if (!config_) { NotifyKey("console_settings_unavailable"); return; }

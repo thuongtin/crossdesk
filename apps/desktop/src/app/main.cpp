@@ -322,15 +322,9 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
 #endif
 
   // Keep the startup configuration: loading it also repairs invalid settings.
-<<<<<<< db5712e7
-  auto config = std::make_unique<crossdesk::ConfigCenter>(
-      path_manager->GetCachePath() / "config.ini");
-  bool enable_daemon = config->IsEnableDaemon() && !test_profile;
-=======
   auto config =
       std::make_unique<crossdesk::ConfigCenter>(cache_path / "config.ini");
-  bool enable_daemon = config->IsEnableDaemon();
->>>>>>> upstream-v1.7.11-2-20261215
+  bool enable_daemon = config->IsEnableDaemon() && !test_profile;
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   if (!config->MigrateAutostart()) {
     crossdesk::get_logger()->warn(

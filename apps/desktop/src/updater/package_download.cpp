@@ -1,4 +1,5 @@
 #include "updater/update_core.h"
+#include "updater/update_source.h"
 
 #include "network/https_request.h"
 
@@ -53,6 +54,17 @@ struct Concurrency {
   }
 };
 
+// Fork release assets live on GitHub, which always redirects to a temporary
+// signed CDN URL. curl follows redirects (HTTPS only, at most 4 hops), but every
+// response must come from the release asset URL itself or GitHub's asset CDN
+// before any byte is written. The package still has to match the signed size
+// and SHA-256 before it is installed.
+bool AllowedResponse(CURL* request, const std::string& source) {
+  const char* url = nullptr;
+  if (curl_easy_getinfo(request, CURLINFO_EFFECTIVE_URL, &url) != CURLE_OK || !url) return false;
+  return source == url || ReleaseAssetRedirect(url).has_value();
+}
+
 struct Part {
   std::uint64_t offset, length;
   unsigned retries = 0;
@@ -66,12 +78,16 @@ struct Transfer {
   std::string expected_range;
   std::uint64_t received = 0;
   bool range_verified = false;
+  const std::string* source = nullptr;
 
   static size_t Header(char* data, size_t size, size_t count, void* context) {
     auto& t = *static_cast<Transfer*>(context);
     const size_t length = size * count;
     std::string_view line(data, length);
-    if (line.substr(0, 5) == "HTTP/") t.range_verified = false;
+    if (line.substr(0, 5) == "HTTP/") {
+      t.range_verified = false;
+      if (!t.source || !AllowedResponse(t.request.get(), *t.source)) return 0;
+    }
     constexpr std::string_view name = "Content-Range:";
     if (length >= name.size() && curl_strnequal(data, name.data(), name.size())) {
       line.remove_prefix(name.size());
@@ -196,11 +212,12 @@ class Download {
  private:
   void Start(Part part, bool ranges) {
     auto request =
-        MakeHttpsRequest(proxy_, artifact_.url, false, static_cast<long>(kTimeout.count()));
+        MakeHttpsRequest(proxy_, artifact_.url, true, static_cast<long>(kTimeout.count()));
     auto* c = request.get();
     if (!c) throw std::runtime_error("Cannot initialize update request");
     auto& t =
         active_.emplace(c, Transfer{std::move(request), part, file_, cancel_, {}}).first->second;
+    t.source = &artifact_.url;
     auto set = [c](CURLoption option, auto value) {
       if (curl_easy_setopt(c, option, value) != CURLE_OK)
         throw std::runtime_error("Cannot configure update request");
@@ -299,7 +316,7 @@ void DownloadPackage(const Artifact& artifact, const fs::path& destination,
                      const HttpProxyRoute& proxy) {
   if (!proxy.valid) throw std::runtime_error("Update proxy configuration unavailable");
   if (!artifact.size || artifact.size > kMaxPackageSize ||
-      artifact.url != std::string(kDownloadOrigin) + "/" + artifact.filename)
+      artifact.url != ReleaseAssetUrl(artifact.version, artifact.filename))
     throw std::runtime_error("Invalid update request");
   if (!InitializeCurl()) throw std::runtime_error("Cannot initialize update download");
   const auto deadline = Clock::now() + kTimeout;

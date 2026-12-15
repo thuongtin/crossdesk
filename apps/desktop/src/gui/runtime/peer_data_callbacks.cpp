@@ -145,15 +145,12 @@ void PeerEventHandler::OnReceiveDataBuffer(
       runtime->HandleDeviceTrustMessage(remote_id, handler, data, size)) return;
   const auto viewer = runtime->FindRemoteSession(remote_id);
   if (viewer && viewer->peer_events_.get() != handler) return;
-<<<<<<< db5712e7
   if (source_id == runtime->control_data_label_ &&
       runtime->ReceiveWakeMessage(remote_id, handler, data, size)) return;
-=======
 #ifdef _WIN32
   if (!viewer && IsFilePayload(source_id, data, size))
     runtime->CountEndpointPayload(remote_id, handler->endpoint_epoch_, false, false, size);
 #endif
->>>>>>> upstream-v1.7.11-2-20261215
   if (!viewer) {
     const bool trusted = runtime->TrustedControllerAllowed(remote_id);
 #ifdef _WIN32
@@ -200,15 +197,10 @@ void PeerEventHandler::OnReceiveDataBuffer(
 
   const std::string wire_id = handler->WireId(remote_id);
   MiniRtcPeerPtr* bound_peer =
-<<<<<<< db5712e7
-      handler->IsDirect() ? handler->DirectPeer() : runtime->peer_;
+      handler->BoundPeer(runtime->peer_);
   // Khung input nhị phân đi chung kênh với JSON; chuỗi rỗng bỏ qua mọi phép tìm bên dưới.
   const bool is_input_frame = input_frame::IsFrame(data, size);
   std::string json_str(data, is_input_frame ? 0 : size);
-=======
-      handler->BoundPeer(runtime->peer_);
-  std::string json_str(data, size);
->>>>>>> upstream-v1.7.11-2-20261215
   if (viewer && source_id == viewer->control_data_label_ &&
       json_str.find("\"automation_result\"") != std::string::npos) {
     const auto reply = nlohmann::json::parse(json_str, nullptr, false);
@@ -640,14 +632,10 @@ void PeerEventHandler::OnReceiveDataBuffer(
       runtime->transfers_.SetBrowserSupport(handler, remote_id,
           remote_action.i.supports_file_browser, remote_action.i.platform, remote_action.i.supports_file_drag_out);
       runtime->clipboard_.SetFileSupport(remote_id, handler,
-<<<<<<< db5712e7
-          remote_action.i.supports_file_clipboard && remote_action.i.file_clipboard_version == 2);
-      runtime->clipboard_.SetRichSupport(remote_id, handler, remote_action.i.rich_clipboard_formats);
-=======
           remote_action.i.supports_file_clipboard && remote_action.i.file_clipboard_version == 2,
           info.supports_clipboard_folders,
           info.supports_clipboard_images && info.supports_clipboard_write_ack);
->>>>>>> upstream-v1.7.11-2-20261215
+      runtime->clipboard_.SetRichSupport(remote_id, handler, remote_action.i.rich_clipboard_formats);
     }
     bool is_client_mode = false;
     std::shared_ptr<GuiRuntime::RemoteSession> props;
@@ -679,11 +667,8 @@ void PeerEventHandler::OnReceiveDataBuffer(
         props->display_windows_reported_ = remote_action.i.display_windows_reported;
         props->relative_mouse_supported_ = remote_action.i.supports_relative_mouse;
         props->precise_wheel_supported_ = remote_action.i.supports_precise_wheel;
-<<<<<<< db5712e7
         props->input_frame_version_ = remote_action.i.input_frame_version;
-=======
         props->side_buttons_supported_ = remote_action.i.supports_side_buttons;
->>>>>>> upstream-v1.7.11-2-20261215
         const auto platform = remote_action.i.platform;
         auto layout_mode = KeyboardLayoutMode::Physical;
         if (remote_action.i.supports_text_input) {
@@ -693,9 +678,6 @@ void PeerEventHandler::OnReceiveDataBuffer(
           if (platform == HostPlatform::Windows) layout_mode = KeyboardLayoutMode::Ime;
 #endif
         }
-<<<<<<< db5712e7
-        props->text_input_supported_ = TakesCommittedText(remote_action.i);
-=======
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
         if (platform == HostPlatform::MacOS) {
           // Older Macs can advertise text while an IME is already active.
@@ -707,8 +689,10 @@ void PeerEventHandler::OnReceiveDataBuffer(
             layout_mode = KeyboardLayoutMode::Text;
         }
 #endif
-        props->supports_text_input_ = remote_action.i.supports_text_input;
->>>>>>> upstream-v1.7.11-2-20261215
+        // An upstream Mac host that reports prefers_ime_keys also types
+        // committed text, even while it asks for physical typing keys.
+        props->text_input_supported_ =
+            TakesCommittedText(remote_action.i) || remote_action.prefers_ime_keys.has_value();
         props->keyboard_layout_mode_ = layout_mode;
         props->microphone_supported_ = remote_action.i.supports_microphone;
         props->remote_platform_ = remote_action.i.platform;
@@ -948,11 +932,7 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
     }
   }
   if (!translated) locked_mouse_motion_.erase(remote_id);
-<<<<<<< db5712e7
   if (is_server_mode_ && !isolated) {
-    static const bool process_elevated = IsAdministratorProcess();
-=======
-  if (is_server_mode_) {
     POINT target{};
     const auto map_position = [&] {
       return BuildAbsoluteMousePosition(devices_.display_info_list(), display,
@@ -963,7 +943,6 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
     const bool has_target = mouse.flag != MouseFlag::move &&
                             (mouse.relative ? GetPhysicalCursorPos(&target) != FALSE
                                             : map_position());
->>>>>>> upstream-v1.7.11-2-20261215
     std::string response;
     bool attempted_user_input = false;
     const bool delivered = DispatchDesktopInput(

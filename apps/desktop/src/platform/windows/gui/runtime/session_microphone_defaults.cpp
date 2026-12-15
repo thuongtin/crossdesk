@@ -3,12 +3,8 @@
 #include <algorithm>
 #include <utility>
 
-<<<<<<< db5712e7
-#include "../../vb_cable_endpoint.h"
-#include "common/test_profile.h"
-=======
 #include "audio_endpoint_defaults.h"
->>>>>>> upstream-v1.7.11-2-20261215
+#include "common/test_profile.h"
 #include "rd_log.h"
 
 namespace crossdesk {
@@ -20,40 +16,24 @@ constexpr wchar_t kValue[] = L"SessionMicrophoneDefaults";
 // The system default microphone is shared with the installed CrossDesk, so a
 // test build leaves it and the saved snapshot alone.
 void SessionMicrophoneDefaults::Recover() {
-<<<<<<< db5712e7
   if (platform::TestProfileActive()) return;
-  snapshot_ = ReadSnapshot();
-  Refresh();
-}
-
-void SessionMicrophoneDefaults::SetConnected(bool connected) {
-  if (platform::TestProfileActive()) return;
-  if (connected_ == connected) return;
-  if (connected && !snapshot_[0].empty()) Refresh();
-  connected_ = connected;
-=======
   snapshot_ = ReadSnapshot(kValue);
   Refresh();
 }
 
 void SessionMicrophoneDefaults::SetSharing(bool sharing) {
+  if (platform::TestProfileActive()) return;
   if (sharing_ == sharing) return;
   if (sharing && !snapshot_[0].empty()) Refresh();
   sharing_ = sharing;
->>>>>>> upstream-v1.7.11-2-20261215
   selected_roles_.fill(false);
   Refresh();
 }
 
 void SessionMicrophoneDefaults::Refresh() {
-<<<<<<< db5712e7
   if (platform::TestProfileActive()) return;
-  if (connected_ ? std::ranges::all_of(selected_roles_, [](bool selected) { return selected; })
-                 : snapshot_[0].empty())
-=======
   if (sharing_ ? std::ranges::all_of(selected_roles_, [](bool selected) { return selected; })
                : snapshot_[0].empty())
->>>>>>> upstream-v1.7.11-2-20261215
     return;
   Apartment apartment;
   auto devices = apartment.Devices();

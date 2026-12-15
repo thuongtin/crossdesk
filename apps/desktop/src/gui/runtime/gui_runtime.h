@@ -124,7 +124,6 @@ class GuiRuntime : protected gui_detail::GuiState {
   // before releasing that lock, so removal cannot race a raw Peer use.
   std::map<std::string, LanController> lan_controllers_;
   std::string DiagnosticDirectory() const;
-<<<<<<< db5712e7
   // Redaction-ready facts for "Copy diagnostics" and the console status.
   // Not const: it takes the session locks, which are not mutable.
   diagnostics::Snapshot DiagnosticSnapshot();
@@ -137,11 +136,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   gui_detail::LastConnectionFailure last_connection_failure_;
   void RecordOfflineFailure();
   void RecordDirectFailure(const std::string& error);
-=======
   std::atomic<uint64_t> registration_generation_{0};
   std::atomic<bool> server_switching_{false};
   void HideDeviceIdentity();
->>>>>>> upstream-v1.7.11-2-20261215
   int CreateConnectionPeer();
   // Called only on the owning GUI/host thread. A managed frontend may keep
   // its registered host proxy while the network policy drains its ID peers.
@@ -245,14 +242,11 @@ class GuiRuntime : protected gui_detail::GuiState {
   void HandlePendingPresenceProbe();
   void HandlePresenceProbeTimeout();
   bool HasActiveSession();
-<<<<<<< db5712e7
   // Có controller kết nối vào qua peer signaling của GUI (không tính direct IP).
   bool HasSignalingController();
-=======
   bool HasRegistration() const;
   bool ApplyConnectionParams(const MiniRtcConnectionParams& params);
   int SendRegistrationMessage(const char* data, size_t size);
->>>>>>> upstream-v1.7.11-2-20261215
   void HandleServerControllerDisconnected(const std::string& remote_id,
                                           const char* reason);
   void HandleWindowsServiceIntegration();
@@ -278,13 +272,9 @@ class GuiRuntime : protected gui_detail::GuiState {
 #endif
   bool TrustedControllerAllowed(const std::string& remote_id);
   bool BeginControllerTrust(const std::string& remote_id, PeerEventHandler* events);
-<<<<<<< db5712e7
   // True when this connection had reached Connected, so it is really over.
   bool ForgetControllerTrust(const std::string& remote_id, PeerEventHandler* events);
-=======
-  void ForgetControllerTrust(const std::string& remote_id, PeerEventHandler* events);
   static nlohmann::json ParseLargeHostInfo(const char* data, size_t size);
->>>>>>> upstream-v1.7.11-2-20261215
   bool HandleDeviceTrustMessage(const std::string& remote_id, PeerEventHandler* events,
                                const char* data, size_t size);
   void TickControllerTrust();
@@ -536,14 +526,11 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool ForwardUserSessionData(const std::string& id, const std::string& stream,
                               const char* data, size_t size, bool trusted);
   void PublishLocalHostStatus();
-<<<<<<< db5712e7
   // Link details the service sent for the sessions this frontend mirrors,
   // kept only for the controller epochs mirrored right now.
   diagnostics::HostLinks MirroredHostLinks();
-=======
   bool UpdateMaintenanceActive() const;
   void SendLocalHostHello();
->>>>>>> upstream-v1.7.11-2-20261215
   bool SendLocalHostCommand(nlohmann::json message);
 #endif
   bool UserSessionFeaturesAvailable() const {

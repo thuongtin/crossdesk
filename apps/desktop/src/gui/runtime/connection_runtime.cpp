@@ -133,7 +133,6 @@ bool GuiRuntime::HasActiveSession() {
                      });
 }
 
-<<<<<<< db5712e7
 bool GuiRuntime::HasSignalingController() {
   // CloseConnectionPeer chỉ ngắt các controller này; phiên direct IP ("lan/")
   // và phiên điều khiển máy khác dùng peer riêng nên vẫn giữ.
@@ -141,10 +140,11 @@ bool GuiRuntime::HasSignalingController() {
   return std::any_of(connection_status_.begin(), connection_status_.end(),
                      [](const auto& entry) {
                        return entry.first.rfind("lan/", 0) != 0 &&
-                              (entry.second == MiniRtcConnectionStatus::MiniRtcConnectionConnecting ||
-                               entry.second == MiniRtcConnectionStatus::MiniRtcConnectionConnected);
+                              (entry.second == MiniRtcConnectionConnecting ||
+                               entry.second == MiniRtcConnectionConnected);
                      });
-=======
+}
+
 void GuiRuntime::InitializeViewerPreferences(RemoteSession& session, std::string device) {
   session.device_preference_key_ = std::move(device);
   session.clipboard_sync_enabled_ =
@@ -161,7 +161,6 @@ void GuiRuntime::SaveToolbarPreference(RemoteSession& session,
     session.toolbar_save_failed_ = true;
     LOG_WARN("Could not save remote toolbar preference");
   }
->>>>>>> upstream-v1.7.11-2-20261215
 }
 
 void GuiRuntime::MuteRemoteAudio(const std::shared_ptr<RemoteSession>& props) {
@@ -769,9 +768,7 @@ void GuiRuntime::CloseConnectionPeer(bool resume_hint) {
   }
   ++registration_generation_;
   peer_events_->StopAccepting();
-<<<<<<< db5712e7
   if (wake_) wake_->OnTransportGone(peer_events_.get());
-=======
 #ifdef _WIN32
   if (unattended_host_ || managed_host_frontend_) {
     if (unattended_host_) {
@@ -787,7 +784,6 @@ void GuiRuntime::CloseConnectionPeer(bool resume_hint) {
     if (unattended_host_) ResetEndpointPeers();
   }
 #endif
->>>>>>> upstream-v1.7.11-2-20261215
   transfers_.Cancel(peer_events_.get());
   announcements_.Reset();
   std::vector<std::string> controllers;
@@ -1134,16 +1130,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         props->remote_id_ = remote_id;
         InitializeViewerPreferences(*props, nlohmann::json::array({"signal",
             config_center_->GetSignalServerHost(), config_center_->GetSignalServerPort(),
-<<<<<<< db5712e7
-            remote_id}).dump();
-        props->clipboard_sync_enabled_ =
-            config_center_->IsDeviceClipboardSyncEnabled(props->device_preference_key_);
-=======
             remote_id}).dump());
-        memcpy(&props->params_, &params_, sizeof(MiniRtcParams));
-        props->params_.user_id = props->local_id_.c_str();
-        props->params_.on_receive_video_frame = PeerEventHandler::OnReceiveVideoBuffer;
->>>>>>> upstream-v1.7.11-2-20261215
         props->peer_events_ = std::make_shared<PeerEventHandler>(*this);
         props->peer_events_->BindIdViewer(remote_id);
         props->peer_ = CreateViewerPeer(*props);
@@ -1158,26 +1145,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
           return -1;
         }
 
-<<<<<<< db5712e7
-        props->connection_status_.store(MiniRtcConnectionStatus::MiniRtcConnectionConnecting);
-=======
-        MiniRtcSetDiagnosticDirectory(props->peer_, DiagnosticDirectory().c_str());
-        MiniRtcAddAudioStreamWithContentType(
-            props->peer_, props->audio_label_.c_str(),
-            MiniRtcAudioContentTypeSystemAudio);
-        MiniRtcAddAudioStream(props->peer_, kMicrophoneStream);
-        MiniRtcAddDataStream(props->peer_, props->data_label_.c_str(), false);
-        MiniRtcAddDataStream(props->peer_, props->mouse_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, kCursorImageStream, true);
-        MiniRtcAddDataStream(props->peer_, props->keyboard_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->control_data_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->file_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->file_feedback_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, props->clipboard_label_.c_str(), true);
-        MiniRtcAddDataStream(props->peer_, kClipboardFilesStream, true);
-
         props->connection_status_.store(MiniRtcConnectionConnecting);
->>>>>>> upstream-v1.7.11-2-20261215
 
         peer_to_init = props->peer_;
         local_id = props->local_id_;

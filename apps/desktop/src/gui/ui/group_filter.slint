@@ -1,10 +1,4 @@
-<<<<<<< db5712e7
 import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
-=======
-import { UiTheme } from "ui_theme.slint";
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
->>>>>>> upstream-v1.7.11-2-20261215
 import { ScrollView } from "std-widgets.slint";
 import { FontAwesomeIcons, IconButton } from "common.slint";
 import { Palette, Radius, Space, Type } from "design_tokens.slint";
@@ -24,19 +18,11 @@ export component GroupFilter inherits FlatSurface {
     in property <length> popup-anchor-width: 0px;
     in property <length> text-size: Type.body;
     in property <int> text-weight: 400;
-<<<<<<< db5712e7
     in property <color> text-color: Palette.text;
     in property <color> normal-background: Palette.field;
     in property <color> normal-outline-color: Palette.border;
     in property <color> hover-outline-color: Palette.icon-muted;
     in property <color> focus-outline-color: Palette.accent;
-=======
-    in property <color> text-color: UiTheme.text;
-    in property <color> normal-background: ControlStyle.surface;
-    in property <color> normal-outline-color: UiSurface.edge;
-    in property <color> hover-outline-color: UiSurface.hover;
-    in property <color> focus-outline-color: UiSurface.focus;
->>>>>>> upstream-v1.7.11-2-20261215
     in property <bool> confirm-navigation: false;
     // Some choices take effect only after a dialog has completed.
     in property <bool> auto-select: true;
@@ -88,7 +74,6 @@ export component GroupFilter inherits FlatSurface {
     accessible-enabled: root.enabled;
     accessible-expandable: true;
     accessible-expanded: popup.is-open;
-    accessible-action-expand => { if !popup.is-open { root.open-menu(); } }
     accessible-value: root.model[root.current-index];
     accessible-action-default => { if popup.is-open { popup.close(); } else { root.open-menu(); } }
     accessible-action-expand => { if !popup.is-open { root.open-menu(); } }
@@ -171,11 +156,7 @@ export component GroupFilter inherits FlatSurface {
             ? (root.embedded ? 26px : 36px) : (root.embedded ? 16px : 20px));
         height: parent.height;
         text: root.model[root.current-index];
-<<<<<<< db5712e7
         color: root.enabled ? root.text-color : Palette.text-disabled;
-=======
-        color: root.enabled ? root.text-color : UiTheme.inactive-text(#92979f);
->>>>>>> upstream-v1.7.11-2-20261215
         font-size: root.text-size; font-weight: root.text-weight;
         overflow: elide; vertical-alignment: center;
         accessible-role: none;
@@ -210,11 +191,7 @@ export component GroupFilter inherits FlatSurface {
                 y: (1 - root.popup-progress) * -4px;
                 width: parent.width; height: parent.height;
                 opacity: root.popup-progress;
-<<<<<<< db5712e7
                 background: Palette.surface;
-=======
-                background: UiTheme.surface;
->>>>>>> upstream-v1.7.11-2-20261215
                 clip: true;
                 outline-color: root.normal-outline-color;
                 border-radius: Radius.control;
@@ -252,13 +229,9 @@ export component GroupFilter inherits FlatSurface {
                                 x: 8px;
                                 width: max(0px, parent.width - (index == root.current-index ? 30px : 12px) - parent.actions-width);
                                 height: parent.height;
-<<<<<<< db5712e7
                                 text: choice;
                                 color: index == root.current-index ? root.selected-ink : Palette.text;
                                 font-size: root.postcard ? Type.emphasis : Type.body;
-=======
-                                text: choice; color: index == root.current-index ? ControlStyle.selected-text : UiTheme.text; font-size: 12px;
->>>>>>> upstream-v1.7.11-2-20261215
                                 font-weight: index == root.current-index ? 600 : 400;
                                 overflow: elide; vertical-alignment: center;
                                 accessible-role: none;
@@ -277,16 +250,9 @@ export component GroupFilter inherits FlatSurface {
                             if self.renamable: IconButton {
                                 x: parent.width - (parent.deletable ? 48px : 24px);
                                 width: 24px; height: parent.height;
-<<<<<<< db5712e7
                                 icon: FontAwesomeIcons.pen; icon-size: Type.small;
                                 hover-background: index == root.current-index ? root.selected-pressed : root.hover-fill;
                                 pressed-background: index == root.current-index ? (root.postcard ? Palette.warning : Palette.accent-soft-pressed) : root.pressed-fill;
-=======
-                                icon: FontAwesomeIcons.pen; icon-size: 11px;
-                                hover-background: index == root.current-index ? ControlStyle.selected-pressed : ControlStyle.hover;
-                                pressed-background: index == root.current-index ? UiTheme.pick(#8ab1e3, #3f4e69) : ControlStyle.pressed;
-                                accessible-role: button;
->>>>>>> upstream-v1.7.11-2-20261215
                                 accessible-label: root.rename-label + " " + choice;
                                 // Closing the popup destroys this row and its choice binding.
                                 clicked => { let target = choice; root.rename-requested(target); popup.close(); }

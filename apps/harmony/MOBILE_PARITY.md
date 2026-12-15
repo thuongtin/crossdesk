@@ -29,12 +29,12 @@ Khi chưa xác nhận được chế độ riêng tư hoặc màn hình riêng t
 
 | Tính năng Android | Triển khai HarmonyOS |
 | --- | --- |
-<<<<<<< db5712e7
 | Tự đăng nhập tiền cảnh, dừng nền khi rảnh, cách ly máy chủ | identity peer riêng; chỉ tạo controller peer khi chủ động điều khiển; từ chối mọi kết nối được điều khiển đến |
 | Kết nối IP trực tiếp | Nhập địa chỉ IP hoặc tên miền của máy tính trên trang chủ, có thể chỉ định cổng. Khi kết nối dùng mật khẩu kết nối IP trực tiếp của máy tính, xem [hướng dẫn kết nối IP trực tiếp](../../docs/USER_GUIDE.md#lan-direct) |
 | Màn hình riêng tư máy tính | Bật/tắt trực tiếp menu nổi, không trang chi tiết; nút theo trạng thái máy tính xác nhận hiện “Đã bật màn hình riêng tư” hoặc “Đã tắt màn hình riêng tư”, cùng màu khi bật/tắt, đổi thường không thêm chữ, chỉ gợi ý khi lỗi; bật thì chặn bàn phím/chuột cục bộ như máy tính; trạng thái hết hạn 5 giây, lệnh quá hạn 15 giây, cách ly phiên |
 | Xác nhận quyền riêng tư lần đầu, rút lại, đọc ngoại tuyến | Trước đồng ý không yêu cầu mạng danh tính/thông báo/trực tuyến/phiên bản; rút lại kết thúc phiên và xóa xem trước |
 | Danh tính mã hóa, tùy chọn nhớ mật khẩu truy cập | Asset Store hệ thống, đọc sau mở khóa thiết bị đầu tiên, cấm đồng bộ thiết bị; Preferences thường không lưu mật khẩu |
+| Tự mở khóa Windows | Khi kết nối máy tính đang khóa màn hình bằng ID thiết bị hoặc IP trực tiếp, cần chọn lưu mật khẩu kết nối trước. Trong hộp mở khóa, đánh dấu riêng “Tự đăng nhập lần sau”; sau khi xác minh thành công, mật khẩu Windows được lưu trong Asset Store của máy này và chỉ dùng khi điều khiển cùng thiết bị và tài khoản ở tiền cảnh. |
 | Kết nối gần đây, xóa, trực tuyến | 20 máy gần nhất, ưu tiên trực tuyến, đăng ký tín hiệu thật, làm mới 30 giây/hết hạn 60 giây; xóa đồng thời mật khẩu/xem trước |
 | H.265 Main | Thiết bị điều khiển có khả năng giải mã phần cứng HEVC thì tham gia thương lượng H.265, ưu tiên để OHCodec đưa thẳng khung hình vào XComponent Surface; khi không xuất được ra Surface thì dùng NV12 giải mã phần cứng và hiển thị bằng GLES |
 | H.264 / AV1 | Ưu tiên cùng đường giải mã phần cứng và hiển thị như H.265. Khi không giải mã phần cứng được thì dùng OpenH264 hoặc dav1d tương ứng, hiển thị NV12 bằng GLES |
@@ -50,43 +50,13 @@ Khi chưa xác nhận được chế độ riêng tư hoặc màn hình riêng t
 | Chẩn đoán mạng | Lưu lượng video/âm thanh/dữ liệu/tổng, tốc độ hai chiều, mất gói, FPS/kích thước gửi thực, trễ hình, RTT mượt, P2P/TURN, SRTP; hết hạn 3 giây |
 | Nhiều màn hình, Ctrl+Alt+Del | Chuyển theo danh sách từ xa; chỉ gửi SAS khi dịch vụ Windows từ xa báo khả dụng |
 | Bảng nhớ tạm | Dùng nút “Dán” của hệ thống để nạp văn bản trên máy hoặc tự sửa, nhấn “Gửi văn bản” để gửi tới máy tính hiện tại (tối đa 128 KiB UTF-8), rồi nhấn “Dán vào máy từ xa” để nhập. Hỗ trợ sao chép thủ công văn bản nhận; thoát phiên xóa bản nháp và văn bản đã nhận |
-| Truyền tệp hai chiều | Chọn/xuất tệp hệ thống, tiến độ, chia khối/ACK đáng tin, phủ thứ tự đảo, dọn lỗi/quá hạn; dùng thẳng engine tệp Android chung |
+| Truyền tệp hai chiều | Duyệt thư mục máy từ xa và chọn nhiều tệp để tải xuống, chọn nhiều tệp trên máy này để xếp hàng gửi, tiến độ từng mục, thử lại riêng tệp gửi lỗi và lưu độc lập các tệp nhận trùng tên. Dùng chung logic chia khối, ACK, ghép lại sai thứ tự và dọn khi quá hạn với Android. |
 | PiP hệ thống, duy trì nền | VIDEO_LIVE PiP với tắt tiếng, tác vụ truyền dữ liệu nền/thông báo dự phòng; chặn PiP trong chọn tệp, hệ thống từ chối nền thì kết thúc phiên |
 | Thông báo | Tóm tắt 200/trang, nội dung 20/trang, đã đọc/xóa/sửa, phân trang, làm mới, quá hạn 12 giây, cách ly danh tính/máy chủ, lọc trả lời trễ |
 | Gợi ý phiên bản | Mỗi phiên kiểm phiên bản từ xa; cập nhật máy này dùng `harmony-arm64`, thiếu mục phát hành thì báo rõ không có thông tin bản HarmonyOS |
 | Xem trước từ xa | Mặc định tắt, xác nhận riêng, từ kết nối sau mỗi phiên một ảnh 640×360, đệm riêng, không tải lên; tắt/rút lại xóa, tác vụ bất đồng bộ không khôi phục nội dung đã rút |
 | Giới thiệu và tuân thủ nguồn mở | Phiên bản gói thực, giấy phép/danh sách thành phần ngoại tuyến, xác minh SHA-256 tài liệu, phiên bản nguồn/hướng dẫn biên dịch |
 | Bố trí điện thoại/máy tính bảng | Ngưỡng hai cột 900 vp, gần đây 1–4 cột, thân tối đa 1200/720 vp, trang chủ điện thoại dọc, phiên/máy tính bảng tự xoay, chuyển trang/tùy chọn 200 ms |
-=======
-| 前台自动登录、空闲后台停止、服务器隔离 | 独立 identity peer；只有主动远控才创建 controller peer；拒绝任何入站被控连接 |
-| IP 直连 | 在首页输入电脑的 IP 地址或域名，可指定端口。连接时使用电脑的 IP 直连密码，见 [IP 直连指南](../../docs/USER_GUIDE.md#lan-direct) |
-| 电脑隐私屏 | 悬浮菜单直接开关，无详情页；按钮按电脑确认的状态显示“隐私屏已开启”或“隐私屏已关闭”，开启与关闭使用相同配色，正常切换不显示额外文字，仅在异常时显示提示；开启时与桌面端一致屏蔽电脑本地键鼠；5 秒状态失效、15 秒指令超时与跨会话隔离 |
-| 首次隐私确认、撤回与离线阅读 | 同意前不发起身份、公告、在线状态或版本网络请求；撤回结束会话并清除预览 |
-| 加密身份、可选记住访问密码 | 系统 Asset Store，设备首次解锁后可读，禁止跨设备同步；普通 Preferences 不存密码 |
-| Windows 自动解锁 | 通过设备 ID 或 IP 直连锁屏电脑时，需先选择保存连接密码。在解锁弹窗中单独勾选“下次直接登录”，验证成功后将 Windows 密码保存在本机 Asset Store，仅在前台控制同一设备和账号时使用。 |
-| 最近连接、删除、在线状态 | 最近 20 台、在线优先、真实信令订阅、30 秒刷新和 60 秒过期；删除同步清理密码与预览 |
-| H.265 Main | 控制端检测到 HEVC 硬解能力时参与协商，优先由 OHCodec 将画面直接提交 XComponent Surface，Surface 输出不可用时使用硬解 NV12 和 GLES 显示 |
-| H.264 / AV1 | 优先使用与 H.265 相同的硬解显示路径。硬解不可用时分别使用 OpenH264 或 dav1d，通过 GLES 显示 NV12 |
-| 远端音频与静音 | 48 kHz 单声道 OHAudio，控制菜单与画中画静音同步 |
-| 鼠标形态 | 触控指针和虚拟鼠标跟随被控端上报的标准形态，光标已嵌入视频时不重复显示。本地光标在屏幕上保持固定大小，普通箭头可见高度约为 15 vp。自定义光标按可见部分等比缩放，点击热点随位图对齐。位图尚未到达或无法解码时使用标准形态。 |
-| 相对/绝对鼠标、触控 | 在相对和绝对鼠标模式下，单指轻点左击，连点两次双击，直接滑动移动光标。拖动文件时，先在目标上长按，等左键按住后再移动，抬手放下。双指轻点一次可右击，也可点虚拟右键。双指滑动可横向或纵向滚动，捏合缩放 1–10 倍，三指拖动平移放大的画面。光标只沿有画面被遮挡的方向带动画面，对应边缘贴齐屏幕时停止。1 倍时移动光标，画面保持原位，双指滑动可滚动远端内容。自动平移模式下，键盘打开或捏合结束时会露出最近点击的远端位置。收起键盘撤销临时上移，手动平移过则保留所选位置。放大后，光标贴近键盘上沿可推动画面。 |
-| 外接键鼠 | 实体按键映射，鼠标左、中、右键按住拖动，横向和纵向滚轮。失焦、后台、断开及切屏时释放输入 |
-| 原生触控与游戏模式 | 在悬浮菜单开启原生触控可将多指手势传给支持的被控端。游戏模式提供可配置的摇杆、动作键和布局。见 [触控方式](../../docs/USER_GUIDE.md#mobile-input) 和 [布局编辑](README.md#移动端游戏模式) |
-| 会话自动全屏 | 手机连接成功后隐藏状态栏和底部导航栏，返回首页时恢复。分屏时由系统管理栏的显示。 |
-| 悬浮控制 | 可拖动品牌悬浮球、三列菜单（低高度横屏四列）、系统输入法、底部停靠的双页电脑键盘、完整快捷键组合、140×68 虚拟鼠标（初始位于右下角，拖动顶边可单独摆放面板，相对模式下轻点画面可在指针尖端点击，绝对模式下可直接点选画面目标，虚拟左右键均作用于指针尖端）。开启「固定虚拟鼠标指针」后，桌面初始居中，按键面板固定在右下区域并与底边留出间距，指针位于面板外部上方靠左的位置，可用单指拖动远端桌面对准目标。开启原生触控后，虚拟鼠标仍可使用。 |
-| 会话设置 | 在最近设备中选择目标并启用专属设置，即可从当前全局默认值复制鼠标、原生触控、游戏和画面偏好。关闭后恢复全局默认值。 |
-| 视频设置 | 低/中/高、30/60/120/144 fps、帧率/画质/平衡。会话中的显式修改在被控端确认后保存。不支持高帧率的被控端以 60 fps 使用高帧率默认值。HarmonyOS 作为被控端时最高采集 60 FPS。支持能力协商、请求序号、旧 ACK 丢弃、拒绝回滚和 5 秒超时 |
-| 网络诊断 | 视频/音频/数据/总流量、双向速率、丢包率、实际提交帧率/尺寸、画面延迟、平滑 RTT、P2P/TURN、SRTP；3 秒失效 |
-| 多显示器、Ctrl+Alt+Del | 按远端显示器列表切换；SAS 仅在远端 Windows 服务报告可用时发送 |
-| 剪贴板 | 用系统「粘贴」按钮载入本机文本或手动编辑，点击「发送文本」发往当前电脑（UTF-8 上限 128 KiB），再点「粘贴到远端」输入。支持手动复制收到的文本，退出会话时清空草稿和收到的文本 |
-| 文件双向传输 | 远端目录浏览与多选下载、本机多选排队发送、逐项进度、发送失败重试和独立保存同名收件。与 Android 共用分块、ACK、乱序重组和超时清理逻辑。 |
-| 系统画中画与后台保活 | VIDEO_LIVE PiP 与静音控制，后台数据传输任务及系统通知兜底；选择器期间抑制 PiP，系统拒绝后台时结束会话 |
-| 公告 | 摘要每页 200、正文每页 20、已读/删除与修订、分页、刷新、12 秒超时、身份及服务器隔离、迟到应答过滤 |
-| 版本提示 | 每会话检查远端版本；本机更新使用 `harmony-arm64`，无该发布项时明确显示无鸿蒙版本信息 |
-| 远程预览 | 默认关闭、单独确认、下一次连接起每会话一张 640×360、私有缓存、不上传；关闭/撤回清除，异步任务不能恢复已撤回内容 |
-| 关于和开源合规 | 实际包版本、离线许可证和组件清单、SHA-256 文档校验、源码版本与构建说明 |
-| 手机/平板布局 | 900 vp 双栏断点、最近连接 1–4 列、主体最大 1200/720 vp、手机首页竖屏、会话/平板自动旋转、200 ms 页面/选项过渡 |
->>>>>>> upstream-v1.7.11-2-20261215
 
 API khác nhau: HarmonyOS dùng Asset Store, OHAudio, ArkUI PiP và tác vụ nền, Android dùng Keystore, AAudio, Android PiP và dịch vụ tiền cảnh. Phím hệ thống dành riêng, chính sách nền, khả năng giải mã phần cứng tùy thiết bị.
 

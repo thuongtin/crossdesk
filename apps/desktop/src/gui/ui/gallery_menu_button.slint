@@ -1,16 +1,7 @@
-<<<<<<< db5712e7
 import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
 import { FontAwesomeIcons } from "common.slint";
 import { PostcardButton, PostcardTooltip } from "postcard_button.slint";
 import { Palette, Radius, Space, Type, ControlSize } from "design_tokens.slint";
-=======
-import { UiTheme } from "ui_theme.slint";
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
-import { CompactButton, FontAwesomeIcons, ControlStyle } from "common.slint";
-import { DeviceCardBadge } from "device_card_actions.slint";
-import { WorkbenchTooltip } from "workbench_controls.slint";
->>>>>>> upstream-v1.7.11-2-20261215
 
 export struct GalleryMenuItem { label: string, enabled: bool, disabled-reason: string }
 
@@ -48,7 +39,6 @@ export component GalleryMenuButton inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-expandable: true;
     accessible-expanded: popup.is-open;
-    accessible-action-expand => { if !popup.is-open { root.open-menu(); } }
     accessible-action-default => { root.open-menu(); }
     accessible-action-expand => { if !popup.is-open { root.open-menu(); } }
     changed enabled => { if !root.enabled { popup.close(); } }
@@ -104,21 +94,15 @@ export component GalleryMenuButton inherits Rectangle {
         button-label := Text {
             visible: !root.compact-trigger;
             x: root.horizontal-padding; width: parent.width - root.horizontal-padding * 2 - 18px; height: parent.height;
-<<<<<<< db5712e7
             text: root.text; color: popup.is-open ? Palette.accent-text : Palette.text;
             opacity: root.enabled ? 1 : 0.45;
             font-size: Type.body; font-weight: Type.medium;
             overflow: elide; horizontal-alignment: center; vertical-alignment: center;
-=======
-            text: root.text; color: root.enabled ? UiTheme.primary-text(#24272d) : UiTheme.inactive-text(#8e9298);
-            font-size: 11px; overflow: elide; horizontal-alignment: center; vertical-alignment: center;
->>>>>>> upstream-v1.7.11-2-20261215
         }
         Text {
             visible: !root.compact-trigger;
             x: parent.width - root.horizontal-padding - 12px; width: 12px; height: parent.height;
             text: root.opens-up ? FontAwesomeIcons.angle-up : FontAwesomeIcons.angle-down;
-<<<<<<< db5712e7
             font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: Type.caption;
             color: popup.is-open ? Palette.accent : Palette.icon-muted;
             opacity: root.enabled ? 1 : 0.45;
@@ -131,27 +115,12 @@ export component GalleryMenuButton inherits Rectangle {
             border-radius: root.menu-radius;
             outline-color: trigger-focus.has-focus
                 ? Palette.accent : root.border-ink;
-=======
-            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 9px;
-            color: root.enabled ? UiTheme.muted-text : UiTheme.inactive-text(#8e9298);
-            horizontal-alignment: center; vertical-alignment: center;
-        }
-        if root.compact-trigger: DeviceCardBadge {
-            hovered: more-touch.has-hover;
-            pressed: more-touch.pressed || popup.is-open;
-            focused: trigger-focus.has-focus;
->>>>>>> upstream-v1.7.11-2-20261215
             animate background, outline-color { duration: 120ms; }
             for dot in 3: Rectangle {
                 x: parent.width / 2 - 6px + dot * 5px;
                 y: (parent.height - self.height) / 2;
-<<<<<<< db5712e7
                 width: 2px; height: 2px; border-radius: self.height / 2;
                 background: Palette.overlay;
-=======
-                width: 2px; height: 2px; border-radius: 1px;
-                background: UiTheme.pick(#35445e, ControlStyle.icon);
->>>>>>> upstream-v1.7.11-2-20261215
             }
             more-touch := TouchArea {
                 y: -2px; height: parent.height + 4px;
@@ -172,11 +141,7 @@ export component GalleryMenuButton inherits Rectangle {
         popup-focus := FocusScope {
             key-pressed(event) => { return root.handle-key(event); }
             FlatSurface {
-<<<<<<< db5712e7
                 background: root.idle-fill; outline-color: root.border-ink; border-radius: root.menu-radius;
-=======
-                background: UiTheme.surface; outline-color: UiSurface.edge; border-radius: UiRadius.menu;
->>>>>>> upstream-v1.7.11-2-20261215
                 clip: true;
                 if root.destructive-index > 0: SurfaceSeparator {
                     x: 10px; y: root.menu-padding + root.destructive-index * root.row-height + (root.divider-spacing - 1px) / 2;
@@ -185,24 +150,15 @@ export component GalleryMenuButton inherits Rectangle {
                 for item[index] in root.items: Rectangle {
                     private property <bool> destructive: index == root.destructive-index;
                     private property <bool> has-icon: index < root.item-icons.length && root.item-icons[index] != "";
-<<<<<<< db5712e7
                     private property <color> foreground: !item.enabled ? Palette.text-disabled : self.destructive ? Palette.danger : Palette.text;
-=======
-                    private property <color> foreground: !item.enabled ? UiTheme.inactive-text(#92979f) : self.destructive ? UiTheme.error-text(#c43c43) : UiTheme.text;
->>>>>>> upstream-v1.7.11-2-20261215
                     x: root.menu-padding;
                     y: root.menu-padding + index * root.row-height
                         + (root.destructive-index > 0 && index >= root.destructive-index ? root.divider-spacing : 0px);
                     width: parent.width - root.menu-padding * 2; height: root.row-height;
                     border-radius: Radius.control;
                     background: item.enabled && index == root.current-index
-<<<<<<< db5712e7
                         ? (self.destructive ? (item-touch.pressed ? Palette.danger-soft-pressed : Palette.danger-soft-hover)
                             : item-touch.pressed ? root.pressed-fill : root.hover-fill) : transparent;
-=======
-                        ? (self.destructive ? (item-touch.pressed ? UiTheme.pick(#f6babb, #63383f) : UiTheme.error-fill(#fbe0e0))
-                            : item-touch.pressed ? ControlStyle.pressed : ControlStyle.hover) : transparent;
->>>>>>> upstream-v1.7.11-2-20261215
                     accessible-role: button; accessible-label: item.label; accessible-enabled: item.enabled;
                     accessible-description: item.enabled ? "" : item.disabled-reason;
                     accessible-action-default => { root.choose(index); }

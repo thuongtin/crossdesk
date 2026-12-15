@@ -67,13 +67,12 @@ Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ư
 
 | Tên cài đặt | Giá trị / định dạng | Cách có hiệu lực |
 | --- | --- | --- |
-<<<<<<< db5712e7
 | `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `vi` / `tr` / `he` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
 | `codec` | `h264` / `h265` / `av1` | Kết nối lại sau khi lưu |
 | `turn` | `off` / `auto` / `udp` / `tcp` | Kết nối lại sau khi lưu; `udp` / `tcp` nghĩa là buộc dùng relay |
 | `network_proxy` | `http://proxy:8080`, `socks5://proxy:1080`, `system` hoặc `off` | Kết nối dịch vụ ID qua proxy cố định, và truyền dữ liệu phiên điều khiển từ xa qua relay TCP đi qua proxy |
 | `signaling_proxy` | Proxy HTTP, ví dụ `proxy.example:8080`, hoặc `off` để kết nối trực tiếp | Sau khi lưu, kết nối lại máy chủ ID theo đường đã chọn |
-| `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Nếu chưa bật self-host thì lưu dự phòng, nếu đã bật thì kết nối lại |
+| `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Khi dùng máy chủ mặc định có thể điền từng bước. Giữa các máy chủ tự dựng, hãy dùng `server use` để chỉ định đầy đủ địa chỉ trong một lần |
 | `server_port` | `1`–`65535` | Như trên |
 | `self_hosted` | `on` / `off` | Cấu hình địa chỉ, cổng trước rồi bật; kết nối lại sau khi lưu |
 | `privacy` | `on` / `off` | Mặc định tắt. Khi bật, các kết nối từ xa sau đó sẽ tự bật chế độ riêng tư |
@@ -81,22 +80,7 @@ Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ư
 | `file_path` | Thư mục tuyệt đối đã tồn tại và ghi được; `default` khôi phục mặc định | Tệp nhận sau đó; đường dẫn có thể có dấu cách, không cần thêm dấu ngoặc kép |
 | `autostart` | `on` / `off` | Khởi động khi đăng nhập màn hình đồ họa lần sau; không đồng nghĩa dịch vụ hệ thống khởi động cùng máy |
 | `daemon` | `on` / `off` | Có hiệu lực ở lần khởi động sau trong chế độ thường; console headless vẫn ở foreground |
-=======
-| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `tr` / `he` | 立即切换控制台和 GUI 语言，下次启动保留 |
-| `codec` | `h264` / `h265` / `av1` | 保存后重新连接 |
-| `turn` | `off` / `auto` / `udp` / `tcp` | 保存后重新连接；`udp` / `tcp` 表示强制中继 |
-| `network_proxy` | `http://proxy:8080`、`socks5://proxy:1080`、`system` 或 `off` | 通过固定代理连接 ID 服务，并使用经代理的 TCP 中继传输远控数据 |
-| `signaling_proxy` | HTTP 代理，例如 `proxy.example:8080`，或 `off` 直连 | 保存后通过所选路径重新连接 ID 服务器 |
-| `server_host` | 主机名、IP 或 HTTPS/WSS 信令地址，支持路径和显式端口 | 使用公共服务时可分步填写。自建服务之间请用 `server use` 一次指定完整地址 |
-| `server_port` | `1`–`65535` | 同上 |
-| `self_hosted` | `on` / `off` | 先配置地址、端口，再开启；保存后重连 |
-| `privacy` | `on` / `off` | 默认关闭。开启后，后续远程连接会自动启用隐私屏 |
-| `lock_on_disconnect` | `on` / `off` | 默认关闭。开启后，最后一个控制端断开连接时会请求锁定本机，需要桌面支持锁屏 |
-| `file_path` | 已存在且可写的绝对目录；`default` 恢复默认 | 后续接收的文件；路径可含空格，无需额外引号 |
-| `autostart` | `on` / `off` | 下次图形桌面登录时启动；不等于系统服务开机启动 |
-| `daemon` | `on` / `off` | 普通模式下次启动生效；无头控制台仍保持前台 |
-| `keep_awake` | `off` / `ac` / `always` | 无人连接时防止系统因空闲进入睡眠。默认关闭，`ac` 仅在接通电源时生效，`always` 也适用于电池供电。屏幕仍可自动关闭 |
->>>>>>> upstream-v1.7.11-2-20261215
+| `keep_awake` | `off` / `ac` / `always` | Ngăn hệ thống ngủ do rảnh khi không có ai kết nối. Mặc định tắt; `ac` chỉ có hiệu lực khi đang cắm nguồn, `always` áp dụng cả khi chạy pin. Màn hình vẫn có thể tự tắt |
 
 Ví dụ, nhập trong console đang chạy:
 
@@ -109,13 +93,9 @@ settings set codec av1
 settings set file_path /home/user/Received Files
 ```
 
-<<<<<<< db5712e7
-Khi có phiên từ xa (kể cả đang kết nối) hoặc đổi mật khẩu chưa hoàn tất, cài đặt liên quan kết nối bị từ chối để tránh gián đoạn phiên. Nên kết thúc phiên từ xa trước khi đổi địa chỉ và cổng máy chủ. Chuyển self-host có thể chuyển sang ID và mật khẩu tương ứng máy chủ đó; căn cứ `status` sau kết nối lại. Chất lượng hình ảnh và tốc độ khung hình do máy điều khiển quản lý, chế độ Linux headless dùng ghi hình X11, không có thêm mục sửa toàn cục cho các mục này.
-=======
-输入 `server list` 列出已保存的服务器，使用 `server use rd.example.com:443/team` 保存并切换，或用 `server use public` 切回公共服务。`server status` 显示切换状态，不输出密码。使用 `server cancel` 取消切换。升级后按提示核对旧 ID 与端点，详见[身份确认](SELF_HOSTING.md#从旧版本升级)。
+Nhập `server list` để liệt kê các máy chủ đã lưu, dùng `server use rd.example.com:443/team` để lưu và chuyển sang máy chủ đó, hoặc `server use public` để quay về máy chủ mặc định. `server status` hiện trạng thái chuyển máy chủ, không in mật khẩu. Dùng `server cancel` để hủy việc chuyển. Sau khi nâng cấp, hãy đối chiếu ID cũ và endpoint theo lời nhắc, xem chi tiết ở [xác nhận danh tính](SELF_HOSTING.md#nâng-cấp-từ-phiên-bản-cũ).
 
-存在远程会话（含正在连接的会话）或尚未完成的密码修改时，连接相关设置会被拒绝，避免中断会话。修改服务器地址和端口前，应先结束远程会话。切换自托管可能切换到该服务器对应的 ID 和密码，以重新连接后的 `status` 为准。画质和帧率由控制端管理，Linux 无头模式采用 X11 采集，这些不提供额外的全局修改入口。
->>>>>>> upstream-v1.7.11-2-20261215
+Khi có phiên từ xa (kể cả đang kết nối) hoặc đổi mật khẩu chưa hoàn tất, cài đặt liên quan kết nối bị từ chối để tránh gián đoạn phiên. Nên kết thúc phiên từ xa trước khi đổi địa chỉ và cổng máy chủ. Chuyển self-host có thể chuyển sang ID và mật khẩu tương ứng máy chủ đó; căn cứ `status` sau kết nối lại. Chất lượng hình ảnh và tốc độ khung hình do máy điều khiển quản lý, chế độ Linux headless dùng ghi hình X11, không có thêm mục sửa toàn cục cho các mục này.
 
 Đổi mật khẩu cần kết nối signaling server. Console hiện kết quả gửi, xác nhận và kết nối lại; chỉ dùng mật khẩu mới sau khi máy chủ xác nhận, dùng cùng quy trình lưu thông tin xác thực và phục hồi hết thời gian như GUI. Khi ngoại tuyến, sai định dạng mật khẩu hoặc thay đổi chưa hoàn tất sẽ có thông báo rõ. Đổi mật khẩu kích hoạt kết nối lại.
 

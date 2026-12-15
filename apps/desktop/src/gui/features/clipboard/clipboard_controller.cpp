@@ -29,20 +29,11 @@ bool CanQueueViewerText(const gui_detail::RemoteSession& session) {
          (session.stream_window_open_ || session.clipboard_focused_);
 }
 
-<<<<<<< db5712e7
-uint64_t ClipboardChangeCount() {
-#ifdef __OHOS__
-  return 0;
-#else
-  return local_clipboard::ChangeCount();
-#endif
-=======
 #if defined(__linux__) && !defined(__OHOS__)
 bool SDLCALL WatchClipboard(void* data, SDL_Event* event) {
   if (event->type == SDL_EVENT_CLIPBOARD_UPDATE && !event->clipboard.owner)
     static_cast<std::atomic<uint64_t>*>(data)->fetch_add(1);
   return true;
->>>>>>> upstream-v1.7.11-2-20261215
 }
 #endif
 
@@ -87,15 +78,6 @@ void ClipboardController::SetEventType(uint32_t event_type) {
 
 uint32_t ClipboardController::event_type() const { return event_type_; }
 
-<<<<<<< db5712e7
-void ClipboardController::SetInputCaptured(bool captured) {
-#ifdef _WIN32
-  if (captured == file_sequence_on_capture_.has_value()) return;
-  if (captured) {
-    file_sequence_on_capture_ = local_clipboard::ChangeCount();
-  } else {
-    file_sequence_on_release_ = local_clipboard::ChangeCount();
-=======
 void ClipboardController::SetInputCaptured(const std::shared_ptr<gui_detail::RemoteSession>& viewer) {
   std::lock_guard lock(pending_mutex_);
   if (viewer) {
@@ -105,7 +87,6 @@ void ClipboardController::SetInputCaptured(const std::shared_ptr<gui_detail::Rem
     file_sequence_on_capture_ = LocalChangeCount();
   } else if (file_sequence_on_capture_) {
     file_sequence_on_release_ = LocalChangeCount();
->>>>>>> upstream-v1.7.11-2-20261215
     file_sequence_on_capture_.reset();
     released_file_session_ = std::move(captured_file_session_);
     file_revision_on_release_ = clipboard_revision_.load();
@@ -117,7 +98,7 @@ uint64_t ClipboardController::LocalChangeCount() const {
 #if defined(__linux__) && !defined(__OHOS__)
   if (const auto change = sdl_clipboard_changes_.load()) return change;
 #endif
-  return Clipboard::ChangeCount();
+  return local_clipboard::ChangeCount();
 }
 
 ClipboardController::LocalVersion ClipboardController::CurrentLocalVersion() const {
@@ -135,7 +116,6 @@ void ClipboardController::ResetLocalSamples(bool enabled) {
     if (const auto change = LocalChangeCount()) paused_text_.change = change;
   }
   excluded_text_changes_.clear();
-  viewer_copies_.Take();
   next_poll_ = {};
   last_text_.clear();
   pending_text_devices_.clear();
@@ -151,7 +131,7 @@ void ClipboardController::Initialize(bool sync_enabled) {
 #if defined(__linux__) && !defined(__OHOS__)
   // On native Wayland, count external changes at enqueue time, before the UI
   // drains or coalesces them. X11/XWayland use the server's selection events.
-  if (!Clipboard::ChangeCount() && !sdl_clipboard_changes_.load() &&
+  if (!local_clipboard::ChangeCount() && !sdl_clipboard_changes_.load() &&
       SDL_AddEventWatch(WatchClipboard, &sdl_clipboard_changes_))
     ++sdl_clipboard_changes_;
 #endif
@@ -244,16 +224,13 @@ void ClipboardController::SetDeviceSyncEnabled(const std::string& device, bool e
 void ClipboardController::Shutdown() {
   sync_generation_.store(0);
   events_enabled_.store(false, std::memory_order_release);
-<<<<<<< db5712e7
-  StopRich();
-=======
 #if defined(__linux__) && !defined(__OHOS__)
   if (sdl_clipboard_changes_.load()) {
     SDL_RemoveEventWatch(WatchClipboard, &sdl_clipboard_changes_);
     sdl_clipboard_changes_.store(0);
   }
 #endif
->>>>>>> upstream-v1.7.11-2-20261215
+  StopRich();
   StopFiles();
   ResetLocalSamples(false);
   {
@@ -426,23 +403,8 @@ void ClipboardController::ProtectUnsentText(const std::string& remote) {
 void ClipboardController::ReceiveNativeText(const char* data, size_t size, const std::string& remote,
     PeerEventHandler& source, const std::shared_ptr<gui_detail::RemoteSession>& viewer) {
   const auto generation = sync_generation_.load();
-<<<<<<< db5712e7
-  if (data && viewer && !viewer->CanSyncClipboard()) {
-    // Do fork sở hữu: văn bản máy kia tự sao chép lúc stream không focus thì bỏ,
-    // nhưng nhớ rằng nó mới hơn nội dung clipboard máy này đang có, để lúc lấy
-    // lại focus không gửi bản cũ hơn đè lên máy kia. Đọc số đếm ngay tại luồng
-    // mạng: GetClipboardSequenceNumber và changeCount không cần luồng chính.
-    if (generation && viewer->clipboard_sync_enabled_ &&
-        viewer_copies::StartsText({data, size}))
-      viewer_copies_.Note(viewer->device_preference_key_, ClipboardChangeCount());
-    return;
-  }
-  if (!data || (!viewer && !owner_.IsAuthorizedController(remote))) return;
-  auto reply = [this, remote, handler = &source](uint32_t id, bool applied) {
-=======
   if (!data || (!viewer && !owner_.IsAuthorizedController(remote))) return;
   auto reply = [this, remote, handler = &source](uint32_t id, bool applied, bool replay = false) {
->>>>>>> upstream-v1.7.11-2-20261215
     if (!id || !owner_.IsAuthorizedController(remote)) return;
     auto events = owner_.ControllerEvents(remote);
     if (!events || events.get() != handler || !events->DataAllowed()) return;
@@ -545,13 +507,8 @@ bool ClipboardController::TryQueueRemoteText(uint64_t generation, LocalVersion l
     // Only the newest clipboard value matters. Replacing it also bounds the
     // amount of memory a busy or malicious peer can queue.
     if (pending_write_) superseded = std::move(pending_write_->complete);
-<<<<<<< db5712e7
-    pending_write_ = PendingWrite{std::move(text), remote_id, session, input_generation,
-                                  std::move(complete), std::move(allowed), std::move(rich)};
-=======
     pending_write_ = PendingWrite{local, std::move(text), remote_id, session, input_generation,
-                                  std::move(complete), std::move(allowed)};
->>>>>>> upstream-v1.7.11-2-20261215
+                                  std::move(complete), std::move(allowed), std::move(rich)};
   }
   if (superseded) superseded(false);
 
@@ -620,31 +577,27 @@ void ClipboardController::ApplyPendingWrite() {
       return;
     }
   }
-<<<<<<< db5712e7
   if (write->allowed && !write->allowed()) {
     CLIPBOARD_LOG("Clipboard write dropped: sender no longer allowed, {} bytes", write->text.size());
-=======
-  // The UI may have observed a copy after receipt even if the platform's
-  // sequence was already advanced, or no native sequence is available.
-  if ((write->allowed && !write->allowed()) ||
-      write->local.revision != clipboard_revision_.load()) {
->>>>>>> upstream-v1.7.11-2-20261215
     if (write->complete) write->complete(false);
     return;
   }
+  // Do fork sở hữu: bundle giàu tự so dấu thay đổi lúc bắt đầu nhận (start_marker).
   if (write->rich) {
     ApplyRichWrite(write, source);
+    return;
+  }
+  // The UI may have observed a copy after receipt even if the platform's
+  // sequence was already advanced, or no native sequence is available.
+  if (write->local.revision != clipboard_revision_.load()) {
+    CLIPBOARD_LOG("Clipboard write dropped: newer local copy, {} bytes", write->text.size());
+    if (write->complete) write->complete(false);
     return;
   }
   // Chỉ ghi kích thước và cờ, không bao giờ ghi nội dung clipboard hay ID thiết bị.
   const size_t write_bytes = write->text.size();
 
 #ifdef _WIN32
-<<<<<<< db5712e7
-  const auto change = local_clipboard::ChangeCount();
-  uint64_t sequence = 0;
-  const auto result = local_clipboard::TrySetText(write->text, write->retry_change, &sequence);
-=======
   if (std::chrono::steady_clock::now() >= write->expires_at) {
     LOG_WARN("Clipboard text write timed out: bytes={}", write->text.size());
     if (write->complete) write->complete(false);
@@ -652,8 +605,7 @@ void ClipboardController::ApplyPendingWrite() {
   }
   // Compare under the clipboard lock on every attempt, including the first.
   uint64_t sequence = 0;
-  const auto result = Clipboard::TrySetText(write->text, write->local.change, &sequence);
->>>>>>> upstream-v1.7.11-2-20261215
+  const auto result = local_clipboard::TrySetText(write->text, write->local.change, &sequence);
   const bool written = result == Clipboard::TextWriteResult::Written;
   if (written) {
     ClearFileOffer();
@@ -689,15 +641,10 @@ bool ClipboardController::SetLocalTextWithoutSync(std::string text) {
     LOG_ERROR("Failed to write clipboard text: {}", SDL_GetError());
     return false;
   }
-<<<<<<< db5712e7
-#ifndef __OHOS__
-  sequence = local_clipboard::ChangeCount();
-=======
 #if defined(__linux__) && !defined(__OHOS__)
   // SDL may still have the XSetSelectionOwner request buffered. Flush its
   // connection before sampling the sequence on the independent X11 display.
   if (!sdl_clipboard_changes_.load()) SDL_PumpEvents();
->>>>>>> upstream-v1.7.11-2-20261215
 #endif
   sequence = LocalChangeCount();
 #endif
@@ -777,19 +724,9 @@ void ClipboardController::ApplyRemoteCopyNotices() {
 
 void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   if (!sync_generation_.load()) return;
-<<<<<<< db5712e7
-  // Áp trước nhánh Linux bên dưới: ở đó số đếm luôn là 0, nên một lần sao chép
-  // thật mà sự kiện này báo phải xoá được dấu loại trừ vừa áp để vẫn tới máy kia.
-  ApplyViewerCopies();
-  // Linux has no clipboard sequence number. Remember a real external copy
-  // even if the text matches the last sample when the window regains focus.
-#if defined(__linux__) && !defined(__OHOS__)
-  if (update == LocalUpdate::ExternalChange) {
-=======
   read_interrupted_ = false;
   ApplyRemoteCopyNotices();
   if (kPollClipboardContents && update == LocalUpdate::ExternalChange && !LocalChangeCount()) {
->>>>>>> upstream-v1.7.11-2-20261215
     excluded_text_changes_.clear();
     paused_text_.external_copy = true;
   }
@@ -862,7 +799,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     return !file_sessions_.empty();
   };
   if (files.empty() && check_image && has_file_channel()) {
-    auto captured = Clipboard::GetImage(file_sequence);
+    auto captured = local_clipboard::GetImage(file_sequence);
     if (!captured || (kPollClipboardContents && change != LocalChangeCount())) {
       read_interrupted_ = true;
       next_poll_ = now + std::chrono::milliseconds(16);
@@ -885,7 +822,8 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     paused_text_ = {};
     excluded_text_changes_.clear();
     if (changed) {
-      CLIPBOARD_LOG("Clipboard change: {} files, baseline={}", files.size(), baseline);
+      CLIPBOARD_LOG("Clipboard change: {} files, image={}, baseline={}", files.size(), bool(image),
+                    baseline);
       if (!baseline) ++clipboard_revision_;
       last_image_ = std::move(image);
       last_files_ = std::move(files); last_text_.clear(); local_files_ = !baseline;
@@ -905,16 +843,11 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
 #ifdef _WIN32
   // SDL returns an empty string when another process has the clipboard open.
   // Leave the sequence unsampled so the next poll can retry the same copy.
-<<<<<<< db5712e7
   const auto clipboard_text = local_clipboard::TryGetText();
-  if (!clipboard_text) return;
-=======
-  const auto clipboard_text = Clipboard::TryGetText();
   if (!clipboard_text) {
     if (update != LocalUpdate::Poll) next_poll_ = now + std::chrono::milliseconds(16);
     return;
   }
->>>>>>> upstream-v1.7.11-2-20261215
   text = *clipboard_text;
 #else
   std::unique_ptr<char, decltype(&SDL_free)> clipboard_text(nullptr, SDL_free);
@@ -927,10 +860,6 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     text = clipboard_text.get();
   }
 #endif
-<<<<<<< db5712e7
-  bool rich_content = false, same_rich = true;
-  if (!SampleRich(update, change, baseline, text, &rich_content, &same_rich)) return;
-=======
   // Clipboard reads can pump events. Never associate a newer value with an
   // earlier copy's exclusion. Preserve the pending state for the retry.
   if (kPollClipboardContents && change != LocalChangeCount()) {
@@ -938,7 +867,8 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
     next_poll_ = {};
     return;
   }
->>>>>>> upstream-v1.7.11-2-20261215
+  bool rich_content = false, same_rich = true;
+  if (!SampleRich(update, change, baseline, text, &rich_content, &same_rich)) return;
   const bool new_copy = change ? change != sampled_change_ : update == LocalUpdate::ExternalChange;
   auto paused = std::exchange(paused_text_, {});
   const bool copied_while_paused = baseline &&
@@ -971,13 +901,8 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   }
   oversized_text_bytes_ = 0;
   const bool repeated_copy = !baseline && new_copy &&
-<<<<<<< db5712e7
-      (change || text_notice_revision_ == clipboard_revision_.load());
-  if (text == last_text_ && same_rich && !repeated_copy && !copied_while_paused) {
-=======
       (change || failed_text_revision_ == clipboard_revision_.load());
-  if (text == last_text_ && !repeated_copy && !copied_while_paused) {
->>>>>>> upstream-v1.7.11-2-20261215
+  if (text == last_text_ && same_rich && !repeated_copy && !copied_while_paused) {
     SendPendingViewerText();
     return;
   }
@@ -997,7 +922,11 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   for (const auto& [device, sequence] : excluded) {
     if (sequence == change) pending_text_devices_.erase(device);
   }
-<<<<<<< db5712e7
+#ifdef _WIN32
+  for (const auto& [device, sequence] : expired_reads_) {
+    if (sequence == change) pending_text_devices_.erase(device);
+  }
+#endif
   const size_t viewer_targets = pending_text_devices_.size();
   SendPendingViewerText();
   // Only outbound viewers receive a copy discovered on resume. A newly
@@ -1011,23 +940,9 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
         ++controllers_sent;
       } else {
         ++controllers_failed;
-        ReportTextError(id, last_text_.size(), 0);
+        ProtectUnsentText(id);
+        ReportTextError(last_text_.size(), 0);
       }
-=======
-#ifdef _WIN32
-  for (const auto& [device, sequence] : expired_reads_) {
-    if (sequence == change) pending_text_devices_.erase(device);
-  }
-#endif
-  SendPendingViewerText();
-  // Only outbound viewers receive a copy discovered on resume. A newly
-  // connected controller must not receive text that predates its connection.
-  if (baseline) return;
-  for (const auto& id : owner_.ConnectedControllers()) {
-    if (owner_.IsAuthorizedController(id) && SendToController(id, last_text_) != 0) {
-      ProtectUnsentText(id);
-      ReportTextError(last_text_.size(), 0);
->>>>>>> upstream-v1.7.11-2-20261215
     }
   }
   CLIPBOARD_LOG("Clipboard sent: {} bytes, viewers={} viewers_pending={} controllers={} "
@@ -1046,15 +961,6 @@ ClipboardController::TextDevices ClipboardController::TextViewerDevices(
     if (!device.empty() && device != source_device) devices.try_emplace(device);
   }
   return devices;
-}
-
-void ClipboardController::ApplyViewerCopies() {
-  const auto copies = viewer_copies_.Take();
-  if (copies.empty()) return;
-  // Khi đang tạm dừng, nội dung đã lấy mẫu nằm ở paused_text_.change.
-  viewer_copies::Apply(copies, sampled_change_ ? sampled_change_ : paused_text_.change,
-                       pending_text_devices_, excluded_text_changes_);
-  CLIPBOARD_LOG("Clipboard viewer copies noted: devices={}", copies.size());
 }
 
 void ClipboardController::SendPendingViewerText() {
@@ -1108,13 +1014,10 @@ ClipboardController::SendResult ClipboardController::SendNativeText(
 ClipboardController::SendResult ClipboardController::SendToViewer(
     const gui_detail::RemoteSession& viewer, const std::string& text) {
   auto events = viewer.peer_events_;
-<<<<<<< db5712e7
-  if (!events) return -1;
-  if (const auto rich = SendRich(viewer.remote_id_, text, &viewer)) return *rich;
-  if (text.empty()) return 0;
-=======
   if (!events) return SendResult::Failed;
->>>>>>> upstream-v1.7.11-2-20261215
+  if (const auto rich = SendRich(viewer.remote_id_, text, &viewer))
+    return *rich == 0 ? SendResult::Sent : SendResult::Failed;
+  if (text.empty()) return SendResult::Sent;
   auto receipt = events->ClipboardText().StartWrite(viewer.remote_id_, clipboard_revision_.load());
   const auto result = SendNativeText(viewer.remote_id_, events.get(), text,
       [&](std::string_view packet) {
@@ -1130,14 +1033,6 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
   const auto generation = sync_generation_.load();
   const auto session = owner_.FindRemoteSession(owner_.controlled_remote_id_);
   if (!generation || !session || !session->CanSyncClipboard()) return {};
-<<<<<<< db5712e7
-  ApplyViewerCopies();
-  if (sample_local) HandleLocalUpdate(PendingLocalUpdate());
-  if (pending_text_devices_.contains(session->device_preference_key_))
-    return {{}, true, generation};
-#ifdef _WIN32
-  if (sampled_change_ != local_clipboard::ChangeCount()) return {{}, true, generation};
-=======
   if (sample_local) {
     HandleLocalUpdate(PendingLocalUpdate());
     if (read_interrupted_) return {{}, true, generation};
@@ -1148,14 +1043,13 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
 #ifdef _WIN32
   // The OS sequence identifies the copy even while another application has
   // the clipboard open and we cannot sample its text yet.
-  const auto sequence = Clipboard::ChangeCount();
+  const auto sequence = local_clipboard::ChangeCount();
   const auto expired = expired_reads_.find(session->device_preference_key_);
   if (expired != expired_reads_.end() && expired->second == sequence)
     return {.generation = generation, .copy_sequence = sequence, .send_failed = true};
   if (sampled_change_ != sequence) return {{}, true, generation, sequence};
 #else
   const auto sequence = revision;
->>>>>>> upstream-v1.7.11-2-20261215
 #endif
   if (local_files_ && last_image_) {
     auto receipt = ImageReceiptFor(session);
@@ -1172,12 +1066,7 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
             .bytes = last_text_.size(), .send_failed = pending->second.failed};
   }
   const auto events = session->peer_events_;
-<<<<<<< db5712e7
   auto receipt = events && (!last_text_.empty() || LastCopyHasRichContent())
-      ? events->ClipboardText().LastWrite(session->remote_id_, clipboard_revision_.load()) : nullptr;
-  return {std::move(receipt), false, generation};
-=======
-  auto receipt = events && !last_text_.empty()
       ? events->ClipboardText().LastWrite(session->remote_id_, revision) : nullptr;
   if (receipt && receipt->state == ClipboardTextChannels::WriteState::Pending &&
       std::chrono::steady_clock::now() >= receipt->query_at) {
@@ -1190,7 +1079,6 @@ ClipboardController::PasteSample ClipboardController::PreparePaste(bool sample_l
                                    session->clipboard_label_.c_str());
   }
   return {std::move(receipt), false, generation, sequence, last_text_.size()};
->>>>>>> upstream-v1.7.11-2-20261215
 }
 
 void ClipboardController::ReportPasteFailure(const char* reason,

@@ -487,15 +487,10 @@ int ScreenCapturerSckImpl::Init(const int fps, cb_desktop_data cb) {
 
   std::vector<CGDirectDisplayID> listed;
   if (completed && !capture_error) {
-<<<<<<< db5712e7
-    for (SCDisplay *display in content.displays)
-      listed.push_back(display.displayID);
-=======
     for (SCDisplay *display in content.displays) {
       if (display.displayID && CGDisplayIsOnline(display.displayID) == 1)
-        display_ids.push_back(display.displayID);
+        listed.push_back(display.displayID);
     }
->>>>>>> upstream-v1.7.11-2-20261215
   }
 
   std::vector<CGDirectDisplayID> online;
@@ -796,7 +791,6 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       logical_index = 0;
     }
 
-<<<<<<< db5712e7
     const auto requested_it = display_id_map_.find(logical_index);
     const CGDirectDisplayID requested =
         requested_it == display_id_map_.end() ? kCGNullDirectDisplay
@@ -804,28 +798,32 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
     // Display-off privacy captures the isolated virtual display instead of
     // the slot's physical one. Leaving that mode returns the slot to the
     // display it was opened for.
-=======
->>>>>>> upstream-v1.7.11-2-20261215
     const auto privacy_display = GetMacPrivacyCaptureState().display_off_target;
     if (capturing_privacy_display_ && !privacy_display) current_display_ = requested;
     capturing_privacy_display_ = privacy_display != 0;
-<<<<<<< db5712e7
     if (privacy_display) {
       // Only the primary capturer owns privacy transitions. Independent
       // streams capture nothing while the physical displays are off.
       if (privacy_) {
         for (SCDisplay *display in content.displays) {
-          if (display.displayID == privacy_display) {
+          if (display.displayID == privacy_display && is_online(display.displayID)) {
             captured_display = display;
             break;
           }
         }
       }
     } else {
+      // SCK can still list a detached display next to its replacement, and
+      // the privacy virtual display never stands in for a physical slot.
       std::vector<uint32_t> listed;
+      NSMutableArray<SCDisplay*>* candidates =
+          [NSMutableArray arrayWithCapacity:content.displays.count];
       listed.reserve(content.displays.count);
       for (SCDisplay *display in content.displays) {
+        if (!is_online(display.displayID) ||
+            MacHeadlessDisplay::IsPrivacyDisplay(display.displayID)) continue;
         listed.push_back(display.displayID);
+        [candidates addObject:display];
       }
       // The slot keeps the display it was opened for apart from the one it
       // captures now, so a fallback ends once the requested display is listed
@@ -835,8 +833,7 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       // a display that is still available.
       // WindowServer returns UINT32_MAX for queries against a retired display,
       // so a removed placeholder must not count as an online or mirrored panel.
-      const bool requested_online =
-          requested != kCGNullDirectDisplay && CGDisplayIsOnline(requested) == 1;
+      const bool requested_online = is_online(requested);
       const bool requested_builtin_online =
           requested_online && CGDisplayIsBuiltin(requested) == 1;
       // A display that mirrors another is not listed. Its mirror source shows
@@ -860,36 +857,9 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
         // new geometry once the stream captures it.
         if (privacy_ || requested == kCGNullDirectDisplay || chosen == requested ||
             chosen == mirror_source) {
-          captured_display = content.displays[choice.index];
+          captured_display = candidates[choice.index];
         }
       }
-=======
-    const bool current_online = is_online(current_display_);
-    const CGDirectDisplayID mirror_source = current_online
-        ? CGDisplayMirrorsDisplay(current_display_) : kCGNullDirectDisplay;
-    SCDisplay* fallback = nil;
-    int slot = 0;
-    for (SCDisplay *display in content.displays) {
-      if (!is_online(display.displayID)) continue;
-      if (privacy_display) {
-        if (privacy_ && display.displayID == privacy_display) { captured_display = display; break; }
-        continue;
-      }
-      if (MacHeadlessDisplay::IsPrivacyDisplay(display.displayID)) continue;
-      if (mirror_source != kCGNullDirectDisplay && mirror_source == display.displayID) {
-        captured_display = display;
-        break;
-      }
-      if (current_display_ == display.displayID) {
-        captured_display = display;
-      }
-      if (!fallback || slot == logical_index) fallback = display;
-      ++slot;
-    }
-    if (privacy_ && !privacy_display && !captured_display && mirror_source == kCGNullDirectDisplay) {
-      const bool waking_panel = current_online && CGDisplayIsBuiltin(current_display_) == 1;
-      if (!waking_panel) captured_display = fallback;
->>>>>>> upstream-v1.7.11-2-20261215
     }
 
     CGRect bounds = CGRectZero;
@@ -911,23 +881,7 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
       }
 
       current_monitor_index_ = logical_index;
-<<<<<<< db5712e7
       current_display_ = new_display;
-=======
-      // Only a permanent replacement changes the target used by SwitchTo
-      // and ResetToInitialMonitor. Mirrors and privacy screens are temporary.
-      if (new_display != mirror_source) {
-        current_display_ = new_display;
-        auto& mapped = display_id_map_[logical_index];
-        if (!privacy_display && !is_online(mapped)) {
-          // A fallback that already owns a slot is temporary. Keep the
-          // original panel's identity in case it returns after wake.
-          const bool assigned = std::any_of(display_id_map_.begin(), display_id_map_.end(),
-              [&](const auto& entry) { return entry.second == new_display; });
-          if (!assigned) mapped = new_display;
-        }
-      }
->>>>>>> upstream-v1.7.11-2-20261215
       current_stream_id_ = stable_stream_id;
       if (requested == kCGNullDirectDisplay && !privacy_display) {
         // A slot reserved before any display was listed adopts its first
@@ -936,11 +890,7 @@ void ScreenCapturerSckImpl::OnShareableContentCreated(SCShareableContent *conten
         display_id_map_[logical_index] = new_display;
       }
 
-<<<<<<< db5712e7
-      CGRect bounds = CGDisplayBounds(new_display);
       DisplayInfo info = display_info_list_[logical_index];
-=======
->>>>>>> upstream-v1.7.11-2-20261215
       info.handle = (void *)(uintptr_t)new_display;
       info.is_primary = CGDisplayIsMain(new_display) == 1;
       info.left = static_cast<int>(bounds.origin.x);

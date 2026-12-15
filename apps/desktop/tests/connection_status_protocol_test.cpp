@@ -150,11 +150,7 @@ int main() {
   // Upstream 34b26ba8 đổi store thành exchange để xử lý Connected một lần;
   // kỳ vọng cũ store(status) làm test này luôn trượt.
   ok &= ExpectContains("peer_event_handler.cpp", peer_event_handler_cpp,
-<<<<<<< db5712e7
-                       "props->connection_status_.exchange(status);");
-=======
                        "props->connection_status_.exchange(status)");
->>>>>>> upstream-v1.7.11-2-20261215
   ok &= ExpectContains("peer_event_handler.cpp", peer_event_handler_cpp,
                        "case MiniRtcConnectionFailed:");
   ok &= ExpectContains("connection_runtime.cpp", connection_runtime_cpp,

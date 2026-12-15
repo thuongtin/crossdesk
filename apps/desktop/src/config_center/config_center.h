@@ -258,13 +258,9 @@ class ConfigCenter {
   std::unique_ptr<IniStorage> ini_;
   const char* section_ = "Settings";
 
-<<<<<<< db5712e7
   // Bản CrossDesk Postcard mặc định English cho cài đặt mới; tiếng Việt vẫn chọn được.
   LANGUAGE language_ = LANGUAGE::ENGLISH;
-=======
-  LANGUAGE language_ = LANGUAGE::SYSTEM;
   std::atomic<ThemePreference> theme_preference_{ThemePreference::system};
->>>>>>> upstream-v1.7.11-2-20261215
   CONNECTION_MODE connection_mode_ = CONNECTION_MODE::DEVICE_ID;
   bool enable_ip_direct_ = true;
   std::atomic<bool> ip_direct_only_{false};

@@ -324,14 +324,10 @@ void ClipboardController::ClearFileOffer() {
   // A withdrawal can precede the replacement by an entire image encode.
   // Absorb our own clear, or the next poll treats it as a newer local copy
   // and rejects the replacement queued between those two ticks.
-  const bool owned_image = file_offer_->offer->IsImage() && Clipboard::OwnsFileOffer(file_offer_->offer);
+  const bool owned_image = file_offer_->offer->IsImage() && local_clipboard::OwnsFileOffer(file_offer_->offer);
   file_offer_->offer->Cancel();
-<<<<<<< db5712e7
   local_clipboard::ClearFileOffer();
-=======
-  Clipboard::ClearFileOffer();
   if (owned_image && sampled_change_) sampled_change_ = LocalChangeCount();
->>>>>>> upstream-v1.7.11-2-20261215
   file_offer_.reset();
 #endif
 }

@@ -998,15 +998,9 @@ struct Mobile {
         ForEach(this.state.displays, (screen: RemoteDisplay, index: number) => {
           Button({ type: ButtonType.Normal }) {
             Row({ space: 12 }) {
-<<<<<<< db5712e7
-              MobileIcon({ name: 'display', iconExtent: 22, color: index === this.state.selectedDisplay ? MobileTheme.blue : MobileTheme.secondary })
-              Text(`${index + 1} · ${screen.name || tr('显示器')}`).fontSize(16).fontColor(MobileTheme.ink).layoutWeight(1).textAlign(TextAlign.Start)
-              if (index === this.state.selectedDisplay) { MobileIcon({ name: 'check', iconExtent: 20, color: MobileTheme.blue }) }
-=======
               MobileIcon({ name: 'display', iconExtent: 22, color: index === this.state.selectedDisplay ? this.theme.blue : this.theme.secondary })
-              Text(`${index + 1} · ${screen.name || '显示器'}`).fontSize(16).fontColor(this.theme.ink).layoutWeight(1).textAlign(TextAlign.Start)
+              Text(`${index + 1} · ${screen.name || tr('显示器')}`).fontSize(16).fontColor(this.theme.ink).layoutWeight(1).textAlign(TextAlign.Start)
               if (index === this.state.selectedDisplay) { MobileIcon({ name: 'check', iconExtent: 20, color: this.theme.blue }) }
->>>>>>> upstream-v1.7.11-2-20261215
             }.padding(14).width('100%')
           }.width('100%').padding(0).backgroundColor(index === this.state.selectedDisplay ? this.theme.selectedDisplay : this.theme.background).borderRadius(12)
             .onClick(() => this.controller?.selectDisplay(index))

@@ -99,7 +99,7 @@ REQUIRED = [
      r"if \(platform::TestProfileActive\(\)\) test_frame_export::Poll\(ui_->main->window\(\), ui_->wall->window\(\)\);"),
     (f"{APP}/gui/features/settings/settings_manager.cpp",
      "a first launch applies config.ini (language and the rest) before it saves the defaults",
-     r"LoadConfigValues\(\);\s*Save\(\);\s*return -1;"),
+     r"int SettingsManager::Load\(\) \{\s*(?://[^\n]*\n\s*)*LoadPreferences\(\);"),
     (f"{APP}/gui/runtime/test_frame_export.cpp", "frame export does nothing without an active test profile",
      r"void Poll\([^)]*\) \{\s*(?://[^\n]*\n\s*)*const auto& profile = platform::CurrentTestProfile\(\);\s*"
      r"if \(!profile\.active\(\)\) return;"),

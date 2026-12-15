@@ -46,25 +46,17 @@ public:
 private:
   using Resolutions = std::map<std::string, std::vector<DisplayResolutionPreference>>;
   using VideoPreferences = std::map<std::string, VideoSettings>;
-<<<<<<< db5712e7
   using Devices = std::set<std::string>;
-  bool Save(const Resolutions &resolutions, const VideoPreferences &video,
-            const Devices &match_screen) const;
-=======
   using Toolbars = std::map<std::string, ToolbarPreferences>;
   bool Save(const Resolutions &resolutions, const VideoPreferences &video,
-            const Toolbars &toolbars) const;
->>>>>>> upstream-v1.7.11-2-20261215
+            const Devices &match_screen, const Toolbars &toolbars) const;
 
   mutable std::mutex mutex_;
   std::filesystem::path path_;
   Resolutions resolutions_;
   VideoPreferences video_;
-<<<<<<< db5712e7
   Devices match_screen_;
-=======
   Toolbars toolbars_;
->>>>>>> upstream-v1.7.11-2-20261215
 };
 
 } // namespace crossdesk

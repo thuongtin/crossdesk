@@ -53,17 +53,12 @@ public:
   bool CurrentRegistration() const;
   void BindIdViewer(const std::string& target) { viewer_target_ = target; }
   bool IsDirect() const { return direct_bound_; }
-<<<<<<< db5712e7
   // The signaling server selection this connection was opened under.
   uint64_t WakeServerEpoch() const { return wake_server_epoch_; }
-  void SetDirectPeer(MiniRtcPeerPtr* peer) { direct_peer_ = peer; }
-  MiniRtcPeerPtr* DirectPeer() const { return direct_peer_; }
-=======
   void BindPeer(MiniRtcPeerPtr* peer) { bound_peer_ = peer; }
   MiniRtcPeerPtr* BoundPeer(MiniRtcPeerPtr* fallback) const {
     return bound_peer_ || direct_bound_ ? bound_peer_ : fallback;
   }
->>>>>>> upstream-v1.7.11-2-20261215
   void FlushEarlyData();
   void ApplyConnectionStatus(MiniRtcConnectionStatus status, const std::string& id,
                              int64_t connected_at = 0) {

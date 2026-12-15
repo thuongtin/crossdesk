@@ -447,12 +447,14 @@ def trace_text(items):
 
 # ---- Chấm nhật ký ----
 
-def expected_log(steps, windows):
+def expected_log(steps, windows, mac=False):
     """Sự kiện host phải tiêm cho các bước này; hai app chạy cùng một máy nên cùng hệ điều hành.
 
     Windows phát lại phím packet bằng SendInput nên nhận nguyên phím; hệ khác gõ ký tự đó như chữ, đúng một lần.
     Windows nhả phím bổ trợ đang giữ trước khi gõ chữ rồi nhấn lại, để chữ không thành phím tắt.
     Phím không kèm mã quét: Windows điền theo bàn phím US, hệ khác gửi 0 và host suy từ mã phím.
+    A Mac host releases only keys it pressed itself (ApplyRemoteKey tracks local_keys per controller since upstream
+    v1.7.11), so the stray release an input tool lets through never reaches its keyboard.
     """
     events, held, old_peer, units = [], {}, "", []
 
@@ -476,6 +478,8 @@ def expected_log(steps, windows):
             _, vk, down, scan = step
             if not scan and windows:
                 scan = SCAN_CODES[vk]
+            if mac and not down and vk not in held:
+                continue
             events.append(("key", vk, down, scan))
             held.pop(vk, None)
             if down:
@@ -589,7 +593,7 @@ def split_log(events, count):
     return [events[start + 2:end] for start, end in zip(starts, starts[1:])]
 
 
-def check_log(items, text, windows):
+def check_log(items, text, windows, mac=False):
     """Danh sách vấn đề của một nhật ký host so với vết đã phát."""
     try:
         events = parse_log(text)
@@ -608,7 +612,7 @@ def check_log(items, text, windows):
             problems.append(f"typing ({scenario.name}): expected {wanted!r}, the host would type {editor.text()!r}")
         if editor.held:
             problems.append(f"typing ({scenario.name}): keys left held on the host: {sorted(editor.held)}")
-        actual, expected = canonical(part), canonical(expected_log(scenario.steps, windows))
+        actual, expected = canonical(part), canonical(expected_log(scenario.steps, windows, mac))
         if actual != expected:
             index = next((i for i, pair in enumerate(zip(actual, expected)) if pair[0] != pair[1]),
                          min(len(actual), len(expected)))

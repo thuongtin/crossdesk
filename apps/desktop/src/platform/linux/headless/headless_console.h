@@ -76,11 +76,8 @@ class HeadlessConsole {
   ConfigCenter* config_ = nullptr;
   std::function<bool()> connection_busy_;
   std::function<void(SettingEffect)> settings_applied_;
-<<<<<<< db5712e7
   std::function<std::string()> diagnostics_;
-=======
   std::function<std::string(const std::string&)> servers_;
->>>>>>> upstream-v1.7.11-2-20261215
   bool settings_menu_ = false;
   std::string selected_setting_;
 };

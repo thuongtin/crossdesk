@@ -515,15 +515,7 @@ int SettingsManager::Load() {
           std::make_shared<Thumbnail>(owner_.cache_path_ + "/thumbnails/");
       legacy_history_->GetKeyAndIv(owner_.aes128_key_, owner_.aes128_iv_);
 
-<<<<<<< db5712e7
-      // A first launch has no credential cache yet, but config.ini may already
-      // hold the user's choices. Without them the Settings page would show
-      // defaults and its next Save would overwrite the file.
-      LoadConfigValues();
-      Save();
-=======
       if (Save() != 0) throw std::runtime_error("Cannot create credential cache");
->>>>>>> upstream-v1.7.11-2-20261215
       return -1;
     }
 
@@ -557,23 +549,13 @@ int SettingsManager::Load() {
       std::make_shared<Thumbnail>(owner_.cache_path_ + "/thumbnails/",
                                   owner_.aes128_key_, owner_.aes128_iv_);
 
-<<<<<<< db5712e7
-  LoadConfigValues();
-
-=======
->>>>>>> upstream-v1.7.11-2-20261215
   LOG_INFO("Load settings from cache file");
   return 0;
 }
 
-<<<<<<< db5712e7
-void SettingsManager::LoadConfigValues() {
-  owner_.language_button_value_ = static_cast<int>(owner_.config_center_->GetLanguage());
-=======
 void SettingsManager::LoadPreferences() {
   owner_.language_button_value_ =
       static_cast<int>(owner_.config_center_->GetLanguage());
->>>>>>> upstream-v1.7.11-2-20261215
   owner_.video_encode_format_button_value_ =
       owner_.config_center_->GetVideoEncodeFormatIndex();
   owner_.enable_self_hosted_ = owner_.config_center_->IsSelfHosted();
@@ -596,10 +578,7 @@ void SettingsManager::LoadPreferences() {
       owner_.video_encode_format_button_value_;
   owner_.enable_self_hosted_last_ = owner_.enable_self_hosted_;
   owner_.enable_autostart_last_ = owner_.enable_autostart_;
-<<<<<<< db5712e7
-=======
   owner_.enable_daemon_last_ = owner_.enable_daemon_;
->>>>>>> upstream-v1.7.11-2-20261215
 }
 
 bool SettingsManager::LoadCachedSelfHostedIdentity() {
@@ -734,7 +713,9 @@ bool SettingsManager::ClearPendingPasswordChange() {
   }
 
   const CacheV3 previous = cache_v3_;
-<<<<<<< db5712e7
+  const auto key = owner_.config_center_->ActiveServer().Key();
+  if (previous.pending_self_hosted && identities_.Find(key).empty() &&
+      !BindLocked(key, IdentityLocked(key), true)) return false;
   ResetPendingLocked();
   if (SaveLocked() != 0) {
     cache_v3_ = previous;
@@ -743,25 +724,22 @@ bool SettingsManager::ClearPendingPasswordChange() {
   return true;
 }
 
-int SettingsManager::SaveReplacedPublicIdentity() {
+bool SettingsManager::StoreReplacedPublicIdentity(const std::string& identity) {
   std::lock_guard<std::mutex> lock(cache_mutex_);
   const CacheV3 previous = cache_v3_;
+  if (!BindLocked({}, identity, false)) return false;
+  ActivateIdentity(identity.c_str(), false);
   if (cache_v3_.pending_identity[0] != '\0' && !cache_v3_.pending_self_hosted) {
     ResetPendingLocked();
   }
   if (SaveLocked() != 0) {
     cache_v3_ = previous;
-    return -1;
+    return false;
   }
-  return 0;
+  return true;
 }
 
 void SettingsManager::ResetPendingLocked() {
-=======
-  const auto key = owner_.config_center_->ActiveServer().Key();
-  if (previous.pending_self_hosted && identities_.Find(key).empty() &&
-      !BindLocked(key, IdentityLocked(key), true)) return false;
->>>>>>> upstream-v1.7.11-2-20261215
   std::memset(cache_v3_.pending_identity, 0,
               sizeof(cache_v3_.pending_identity));
   std::memset(cache_v3_.pending_server_host, 0,

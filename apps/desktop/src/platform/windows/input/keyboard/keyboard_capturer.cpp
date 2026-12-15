@@ -11,8 +11,13 @@
 #include <utility>
 #include <vector>
 
+#ifdef __MINGW32__
+#include <pthread.h>
+#endif
+
 #include "../windows_raw_keyboard_guard.h"
 #include "captured_key_press.h"
+#include "packet_key_text.h"
 #include "rd_log.h"
 #include "unicode_key_packet.h"
 #include "windows_fullscreen_shortcut.h"
@@ -30,6 +35,17 @@ constexpr ULONGLONG kCallbackBudgetMs = 100;
 constexpr UINT kHookRenewIntervalMs = 500;
 constexpr ULONGLONG kHookStallTimeoutMs = 2000;
 constexpr UINT kWindowKeyRelease = WM_APP + 1;  // Private capture-thread queue.
+
+// MSVC's std::thread::native_handle() is the thread HANDLE. MinGW's
+// winpthreads, used by the local key-injection test build, returns a
+// pthread_t and maps it to the HANDLE itself.
+HANDLE ThreadHandle(std::thread& thread) {
+#ifdef __MINGW32__
+  return pthread_gethandle(thread.native_handle());
+#else
+  return thread.native_handle();
+#endif
+}
 
 // CallNextHookEx can dispatch another input while a downstream hook is
 // running. Each active call records the event the retiring hook should skip.
@@ -143,6 +159,7 @@ struct PlatformKeyboardCapturer::Capture {
   std::array<CapturedKeyPress<DWORD>, 256> captured_keys_{};
   std::bitset<256> text_keys_;
   UnicodeKeyPacket packet_;
+  bool packet_after_return_ = false;
   HKL dead_key_layout_ = nullptr;
   bool caps_lock_ = false;
   CapturedKeyPress<DWORD> fullscreen_press_{};
@@ -209,7 +226,7 @@ int PlatformKeyboardCapturer::Unhook() {
   const DWORD id = capture_->capture_thread_id_.load();
   if (id) PostThreadMessageW(id, WM_QUIT, 0, 0);
 
-  if (WaitForSingleObject(capture_thread_.native_handle(), kStopTimeoutMs) == WAIT_OBJECT_0) {
+  if (WaitForSingleObject(ThreadHandle(capture_thread_), kStopTimeoutMs) == WAIT_OBJECT_0) {
     capture_thread_.join();
     // Complete delivery to the current session's queue before it is cleared.
     if (!cancelled && !capture_->PumpStalled()) DrainPendingInput();
@@ -224,15 +241,6 @@ int PlatformKeyboardCapturer::Unhook() {
   capture_.reset();
   on_key_action_ = nullptr;
   user_ptr_ = nullptr;
-<<<<<<< db5712e7
-  capture_window_ = nullptr;
-  local_keys_down_.fill(false);
-  captured_keys_.fill({});
-  text_keys_.reset();
-  packet_text_ = {};
-  fullscreen_shortcut_.Reset();
-=======
->>>>>>> upstream-v1.7.11-2-20261215
   return 0;
 }
 
@@ -300,25 +308,27 @@ void PlatformKeyboardCapturer::Capture::ForwardKey(int code, bool down,
   key = down ? KeyboardKey{code, scan_code, extended} : KeyboardKey{};
   const bool packet = code == VK_PACKET && text_enabled_ &&
                       layout_mode_ != KeyboardLayoutMode::Physical;
-  if (!packet) packet_.Reset();
+  if (!packet) {
+    packet_.Reset();
+    packet_after_return_ = false;
+  }
   if (packet && down && (!repeat || text_keys_.test(slot))) {
     CancelDeadKey();
     text_keys_.set(slot);
+    // An input tool such as a Vietnamese IME types its result as packet keys.
+    // Control units are not text, and "\r\n" is one line break.
+    const bool after_return = std::exchange(packet_after_return_, scan_code == '\r');
+    if (!packet_key_detail::IsTypeable(scan_code) ||
+        (scan_code == '\n' && after_return)) {
+      packet_.Reset();
+      return;
+    }
     Event event;
     event.length = packet_.Decode(scan_code, event.text);
     if (event.length) Enqueue(event);
     return;
   }
   if (code == VK_CAPITAL && down && !repeat) caps_lock_ = !caps_lock_;
-  // An input tool such as a Vietnamese IME types its result as packet keys.
-  // Every press is a new character, even while the previous one is still down.
-  if (code == kPacketKey && UsesLayoutText() && on_text_) {
-    if (!down) return;
-    CancelDeadKey();
-    const auto text = packet_text_.Press(scan_code);
-    if (!text.empty()) on_text_(text);
-    return;
-  }
   // Keep both edges with the original handler if modifiers or mode change
   // while the physical key is held. Text commits have no remote held state.
   if (text_keys_.test(slot)) {
@@ -423,6 +433,7 @@ void PlatformKeyboardCapturer::Capture::ForwardLocalModifiers() {
 
 void PlatformKeyboardCapturer::Capture::ReleaseCapturedKeys() {
   packet_.Reset();
+  packet_after_return_ = false;
   CancelDeadKey();
   for (const bool modifiers : {false, true}) {
     for (const auto& press : captured_keys_) {

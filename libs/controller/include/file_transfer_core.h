@@ -49,12 +49,9 @@ struct SendState {
   uint32_t id = 0;
   uint64_t total = 0, acknowledged = 0;
   Status status = Status::Idle;
-<<<<<<< db5712e7
   // Bytes handed to the transport so far; a sender-side pacer times acks against it.
   uint64_t sent = 0;
-=======
   const char* failure = "";
->>>>>>> upstream-v1.7.11-2-20261215
 };
 
 enum class ReceiveStatus { Receiving, Completed, Failed, Cancelled };
@@ -294,7 +291,6 @@ class Session {
     return (ack.flags & 2) == 0;
   }
   bool Sending() const { return Snapshot().status == Status::Sending; }
-<<<<<<< db5712e7
   // Optional bounds set by an adapter that paces transfers during a remote
   // session: unacknowledged bytes below the negotiated window, and the size of
   // each chunk so acknowledgements keep flowing through a small window. Zero
@@ -302,11 +298,10 @@ class Session {
   void SetWindowCap(uint64_t bytes, uint64_t chunk = 0) {
     window_cap_.store(bytes, std::memory_order_relaxed);
     chunk_cap_.store(chunk, std::memory_order_relaxed);
-=======
+  }
   bool HasPendingAck() const {
     std::lock_guard lock(mutex_);
     return !pending_acks_.empty();
->>>>>>> upstream-v1.7.11-2-20261215
   }
   SendState Snapshot() const {
     std::lock_guard<std::mutex> lock(mutex_);

@@ -4,11 +4,7 @@
 
 Mục tiêu là dùng cùng giao diện và hành vi sản phẩm với Windows, macOS, Linux. Thư mục này biên dịch trực tiếp `apps/desktop/src/gui/application/gui_application.cpp`, `gui/runtime`, `gui/features` và `crossdesk_ui.slint` gốc. HarmonyOS PC chỉ duy trì điểm vào này; phiên ArkUI PC và chương trình kiểm chứng Slint cũ đã được loại bỏ.
 
-<<<<<<< db5712e7
-**Hiện đây là bản phát triển chuyển nền tảng chạy được, chưa đạt tiêu chuẩn nghiệm thu mọi hành vi PC đồng nhất.** PC và di động dùng chung thông tin ứng dụng, tên gói thống nhất `com.chunkdash.crossdesk`, tên trên desktop là **CrossDesk**. Di động dùng dự án ArkUI riêng. Dữ liệu gói kiểm chứng PC cũ `cn.crossdesk.slintdesktop` không tự chuyển sang ứng dụng mới với tên gói chung.
-=======
-**当前是可运行的移植开发版，尚未达到全部 PC 行为一致的验收标准。** PC 以 `com.chunkdash.crossdesk` 注册，移动端以 `com.chunkdash.crossdesk.mobile` 独立注册。两端的桌面名称均为 **CrossDesk**。旧 PC 验证包 `cn.crossdesk.slintdesktop` 的数据不会自动迁移到当前 PC 应用。
->>>>>>> upstream-v1.7.11-2-20261215
+**Hiện đây là bản phát triển chuyển nền tảng chạy được, chưa đạt tiêu chuẩn nghiệm thu mọi hành vi PC đồng nhất.** PC đăng ký với tên gói `com.chunkdash.crossdesk`, di động đăng ký riêng với `com.chunkdash.crossdesk.mobile`. Tên trên desktop của cả hai đều là **CrossDesk**. Dữ liệu gói kiểm chứng PC cũ `cn.crossdesk.slintdesktop` không tự chuyển sang ứng dụng PC hiện tại.
 
 ## Ràng buộc đồng nhất
 
@@ -24,19 +20,11 @@ Mục tiêu là dùng cùng giao diện và hành vi sản phẩm với Windows,
 Thích ứng desktop hiện dùng hành vi [cửa sổ con độc lập](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/subwindow-guide) API 26, yêu cầu HarmonyOS API 26; di động vẫn tương thích API 20. Sản phẩm hiện là arm64 và đã được kiểm chứng trên giả lập 2in1 cục bộ.
 
 ```bash
-<<<<<<< db5712e7
 # Biên dịch MiniRTC, Slint runtime, ứng dụng máy tính chung, HAP; cài vào giả lập đang chạy
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --install
-
-# Biên dịch tăng dần sau đó; đổi bản vá runtime vẫn tự biên dịch lại
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime --install
-=======
-# 构建 MiniRTC、Slint runtime、公共桌面程序和 HAP，安装到正在运行的模拟器
 python3 apps/harmony/scripts/build.py --install
 
-# 后续增量构建；runtime 补丁变更仍会自动重建
+# Biên dịch tăng dần sau đó; đổi bản vá runtime vẫn tự biên dịch lại
 python3 apps/harmony/scripts/build.py --reuse-runtime --install
->>>>>>> upstream-v1.7.11-2-20261215
 
 # Hồi quy ghi hình/nhập gốc, wire, thích ứng nền tảng Slint
 python3 apps/harmony/tests/run.py --desktop
@@ -115,43 +103,25 @@ Biên bản: HAP thường và HAP khai quyền biên dịch thành công. Cài 
 | `ohos.permission.CUSTOM_SCREEN_RECORDING` | Quyền ghi bền, ghi màn hình chỉ định không cần xác nhận lặp | Từ API 22, `system_basic / manual_settings` |
 | `ohos.permission.CONTROL_DEVICE` | Chèn chuột/phím trực tiếp, không xin nhập tạm mỗi lần | Từ API 26, `system_basic / manual_settings`, PC/2in1 |
 
-<<<<<<< db5712e7
-Cả hai quyền cần ACL của Profile ký và người dùng cấp trong cài đặt hệ thống. `CUSTOM_SCREEN_CAPTURE` là quyền chụp ảnh, không thay quyền ghi màn hình trên. `HOOK_KEY_EVENT` là quyền bắt phím tắt bên điều khiển, cũng không thay `CONTROL_DEVICE` ở máy được điều khiển.
-=======
-通过应用市场发布时，两项权限都需要签名 Profile 的 ACL 和用户在系统设置中的授权。`CUSTOM_SCREEN_CAPTURE` 是截图权限，不能替代上述录屏权限。`HOOK_KEY_EVENT` 是控制端捕获快捷键的权限，也不能替代被控端的 `CONTROL_DEVICE`。
->>>>>>> upstream-v1.7.11-2-20261215
+Khi phát hành qua chợ ứng dụng, cả hai quyền cần ACL của Profile ký và người dùng cấp trong cài đặt hệ thống. `CUSTOM_SCREEN_CAPTURE` là quyền chụp ảnh, không thay quyền ghi màn hình trên. `HOOK_KEY_EVENT` là quyền bắt phím tắt bên điều khiển, cũng không thay `CONTROL_DEVICE` ở máy được điều khiển.
 
 Dùng tùy chọn riêng `--host-permissions` để sinh khai báo, giải thích mục đích và hướng dẫn cài đặt, không yêu cầu xin đồng thời hook bàn phím toàn cục hoặc quyền bảng nhớ:
 
 ```sh
-<<<<<<< db5712e7
 # Sinh dự án DevEco và biên dịch gói chưa ký để xin quyền/kiểm biên dịch.
-python3 apps/harmony/scripts/build_slint_desktop.py --desktop --reuse-runtime --host-permissions
-=======
-# 生成 DevEco 工程并编译未签名包，供申请权限和检查构建使用。
 python3 apps/harmony/scripts/build.py --reuse-runtime --host-permissions
->>>>>>> upstream-v1.7.11-2-20261215
 ```
 
 ### Xin quyền và ký
 
-<<<<<<< db5712e7
-1. Mở `apps/harmony/.native/slint-poc/desktop-project` trong DevEco Studio. PC và di động đều có bundle name `com.chunkdash.crossdesk`; ứng dụng AGC, Profile ký và tên gói bắt buộc khớp. Biên dịch đọc tên gói từ `AppScope/app.json5` chung, không hỗ trợ ghi đè riêng cho PC.
+1. Mở `apps/harmony/.native/slint-poc/desktop-project` trong DevEco Studio. Script build PC đặt tên gói của dự án được tạo là `com.chunkdash.crossdesk`; ứng dụng AGC và Profile ký đều phải khớp tên gói này. Kiểm thiết bị hỗ trợ trong “Thông tin cơ bản” của trung tâm nhà phát triển và kết quả kiểm tra thông tin ứng dụng trên trang xin “Quyền ACL”, xác nhận có hỗ trợ **PC/2in1**. `entry/src/main/module.json5` của dự án PC chỉ khai báo `"deviceTypes": ["2in1"]`, đây là [giá trị enum PC theo quy định của Huawei](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/module-configuration-file/). Dự án nguồn `apps/harmony/entry` dành cho điện thoại và máy tính bảng, chỉ làm bên điều khiển, không khai báo `CONTROL_DEVICE`.
 2. Trong **File > Project Structure > Project > Signing Configs**, đăng nhập tài khoản Huawei developer của bạn và liên kết ứng dụng đã đăng ký AGC. Ở DevEco Studio hỗ trợ quy trình này, dùng **Enable ACL Permissions** xin hai quyền trên cho `entry / EntryAbility`. Chọn thời điểm gọi `always` vì thu nhỏ vào nền vẫn cần nhận kết nối đã xác thực. Nếu không có `CONTROL_DEVICE`, kiểm hỗ trợ API 26 của IDE/SDK và xác nhận phạm vi mở quyền trên thẻ “Quyền ACL” của dự án AGC. Phía web cần lấy ACL trước rồi thêm vào Profile mới sinh.
 3. Điền mục đích và lý do riêng cho từng quyền, gửi tài liệu trình diễn chức năng thực. Bạn có thể dùng phần dưới làm nháp rồi sửa theo tình huống phát hành thực tế:
 
    - `CUSTOM_SCREEN_RECORDING`: CrossDesk cung cấp chức năng desktop từ xa được điều khiển cho HarmonyOS PC. Sau khi chủ thiết bị chủ động cấp quyền trong cài đặt máy này, ứng dụng chỉ ghi màn hình chỉ định và truyền hình khi kết nối từ xa qua xác minh mật khẩu, phiên còn hợp lệ; ngắt sẽ dừng ghi. Xin quyền bền vững để chủ truy cập khi rời thiết bị, tránh yêu cầu xác nhận tại chỗ mỗi kết nối.
-   - `CONTROL_DEVICE`: Trong phiên từ xa đã xác thực và ghi hình hợp lệ, chuyển thao tác từ xa thành nhập chuột/phím cục bộ. Khi dừng chia sẻ, hệ thống vào cảnh riêng tư hoặc quyền hết hiệu lực, ứng dụng không nhận nhập từ xa. Người dùng có thể rút quyền trong cài đặt hệ thống.
-=======
-1. 在 DevEco Studio 打开 `apps/harmony/.native/slint-poc/desktop-project`。PC 构建脚本将生成工程的包名设为 `com.chunkdash.crossdesk`，AGC 应用与签名 Profile 均需匹配该包名。核对开发者中心「基本信息」中的支持设备及「ACL权限」申请页的应用信息检测结果，确认支持 **PC/2in1**。PC 工程的 `entry/src/main/module.json5` 只声明 `"deviceTypes": ["2in1"]`，这是[华为规定的 PC 枚举值](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/module-configuration-file/)。源码工程 `apps/harmony/entry` 面向手机和平板，仅作主控端，不声明 `CONTROL_DEVICE`。
-2. 在 **File > Project Structure > Project > Signing Configs** 登录自己的华为开发者账号，关联 AGC 注册应用。在支持该流程的 DevEco Studio 中，通过 **Enable ACL Permissions** 为 `entry / EntryAbility` 申请上述两项权限。调用时机选择 `always`，因为最小化到后台后仍需接受经过认证的连接。若权限列表中没有 `CONTROL_DEVICE`，核对 IDE/SDK 的 API 26 支持，并通过 AGC 项目的“ACL权限”页签确认该权限的开放范围；网页端需先取得 ACL，再将其加入新生成的 Profile。
-3. 分别填写用途和申请理由，并提交实际功能演示材料。可使用以下说明作为草稿，按真实发布场景修改：
+   - `CONTROL_DEVICE`: CrossDesk chỉ xin quyền này cho bên được điều khiển trên HarmonyOS PC; loại thiết bị của gói cài đặt chỉ là 2in1 (PC/2in1, API 26 trở lên). Sau khi chủ thiết bị tự bật “Thao tác hỗ trợ” trong cài đặt hệ thống của máy tính đó, có thể điều khiển từ xa máy tính không người trông mà không cần xác nhận tại chỗ mỗi lần. Ứng dụng chỉ nhận nhập chuột/phím từ xa khi mật khẩu kết nối đã xác minh và chia sẻ màn hình còn hiệu lực, ngắt kết nối thì dừng. Người dùng có thể rút quyền bất cứ lúc nào. Điện thoại và máy tính bảng chỉ làm bên điều khiển, không xin quyền này.
 
-   - `CUSTOM_SCREEN_RECORDING`：CrossDesk 为鸿蒙 PC 提供远程桌面被控功能。设备所有者在本机设置中主动授权后，应用仅在远程连接通过密码验证且会话有效时采集指定显示器并传输画面，断开后停止采集。申请持久权限以支持所有者离开设备后的远程访问，避免每次连接都要求现场确认。
-   - `CONTROL_DEVICE`：CrossDesk 仅为鸿蒙 PC 被控端申请此权限，安装包的设备类型仅为 2in1（PC/2in1，API 26 及以上）。设备所有者在该电脑的系统设置中手动开启“辅助操作”后，即可远程操作这台无人值守的电脑，无需每次在现场确认。仅在连接密码验证通过且屏幕共享有效时接收远端键鼠输入，断开后停止。用户可随时撤销授权。手机和平板仅作主控端，不申请此权限。
-
-   `CONTROL_DEVICE` 申请页要求提供基于该权限的 MP4 功能演示。建议先展示被控电脑的系统设备信息、CrossDesk 的“辅助操作”开关，再展示另一台设备连接、被控电脑响应鼠标和键盘操作、断开及重新连接的过程。两端同屏时标明「鸿蒙 PC 被控端」和「主控端」，遮挡设备 ID、密码等信息。录制前确认使用带 `--host-permissions` 的授权构建，普通包的临时输入授权无法证明该权限的使用场景。申请范围和声明以[华为受限开放权限说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/restricted-permissions/)及申请页为准。
->>>>>>> upstream-v1.7.11-2-20261215
+   Trang xin `CONTROL_DEVICE` yêu cầu video MP4 trình diễn chức năng dựa trên quyền này. Nên trình bày thông tin thiết bị hệ thống của máy được điều khiển và công tắc “Thao tác hỗ trợ” của CrossDesk trước, rồi tới cảnh thiết bị khác kết nối, máy được điều khiển phản hồi thao tác chuột và bàn phím, ngắt và kết nối lại. Khi hai bên cùng xuất hiện trên màn hình, ghi rõ “HarmonyOS PC được điều khiển” và “Bên điều khiển”, che ID thiết bị, mật khẩu và các thông tin tương tự. Trước khi quay, xác nhận đang dùng bản build có quyền với `--host-permissions`; quyền nhập tạm thời của gói thường không chứng minh được tình huống dùng quyền này. Phạm vi xin và nội dung khai báo theo [hướng dẫn quyền mở có giới hạn của Huawei](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/restricted-permissions/) và trang xin quyền.
 
 4. Kiểm ACL của Profile sinh thực sự chứa hai quyền. Giai đoạn debug, quy trình ký tự động chính thức có thể cấp Profile tạm; hạn và quyền theo kết quả cấp thực tế. Giai đoạn phát hành cần hoàn tất xin quyền chính thức và Profile phát hành. Chủ tài khoản/thiết bị cần thực hiện đăng nhập, nộp đơn và cấp quyền trong cài đặt.
 5. Lưu một đối tượng `app.signingConfigs` từ `build-profile.json5` dự án ra JSON riêng ngoài kho, không kèm mảng bọc. Giữ trường ký gốc; `material.certpath`, `material.storeFile` và `material.profile` đều dùng đường tuyệt đối. Script biên dịch sẽ sinh lại cấu hình dự án, nên xuất đối tượng trước khi chạy script lại.
@@ -162,11 +132,7 @@ python3 apps/harmony/scripts/build.py --reuse-runtime \
   --device YOUR_DEVICE_ID --install
 ```
 
-<<<<<<< db5712e7
-Profile bắt buộc ứng với `com.chunkdash.crossdesk`, không cần thêm `--bundle-name`. Tùy chọn này chỉ giữ tương thích lệnh cũ và chỉ nhận tên gói chung. Nếu đích đã có ứng dụng cùng tên gói, script thử cập nhật, cần thỏa điều kiện chữ ký/phiên bản. Script chỉ dùng cấu hình ký truyền tường minh, không tự kế thừa chữ ký nguồn. ACL DevEco ghi vào nguồn cũng sinh lại theo công tắc lần biên dịch này, tránh khai lặp hoặc vô tình bật quyền trong bản thường.
-=======
-Profile 必须对应 `com.chunkdash.crossdesk`，无需额外传入 `--bundle-name`；该选项仅为兼容已有命令保留，且只接受 PC 包名。目标设备已有同包名应用时将尝试更新，需满足签名和版本要求。脚本只使用显式传入的签名配置，不会自动继承源工程的签名；DevEco 写入源工程的 ACL 声明也按本次构建开关重新生成，避免重复声明或普通构建意外启用权限。
->>>>>>> upstream-v1.7.11-2-20261215
+Profile bắt buộc ứng với `com.chunkdash.crossdesk`, không cần thêm `--bundle-name`. Tùy chọn này chỉ giữ tương thích lệnh cũ và chỉ nhận tên gói PC. Nếu đích đã có ứng dụng cùng tên gói, script thử cập nhật, cần thỏa điều kiện chữ ký/phiên bản. Script chỉ dùng cấu hình ký truyền tường minh, không tự kế thừa chữ ký nguồn. ACL DevEco ghi vào nguồn cũng sinh lại theo công tắc lần biên dịch này, tránh khai lặp hoặc vô tình bật quyền trong bản thường.
 
 Nếu cần cả phím tắt bên điều khiển và đồng bộ bảng nhớ nền, có thể thêm `--desktop-permissions`; Profile khi đó còn cần hai ACL tương ứng. Biên dịch gói chưa ký thành công không có nghĩa có quyền hay cài máy thật được.
 

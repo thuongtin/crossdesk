@@ -207,7 +207,9 @@ int PacketScenarios() {
       mock::Packet(unit, false);
     }
   };
-  for (const auto mode : {KeyboardLayoutMode::Text, KeyboardLayoutMode::WindowsIme}) {
+  // Every mode but Physical takes committed Unicode from typing tools.
+  for (const auto mode : {KeyboardLayoutMode::PhysicalWithText, KeyboardLayoutMode::Text,
+                          KeyboardLayoutMode::Ime}) {
     mock::Expect(RunPackets(mode, "packet keys as text", type_each) == kPacketText,
                  "packet keys must become text");
     mock::Expect(mock::forwarded.empty(), "a packet key must not also travel as a key");

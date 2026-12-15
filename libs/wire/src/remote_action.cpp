@@ -524,16 +524,12 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_clipboard_folders", action.i.supports_clipboard_folders},
           {"supports_clipboard_images", action.i.supports_clipboard_images},
           {"file_clipboard_version", action.i.file_clipboard_version},
-<<<<<<< db5712e7
           {"rich_clipboard_formats", action.i.rich_clipboard_formats},
           {"supports_cursor_image", action.i.supports_cursor_image},
           {"supports_capture_status", action.i.supports_capture_status},
           {"supports_session_resume", action.i.supports_session_resume}};
-=======
-          {"supports_cursor_image", action.i.supports_cursor_image}};
       if (action.prefers_ime_keys.has_value())
         object["host_info"]["prefers_ime_keys"] = *action.prefers_ime_keys;
->>>>>>> upstream-v1.7.11-2-20261215
       if (action.lock_on_disconnect.has_value()) {
         object["host_info"]["lock_on_disconnect"] = *action.lock_on_disconnect;
         if (action.other_controllers_connected) object["host_info"]["other_controllers_connected"] = true;
@@ -981,17 +977,14 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.i.supports_committed_text =
             committed_text != host_info_object.end() && committed_text->is_boolean() && committed_text->get<bool>();
         output.i.file_clipboard_version = host_info_object.value("file_clipboard_version", 0);
-<<<<<<< db5712e7
         // Peer cũ không gửi khoá này; giá trị sai kiểu cũng về 0 (chỉ text).
         const auto rich_formats = host_info_object.find("rich_clipboard_formats");
         output.i.rich_clipboard_formats =
             rich_formats != host_info_object.end() && rich_formats->is_number_unsigned()
                 ? uint32_t(rich_formats->get<uint64_t>() & rich_clipboard::kKnownFormats)
                 : 0;
-=======
         output.i.supports_clipboard_folders = host_info_object.value("supports_clipboard_folders", false);
         output.i.supports_clipboard_images = host_info_object.value("supports_clipboard_images", false);
->>>>>>> upstream-v1.7.11-2-20261215
         output.i.supports_cursor_image = host_info_object.value("supports_cursor_image", false);
         const std::string host_name =
             host_info_object.at("host_name").get<std::string>();

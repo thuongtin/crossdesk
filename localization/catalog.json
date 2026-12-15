@@ -42,7 +42,8 @@
       "es": "Doble toque en el lápiz",
       "pt-BR": "Toque duplo no lápis",
       "tr": "Kaleme çift dokunma",
-      "he": "הקשה כפולה על העט"
+      "he": "הקשה כפולה על העט",
+      "vi": "Chạm hai lần vào bút"
     },
     "重做": {
       "zh-Hans": "重做",
@@ -56,7 +57,8 @@
       "es": "Rehacer",
       "pt-BR": "Refazer",
       "tr": "Yinele",
-      "he": "ביצוע חוזר"
+      "he": "ביצוע חוזר",
+      "vi": "Làm lại"
     },
     "切换画笔/橡皮擦": {
       "zh-Hans": "切换画笔/橡皮擦",
@@ -70,7 +72,8 @@
       "es": "Cambiar pincel/borrador",
       "pt-BR": "Alternar pincel/borracha",
       "tr": "Fırça/silgi değiştir",
-      "he": "החלפת מברשת/מחק"
+      "he": "החלפת מברשת/מחק",
+      "vi": "Chuyển bút/tẩy"
     },
     "无操作": {
       "zh-Hans": "无操作",
@@ -84,7 +87,8 @@
       "es": "Ninguna acción",
       "pt-BR": "Nenhuma ação",
       "tr": "İşlem yok",
-      "he": "ללא פעולה"
+      "he": "ללא פעולה",
+      "vi": "Không làm gì"
     },
     "双击笔身仅在连接支持原生笔输入的 Windows 电脑时生效。": {
       "zh-Hans": "双击笔身仅在连接支持原生笔输入的 Windows 电脑时生效。",
@@ -98,7 +102,8 @@
       "es": "El doble toque solo funciona con equipos Windows que admiten la entrada nativa con lápiz.",
       "pt-BR": "O toque duplo só funciona em computadores Windows com suporte nativo à caneta.",
       "tr": "Çift dokunma yalnızca yerel kalem girişini destekleyen Windows bilgisayarlara bağlandığınızda çalışır.",
-      "he": "הקשה כפולה פועלת רק בחיבור למחשבי Windows עם תמיכה מובנית בקלט עט."
+      "he": "הקשה כפולה פועלת רק בחיבור למחשבי Windows עם תמיכה מובנית בקלט עט.",
+      "vi": "Chạm hai lần vào bút chỉ có tác dụng khi kết nối tới máy Windows hỗ trợ bút cảm ứng gốc."
     },
     "实体按键替代": {
       "zh-Hans": "实体按键替代",
@@ -895,22 +900,6 @@
       "he": "משיכה למטה לרענון",
       "vi": "Kéo xuống để làm mới"
     },
-<<<<<<< db5712e7
-    "下载完成后将关闭 CrossDesk 并安装更新，当前连接和文件传输会中断。安装需要系统授权，完成后重新启动。是否继续？": {
-      "zh-Hans": "下载完成后将关闭 CrossDesk 并安装更新，当前连接和文件传输会中断。安装需要系统授权，完成后重新启动。是否继续？",
-      "en": "CrossDesk will close after downloading the update. Connections and file transfers will be interrupted. Installation requires system authorization, then CrossDesk will restart. Continue?",
-      "ru": "После загрузки CrossDesk закроется для обновления. Соединения и передача файлов будут прерваны. Потребуется разрешение системы, затем приложение перезапустится. Продолжить?",
-      "zh-Hant": "下載完成後將關閉 CrossDesk 並安裝更新，當前連線和檔案傳輸會中斷。安裝需要系統授權，完成後重新啟動。是否繼續？",
-      "ja": "アップデートをダウンロードした後、CrossDeskは閉じます。接続とファイル転送は中断されます。インストールにはシステム認証が必要です。その後、CrossDeskが再起動します。続く？",
-      "ko": "업데이트를 다운로드한 후 CrossDesk가 종료됩니다. 연결 및 파일 전송이 중단됩니다. 설치하려면 시스템 인증이 필요하며, 그런 다음 CrossDesk가 다시 시작됩니다. 계속하시겠습니까?",
-      "de": "CrossDesk wird nach dem Herunterladen des Updates geschlossen. Verbindungen und Dateiübertragungen werden unterbrochen. Für die Installation ist eine Systemautorisierung erforderlich. Anschließend wird CrossDesk neu gestartet. Weitermachen?",
-      "fr": "CrossDesk se fermera après le téléchargement de la mise à jour. Les connexions et les transferts de fichiers seront interrompus. L'installation nécessite une autorisation du système, puis CrossDesk redémarrera. Continuer?",
-      "es": "CrossDesk se cerrará después de descargar la actualización. Se interrumpirán las conexiones y transferencias de archivos. La instalación requiere autorización del sistema, luego CrossDesk se reiniciará. ¿Continuar?",
-      "pt-BR": "CrossDesk será fechado após o download da atualização. As conexões e transferências de arquivos serão interrompidas. A instalação requer autorização do sistema e o CrossDesk será reiniciado. Continuar?",
-      "tr": "Güncelleme indirildikten sonra CrossDesk kapanacak ve kurulum başlayacak. Bağlantılar ve dosya aktarımları kesilecek. Kurulum için sistem onayı gerekir. Ardından CrossDesk yeniden başlayacak. Devam edilsin mi?",
-      "he": "אחרי ההורדה CrossDesk ייסגר ויתקין את העדכון. החיבורים והעברות הקבצים הפעילים ייקטעו. ההתקנה דורשת אישור מערכת, ובסיומה CrossDesk יופעל מחדש. להמשיך?",
-      "vi": "CrossDesk sẽ đóng sau khi tải xong để cài đặt bản cập nhật; các kết nối và quá trình truyền tệp sẽ bị gián đoạn. Cài đặt cần quyền hệ thống, sau đó ứng dụng sẽ khởi động lại. Tiếp tục?"
-=======
     "安装更新时将关闭 CrossDesk，当前连接和文件传输会中断。安装需要系统授权，完成后重新启动。是否继续？": {
       "zh-Hans": "安装更新时将关闭 CrossDesk，当前连接和文件传输会中断。安装需要系统授权，完成后重新启动。是否继续？",
       "en": "CrossDesk will close to install the update. Connections and file transfers will be interrupted. Installation requires system authorization, then CrossDesk will restart. Continue?",
@@ -923,8 +912,8 @@
       "es": "CrossDesk se cerrará para instalar la actualización. Se interrumpirán las conexiones y transferencias de archivos. La instalación requiere autorización del sistema, luego CrossDesk se reiniciará. ¿Continuar?",
       "pt-BR": "O CrossDesk será fechado para instalar a atualização. As conexões e transferências de arquivos serão interrompidas. A instalação requer autorização do sistema e o CrossDesk será reiniciado. Continuar?",
       "tr": "Güncellemeyi yüklemek için CrossDesk kapanacak. Bağlantılar ve dosya aktarımları kesilecek. Kurulum için sistem onayı gerekir. Ardından CrossDesk yeniden başlayacak. Devam edilsin mi?",
-      "he": "CrossDesk ייסגר כדי להתקין את העדכון. החיבורים והעברות הקבצים הפעילים ייקטעו. ההתקנה דורשת אישור מערכת, ובסיומה CrossDesk יופעל מחדש. להמשיך?"
->>>>>>> upstream-v1.7.11-2-20261215
+      "he": "CrossDesk ייסגר כדי להתקין את העדכון. החיבורים והעברות הקבצים הפעילים ייקטעו. ההתקנה דורשת אישור מערכת, ובסיומה CrossDesk יופעל מחדש. להמשיך?",
+      "vi": "CrossDesk sẽ đóng để cài bản cập nhật, các kết nối và lượt truyền tệp hiện tại sẽ bị ngắt. Việc cài đặt cần hệ thống cấp quyền, sau đó CrossDesk sẽ khởi động lại. Tiếp tục?"
     },
     "不再提醒": {
       "zh-Hans": "不再提醒",
@@ -3398,11 +3387,12 @@
       "es": "Descargar actualizaciones automáticamente",
       "pt-BR": "Baixar atualizações automaticamente",
       "tr": "Güncellemeleri otomatik indir",
-      "he": "הורדה אוטומטית של עדכונים"
+      "he": "הורדה אוטומטית של עדכונים",
+      "vi": "Tự động tải bản cập nhật"
     },
     "发现新版本时在后台下载并校验安装包。安装时需手动确认并通过 macOS 授权。": {
       "zh-Hans": "发现新版本时在后台下载并校验安装包。安装时需手动确认并通过 macOS 授权。",
-      "en": "Download and verify updates in the background. To install, confirm the update and approve the macOS authorization prompt.",
+      "en": "Download and verify updates in the background. To install, confirm the update in CrossDesk. No administrator password is needed.",
       "ru": "Скачивать и проверять обновления в фоновом режиме. Для установки подтвердите обновление и дайте разрешение в macOS.",
       "zh-Hant": "發現新版本時在背景下載並驗證安裝套件。安裝時需手動確認並通過 macOS 授權。",
       "ja": "更新をバックグラウンドでダウンロードして検証します。インストールにはユーザーの確認と macOS の認証が必要です。",
@@ -3412,7 +3402,8 @@
       "es": "Descarga y verifica las actualizaciones en segundo plano. Para instalarlas, confirma la actualización y autoriza la instalación en macOS.",
       "pt-BR": "Baixa e verifica as atualizações em segundo plano. Para instalar, confirme a atualização e autorize a instalação no macOS.",
       "tr": "Güncellemeleri arka planda indirip doğrular. Yüklemek için güncellemeyi onaylayın ve macOS izin isteğini kabul edin.",
-      "he": "הורדת עדכונים ואימותם ברקע. להתקנה יש לאשר את העדכון ואת בקשת ההרשאה של macOS."
+      "he": "הורדת עדכונים ואימותם ברקע. להתקנה יש לאשר את העדכון ואת בקשת ההרשאה של macOS.",
+      "vi": "Tải và kiểm tra bản cập nhật trong nền. Để cài đặt, hãy xác nhận bản cập nhật trong CrossDesk. Không cần mật khẩu quản trị viên."
     },
     "发现新版本时在后台下载并校验安装包。若未开启自动安装，需手动确认安装。": {
       "zh-Hans": "发现新版本时在后台下载并校验安装包。若未开启自动安装，需手动确认安装。",
@@ -3426,7 +3417,8 @@
       "es": "Descarga y verifica las actualizaciones en segundo plano. Si la instalación automática está desactivada, tendrás que confirmar la instalación.",
       "pt-BR": "Baixa e verifica atualizações em segundo plano. Se a instalação automática estiver desativada, será preciso confirmar a instalação.",
       "tr": "Güncellemeleri arka planda indirip doğrular. Boştayken yükleme kapalıysa yükleme için onayınız gerekir.",
-      "he": "הורדה ואימות של עדכונים ברקע. אם ההתקנה בזמן חוסר פעילות כבויה, יידרש אישור להתקנה."
+      "he": "הורדה ואימות של עדכונים ברקע. אם ההתקנה בזמן חוסר פעילות כבויה, יידרש אישור להתקנה.",
+      "vi": "Tải và kiểm tra bản cập nhật trong nền. Nếu chưa bật tự cài đặt khi rảnh, bạn cần xác nhận để cài đặt."
     },
     "更新下载中断，稍后将自动重试。": {
       "zh-Hans": "更新下载中断，稍后将自动重试。",
@@ -3440,7 +3432,8 @@
       "es": "Se interrumpió la descarga de la actualización. CrossDesk lo volverá a intentar automáticamente.",
       "pt-BR": "O download da atualização foi interrompido. O CrossDesk tentará novamente de forma automática.",
       "tr": "Güncelleme indirmesi kesildi. CrossDesk daha sonra otomatik olarak yeniden deneyecek.",
-      "he": "הורדת העדכון נקטעה. CrossDesk ינסה שוב באופן אוטומטי בהמשך."
+      "he": "הורדת העדכון נקטעה. CrossDesk ינסה שוב באופן אוטומטי בהמשך.",
+      "vi": "Tải bản cập nhật bị gián đoạn, CrossDesk sẽ tự thử lại."
     },
     "正在后台下载更新…": {
       "zh-Hans": "正在后台下载更新…",
@@ -3454,7 +3447,8 @@
       "es": "Descargando actualización en segundo plano…",
       "pt-BR": "Baixando atualização em segundo plano…",
       "tr": "Güncelleme arka planda indiriliyor…",
-      "he": "העדכון יורד ברקע…"
+      "he": "העדכון יורד ברקע…",
+      "vi": "Đang tải bản cập nhật trong nền…"
     },
     "更新已下载并通过校验。": {
       "zh-Hans": "更新已下载并通过校验。",
@@ -3468,7 +3462,8 @@
       "es": "Actualización descargada y verificada.",
       "pt-BR": "Atualização baixada e verificada.",
       "tr": "Güncelleme indirildi ve doğrulandı.",
-      "he": "העדכון הורד ואומת."
+      "he": "העדכון הורד ואומת.",
+      "vi": "Đã tải và kiểm tra xong bản cập nhật."
     },
     "空闲时自动安装更新": {
       "zh-Hans": "空闲时自动安装更新",
@@ -3482,7 +3477,8 @@
       "es": "Instalar actualizaciones durante la inactividad",
       "pt-BR": "Instalar atualizações quando ocioso",
       "tr": "Boştayken güncellemeleri yükle",
-      "he": "התקנה אוטומטית של עדכונים בזמן חוסר פעילות"
+      "he": "התקנה אוטומטית של עדכונים בזמן חוסר פעילות",
+      "vi": "Tự cài bản cập nhật khi rảnh"
     },
     "连续 5 分钟没有远控连接或文件传输后自动安装，必要时先下载。安装需系统授权，完成后将重启 CrossDesk。": {
       "zh-Hans": "连续 5 分钟没有远控连接或文件传输后自动安装，必要时先下载。安装需系统授权，完成后将重启 CrossDesk。",
@@ -3496,7 +3492,8 @@
       "es": "Tras 5 minutos sin sesiones remotas ni transferencias, se descarga la actualización si hace falta y se instala. Se requiere autorización del sistema y se reinicia CrossDesk.",
       "pt-BR": "Após 5 minutos sem sessões remotas ou transferências de arquivos, a atualização é baixada se necessário e instalada. O sistema pede autorização e o CrossDesk reinicia.",
       "tr": "5 dakika boyunca uzak oturum veya dosya aktarımı olmazsa güncelleme gerekirse indirilip yüklenir. Sistem onayı gerekir ve CrossDesk yeniden başlar.",
-      "he": "לאחר 5 דקות ללא חיבורים מרחוק או העברות קבצים, העדכון יורד במידת הצורך ויותקן. נדרש אישור מהמערכת ובסיום CrossDesk יופעל מחדש."
+      "he": "לאחר 5 דקות ללא חיבורים מרחוק או העברות קבצים, העדכון יורד במידת הצורך ויותקן. נדרש אישור מהמערכת ובסיום CrossDesk יופעל מחדש.",
+      "vi": "Tự cài đặt sau 5 phút không có phiên điều khiển từ xa hay lượt truyền tệp nào, tải về trước nếu cần. Việc cài đặt cần hệ thống cấp quyền và sẽ khởi động lại CrossDesk."
     },
     "安装更新": {
       "zh-Hans": "安装更新",
@@ -6045,7 +6042,8 @@
       "es": "Instalar la nueva versión",
       "pt-BR": "Instalar a nova versão",
       "tr": "Yeni sürümü yükle",
-      "he": "התקנת הגרסה החדשה"
+      "he": "התקנת הגרסה החדשה",
+      "vi": "Cài phiên bản mới"
     },
     "新版本": {
       "zh-Hans": "新版本",
@@ -11354,7 +11352,8 @@
       "es": "Tema",
       "pt-BR": "Tema",
       "tr": "Tema",
-      "he": "ערכת נושא"
+      "he": "ערכת נושא",
+      "vi": "Giao diện"
     },
     "跟随系统主题": {
       "zh-Hans": "跟随系统",
@@ -11368,7 +11367,8 @@
       "es": "Según el sistema",
       "pt-BR": "Do sistema",
       "tr": "Sistem varsayılanı",
-      "he": "לפי המערכת"
+      "he": "לפי המערכת",
+      "vi": "Theo hệ thống"
     },
     "亮色": {
       "zh-Hans": "亮色",
@@ -11382,7 +11382,8 @@
       "es": "Claro",
       "pt-BR": "Claro",
       "tr": "Açık",
-      "he": "בהיר"
+      "he": "בהיר",
+      "vi": "Sáng"
     },
     "暗色": {
       "zh-Hans": "暗色",
@@ -11396,7 +11397,8 @@
       "es": "Oscuro",
       "pt-BR": "Escuro",
       "tr": "Koyu",
-      "he": "כהה"
+      "he": "כהה",
+      "vi": "Tối"
     },
     "跟随设备设置": {
       "zh-Hans": "跟随设备设置",
@@ -12160,7 +12162,8 @@
       "es": "Evitar la suspensión",
       "pt-BR": "Evitar suspensão",
       "tr": "Uyku modunu önle",
-      "he": "מניעת שינה"
+      "he": "מניעת שינה",
+      "vi": "Giữ máy luôn thức"
     },
     "没有远程连接时，阻止电脑因空闲进入睡眠。屏幕仍可自动关闭。": {
       "zh-Hans": "没有远程连接时，阻止电脑因空闲进入睡眠。屏幕仍可自动关闭。",
@@ -12174,7 +12177,8 @@
       "es": "Evita que el equipo se suspenda por inactividad sin conexiones remotas. La pantalla puede apagarse.",
       "pt-BR": "Impede a suspensão por inatividade quando não há conexões remotas. A tela ainda pode desligar.",
       "tr": "Uzak bağlantı yokken bilgisayarın boşta kaldığında uykuya geçmesini önler. Ekran yine de kapanabilir.",
-      "he": "מניעת מעבר אוטומטי למצב שינה כשאין חיבורים מרחוק. המסך עדיין יכול להיכבות."
+      "he": "מניעת מעבר אוטומטי למצב שינה כשאין חיבורים מרחוק. המסך עדיין יכול להיכבות.",
+      "vi": "Ngăn máy tính ngủ do không hoạt động khi chưa có ai kết nối. Màn hình vẫn có thể tự tắt."
     },
     "仅接通电源时": {
       "zh-Hans": "仅接通电源时",
@@ -12188,7 +12192,8 @@
       "es": "Solo con corriente",
       "pt-BR": "Somente na tomada",
       "tr": "Yalnızca prize takılıyken",
-      "he": "רק בחיבור לחשמל"
+      "he": "רק בחיבור לחשמל",
+      "vi": "Chỉ khi đang cắm sạc"
     },
     "始终": {
       "zh-Hans": "始终",
@@ -12202,7 +12207,8 @@
       "es": "Siempre",
       "pt-BR": "Sempre",
       "tr": "Her zaman",
-      "he": "תמיד"
+      "he": "תמיד",
+      "vi": "Luôn luôn"
     },
     "连接断开后锁屏": {
       "zh-Hans": "连接断开后锁屏",
@@ -12576,7 +12582,8 @@
       "es": "No se pudo cargar o guardar la identidad del dispositivo. Comprueba la siguiente carpeta y sus permisos de lectura y escritura, y vuelve a abrir CrossDesk.",
       "pt-BR": "Não foi possível carregar ou salvar a identidade do dispositivo. Verifique a pasta abaixo e as permissões de leitura e gravação e abra o CrossDesk novamente.",
       "tr": "Cihaz kimliği yüklenemedi veya kaydedilemedi. Aşağıdaki klasörü ve okuma ve yazma izinlerini kontrol edip CrossDesk’i yeniden açın.",
-      "he": "לא ניתן לטעון או לשמור את זהות המכשיר. יש לבדוק את התיקייה הבאה ואת הרשאות הקריאה והכתיבה שלה, ואז לפתוח מחדש את CrossDesk."
+      "he": "לא ניתן לטעון או לשמור את זהות המכשיר. יש לבדוק את התיקייה הבאה ואת הרשאות הקריאה והכתיבה שלה, ואז לפתוח מחדש את CrossDesk.",
+      "vi": "Không thể tải hoặc lưu danh tính thiết bị. Hãy kiểm tra thư mục dưới đây và quyền đọc ghi của nó, rồi mở lại CrossDesk."
     },
     "配置保存失败，请检查配置目录是否可写后重试。": {
       "zh-Hans": "配置保存失败，请检查配置目录是否可写后重试。",
@@ -13717,21 +13724,6 @@
       "tr": "Güvenilen cihazları yönet",
       "he": "ניהול מכשירים מהימנים",
       "vi": "Quản lý thiết bị đáng tin cậy"
-    },
-    "管理": {
-      "zh-Hans": "管理",
-      "en": "Manage",
-      "ru": "Управление",
-      "zh-Hant": "管理",
-      "ja": "管理",
-      "ko": "관리",
-      "de": "Verwalten",
-      "fr": "Gérer",
-      "es": "Administrar",
-      "pt-BR": "Gerenciar",
-      "tr": "Yönet",
-      "he": "ניהול",
-      "vi": "Quản lý"
     },
     "可添加的已连接设备": {
       "zh-Hans": "可添加的已连接设备",
@@ -15923,246 +15915,6 @@
       "he": "מסונן · ",
       "vi": "Kết quả lọc · "
     },
-    "主目录": {
-      "zh-Hans": "主目录",
-      "en": "Home",
-      "ru": "Домашняя папка",
-      "zh-Hant": "主目錄",
-      "ja": "ホーム",
-      "ko": "홈",
-      "de": "Home",
-      "fr": "Accueil",
-      "es": "Inicio",
-      "pt-BR": "Início",
-      "tr": "Ana klasör",
-      "he": "בית",
-      "vi": "Thư mục chính"
-    },
-    "磁盘": {
-      "zh-Hans": "磁盘",
-      "en": "Drives",
-      "ru": "Диски",
-      "zh-Hant": "磁碟",
-      "ja": "ドライブ",
-      "ko": "드라이브",
-      "de": "Laufwerke",
-      "fr": "Lecteurs",
-      "es": "Unidades",
-      "pt-BR": "Unidades",
-      "tr": "Sürücüler",
-      "he": "כוננים",
-      "vi": "Ổ đĩa"
-    },
-    "显示隐藏项": {
-      "zh-Hans": "显示隐藏项",
-      "en": "Show hidden files",
-      "ru": "Показать скрытые элементы",
-      "zh-Hant": "顯示隱藏項目",
-      "ja": "隠し項目を表示",
-      "ko": "숨김 항목 표시",
-      "de": "Versteckte Elemente anzeigen",
-      "fr": "Afficher les éléments masqués",
-      "es": "Mostrar elementos ocultos",
-      "pt-BR": "Mostrar itens ocultos",
-      "tr": "Gizli dosyaları göster",
-      "he": "הצגת קבצים מוסתרים",
-      "vi": "Hiện mục ẩn"
-    },
-    "文件传输": {
-      "zh-Hans": "文件传输",
-      "en": "File transfer",
-      "ru": "Передача файлов",
-      "zh-Hant": "檔案傳輸",
-      "ja": "ファイル転送",
-      "ko": "파일 전송",
-      "de": "Dateiübertragung",
-      "fr": "Transfert de fichiers",
-      "es": "Transferencia de archivos",
-      "pt-BR": "Transferência de arquivos",
-      "tr": "Dosya aktarımı",
-      "he": "העברת קבצים",
-      "vi": "Truyền tệp"
-    },
-    "刷新目录": {
-      "zh-Hans": "刷新目录",
-      "en": "Refresh folders",
-      "ru": "Обновить папки",
-      "zh-Hant": "重新整理目錄",
-      "ja": "フォルダーを更新",
-      "ko": "폴더 새로 고침",
-      "de": "Ordner aktualisieren",
-      "fr": "Actualiser les dossiers",
-      "es": "Actualizar carpetas",
-      "pt-BR": "Atualizar pastas",
-      "tr": "Klasörleri yenile",
-      "he": "רענון התיקיות",
-      "vi": "Làm mới thư mục"
-    },
-    "刷新双方目录": {
-      "zh-Hans": "刷新双方目录",
-      "en": "Refresh both folders",
-      "ru": "Refresh both folders",
-      "zh-Hant": "重新整理雙方目錄",
-      "ja": "Refresh both folders",
-      "ko": "Refresh both folders",
-      "de": "Refresh both folders",
-      "fr": "Refresh both folders",
-      "es": "Refresh both folders",
-      "pt-BR": "Refresh both folders",
-      "tr": "İki taraftaki klasörleri yenile",
-      "he": "רענון התיקיות בשני הצדדים",
-      "vi": "Làm mới thư mục hai bên"
-    },
-    "本机": {
-      "zh-Hans": "本机",
-      "en": "Local",
-      "ru": "Локальное устройство",
-      "zh-Hant": "本機",
-      "ja": "ローカル",
-      "ko": "로컬",
-      "de": "Lokal",
-      "fr": "Local",
-      "es": "Local",
-      "pt-BR": "Local",
-      "tr": "Yerel",
-      "he": "מקומי",
-      "vi": "Máy này"
-    },
-    "远端": {
-      "zh-Hans": "远端",
-      "en": "Remote",
-      "ru": "Удалённое устройство",
-      "zh-Hant": "遠端",
-      "ja": "リモート",
-      "ko": "원격",
-      "de": "Remote",
-      "fr": "Distant",
-      "es": "Remoto",
-      "pt-BR": "Remoto",
-      "tr": "Uzak",
-      "he": "מרוחק",
-      "vi": "Máy từ xa"
-    },
-    "按 Enter 打开路径": {
-      "zh-Hans": "按 Enter 打开路径",
-      "en": "Press Enter to open the path",
-      "ru": "Press Enter to open the path",
-      "zh-Hant": "按 Enter 開啟路徑",
-      "ja": "Press Enter to open the path",
-      "ko": "Press Enter to open the path",
-      "de": "Press Enter to open the path",
-      "fr": "Press Enter to open the path",
-      "es": "Press Enter to open the path",
-      "pt-BR": "Press Enter to open the path",
-      "tr": "Yolu açmak için Enter'a basın",
-      "he": "הקישו Enter כדי לפתוח את הנתיב",
-      "vi": "Nhấn Enter để mở đường dẫn"
-    },
-    "松手复制 · Esc 取消": {
-      "zh-Hans": "松手复制 · Esc 取消",
-      "en": "Release to copy · Esc to cancel",
-      "ru": "Release to copy · Esc to cancel",
-      "zh-Hant": "放開以複製 · Esc 取消",
-      "ja": "Release to copy · Esc to cancel",
-      "ko": "Release to copy · Esc to cancel",
-      "de": "Release to copy · Esc to cancel",
-      "fr": "Release to copy · Esc to cancel",
-      "es": "Release to copy · Esc to cancel",
-      "pt-BR": "Release to copy · Esc to cancel",
-      "tr": "Kopyalamak için bırakın · İptal için Esc",
-      "he": "שחררו כדי להעתיק · Esc לביטול",
-      "vi": "Thả để sao chép · Esc để hủy"
-    },
-    "选择文件，或拖到另一侧": {
-      "zh-Hans": "选择文件，或拖到另一侧",
-      "en": "Select files or drag to the other side",
-      "ru": "Select files or drag to the other side",
-      "zh-Hant": "選取檔案，或拖曳至另一側",
-      "ja": "Select files or drag to the other side",
-      "ko": "Select files or drag to the other side",
-      "de": "Select files or drag to the other side",
-      "fr": "Select files or drag to the other side",
-      "es": "Select files or drag to the other side",
-      "pt-BR": "Select files or drag to the other side",
-      "tr": "Dosyaları seçin veya diğer tarafa sürükleyin",
-      "he": "בחרו קבצים או גררו אותם לצד השני",
-      "vi": "Chọn tệp hoặc kéo sang phía bên kia"
-    },
-    "目标：": {
-      "zh-Hans": "目标：",
-      "en": "To: ",
-      "ru": "To: ",
-      "zh-Hant": "目標：",
-      "ja": "To: ",
-      "ko": "To: ",
-      "de": "To: ",
-      "fr": "To: ",
-      "es": "To: ",
-      "pt-BR": "To: ",
-      "tr": "Hedef: ",
-      "he": "אל: ",
-      "vi": "Đích: "
-    },
-    "取消选择": {
-      "zh-Hans": "取消选择",
-      "en": "Clear selection",
-      "ru": "Снять выделение",
-      "zh-Hant": "取消選取",
-      "ja": "選択を解除",
-      "ko": "선택 해제",
-      "de": "Auswahl aufheben",
-      "fr": "Désélectionner",
-      "es": "Borrar selección",
-      "pt-BR": "Limpar seleção",
-      "tr": "Seçimi temizle",
-      "he": "ניקוי הבחירה",
-      "vi": "Bỏ chọn"
-    },
-    "传输任务": {
-      "zh-Hans": "传输任务",
-      "en": "Transfers",
-      "ru": "Передачи",
-      "zh-Hant": "傳輸工作",
-      "ja": "転送タスク",
-      "ko": "전송 작업",
-      "de": "Übertragungen",
-      "fr": "Transferts",
-      "es": "Transferencias",
-      "pt-BR": "Transferências",
-      "tr": "Aktarımlar",
-      "he": "העברות",
-      "vi": "Tác vụ truyền"
-    },
-    "暂无任务": {
-      "zh-Hans": "暂无任务",
-      "en": "No tasks",
-      "ru": "Нет задач",
-      "zh-Hant": "暫無工作",
-      "ja": "タスクはありません",
-      "ko": "작업 없음",
-      "de": "Keine Aufgaben",
-      "fr": "Aucune tâche",
-      "es": "Sin tareas",
-      "pt-BR": "Nenhuma tarefa",
-      "tr": "Görev yok",
-      "he": "אין משימות",
-      "vi": "Chưa có tác vụ"
-    },
-    "暂无传输任务": {
-      "zh-Hans": "暂无传输任务",
-      "en": "No transfers yet",
-      "ru": "Нет передач",
-      "zh-Hant": "暫無傳輸工作",
-      "ja": "転送はありません",
-      "ko": "전송 작업 없음",
-      "de": "Keine Übertragungen",
-      "fr": "Aucun transfert",
-      "es": "Sin transferencias",
-      "pt-BR": "Nenhuma transferência",
-      "tr": "Henüz aktarım yok",
-      "he": "אין עדיין העברות",
-      "vi": "Chưa có tác vụ truyền"
-    },
     "设备 ID 或 IP 地址": {
       "zh-Hans": "设备 ID 或 IP 地址",
       "en": "Device ID or IP address",
@@ -16850,7 +16602,8 @@
       "es": "Pulsa Ctrl+Alt+Enter o toca el botón flotante para liberar el ratón",
       "pt-BR": "Pressione Ctrl+Alt+Enter ou toque no botão flutuante para liberar o mouse",
       "tr": "Fareyi bırakmak için Ctrl+Alt+Enter tuşlarına basın veya yüzen düğmeye dokunun",
-      "he": "לשחרור העכבר לחצו על Ctrl+Alt+Enter או הקישו על הכפתור הצף"
+      "he": "לשחרור העכבר לחצו על Ctrl+Alt+Enter או הקישו על הכפתור הצף",
+      "vi": "Nhấn Ctrl+Alt+Enter hoặc chạm vào nút nổi để nhả chuột"
     },
     "编辑游戏按键": {
       "zh-Hans": "编辑游戏按键",
@@ -16924,7 +16677,8 @@
       "es": "Mover la barra de edición arriba o abajo",
       "pt-BR": "Mover a barra de edição para cima ou para baixo",
       "tr": "Düzenleme çubuğunu üste veya alta taşı",
-      "he": "העברת סרגל העריכה למעלה או למטה"
+      "he": "העברת סרגל העריכה למעלה או למטה",
+      "vi": "Chuyển thanh công cụ lên trên hoặc xuống dưới"
     },
     "添加按键": {
       "zh-Hans": "添加按键",
@@ -17181,37 +16935,6 @@
       "he": "קצב יעד",
       "vi": "FPS mục tiêu"
     },
-<<<<<<< db5712e7
-    "控制 macOS 时互换 Ctrl 与 Command": {
-      "zh-Hans": "控制 macOS 时互换 Ctrl 与 Command",
-      "en": "Swap Ctrl and Command on macOS",
-      "ru": "Поменять Ctrl и Command для macOS",
-      "zh-Hant": "控制 macOS 時互換 Ctrl 與 Command",
-      "ja": "macOS 操作時に Ctrl と Command を入れ替える",
-      "ko": "macOS 제어 시 Ctrl과 Command 맞바꾸기",
-      "de": "Ctrl und Command unter macOS tauschen",
-      "fr": "Inverser Ctrl et Command sur macOS",
-      "es": "Intercambiar Ctrl y Command en macOS",
-      "pt-BR": "Trocar Ctrl e Command no macOS",
-      "tr": "macOS kontrolünde Ctrl ve Command tuşlarını değiştir",
-      "he": "החלפת Ctrl ו-Command ב-macOS",
-      "vi": "Hoán đổi Ctrl và Command khi điều khiển macOS"
-    },
-    "控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。": {
-      "zh-Hans": "控制 macOS 时，Ctrl 对应 Command，Win 或 Super 对应 Control。",
-      "en": "When controlling macOS, Ctrl sends Command and Win or Super sends Control.",
-      "ru": "При управлении macOS клавиша Ctrl отправляет Command, а Win или Super — Control.",
-      "zh-Hant": "控制 macOS 時，Ctrl 對應 Command，Win 或 Super 對應 Control。",
-      "ja": "macOS の操作時に、Ctrl を Command に、Win または Super を Control に割り当てます。",
-      "ko": "macOS를 제어할 때 Ctrl은 Command로, Win 또는 Super는 Control로 매핑합니다.",
-      "de": "Bei der Steuerung von macOS sendet Strg die Befehlstaste und Win oder Super die Control-Taste.",
-      "fr": "Lors du contrôle de macOS, Ctrl envoie Command et Win ou Super envoie Control.",
-      "es": "Al controlar macOS, Ctrl envía Command y Win o Super envía Control.",
-      "pt-BR": "Ao controlar o macOS, Ctrl envia Command e Win ou Super envia Control.",
-      "tr": "macOS kontrol edilirken Ctrl tuşu Command, Win veya Super tuşu Control gönderir.",
-      "he": "בעת שליטה ב-macOS, המקש Ctrl שולח Command והמקש Win או Super שולח Control.",
-      "vi": "Khi điều khiển macOS, Ctrl gửi Command còn Win hoặc Super gửi Control."
-=======
     "转发系统快捷键（全局键盘钩子）": {
       "zh-Hans": "转发系统快捷键（全局键盘钩子）",
       "en": "Forward system shortcuts (global hook)",
@@ -17224,8 +16947,8 @@
       "es": "Reenviar atajos del sistema",
       "pt-BR": "Encaminhar atalhos do sistema",
       "tr": "Sistem kısayollarını ilet",
-      "he": "העברת קיצורי מקשים של המערכת"
->>>>>>> upstream-v1.7.11-2-20261215
+      "he": "העברת קיצורי מקשים של המערכת",
+      "vi": "Chuyển tiếp phím tắt hệ thống (hook toàn cục)"
     },
     "互换 Ctrl 与 Command": {
       "zh-Hans": "互换 Ctrl 与 Command",
@@ -17269,7 +16992,8 @@
       "es": "Intercambiar Ctrl y Cmd",
       "pt-BR": "Trocar Ctrl e Cmd",
       "tr": "Ctrl ve Cmd tuşlarını değiştir",
-      "he": "החלפת Ctrl ו-Cmd"
+      "he": "החלפת Ctrl ו-Cmd",
+      "vi": "Đổi chỗ Ctrl và Cmd"
     },
     "读取本地配置时，以下无效的起始码率已回落到默认值。": {
       "zh-Hans": "读取本地配置时，以下无效的起始码率已回落到默认值。",
@@ -17571,37 +17295,6 @@
       "he": "יש להתקין את המיקרופון הווירטואלי באמצעות חבילת ההתקנה המלאה של CrossDesk.",
       "vi": "Hãy dùng bộ cài đặt CrossDesk đầy đủ để cài micrô ảo."
     },
-<<<<<<< db5712e7
-    "控制 Windows 或 Linux 时互换 Ctrl 与 Command": {
-      "zh-Hans": "控制 Windows 或 Linux 时互换 Ctrl 与 Command",
-      "en": "Swap Ctrl and Command on Windows and Linux",
-      "ru": "Поменять Ctrl и Command для Windows и Linux",
-      "zh-Hant": "控制 Windows 或 Linux 時互換 Ctrl 與 Command",
-      "ja": "Windows / Linux 操作時に Ctrl と Command を入れ替える",
-      "ko": "Windows 또는 Linux 제어 시 Ctrl과 Command 맞바꾸기",
-      "de": "Ctrl und Command unter Windows und Linux tauschen",
-      "fr": "Inverser Ctrl et Command sur Windows et Linux",
-      "es": "Intercambiar Ctrl y Command en Windows y Linux",
-      "pt-BR": "Trocar Ctrl e Command no Windows e Linux",
-      "tr": "Windows ve Linux kontrolünde Ctrl ve Command tuşlarını değiştir",
-      "he": "החלפת Ctrl ו-Command ב-Windows וב-Linux",
-      "vi": "Hoán đổi Ctrl và Command khi điều khiển Windows và Linux"
-    },
-    "控制 Windows 或 Linux 时，Command 对应 Ctrl，Control 对应 Win 或 Super。": {
-      "zh-Hans": "控制 Windows 或 Linux 时，Command 对应 Ctrl，Control 对应 Win 或 Super。",
-      "en": "When controlling Windows or Linux, Command sends Ctrl and Control sends Win or Super.",
-      "ru": "При управлении Windows или Linux клавиша Command отправляет Ctrl, а Control — Win или Super.",
-      "zh-Hant": "控制 Windows 或 Linux 時，Command 對應 Ctrl，Control 對應 Win 或 Super。",
-      "ja": "Windows または Linux の操作時に、Command を Ctrl に、Control を Win または Super に割り当てます。",
-      "ko": "Windows 또는 Linux를 제어할 때 Command는 Ctrl로, Control은 Win 또는 Super로 매핑합니다.",
-      "de": "Beim Steuern von Windows oder Linux sendet Command Ctrl und Control sendet Win oder Super.",
-      "fr": "Lors du contrôle de Windows ou Linux, Command envoie Ctrl et Control envoie Win ou Super.",
-      "es": "Al controlar Windows o Linux, Command envía Ctrl y Control envía Win o Super.",
-      "pt-BR": "Ao controlar o Windows ou Linux, Command envia Ctrl e Control envia Win ou Super.",
-      "tr": "Windows veya Linux kontrol edilirken Command tuşu Ctrl, Control tuşu Win veya Super gönderir.",
-      "he": "בעת שליטה ב-Windows או ב-Linux, המקש Command שולח Ctrl והמקש Control שולח Win או Super.",
-      "vi": "Khi điều khiển Windows hoặc Linux, Command gửi Ctrl còn Control gửi Win hoặc Super."
-=======
     "正在保存…": {
       "zh-Hans": "正在保存…",
       "en": "Saving…",
@@ -17614,7 +17307,8 @@
       "es": "Guardando…",
       "pt-BR": "Salvando…",
       "tr": "Kaydediliyor…",
-      "he": "מתבצעת שמירה…"
+      "he": "מתבצעת שמירה…",
+      "vi": "Đang lưu…"
     },
     "已处理 {0}/{1} 项": {
       "zh-Hans": "已处理 {0}/{1} 项",
@@ -17628,7 +17322,8 @@
       "es": "Procesados: {0}/{1}",
       "pt-BR": "Processados: {0}/{1}",
       "tr": "İşlenen: {0}/{1}",
-      "he": "עובדו {0}/{1}"
+      "he": "עובדו {0}/{1}",
+      "vi": "Đã xử lý {0}/{1}"
     },
     "{0} 项失败": {
       "zh-Hans": "{0} 项失败",
@@ -17642,8 +17337,8 @@
       "es": "Fallidos: {0}",
       "pt-BR": "Falhas: {0}",
       "tr": "Başarısız: {0}",
-      "he": "נכשלו: {0}"
->>>>>>> upstream-v1.7.11-2-20261215
+      "he": "נכשלו: {0}",
+      "vi": "Lỗi: {0}"
     },
     "显示": {
       "zh-Hans": "显示",
@@ -17732,7 +17427,8 @@
       "es": "Capturar todas las salidas de audio",
       "pt-BR": "Capturar todas as saídas de áudio",
       "tr": "Tüm ses çıkışlarını yakala",
-      "he": "לכידת כל יציאות השמע"
+      "he": "לכידת כל יציאות השמע",
+      "vi": "Thu mọi thiết bị phát âm thanh"
     },
     "关闭时只采集系统默认播放设备的声音。开启后也会采集其他输出，可能包括混音软件转发的麦克风声音。": {
       "zh-Hans": "关闭时只采集系统默认播放设备的声音。开启后也会采集其他输出，可能包括混音软件转发的麦克风声音。",
@@ -17746,7 +17442,8 @@
       "es": "Solo se comparte la salida predeterminada del sistema. Activa esta opción para compartir las demás salidas, que pueden incluir el audio del micrófono enviado por un mezclador.",
       "pt-BR": "Por padrão, apenas a saída padrão do sistema é compartilhada. Ative para compartilhar as outras saídas, que podem incluir áudio do microfone enviado por um mixer.",
       "tr": "Normalde yalnızca sistemin varsayılan çıkışı paylaşılır. Bu ayarı açarsanız diğer çıkışlar da paylaşılır. Bunlar mikserin yönlendirdiği mikrofon sesini içerebilir.",
-      "he": "כברירת מחדל משותפת רק יציאת השמע הראשית של המערכת. הפעלת האפשרות תשתף גם יציאות אחרות, שעשויות לכלול שמע מהמיקרופון שמנותב דרך מיקסר."
+      "he": "כברירת מחדל משותפת רק יציאת השמע הראשית של המערכת. הפעלת האפשרות תשתף גם יציאות אחרות, שעשויות לכלול שמע מהמיקרופון שמנותב דרך מיקסר.",
+      "vi": "Khi tắt, chỉ chia sẻ âm thanh của thiết bị phát mặc định. Bật để thu cả các đầu ra khác, có thể gồm âm thanh micrô do phần mềm trộn âm chuyển tiếp."
     },
     "仅在控制端播放音频": {
       "zh-Hans": "仅在控制端播放音频",
@@ -18048,84 +17745,6 @@
       "he": "המכשיר המרוחק עדיין לא נותן אמון במכשיר הזה. בניהול המכשירים המהימנים יש להעתיק את פרטי הצימוד של המכשיר הזה, להוסיף אותם במכשיר המרוחק ולהתחבר שוב.",
       "vi": "Thiết bị từ xa chưa tin cậy thiết bị này. Trong “Quản lý thiết bị đáng tin cậy”, hãy sao chép thông tin ghép đôi của thiết bị này, thêm vào thiết bị từ xa rồi kết nối lại."
     },
-<<<<<<< db5712e7
-    "剪贴板文本未同步": {
-      "zh-Hans": "剪贴板文本未同步",
-      "en": "Clipboard text was not synced",
-      "ru": "Текст буфера обмена не синхронизирован",
-      "zh-Hant": "剪貼簿文字未同步",
-      "ja": "クリップボードのテキストを同期できませんでした",
-      "ko": "클립보드 텍스트가 동기화되지 않았습니다",
-      "de": "Zwischenablagetext nicht synchronisiert",
-      "fr": "Texte du presse-papiers non synchronisé",
-      "es": "Texto del portapapeles sin sincronizar",
-      "pt-BR": "Texto da área de transferência não sincronizado",
-      "tr": "Pano metni eşitlenmedi",
-      "he": "טקסט הלוח לא סונכרן",
-      "vi": "Văn bản clipboard chưa được đồng bộ"
-    },
-    "发送失败，请重新复制。": {
-      "zh-Hans": "发送失败，请重新复制。",
-      "en": "Send failed. Copy the text again.",
-      "ru": "Не удалось отправить. Скопируйте текст ещё раз.",
-      "zh-Hant": "傳送失敗，請重新複製。",
-      "ja": "送信に失敗しました。もう一度コピーしてください。",
-      "ko": "전송하지 못했습니다. 텍스트를 다시 복사하세요.",
-      "de": "Senden fehlgeschlagen. Kopieren Sie den Text erneut.",
-      "fr": "Échec de l’envoi. Copiez à nouveau le texte.",
-      "es": "Error al enviar. Vuelve a copiar el texto.",
-      "pt-BR": "Falha no envio. Copie o texto novamente.",
-      "tr": "Gönderilemedi. Metni yeniden kopyalayın.",
-      "he": "השליחה נכשלה. יש להעתיק שוב את הטקסט.",
-      "vi": "Gửi thất bại. Hãy sao chép lại văn bản."
-    },
-    "文本超过 4 MiB 的同步上限。": {
-      "zh-Hans": "文本超过 4 MiB 的同步上限。",
-      "en": "Text exceeds the 4 MiB sync limit.",
-      "ru": "Текст превышает лимит синхронизации в 4 МиБ.",
-      "zh-Hant": "文字超過 4 MiB 的同步上限。",
-      "ja": "テキストが同期の上限の 4 MiB を超えています。",
-      "ko": "텍스트가 동기화 한도인 4 MiB를 초과합니다.",
-      "de": "Der Text überschreitet das Synchronisierungslimit von 4 MiB.",
-      "fr": "Le texte dépasse la limite de synchronisation de 4 Mio.",
-      "es": "El texto supera el límite de sincronización de 4 MiB.",
-      "pt-BR": "O texto excede o limite de sincronização de 4 MiB.",
-      "tr": "Metin, 4 MiB eşitleme sınırını aşıyor.",
-      "he": "הטקסט חורג ממגבלת הסנכרון של 4 MiB.",
-      "vi": "Văn bản vượt quá giới hạn đồng bộ 4 MiB."
-    },
-    "对端单次最多接收 128 KiB 文本。": {
-      "zh-Hans": "对端单次最多接收 128 KiB 文本。",
-      "en": "The remote device accepts up to 128 KiB of text per copy.",
-      "ru": "Удалённое устройство принимает до 128 КиБ текста за раз.",
-      "zh-Hant": "遠端裝置每次最多接收 128 KiB 文字。",
-      "ja": "接続先が一度に受信できるテキストは 128 KiB までです。",
-      "ko": "원격 기기는 한 번에 최대 128 KiB의 텍스트를 받습니다.",
-      "de": "Das Zielgerät empfängt pro Kopiervorgang bis zu 128 KiB Text.",
-      "fr": "L’appareil distant accepte jusqu’à 128 Kio de texte par copie.",
-      "es": "El dispositivo remoto admite hasta 128 KiB de texto por copia.",
-      "pt-BR": "O dispositivo remoto aceita até 128 KiB de texto por cópia.",
-      "tr": "Uzak cihaz her kopyalamada en fazla 128 KiB metin alabilir.",
-      "he": "המכשיר המרוחק מקבל עד 128 KiB של טקסט בכל העתקה.",
-      "vi": "Thiết bị từ xa chỉ nhận tối đa 128 KiB văn bản mỗi lần sao chép."
-    },
-    "{0} 字节": {
-      "zh-Hans": "{0} 字节",
-      "en": "{0} bytes",
-      "ru": "{0} байт",
-      "zh-Hant": "{0} 位元組",
-      "ja": "{0} バイト",
-      "ko": "{0}바이트",
-      "de": "{0} Byte",
-      "fr": "{0} octets",
-      "es": "{0} bytes",
-      "pt-BR": "{0} bytes",
-      "tr": "{0} bayt",
-      "he": "{0} בתים",
-      "vi": "{0} byte"
-    },
-=======
->>>>>>> upstream-v1.7.11-2-20261215
     "Connect once to obtain a device ID before enabling unattended startup": {
       "zh-Hans": "请等待主界面显示本机 ID，再开启开机自启。",
       "en": "Wait for the device ID to appear in the main window, then enable startup.",
@@ -18348,7 +17967,8 @@
       "es": "Esta cuenta no tiene contraseña",
       "pt-BR": "Esta conta não tem senha",
       "tr": "Bu hesabın parolası yok",
-      "he": "לחשבון זה אין סיסמה"
+      "he": "לחשבון זה אין סיסמה",
+      "vi": "Tài khoản này chưa đặt mật khẩu"
     },
     "下次直接登录": {
       "zh-Hans": "下次直接登录",
@@ -20582,7 +20202,6 @@
       "es": "Copiar a este dispositivo",
       "pt-BR": "Copiar para este dispositivo",
       "tr": "Bu cihaza kopyala",
-<<<<<<< db5712e7
       "he": "העתקה למכשיר זה",
       "vi": "Sao chép vào máy này"
     },
@@ -20990,8 +20609,6 @@
       "tr": "{0} cihazına bağlanılamadı.",
       "he": "לא ניתן להתחבר אל {0}.",
       "vi": "Không kết nối được tới {0}."
-=======
-      "he": "העתקה למכשיר זה"
     },
     "信令服务器": {
       "zh-Hans": "信令服务器",
@@ -21005,11 +20622,12 @@
       "es": "Servidor de señalización",
       "pt-BR": "Servidor de sinalização",
       "tr": "Sinyal sunucusu",
-      "he": "שרת איתות"
+      "he": "שרת איתות",
+      "vi": "Máy chủ signaling"
     },
     "公共服务器": {
       "zh-Hans": "公共服务器",
-      "en": "Public server",
+      "en": "Default server",
       "ru": "Публичный сервер",
       "zh-Hant": "公共伺服器",
       "ja": "公開サーバー",
@@ -21019,7 +20637,8 @@
       "es": "Servidor público",
       "pt-BR": "Servidor público",
       "tr": "Genel sunucu",
-      "he": "שרת ציבורי"
+      "he": "שרת ציבורי",
+      "vi": "Máy chủ mặc định"
     },
     "管理": {
       "zh-Hans": "管理",
@@ -21030,10 +20649,11 @@
       "ko": "관리",
       "de": "Verwalten",
       "fr": "Gérer",
-      "es": "Gestionar",
+      "es": "Administrar",
       "pt-BR": "Gerenciar",
       "tr": "Yönet",
-      "he": "ניהול"
+      "he": "ניהול",
+      "vi": "Quản lý"
     },
     "名称（可选）": {
       "zh-Hans": "名称（可选）",
@@ -21047,7 +20667,8 @@
       "es": "Nombre (opcional)",
       "pt-BR": "Nome (opcional)",
       "tr": "Ad (isteğe bağlı)",
-      "he": "שם (אופציונלי)"
+      "he": "שם (אופציונלי)",
+      "vi": "Tên (không bắt buộc)"
     },
     "仅移除列表项，保留设备身份和历史记录。": {
       "zh-Hans": "仅移除列表项，保留设备身份和历史记录。",
@@ -21061,7 +20682,8 @@
       "es": "¿Quitar de la lista? Se conservarán el ID y el historial.",
       "pt-BR": "Remover da lista? O ID e o histórico serão mantidos.",
       "tr": "Yalnızca listeden kaldırılsın mı? Cihaz kimliği ve geçmiş korunur.",
-      "he": "להסיר מהרשימה בלבד? מזהה המכשיר וההיסטוריה יישמרו."
+      "he": "להסיר מהרשימה בלבד? מזהה המכשיר וההיסטוריה יישמרו.",
+      "vi": "Chỉ xóa khỏi danh sách? ID thiết bị và lịch sử vẫn được giữ lại."
     },
     "正在切换服务器…": {
       "zh-Hans": "正在切换服务器…",
@@ -21075,7 +20697,8 @@
       "es": "Cambiando de servidor…",
       "pt-BR": "Trocando de servidor…",
       "tr": "Sunucu değiştiriliyor…",
-      "he": "מתבצע מעבר שרת…"
+      "he": "מתבצע מעבר שרת…",
+      "vi": "Đang chuyển máy chủ…"
     },
     "请确认此服务器是否签发了旧 ID。仅在确认后使用旧 ID 登录。": {
       "zh-Hans": "请确认此服务器是否签发了旧 ID。仅在确认后使用旧 ID 登录。",
@@ -21089,7 +20712,8 @@
       "es": "Usa el ID anterior solo si lo emitió este servidor.",
       "pt-BR": "Use o ID anterior apenas se este servidor o emitiu.",
       "tr": "Önceki kimliği yalnızca bu sunucu verdiyse kullanın.",
-      "he": "יש להשתמש במזהה הקודם רק אם הונפק בשרת זה."
+      "he": "יש להשתמש במזהה הקודם רק אם הונפק בשרת זה.",
+      "vi": "Chỉ dùng ID cũ nếu chính máy chủ này đã cấp ID đó."
     },
     "使用旧 ID 登录": {
       "zh-Hans": "使用旧 ID 登录",
@@ -21103,7 +20727,8 @@
       "es": "Usar ID anterior",
       "pt-BR": "Usar ID anterior",
       "tr": "Önceki kimliği kullan",
-      "he": "שימוש במזהה הקודם"
+      "he": "שימוש במזהה הקודם",
+      "vi": "Dùng ID cũ"
     },
     "服务器证书无效或已过期": {
       "zh-Hans": "服务器证书无效或已过期",
@@ -21117,7 +20742,8 @@
       "es": "Certificado del servidor no válido o caducado",
       "pt-BR": "Certificado do servidor inválido ou expirado",
       "tr": "Sunucu sertifikası geçersiz veya süresi dolmuş",
-      "he": "אישור השרת אינו תקף או שפג תוקפו"
+      "he": "אישור השרת אינו תקף או שפג תוקפו",
+      "vi": "Chứng chỉ máy chủ không hợp lệ hoặc đã hết hạn"
     },
     "请先在原服务器完成密码修改。": {
       "zh-Hans": "请先在原服务器完成密码修改。",
@@ -21131,7 +20757,8 @@
       "es": "Completa el cambio de contraseña en el servidor original primero.",
       "pt-BR": "Conclua a alteração da senha no servidor original primeiro.",
       "tr": "Önce asıl sunucuda parola değişikliğini tamamlayın.",
-      "he": "תחילה יש לסיים את שינוי הסיסמה בשרת המקורי."
+      "he": "תחילה יש לסיים את שינוי הסיסמה בשרת המקורי.",
+      "vi": "Hãy hoàn tất việc đổi mật khẩu trên máy chủ cũ trước."
     },
     "翻转滚轮方向": {
       "zh-Hans": "翻转滚轮方向",
@@ -21145,7 +20772,8 @@
       "es": "Invertir desplazamiento",
       "pt-BR": "Inverter rolagem",
       "tr": "Kaydırma yönünü ters çevir",
-      "he": "היפוך כיוון הגלילה"
+      "he": "היפוך כיוון הגלילה",
+      "vi": "Đảo chiều cuộn"
     },
     "文件传输": {
       "zh-Hans": "文件传输",
@@ -21159,7 +20787,188 @@
       "es": "Transferencias de archivos",
       "pt-BR": "Transferências de arquivos",
       "tr": "Dosya aktarımları",
-      "he": "העברת קבצים"
+      "he": "העברת קבצים",
+      "vi": "Truyền tệp"
+    },
+    "刷新目录": {
+      "zh-Hans": "刷新目录",
+      "en": "Refresh folders",
+      "ru": "Обновить папки",
+      "zh-Hant": "重新整理目錄",
+      "ja": "フォルダーを更新",
+      "ko": "폴더 새로 고침",
+      "de": "Ordner aktualisieren",
+      "fr": "Actualiser les dossiers",
+      "es": "Actualizar carpetas",
+      "pt-BR": "Atualizar pastas",
+      "tr": "Klasörleri yenile",
+      "he": "רענון התיקיות",
+      "vi": "Làm mới thư mục"
+    },
+    "刷新双方目录": {
+      "zh-Hans": "刷新双方目录",
+      "en": "Refresh both folders",
+      "ru": "Refresh both folders",
+      "zh-Hant": "重新整理雙方目錄",
+      "ja": "Refresh both folders",
+      "ko": "Refresh both folders",
+      "de": "Refresh both folders",
+      "fr": "Refresh both folders",
+      "es": "Refresh both folders",
+      "pt-BR": "Refresh both folders",
+      "tr": "İki taraftaki klasörleri yenile",
+      "he": "רענון התיקיות בשני הצדדים",
+      "vi": "Làm mới thư mục hai bên"
+    },
+    "本机": {
+      "zh-Hans": "本机",
+      "en": "Local",
+      "ru": "Локальное устройство",
+      "zh-Hant": "本機",
+      "ja": "ローカル",
+      "ko": "로컬",
+      "de": "Lokal",
+      "fr": "Local",
+      "es": "Local",
+      "pt-BR": "Local",
+      "tr": "Yerel",
+      "he": "מקומי",
+      "vi": "Máy này"
+    },
+    "远端": {
+      "zh-Hans": "远端",
+      "en": "Remote",
+      "ru": "Удалённое устройство",
+      "zh-Hant": "遠端",
+      "ja": "リモート",
+      "ko": "원격",
+      "de": "Remote",
+      "fr": "Distant",
+      "es": "Remoto",
+      "pt-BR": "Remoto",
+      "tr": "Uzak",
+      "he": "מרוחק",
+      "vi": "Máy từ xa"
+    },
+    "按 Enter 打开路径": {
+      "zh-Hans": "按 Enter 打开路径",
+      "en": "Press Enter to open the path",
+      "ru": "Press Enter to open the path",
+      "zh-Hant": "按 Enter 開啟路徑",
+      "ja": "Press Enter to open the path",
+      "ko": "Press Enter to open the path",
+      "de": "Press Enter to open the path",
+      "fr": "Press Enter to open the path",
+      "es": "Press Enter to open the path",
+      "pt-BR": "Press Enter to open the path",
+      "tr": "Yolu açmak için Enter'a basın",
+      "he": "הקישו Enter כדי לפתוח את הנתיב",
+      "vi": "Nhấn Enter để mở đường dẫn"
+    },
+    "松手复制 · Esc 取消": {
+      "zh-Hans": "松手复制 · Esc 取消",
+      "en": "Release to copy · Esc to cancel",
+      "ru": "Release to copy · Esc to cancel",
+      "zh-Hant": "放開以複製 · Esc 取消",
+      "ja": "Release to copy · Esc to cancel",
+      "ko": "Release to copy · Esc to cancel",
+      "de": "Release to copy · Esc to cancel",
+      "fr": "Release to copy · Esc to cancel",
+      "es": "Release to copy · Esc to cancel",
+      "pt-BR": "Release to copy · Esc to cancel",
+      "tr": "Kopyalamak için bırakın · İptal için Esc",
+      "he": "שחררו כדי להעתיק · Esc לביטול",
+      "vi": "Thả để sao chép · Esc để hủy"
+    },
+    "选择文件，或拖到另一侧": {
+      "zh-Hans": "选择文件，或拖到另一侧",
+      "en": "Select files or drag to the other side",
+      "ru": "Select files or drag to the other side",
+      "zh-Hant": "選取檔案，或拖曳至另一側",
+      "ja": "Select files or drag to the other side",
+      "ko": "Select files or drag to the other side",
+      "de": "Select files or drag to the other side",
+      "fr": "Select files or drag to the other side",
+      "es": "Select files or drag to the other side",
+      "pt-BR": "Select files or drag to the other side",
+      "tr": "Dosyaları seçin veya diğer tarafa sürükleyin",
+      "he": "בחרו קבצים או גררו אותם לצד השני",
+      "vi": "Chọn tệp hoặc kéo sang phía bên kia"
+    },
+    "目标：": {
+      "zh-Hans": "目标：",
+      "en": "To: ",
+      "ru": "To: ",
+      "zh-Hant": "目標：",
+      "ja": "To: ",
+      "ko": "To: ",
+      "de": "To: ",
+      "fr": "To: ",
+      "es": "To: ",
+      "pt-BR": "To: ",
+      "tr": "Hedef: ",
+      "he": "אל: ",
+      "vi": "Đích: "
+    },
+    "取消选择": {
+      "zh-Hans": "取消选择",
+      "en": "Clear selection",
+      "ru": "Снять выделение",
+      "zh-Hant": "取消選取",
+      "ja": "選択を解除",
+      "ko": "선택 해제",
+      "de": "Auswahl aufheben",
+      "fr": "Désélectionner",
+      "es": "Borrar selección",
+      "pt-BR": "Limpar seleção",
+      "tr": "Seçimi temizle",
+      "he": "ניקוי הבחירה",
+      "vi": "Bỏ chọn"
+    },
+    "传输任务": {
+      "zh-Hans": "传输任务",
+      "en": "Transfers",
+      "ru": "Передачи",
+      "zh-Hant": "傳輸工作",
+      "ja": "転送タスク",
+      "ko": "전송 작업",
+      "de": "Übertragungen",
+      "fr": "Transferts",
+      "es": "Transferencias",
+      "pt-BR": "Transferências",
+      "tr": "Aktarımlar",
+      "he": "העברות",
+      "vi": "Tác vụ truyền"
+    },
+    "暂无任务": {
+      "zh-Hans": "暂无任务",
+      "en": "No tasks",
+      "ru": "Нет задач",
+      "zh-Hant": "暫無工作",
+      "ja": "タスクはありません",
+      "ko": "작업 없음",
+      "de": "Keine Aufgaben",
+      "fr": "Aucune tâche",
+      "es": "Sin tareas",
+      "pt-BR": "Nenhuma tarefa",
+      "tr": "Görev yok",
+      "he": "אין משימות",
+      "vi": "Chưa có tác vụ"
+    },
+    "暂无传输任务": {
+      "zh-Hans": "暂无传输任务",
+      "en": "No transfers yet",
+      "ru": "Нет передач",
+      "zh-Hant": "暫無傳輸工作",
+      "ja": "転送はありません",
+      "ko": "전송 작업 없음",
+      "de": "Keine Übertragungen",
+      "fr": "Aucun transfert",
+      "es": "Sin transferencias",
+      "pt-BR": "Nenhuma transferência",
+      "tr": "Henüz aktarım yok",
+      "he": "אין עדיין העברות",
+      "vi": "Chưa có tác vụ truyền"
     },
     "等待发送": {
       "zh-Hans": "等待发送",
@@ -21173,581 +20982,8 @@
       "es": "En cola",
       "pt-BR": "Na fila",
       "tr": "Sırada",
-      "he": "ממתין לשליחה"
-    },
-    "安装程序将安装 CrossDesk，并准备 Amyuni 虚拟显示驱动和 VB-Audio 的 VB-CABLE 虚拟声卡。已有驱动将直接复用。\n\nVB-CABLE 是捐赠软件，欢迎在 www.vb-cable.com 支持作者或购买许可。": {
-      "zh-Hans": "安装程序将安装 CrossDesk，并准备 Amyuni 虚拟显示驱动和 VB-Audio 的 VB-CABLE 虚拟声卡。已有驱动将直接复用。\n\nVB-CABLE 是捐赠软件，欢迎在 www.vb-cable.com 支持作者或购买许可。",
-      "en": "Setup will install CrossDesk and prepare the Amyuni virtual display driver and VB-Audio’s VB-CABLE virtual audio device. Existing drivers will be reused.\n\nVB-CABLE is donationware. To donate or buy a license, visit www.vb-cable.com.",
-      "ru": "Установщик установит CrossDesk и подготовит драйвер виртуального дисплея Amyuni и виртуальную звуковую карту VB-CABLE от VB-Audio. Установленные драйверы будут использованы повторно.\n\nVB-CABLE распространяется за пожертвования. Поддержать автора или купить лицензию можно на www.vb-cable.com.",
-      "zh-Hant": "安裝程式將安裝 CrossDesk，並準備 Amyuni 虛擬顯示驅動程式和 VB-Audio 的 VB-CABLE 虛擬音效卡。將沿用現有的驅動程式。\n\nVB-CABLE 是捐贈軟體，歡迎至 www.vb-cable.com 支援作者或購買授權。",
-      "ja": "CrossDesk をインストールし、Amyuni 仮想ディスプレイドライバーと VB-Audio の VB-CABLE 仮想オーディオデバイスを準備します。既存のドライバーはそのまま使用します。\n\nVB-CABLE は寄付ウェアです。寄付やライセンスの購入は www.vb-cable.com から行えます。",
-      "ko": "CrossDesk를 설치하고 Amyuni 가상 디스플레이 드라이버와 VB-Audio의 VB-CABLE 가상 오디오 장치를 준비합니다. 이미 설치된 드라이버는 그대로 사용합니다.\n\nVB-CABLE은 기부 방식으로 제공됩니다. www.vb-cable.com에서 기부하거나 라이선스를 구매할 수 있습니다.",
-      "de": "Das Setup installiert CrossDesk und richtet den virtuellen Anzeigetreiber von Amyuni und das virtuelle Audiogerät VB-CABLE von VB-Audio ein. Vorhandene Treiber werden weiterverwendet.\n\nVB-CABLE ist Donationware. Auf www.vb-cable.com können Sie spenden oder eine Lizenz kaufen.",
-      "fr": "Le programme installe CrossDesk et prépare le pilote d’affichage virtuel Amyuni et le périphérique audio virtuel VB-CABLE de VB-Audio. Les pilotes déjà installés seront réutilisés.\n\nVB-CABLE est financé par des dons. Pour faire un don ou acheter une licence, consultez www.vb-cable.com.",
-      "es": "Se instalará CrossDesk y se prepararán el controlador de pantalla virtual Amyuni y el dispositivo de audio virtual VB-CABLE de VB-Audio. Se reutilizarán los controladores existentes.\n\nVB-CABLE se financia con donaciones. Puede donar o comprar una licencia en www.vb-cable.com.",
-      "pt-BR": "O instalador instalará o CrossDesk e preparará o driver de vídeo virtual da Amyuni e o dispositivo de áudio virtual VB-CABLE da VB-Audio. Os drivers existentes serão reutilizados.\n\nO VB-CABLE é mantido por doações. Para doar ou comprar uma licença, acesse www.vb-cable.com.",
-      "tr": "Kurulum, CrossDesk’i yükleyecek ve Amyuni sanal ekran sürücüsü ile VB-Audio’nun VB-CABLE sanal ses aygıtını hazırlayacak. Yüklü sürücüler yeniden kullanılacak.\n\nVB-CABLE bağışlarla desteklenir. Bağış yapmak veya lisans satın almak için www.vb-cable.com adresini ziyaret edin.",
-      "he": "תוכנית ההתקנה תתקין את CrossDesk ותכין את מנהל ההתקן של הצג הווירטואלי של Amyuni ואת התקן השמע הווירטואלי VB-CABLE של VB-Audio. מנהלי התקנים קיימים ישמשו גם בהתקנה זו.\n\n‏VB-CABLE נתמך בתרומות. לתרומה או לרכישת רישיון בקרו באתר www.vb-cable.com."
-    },
-    "CrossDesk 需要 Windows 10 或更高版本。": {
-      "zh-Hans": "CrossDesk 需要 Windows 10 或更高版本。",
-      "en": "CrossDesk requires Windows 10 or later.",
-      "ru": "Для CrossDesk требуется Windows 10 или более новая версия.",
-      "zh-Hant": "CrossDesk 需要 Windows 10 或更新版本。",
-      "ja": "CrossDesk には Windows 10 以降が必要です。",
-      "ko": "CrossDesk에는 Windows 10 이상이 필요합니다.",
-      "de": "CrossDesk erfordert Windows 10 oder höher.",
-      "fr": "CrossDesk nécessite Windows 10 ou une version ultérieure.",
-      "es": "CrossDesk requiere Windows 10 o posterior.",
-      "pt-BR": "O CrossDesk requer o Windows 10 ou posterior.",
-      "tr": "CrossDesk için Windows 10 veya üzeri gerekir.",
-      "he": "לשימוש ב־CrossDesk נדרשת מערכת Windows 10 ואילך."
-    },
-    "请在 32 位 Windows 上使用 CrossDesk x86 安装包。": {
-      "zh-Hans": "请在 32 位 Windows 上使用 CrossDesk x86 安装包。",
-      "en": "For 32-bit Windows, use the CrossDesk x86 installer.",
-      "ru": "Для 32-разрядной Windows используйте установщик CrossDesk x86.",
-      "zh-Hant": "32 位元 Windows 請使用 CrossDesk x86 安裝程式。",
-      "ja": "32 ビット版 Windows では CrossDesk x86 インストーラーを使用してください。",
-      "ko": "32비트 Windows에서는 CrossDesk x86 설치 프로그램을 사용하세요.",
-      "de": "Verwenden Sie unter 32-Bit-Windows das Installationsprogramm für CrossDesk x86.",
-      "fr": "Pour Windows 32 bits, utilisez le programme d’installation de CrossDesk x86.",
-      "es": "En Windows de 32 bits, use el instalador de CrossDesk x86.",
-      "pt-BR": "No Windows de 32 bits, use o instalador do CrossDesk x86.",
-      "tr": "32 bit Windows için CrossDesk x86 yükleyicisini kullanın.",
-      "he": "ב־Windows של 32 סיביות השתמשו בתוכנית ההתקנה של CrossDesk x86."
-    },
-    "CrossDesk 正在运行。是否关闭并继续安装？": {
-      "zh-Hans": "CrossDesk 正在运行。是否关闭并继续安装？",
-      "en": "CrossDesk is running. Close it and continue installing?",
-      "ru": "CrossDesk запущен. Закрыть его и продолжить установку?",
-      "zh-Hant": "CrossDesk 正在執行。要關閉並繼續安裝嗎？",
-      "ja": "CrossDesk が実行中です。終了してインストールを続けますか？",
-      "ko": "CrossDesk가 실행 중입니다. 종료하고 설치를 계속하시겠습니까?",
-      "de": "CrossDesk wird ausgeführt. Möchten Sie es schließen und die Installation fortsetzen?",
-      "fr": "CrossDesk est en cours d’exécution. Le fermer et poursuivre l’installation ?",
-      "es": "CrossDesk está en ejecución. ¿Desea cerrarlo y continuar con la instalación?",
-      "pt-BR": "O CrossDesk está em execução. Deseja fechá-lo e continuar a instalação?",
-      "tr": "CrossDesk çalışıyor. Kapatıp kuruluma devam etmek istiyor musunuz?",
-      "he": "‏CrossDesk פועל. לסגור אותו ולהמשיך בהתקנה?"
-    },
-    "CrossDesk 正在运行。是否关闭并继续卸载？": {
-      "zh-Hans": "CrossDesk 正在运行。是否关闭并继续卸载？",
-      "en": "CrossDesk is running. Close it and continue uninstalling?",
-      "ru": "CrossDesk запущен. Закрыть его и продолжить удаление?",
-      "zh-Hant": "CrossDesk 正在執行。要關閉並繼續解除安裝嗎？",
-      "ja": "CrossDesk が実行中です。終了してアンインストールを続けますか？",
-      "ko": "CrossDesk가 실행 중입니다. 종료하고 제거를 계속하시겠습니까?",
-      "de": "CrossDesk wird ausgeführt. Möchten Sie es schließen und die Deinstallation fortsetzen?",
-      "fr": "CrossDesk est en cours d’exécution. Le fermer et poursuivre la désinstallation ?",
-      "es": "CrossDesk está en ejecución. ¿Desea cerrarlo y continuar con la desinstalación?",
-      "pt-BR": "O CrossDesk está em execução. Deseja fechá-lo e continuar a desinstalação?",
-      "tr": "CrossDesk çalışıyor. Kapatıp kaldırma işlemine devam etmek istiyor musunuz?",
-      "he": "‏CrossDesk פועל. לסגור אותו ולהמשיך בהסרה?"
-    },
-    "下次打开 CrossDesk 时会重试迁移开机自启设置。": {
-      "zh-Hans": "下次打开 CrossDesk 时会重试迁移开机自启设置。",
-      "en": "CrossDesk will retry migrating auto-start settings the next time you open it.",
-      "ru": "При следующем запуске CrossDesk повторит перенос настроек автозапуска.",
-      "zh-Hant": "下次開啟 CrossDesk 時會再次嘗試移轉自動啟動設定。",
-      "ja": "次回の起動時に CrossDesk は自動起動設定の移行を再試行します。",
-      "ko": "다음에 CrossDesk를 열 때 자동 시작 설정 이전을 다시 시도합니다.",
-      "de": "CrossDesk versucht beim nächsten Start erneut, die Autostarteinstellungen zu übernehmen.",
-      "fr": "À sa prochaine ouverture, CrossDesk réessaiera de transférer les paramètres de démarrage automatique.",
-      "es": "CrossDesk volverá a intentar migrar los ajustes de inicio automático la próxima vez que lo abra.",
-      "pt-BR": "O CrossDesk tentará migrar as configurações de inicialização automática novamente na próxima vez que for aberto.",
-      "tr": "CrossDesk bir sonraki açılışta otomatik başlatma ayarlarını aktarmayı yeniden deneyecek.",
-      "he": "בפתיחה הבאה של CrossDesk ייעשה ניסיון נוסף להעביר את הגדרות ההפעלה האוטומטית."
-    },
-    "未能移除 CrossDesk 开机自启设置。请在任务计划程序中删除残留的 CrossDesk Autostart 任务。": {
-      "zh-Hans": "未能移除 CrossDesk 开机自启设置。请在任务计划程序中删除残留的 CrossDesk Autostart 任务。",
-      "en": "Could not disable CrossDesk auto-start. Remove any remaining CrossDesk Autostart tasks in Task Scheduler.",
-      "ru": "Не удалось отключить автозапуск CrossDesk. Удалите оставшиеся задачи CrossDesk Autostart в планировщике заданий.",
-      "zh-Hant": "無法移除 CrossDesk 自動啟動設定。請在工作排程器中刪除剩餘的 CrossDesk Autostart 工作。",
-      "ja": "CrossDesk の自動起動を無効にできませんでした。タスク スケジューラで残っている CrossDesk Autostart タスクを削除してください。",
-      "ko": "CrossDesk 자동 시작을 해제하지 못했습니다. 작업 스케줄러에서 남아 있는 CrossDesk Autostart 작업을 삭제하세요.",
-      "de": "Der Autostart von CrossDesk konnte nicht deaktiviert werden. Entfernen Sie verbleibende Aufgaben namens „CrossDesk Autostart“ in der Aufgabenplanung.",
-      "fr": "Impossible de désactiver le démarrage automatique de CrossDesk. Supprimez les tâches CrossDesk Autostart restantes dans le Planificateur de tâches.",
-      "es": "No se pudo desactivar el inicio automático de CrossDesk. Elimine las tareas CrossDesk Autostart restantes en el Programador de tareas.",
-      "pt-BR": "Não foi possível desativar a inicialização automática do CrossDesk. Remova as tarefas CrossDesk Autostart restantes no Agendador de Tarefas.",
-      "tr": "CrossDesk’in otomatik başlatılması devre dışı bırakılamadı. Görev Zamanlayıcı’da kalan CrossDesk Autostart görevlerini silin.",
-      "he": "לא ניתן היה לבטל את ההפעלה האוטומטית של CrossDesk. מחקו את משימות CrossDesk Autostart שנותרו במתזמן המשימות."
-    },
-    "默认保留本地数据，供重新安装时使用。": {
-      "zh-Hans": "默认保留本地数据，供重新安装时使用。",
-      "en": "Local data is kept by default for future installations.",
-      "ru": "По умолчанию данные сохраняются для повторной установки.",
-      "zh-Hant": "預設保留本機資料供重新安裝時使用。",
-      "ja": "再インストールに備えて、既定ではローカルデータを保持します。",
-      "ko": "기본적으로 재설치를 위해 로컬 데이터를 보관합니다.",
-      "de": "Lokale Daten bleiben für eine Neuinstallation standardmäßig erhalten.",
-      "fr": "Par défaut, les données locales sont conservées pour une réinstallation.",
-      "es": "Por defecto se conservan los datos locales para futuras instalaciones.",
-      "pt-BR": "Por padrão, os dados locais são mantidos para reinstalação.",
-      "tr": "Yerel veriler yeniden kurulum için varsayılan olarak saklanır.",
-      "he": "כברירת מחדל הנתונים המקומיים נשמרים להתקנה חוזרת."
-    },
-    "同时删除 CrossDesk 本地数据": {
-      "zh-Hans": "同时删除 CrossDesk 本地数据",
-      "en": "Also delete local CrossDesk data",
-      "ru": "Также удалить локальные данные CrossDesk",
-      "zh-Hant": "同時刪除 CrossDesk 本機資料",
-      "ja": "CrossDesk のローカルデータも削除する",
-      "ko": "CrossDesk 로컬 데이터도 삭제",
-      "de": "Lokale CrossDesk-Daten ebenfalls löschen",
-      "fr": "Supprimer aussi les données locales de CrossDesk",
-      "es": "Eliminar también los datos locales de CrossDesk",
-      "pt-BR": "Excluir também os dados locais do CrossDesk",
-      "tr": "CrossDesk’in yerel verilerini de sil",
-      "he": "מחיקת הנתונים המקומיים של CrossDesk גם כן"
-    },
-    "删除本机设备 ID、保存的密码、可信设备、当前用户的设置和连接记录，以及应用和服务日志。删除后无法恢复。": {
-      "zh-Hans": "删除本机设备 ID、保存的密码、可信设备、当前用户的设置和连接记录，以及应用和服务日志。删除后无法恢复。",
-      "en": "This deletes this device’s ID, saved passwords, trusted devices, the current user’s settings and connection history, and application and service logs. This cannot be undone.",
-      "ru": "Будут удалены ID этого устройства, сохранённые пароли, список доверенных устройств, настройки и история подключений текущего пользователя, а также журналы приложения и службы. Восстановить эти данные нельзя.",
-      "zh-Hant": "將刪除本機裝置 ID、已儲存的密碼、受信任的裝置、目前使用者的設定和連線記錄，以及應用程式和服務記錄。刪除後無法復原。",
-      "ja": "このデバイスの ID、保存したパスワード、信頼済みデバイス、現在のユーザーの設定と接続履歴、アプリとサービスのログを削除します。この操作は元に戻せません。",
-      "ko": "이 기기의 ID, 저장된 비밀번호, 신뢰할 수 있는 기기 목록, 현재 사용자의 설정과 연결 기록, 앱 및 서비스 로그가 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
-      "de": "Damit werden die ID dieses Geräts, gespeicherte Passwörter, vertrauenswürdige Geräte, Einstellungen und Verbindungsverlauf des aktuellen Benutzers sowie Anwendungs- und Dienstprotokolle gelöscht. Dies kann nicht rückgängig gemacht werden.",
-      "fr": "Cette option supprime l’ID de cet appareil, les mots de passe enregistrés, les appareils de confiance, les paramètres et l’historique des connexions de l’utilisateur actuel, ainsi que les journaux de l’application et du service. Cette action est irréversible.",
-      "es": "Se eliminarán el ID de este dispositivo, las contraseñas guardadas, los dispositivos de confianza, los ajustes y el historial de conexiones del usuario actual y los registros de la aplicación y del servicio. Esta acción no se puede deshacer.",
-      "pt-BR": "Isso exclui o ID deste dispositivo, as senhas salvas, os dispositivos confiáveis, as configurações e o histórico de conexões do usuário atual e os logs do aplicativo e do serviço. Essa ação não pode ser desfeita.",
-      "tr": "Bu aygıtın kimliği, kayıtlı parolalar, güvenilen aygıtlar, geçerli kullanıcının ayarları ve bağlantı geçmişi ile uygulama ve hizmet günlükleri silinecek. Bu işlem geri alınamaz.",
-      "he": "יימחקו מזהה המכשיר הזה, הסיסמאות השמורות, המכשירים המהימנים, ההגדרות והיסטוריית החיבורים של המשתמש הנוכחי ויומני היישום והשירות. לא ניתן לבטל פעולה זו."
-    },
-    "未能清除全部 CrossDesk 数据。请关闭占用这些文件的程序，然后重新运行卸载。": {
-      "zh-Hans": "未能清除全部 CrossDesk 数据。请关闭占用这些文件的程序，然后重新运行卸载。",
-      "en": "Some CrossDesk data could not be deleted. Close programs using these files and run the uninstaller again.",
-      "ru": "Не удалось удалить все данные CrossDesk. Закройте программы, использующие эти файлы, и повторите удаление.",
-      "zh-Hant": "無法清除所有 CrossDesk 資料。請關閉使用這些檔案的程式，再次執行解除安裝。",
-      "ja": "一部の CrossDesk データを削除できませんでした。ファイルを使用中のプログラムを閉じて、もう一度アンインストールしてください。",
-      "ko": "일부 CrossDesk 데이터를 삭제하지 못했습니다. 파일을 사용 중인 프로그램을 닫고 제거를 다시 실행하세요.",
-      "de": "Einige CrossDesk-Daten konnten nicht gelöscht werden. Schließen Sie Programme, die diese Dateien verwenden, und wiederholen Sie die Deinstallation.",
-      "fr": "Impossible de supprimer toutes les données de CrossDesk. Fermez les programmes utilisant ces fichiers et relancez la désinstallation.",
-      "es": "No se pudieron eliminar todos los datos de CrossDesk. Cierre los programas que usan estos archivos y vuelva a ejecutar el desinstalador.",
-      "pt-BR": "Não foi possível excluir todos os dados do CrossDesk. Feche os programas que usam esses arquivos e execute o desinstalador novamente.",
-      "tr": "Bazı CrossDesk verileri silinemedi. Bu dosyaları kullanan programları kapatıp kaldırma işlemini yeniden başlatın.",
-      "he": "לא ניתן היה למחוק את כל נתוני CrossDesk. סגרו תוכניות שמשתמשות בקבצים האלה והפעילו שוב את תוכנית ההסרה."
-    },
-    "正在准备 {0} 驱动": {
-      "zh-Hans": "正在准备 {0} 驱动",
-      "en": "Preparing the {0} driver",
-      "ru": "Подготовка драйвера {0}",
-      "zh-Hant": "正在準備 {0} 驅動程式",
-      "ja": "{0} ドライバーを準備しています",
-      "ko": "{0} 드라이버 준비 중",
-      "de": "Treiber für {0} wird vorbereitet",
-      "fr": "Préparation du pilote {0}",
-      "es": "Preparando el controlador de {0}",
-      "pt-BR": "Preparando o driver de {0}",
-      "tr": "{0} sürücüsü hazırlanıyor",
-      "he": "מכין את מנהל ההתקן של {0}"
-    },
-    "{0} 驱动已安装，等待 Windows 完成设备初始化（3010）。": {
-      "zh-Hans": "{0} 驱动已安装，等待 Windows 完成设备初始化（3010）。",
-      "en": "The {0} driver is installed. Waiting for Windows to initialize the device (3010).",
-      "ru": "Драйвер {0} установлен. Ожидание инициализации устройства в Windows (3010).",
-      "zh-Hant": "已安裝 {0} 驅動程式，正在等候 Windows 完成裝置初始化（3010）。",
-      "ja": "{0} ドライバーをインストールしました。Windows によるデバイスの初期化を待っています (3010)。",
-      "ko": "{0} 드라이버가 설치되었습니다. Windows에서 장치를 초기화하기를 기다리는 중입니다(3010).",
-      "de": "Der Treiber für {0} ist installiert. Warten auf die Geräteinitialisierung durch Windows (3010).",
-      "fr": "Le pilote {0} est installé. En attente de l’initialisation du périphérique par Windows (3010).",
-      "es": "Se instaló el controlador de {0}. Esperando a que Windows inicialice el dispositivo (3010).",
-      "pt-BR": "O driver de {0} foi instalado. Aguardando o Windows inicializar o dispositivo (3010).",
-      "tr": "{0} sürücüsü yüklendi. Windows’un aygıtı başlatması bekleniyor (3010).",
-      "he": "מנהל ההתקן של {0} הותקן. ממתין לאתחול ההתקן על ידי Windows ‏(3010)."
-    },
-    "{0} 旧驱动尚未完成卸载，本次已暂缓安装（3017）。": {
-      "zh-Hans": "{0} 旧驱动尚未完成卸载，本次已暂缓安装（3017）。",
-      "en": "Installation of {0} was deferred because the previous driver is still being removed (3017).",
-      "ru": "Установка {0} отложена до завершения удаления старого драйвера (3017).",
-      "zh-Hant": "舊版 {0} 驅動程式尚未移除完畢，已暫緩安裝（3017）。",
-      "ja": "以前の {0} ドライバーを削除中のため、インストールを延期しました (3017)。",
-      "ko": "기존 {0} 드라이버가 아직 제거 중이므로 설치를 연기했습니다(3017).",
-      "de": "Die Installation von {0} wurde verschoben, da der alte Treiber noch entfernt wird (3017).",
-      "fr": "Installation de {0} reportée, car la suppression de l’ancien pilote est en cours (3017).",
-      "es": "Se pospuso la instalación de {0} porque aún se está quitando el controlador anterior (3017).",
-      "pt-BR": "A instalação de {0} foi adiada porque o driver anterior ainda está sendo removido (3017).",
-      "tr": "Önceki sürücü hâlâ kaldırıldığı için {0} kurulumu ertelendi (3017).",
-      "he": "התקנת {0} נדחתה כי הסרת מנהל ההתקן הקודם טרם הסתיימה (3017)."
-    },
-    "{0} 驱动准备失败（错误码 {1}）。": {
-      "zh-Hans": "{0} 驱动准备失败（错误码 {1}）。",
-      "en": "Could not prepare the {0} driver (error {1}).",
-      "ru": "Не удалось подготовить драйвер {0} (ошибка {1}).",
-      "zh-Hant": "無法準備 {0} 驅動程式（錯誤碼 {1}）。",
-      "ja": "{0} ドライバーの準備に失敗しました (エラー {1})。",
-      "ko": "{0} 드라이버를 준비하지 못했습니다(오류 {1}).",
-      "de": "Der Treiber für {0} konnte nicht vorbereitet werden (Fehler {1}).",
-      "fr": "Impossible de préparer le pilote {0} (erreur {1}).",
-      "es": "No se pudo preparar el controlador de {0} (error {1}).",
-      "pt-BR": "Não foi possível preparar o driver de {0} (erro {1}).",
-      "tr": "{0} sürücüsü hazırlanamadı (hata {1}).",
-      "he": "לא ניתן היה להכין את מנהל ההתקן של {0} (שגיאה {1})."
-    },
-    "CrossDesk 将继续安装。可以重新运行安装包重试。": {
-      "zh-Hans": "CrossDesk 将继续安装。可以重新运行安装包重试。",
-      "en": "CrossDesk setup will continue. Run the installer again to retry.",
-      "ru": "Установка CrossDesk продолжится. Для повторной попытки снова запустите установщик.",
-      "zh-Hant": "將繼續安裝 CrossDesk。可重新執行安裝程式再試一次。",
-      "ja": "CrossDesk のインストールを続行します。再試行するにはインストーラーを再度実行してください。",
-      "ko": "CrossDesk 설치를 계속합니다. 다시 시도하려면 설치 프로그램을 다시 실행하세요.",
-      "de": "Die Installation von CrossDesk wird fortgesetzt. Starten Sie das Installationsprogramm erneut, um es noch einmal zu versuchen.",
-      "fr": "L’installation de CrossDesk va se poursuivre. Relancez le programme d’installation pour réessayer.",
-      "es": "La instalación de CrossDesk continuará. Vuelva a ejecutar el instalador para reintentarlo.",
-      "pt-BR": "A instalação do CrossDesk continuará. Execute o instalador novamente para tentar de novo.",
-      "tr": "CrossDesk kurulumu devam edecek. Yeniden denemek için yükleyiciyi tekrar çalıştırın.",
-      "he": "התקנת CrossDesk תימשך. כדי לנסות שוב, הפעילו מחדש את תוכנית ההתקנה."
-    },
-    "{0} 驱动已安装。": {
-      "zh-Hans": "{0} 驱动已安装。",
-      "en": "The {0} driver is installed.",
-      "ru": "Драйвер {0} установлен.",
-      "zh-Hant": "已安裝 {0} 驅動程式。",
-      "ja": "{0} ドライバーをインストールしました。",
-      "ko": "{0} 드라이버가 설치되었습니다.",
-      "de": "Der Treiber für {0} ist installiert.",
-      "fr": "Le pilote {0} est installé.",
-      "es": "Se ha instalado el controlador de {0}.",
-      "pt-BR": "O driver de {0} foi instalado.",
-      "tr": "{0} sürücüsü yüklendi.",
-      "he": "מנהל ההתקן של {0} הותקן."
-    },
-    "无法记录 usbmmidd 的待卸载状态，已保留驱动。": {
-      "zh-Hans": "无法记录 usbmmidd 的待卸载状态，已保留驱动。",
-      "en": "Could not record pending removal of usbmmidd. The driver was left in place.",
-      "ru": "Не удалось отметить usbmmidd для удаления. Драйвер сохранён.",
-      "zh-Hant": "無法記錄 usbmmidd 待移除狀態，已保留驅動程式。",
-      "ja": "usbmmidd の削除予定を記録できないため、ドライバーを残しました。",
-      "ko": "usbmmidd 제거 대기 상태를 기록할 수 없어 드라이버를 유지했습니다.",
-      "de": "Die ausstehende Entfernung von usbmmidd konnte nicht vermerkt werden. Der Treiber bleibt installiert.",
-      "fr": "Impossible d’enregistrer la suppression prévue d’usbmmidd. Le pilote a été conservé.",
-      "es": "No se pudo registrar la eliminación pendiente de usbmmidd. Se conservó el controlador.",
-      "pt-BR": "Não foi possível registrar a remoção pendente de usbmmidd. O driver foi mantido.",
-      "tr": "usbmmidd kaldırma isteği kaydedilemedi. Sürücü korundu.",
-      "he": "לא ניתן היה לסמן את usbmmidd להסרה. מנהל ההתקן נשאר במקומו."
-    },
-    "正在移除 CrossDesk 安装的 usbmmidd 虚拟显示驱动": {
-      "zh-Hans": "正在移除 CrossDesk 安装的 usbmmidd 虚拟显示驱动",
-      "en": "Removing the usbmmidd virtual display driver installed by CrossDesk",
-      "ru": "Удаление драйвера виртуального дисплея usbmmidd, установленного CrossDesk",
-      "zh-Hant": "正在移除 CrossDesk 安裝的 usbmmidd 虛擬顯示驅動程式",
-      "ja": "CrossDesk がインストールした usbmmidd 仮想ディスプレイドライバーを削除しています",
-      "ko": "CrossDesk가 설치한 usbmmidd 가상 디스플레이 드라이버 제거 중",
-      "de": "Der von CrossDesk installierte virtuelle Anzeigetreiber usbmmidd wird entfernt",
-      "fr": "Suppression du pilote d’affichage virtuel usbmmidd installé par CrossDesk",
-      "es": "Quitando el controlador de pantalla virtual usbmmidd instalado por CrossDesk",
-      "pt-BR": "Removendo o driver de vídeo virtual usbmmidd instalado pelo CrossDesk",
-      "tr": "CrossDesk tarafından yüklenen usbmmidd sanal ekran sürücüsü kaldırılıyor",
-      "he": "מסיר את מנהל התקן הצג הווירטואלי usbmmidd שהותקן על ידי CrossDesk"
-    },
-    "移除 usbmmidd 驱动需要重启，已保留安装标记。": {
-      "zh-Hans": "移除 usbmmidd 驱动需要重启，已保留安装标记。",
-      "en": "Removing usbmmidd requires a restart. Its installation marker was kept.",
-      "ru": "Для удаления usbmmidd требуется перезагрузка. Отметка об установке сохранена.",
-      "zh-Hant": "移除 usbmmidd 需要重新啟動，已保留安裝標記。",
-      "ja": "usbmmidd の削除には再起動が必要です。インストール済みの記録を保持しました。",
-      "ko": "usbmmidd를 제거하려면 다시 시작해야 합니다. 설치 기록을 유지했습니다.",
-      "de": "Zum Entfernen von usbmmidd ist ein Neustart erforderlich. Die Installationsmarkierung bleibt erhalten.",
-      "fr": "Un redémarrage est nécessaire pour supprimer usbmmidd. Le marqueur d’installation a été conservé.",
-      "es": "Se requiere reiniciar para quitar usbmmidd. Se conservó la marca de instalación.",
-      "pt-BR": "É necessário reiniciar para remover o usbmmidd. O marcador de instalação foi mantido.",
-      "tr": "usbmmidd sürücüsünü kaldırmak için yeniden başlatma gerekiyor. Kurulum kaydı korundu.",
-      "he": "הסרת usbmmidd דורשת הפעלה מחדש. סימון ההתקנה נשמר."
-    },
-    "移除 usbmmidd 返回 {0}，已保留安装标记。若设备仍在，请在设备管理器中移除“USB Mobile Monitor Virtual Display”。": {
-      "zh-Hans": "移除 usbmmidd 返回 {0}，已保留安装标记。若设备仍在，请在设备管理器中移除“USB Mobile Monitor Virtual Display”。",
-      "en": "Removing usbmmidd returned {0}. Its installation marker was kept. If “USB Mobile Monitor Virtual Display” remains, remove it in Device Manager.",
-      "ru": "Удаление usbmmidd вернуло код {0}. Отметка об установке сохранена. Если «USB Mobile Monitor Virtual Display» остался, удалите его в диспетчере устройств.",
-      "zh-Hant": "移除 usbmmidd 傳回 {0}，已保留安裝標記。若裝置仍存在，請在裝置管理員中移除「USB Mobile Monitor Virtual Display」。",
-      "ja": "usbmmidd の削除結果は {0} です。インストール記録を保持しました。「USB Mobile Monitor Virtual Display」が残っている場合はデバイス マネージャーで削除してください。",
-      "ko": "usbmmidd 제거 결과는 {0}입니다. 설치 기록을 유지했습니다. 장치 관리자에 ‘USB Mobile Monitor Virtual Display’가 남아 있으면 제거하세요.",
-      "de": "Das Entfernen von usbmmidd ergab Code {0}. Die Installationsmarkierung bleibt erhalten. Entfernen Sie „USB Mobile Monitor Virtual Display“ im Geräte-Manager, falls es noch vorhanden ist.",
-      "fr": "La suppression d’usbmmidd a renvoyé le code {0}. Le marqueur d’installation a été conservé. Si « USB Mobile Monitor Virtual Display » est toujours présent, supprimez-le dans le Gestionnaire de périphériques.",
-      "es": "La eliminación de usbmmidd devolvió el código {0}. Se conservó la marca de instalación. Si aún aparece «USB Mobile Monitor Virtual Display», quítelo en el Administrador de dispositivos.",
-      "pt-BR": "A remoção do usbmmidd retornou {0}. O marcador de instalação foi mantido. Se “USB Mobile Monitor Virtual Display” ainda aparecer, remova-o no Gerenciador de Dispositivos.",
-      "tr": "usbmmidd kaldırma işlemi {0} kodunu döndürdü. Kurulum kaydı korundu. “USB Mobile Monitor Virtual Display” hâlâ görünüyorsa Aygıt Yöneticisi’nden kaldırın.",
-      "he": "הסרת usbmmidd החזירה קוד {0}. סימון ההתקנה נשמר. אם ההתקן USB Mobile Monitor Virtual Display עדיין מופיע, הסירו אותו במנהל ההתקנים."
-    },
-    "无法确认 usbmmidd 已移除（查询返回 {0}），已保留安装标记。": {
-      "zh-Hans": "无法确认 usbmmidd 已移除（查询返回 {0}），已保留安装标记。",
-      "en": "Could not confirm removal of usbmmidd (query returned {0}). Its installation marker was kept.",
-      "ru": "Не удалось подтвердить удаление usbmmidd (код запроса {0}). Отметка об установке сохранена.",
-      "zh-Hant": "無法確認已移除 usbmmidd（查詢傳回 {0}），已保留安裝標記。",
-      "ja": "usbmmidd の削除を確認できませんでした (照会結果 {0})。インストール記録を保持しました。",
-      "ko": "usbmmidd 제거를 확인할 수 없습니다(조회 결과 {0}). 설치 기록을 유지했습니다.",
-      "de": "Die Entfernung von usbmmidd konnte nicht bestätigt werden (Abfragecode {0}). Die Installationsmarkierung bleibt erhalten.",
-      "fr": "Impossible de confirmer la suppression d’usbmmidd (code de requête {0}). Le marqueur d’installation a été conservé.",
-      "es": "No se pudo confirmar la eliminación de usbmmidd (consulta con código {0}). Se conservó la marca de instalación.",
-      "pt-BR": "Não foi possível confirmar a remoção do usbmmidd (consulta retornou {0}). O marcador de instalação foi mantido.",
-      "tr": "usbmmidd sürücüsünün kaldırıldığı doğrulanamadı (sorgu sonucu {0}). Kurulum kaydı korundu.",
-      "he": "לא ניתן היה לאמת את הסרת usbmmidd (קוד שאילתה {0}). סימון ההתקנה נשמר."
-    },
-    "正在停止 CrossDesk 服务": {
-      "zh-Hans": "正在停止 CrossDesk 服务",
-      "en": "Stopping the CrossDesk service",
-      "ru": "Остановка службы CrossDesk",
-      "zh-Hant": "正在停止 CrossDesk 服務",
-      "ja": "CrossDesk サービスを停止しています",
-      "ko": "CrossDesk 서비스 중지 중",
-      "de": "CrossDesk-Dienst wird beendet",
-      "fr": "Arrêt du service CrossDesk",
-      "es": "Deteniendo el servicio de CrossDesk",
-      "pt-BR": "Parando o serviço do CrossDesk",
-      "tr": "CrossDesk hizmeti durduruluyor",
-      "he": "עוצר את שירות CrossDesk"
-    },
-    "无法停止 CrossDesk 服务。": {
-      "zh-Hans": "无法停止 CrossDesk 服务。",
-      "en": "Could not stop the CrossDesk service.",
-      "ru": "Не удалось остановить службу CrossDesk.",
-      "zh-Hant": "無法停止 CrossDesk 服務。",
-      "ja": "CrossDesk サービスを停止できませんでした。",
-      "ko": "CrossDesk 서비스를 중지하지 못했습니다.",
-      "de": "Der CrossDesk-Dienst konnte nicht beendet werden.",
-      "fr": "Impossible d’arrêter le service CrossDesk.",
-      "es": "No se pudo detener el servicio de CrossDesk.",
-      "pt-BR": "Não foi possível parar o serviço do CrossDesk.",
-      "tr": "CrossDesk hizmeti durdurulamadı.",
-      "he": "לא ניתן היה לעצור את שירות CrossDesk."
-    },
-    "正在注册 CrossDesk 服务": {
-      "zh-Hans": "正在注册 CrossDesk 服务",
-      "en": "Registering the CrossDesk service",
-      "ru": "Регистрация службы CrossDesk",
-      "zh-Hant": "正在註冊 CrossDesk 服務",
-      "ja": "CrossDesk サービスを登録しています",
-      "ko": "CrossDesk 서비스 등록 중",
-      "de": "CrossDesk-Dienst wird registriert",
-      "fr": "Enregistrement du service CrossDesk",
-      "es": "Registrando el servicio de CrossDesk",
-      "pt-BR": "Registrando o serviço do CrossDesk",
-      "tr": "CrossDesk hizmeti kaydediliyor",
-      "he": "רושם את שירות CrossDesk"
-    },
-    "CrossDesk 服务已注册。": {
-      "zh-Hans": "CrossDesk 服务已注册。",
-      "en": "The CrossDesk service has been registered.",
-      "ru": "Служба CrossDesk зарегистрирована.",
-      "zh-Hant": "已註冊 CrossDesk 服務。",
-      "ja": "CrossDesk サービスを登録しました。",
-      "ko": "CrossDesk 서비스가 등록되었습니다.",
-      "de": "Der CrossDesk-Dienst wurde registriert.",
-      "fr": "Le service CrossDesk a été enregistré.",
-      "es": "Se ha registrado el servicio de CrossDesk.",
-      "pt-BR": "O serviço do CrossDesk foi registrado.",
-      "tr": "CrossDesk hizmeti kaydedildi.",
-      "he": "שירות CrossDesk נרשם."
-    },
-    "无法启动服务注册程序 crossdesk_service.exe。请检查安装文件和系统拦截记录。": {
-      "zh-Hans": "无法启动服务注册程序 crossdesk_service.exe。请检查安装文件和系统拦截记录。",
-      "en": "Could not start crossdesk_service.exe to register the service. Check the installation files and whether Windows blocked the program.",
-      "ru": "Не удалось запустить crossdesk_service.exe для регистрации службы. Проверьте файлы установки и журнал блокировок Windows.",
-      "zh-Hant": "無法啟動 crossdesk_service.exe 來註冊服務。請檢查安裝檔案和系統封鎖記錄。",
-      "ja": "サービス登録用の crossdesk_service.exe を起動できませんでした。インストールファイルと Windows のブロック履歴を確認してください。",
-      "ko": "서비스를 등록할 crossdesk_service.exe를 시작하지 못했습니다. 설치 파일과 Windows 차단 기록을 확인하세요.",
-      "de": "crossdesk_service.exe konnte zur Dienstregistrierung nicht gestartet werden. Prüfen Sie die Installationsdateien und ob Windows das Programm blockiert hat.",
-      "fr": "Impossible de lancer crossdesk_service.exe pour enregistrer le service. Vérifiez les fichiers d’installation et si Windows a bloqué le programme.",
-      "es": "No se pudo iniciar crossdesk_service.exe para registrar el servicio. Compruebe los archivos de instalación y si Windows bloqueó el programa.",
-      "pt-BR": "Não foi possível iniciar crossdesk_service.exe para registrar o serviço. Verifique os arquivos de instalação e se o Windows bloqueou o programa.",
-      "tr": "Hizmeti kaydetmek için crossdesk_service.exe başlatılamadı. Kurulum dosyalarını ve Windows’un programı engelleyip engellemediğini kontrol edin.",
-      "he": "לא ניתן היה להפעיל את crossdesk_service.exe לרישום השירות. בדקו את קובצי ההתקנה ואם Windows חסם את התוכנית."
-    },
-    "CrossDesk 服务注册失败（退出码 {0}）。请查看安装详情或日志文件": {
-      "zh-Hans": "CrossDesk 服务注册失败（退出码 {0}）。请查看安装详情或日志文件",
-      "en": "Could not register the CrossDesk service (exit code {0}). See the installation details or the following log file.",
-      "ru": "Не удалось зарегистрировать службу CrossDesk (код выхода {0}). См. сведения об установке или следующий файл журнала.",
-      "zh-Hant": "CrossDesk 服務註冊失敗（結束代碼 {0}）。請查看安裝詳細資料或下列記錄檔。",
-      "ja": "CrossDesk サービスを登録できませんでした (終了コード {0})。インストールの詳細または次のログを確認してください。",
-      "ko": "CrossDesk 서비스 등록에 실패했습니다(종료 코드 {0}). 설치 세부 정보 또는 다음 로그 파일을 확인하세요.",
-      "de": "Die Registrierung des CrossDesk-Dienstes ist fehlgeschlagen (Exitcode {0}). Prüfen Sie die Installationsdetails oder die folgende Protokolldatei.",
-      "fr": "Échec de l’enregistrement du service CrossDesk (code de sortie {0}). Consultez les détails de l’installation ou le fichier journal suivant.",
-      "es": "No se pudo registrar el servicio de CrossDesk (código de salida {0}). Consulte los detalles de la instalación o el siguiente registro.",
-      "pt-BR": "Falha ao registrar o serviço do CrossDesk (código de saída {0}). Consulte os detalhes da instalação ou o arquivo de log a seguir.",
-      "tr": "CrossDesk hizmeti kaydedilemedi (çıkış kodu {0}). Kurulum ayrıntılarına veya aşağıdaki günlük dosyasına bakın.",
-      "he": "רישום שירות CrossDesk נכשל (קוד יציאה {0}). בדקו את פרטי ההתקנה או את קובץ היומן הבא."
-    },
-    "安装包缺少 CrossDesk 服务文件。": {
-      "zh-Hans": "安装包缺少 CrossDesk 服务文件。",
-      "en": "The installer is missing CrossDesk service files.",
-      "ru": "В установочном пакете отсутствуют файлы службы CrossDesk.",
-      "zh-Hant": "安裝程式缺少 CrossDesk 服務檔案。",
-      "ja": "インストーラーに CrossDesk サービスのファイルがありません。",
-      "ko": "설치 패키지에 CrossDesk 서비스 파일이 없습니다.",
-      "de": "Im Installationspaket fehlen Dateien für den CrossDesk-Dienst.",
-      "fr": "Des fichiers du service CrossDesk manquent dans le programme d’installation.",
-      "es": "Faltan archivos del servicio de CrossDesk en el instalador.",
-      "pt-BR": "Faltam arquivos do serviço do CrossDesk no instalador.",
-      "tr": "Kurulum paketinde CrossDesk hizmet dosyaları eksik.",
-      "he": "חסרים בתוכנית ההתקנה קבצים של שירות CrossDesk."
-    },
-    "正在移除 CrossDesk 服务": {
-      "zh-Hans": "正在移除 CrossDesk 服务",
-      "en": "Removing the CrossDesk service",
-      "ru": "Удаление службы CrossDesk",
-      "zh-Hant": "正在移除 CrossDesk 服務",
-      "ja": "CrossDesk サービスを削除しています",
-      "ko": "CrossDesk 서비스 제거 중",
-      "de": "CrossDesk-Dienst wird entfernt",
-      "fr": "Suppression du service CrossDesk",
-      "es": "Quitando el servicio de CrossDesk",
-      "pt-BR": "Removendo o serviço do CrossDesk",
-      "tr": "CrossDesk hizmeti kaldırılıyor",
-      "he": "מסיר את שירות CrossDesk"
-    },
-    "无法移除 CrossDesk 服务。": {
-      "zh-Hans": "无法移除 CrossDesk 服务。",
-      "en": "Could not remove the CrossDesk service.",
-      "ru": "Не удалось удалить службу CrossDesk.",
-      "zh-Hant": "無法移除 CrossDesk 服務。",
-      "ja": "CrossDesk サービスを削除できませんでした。",
-      "ko": "CrossDesk 서비스를 제거하지 못했습니다.",
-      "de": "Der CrossDesk-Dienst konnte nicht entfernt werden.",
-      "fr": "Impossible de supprimer le service CrossDesk.",
-      "es": "No se pudo quitar el servicio de CrossDesk.",
-      "pt-BR": "Não foi possível remover o serviço do CrossDesk.",
-      "tr": "CrossDesk hizmeti kaldırılamadı.",
-      "he": "לא ניתן היה להסיר את שירות CrossDesk."
-    },
-    "服务升级未完成。": {
-      "zh-Hans": "服务升级未完成。",
-      "en": "The service upgrade did not complete.",
-      "ru": "Обновление службы не завершено.",
-      "zh-Hant": "服務升級未完成。",
-      "ja": "サービスの更新が完了しませんでした。",
-      "ko": "서비스 업그레이드가 완료되지 않았습니다.",
-      "de": "Das Dienstupdate wurde nicht abgeschlossen.",
-      "fr": "La mise à niveau du service n’a pas abouti.",
-      "es": "No se completó la actualización del servicio.",
-      "pt-BR": "A atualização do serviço não foi concluída.",
-      "tr": "Hizmet yükseltmesi tamamlanmadı.",
-      "he": "שדרוג השירות לא הושלם."
-    },
-    "CrossDesk 服务修复": {
-      "zh-Hans": "CrossDesk 服务修复",
-      "en": "Repair CrossDesk Service",
-      "ru": "Восстановление службы CrossDesk",
-      "zh-Hant": "修復 CrossDesk 服務",
-      "ja": "CrossDesk サービスの修復",
-      "ko": "CrossDesk 서비스 복구",
-      "de": "CrossDesk-Dienst reparieren",
-      "fr": "Réparer le service CrossDesk",
-      "es": "Reparar el servicio de CrossDesk",
-      "pt-BR": "Reparar o serviço do CrossDesk",
-      "tr": "CrossDesk Hizmetini Onar",
-      "he": "תיקון שירות CrossDesk"
-    },
-    "请从开始菜单打开“{0}”，并允许管理员授权。也可以双击以下文件。": {
-      "zh-Hans": "请从开始菜单打开“{0}”，并允许管理员授权。也可以双击以下文件。",
-      "en": "Open “{0}” from the Start menu and approve the administrator prompt. You can also double-click the following file.",
-      "ru": "Откройте «{0}» в меню «Пуск» и разрешите запуск от имени администратора. Можно также дважды щёлкнуть следующий файл.",
-      "zh-Hant": "請從開始功能表開啟「{0}」，並允許系統管理員權限。也可以按兩下下列檔案。",
-      "ja": "スタートメニューから「{0}」を開き、管理者権限を許可してください。次のファイルをダブルクリックすることもできます。",
-      "ko": "시작 메뉴에서 ‘{0}’을 열고 관리자 권한 요청을 승인하세요. 다음 파일을 두 번 클릭해도 됩니다.",
-      "de": "Öffnen Sie „{0}“ im Startmenü und bestätigen Sie die Administratorabfrage. Sie können auch auf die folgende Datei doppelklicken.",
-      "fr": "Ouvrez « {0} » dans le menu Démarrer et acceptez la demande de droits d’administrateur. Vous pouvez aussi double-cliquer sur le fichier suivant.",
-      "es": "Abra «{0}» en el menú Inicio y conceda permisos de administrador. También puede hacer doble clic en el siguiente archivo.",
-      "pt-BR": "Abra “{0}” no menu Iniciar e conceda permissão de administrador. Você também pode clicar duas vezes no arquivo a seguir.",
-      "tr": "Başlat menüsünden “{0}” seçeneğini açın ve yönetici izni isteğini onaylayın. Aşağıdaki dosyaya çift tıklayabilirsiniz.",
-      "he": "פתחו את ״{0}״ מתפריט התחל ואשרו את בקשת הרשאות מנהל המערכת. אפשר גם ללחוץ פעמיים על הקובץ הבא."
-    },
-    "正在修复 CrossDesk 服务。请允许 Windows 的管理员权限请求，当前远控连接会短暂中断。": {
-      "zh-Hans": "正在修复 CrossDesk 服务。请允许 Windows 的管理员权限请求，当前远控连接会短暂中断。",
-      "en": "Repairing the CrossDesk service. Approve the Windows administrator prompt. Remote sessions will be interrupted briefly.",
-      "ru": "Восстановление службы CrossDesk. Подтвердите запрос прав администратора Windows. Удалённые сеансы ненадолго прервутся.",
-      "zh-Hant": "正在修復 CrossDesk 服務。請允許 Windows 的系統管理員權限要求，遠端連線將短暫中斷。",
-      "ja": "CrossDesk サービスを修復しています。Windows の管理者権限の要求を許可してください。リモート接続が一時的に中断されます。",
-      "ko": "CrossDesk 서비스를 복구합니다. Windows 관리자 권한 요청을 승인하세요. 원격 연결이 잠시 끊어집니다.",
-      "de": "Der CrossDesk-Dienst wird repariert. Bestätigen Sie die Windows-Administratorabfrage. Remotesitzungen werden kurz unterbrochen.",
-      "fr": "Réparation du service CrossDesk. Accordez les droits d’administrateur demandés par Windows. Les sessions à distance seront brièvement interrompues.",
-      "es": "Reparando el servicio de CrossDesk. Acepte la solicitud de permisos de administrador de Windows. Las sesiones remotas se interrumpirán brevemente.",
-      "pt-BR": "Reparando o serviço do CrossDesk. Aceite a solicitação de permissão de administrador do Windows. As sessões remotas serão interrompidas por instantes.",
-      "tr": "CrossDesk hizmeti onarılıyor. Windows’un yönetici izni isteğini onaylayın. Uzak bağlantılar kısa süreliğine kesilecek.",
-      "he": "מתקן את שירות CrossDesk. אשרו את בקשת הרשאות מנהל המערכת של Windows. החיבורים המרוחקים יופסקו לזמן קצר."
-    },
-    "正在校验服务版本。若已开启开机自启，还会校验无人值守宿主，最多约两分钟。": {
-      "zh-Hans": "正在校验服务版本。若已开启开机自启，还会校验无人值守宿主，最多约两分钟。",
-      "en": "Checking the service version. If Auto Start is enabled, the unattended host check may take up to two minutes.",
-      "ru": "Проверяется версия службы. При включённом автозапуске проверка хоста для неконтролируемого доступа может занять до двух минут.",
-      "zh-Hant": "正在驗證服務版本。若已開啟開機自動啟動，還會驗證無人值守主機，最多約兩分鐘。",
-      "ja": "サービスのバージョンを確認しています。自動起動が有効な場合、無人アクセス用ホストの確認に最大 2 分ほどかかります。",
-      "ko": "서비스 버전을 확인하고 있습니다. 자동 시작이 켜져 있으면 무인 액세스 호스트 확인에 최대 2분이 걸릴 수 있습니다.",
-      "de": "Die Dienstversion wird geprüft. Bei aktiviertem Autostart kann die Prüfung des Hosts für unbeaufsichtigten Zugriff bis zu zwei Minuten dauern.",
-      "fr": "Vérification de la version du service. Si le démarrage automatique est activé, la vérification de l’hôte sans surveillance peut prendre jusqu’à deux minutes.",
-      "es": "Comprobando la versión del servicio. Si el inicio automático está activado, la comprobación del host de acceso desatendido puede tardar hasta dos minutos.",
-      "pt-BR": "Verificando a versão do serviço. Se a inicialização automática estiver ativada, a verificação do host de acesso não assistido pode levar até dois minutos.",
-      "tr": "Hizmet sürümü denetleniyor. Otomatik başlatma açıksa gözetimsiz erişim ana bilgisayarının denetlenmesi iki dakika kadar sürebilir.",
-      "he": "גרסת השירות נבדקת. אם ההפעלה האוטומטית מופעלת, בדיקת המארח לגישה ללא השגחה עשויה להימשך עד שתי דקות."
-    },
-    "服务修复和版本校验已完成。现在可以重新连接。": {
-      "zh-Hans": "服务修复和版本校验已完成。现在可以重新连接。",
-      "en": "Service repair and version checks are complete. You can reconnect now.",
-      "ru": "Служба восстановлена, версии проверены. Можно подключиться снова.",
-      "zh-Hant": "服務修復和版本驗證已完成。現在可以重新連線。",
-      "ja": "サービスの修復とバージョンの確認が完了しました。再接続できます。",
-      "ko": "서비스 복구와 버전 확인이 완료되었습니다. 이제 다시 연결할 수 있습니다.",
-      "de": "Dienstreparatur und Versionsprüfung sind abgeschlossen. Sie können die Verbindung wiederherstellen.",
-      "fr": "Le service est réparé et les versions sont vérifiées. Vous pouvez vous reconnecter.",
-      "es": "Se reparó el servicio y se verificaron las versiones. Ya puede volver a conectarse.",
-      "pt-BR": "O serviço foi reparado e as versões foram verificadas. Já é possível se reconectar.",
-      "tr": "Hizmet onarımı ve sürüm doğrulaması tamamlandı. Artık yeniden bağlanabilirsiniz.",
-      "he": "תיקון השירות ובדיקת הגרסאות הושלמו. אפשר להתחבר מחדש."
-    },
-    "安装文件缺失。请将完整安装包覆盖安装到原目录后重试。": {
-      "zh-Hans": "安装文件缺失。请将完整安装包覆盖安装到原目录后重试。",
-      "en": "Installation files are missing. Reinstall the full package in the original folder and try again.",
-      "ru": "Отсутствуют файлы установки. Установите полный пакет в исходную папку и повторите попытку.",
-      "zh-Hant": "缺少安裝檔案。請將完整安裝套件重新安裝到原資料夾後再試。",
-      "ja": "インストールファイルが不足しています。完全版を元のフォルダーに再インストールしてから、もう一度お試しください。",
-      "ko": "설치 파일이 없습니다. 전체 패키지를 원래 폴더에 다시 설치한 후 재시도하세요.",
-      "de": "Installationsdateien fehlen. Installieren Sie das vollständige Paket erneut im ursprünglichen Ordner und versuchen Sie es noch einmal.",
-      "fr": "Des fichiers d’installation sont manquants. Réinstallez le paquet complet dans le dossier d’origine et réessayez.",
-      "es": "Faltan archivos de instalación. Vuelva a instalar el paquete completo en la carpeta original e inténtelo de nuevo.",
-      "pt-BR": "Faltam arquivos de instalação. Reinstale o pacote completo na pasta original e tente novamente.",
-      "tr": "Kurulum dosyaları eksik. Tam paketi ilk kurulum klasörüne yeniden yükleyip tekrar deneyin.",
-      "he": "חסרים קובצי התקנה. התקינו מחדש את החבילה המלאה בתיקייה המקורית ונסו שוב."
-    },
-    "服务修复未完成。若取消了管理员授权，请重新运行。若已授权仍失败，请将完整安装包覆盖安装到原目录。": {
-      "zh-Hans": "服务修复未完成。若取消了管理员授权，请重新运行。若已授权仍失败，请将完整安装包覆盖安装到原目录。",
-      "en": "Repair failed. If you denied administrator permission, run this tool again. Otherwise, reinstall the full package in the original folder.",
-      "ru": "Восстановление не удалось. Если вы отклонили запрос прав администратора, запустите средство ещё раз. В противном случае установите полный пакет в исходную папку.",
-      "zh-Hant": "服務修復失敗。若取消了系統管理員授權，請重新執行。若已授權仍失敗，請將完整安裝套件重新安裝到原資料夾。",
-      "ja": "修復できませんでした。管理者権限を許可しなかった場合はもう一度実行してください。それ以外の場合は完全版を元のフォルダーに再インストールしてください。",
-      "ko": "복구에 실패했습니다. 관리자 권한을 거부한 경우 다시 실행하세요. 그 외에는 전체 패키지를 원래 폴더에 다시 설치하세요.",
-      "de": "Reparatur fehlgeschlagen. Falls Sie Administratorrechte abgelehnt haben, starten Sie das Tool erneut. Andernfalls installieren Sie das vollständige Paket erneut im ursprünglichen Ordner.",
-      "fr": "Échec de la réparation. Si vous avez refusé les droits d’administrateur, relancez cet outil. Sinon, réinstallez le paquet complet dans le dossier d’origine.",
-      "es": "Error de reparación. Si denegó los permisos de administrador, ejecute esta herramienta de nuevo. Si no, reinstale el paquete completo en la carpeta original.",
-      "pt-BR": "Falha no reparo. Se você negou a permissão de administrador, execute a ferramenta novamente. Caso contrário, reinstale o pacote completo na pasta original.",
-      "tr": "Onarım başarısız oldu. Yönetici iznini reddettiyseniz aracı yeniden çalıştırın. Aksi hâlde tam paketi ilk kurulum klasörüne yeniden yükleyin.",
-      "he": "התיקון נכשל. אם דחיתם את בקשת הרשאות מנהל המערכת, הפעילו שוב את הכלי. אחרת התקינו מחדש את החבילה המלאה בתיקייה המקורית."
-    },
-    "校验未通过，请查看上方原因。": {
-      "zh-Hans": "校验未通过，请查看上方原因。",
-      "en": "Verification failed. Check the reason above.",
-      "ru": "Проверка не пройдена. См. причину выше.",
-      "zh-Hant": "驗證失敗，請查看上方原因。",
-      "ja": "確認に失敗しました。上記の原因を確認してください。",
-      "ko": "확인에 실패했습니다. 위의 원인을 확인하세요.",
-      "de": "Überprüfung fehlgeschlagen. Siehe Ursache oben.",
-      "fr": "La vérification a échoué. Consultez la raison ci-dessus.",
-      "es": "La verificación falló. Consulte la causa anterior.",
-      "pt-BR": "A verificação falhou. Veja o motivo acima.",
-      "tr": "Doğrulama başarısız oldu. Yukarıdaki nedeni kontrol edin.",
-      "he": "האימות נכשל. בדקו את הסיבה לעיל."
-    },
-    "如果版本不匹配或校验超时，请将完整安装包覆盖安装到原目录。": {
-      "zh-Hans": "如果版本不匹配或校验超时，请将完整安装包覆盖安装到原目录。",
-      "en": "If the versions differ or verification times out, reinstall the full package in the original folder.",
-      "ru": "Если версии не совпадают или время проверки истекло, установите полный пакет в исходную папку.",
-      "zh-Hant": "若版本不符或驗證逾時，請將完整安裝套件重新安裝到原資料夾。",
-      "ja": "バージョンが一致しない場合や確認がタイムアウトした場合は、完全版を元のフォルダーに再インストールしてください。",
-      "ko": "버전이 다르거나 확인 시간이 초과되면 전체 패키지를 원래 폴더에 다시 설치하세요.",
-      "de": "Bei abweichenden Versionen oder einer Zeitüberschreitung installieren Sie das vollständige Paket erneut im ursprünglichen Ordner.",
-      "fr": "Si les versions diffèrent ou si le délai de vérification est dépassé, réinstallez le paquet complet dans le dossier d’origine.",
-      "es": "Si las versiones no coinciden o se agota el tiempo de verificación, reinstale el paquete completo en la carpeta original.",
-      "pt-BR": "Se as versões forem diferentes ou o tempo de verificação se esgotar, reinstale o pacote completo na pasta original.",
-      "tr": "Sürümler eşleşmiyorsa veya doğrulama zaman aşımına uğrarsa tam paketi ilk kurulum klasörüne yeniden yükleyin.",
-      "he": "אם הגרסאות שונות או שזמן האימות הקצוב חלף, התקינו מחדש את החבילה המלאה בתיקייה המקורית."
+      "he": "ממתין לשליחה",
+      "vi": "Đang chờ gửi"
     },
     "下次连接时请勾选「保存密码」，才能使用锁屏密码。": {
       "zh-Hans": "下次连接时请勾选「保存密码」，才能使用锁屏密码。",
@@ -21761,7 +20997,8 @@
       "es": "La próxima vez que te conectes, selecciona «Guardar contraseña» para usar la contraseña de desbloqueo.",
       "pt-BR": "Na próxima conexão, selecione “Salvar senha” para usar a senha de desbloqueio.",
       "tr": "Kilit ekranı parolasını kullanmak için bir sonraki bağlantıda “Parolayı kaydet” seçeneğini işaretleyin.",
-      "he": "כדי להשתמש בסיסמת מסך הנעילה, יש לבחור באפשרות „שמירת הסיסמה” בחיבור הבא."
+      "he": "כדי להשתמש בסיסמת מסך הנעילה, יש לבחור באפשרות „שמירת הסיסמה” בחיבור הבא.",
+      "vi": "Hãy chọn “Lưu mật khẩu” ở lần kết nối tiếp theo để dùng mật khẩu màn hình khóa."
     },
     "远端文件": {
       "zh-Hans": "远端文件",
@@ -21775,7 +21012,8 @@
       "es": "Archivos remotos",
       "pt-BR": "Arquivos remotos",
       "tr": "Uzak dosyalar",
-      "he": "קבצים מרוחקים"
+      "he": "קבצים מרוחקים",
+      "vi": "Tệp trên máy từ xa"
     },
     "下载": {
       "zh-Hans": "下载",
@@ -21789,7 +21027,8 @@
       "es": "Descargar",
       "pt-BR": "Baixar",
       "tr": "İndir",
-      "he": "הורדה"
+      "he": "הורדה",
+      "vi": "Tải xuống"
     },
     "磁盘": {
       "zh-Hans": "磁盘",
@@ -21803,7 +21042,23 @@
       "es": "Unidades",
       "pt-BR": "Unidades",
       "tr": "Sürücüler",
-      "he": "כוננים"
+      "he": "כוננים",
+      "vi": "Ổ đĩa"
+    },
+    "显示隐藏项": {
+      "zh-Hans": "显示隐藏项",
+      "en": "Show hidden files",
+      "ru": "Показать скрытые элементы",
+      "zh-Hant": "顯示隱藏項目",
+      "ja": "隠し項目を表示",
+      "ko": "숨김 항목 표시",
+      "de": "Versteckte Elemente anzeigen",
+      "fr": "Afficher les éléments masqués",
+      "es": "Mostrar elementos ocultos",
+      "pt-BR": "Mostrar itens ocultos",
+      "tr": "Gizli dosyaları göster",
+      "he": "הצגת קבצים מוסתרים",
+      "vi": "Hiện mục ẩn"
     },
     "上级目录": {
       "zh-Hans": "上级目录",
@@ -21817,7 +21072,8 @@
       "es": "Subir",
       "pt-BR": "Subir",
       "tr": "Üst klasör",
-      "he": "תיקיית אב"
+      "he": "תיקיית אב",
+      "vi": "Lên trên"
     },
     "刷新": {
       "zh-Hans": "刷新",
@@ -21831,7 +21087,8 @@
       "es": "Actualizar",
       "pt-BR": "Atualizar",
       "tr": "Yenile",
-      "he": "רענון"
+      "he": "רענון",
+      "vi": "Làm mới"
     },
     "空文件夹": {
       "zh-Hans": "空文件夹",
@@ -21845,7 +21102,8 @@
       "es": "Carpeta vacía",
       "pt-BR": "Pasta vazia",
       "tr": "Boş klasör",
-      "he": "תיקייה ריקה"
+      "he": "תיקייה ריקה",
+      "vi": "Thư mục trống"
     },
     "主目录": {
       "zh-Hans": "主目录",
@@ -21859,7 +21117,8 @@
       "es": "Inicio",
       "pt-BR": "Início",
       "tr": "Ana klasör",
-      "he": "תיקיית הבית"
+      "he": "תיקיית הבית",
+      "vi": "Thư mục chính"
     },
     "远端不支持文件浏览，请从电脑发送文件。": {
       "zh-Hans": "远端不支持文件浏览，请从电脑发送文件。",
@@ -21873,7 +21132,8 @@
       "es": "No se pueden explorar los archivos remotos. Envíelos desde el ordenador.",
       "pt-BR": "Não é possível navegar pelos arquivos remotos. Envie-os pelo computador.",
       "tr": "Uzak dosyalara göz atılamıyor. Dosyaları bilgisayardan gönderin.",
-      "he": "לא ניתן לעיין בקבצים מרחוק. יש לשלוח את הקבצים מהמחשב."
+      "he": "לא ניתן לעיין בקבצים מרחוק. יש לשלוח את הקבצים מהמחשב.",
+      "vi": "Không thể duyệt tệp trên máy từ xa. Hãy gửi tệp từ máy tính."
     },
     "下载失败，请重试": {
       "zh-Hans": "下载失败，请重试",
@@ -21887,7 +21147,8 @@
       "es": "Error al descargar. Inténtelo de nuevo.",
       "pt-BR": "Falha no download. Tente de novo.",
       "tr": "İndirme başarısız oldu. Tekrar deneyin.",
-      "he": "ההורדה נכשלה. יש לנסות שוב."
+      "he": "ההורדה נכשלה. יש לנסות שוב.",
+      "vi": "Tải xuống thất bại, hãy thử lại."
     },
     "传输记录": {
       "zh-Hans": "传输记录",
@@ -21901,7 +21162,8 @@
       "es": "Historial de transferencias",
       "pt-BR": "Histórico de transferências",
       "tr": "Aktarım geçmişi",
-      "he": "היסטוריית העברות"
+      "he": "היסטוריית העברות",
+      "vi": "Lịch sử truyền tệp"
     },
     "暂无传输记录": {
       "zh-Hans": "暂无传输记录",
@@ -21915,7 +21177,8 @@
       "es": "Aún no hay transferencias",
       "pt-BR": "Nenhuma transferência ainda",
       "tr": "Henüz aktarım yok",
-      "he": "עדיין אין העברות"
+      "he": "עדיין אין העברות",
+      "vi": "Chưa có lượt truyền tệp nào"
     },
     "已选 {0} 项": {
       "zh-Hans": "已选 {0} 项",
@@ -21929,8 +21192,8 @@
       "es": "Selección: {0}",
       "pt-BR": "Seleção: {0}",
       "tr": "{0} seçildi",
-      "he": "נבחרו {0}"
->>>>>>> upstream-v1.7.11-2-20261215
+      "he": "נבחרו {0}",
+      "vi": "Đã chọn {0}"
     }
   },
   "desktop": {
@@ -22646,7 +21909,8 @@
     "控制端",
     "被控端",
     "采集方式",
-<<<<<<< db5712e7
+    "翻转滚轮方向",
+    "此账号未设置密码",
     "，降序",
     "，升序",
     "，点击按降序排列",
@@ -22728,10 +21992,6 @@
     "本机 → 远端",
     "CrossDesk 连接进行中时，视频编码格式、强制中继连接、自托管配置、网络代理、文件接收保存路径、开机自启和启用守护进程无法更改。如需更改，请断开所有连接；如果只能通过 CrossDesk 访问本机，请改用其他远程工具。",
     "开启“开机自启”会把本机 ID 交给后台服务，并断开当前的 CrossDesk 连接，因此连接期间无法开启。"
-=======
-    "翻转滚轮方向",
-    "此账号未设置密码"
->>>>>>> upstream-v1.7.11-2-20261215
   ],
   "platforms": {
     "desktop": [
@@ -23244,7 +22504,6 @@
       "可信设备",
       "仅允许可信设备控制",
       "管理可信设备",
-      "管理",
       "可添加的已连接设备",
       "信任此设备",
       "移除信任",
@@ -23589,7 +22848,6 @@
       "到期或次数用完后失效，可随时撤销。",
       "控制端",
       "被控端",
-<<<<<<< db5712e7
       "远端设备",
       "正在读取目录…",
       " 项",
@@ -23649,8 +22907,7 @@
       "{0} 收到的唤醒请求过多。请稍等一分钟再试。",
       "{0} 未能发送唤醒信号。",
       "{0} 上的 CrossDesk 版本不支持唤醒其他设备。请先更新。",
-      "无法连接到 {0}。"
-=======
+      "无法连接到 {0}。",
       "信令服务器",
       "公共服务器",
       "管理",
@@ -23663,7 +22920,6 @@
       "连接失败",
       "服务器证书无效或已过期",
       "请先在原服务器完成密码修改。"
->>>>>>> upstream-v1.7.11-2-20261215
     ],
     "android": [
       "主题模式",
@@ -25031,7 +24287,6 @@
       "连接超时，请确认设备在线",
       "操作失败，请检查连接参数或重新连接",
       "已发送 Ctrl+Alt+Del",
-      "已完成",
       "全部设备",
       "分组",
       "修改名称",
@@ -25057,7 +24312,6 @@
       "删除分组",
       "组内设备和连接记录将保留。",
       "保存失败，请重试",
-      "重试",
       "正在确认设备状态…",
       "对端未响应，请确认设备在线后重试。",
       "正在建立远程连接",
@@ -25167,50 +24421,5 @@
       "暂无传输记录",
       "已选 {0} 项"
     ]
-  },
-  "installer": {
-    "WelcomeDrivers": "安装程序将安装 CrossDesk，并准备 Amyuni 虚拟显示驱动和 VB-Audio 的 VB-CABLE 虚拟声卡。已有驱动将直接复用。\n\nVB-CABLE 是捐赠软件，欢迎在 www.vb-cable.com 支持作者或购买许可。",
-    "WindowsVersion": "CrossDesk 需要 Windows 10 或更高版本。",
-    "UseX86": "请在 32 位 Windows 上使用 CrossDesk x86 安装包。",
-    "CloseToInstall": "CrossDesk 正在运行。是否关闭并继续安装？",
-    "CloseToUninstall": "CrossDesk 正在运行。是否关闭并继续卸载？",
-    "RetryAutostart": "下次打开 CrossDesk 时会重试迁移开机自启设置。",
-    "RemoveAutostartFailed": "未能移除 CrossDesk 开机自启设置。请在任务计划程序中删除残留的 CrossDesk Autostart 任务。",
-    "KeepData": "默认保留本地数据，供重新安装时使用。",
-    "PurgeData": "同时删除 CrossDesk 本地数据",
-    "PurgeWarning": "删除本机设备 ID、保存的密码、可信设备、当前用户的设置和连接记录，以及应用和服务日志。删除后无法恢复。",
-    "PurgeFailed": "未能清除全部 CrossDesk 数据。请关闭占用这些文件的程序，然后重新运行卸载。",
-    "PrepareDriver": "正在准备 {0} 驱动",
-    "DriverPending": "{0} 驱动已安装，等待 Windows 完成设备初始化（3010）。",
-    "DriverDeferred": "{0} 旧驱动尚未完成卸载，本次已暂缓安装（3017）。",
-    "DriverFailed": "{0} 驱动准备失败（错误码 {1}）。",
-    "DriverRetry": "CrossDesk 将继续安装。可以重新运行安装包重试。",
-    "DriverInstalled": "{0} 驱动已安装。",
-    "DriverMarkerFailed": "无法记录 usbmmidd 的待卸载状态，已保留驱动。",
-    "RemoveDriver": "正在移除 CrossDesk 安装的 usbmmidd 虚拟显示驱动",
-    "RestartToRemove": "移除 usbmmidd 驱动需要重启，已保留安装标记。",
-    "DriverRemovalFailed": "移除 usbmmidd 返回 {0}，已保留安装标记。若设备仍在，请在设备管理器中移除“USB Mobile Monitor Virtual Display”。",
-    "DriverRemovalUnknown": "无法确认 usbmmidd 已移除（查询返回 {0}），已保留安装标记。",
-    "StopService": "正在停止 CrossDesk 服务",
-    "StopFailed": "无法停止 CrossDesk 服务。",
-    "RegisterService": "正在注册 CrossDesk 服务",
-    "ServiceRegistered": "CrossDesk 服务已注册。",
-    "ServiceLaunchFailed": "无法启动服务注册程序 crossdesk_service.exe。请检查安装文件和系统拦截记录。",
-    "RegistrationFailed": "CrossDesk 服务注册失败（退出码 {0}）。请查看安装详情或日志文件",
-    "NoServiceFiles": "安装包缺少 CrossDesk 服务文件。",
-    "RemoveService": "正在移除 CrossDesk 服务",
-    "RemoveFailed": "无法移除 CrossDesk 服务。",
-    "UpgradeIncomplete": "服务升级未完成。",
-    "RepairShortcut": "CrossDesk 服务修复",
-    "RepairHint": "请从开始菜单打开“{0}”，并允许管理员授权。也可以双击以下文件。"
-  },
-  "repair": {
-    "RepairStart": "正在修复 CrossDesk 服务。请允许 Windows 的管理员权限请求，当前远控连接会短暂中断。",
-    "RepairVerify": "正在校验服务版本。若已开启开机自启，还会校验无人值守宿主，最多约两分钟。",
-    "RepairDone": "服务修复和版本校验已完成。现在可以重新连接。",
-    "RepairMissing": "安装文件缺失。请将完整安装包覆盖安装到原目录后重试。",
-    "RepairFailed": "服务修复未完成。若取消了管理员授权，请重新运行。若已授权仍失败，请将完整安装包覆盖安装到原目录。",
-    "RepairNotVerified": "校验未通过，请查看上方原因。",
-    "RepairReinstall": "如果版本不匹配或校验超时，请将完整安装包覆盖安装到原目录。"
   }
 }

@@ -1,10 +1,4 @@
-<<<<<<< db5712e7
 import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
-=======
-import { UiTheme } from "ui_theme.slint";
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
->>>>>>> upstream-v1.7.11-2-20261215
 import { ScrollView } from "std-widgets.slint";
 import { IconButton, FontAwesomeIcons } from "common.slint";
 import { PostcardCard } from "postcard_controls.slint";
@@ -92,19 +86,11 @@ export component MessagePanel inherits SettingsDialog {
         x: 24px; y: root.content-top; width: parent.width - 48px;
         height: root.notice-text == "" ? 0px : notice-label.preferred-height + 20px;
         visible: root.notice-text != "";
-<<<<<<< db5712e7
         border-radius: Radius.control; background: Palette.danger-soft;
         notice-label := Text {
             x: 10px; y: 10px; width: parent.width - 20px;
             height: self.preferred-height;
             text: root.notice-text; font-size: Type.body; wrap: word-wrap; color: Palette.danger;
-=======
-        border-radius: UiRadius.control; background: UiTheme.error-fill(#fef2f2);
-        notice-label := Text {
-            x: 10px; y: 10px; width: parent.width - 20px;
-            height: self.preferred-height;
-            text: root.notice-text; font-size: 12px; wrap: word-wrap; color: UiTheme.error-text(#b3261e);
->>>>>>> upstream-v1.7.11-2-20261215
         }
     }
     message-content := PostcardCard {
@@ -250,11 +236,7 @@ export component MessagePanel inherits SettingsDialog {
         triggered => { root.load-more(); }
     }
     if root.pending-delete-id != "": Rectangle {
-<<<<<<< db5712e7
         background: Palette.scrim; border-radius: root.border-radius; z: 30;
-=======
-        background: UiTheme.scrim(#15223850); border-radius: root.border-radius; z: 30;
->>>>>>> upstream-v1.7.11-2-20261215
         TouchArea { clicked => { confirmation-keys.focus(); } }
         SettingsDialog {
             x: (parent.width - self.width) / 2;

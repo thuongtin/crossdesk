@@ -57,13 +57,8 @@ export component AdjustedPointer inherits Rectangle {
         commands: "M1 1 L1 17 L5.5 13 L8.8 20 L12 18.5 L8.7 11.8 L15 11.5 Z";
         fill: #202020; stroke: white; stroke-width: 1px;
     }
-<<<<<<< db5712e7
-    if root.shape > 1 && !RemoteCursor.outside-video: Text {
-        x: 9px; y: 9px; font-size: Type.control; font-weight: 700;
-=======
     if root.shape > 1 && !RemoteCursor.outside-video && root.pointer-scale >= 1: Text {
-        x: 9px; y: 9px; font-size: 13px; font-weight: 700;
->>>>>>> upstream-v1.7.11-2-20261215
+        x: 9px; y: 9px; font-size: Type.control; font-weight: 700;
         color: white; stroke: black; stroke-width: 1px;
         text: root.shape == 2 ? "?" : root.shape == 3 ? "☞"
             : root.shape == 4 || root.shape == 5 ? "◷" : root.shape == 6 ? "⊕"

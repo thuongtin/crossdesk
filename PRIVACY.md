@@ -6,11 +6,7 @@ Last updated: December 14, 2026
 
 ## Tiếng Việt
 
-<<<<<<< db5712e7
-Cập nhật ngày: 9 tháng 12 năm 2026
-=======
-更新日期：2026 年 12 月 14 日
->>>>>>> upstream-v1.7.11-2-20261215
+Cập nhật ngày: 14 tháng 12 năm 2026
 
 CrossDesk coi trọng việc bảo vệ thông tin cá nhân và quyền riêng tư của bạn. Chính sách này giải thích cách chúng tôi xử lý thông tin liên quan khi cung cấp dịch vụ máy tính từ xa, cũng như cách bạn quản lý quyền đã cấp, nội dung đã lưu và yêu cầu dữ liệu. Hãy đọc và tìm hiểu chính sách trước khi sử dụng. Bản tiếng Việt này là bản dịch của chính sách gốc tiếng Trung.
 
@@ -50,13 +46,9 @@ Máy chủ self-host do nhà vận hành bạn chọn quản lý. Sau khi đổi
 
 Trên Android, danh tính thiết bị và mật khẩu truy cập bạn chọn lưu được mã hóa bằng khóa Android Keystore rồi lưu trên máy này; dữ liệu cục bộ ứng dụng không nằm trong bản sao lưu thiết bị.
 
-<<<<<<< db5712e7
-**Ảnh xem trước màn hình từ xa.** iOS và Android mặc định không lưu ảnh xem trước màn hình từ xa. Chỉ sau khi bạn bật riêng và xác nhận trong “Cài đặt → Quyền riêng tư”, từ lần kết nối tiếp theo, mỗi lần kết nối mới lưu một ảnh màn hình từ xa để xem trước kết nối gần đây. Ảnh xem trước chỉ lưu trên máy này, không tải lên và được đặt không đưa vào bản sao lưu thiết bị. Bạn có thể xóa riêng ảnh xem trước; tắt lưu hoặc rút lại chấp thuận quyền riêng tư cũng xóa ảnh hiện có. Ảnh được bản cũ lưu mà chưa có lựa chọn này sẽ được dọn sau khi nâng cấp.
-=======
-**移动端 Windows 自动解锁。** 在 Android、iOS / iPadOS 和鸿蒙移动端，您可以在解锁窗口单独选择“下次直接登录”。Windows 验证成功后，应用将锁屏密码与该账号绑定。您也可以在最近连接中编辑本机保存的连接密码和锁屏密码。两种密码分别保存在本机安全存储中。尚未绑定账号的锁屏密码需在解锁时确认后才会发送。下次从前台连接同一设备和账号时，应用会将密码加密发送给该设备以请求解锁。删除最近连接记录会同时删除相应的锁屏密码。
+**Tự động mở khóa Windows trên thiết bị di động.** Trên Android, iOS / iPadOS và HarmonyOS di động, bạn có thể chọn riêng “Tự đăng nhập lần sau” trong cửa sổ mở khóa. Sau khi Windows xác minh thành công, ứng dụng gắn mật khẩu màn hình khóa với tài khoản đó. Bạn cũng có thể sửa mật khẩu kết nối và mật khẩu màn hình khóa đã lưu trên máy này trong mục kết nối gần đây. Hai loại mật khẩu được lưu riêng trong kho bảo mật của máy này. Mật khẩu màn hình khóa chưa gắn với tài khoản chỉ được gửi sau khi bạn xác nhận lúc mở khóa. Lần sau khi kết nối tới cùng thiết bị và tài khoản từ nền trước, ứng dụng mã hóa mật khẩu rồi gửi tới thiết bị đó để yêu cầu mở khóa. Xóa bản ghi kết nối gần đây cũng xóa mật khẩu màn hình khóa tương ứng.
 
-**远程画面预览。** iOS 与 Android 默认不保存远程画面预览。只有您在“设置 → 隐私”单独开启并确认后，才会从下一次连接起，每次连接保存一张远程画面，用于最近连接预览。预览仅保存在本机，不上传，并设置为不纳入设备备份。您可以单独清除预览；关闭保存或撤回隐私授权也会清除已有预览。旧版本未经此选择保存的预览会在升级后清理。
->>>>>>> upstream-v1.7.11-2-20261215
+**Ảnh xem trước màn hình từ xa.** iOS và Android mặc định không lưu ảnh xem trước màn hình từ xa. Chỉ sau khi bạn bật riêng và xác nhận trong “Cài đặt → Quyền riêng tư”, từ lần kết nối tiếp theo, mỗi lần kết nối mới lưu một ảnh màn hình từ xa để xem trước kết nối gần đây. Ảnh xem trước chỉ lưu trên máy này, không tải lên và được đặt không đưa vào bản sao lưu thiết bị. Bạn có thể xóa riêng ảnh xem trước; tắt lưu hoặc rút lại chấp thuận quyền riêng tư cũng xóa ảnh hiện có. Ảnh được bản cũ lưu mà chưa có lựa chọn này sẽ được dọn sau khi nâng cấp.
 
 **Tệp nhận được.** Tệp nhận trên iOS lưu trong thư mục tệp của ứng dụng này; bạn có thể quản lý hoặc xóa bằng ứng dụng “Tệp” của hệ thống. Xóa ảnh xem trước không xóa tệp nhận hay lịch sử kết nối gần đây.
 

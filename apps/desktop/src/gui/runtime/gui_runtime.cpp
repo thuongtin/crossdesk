@@ -95,7 +95,6 @@ GuiRuntime::~GuiRuntime() {
   RestoreHostDisplayResolutions(true);
 }
 
-<<<<<<< db5712e7
 namespace {
 void SendPacketKeys(gui_detail::RemoteSession& session, const std::string& text) {
   for (const auto& key : PacketKeyActions(text)) {
@@ -109,11 +108,8 @@ void SendPacketKeys(gui_detail::RemoteSession& session, const std::string& text)
 }
 }  // namespace
 
-void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool precise_scroll) {
-=======
 void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool precise_scroll,
                                  const std::string& relay_target) {
->>>>>>> upstream-v1.7.11-2-20261215
   const bool mouse = action.type == ControlType::mouse;
   if (mouse && keyboard_.DeferPointerForPaste(action, wheel_delta, precise_scroll)) return;
   const bool text = action.type == ControlType::text_input;
@@ -150,8 +146,14 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
       MacosModifierSwap::kSupported && keyboard && config_center_ &&
       config_center_->IsSwapMacosCtrlCmd();
   for (const auto& [id, props] : remote_sessions_) {
-<<<<<<< db5712e7
     if ((!group && id != target_id) || !available(props) || props->view_only_ || !props->ShownToUser()) continue;
+    if (!relay_target.empty()) {
+      // A commit already resolved by the first controller can arrive after
+      // requesting physical keys. Only the original Windows host may receive it.
+      // The typed text route below still sends packet keys to a host without text input.
+      std::lock_guard version_lock(props->remote_version_mutex_);
+      if (!props->control_mouse_ || props->remote_platform_ != HostPlatform::Windows) continue;
+    }
     auto text_route = TypedTextRoute::kText;
     if ((text || packet_key) && !props->text_input_supported_) {
       std::lock_guard version_lock(props->remote_version_mutex_);
@@ -165,21 +167,8 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
       continue;
     }
     if (mouse && action.m.relative && !props->relative_mouse_supported_) continue;
-    std::optional<RemoteAction> own;  // This peer's wheel step or swapped modifier.
-=======
-    if ((!group && id != target_id) || !available(props) || props->view_only_) continue;
-    if (!relay_target.empty()) {
-      // A commit already resolved by the first controller can arrive after
-      // requesting physical keys. Only the original Windows host may receive it.
-      std::lock_guard version_lock(props->remote_version_mutex_);
-      if (!props->control_mouse_ || props->remote_platform_ != HostPlatform::Windows ||
-          !props->supports_text_input_) continue;
-    } else if (text && props->keyboard_layout_mode_ == KeyboardLayoutMode::Physical) {
-      continue;
-    }
-    if (mouse && action.m.relative && !props->relative_mouse_supported_) continue;
     if (mouse && IsSideButton(action.m.flag) && !props->side_buttons_supported_) continue;
->>>>>>> upstream-v1.7.11-2-20261215
+    std::optional<RemoteAction> own;  // This peer's wheel step or swapped modifier.
     if (wheel) {
       const bool precise = precise_scroll && props->precise_wheel_supported_;
       const bool vertical = action.m.flag == MouseFlag::wheel_vertical;

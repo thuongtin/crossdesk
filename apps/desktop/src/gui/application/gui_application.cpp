@@ -87,11 +87,8 @@
 #include "platform/windows/gui/folder_dialog.h"
 #include "platform/windows/gui/slint_backend.h"
 #include "platform/windows/gui/session_end_observer.h"
-<<<<<<< db5712e7
 #include "platform/windows/gui/session_return_observer.h"
-=======
 #include "platform/windows/gui/stream_file_drop.h"
->>>>>>> upstream-v1.7.11-2-20261215
 #include "platform/windows/gui/stream_fullscreen.h"
 #include "platform/windows/gui/stream_titlebar.h"
 #include "platform/windows/gui/tray/win_tray.h"
@@ -105,11 +102,8 @@
 #include "platform/windows/service/unattended_config.h"
 #include "platform/windows/speaker_capturer/process_audio_loopback.h"
 #elif defined(__APPLE__)
-<<<<<<< db5712e7
 #include "platform/macos/gui/display_wake_observer.h"
-=======
 #include "platform/macos/runtime_daemon.h"
->>>>>>> upstream-v1.7.11-2-20261215
 #include "platform/macos/gui/tray/mac_tray.h"
 #include "platform/macos/gui/video_frame_scheduler.h"
 #include "platform/macos/gui/metal_video_renderer.h"
@@ -143,11 +137,8 @@
 #include "ui/model_update.h"
 #include "ui/release_notes_text.h"
 #include "ui/ui_localization.h"
-<<<<<<< db5712e7
-#include "ui/wake_dialog_view.h"
-=======
 #include "ui/ui_theme.h"
->>>>>>> upstream-v1.7.11-2-20261215
+#include "ui/wake_dialog_view.h"
 #include "update_checker.h"
 #include "updater/update_source.h"
 #if CROSSDESK_HAS_UPDATER
@@ -2640,7 +2631,7 @@ bool GuiApplication::MinimizeMainWindowToTray() {
 }
 
 void GuiApplication::ApplyWindowThemes() {
-  const auto preference = config_center_->GetThemePreference();
+  const auto preference = kAppliedThemePreference;
 #if defined(__APPLE__)
   SetMacApplicationTheme(preference);
 #endif
@@ -2695,13 +2686,8 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
         main->global<ui::LanStrings>().invoke_error_message(UiText(error.what())));
   }
   main->set_force_relay_enabled(config_center_->IsForceRelay());
-<<<<<<< db5712e7
-  main->set_self_hosted_enabled(enable_self_hosted_);
-#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
-=======
   ResetServerDraft(gallery_window);
-#ifdef _WIN32
->>>>>>> upstream-v1.7.11-2-20261215
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   // The machine setting can also be changed by the CLI or another admin.
   // macOS và Linux cũng đọc đăng ký thật (LaunchAgent, tệp .desktop) vì nó có thể
   // bị xoá ngoài app; nếu giữ giá trị cũ thì lần lưu sau sẽ tạo lại đăng ký.
@@ -2953,12 +2939,8 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     main->hide();
   });
   main->on_copy_local_id([this] {
-<<<<<<< db5712e7
-    if (!local_clipboard::SetText(client_id_)) {
-=======
     if (server_switching_ || !client_id_[0]) return false;
-    if (!SDL_SetClipboardText(client_id_)) {
->>>>>>> upstream-v1.7.11-2-20261215
+    if (!local_clipboard::SetText(client_id_)) {
       LOG_WARN("Copy local id failed: {}", SDL_GetError());
       return false;
     }
@@ -3175,13 +3157,8 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   });
   main->on_recent_disconnect([this](slint::SharedString id) {
     const std::string remote_id(id);
-<<<<<<< db5712e7
     if (auto props = FindShownSession(remote_id);
-        props && props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected &&
-=======
-    if (auto props = FindRemoteSession(remote_id);
         props && props->connection_status_ == MiniRtcConnectionConnected &&
->>>>>>> upstream-v1.7.11-2-20261215
         !props->closing_) {
       DisconnectSession(props->remote_id_);
       SyncMainWindow();
@@ -3586,14 +3563,8 @@ bool GuiApplication::SaveClipboardSyncSetting(bool enabled) {
   if (config_center_->IsClipboardSyncEnabled() == enabled) return true;
   if (config_center_->SetClipboardSyncEnabled(enabled) != 0) return false;
   clipboard_.SetSyncEnabled(enabled);
-<<<<<<< db5712e7
-  // Do fork sở hữu: HostInfo mang việc máy này có nhận văn bản clipboard hay không
-  // (supports_clipboard_write_ack), nên gửi lại cho các máy đang điều khiển.
-  for (const auto& id : ConnectedControllers())
-    if (IsAuthorizedController(id)) AnnounceHostCapabilities(id);
-=======
+  // HostInfo carries supports_clipboard_write_ack, so connected controllers need it again.
   RefreshHostCapabilities();
->>>>>>> upstream-v1.7.11-2-20261215
   for (const auto& window : {ui_->main, ui_->wall})
     window->set_clipboard_sync_enabled(enabled);
   for (auto& [_, view] : ui_->streams) {
@@ -4286,11 +4257,8 @@ void GuiApplication::Tick() {
   if (ui_) {
     ui_->session_end.Start();  // Retry a transient native-window creation failure.
     if (ui_->session_end.Ending()) exit_ = true;
-<<<<<<< db5712e7
     TickSessionReturn();
-=======
     if (ui_->session_end.ConsumeResume()) devices_.OnSystemResume();
->>>>>>> upstream-v1.7.11-2-20261215
   }
 #elif defined(__APPLE__)
   if (ui_ && ui_->display_wake.Consume()) RedrawAfterDisplayWake();
@@ -4803,13 +4771,10 @@ void GuiApplication::PollUpdateCheck() {
     } else if (updater_->busy()) {
       status = localization::update_preparing[language];
       if (updater_->state() == updater::Controller::State::Downloading)
-<<<<<<< db5712e7
-        status += " " + std::to_string(updater_->progress()) + "%";
+        status += " " + std::to_string(progress) + "%";
     } else if (failed && updater_->reason() == updater::kInstallLocationLocked) {
       // macOS never asks for an administrator password; explain how to allow the update instead.
       status = localization::update_install_location_locked[language];
-=======
-        status += " " + std::to_string(progress) + "%";
     } else if (updater_->state() == updater::Controller::State::Downloaded && can_install) {
       // Receiving 100% of the bytes is not sufficient. The worker must have
       // verified and published the package before offering installation.
@@ -4820,7 +4785,6 @@ void GuiApplication::PollUpdateCheck() {
       status = localization::auto_install_updates_hint[language];
     } else if (retrying) {
       status = localization::update_download_retry[language] + "\n" + updater_->error();
->>>>>>> upstream-v1.7.11-2-20261215
     } else if (failed) {
       status = (can_install ? localization::update_install_failed[language]
                             : localization::update_install_failed_manual[language]) +
@@ -5692,9 +5656,8 @@ void GuiApplication::SyncMainWindow() {
     main->set_latest_version(UiText(latest_version_));
     main->set_release_name(UiText(release_name_));
     main->set_release_date(UiText(release_date_));
-<<<<<<< db5712e7
     const bool session_active = HasActiveSession();
-    main->set_settings_session_active(session_active);
+    main->set_settings_session_active(session_active || server_switching_);
 #ifdef _WIN32
     // Chưa gắn vào host nền thì bật Auto Start sẽ đóng peer signaling của GUI để
     // service nhận ID (PrepareSharedGuiIdentity), nên controller đang kết nối vào
@@ -5703,9 +5666,6 @@ void GuiApplication::SyncMainWindow() {
     main->set_autostart_handover(SupportsServiceAutostart() && !shared_identity_ &&
                                  session_active && HasSignalingController());
 #endif
-=======
-    main->set_settings_session_active(HasActiveSession() || server_switching_);
->>>>>>> upstream-v1.7.11-2-20261215
   }
   if (show_offline_warning_window_) {
     ui_->main->set_offline_warning(UiText(offline_warning_text_));
@@ -5765,13 +5725,8 @@ void GuiApplication::SyncMainWindow() {
     label += member.group;
   }
   const auto is_connected = [this](const std::string& id) {
-<<<<<<< db5712e7
     const auto props = FindShownSession(id);
-    return props && props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected &&
-=======
-    const auto props = FindRemoteSession(id);
     return props && props->connection_status_ == MiniRtcConnectionConnected &&
->>>>>>> upstream-v1.7.11-2-20261215
            !props->closing_;
   };
   const auto preview_size = ui_->recent_preview_resolution.Update(
@@ -5949,7 +5904,6 @@ void GuiApplication::SyncConnectionDialog() {
       (status == MiniRtcConnectionIncorrectPassword && auth.validating));
   const bool pending = waiting_cleanup || (!error && !password_required &&
       (status == MiniRtcConnectionConnecting || status == MiniRtcConnectionGathering));
-<<<<<<< db5712e7
   // Rendered per language so "Copy diagnostics" can quote the error in
   // English or Vietnamese whatever the UI language is.
   const auto describe = [&](int language) {
@@ -5972,11 +5926,11 @@ void GuiApplication::SyncConnectionDialog() {
       text = localization::join_checking[language];
     } else if (pending && auth.received) {
       text = localization::join_received[language];
-    } else if (auth.error == MiniRtcJoinFailureKind::Throttled) {
+    } else if (auth.error == MiniRtcJoinFailureKindThrottled) {
       text = localization::connection_auth_throttled[language];
-    } else if (auth.error == MiniRtcJoinFailureKind::Busy) {
+    } else if (auth.error == MiniRtcJoinFailureKindBusy) {
       text = localization::connection_service_busy[language];
-    } else if (auth.error == MiniRtcJoinFailureKind::NotAuthenticated) {
+    } else if (auth.error == MiniRtcJoinFailureKindNotAuthenticated) {
       text = localization::connection_not_authenticated[language];
     } else {
       text = props->lan_session_ && !props->lan_session_->error.empty()
@@ -5993,45 +5947,6 @@ void GuiApplication::SyncConnectionDialog() {
     return text;
   };
   const auto text = describe(localization_language_index_);
-=======
-  std::string text;
-  if (waiting_cleanup) {
-    text = localization::Literal("正在清理上一次连接…", localization_language_index_);
-  } else if (error) {
-    text = localization::Literal(error, localization_language_index_);
-  } else if (password_required) {
-    text = auth.validating
-               ? localization::validate_password[localization_language_index_]
-           : auth.incorrect_password
-               ? localization::reinput_password[localization_language_index_]
-               : localization::Literal("请输入对方的固定密码或临时密码", localization_language_index_);
-  } else if (auth.unresponsive) {
-    text = localization::join_unresponsive[localization_language_index_];
-  } else if (pending && props->join_handed_off_) {
-    text = localization::p2p_connecting[localization_language_index_];
-  } else if (pending && auth.checking_delivery) {
-    text = localization::join_checking[localization_language_index_];
-  } else if (pending && auth.received) {
-    text = localization::join_received[localization_language_index_];
-  } else if (auth.error == MiniRtcJoinFailureKindThrottled) {
-    text = localization::connection_auth_throttled[localization_language_index_];
-  } else if (auth.error == MiniRtcJoinFailureKindBusy) {
-    text = localization::connection_service_busy[localization_language_index_];
-  } else if (auth.error == MiniRtcJoinFailureKindNotAuthenticated) {
-    text = localization::connection_not_authenticated[localization_language_index_];
-  } else {
-    text = props->lan_session_ && !props->lan_session_->error.empty()
-               ? props->lan_session_->error
-               : ConnectionStatusText(status, localization_language_index_);
-  }
-  if (auth.retry_after > 0) {
-    char retry_text[256];
-    std::snprintf(retry_text, sizeof(retry_text),
-        localization::connection_retry_after[localization_language_index_].c_str(),
-        auth.retry_after);
-    text += "\n" + std::string(retry_text);
-  }
->>>>>>> upstream-v1.7.11-2-20261215
 
   dialog->set_connection_dialog_open(true);
   dialog->set_connection_status_text(UiText(text));
@@ -6277,12 +6192,8 @@ void GuiApplication::SetStreamKeyboardFocus(StreamView& view, bool focused, int 
       session->last_focused_stream_ = session == props;
     props->clipboard_focused_ = props->control_mouse_;
   }
-<<<<<<< db5712e7
   CLIPBOARD_LOG("Stream focus gained: control={}", props->control_mouse_);
-  clipboard_.SetInputCaptured(props->control_mouse_);
-=======
   clipboard_.SetInputCaptured(props->control_mouse_ ? props : nullptr);
->>>>>>> upstream-v1.7.11-2-20261215
   if (props->control_mouse_) clipboard_.HandleLocalUpdate();
 }
 
@@ -6811,7 +6722,7 @@ void GuiApplication::SyncMatchScreen(StreamView& view) {
 // Phiên không có cửa sổ thì state mặc định, tức là như vừa tắt công tắc: chỉ trả lại màn hình đã đổi.
 void GuiApplication::RequestMatchScreen(RemoteSession& session, match_screen::Session state) {
   state.ready = session.peer_ && !session.closing_ &&
-                session.connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
+                session.connection_status_ == MiniRtcConnectionConnected;
   state.control = !session.view_only_;
   {
     std::lock_guard lock(session.display_resolution_mutex_);
@@ -7193,13 +7104,9 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   bool wayland_share_ended = false;
   std::string remote_version;
   HostPlatform remote_platform = HostPlatform::Unknown;
-<<<<<<< db5712e7
   bool capture_status_supported = false;
   CaptureState remote_capture_state = CaptureState::unknown;
-  if (status == MiniRtcConnectionStatus::MiniRtcConnectionConnected) {
-=======
   if (status == MiniRtcConnectionConnected) {
->>>>>>> upstream-v1.7.11-2-20261215
     std::lock_guard lock(props->remote_version_mutex_);
     lock_policy = props->lock_on_disconnect_;
     other_controllers = props->other_controllers_connected_;
@@ -9762,13 +9669,8 @@ KeyboardLayoutMode GuiApplication::CurrentKeyboardLayoutMode() {
   auto mode = KeyboardLayoutMode::Text;
   bool has_recipient = false;
   for (const auto& [id, props] : remote_sessions_) {
-<<<<<<< db5712e7
     if (!props || !props->peer_ || props->closing_ || props->view_only_ || !props->ShownToUser() ||
-        props->connection_status_ != MiniRtcConnectionStatus::MiniRtcConnectionConnected) continue;
-=======
-    if (!props || !props->peer_ || props->closing_ || props->view_only_ ||
         props->connection_status_ != MiniRtcConnectionConnected) continue;
->>>>>>> upstream-v1.7.11-2-20261215
     const auto peer_mode = props->keyboard_layout_mode_.load();
     if (peer_mode == KeyboardLayoutMode::Physical) return peer_mode;
     if (peer_mode == KeyboardLayoutMode::PhysicalWithText ||
@@ -10676,12 +10578,8 @@ void GuiApplication::GalleryAction(const std::string& action,
     props->control_mouse_ = true;
     props->enable_mouse_control_ = true;
     props->clipboard_focused_ = true;
-<<<<<<< db5712e7
     CLIPBOARD_LOG("Gallery control gained");
-    clipboard_.SetInputCaptured(true);
-=======
     clipboard_.SetInputCaptured(props);
->>>>>>> upstream-v1.7.11-2-20261215
     clipboard_.HandleLocalUpdate();
     // The gallery window FocusScope owns keyboard input. Native capture stays
     // off so local toolbar/menu events never leak into this remote session.
@@ -11225,13 +11123,8 @@ void GuiApplication::SyncGallery() {
     {
       std::shared_lock lock(remote_sessions_mutex_);
       for (const auto& [id, props] : remote_sessions_)
-<<<<<<< db5712e7
         if (props && !props->closing_ && props->ShownToUser() &&
-            props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected)
-=======
-        if (props && !props->closing_ &&
             props->connection_status_ == MiniRtcConnectionConnected)
->>>>>>> upstream-v1.7.11-2-20261215
           connected_ids.push_back(id);
     }
     std::sort(connected_ids.begin(), connected_ids.end());
@@ -11607,13 +11500,8 @@ void GuiApplication::SyncGallery() {
     return tile;
   };
   for (size_t i = 0; i < ids.size(); ++i) {
-<<<<<<< db5712e7
     const auto props = FindShownSession(ids[i]);
-    if (props && props->connection_status_ == MiniRtcConnectionStatus::MiniRtcConnectionConnected &&
-=======
-    const auto props = FindRemoteSession(ids[i]);
     if (props && props->connection_status_ == MiniRtcConnectionConnected &&
->>>>>>> upstream-v1.7.11-2-20261215
         !props->closing_) {
       ++connected;
     }

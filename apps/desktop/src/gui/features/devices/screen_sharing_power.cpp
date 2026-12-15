@@ -149,90 +149,6 @@ bool WakeWaylandDisplay(DBusConnection* session) {
 struct DesktopInhibitor {
   enum class Target { suspend, idle, screen_saver };
 
-<<<<<<< db5712e7
-struct ScreenSharingPower::Impl {
-#ifdef _WIN32
-  HANDLE request = INVALID_HANDLE_VALUE;
-  bool display = false;
-  bool system = false;
-
-  void Start() {
-    // Reset the display idle timer once, including in the unattended host's
-    // console session. The handle-based requests below cover the session lifetime.
-    if (!SetThreadExecutionState(ES_DISPLAY_REQUIRED))
-      LOG_WARN("Cannot wake the display for screen sharing");
-    wchar_t reason_text[] = L"CrossDesk is sharing the desktop";
-    REASON_CONTEXT reason{};
-    reason.Version = POWER_REQUEST_CONTEXT_VERSION;
-    reason.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
-    reason.Reason.SimpleReasonString = reason_text;
-    request = PowerCreateRequest(&reason);
-    if (request == INVALID_HANDLE_VALUE) {
-      LOG_WARN("Cannot create screen sharing power request: {}", GetLastError());
-      return;
-    }
-    // Handle-based requests also work in the unattended host, which has no
-    // SDL video subsystem, and do not depend on the calling thread's lifetime.
-    system = PowerSetRequest(request, PowerRequestSystemRequired) != 0;
-    if (!system)
-      LOG_WARN("Cannot prevent system idle sleep: {}", GetLastError());
-    display = PowerSetRequest(request, PowerRequestDisplayRequired) != 0;
-    if (!display)
-      LOG_WARN("Cannot prevent display idle sleep: {}", GetLastError());
-  }
-
-  void Stop() {
-    if (request == INVALID_HANDLE_VALUE) return;
-    if (display) PowerClearRequest(request, PowerRequestDisplayRequired);
-    if (system) PowerClearRequest(request, PowerRequestSystemRequired);
-    CloseHandle(request);
-    request = INVALID_HANDLE_VALUE;
-    display = system = false;
-  }
-
-  void WakeDisplay() {}
-#elif defined(__APPLE__)
-  IOPMAssertionID display = kIOPMNullAssertionID;
-  IOPMAssertionID system = kIOPMNullAssertionID;
-  IOPMAssertionID user_activity = kIOPMNullAssertionID;
-
-  void Start() {
-    const auto reason = CFSTR("CrossDesk is sharing the desktop");
-    auto result = IOPMAssertionCreateWithName(
-        kIOPMAssertionTypePreventUserIdleSystemSleep, kIOPMAssertionLevelOn,
-        reason, &system);
-    if (result != kIOReturnSuccess)
-      LOG_WARN("Cannot prevent system idle sleep: {}", result);
-    result = IOPMAssertionCreateWithName(
-        kIOPMAssertionTypePreventUserIdleDisplaySleep, kIOPMAssertionLevelOn,
-        reason, &display);
-    if (result != kIOReturnSuccess)
-      LOG_WARN("Cannot prevent display idle sleep: {}", result);
-
-    // The idle-sleep assertion cannot turn an already sleeping display on.
-    // Wake it so ScreenCaptureKit can enumerate it on a locked reconnect.
-    WakeDisplay();
-  }
-
-  void WakeDisplay() {
-    // Reusing the ID reports new activity on the same assertion.
-    const auto result = IOPMAssertionDeclareUserActivity(
-        CFSTR("CrossDesk remote controller connected"), kIOPMUserActiveRemote,
-        &user_activity);
-    if (result != kIOReturnSuccess)
-      LOG_WARN("Cannot wake the display for screen sharing: {}", result);
-  }
-
-  void Stop() {
-    if (user_activity != kIOPMNullAssertionID)
-      IOPMAssertionRelease(user_activity);
-    if (display != kIOPMNullAssertionID) IOPMAssertionRelease(display);
-    if (system != kIOPMNullAssertionID) IOPMAssertionRelease(system);
-    user_activity = display = system = kIOPMNullAssertionID;
-  }
-#elif defined(__linux__) && !defined(__OHOS__)
-=======
->>>>>>> upstream-v1.7.11-2-20261215
   BusConnection session;
   dbus_uint32_t cookie = 0;
   bool desktop_inhibited = false;
@@ -273,57 +189,7 @@ struct ScreenSharingPower::Impl {
     return true;
   }
 
-<<<<<<< db5712e7
-  void Start() {
-    const bool wayland = IsWaylandSession();
-    if (!wayland) WakeX11Display();
-    if (!dbus_threads_init_default()) {
-      LOG_WARN("Cannot initialize D-Bus for screen sharing power management");
-      return;
-    }
-    // These session APIs work without an SDL window, including native Wayland
-    // and a Slint window hidden in the tray. GNOME's API inhibits both kinds of
-    // idle sleep; other desktops use ScreenSaver plus logind below.
-    session = OpenBus(DBUS_BUS_SESSION);
-    if (wayland && session && !WakeWaylandDisplay(session.get()))
-      LOG_WARN("The Wayland desktop did not accept the display wake request");
-    if (session && InhibitDesktop(true)) return;
-    if (!session || !InhibitDesktop(false))
-      LOG_WARN("Cannot inhibit desktop idle while sharing the screen");
-
-    auto system_bus = OpenBus(DBUS_BUS_SYSTEM);
-    if (!system_bus) return;
-    BusMessage message(dbus_message_new_method_call(
-                           "org.freedesktop.login1", "/org/freedesktop/login1",
-                           "org.freedesktop.login1.Manager", "Inhibit"),
-                       dbus_message_unref);
-    const char* what = "sleep:idle";
-    const char* mode = "block";
-    if (!message || !dbus_message_append_args(
-                        message.get(), DBUS_TYPE_STRING, &what,
-                        DBUS_TYPE_STRING, &kApplication, DBUS_TYPE_STRING,
-                        &kReason, DBUS_TYPE_STRING, &mode, DBUS_TYPE_INVALID)) {
-      LOG_WARN("Cannot create system sleep inhibition request");
-      return;
-    }
-    auto reply = Call(system_bus.get(), message.get());
-    // get_args duplicates the returned fd with CLOEXEC. Holding this fd keeps
-    // the inhibitor alive independently of the reply or D-Bus connection.
-    if (!reply || !dbus_message_get_args(reply.get(), nullptr, DBUS_TYPE_UNIX_FD,
-                                        &sleep_fd, DBUS_TYPE_INVALID))
-      LOG_WARN("Cannot inhibit system sleep while sharing the screen");
-  }
-
-  void WakeDisplay() {}
-
-  void Stop() {
-    if (sleep_fd >= 0) {
-      close(sleep_fd);
-      sleep_fd = -1;
-    }
-=======
   void Release() {
->>>>>>> upstream-v1.7.11-2-20261215
     if (session && desktop_inhibited &&
         dbus_connection_get_is_connected(session.get())) {
       const char* service = gnome ? "org.gnome.SessionManager"
@@ -414,6 +280,8 @@ struct ScreenSharingPower::Impl {
   }
 
   void StopDisplay() { Clear(display, PowerRequestDisplayRequired); }
+
+  void WakeDisplay() {}
 #elif defined(__APPLE__)
   IOPMAssertionID display = kIOPMNullAssertionID;
   IOPMAssertionID system = kIOPMNullAssertionID;
@@ -442,7 +310,12 @@ struct ScreenSharingPower::Impl {
 
     // The idle-sleep assertion cannot turn an already sleeping display on.
     // Wake it so ScreenCaptureKit can enumerate it on a locked reconnect.
-    result = IOPMAssertionDeclareUserActivity(
+    WakeDisplay();
+  }
+
+  void WakeDisplay() {
+    // Reusing the ID reports new activity on the same assertion.
+    const auto result = IOPMAssertionDeclareUserActivity(
         CFSTR("CrossDesk remote controller connected"), kIOPMUserActiveRemote,
         &user_activity);
     if (result != kIOReturnSuccess)
@@ -490,6 +363,8 @@ struct ScreenSharingPower::Impl {
                                           &sleep_fd, DBUS_TYPE_INVALID);
   }
 
+  void WakeDisplay() {}
+
   void StopSystem() {
     system.Release();
     if (sleep_fd >= 0) {
@@ -521,12 +396,8 @@ struct ScreenSharingPower::Impl {
     if (!SDL_DisableScreenSaver())
       LOG_WARN("Cannot prevent display idle sleep: {}", SDL_GetError());
   }
-<<<<<<< db5712e7
-  void Stop() { SDL_EnableScreenSaver(); }
-  void WakeDisplay() {}
-=======
   void StopDisplay() { SDL_EnableScreenSaver(); }
->>>>>>> upstream-v1.7.11-2-20261215
+  void WakeDisplay() {}
 #endif
 
   void Release() {
@@ -579,7 +450,7 @@ void ScreenSharingPower::Update(bool sharing, KeepAwakeMode mode) {
 }
 
 void ScreenSharingPower::WakeDisplay() {
-  if (sharing_) impl_->WakeDisplay();
+  if (impl_->sharing) impl_->WakeDisplay();
 }
 
 }  // namespace crossdesk

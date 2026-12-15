@@ -588,13 +588,9 @@ void PeerEventHandler::ProcessConnectionStatus(MiniRtcConnectionStatus status,
           props->wayland_share_ended_ = false;
           props->relative_mouse_supported_ = false;
           props->precise_wheel_supported_ = false;
-<<<<<<< db5712e7
           props->input_frame_version_ = 0;
           props->text_input_supported_ = false;
-=======
           props->side_buttons_supported_ = false;
-          props->supports_text_input_ = false;
->>>>>>> upstream-v1.7.11-2-20261215
           props->keyboard_layout_mode_ = KeyboardLayoutMode::Physical;
           props->remote_app_version_.clear();
           props->remote_platform_ = HostPlatform::Unknown;
@@ -781,68 +777,18 @@ void PeerEventHandler::OnNetStatusReport(
 
   if (!handler->IsDirect() && runtime->config_center_->IsIpDirectOnly()) return;
 
-<<<<<<< db5712e7
-  if (const char* at_pos = handler->IsDirect() ? nullptr : strchr(client_id, '@');
-      at_pos && strchr(user_id, '-') == nullptr) {
-    const std::string id(client_id, at_pos - client_id);
-    const std::string password(at_pos + 1);
-
-    bool is_self_hosted = runtime->config_center_->IsSelfHosted();
-
-    if (is_self_hosted) {
-      memset(&runtime->client_id_, 0, sizeof(runtime->client_id_));
-      strncpy(runtime->client_id_, id.c_str(), sizeof(runtime->client_id_) - 1);
-      runtime->client_id_[sizeof(runtime->client_id_) - 1] = '\0';
-
-      memset(&runtime->password_saved_, 0, sizeof(runtime->password_saved_));
-      strncpy(runtime->password_saved_, password.c_str(),
-              sizeof(runtime->password_saved_) - 1);
-      runtime->password_saved_[sizeof(runtime->password_saved_) - 1] = '\0';
-
-      memset(&runtime->self_hosted_id_, 0, sizeof(runtime->self_hosted_id_));
-      strncpy(runtime->self_hosted_id_, client_id,
-              sizeof(runtime->self_hosted_id_) - 1);
-      runtime->self_hosted_id_[sizeof(runtime->self_hosted_id_) - 1] = '\0';
-
-      LOG_DEBUG("Use self-hosted client id [{}] and save to cache file", id);
-
-      runtime->settings_.PersistSelfHostedIdentity(client_id);
-    } else {
-      memset(&runtime->client_id_, 0, sizeof(runtime->client_id_));
-      strncpy(runtime->client_id_, id.c_str(), sizeof(runtime->client_id_) - 1);
-      runtime->client_id_[sizeof(runtime->client_id_) - 1] = '\0';
-
-      memset(&runtime->password_saved_, 0, sizeof(runtime->password_saved_));
-      strncpy(runtime->password_saved_, password.c_str(),
-              sizeof(runtime->password_saved_) - 1);
-      runtime->password_saved_[sizeof(runtime->password_saved_) - 1] = '\0';
-
-      memset(&runtime->client_id_with_password_, 0,
-             sizeof(runtime->client_id_with_password_));
-      strncpy(runtime->client_id_with_password_, client_id,
-              sizeof(runtime->client_id_with_password_) - 1);
-      runtime
-          ->client_id_with_password_[sizeof(runtime->client_id_with_password_) -
-                                     1] = '\0';
-
-      LOG_DEBUG("Use client id [{}] and save id into cache file", id);
-      if (handler->device_login_.ReplacedIdentity()) {
-        // ID mới thay cho ID bị từ chối: lần đổi mật khẩu dang dở của ID cũ bị
-        // bỏ cùng lúc, OnSignalStatus không cần dọn nó ở tick sau.
-        if (runtime->settings_.SaveReplacedPublicIdentity() != 0)
-          LOG_ERROR("Failed to persist the replacement device ID");
-      } else {
-        runtime->settings_.Save();
-      }
-=======
   if (handler->registration_generation_ && !runtime->managed_host_frontend_ &&
       client_id && client_id_size == 16 && client_id[9] == '@' &&
       user_id && std::string_view(user_id, user_id_size) == std::string_view(client_id, 9)) {
     const std::string identity(client_id, client_id_size);
-    if (!runtime->settings_.StoreAuthenticated(handler->server_key_, identity, false, true)) {
+    // A replacement ID from the default server also drops the rejected ID's
+    // unfinished password change in the same write, so OnSignalStatus never
+    // has to clean it up on a later tick.
+    const bool replaced = handler->server_key_.empty() && handler->device_login_.ReplacedIdentity();
+    if (!(replaced ? runtime->settings_.StoreReplacedPublicIdentity(identity)
+                   : runtime->settings_.StoreAuthenticated(handler->server_key_, identity, false, true))) {
       LOG_ERROR("Cannot save authenticated device identity");
       return;
->>>>>>> upstream-v1.7.11-2-20261215
     }
 #if defined(__linux__) && !defined(__OHOS__)
     HeadlessConsole::Instance().SetIdentity(identity);
@@ -860,15 +806,11 @@ void PeerEventHandler::OnNetStatusReport(
       const auto status = runtime->connection_status_.find(remote_id);
       report_codecs = runtime->codec_status_controllers_.count(remote_id) != 0 &&
           status != runtime->connection_status_.end() &&
-<<<<<<< db5712e7
-          status->second == MiniRtcConnectionStatus::MiniRtcConnectionConnected;
+          status->second == MiniRtcConnectionConnected;
       // Stored under this lock and forgotten under the disconnect's unique
       // lock, so a late report cannot outlive its controller.
       if (net_traffic_stats && status != runtime->connection_status_.end())
         runtime->controller_links_.Store(remote_id, mode, *net_traffic_stats);
-=======
-          status->second == MiniRtcConnectionConnected;
->>>>>>> upstream-v1.7.11-2-20261215
     }
     if (net_traffic_stats && report_codecs) {
       RemoteAction action{};
@@ -908,7 +850,8 @@ bool GuiRuntime::SupportsClipboardWriteAck() const {
 #ifdef _WIN32
   if (unattended_host_) return local_gui_ready_ && frontend_clipboard_sync_;
 #endif
-  return clipboard_.SyncEnabled();
+  // A host without a user session rejects every write, so it must not promise receipts.
+  return UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();
 }
 
 nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
@@ -945,15 +888,7 @@ nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
   action.i.supports_deskhub_bandwidth = true;
   action.i.supports_file_browser = UserSessionFeaturesAvailable();
   action.i.supports_chunked_clipboard_text = UserSessionFeaturesAvailable();
-<<<<<<< db5712e7
-  // Do fork sở hữu: khi đồng bộ clipboard tắt, máy này từ chối mọi lần ghi của máy
-  // điều khiển. Nếu vẫn quảng bá xác nhận ghi, máy điều khiển giữ biên nhận bị từ
-  // chối và chặn mãi phím dán, kể cả khi người dùng dán nội dung chép ngay trên máy
-  // này. Không quảng bá thì máy điều khiển gửi phím dán ngay như với bản cũ.
-  action.i.supports_clipboard_write_ack = UserSessionFeaturesAvailable() && clipboard_.SyncEnabled();
-=======
   action.i.supports_clipboard_write_ack = SupportsClipboardWriteAck();
->>>>>>> upstream-v1.7.11-2-20261215
 #ifndef __OHOS__
   action.i.supports_file_drag_out = UserSessionFeaturesAvailable() && !action.i.uses_wayland_pointer &&
                                    SupportsFolderHitTesting();
@@ -1038,16 +973,13 @@ void GuiRuntime::SendHostInformation(const std::string& id, nlohmann::json infor
   // Sample changing settings in send order, including when an older display
   // enumeration completes after a settings change or a controller admission.
   std::lock_guard publish(host_information_mutex_);
-<<<<<<< db5712e7
   // The frontend's copy passes through the service, which answers for both.
   if (wake_ && !managed_host_frontend_ && id.rfind("lan/", 0) != 0) wake::AddCapability(information);
   // Chỉ tiến trình giữ kết nối mới giải mã input, nên chỉ nó được quảng bá khung nhị phân. Frontend
   // Windows mới đi cùng service cũ mà tự quảng bá thì service cũ sẽ bỏ hết input của máy điều khiển.
   if (!managed_host_frontend_ || id.rfind("lan/", 0) == 0)
     information["host_info"]["input_frame_version"] = input_frame::kVersion;
-=======
   information["host_info"]["supports_clipboard_write_ack"] = SupportsClipboardWriteAck();
->>>>>>> upstream-v1.7.11-2-20261215
 #if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   // A mirrored frontend passes its metadata through the transport owner.
   if (!UsesHostMirror(id)) {
@@ -1072,14 +1004,10 @@ void GuiRuntime::SendHostInformation(const std::string& id, nlohmann::json infor
   auto& info = information["host_info"];
   if (key_events.has_value() && info["supports_text_input"] == true) {
     info["prefers_ime_keys"] = *key_events;
-    if (*key_events) info["supports_text_input"] = false;
+    // Desktop controllers use this bit to choose layout text or key events.
+    // Mobile controllers also need it for text already committed by their IME.
+    if (*key_events) AskForKeyEvents(info);
   }
-<<<<<<< db5712e7
-  // Desktop controllers use this bit to choose layout text or key events.
-  // Mobile controllers also need it for text already committed by their IME.
-  if (key_events) AskForKeyEvents(information["host_info"]);
-=======
->>>>>>> upstream-v1.7.11-2-20261215
 #endif
   const auto message = information.dump();
   const int ret = SendControllerData(id, message.data(), message.size(), control_data_label_.c_str());

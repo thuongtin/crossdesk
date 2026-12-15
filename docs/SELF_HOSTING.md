@@ -44,34 +44,18 @@ sudo docker compose ps
 
 Khi dùng chứng chỉ tự ký, trước hết nhập chứng chỉ gốc trên cả hai bên theo [các bước tin cậy chứng chỉ](#3-cấu-hình-tin-cậy-chứng-chỉ), rồi kiểm tra trạng thái kết nối.
 
-<<<<<<< db5712e7
-1. Ngắt các phiên hiện có, nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính.
-2. Cuộn xuống trong danh sách cài đặt, nhấn nút **Chỉnh sửa** ở hàng **Cấu hình máy chủ self-host**.
-3. Nhập **Địa chỉ máy chủ**, **Cổng dịch vụ signaling**, nhấn “Xác nhận”. Địa chỉ hỗ trợ tên máy hoặc IP (như `my-server.example.com`), địa chỉ signaling có đường dẫn (như `my-server.example.com/signal-path`) hoặc URL `https://` / `wss://`. Cổng được ghi rõ trong URL được ưu tiên; nếu không, dùng cổng dịch vụ signaling nhập riêng. Mọi kết nối đều dùng WSS; địa chỉ có đường dẫn cần proxy ngược chuyển tiếp đường dẫn đó đến dịch vụ WebSocket signaling, địa chỉ trang web thông thường không thể dùng trực tiếp cho kết nối signaling.
-4. Trở về cửa sổ cài đặt, bật công tắc bên phải **Cấu hình máy chủ self-host** rồi nhấn “Lưu”.
-5. Cấu hình giống nhau trên máy điều khiển và máy được điều khiển. Chờ cả hai bên hiển thị “Đã kết nối máy chủ”, rồi dùng ID hiện hiển thị trên máy được điều khiển để kết nối.
+1. Mở **Cài đặt → Chung → Signaling server** trong cửa sổ chính hoặc DeskHub, nhấn **Quản lý → Thêm**.
+2. Nhập tên (không bắt buộc), địa chỉ máy chủ và cổng signaling. Có thể nhập tên miền, IP, địa chỉ có đường dẫn hoặc URL HTTPS/WSS. Cổng ghi rõ trong địa chỉ được ưu tiên, ví dụ `wss://rd.example.com:443/team`. Ứng dụng luôn kết nối qua WSS; proxy ngược phải chuyển tiếp đường dẫn đó đến dịch vụ signaling.
+3. Lưu mục, quay lại cài đặt và chọn máy chủ đích, rồi nhấn **Lưu** ở cửa sổ cài đặt bên ngoài. Chỉ thêm mục thì chưa kết nối. Hủy cửa sổ cài đặt bên ngoài sẽ bỏ các thay đổi trong danh sách.
+4. Máy điều khiển và máy được điều khiển phải chọn cùng một máy chủ. Hãy kết thúc phiên điều khiển từ xa và hoàn tất đổi mật khẩu trước khi chuyển. Nếu xác thực với máy chủ mới thất bại, ứng dụng sẽ thử khôi phục kết nối cũ.
 
-Địa chỉ và cổng được lưu cùng nhau khi xác nhận cài đặt cuối cùng; nếu định dạng không hợp lệ hoặc lưu thất bại, nội dung nhập được giữ và lỗi được hiển thị.
+Mỗi máy chủ tự dựng lưu danh tính riêng của máy này. Khi chuyển về máy chủ mặc định hoặc một địa chỉ đã dùng trước đó, hãy kiểm tra ID ứng dụng hiển thị. Xóa một mục vẫn giữ thông tin xác thực và lịch sử; muốn xóa máy chủ đang dùng thì phải chuyển sang máy chủ khác trước.
 
-<p align="center">
-  <img src="images/desktop-self-hosted-zh.png" width="720" alt="Cài đặt self-host của ứng dụng Slint hiện tại: địa chỉ máy chủ và cổng signaling" />
-</p>
+### Nâng cấp từ phiên bản cũ
 
-Sau khi chuyển máy chủ, hãy kiểm tra lại ID máy này; danh tính thiết bị gắn với máy chủ, không nên áp dụng trực tiếp ID của dịch vụ cũ.
-=======
-1. 打开主窗口或 DeskHub 的 **设置 → 常规 → 信令服务器**，点击 **管理 → 添加**。
-2. 填写可选名称、服务器地址和信令端口。可以填写域名、IP、带路径的地址或 HTTPS/WSS URL。显式端口优先，例如 `wss://rd.example.com:443/team`。客户端始终通过 WSS 连接，反向代理须将该路径转发到信令服务。
-3. 保存条目，回到设置后选中目标，再点外层的 **保存**。只添加条目不会发起连接。取消外层设置会丢弃列表编辑。
-4. 控制端和被控端须选用同一服务器。结束远控会话并完成改密后再切换。新服务器认证失败时客户端会尝试恢复原连接。
+ID self-host của phiên bản cũ không ghi địa chỉ máy chủ đã cấp ID. Chỉ chọn **Dùng ID cũ** khi chắc chắn máy chủ trong lời nhắc xác nhận đã cấp ID đó. Bạn cũng có thể đăng ký ID mới cho máy chủ đích hoặc hủy. Nếu cơ sở dữ liệu của cùng một địa chỉ đã được dựng lại, sau khi máy chủ từ chối ID cũ, bạn có thể thử lại hoặc đăng ký ID mới. Sau khi đăng ký mới thành công, máy điều khiển phải dùng ID và mật khẩu mới.
 
-每个自建服务器单独保存本机身份。切回公共服务器或之前用过的地址时，核对客户端显示的 ID。移除条目会保留凭据和历史，需先切离当前服务器才能移除它。
-
-### 从旧版本升级
-
-旧版自建 ID 没有签发地址。仅当确认提示中的服务器签发了该 ID 时，才选择 **使用旧 ID 登录**。也可以为目标注册新 ID 或取消。若同一地址重建了数据库，服务器拒绝原 ID 后可重试或注册新 ID。新注册成功后，控制端需改用新 ID 和密码。
-
-无人值守设备应在升级前保留本地或备用访问方式，并备份完整的[设备身份](CONNECTIONS.md#backup)。没有交互界面时，可提前在实际注册进程的缓存目录创建仅该账户可读写的 `server-approval` 文件。文件只写一行旧 ID、一个空格和规范化端点，例如 `123456789 rd.example.com:443/team`，不要填写密码。主机名用小写，路径区分大小写。只有两者同时匹配才会消费该文件并尝试登录。Windows 后台主机使用 `%ProgramData%\CrossDeskUnattended\host`，Linux 默认使用 `~/.cache/CrossDesk`。未确认时保留旧凭据并等待选择。
->>>>>>> upstream-v1.7.11-2-20261215
+Thiết bị không giám sát nên giữ sẵn một cách truy cập cục bộ hoặc dự phòng trước khi nâng cấp, và sao lưu đầy đủ [danh tính thiết bị](CONNECTIONS.md#backup). Khi không có giao diện tương tác, có thể tạo trước tệp `server-approval` trong thư mục bộ nhớ đệm của tiến trình thực sự đăng ký, chỉ tài khoản đó được đọc và ghi. Tệp chỉ có một dòng gồm ID cũ, một dấu cách và endpoint đã chuẩn hóa, ví dụ `123456789 rd.example.com:443/team`; không ghi mật khẩu. Tên máy viết thường, đường dẫn phân biệt chữ hoa chữ thường. Chỉ khi cả hai cùng khớp, ứng dụng mới dùng tệp này và thử đăng nhập. Tiến trình chủ chạy nền trên Windows dùng `%ProgramData%\CrossDeskUnattended\host`, Linux mặc định dùng `~/.cache/CrossDesk`. Khi chưa xác nhận, ứng dụng giữ thông tin xác thực cũ và chờ lựa chọn.
 
 ## 3. Cấu hình tin cậy chứng chỉ
 

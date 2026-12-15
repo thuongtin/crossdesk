@@ -175,19 +175,11 @@ Render::Run
 MainWindow::connect_requested
   → GuiApplication::ConnectFromUi
   → GuiRuntime::ConnectTo
-<<<<<<< db5712e7
   → Dò trạng thái trực tuyến
   → Tạo hoặc tái sử dụng RemoteSession
-  → MiniRtcJoinConnection
+  → MiniRtcStartTrackedJoin
   → PeerEventHandler nhận trạng thái kết nối
   → SyncStreamWindows tạo cửa sổ điều khiển và bộ dựng hình video cho phiên đó
-=======
-  → 在线状态探测
-  → 创建或复用 RemoteSession
-  → MiniRtcStartTrackedJoin
-  → PeerEventHandler 接收连接状态
-  → SyncStreamWindows 为该会话创建控制窗口和视频渲染器
->>>>>>> upstream-v1.7.11-2-20261215
 ```
 
 ### Thiết lập kết nối IP trực tiếp

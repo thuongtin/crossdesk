@@ -642,14 +642,9 @@ bool KeyboardController::InjectRemoteKey(int key_code, bool is_down,
   if (owner_.privacy_.Engaged() && !IsWindowsPrivacyDesktopAvailable()) {
     owner_.privacy_.SuspendForDesktop();
   }
-<<<<<<< db5712e7
   // An isolated test profile never routes keys through the installed service.
   if (!platform::TestProfileActive() &&
       (owner_.is_server_mode_ || !owner_.WindowsInputStage().empty())) {
-    static const bool process_elevated = IsAdministratorProcess();
-=======
-  if (owner_.is_server_mode_ || !owner_.WindowsInputStage().empty()) {
->>>>>>> upstream-v1.7.11-2-20261215
     return DispatchDesktopInput(
         [&] {
           return ShouldTryUserDesktopInput(owner_.windows_consent_ui_.load(),
@@ -712,27 +707,16 @@ InputOutcome KeyboardController::ApplyRemoteEvent(const std::string& remote_id,
   const bool is_down = action.k.flag == KeyFlag::key_down;
   auto& state = remote_states_[remote_id];
 #ifndef _WIN32
-<<<<<<< db5712e7
-  // Only Windows can replay its packet key. Elsewhere the character it carries
-  // is typed as text once; the key-up has nothing left to release.
+  // Only Windows can replay its packet key. Windows controllers send Unicode in
+  // scan_code even to non-Windows hosts. It is a commit, never a physical press
+  // or a heartbeat hold: the character it carries is typed as text once.
   if (key.key_code == kPacketKey) {
     state.last_seen_tick = static_cast<uint32_t>(SDL_GetTicks());
-    const auto text = is_down ? state.packet_text.Press(key.scan_code) : std::string();
-    return text.empty() ? InputOutcome::applied : ApplyRemoteTextLocked(remote_id, text);
-  }
-=======
-  // Older Windows controllers send Unicode in scan_code even to non-Windows
-  // hosts. It is a commit, never a physical press or a heartbeat hold.
-  if (key.key_code == kVkPacket) {
-    state.last_seen_tick = static_cast<uint32_t>(SDL_GetTicks());
     if (!is_down) return InputOutcome::ignored;
-    char utf8[4];
-    const int length = state.packet.Decode(key.scan_code, utf8);
-    if (!length) return InputOutcome::ignored;
-    return ApplyRemoteTextLocked(remote_id, std::string(utf8, length));
+    const auto text = state.packet_text.Press(key.scan_code);
+    return text.empty() ? InputOutcome::ignored : ApplyRemoteTextLocked(remote_id, text);
   }
-  state.packet.Reset();
->>>>>>> upstream-v1.7.11-2-20261215
+  state.packet_text = {};
 #endif
 #ifdef __APPLE__
   // macOS toggles its HID lock explicitly. Deduplicate against this peer's
@@ -757,22 +741,15 @@ InputOutcome KeyboardController::ApplyRemoteEvent(const std::string& remote_id,
 InputOutcome KeyboardController::ApplyRemoteText(const std::string& remote_id,
                                          const std::string& text) {
   std::lock_guard input_lock(remote_input_mutex_);
-<<<<<<< db5712e7
-=======
 #ifndef _WIN32
   if (auto it = remote_states_.find(remote_id); it != remote_states_.end())
-    it->second.packet.Reset();
+    it->second.packet_text = {};
 #endif
->>>>>>> upstream-v1.7.11-2-20261215
   return ApplyRemoteTextLocked(remote_id, text);
 }
 
 InputOutcome KeyboardController::ApplyRemoteTextLocked(const std::string& remote_id,
-<<<<<<< db5712e7
-                                               const std::string& text) {
-=======
                                                        const std::string& text) {
->>>>>>> upstream-v1.7.11-2-20261215
   if (!owner_.IsAuthorizedController(remote_id)) return InputOutcome::ignored;
 #ifdef __APPLE__
   if (!mac_relay_target_.empty() && mac_relay_target_ != remote_id) {

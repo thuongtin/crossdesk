@@ -422,15 +422,11 @@ Devices supporting preview subscriptions can pause video while their views are h
 
 ### Check for updates
 
-<<<<<<< db5712e7
-CrossDesk checks for new versions on startup. You can also open **Menu → About → Check for updates** and read the release notes. Follow the available install or download option. Save work and finish file transfers before installing; connections will be interrupted. See the [update guide](UPDATER.md) (Vietnamese) for recovery steps.
-=======
 CrossDesk checks for new versions on startup. You can also open **Menu → About → Check for updates** and read the release notes. Save your work and finish file transfers before starting a manual installation.
 
-Supported desktop installations download updates automatically by default. To opt out, turn off **Automatically download updates** under **Menu → Settings → General → Startup & background** and select **Save**. Click the progress bar in the bottom-right corner of the main window to view update details. Once CrossDesk verifies the package, select **Install new version** in the same spot to open the confirmation dialog. On macOS, confirm the installation manually and approve the system prompt.
+Supported desktop installations download updates automatically by default. To opt out, turn off **Automatically download updates** under **Menu → Settings → General → Startup & background** and select **Save**. Click the progress bar in the bottom-right corner of the main window to view update details. Once CrossDesk verifies the package, select **Install new version** in the same spot to open the confirmation dialog. On macOS, confirm the installation in CrossDesk; in-app updates never ask for an administrator password.
 
-Windows and Linux also offer **Install updates when idle**, which is off by default. If you enable it, CrossDesk waits for five minutes of inactivity before attempting to install an update. System approval is still required. See the [update guide](UPDATER.md) (Chinese) for recovery steps.
->>>>>>> upstream-v1.7.11-2-20261215
+Windows and Linux also offer **Install updates when idle**, which is off by default. If you enable it, CrossDesk waits for five minutes of inactivity before attempting to install an update. System approval is still required. See the [update guide](UPDATER.md) (Vietnamese) for recovery steps.
 
 <a id="feedback"></a>
 

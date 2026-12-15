@@ -11,7 +11,7 @@ import { MobileStore, RecentDevice, SessionPreferences } from './MobileStore';
 import { MobilePlatform, MobileLifecycle } from './MobilePlatform';
 import { BrowserEvent, BrowserRequest, RemoteFiles, MobileTransfers, TransferItem, TransferState } from './MobileTransfers';
 import { AnnouncementInbox, AnnouncementItem, AnnouncementRequest, AnnouncementResponse } from './AnnouncementInbox';
-import { VideoSettings, VideoValues, NetworkStatistics, NetworkReport, RecentPresence, PresenceMessage, asciiKey, fileTransferStatus } from './ControllerModels';
+import { VideoSettings, VideoValues, NetworkStatistics, NetworkReport, RecentPresence, PresenceMessage, asciiKey } from './ControllerModels';
 
 interface Command {
   windowsUnlock?: boolean; target?: string; blank?: boolean;
@@ -946,12 +946,8 @@ export class MobileController {
         else if (e.status === 4 && this.connectingId.includes(':')) this.end(tr("IP 直连失败，请检查电脑的直连地址和网络。"));
         else this.end(reasons[e.status ?? 0] ?? tr("连接已结束"));
       }
-<<<<<<< db5712e7
     } else if (e.type === 'ended') this.end(tr(e.reason ?? ''));
-=======
-    } else if (e.type === 'ended') this.end(e.reason ?? '');
     else if (e.type === 'windowsUnlock') this.windowsUnlockEvent(e);
->>>>>>> upstream-v1.7.11-2-20261215
     else if (e.type === 'data' && e.message) this.data(e.message as ControlData);
     else if (e.type === 'microphone' && e.request === this.state.microphoneRequest) {
       this.state.microphoneSharing = e.ok === true;
@@ -980,14 +976,7 @@ export class MobileController {
     } else if (e.type === 'network' && e.report) this.network.receive(e.report, this.now());
     else if (e.type === 'clipboard' && !this.state.viewOnly) this.state.remoteClipboard = e.text ?? '';
     else if (e.type === 'clipboardSent') this.state.clipboardStatus = e.ok ? tr("已发送，请在远端粘贴") : tr("指令发送失败，请重试");
-<<<<<<< db5712e7
     else if (e.type === 'feedback') this.toast(tr(e.text ?? ''));
-    else if (e.type === 'file') {
-      if (e.sending && ((e.progress ?? 0) < 0 || (e.progress ?? 0) >= 1)) this.sendingFile = false;
-      this.state.transfer = fileTransferStatus(e.sending === true, String(e.name), e.progress ?? 0);
-      if (e.path) { this.state.receivedPath = e.path; this.state.receivedName = e.name ?? 'received-file'; }
-=======
-    else if (e.type === 'feedback') this.toast(e.text ?? '');
     else if (e.type === 'browser' && e.browser && this.state.ready && !this.state.viewOnly) {
       this.state.remoteFiles.receive(e.browser);
     } else if (e.type === 'file' && e.fileId !== undefined && e.progress !== undefined) {
@@ -997,7 +986,6 @@ export class MobileController {
       } else {
         transfers.receivedProgress(e.fileId, e.name || 'received-file', e.progress, e.path ?? '');
       }
->>>>>>> upstream-v1.7.11-2-20261215
     } else if (e.type === 'privacyFailed') { this.privacyScreen.failed(Number(e.request)); this.syncPrivacy(); }
     else if (e.type === 'disconnectLockFailed') this.finishDisconnectLock(Number(e.request), false);
     else if (e.type === 'resolutionFailed') { this.resolutions.expire(Number(e.request)); this.syncResolutions(); }

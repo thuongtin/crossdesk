@@ -82,20 +82,14 @@ public:
 private:
   struct RemoteState {
     PressedKeys pressed_keys;
-#ifndef _WIN32
-    UnicodeKeyPacket packet;
-#endif
     uint32_t last_seq = 0;
     uint32_t last_seen_tick = 0;
     bool keyboard_state_seen = false;
-<<<<<<< db5712e7
     PacketKeyText packet_text;
-=======
 #ifdef __APPLE__
     PressedKeys local_keys;
     PressedKeys relayed_keys;
 #endif
->>>>>>> upstream-v1.7.11-2-20261215
   };
 
 #if defined(__linux__) && !defined(__OHOS__)
@@ -127,16 +121,10 @@ private:
   uint64_t paste_sequence_ = 0;
   int suppressed_paste_key_ = 0;
   void TrackPressedKey(int key_code, bool is_down, uint32_t scan_code,
-<<<<<<< db5712e7
-                       bool extended);
+                       bool extended, bool preserve_metadata);
   // Caller holds remote_input_mutex_.
   InputOutcome ApplyRemoteTextLocked(const std::string& remote_id, const std::string& text);
   InputOutcome InjectRemoteText(const std::string& text, const TextInputContext& context);
-=======
-                       bool extended, bool preserve_metadata);
-  InputOutcome InjectRemoteText(const std::string& text);
-  InputOutcome ApplyRemoteTextLocked(const std::string& remote_id, const std::string& text);
->>>>>>> upstream-v1.7.11-2-20261215
   bool InjectRemoteKey(int key_code, bool is_down, uint32_t scan_code,
                        bool extended);
   bool ApplyRemoteKey(const std::string& remote_id, RemoteState& state,

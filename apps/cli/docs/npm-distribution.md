@@ -132,11 +132,7 @@ Cũng có thể cài hai tarball cục bộ bằng `npm install --ignore-scripts
 | Đẩy `cli-v0.2.0-rc.1` | Kiểm tra nguồn phiên bản `0.2.0-rc.1`, biên dịch và phát hành vào `next` |
 | Chạy thủ công trên nhãn `cli-v*` tương ứng, bỏ `dry_run` | Phát hành thật; trên nhánh không được tắt diễn tập |
 
-<<<<<<< db5712e7
-Chuẩn bị bản tiếp theo bằng `python3 scripts/version.py set cli <phiên-bản>` tại gốc kho, đồng bộ CLI, MCP, plugin DSH và phụ thuộc native của MCP, rồi chạy `python3 scripts/version.py check cli`. `set mcp <phiên-bản>` có cùng phạm vi sửa, xem [quản lý phiên bản thành phần](../../../docs/VERSIONING.md). Phát hành gói nền tảng và đầu vào CLI trước, rồi MCP cùng phiên bản. Commit và đẩy mã rồi tạo nhãn cùng phiên bản. Ví dụ nguồn đã lên `0.2.1`:
-=======
-在仓库根目录运行 `python3 scripts/version.py set client <版本>` 时，CLI、MCP、DSH 插件和 MCP 的原生依赖会同步更新。单独准备工具版本可用 `set cli <版本>` 或 `set mcp <版本>`，详见[组件版本管理](../../../docs/VERSIONING.md)。先发布 CLI 的平台包和入口包，再发布同版本 MCP。提交并推送代码后创建同版本标签。以下以 `1.7.12` 为例。
->>>>>>> upstream-v1.7.11-2-20261215
+Chạy `python3 scripts/version.py set client <phiên-bản>` tại gốc kho để đồng bộ CLI, MCP, plugin DSH và phụ thuộc native của MCP. Muốn chuẩn bị riêng phiên bản công cụ thì dùng `set cli <phiên-bản>` hoặc `set mcp <phiên-bản>`, xem [quản lý phiên bản thành phần](../../../docs/VERSIONING.md). Phát hành gói nền tảng và đầu vào CLI trước, rồi MCP cùng phiên bản. Commit và đẩy mã rồi tạo nhãn cùng phiên bản. Ví dụ dưới đây dùng `1.7.12`.
 
 ```sh
 git tag cli-v1.7.12

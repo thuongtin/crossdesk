@@ -9,12 +9,9 @@
 #include "display_topology_mac.h"
 #include "rd_log.h"
 
-<<<<<<< db5712e7
+#include <algorithm>
 #include <atomic>
 #include <thread>
-=======
-#include <algorithm>
->>>>>>> upstream-v1.7.11-2-20261215
 #include <vector>
 
 // Look up the classes at runtime so a macOS change cannot prevent app launch.
@@ -45,7 +42,13 @@ namespace {
 
 constexpr uint32_t kVendor = 0x4352;
 constexpr uint32_t kProduct = 1;
-<<<<<<< db5712e7
+constexpr uint32_t kHeadlessSerial = 1;
+constexpr uint32_t kPrivacySerial = 2;
+
+bool MatchesDisplay(CGDirectDisplayID id, uint32_t serial) {
+  return CGDisplayVendorNumber(id) == kVendor && CGDisplayModelNumber(id) == kProduct &&
+         CGDisplaySerialNumber(id) == serial;
+}
 
 // Màn hình headless đang sống. MacHeadlessDisplay sở hữu nó và chỉ luồng UI dùng con trỏ; luồng khác chỉ hỏi
 // id, và id chỉ có mặt khi màn hình còn dựng được kích thước bất kỳ.
@@ -105,16 +108,6 @@ struct LiveDisplay {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
   }
 };
-=======
-constexpr uint32_t kHeadlessSerial = 1;
-constexpr uint32_t kPrivacySerial = 2;
-constexpr uint32_t kMaxDisplayWidth = 3840;
->>>>>>> upstream-v1.7.11-2-20261215
-
-bool MatchesDisplay(CGDirectDisplayID id, uint32_t serial) {
-  return CGDisplayVendorNumber(id) == kVendor && CGDisplayModelNumber(id) == kProduct &&
-         CGDisplaySerialNumber(id) == serial;
-}
 
 CDVirtualDisplay* CreateDisplay(unsigned serial) {
   Class descriptor_class = NSClassFromString(@"CGVirtualDisplayDescriptor");
@@ -276,13 +269,10 @@ void MacHeadlessDisplay::Update(bool enabled, bool capturing, int frame_rate) {
     CDVirtualDisplay* screen = CreateDisplay(kHeadlessSerial);
     if (screen) {
       display_ = CFBridgingRetain(screen);
-<<<<<<< db5712e7
       live_display = display_;
       live_state = {};
       exact_display = screen.displayID;
-=======
       display_id_ = screen.displayID;
->>>>>>> upstream-v1.7.11-2-20261215
       release_after_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
       LOG_INFO("Created macOS headless virtual display: id={}", display_id_);
     } else {

@@ -202,16 +202,12 @@ void GuiRuntime::PublishLocalHostStatus() {
                   SDL_GetTicks() - host_capture_tick_.load() < 2000},
       {"privacy_virtual_frame", privacy_.DisplayOffFrameTime()},
       {"cursor_owned", devices_.OwnsNativeCursor()},
-<<<<<<< db5712e7
-      {"password_pending", password_pending}, {"identity_rejected", CanRegisterDevice()},
+      {"password_pending", password_pending || settings_.HasPendingPasswordChange()}, {"identity_rejected", CanRegisterDevice()},
       {"controller_diagnostics", diagnostics::EncodeHostLinks(links)}};
-=======
-      {"password_pending", password_pending || settings_.HasPendingPasswordChange()}, {"identity_rejected", CanRegisterDevice()}};
   // Read the lock before checking the routes. Once locked, new ID and LAN
   // sessions cannot enter the service while the GUI exits for installation.
   status["update_maintenance"] = UpdateMaintenanceActive();
   status["update_idle"] = !HasActiveSession() && !password_pending && !server_switching_;
->>>>>>> upstream-v1.7.11-2-20261215
   // Settings/trust mutations invalidate this profile; reattachment sends a
   // full snapshot. Frequent heartbeats carry only changed large fields.
   // Do not advertise IP-only until MiniRTC has finished destroying its peers.
@@ -691,19 +687,8 @@ void GuiApplication::TickLocalHost() {
       }
       if (op == "attached") {
         LOG_INFO("GUI connected to the persistent host channel");
-<<<<<<< db5712e7
-        {
-          std::shared_lock lock(remote_sessions_mutex_);
-          reported_lan_controller_ = !lan_controllers_.empty();
-        }
-        local_host_->Send({{"op", "hello"}, {"lan_controller", *reported_lan_controller_},
-            {"privacy_on_connect", config_center_->IsEnablePrivacyScreen()},
-            {"privacy_display_off", config_center_->GetPrivacyScreenMode() == PrivacyScreenMode::display_off},
-            {"privacy_requested", privacy_.Requested() || config_center_->IsEnablePrivacyScreen()}});
-        PublishWakeBook();
-=======
         SendLocalHostHello();
->>>>>>> upstream-v1.7.11-2-20261215
+        PublishWakeBook();
         if (local_reconnect_on_attach_ && GetTickCount64() < local_reconnect_deadline_)
           local_reconnect_on_attach_ = !local_host_->Send(
               {{"op", "reconnect"}, {"request", local_reconnect_request_}});

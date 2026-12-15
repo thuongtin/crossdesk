@@ -36,17 +36,12 @@ target_end()
 
 target("crossdesk-cli")
     set_kind("binary")
-<<<<<<< db5712e7
-    set_version("0.2.0")
-    add_deps("crossdesk_terminal", "crossdesk_diagnostics", "crossdesk_wake")
+    set_version("1.7.11-2")
+    add_deps("crossdesk_terminal", "crossdesk_diagnostics", "crossdesk_wake", "path_manager")
     -- "status" reports this version; pack-npm.cjs keeps it equal to package.json.
     on_load(function (target)
         target:add("defines", "CROSSDESK_CLI_VERSION=\"" .. target:version() .. "\"")
     end)
-=======
-    set_version("1.7.11-2")
-    add_deps("crossdesk_terminal", "path_manager")
->>>>>>> upstream-v1.7.11-2-20261215
     add_files("main.cpp")
     add_files("agent.cpp", "automation_protocol.cpp", "video_server.cpp", "wake_command.cpp", "wake_device.cpp")
     add_packages("asio", "websocketpp")

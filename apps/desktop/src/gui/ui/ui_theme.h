@@ -14,11 +14,12 @@ namespace crossdesk::ui_theme {
 
 using ColorScheme = slint::language::ColorScheme;
 
+// Postcard is light-only: the requested preference is ignored so a dark system
+// appearance or a "theme=dark" left by an upstream build never reaches the UI.
 template <typename Window>
-void Apply(const slint::ComponentHandle<Window>& window, ThemePreference preference) {
-  window->template global<ui::UiTheme>().set_color_scheme(
-      preference == ThemePreference::dark ? ColorScheme::Dark :
-      preference == ThemePreference::light ? ColorScheme::Light : ColorScheme::Unknown);
+void Apply(const slint::ComponentHandle<Window>& window, ThemePreference /*preference*/) {
+  static_assert(kAppliedThemePreference == ThemePreference::light);
+  window->template global<ui::UiTheme>().set_color_scheme(ColorScheme::Light);
 }
 
 }  // namespace crossdesk::ui_theme

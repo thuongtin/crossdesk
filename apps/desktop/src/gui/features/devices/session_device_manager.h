@@ -100,13 +100,10 @@ public:
   // returning so the connection peer can be destroyed safely.
   void StartSpeakerCapturer();
   void StopSpeakerCapturer();
-<<<<<<< db5712e7
   // Gọi từ luồng data khi một viewer bỏ tạm dừng video. Tick UI kế tiếp chuyển yêu
   // cầu cho capturer, vì chỉ luồng UI được gọi capturer.
   void RequestStillFrameRefresh() { still_refresh_requested_.store(true); }
-=======
   void StopIdleSpeakerCapturer() { speaker_capture_.StopIfIdle(); }
->>>>>>> upstream-v1.7.11-2-20261215
   bool TakeLocalMuteFailure() { return speaker_capture_.TakeMuteFailure(); }
   int StartMouseController();
   // Returns 1 while background releases are pending. force is only used

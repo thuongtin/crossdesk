@@ -2,44 +2,39 @@
 
 [Về trang chủ](../README.md) · [Cài đặt và cập nhật](USER_GUIDE.md#settings) · [Biên dịch và phát hành](#biên-dịch-và-phát-hành-trình-nâng-cấp)
 
-<<<<<<< db5712e7
-Trên máy tính, bạn có thể xem phiên bản mới tại **Menu chính → Giới thiệu → Kiểm tra cập nhật**. Sau khi phát hiện bản mới, đọc ghi chú cập nhật trước, rồi tiếp tục qua “Cài đặt bản cập nhật” hoặc liên kết tải xuống trên giao diện.
-=======
-桌面端启动后会检查版本，成功后每 6 小时再检查一次。也可以在 **主菜单 → 关于 → 检查更新** 手动检查。
+Ứng dụng máy tính kiểm tra phiên bản khi khởi động, sau đó cứ 6 giờ kiểm tra lại một lần. Bạn cũng có thể kiểm tra thủ công tại **Menu chính → Giới thiệu → Kiểm tra cập nhật**.
 
-## 自动下载与空闲安装
+## Tự tải và cài khi rảnh
 
-支持应用内更新的桌面安装版默认开启 **自动下载更新**。从未提供此选项的旧版升级时也会默认开启，已保存的选择会保留。如需关闭，请前往 **主菜单 → 设置 → 常规 → 启动与后台**，关闭该选项并点击 **保存**。
+Bản cài đặt trên máy tính có hỗ trợ cập nhật trong ứng dụng bật sẵn **Tự động tải bản cập nhật**. Khi nâng cấp từ bản cũ chưa có tùy chọn này, tùy chọn cũng được bật sẵn; lựa chọn đã lưu được giữ nguyên. Muốn tắt, vào **Menu chính → Cài đặt → Chung → Khởi động và chạy nền**, tắt tùy chọn rồi nhấn **Lưu**.
 
-自动下载时，主窗口右下角显示进度条和百分比，点击可查看更新详情。下载完成且安装包通过校验后，右下角变为 **安装新版本**。点击可直接打开安装确认窗口。
+Khi tự tải, góc dưới bên phải cửa sổ chính hiện thanh tiến độ và phần trăm; nhấn vào đó để xem chi tiết bản cập nhật. Khi tải xong và gói cài đặt qua kiểm tra, góc dưới bên phải đổi thành **Cài phiên bản mới**. Nhấn vào đó để mở ngay cửa sổ xác nhận cài đặt.
 
-macOS、Windows 和 Linux 的后台下载与手动安装共用同一套下载逻辑。服务器支持分段时，客户端根据实际速度自动调整并发数，最多同时下载 8 个分片。服务器不支持分段时，客户端会改用单连接下载整包。下载进度达到 100% 表示安装包大小和 SHA-256 均已通过校验。
+Tải nền và cài thủ công trên macOS, Windows và Linux dùng chung một logic tải. Khi máy chủ hỗ trợ tải theo đoạn, ứng dụng tự điều chỉnh số kết nối song song theo tốc độ thực tế, tối đa 8 phân đoạn cùng lúc. Khi máy chủ không hỗ trợ, ứng dụng tải cả gói qua một kết nối. Tiến độ đạt 100% nghĩa là kích thước và SHA-256 của gói cài đặt đều đã qua kiểm tra.
 
-后台自动下载因临时网络故障或服务器限流而中断时，CrossDesk 会清理未完成的文件，依次等待 1、5、15、30 分钟后重新下载整包。此后每次失败会等待 6 小时。服务器通过 `Retry-After` 要求等待更久时，以服务器指定的时间为准。等待期间可以手动重试。
+Khi việc tự tải nền bị gián đoạn do lỗi mạng tạm thời hoặc máy chủ giới hạn tần suất, CrossDesk xóa tệp tải dở rồi lần lượt chờ 1, 5, 15, 30 phút để tải lại cả gói. Sau đó, mỗi lần thất bại sẽ chờ 6 giờ. Nếu máy chủ yêu cầu chờ lâu hơn qua `Retry-After`, ứng dụng theo thời gian máy chủ chỉ định. Trong thời gian chờ, bạn vẫn có thể thử lại thủ công.
 
-关闭自动下载或撤回更新会取消等待。发现新的有效更新时会立即下载新版本，重启应用后也会重新检查更新。签名或哈希校验失败、文件写入失败、安装或授权失败时，不会自动重试。
+Tắt tự tải hoặc khi bản cập nhật bị thu hồi sẽ hủy việc chờ. Khi phát hiện bản cập nhật hợp lệ mới hơn, ứng dụng tải ngay phiên bản mới; khởi động lại ứng dụng cũng kiểm tra cập nhật lại. Lỗi xác minh chữ ký hoặc hash, lỗi ghi tệp, lỗi cài đặt hoặc cấp quyền sẽ không tự thử lại.
 
-**macOS** 只提供自动下载。安装时需手动确认并按 macOS 提示授权。即使旧配置中开启过空闲安装，客户端也不会自动发起安装或弹出授权窗口。
+**macOS** chỉ có tự tải. Muốn cài, bạn xác nhận trong CrossDesk; cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên, xem [Cài đặt bản cập nhật](#cài-đặt-bản-cập-nhật). Kể cả khi cấu hình cũ từng bật cài khi rảnh, ứng dụng cũng không tự cài.
 
-**Windows 和 Linux** 还提供独立的 **空闲时自动安装更新** 开关，默认关闭。两项设置可以组合使用。
+**Windows và Linux** có thêm công tắc riêng **Tự cài bản cập nhật khi rảnh**, mặc định tắt. Hai tùy chọn có thể dùng kết hợp.
 
-| 自动下载更新 | 空闲时自动安装更新 | 发现可验证的新版本后 |
+| Tự động tải bản cập nhật | Tự cài bản cập nhật khi rảnh | Sau khi phát hiện bản mới xác minh được |
 | --- | --- | --- |
-| 关 | 关 | 提示新版本，确认安装后才下载 |
-| 开 | 关 | 立即在后台下载并校验，等你确认安装（默认） |
-| 关 | 开 | 连续空闲 5 分钟后下载并安装 |
-| 开 | 开 | 先在后台下载并校验，再等连续空闲 5 分钟后安装 |
+| Tắt | Tắt | Báo có bản mới, chỉ tải sau khi bạn xác nhận cài |
+| Bật | Tắt | Tải và kiểm tra ngay trong nền, chờ bạn xác nhận cài (mặc định) |
+| Tắt | Bật | Tải và cài sau 5 phút rảnh liên tục |
+| Bật | Bật | Tải và kiểm tra trong nền trước, rồi cài sau 5 phút rảnh liên tục |
 
-这里的空闲按 CrossDesk 的使用情况判断。正在连接、远控或被控、桌面墙批量操作、文件传输和编辑设置都会推迟安装。等待期间有活动会重新计时。自动安装准备期间如有新连接或传输，客户端会取消本次安装。Windows 后台宿主状态无法确认时不会自动安装。Linux 无头模式只自动下载。
+“Rảnh” ở đây tính theo cách dùng CrossDesk. Đang kết nối, đang điều khiển hoặc bị điều khiển, thao tác hàng loạt trên DeskHub, truyền tệp và đang sửa cài đặt đều làm hoãn việc cài. Có hoạt động trong lúc chờ thì tính giờ lại từ đầu. Nếu có kết nối hoặc lượt truyền mới trong lúc chuẩn bị tự cài, ứng dụng hủy lần cài này. Windows không tự cài khi chưa xác nhận được trạng thái tiến trình chủ chạy nền. Chế độ không giao diện (headless) trên Linux chỉ tự tải.
 
-点击更新窗口的 **取消** 可跳过本次运行中该更新包的自动安装，已开启的后台下载会继续。可在 **关于** 中重新打开更新详情，查看下载进度或手动安装。下载本身不会关闭 CrossDesk。安装仍需系统授权，完成后会重启 CrossDesk。
->>>>>>> upstream-v1.7.11-2-20261215
+Nhấn **Hủy** trong cửa sổ cập nhật để bỏ qua việc tự cài gói cập nhật này trong lần chạy hiện tại; việc tải nền đã bật vẫn tiếp tục. Có thể mở lại chi tiết bản cập nhật trong **Giới thiệu** để xem tiến độ tải hoặc cài thủ công. Riêng việc tải không đóng CrossDesk. Trên Windows và Linux, việc cài vẫn cần hệ thống cấp quyền; macOS không hỏi mật khẩu quản trị viên. Cài xong CrossDesk sẽ khởi động lại.
 
 ## Cài đặt bản cập nhật
 
-<<<<<<< db5712e7
 1. Lưu nội dung đang sửa trên máy từ xa, chờ truyền tệp hoàn tất. Cài đặt sẽ ngắt kết nối.
-2. Nhấn **Cài đặt bản cập nhật** và xác nhận, chờ tải xuống và xác minh hoàn tất.
+2. Nhấn **Cài đặt bản cập nhật** và xác nhận. Ứng dụng kiểm tra lại gói cài đặt đã tải; chỉ tải lại khi chưa có bản lưu tạm hợp lệ.
 3. Cấp quyền cài đặt theo lời nhắc hệ điều hành (Windows, Linux). Trên macOS, các bản phát hành sau
    v1.7.10-2 không bao giờ hỏi mật khẩu quản trị viên khi cập nhật trong ứng dụng: helper cập nhật cài
    cùng gói nhận việc cài; khi helper không dùng được (bị tắt trong Login Items hoặc bị trình dọn dẹp như
@@ -48,12 +43,6 @@ macOS、Windows 和 Linux 的后台下载与手动安装共用同一套下载逻
    một lần như trước (từ v1.7.7-6 trở về trước, hoặc khi helper bị gỡ hay bị tắt). Xem
    [Helper cập nhật trên macOS](#helper-cập-nhật-trên-macos).
 4. Cài xong, chờ CrossDesk mở lại, xác nhận phiên bản trong “Giới thiệu”, rồi kết nối lại máy từ xa.
-=======
-1. 保存远端正在编辑的内容，等待文件传输完成。安装过程会中断连接。
-2. 点击 **安装更新** 并确认。客户端会重新校验已下载的安装包，缺少有效缓存时再下载。
-3. 按操作系统提示提供安装授权。
-4. 安装完成后等待 CrossDesk 重新打开，在“关于”中确认版本，再重新连接远端。
->>>>>>> upstream-v1.7.11-2-20261215
 
 Trên macOS / Linux, hủy cấp quyền ở giai đoạn chuẩn bị giữ chương trình và kết nối cũ. Tải xuống hoặc xác minh thất bại không đóng chương trình chính, bạn có thể kiểm tra mạng rồi thử lại.
 
@@ -74,21 +63,12 @@ Postcard bằng bản upstream, mất cấu hình máy chủ báo hiệu nội b
 
 | Nền tảng | Cách cập nhật và yêu cầu |
 | --- | --- |
-<<<<<<< db5712e7
 | Bản cài đặt Windows | Dùng gói đầy đủ cập nhật chương trình chính, dịch vụ và trình trợ giúp; cần quyền quản trị viên |
 | Bản Windows portable | Tải và giải nén gói portable đầy đủ; nếu đã đăng ký dịch vụ, còn cần cập nhật thư mục dịch vụ trỏ đến, xem [quản lý dịch vụ](USER_GUIDE.md#windows-service-development-update) |
-| macOS | Cài trong ứng dụng hỗ trợ `/Applications/CrossDesk.app`; vị trí khác cài PKG thủ công. Sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên: dùng helper cập nhật, hoặc thay ứng dụng tại chỗ khi quyền người dùng đủ, không thì báo cách sửa. Cập nhật lên từ bản cũ hơn vẫn có thể hỏi một lần |
+| macOS | `/Applications/CrossDesk.app` hỗ trợ tự tải; cài cần bạn xác nhận trong ứng dụng. Vị trí khác cài PKG thủ công. Sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên: dùng helper cập nhật, hoặc thay ứng dụng tại chỗ khi quyền người dùng đủ, không thì báo cách sửa. Cập nhật lên từ bản cũ hơn vẫn có thể hỏi một lần |
 | Linux | Bản cài DEB cần thành phần cấp quyền hệ thống và trình quản lý gói khả dụng; cập nhật chọn gói thường hoặc màn hình ảo theo loại đã cài |
 | iOS / iPadOS | Cập nhật từ App Store; ứng dụng tự ký cài lại theo cách ký cũ |
 | Android / HarmonyOS | Tải qua liên kết do ứng dụng hoặc trang phát hành cung cấp, cài bằng cách ký tương thích |
-=======
-| Windows 安装版 | 使用完整安装包更新主程序、服务及辅助程序；需要管理员授权 |
-| Windows 便携版 | 下载并解压完整便携包；若注册过服务，还需更新服务指向的目录，见 [服务管理](USER_GUIDE.md#windows-service-development-update) |
-| macOS | `/Applications/CrossDesk.app` 支持自动下载，安装需手动确认并授权。其他位置使用 PKG 手动安装 |
-| Linux | DEB 安装版需要系统授权组件和可用的包管理器；更新会按已安装类型选择普通包或虚拟桌面包 |
-| iOS / iPadOS | 从 App Store 更新；自行签名的应用按原签名方式重新安装 |
-| Android / HarmonyOS | 按应用或发布页面提供的入口下载，沿用兼容的签名方式安装 |
->>>>>>> upstream-v1.7.11-2-20261215
 
 Nếu Linux tự cấu hình systemd hoặc trình giám sát tiến trình khác, dừng dịch vụ tương ứng trước rồi cài cập nhật, sau đó khởi động lại. Nếu không, tiến trình cũ có thể ngăn cài đặt.
 
@@ -112,15 +92,9 @@ Cài đặt gián đoạn không bảo đảm tự quay lui, trừ đường tha
 
 Với bản cài đặt Windows đã bật “Tự khởi động cùng hệ thống”, sau khi cập nhật trình cài đặt kiểm tra đường dẫn đăng ký và đường dẫn đang chạy của dịch vụ, rồi so mã bản dựng mà dịch vụ và tiến trình không giám sát tự báo với mã của gói cài đặt. Tiến trình không giám sát được chờ khởi động tối đa khoảng hai phút. Việc kiểm tra chạy được ở màn hình đăng nhập Windows và cả trên thiết bị chỉ kết nối trực tiếp qua IP. Lần đầu nâng cấp từ bản cũ ngay trong ứng dụng, trình nâng cấp cũ có thể chỉ hiện lỗi cài đặt chung chung.
 
-<<<<<<< db5712e7
 1. Trên máy Windows được điều khiển, tìm và mở **CrossDesk Service Repair** trong menu Start. Cũng có thể nhấp đúp `Repair-CrossDesk-Service.cmd` trong thư mục cài đặt theo đường dẫn trong thông báo lỗi.
-2. Chọn “Yes” trong cửa sổ cấp quyền quản trị của Windows. Script khởi động lại dịch vụ, nên phiên điều khiển từ xa hiện tại có thể ngắt trong giây lát. Sau đó script kiểm tra dịch vụ và tiến trình không giám sát có cùng chạy phiên bản của gói vừa cài không; cửa sổ được giữ lại để xem kết quả.
+2. Chọn “Yes” trong cửa sổ cấp quyền quản trị của Windows. Script khởi động lại dịch vụ, nên phiên điều khiển từ xa hiện tại có thể ngắt trong giây lát. Sau đó script kiểm tra đường dẫn đăng ký và phiên bản đang chạy của dịch vụ. Khi đã bật “Tự khởi động cùng hệ thống”, script còn kiểm tra phiên bản đang chạy của tiến trình không giám sát. Bản cài khởi động thủ công thông thường không cần bật tự khởi động chỉ để sửa. Cửa sổ được giữ lại để xem kết quả.
 3. Khi thấy “Đã sửa dịch vụ và xác minh phiên bản”, hãy đăng nhập Windows và xác nhận biểu tượng CrossDesk đã có trong khay hệ thống. Kết nối lại, mở nút tệp, xác nhận thấy thư mục của cả hai bên và gửi thử một tệp nhỏ.
-=======
-1. 在 Windows 被控机上，从开始菜单搜索并打开 **CrossDesk 服务修复**。也可以按失败提示中的路径，在安装目录双击 `Repair-CrossDesk-Service.cmd`。
-2. 在 Windows 的管理员授权窗口选择“是”。脚本会重启服务，当前远控连接可能短暂中断。随后脚本会校验服务的注册路径和运行版本。已开启“开机自启”时，还会校验无人值守宿主的运行版本。普通手动启动的安装无需为修复开启自启。
-3. 看到“服务修复和版本校验已完成”后，登录 Windows，确认 CrossDesk 客户端已出现在系统托盘。重新连接，打开文件按钮，确认能看到两侧目录并发送一个小文件。
->>>>>>> upstream-v1.7.11-2-20261215
 
 Script hiện thông báo bằng tiếng Việt khi ngôn ngữ hiển thị của Windows là tiếng Việt, các trường hợp khác bằng tiếng Anh. Nếu script báo chưa bật tự khởi động mà thiết bị này cần điều khiển từ xa trước khi đăng nhập, hãy bật “Tự khởi động cùng hệ thống” trong cài đặt của ứng dụng rồi chạy lại script. Nếu thư mục cài đặt thiếu script, mã bản dựng không khớp hoặc việc kiểm tra liên tục quá thời gian, hãy cài đè gói cài đặt đầy đủ có kèm script sửa lỗi, cùng kiến trúc, vào đúng thư mục cũ. Nếu vẫn lỗi, xuất gói ZIP qua **☰ → Phản hồi và góp ý → Xuất nhật ký chẩn đoán**, kèm lỗi trong cửa sổ script và thời điểm xảy ra sự cố.
 
@@ -132,43 +106,25 @@ Không đặt khóa công khai cập nhật vẫn chạy và kiểm tra phiên b
 
 Lõi nâng cấp Windows, macOS và Linux ở `apps/desktop/src/updater`, triển khai nền tảng ở `apps/desktop/src/platform/<nền-tảng>/updater`. Bản cài đặt biên dịch trình nâng cấp cùng chương trình chính; bản portable chỉ tải thủ công.
 
-<<<<<<< db5712e7
 Bản CrossDesk Postcard không phát hành bằng GitHub Actions. Gói, chữ ký và feed được tạo bằng
 `scripts/release/release.sh` theo [hướng dẫn phát hành](RELEASE.md); feed
 `crossdesk-desktop-update.json` nằm trên nhánh `desktop-updates` của `thuongtin/crossdesk` và
 được ký bằng khóa riêng của bản fork. Các mục về `Build and Release`, Actions variable và
 `update_version_manifest.py` bên dưới mô tả quy trình của upstream, giữ lại để đối chiếu khi đồng bộ.
 
+### Tải theo phân đoạn
+
+Gói cài đặt lớn hơn 1 MiB được chia thành các phân đoạn 1 MiB. Sau khi phân đoạn đầu xác nhận máy chủ trả đúng khoảng byte và tổng kích thước tệp, ứng dụng tải với 4 kết nối song song và đo tổng tốc độ mỗi 2 giây.
+
+- Khi đạt 1,6 MiB/s, thử 6 kết nối. Nếu lần đo kế tiếp nhanh hơn lúc dùng 4 kết nối trên 20%, thử tiếp 8 kết nối.
+- Tăng kết nối mà tốc độ tăng dưới 10% thì lùi về mức trước. Khi thời gian còn lại ước tính dưới 3 giây thì không tăng thêm.
+- Nhận HTTP 429 thì tạm dừng yêu cầu mới, giảm một nửa giới hạn kết nối song song, tối thiểu 1. Thời gian chờ theo `Retry-After` của máy chủ. Mỗi đợt giới hạn chỉ giảm một lần; các yêu cầu đang chạy được phép hoàn tất.
+- Phân đoạn gặp lỗi mạng tạm thời hoặc bị giới hạn sẽ thử lại tối đa hai lần, lần lượt chờ ít nhất 1 giây và 2 giây. Lần tải này không tăng kết nối nữa. Khi hủy, các phân đoạn chưa kiểm tra không được giữ lại cho lần sau.
+
 ### Quy trình phối hợp cài đặt
-=======
-### 分段下载
 
-超过 1 MiB 的安装包按 1 MiB 分片。首个分片确认服务器返回的范围和文件总大小正确后，客户端以 4 路并发下载，每 2 秒统计一次总速度。
-
-- 达到 1.6 MiB/s 时尝试 6 路。若下一次测速比 4 路时提升超过 20%，再尝试 8 路。
-- 增加并发后提速不足 10% 时退回上一档。预计剩余时间不足 3 秒时不再增加并发。
-- 收到 HTTP 429 后暂停新请求，将并发上限减半，最低为 1 路。等待时间遵循服务器的 `Retry-After`。同一轮限流只降一次，已有请求可以完成。
-- 分片遇到临时网络错误或限流时，最多重试两次，分别至少等待 1 秒和 2 秒。本次下载不再增加并发。取消后不会保留未校验的分片供下次使用。
-
-### 安装协调流程
-
-1. 客户端检查安装位置、清单签名、平台及版本。启用自动下载时，主程序异步下载到用户缓存的 `updates/package.partial`，校验大小和 SHA-256 后改名为 `package`。只缓存一个完整包，重启后按当前签名清单重新校验。此阶段不创建安装任务、不启动升级器。
-2. 用户确认安装，或 Windows / Linux 满足空闲安装条件后，主程序将已校验的缓存复制到私有暂存目录并校验副本。没有有效缓存时直接下载到暂存目录并校验。自动安装直到提交前都要满足空闲条件。
-3. 升级器从私有暂存目录启动。Windows 协调进程取得安装目录对应的维护锁。
-4. macOS/Linux 先请求系统授权，再由提权后的安装进程再次验证签名、
-   将包复制到只有管理员可写的私有目录并验证副本，再取得安装路径对应的系统维护锁。完成这些步骤后才
-   通知主程序退出；等待授权期间远程连接继续运行，取消授权不会关闭
-   主程序。准备阶段最多等待五分钟。
-5. 主程序收到就绪通知后提交安装并正常退出。Windows 保持原有流程：
-   先等待同一用户的 GUI 和守护进程退出，再启动提权安装进程验证副本。Windows 自动安装还要等后台宿主确认维护锁和空闲状态，防止等待系统授权期间接入新会话。
-6. 安装进程确认相关程序退出后调用平台安装器。macOS/Linux 未收到
-   主程序的安装提交、收到取消通知或等待提交超时时，不执行安装。
-7. 升级器以原调用者身份重启程序。新程序进入 GUI 事件循环后确认启动；
-   90 秒内未收到确认会记录失败。启动确认不依赖远程服务器连通性。
->>>>>>> upstream-v1.7.11-2-20261215
-
-1. Người dùng nhấn “Cài đặt bản cập nhật” và xác nhận kết nối và truyền tệp sẽ bị ngắt.
-2. Chương trình chính tải bất đồng bộ, hiện tiến độ và xác minh chữ ký, kích thước, SHA-256.
+1. Ứng dụng kiểm tra vị trí cài đặt, chữ ký manifest, nền tảng và phiên bản. Khi bật tự tải, chương trình chính tải bất đồng bộ vào `updates/package.partial` trong bộ nhớ đệm của người dùng, kiểm tra kích thước và SHA-256 rồi đổi tên thành `package`. Chỉ lưu một gói hoàn chỉnh; sau khi khởi động lại, gói được kiểm tra lại theo manifest đã ký hiện tại. Giai đoạn này không tạo tác vụ cài đặt, không khởi động trình nâng cấp.
+2. Sau khi người dùng xác nhận cài (kết nối và truyền tệp sẽ bị ngắt), hoặc khi Windows / Linux thỏa điều kiện cài khi rảnh, chương trình chính sao chép gói đã kiểm tra vào thư mục tạm riêng và kiểm tra bản sao. Không có bản lưu tạm hợp lệ thì tải thẳng vào thư mục tạm riêng rồi kiểm tra. Tự cài phải thỏa điều kiện rảnh cho tới trước khi gửi xác nhận cài.
 3. Trình nâng cấp khởi động từ thư mục tạm riêng. Trên Windows, tiến trình điều phối lấy khóa bảo trì cho thư mục cài đặt tương ứng.
 4. macOS/Linux yêu cầu quyền hệ thống trước, sau đó tiến trình cài đã nâng quyền xác minh lại chữ ký,
    sao chép gói vào thư mục riêng chỉ quản trị viên ghi được, xác minh bản sao rồi lấy khóa bảo trì hệ thống cho đường dẫn cài đặt. Chỉ sau các bước này mới
@@ -180,6 +136,8 @@ Bản CrossDesk Postcard không phát hành bằng GitHub Actions. Gói, chữ k
    [Khi helper không dùng được](#khi-helper-không-dùng-được).
 5. Khi nhận thông báo sẵn sàng, chương trình chính gửi xác nhận cài và thoát bình thường. Windows giữ quy trình cũ:
    chờ GUI và tiến trình nền cùng người dùng thoát trước, rồi chạy tiến trình cài nâng quyền để xác minh bản sao.
+   Tự cài trên Windows còn chờ tiến trình chủ chạy nền xác nhận khóa bảo trì và trạng thái rảnh, tránh có phiên mới
+   kết nối trong lúc chờ hệ thống cấp quyền.
 6. Sau khi xác nhận chương trình liên quan đã thoát, tiến trình cài gọi trình cài nền tảng. macOS/Linux không cài nếu chưa nhận
    xác nhận cài của chương trình chính, nhận thông báo hủy hoặc hết thời gian chờ xác nhận.
 7. Trình nâng cấp khởi động lại chương trình bằng danh tính bên gọi ban đầu. Chương trình mới xác nhận khởi động sau khi vào vòng lặp sự kiện GUI;

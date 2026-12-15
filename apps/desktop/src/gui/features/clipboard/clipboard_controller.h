@@ -24,7 +24,6 @@
 #include "features/clipboard/local_clipboard.h"
 #include "clipboard_file_transfer.h"
 #include "clipboard_text_channels.h"
-#include "viewer_copies.h"
 
 namespace crossdesk::gui_detail {
 struct RemoteSession;
@@ -49,8 +48,6 @@ public:
   bool SyncEnabled() const { return sync_generation_.load() != 0; }
   // UI thread. Resume from the current OS clipboard without publishing it.
   void SetSyncEnabled(bool enabled);
-  // Do fork sở hữu: máy này có đang nhận văn bản clipboard từ máy điều khiển không.
-  bool SyncEnabled() const { return sync_generation_.load() != 0; }
   void SetDeviceSyncEnabled(const std::string& device, bool enabled);
   void SetInputCaptured(const std::shared_ptr<gui_detail::RemoteSession>& viewer);
   void Shutdown();
@@ -82,15 +79,8 @@ public:
                       bool folders, bool image_ack);
   void ReceiveFiles(const char* data, size_t size, const std::string& remote_id,
                     PeerEventHandler* source);
-<<<<<<< db5712e7
   // Do fork sở hữu. Luồng mạng: peer quảng bá các định dạng giàu (HTML, PNG) nhận được.
   void SetRichSupport(const std::string& remote_id, PeerEventHandler* source, uint32_t formats);
-  struct TextSyncError {
-    std::string remote;
-    size_t bytes = 0, limit = 0;
-  };
-=======
->>>>>>> upstream-v1.7.11-2-20261215
   struct Notification {
     uint64_t id = 0;
     ClipboardFileTransfer::ReceiveProgress transfer;
@@ -157,8 +147,6 @@ private:
   TextDevices TextViewerDevices(const std::string& source_device = {}) const;
   void SendPendingViewerText();
   bool HasLocalRecipient();
-  // Do fork sở hữu. Luồng giao diện: áp các lần máy đang xem tự sao chép.
-  void ApplyViewerCopies();
 
   GuiRuntime &owner_;
   uint32_t event_type_ = 0;
@@ -206,8 +194,6 @@ private:
   TextDevices pending_text_devices_;
   // Skip the local copy superseded by this device or current when sync resumed.
   std::unordered_map<std::string, uint64_t> excluded_text_changes_;
-  // Do fork sở hữu: luồng mạng ghi lần máy đang xem tự sao chép khi stream không focus.
-  viewer_copies::Inbox viewer_copies_;
   std::mutex web_sessions_mutex_;
   std::unordered_map<std::string, std::shared_ptr<WebSession>> web_sessions_;
   std::mutex file_sessions_mutex_;
