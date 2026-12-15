@@ -25,6 +25,8 @@ inline std::mt19937* sim_random = nullptr;
 // sao chép xen giữa dùng bộ sinh riêng để các nhánh khác của mỗi seed vẫn chạy như trước.
 inline uint32_t* sim_next_tag = nullptr;
 inline std::mt19937* sim_race_random = nullptr;
+// Phần trăm lần lấy mẫu gặp clipboard bận; test có kịch bản cố định đặt về 0.
+inline size_t sim_busy_percent = 5;
 
 struct Clip {
   std::string text, html, image;
@@ -74,6 +76,8 @@ struct Start {
   uint64_t copies = 0;
   Clip clip;
   bool event_pending = false;
+  // Wayland: watch đã đếm một lần sao chép mà giao diện chưa lấy mẫu khi chunk đầu tới.
+  bool unsampled = false;
 };
 
 struct Message {
@@ -87,17 +91,20 @@ struct Copy {
 };
 
 struct Machine {
-  bool counter = true, modern = true, controlling = false;
+  // counter: có số đếm của hệ điều hành (macOS, Windows). Không có thì là Linux; watch là
+  // Wayland gốc, nơi watch SDL đếm lần sao chép của ứng dụng khác ngay lúc SDL xếp sự kiện.
+  bool counter = true, watch = false, modern = true, controlling = false;
   uint32_t advertised = rc::kKnownFormats;
   // Hệ điều hành.
   Clip clip;
   uint64_t os_change = 1;
   bool external_pending = false;
-  // ClipboardController (luồng giao diện).
+  // ClipboardController (luồng giao diện). watch_change là sdl_clipboard_changes_, unwatched
+  // là unwatched_changes_.
   std::optional<uint64_t> sampled_change;
   std::string last_text;
   std::shared_ptr<const Snapshot> last_rich;
-  uint64_t revision = 0, last_remote_marker = 0;
+  uint64_t revision = 0, last_remote_marker = 0, watch_change = 1, unwatched = 0;
   uint32_t peer_formats = 0;
   Channels channels;
   std::vector<std::shared_ptr<Channels::Receipt>> receipts;
@@ -123,6 +130,7 @@ struct Stats {
   size_t copies = 0, rich_applied = 0, legacy_applied = 0, dropped_newer_local = 0;
   size_t aborted = 0, cancels = 0, superseded = 0, windowed = 0, old_peer_seeds = 0;
   size_t linux_seeds = 0, exempt = 0, busy = 0, mid_sample_copies = 0, resampled = 0;
+  size_t wayland_seeds = 0, late_samples = 0, own_copies = 0;
 };
 inline Stats stats;
 
@@ -152,11 +160,23 @@ inline void CheckRichOrigin(const Machine& machine, const rc::Bundle& bundle, ui
        " png=" + std::to_string(bundle.png.size()));
 }
 
+// LocalChangeCount: số đếm của hệ điều hành, số đếm của watch SDL trên Wayland gốc, còn lại 0.
+inline uint64_t LocalChange(const Machine& machine) {
+  return machine.counter ? machine.os_change : machine.watch ? machine.watch_change : 0;
+}
+
+// RichChangeMarker.
+inline uint64_t Marker(const Machine& machine, uint64_t change) {
+  return machine.watch ? rc::WatchedChangeMarker(machine.watch_change, machine.unwatched)
+                       : rc::ChangeMarker(change, machine.revision);
+}
+
 inline void RecordLocalText(Machine& machine, const std::string& text, uint64_t sequence) {
   machine.sampled_change = sequence;
   machine.last_text = text;
   machine.last_rich.reset();
   ++machine.revision;
+  ++machine.unwatched;  // watch SDL bỏ qua lần ghi của chính tiến trình
 }
 
 // SendPendingViewerText / SendToController -> SendRich, hoặc đường text cũ.
@@ -180,17 +200,18 @@ inline void Send(World& world, int from) {
 inline void UserCopy(World& world, int index, std::mt19937& random, uint32_t& next_tag, bool fresh);
 
 // ClipboardController::HandleLocalUpdate với SampleRich, phần liên quan tới text và nội dung giàu.
-inline void Sample(World& world, int index, Update update) {
+inline void SampleOnce(World& world, int index, Update update) {
   auto& machine = world.machines[index];
   // Clipboard bận (GetFiles, TryGetText hay ReadLocal thất bại): HandleLocalUpdate trả về
   // trước khi đổi trạng thái; lượt Poll sau đọc lại nên sự kiện vẫn coi như còn chờ.
-  if (Chance(*sim_random, 5)) {
+  if (Chance(*sim_random, sim_busy_percent)) {
     ++stats.busy;
     return;
   }
   if (update == Update::kExternal) machine.external_pending = false;
-  const uint64_t change = machine.counter ? machine.os_change : 0;
-  if (change && machine.sampled_change == change) return;
+  const uint64_t change = LocalChange(machine);
+  // Linux luôn đọc lại nội dung (kPollClipboardContents), kể cả khi số đếm của watch không đổi.
+  if (machine.counter && machine.sampled_change == change) return;
   const bool baseline = !machine.sampled_change;
   const std::string text = machine.clip.text;
   bool rich_content = false, same_rich = true;
@@ -206,7 +227,7 @@ inline void Sample(World& world, int index, Update update) {
       ++stats.mid_sample_copies;
     }
     const auto text_after = change ? std::optional<std::string>{} : std::optional<std::string>{machine.clip.text};
-    if (!rc::SameCopy(change, machine.counter ? machine.os_change : 0, text, text_after)) {
+    if (!rc::SameCopy(change, LocalChange(machine), text, text_after)) {
       ++stats.resampled;
       return;
     }
@@ -236,6 +257,19 @@ inline void Sample(World& world, int index, Update update) {
   if (baseline) return;
   ++machine.revision;
   Send(world, index);
+}
+
+// HandleLocalUpdate cùng CountUnwatched: revision tăng ở lần lấy mẫu này là thay đổi watch bỏ
+// sót, trừ khi watch đã tiến từ lần lấy mẫu trước (watch đã đếm lần sao chép đó).
+inline void Sample(World& world, int index, Update update) {
+  auto& machine = world.machines[index];
+  const auto revision = machine.revision;
+  const auto previous = machine.sampled_change;
+  SampleOnce(world, index, update);
+  if (machine.revision == revision) return;
+  const bool watched = machine.watch && previous && machine.sampled_change &&
+                       *machine.sampled_change != *previous;
+  if (!watched) ++machine.unwatched;
 }
 
 inline void Abort(World& world, int from) {
@@ -305,7 +339,7 @@ inline void Deliver(World& world, int from) {
   if (message.legacy) {
     CHECK(!message.bytes.empty(), "S4 legacy text is never empty");
     machine.clip = Clip{message.bytes, {}, {}};
-    const uint64_t sequence = machine.counter ? ++machine.os_change : 0;
+    const uint64_t sequence = machine.counter ? ++machine.os_change : LocalChange(machine);
     RecordLocalText(machine, message.bytes, sequence);
     ++stats.legacy_applied;
     return;
@@ -339,12 +373,12 @@ inline void Deliver(World& world, int from) {
     return;
   }
   const bool first = rc::Read32(packet.data() + 13) == 0;
-  const uint64_t marker =
-      first ? rc::ChangeMarker(machine.counter ? machine.os_change : 0, machine.revision) : 0;
+  const uint64_t marker = first ? Marker(machine, LocalChange(machine)) : 0;
   auto event = machine.assembler.Receive(packet);
   if (event.started) {
     machine.start_marker = marker;
-    machine.start = Start{machine.user_copies, machine.clip, machine.external_pending};
+    machine.start = Start{machine.user_copies, machine.clip, machine.external_pending,
+                          machine.watch && machine.sampled_change != machine.watch_change};
   }
   if (event.failed) {
     Fail("assembler failed on an ordered stream");
@@ -375,12 +409,13 @@ inline void Apply(World& world, int index) {
   auto write = std::move(*machine.pending);
   machine.pending.reset();
   Sample(world, index, Update::kCheck);
-  const uint64_t current =
-      rc::ChangeMarker(machine.counter ? machine.os_change : 0, machine.revision);
+  const uint64_t current = Marker(machine, LocalChange(machine));
   if (rc::LocalCopyIsNewer(write.start_marker, current, machine.last_remote_marker)) {
     ++stats.dropped_newer_local;
+    // Linux không có watch chỉ thấy lần sao chép khi lấy mẫu, có thể sau chunk đầu. Watch trên
+    // Wayland đếm lúc SDL xếp sự kiện nên không được hưởng ngoại lệ này (PR 58 Devin).
     CHECK(machine.user_copies != machine.pending_start.copies ||
-              (!machine.counter && machine.pending_start.event_pending),
+              (!machine.counter && !machine.watch && machine.pending_start.event_pending),
           "S7 remote write dropped without a newer local copy");
     Reply(world, index, rc::ResultPacket(write.id, write.request, false));
     return;
@@ -389,18 +424,20 @@ inline void Apply(World& world, int index) {
   if (machine.user_copies != start.copies) {
     // Linux không có số đếm: chỉ biết lần sao chép qua sự kiện hoặc text đổi. Sự kiện còn chờ
     // hay nội dung trở lại đúng như lúc bắt đầu là giới hạn đã ghi trong docs/VERIFY.md.
-    const bool linux_limit = !machine.counter && (start.event_pending || machine.external_pending ||
-                                                  machine.clip == start.clip);
+    // Watch trên Wayland đếm mọi lần sao chép nên không có giới hạn này.
+    const bool linux_limit = !machine.counter && !machine.watch &&
+                             (start.event_pending || machine.external_pending || machine.clip == start.clip);
     if (linux_limit) ++stats.exempt;
     else Fail("S2 remote write overwrote a newer local copy");
   }
   const auto& bundle = write.bundle;
   machine.clip = Clip{bundle.text, bundle.html, bundle.png,
                       bundle.png.empty() ? rc::ImageKind::kNone : rc::ImageKind::kPng};
-  const uint64_t sequence = machine.counter ? ++machine.os_change : 0;
+  const uint64_t sequence = machine.counter ? ++machine.os_change : LocalChange(machine);
   RecordLocalText(machine, bundle.text, sequence);
   if (bundle.Formats()) machine.last_rich = MakeSnapshot(bundle.html, bundle.png, rc::ImageKind::kPng);
-  machine.last_remote_marker = rc::ChangeMarker(sequence, machine.revision);
+  machine.last_remote_marker = Marker(machine, sequence);
+  if (start.unsampled) ++stats.late_samples;
   ++stats.rich_applied;
   Reply(world, index, rc::ResultPacket(write.id, write.request, true));
 }
@@ -447,7 +484,21 @@ inline void UserCopy(World& world, int index, std::mt19937& random, uint32_t& ne
   ++machine.user_copies;
   ++stats.copies;
   if (machine.counter) ++machine.os_change;
+  if (machine.watch) ++machine.watch_change;
   machine.external_pending = true;
+}
+
+// Copy Password (SetLocalTextWithoutSync): người dùng sao chép ngay trong CrossDesk. Không gửi
+// sang máy kia (không vào copies, nên gửi đi là lỗi S1), không có sự kiện của ứng dụng khác và
+// watch SDL bỏ qua, nhưng vẫn là bản sao cục bộ mới mà lần ghi từ xa cũ hơn không được đè lên.
+inline void OwnCopy(World& world, int index, uint32_t& next_tag) {
+  auto& machine = world.machines[index];
+  const auto text = "[p" + std::to_string(++next_tag) + "] password";
+  machine.clip = Clip{text, {}, {}};
+  ++machine.user_copies;
+  ++stats.own_copies;
+  const uint64_t sequence = machine.counter ? ++machine.os_change : LocalChange(machine);
+  RecordLocalText(machine, text, sequence);
 }
 
 inline bool Quiet(const World& world) {
@@ -499,11 +550,14 @@ inline void RunSeed(uint32_t seed) {
   for (int i = 0; i < 2; ++i) {
     auto& machine = world.machines[i];
     machine.counter = Chance(random, 60);
+    // Bộ sinh riêng để các nhánh khác của mỗi seed vẫn chạy như trước.
+    machine.watch = !machine.counter && Chance(race_random, 50);
     machine.modern = Chance(random, 80);
     machine.controlling = i == 0;
     machine.advertised = Chance(random, 80) ? rc::kKnownFormats
                                             : (Chance(random, 50) ? rc::kFormatHtml : rc::kFormatPng);
     if (!machine.counter) ++stats.linux_seeds;
+    if (machine.watch) ++stats.wayland_seeds;
   }
   const bool both_modern = world.machines[0].modern && world.machines[1].modern;
   if (!both_modern) ++stats.old_peer_seeds;
@@ -538,6 +592,7 @@ inline void RunSeed(uint32_t seed) {
       case 8: Apply(world, i); break;
       default:
         if (Chance(random, 20)) Settle(world, random);
+        else if (Chance(race_random, 30)) OwnCopy(world, i, next_tag);
         break;
     }
   }
