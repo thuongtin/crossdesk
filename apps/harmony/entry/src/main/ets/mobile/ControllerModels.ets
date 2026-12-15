@@ -1,3 +1,4 @@
+import { tr } from './Localization';
 // Platform-independent controller rules ported from the Android client.
 // Keep gesture geometry, acknowledgement ordering and expiry behavior identical.
 export function clamp(value: number, low: number, high: number): number {
