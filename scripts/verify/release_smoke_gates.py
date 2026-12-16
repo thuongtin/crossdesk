@@ -16,6 +16,9 @@ chủ máy, hoặc chế độ smoke bật được mà không cần hồ sơ ki
   - host chỉ mở listener sau khi đã kiểm màn hình tổng hợp và bàn phím chỉ ghi lại;
   - mọi lời gọi clipboard thật của tầng GUI đi qua local_clipboard.h và có chốt !InMemory();
   - script phát hành chạy smoke, chép báo cáo và check_conformance.py kiểm báo cáo.
+Cổng này cũng giữ một chốt về độ trung thực của thiết bị giả mà lượt chạy thật chỉ thấy trên Windows: màn hình
+tổng hợp báo đúng màn hình nó đang chụp, vì host trên Windows và Linux đưa lựa chọn của mình theo capturer ở
+mỗi nhịp.
 
 Module được `regression_gates.py` nhập ở cuối tệp để các cổng đăng ký vào GATES.
 """
@@ -49,6 +52,11 @@ REQUIRED = [
     (SMOKE_DEVICES, "the release smoke reads its config only inside an isolated test profile",
      r"State LoadState\(\) \{\s*State state;\s*if \(!kSupported \|\| !platform::TestProfileActive\(\)\) "
      r"return state;"),
+    # Host trên Windows và Linux đưa lựa chọn màn hình theo capturer ở mỗi nhịp; capturer giả không báo màn hình
+    # nó đang chụp thì host quay về màn hình 1 ngay sau khi đổi (smoke Windows của sync v1.7.12 trượt vì vậy).
+    (SMOKE_DEVICES, "the synthetic capturer reports the display it switched to, which the host follows every tick",
+     r"int SwitchTo\(int index\) override \{\s*if \(index != 0 && index != 1\) return -1;\s*display_ = index;"
+     r"(?:[^\n]*\n)*?\s*int GetCurrentMonitorIndex\(\) const override \{ return display_; \}"),
     (GUI_APPLICATION, "the LAN address is pinned before the LAN listener is created",
      r"release_smoke::Prepare\(LanDirectory\(\)\);\s*InitializeLan\(\);"),
     (GUI_APPLICATION, "the smoke driver only runs in release smoke mode",
