@@ -130,6 +130,7 @@ private:
   void RestoreWindowGeometry(bool before_show = false,
                              bool gallery_window = false);
   void SyncGallery();
+  bool SyncGalleryInputFocus();
   void GalleryAction(const std::string& action, const std::string& value,
                      bool gallery_window = true);
   bool AddGalleryDevice(const std::string& id, const std::string& password,
@@ -145,6 +146,7 @@ private:
   void ReleasePressedMouseButtons(bool relative = false, int only_button = 0);
   void EndGameMouse(StreamView& view);
   bool FlushGameMouseMotion(StreamView& view);
+  void ReleaseInput(bool preserve_local_ui = false);
   void ReleaseControl(bool preserve_local_ui = false);
   void SyncAudioPlayback();
   void SaveGalleryWindowState();
@@ -160,9 +162,6 @@ private:
   void SyncDisplayWindows(StreamView& view);
   void BindDisplayWindowInput(StreamView& view, int slot);
   bool SwitchStreamDisplay(StreamView& view, int slot);
-  // Switches the viewer-side display (tab, resolution menu, cursor) without asking the host.
-  void SelectStreamDisplay(StreamView& view, int slot);
-  void FollowHostDisplay(StreamView& view, int count);
   void SyncMatchScreen(StreamView& view);
   void RequestMatchScreen(RemoteSession& session, match_screen::Session state);
   void KeepPickedResolution(const std::string& device, const std::string& display_key);
@@ -186,6 +185,8 @@ private:
   bool RequestWindowFullscreen(StreamView& view);
   bool WindowFullscreenKeyDown();
   void SetStreamKeyboardFocus(StreamView& view, bool focused, int slot = -1);
+  void CaptureClipboard(const std::shared_ptr<RemoteSession>& viewer,
+                        RemoteSession::ClipboardTarget target);
   void RestoreClipboardFocus(RemoteSession& session);
   bool UpdateStreamKeyboardCapture(StreamView& view);
   bool AcceptStreamInput(StreamView& view, int slot = -1);
@@ -256,7 +257,8 @@ private:
   void DisconnectSession(const std::string &remote_id);
   // For DeskHub: cancels what the user asked for, but leaves a session that only a wake request uses.
   void DisconnectShownSession(const std::string &remote_id);
-  void RequestDisconnectLock(StreamView& view);
+  // True defers disconnect until SyncStreamWindow consumes the lock result.
+  bool TryRequestDisconnectLock(StreamView& view);
   uint32_t next_disconnect_lock_request_ = 0;
   void CloseDisconnectedSessions();
   void ResetPointerMotion();

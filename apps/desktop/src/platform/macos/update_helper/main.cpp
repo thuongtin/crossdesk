@@ -258,17 +258,28 @@ class Session {
     CopyDescriptor(source.get(), package_, artifact.size);
     VerifyPackage(package_, artifact);
     VerifyPackageSignature(package_, g_team);
+    artifact_ = artifact;
     state_ = State::kPrepared;
   }
 
-  void Commit() {
+  InstallResult Commit() {
     if (state_ != State::kPrepared) throw std::runtime_error("Unexpected update helper request");
     // Giữ trạng thái kPrepared trong lúc cài; mọi hẹn giờ đều chạy trên main queue nên không
     // thể chen vào giữa chừng.
-    WaitForApplicationExit(kInstalledApplication);
-    InstallPackage(package_, kInstalledApplication);
+    try {
+      WaitForApplicationExit(kInstalledApplication);
+    } catch (const std::exception& error) {
+      // CrossDesk còn mở trong phiên khác: chưa đụng gì vào bản đang cài.
+      Log(std::string("Update not started: ") + error.what());
+      Close();
+      return InstallResult::kNotStarted;
+    }
+    // InstallPackage kiểm bản đang cài, giữ bản sao, cài rồi kiểm bản mới; bản mới không đạt thì
+    // đưa bản cũ về. Gói có thể đã chạy postinstall và thay binary helper dù kết quả là gì.
+    const auto result = InstallPackage(package_, kInstalledApplication, artifact_);
     g_retired = true;
     Close();
+    return result;
   }
 
   void Close() {
@@ -294,6 +305,7 @@ class Session {
   std::optional<MaintenanceLock> lock_;
   fs::path stage_;
   fs::path package_;
+  Artifact artifact_;
   bool finished_ = false;
 };
 
@@ -351,8 +363,17 @@ void HandleMessage(const std::shared_ptr<Session>& session, xpc_connection_t pee
       return;
     }
     if (operation == "commit") {
-      session->Commit();
-      xpc_dictionary_set_string(reply.get(), "status", "installed");
+      const auto result = session->Commit();
+      // Client cũ chỉ hiểu "installed"; client mới đọc thêm "result" để biết bản đang cài còn
+      // dùng được hay không khi cài hỏng.
+      xpc_dictionary_set_string(reply.get(), "status",
+                                result == InstallResult::kInstalled ? "installed" : "failed");
+      xpc_dictionary_set_int64(reply.get(), "result", static_cast<std::int64_t>(result));
+      if (result != InstallResult::kInstalled) {
+        Log("Update helper finished without installing (result " +
+            std::to_string(static_cast<int>(result)) + ")");
+        xpc_dictionary_set_string(reply.get(), "error", "The macOS installer could not install the update");
+      }
       xpc_connection_send_message(peer, reply.get());
       CancelAfterSend(peer);
       return;

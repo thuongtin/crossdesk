@@ -112,8 +112,8 @@ inline std::optional<std::vector<std::string>> GetFiles() {
 #endif
 
 // Clipboard trong bộ nhớ không chứa ảnh: trả ảnh rỗng, không chạm pasteboard thật.
-inline std::optional<ClipboardImage> GetImage(uint64_t& sequence) {
-  if (!InMemory()) return Clipboard::GetImage(sequence);
+inline std::optional<ClipboardImage> GetImage(uint64_t& sequence, const std::vector<std::string>& files) {
+  if (!InMemory()) return Clipboard::GetImage(sequence, files);
   return ClipboardImage{};
 }
 

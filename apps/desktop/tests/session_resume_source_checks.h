@@ -100,27 +100,15 @@ inline bool ViewerRestoresDisplay() {
   const auto sync = Body(app, "void GuiApplication::SyncStreamDisplayTabs(");
   constexpr auto npos = std::string::npos;
   const auto observe = At(sync, "view.display_keeper.Observe(props->display_info_list_,");
-  const auto clamp = At(sync, "if(props->selected_display_>=int(props->display_info_list_.size()))");
   const auto request = At(sync, "SwitchStreamDisplay(view,restore_display.request)");
   const auto done = At(sync, "view.display_keeper.Done();");
-  // Keeper phải thấy lựa chọn trước khi dòng kẹp đưa nó về 0 lúc danh sách trống.
-  bool ok = Check(observe != npos && clamp != npos && observe < clamp,
-                  "SyncStreamDisplayTabs must show the selection to the keeper before the clamp");
-  ok &= Check(request != npos && done != npos && request < done,
+  bool ok = Check(observe != npos, "SyncStreamDisplayTabs must show the selection to the keeper");
+  ok &= Check(request != npos && done != npos && observe < request && request < done,
               "SyncStreamDisplayTabs must ask the host for the kept display after reconnecting");
-  // Đi theo màn hình viewer khác đã chọn chỉ đổi lựa chọn cục bộ: gửi display_id sẽ chuyển host
-  // của mọi viewer. SwitchStreamDisplay dùng chung phần cục bộ đó sau khi gửi.
-  ok &= Check(At(sync, "if(restore_display.follow>=0)SelectStreamDisplay(view,restore_display.follow);") !=
-                      npos &&
-                  At(sync, "SwitchStreamDisplay(view,restore_display.follow)") == npos,
+  // Đi theo màn hình viewer khác đã chọn là việc của DisplayWindowFrames::Deliver, chỉ đổi lựa chọn
+  // cục bộ: gửi display_id sẽ chuyển host của mọi viewer.
+  ok &= Check(At(sync, "SwitchStreamDisplay(view,restore_display.follow)") == npos,
               "SyncStreamDisplayTabs must follow the host display locally without a display request");
-  const auto select = Body(app, "void GuiApplication::SelectStreamDisplay(");
-  const auto local = Body(app, "bool GuiApplication::SwitchStreamDisplay(");
-  ok &= Check(At(select, "props->selected_display_=slot;") != npos &&
-                  At(select, "view.resolution_choices={};") != npos &&
-                  At(select, "MiniRtcSend") == npos && At(select, "legacy_display_input_") == npos &&
-                  At(local, "SelectStreamDisplay(view,slot);returntrue;") != npos,
-              "SelectStreamDisplay must reset the local display state and send nothing");
   // Host có một luồng chụp chung: keeper phải biết host đang chiếu màn hình nào để không giành
   // màn hình của viewer khác. Giá trị đó đọc từ tên luồng của khung hình chính, xoá khi mất kết
   // nối, và khung của cửa sổ màn hình tách riêng không được tính.
@@ -128,10 +116,10 @@ inline bool ViewerRestoresDisplay() {
               "SyncStreamDisplayTabs must tell the keeper which display the host shows");
   const auto media = Body(ReadSource("apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"),
                           "void PeerEventHandler::OnReceiveVideoBuffer(");
-  const auto record = At(media, "if(!to_window)props->host_display_=auto_resume::StreamDisplayIndex(source);");
-  const auto drop = At(media, "if(!main_view)return;");
-  ok &= Check(record != npos && drop != npos && record < drop,
-              "frames must record the host display before frames for other displays are dropped");
+  const auto drop = At(media, "constintselected=props->display_windows_.Deliver(source,*video_frame);if(selected<0)return;");
+  const auto record = At(media, "props->host_display_=auto_resume::StreamDisplayIndex(source);");
+  ok &= Check(drop != npos && record != npos && drop < record,
+              "only frames of the main view may record the host display");
   const auto events = Squash(ReadSource("apps/desktop/src/gui/runtime/peer_event_handler.cpp"));
   ok &= Check(At(events, "props->received_display_=-1;props->host_display_=auto_resume::kNoHostFrame;") != npos,
               "a lost connection must forget which display the host showed");

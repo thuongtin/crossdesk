@@ -58,6 +58,8 @@ int InstallWithoutPrivileges(const fs::path& job) {
                                        PlatformKey(application), BuildVersion());
   BundleChecks checks;
   checks.expected_team = CurrentTeamIdentifier();
+  // Ghi lại trước khi đụng vào bundle để biết bản cũ còn nguyên hay không nếu cài hỏng.
+  const auto previous = InstalledBundleVersion(bundle);
   const auto staged = PrepareBundle(job / artifact.filename,
                                     {artifact.version, artifact.sha256, artifact.size}, bundle, checks);
   bool committing = false;
@@ -74,7 +76,12 @@ int InstallWithoutPrivileges(const fs::path& job) {
     // Trước CommitBundle thì bỏ bản mới ở đây. CommitBundle tự dọn khi hỏng trước lúc đổi chỗ, và
     // tự đưa bản cũ về khi bản mới không chạy.
     if (!committing) DiscardBackup(staged);
-    throw;
+    // Ứng dụng chưa thoát: trình điều phối chưa chờ kết quả cài, báo lỗi như cũ.
+    if (!fs::exists(job / "coordinator-ready")) throw;
+    // Ứng dụng đã thoát: chỉ mở lại khi chắc bản cũ còn nguyên và còn chữ ký hợp lệ.
+    if (!committing) return static_cast<int>(InstallResult::kNotStarted);
+    return static_cast<int>(VerifiedBundle(bundle, previous) ? InstallResult::kVerifiedAfterFailure
+                                                             : InstallResult::kRepairRequired);
   }
   try {
     WriteText(job / kSwapRecord, nlohmann::json{{"bundle", PathUtf8(staged.bundle)},
@@ -84,7 +91,7 @@ int InstallWithoutPrivileges(const fs::path& job) {
     // Bản mới đã vào chỗ và chạy thử được; thiếu bản ghi chỉ làm bản cũ nằm lại tới lần dọn sau.
     Log("cannot record the kept previous version at " + staged.root.string() + ": " + error.what());
   }
-  return 0;
+  return static_cast<int>(InstallResult::kInstalled);
 }
 
 bool FinishWithoutPrivileges(const fs::path& job, bool started) {

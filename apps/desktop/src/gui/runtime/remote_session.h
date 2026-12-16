@@ -7,7 +7,6 @@
 #ifndef _REMOTE_SESSION_H_
 #define _REMOTE_SESSION_H_
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -151,6 +150,15 @@ struct RemoteSession {
   std::atomic<bool> clipboard_sync_enabled_{true};
   std::atomic<bool> clipboard_focused_{false};
   bool CanSyncClipboard() const { return clipboard_sync_enabled_ && clipboard_focused_; }
+  // One viewer can queue a local copy while the user is in another app.
+  // Only a focused viewer may actually publish it to the remote clipboard.
+  enum class ClipboardTarget { Inactive, Stream, Gallery };
+  std::atomic<ClipboardTarget> clipboard_target_{ClipboardTarget::Inactive};
+  bool IsFileClipboardTarget() const {
+    const auto target = clipboard_target_.load();
+    return target == ClipboardTarget::Gallery ||
+           (target == ClipboardTarget::Stream && stream_window_open_);
+  }
   std::atomic<uint64_t> input_generation_{0};
   std::atomic<bool> audio_allowed_{false};
   std::atomic<int> gallery_preview_width_{0};
@@ -201,6 +209,9 @@ struct RemoteSession {
   std::atomic<bool> was_connected_{false};
   // Transport callbacks publish changes; the UI thread persists history.
   std::atomic<bool> recent_connection_dirty_{false};
+  // Only the UI thread presents the warning, once per connection.
+  bool password_save_failed_ = false;
+  bool password_save_warning_shown_ = false;
   bool rejoin_ = false;
   bool net_traffic_stats_button_pressed_ = false;
   bool enable_mouse_control_ = true;
@@ -257,8 +268,6 @@ struct RemoteSession {
   // Display the host's main stream carries (auto_resume::StreamDisplayIndex). A
   // reconnect must not take back a display another viewer has just chosen.
   std::atomic<int> host_display_{auto_resume::kNoHostFrame};
-  // auto_resume::NowMs() of the last frame of each display in the main view.
-  std::array<std::atomic<int64_t>, kMaxResolutionDisplays> display_frame_at_{};
   FirstFrameRetry first_frame_retry_;
   bool primary_video_expected_ = false;  // UI thread, including wall previews.
   std::atomic<bool> display_windows_supported_{false};
@@ -273,7 +282,6 @@ struct RemoteSession {
   std::shared_ptr<VideoLatencyStats> video_latency_ =
       std::make_shared<VideoLatencyStats>();
   std::atomic<bool> frame_dirty_{true};
-  std::atomic<bool> last_focused_stream_{false};
   std::atomic<bool> stream_window_open_{true};
   std::string remote_host_name_;
   // Host metadata and dismissal state belong to this connection and are

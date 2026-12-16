@@ -234,9 +234,16 @@ std::optional<int> InstallWithHelper(const fs::path& job) {
   XpcObject installed(xpc_connection_send_message_with_reply_sync(peer, commit.get()));
   if (xpc_get_type(installed.get()) != XPC_TYPE_DICTIONARY)
     throw std::runtime_error("The update helper stopped during installation");
-  if (ReplyString(installed.get(), "status") != "installed")
-    throw std::runtime_error("The update helper could not install the update: " +
-                             ReplyString(installed.get(), "error"));
-  return 0;
+  if (ReplyString(installed.get(), "status") == "installed")
+    return static_cast<int>(InstallResult::kInstalled);
+  // Helper từ v1.7.12 kèm mã kết quả của InstallPackage. Không có mã (helper cũ hơn) thì trạng thái
+  // bản đang cài không rõ: ném lỗi để trình điều phối không tự mở lại.
+  const auto result = xpc_dictionary_get_int64(installed.get(), "result");
+  for (const auto outcome : {InstallResult::kNotStarted, InstallResult::kVerifiedAfterFailure,
+                             InstallResult::kRepairRequired}) {
+    if (result == static_cast<std::int64_t>(outcome)) return static_cast<int>(outcome);
+  }
+  throw std::runtime_error("The update helper could not install the update: " +
+                           ReplyString(installed.get(), "error"));
 }
 }  // namespace crossdesk::updater::macos

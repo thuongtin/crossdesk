@@ -8,6 +8,7 @@
 #define _DISPLAY_WINDOW_FRAMES_H_
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -23,21 +24,34 @@ struct DisplayWindowFrame;
 
 class DisplayWindowFrames {
  public:
+  using Clock = std::chrono::steady_clock;
+  struct Selection {
+    int current = 0;
+    int pending = -1;
+  };
+  void SetDisplayCount(size_t count);
+  // Tham số now chỉ để test mô phỏng chạy theo đồng hồ ảo (display_switch_test); ứng dụng dùng mặc định.
+  void Request(int display, Clock::time_point now = Clock::now());
+  Selection Poll(Clock::time_point now);
   std::shared_ptr<DisplayWindowFrame> Open(
       int display, std::shared_ptr<const std::function<void()>> wakeup);
   void Close(int display);
+  // rtt: độ trễ khứ hồi hiện tại của phiên, 0 khi chưa đo được.
+  void Unsubscribed(std::chrono::milliseconds rtt = {}, Clock::time_point now = Clock::now());
   void Reset();
   bool RoutesByDisplay() const { return routing_.load(); }
 
-  // Legacy sessions receive one unnamed or host-selected stream. After a
-  // subscription, route by wire ID, including late packets from closed views.
-  // to_window reports whether an open display window took the frame.
-  bool Deliver(std::string_view stream, int selected, const MiniRtcVideoFrame& frame,
-               bool* to_window = nullptr);
+  // Return the actual main-view slot, or -1 for a detached or stale frame.
+  int Deliver(std::string_view stream, const MiniRtcVideoFrame& frame);
 
  private:
   std::atomic<bool> routing_{false};
   std::mutex mutex_;
+  size_t count_ = 0;
+  Selection selection_;
+  Clock::time_point request_deadline_{};
+  Clock::time_point follow_after_{};
+  uint64_t last_received_ = 0;
   std::unordered_map<std::string, std::shared_ptr<DisplayWindowFrame>> windows_;
 };
 

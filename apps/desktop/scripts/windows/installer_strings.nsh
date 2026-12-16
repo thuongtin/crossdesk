@@ -117,6 +117,38 @@ LangString CD_StopServiceFailed ${LANG_PORTUGUESEBR} "Não foi possível parar o
 LangString CD_StopServiceFailed ${LANG_TURKISH} "Mevcut CrossDesk hizmeti durdurulamadı. Kurulum iptal edilecek."
 LangString CD_StopServiceFailed ${LANG_HEBREW} "לא ניתן לעצור את השירות הקיים של CrossDesk. ההתקנה תבוטל."
 
+; Shown when the installer cannot replace the files, or another installer or
+; uninstaller is running. The script appends the installation folder.
+LangString CD_InstallFilesFailed ${LANG_ENGLISH} "Could not replace the CrossDesk files. Close other copies of CrossDesk and its installer, check free disk space and try again."
+LangString CD_InstallFilesFailed ${LANG_VIETNAMESE} "Không thể thay thế các tệp của CrossDesk. Hãy đóng các bản CrossDesk và trình cài đặt khác đang chạy, kiểm tra dung lượng trống trên ổ đĩa rồi thử lại."
+LangString CD_InstallFilesFailed ${LANG_SIMPCHINESE} "无法替换 CrossDesk 文件。请关闭其他正在运行的 CrossDesk 和安装程序，检查磁盘空间后重试。"
+LangString CD_InstallFilesFailed ${LANG_TRADCHINESE} "無法替換 CrossDesk 檔案。請關閉其他執行中的 CrossDesk 和安裝程式，檢查磁碟空間後再試。"
+LangString CD_InstallFilesFailed ${LANG_RUSSIAN} "Не удалось заменить файлы CrossDesk. Закройте другие экземпляры CrossDesk и установщика, проверьте свободное место на диске и повторите попытку."
+LangString CD_InstallFilesFailed ${LANG_JAPANESE} "CrossDesk のファイルを置き換えられませんでした。他の CrossDesk とインストーラーを閉じ、ディスクの空き容量を確認してから再試行してください。"
+LangString CD_InstallFilesFailed ${LANG_KOREAN} "CrossDesk 파일을 교체할 수 없습니다. 실행 중인 다른 CrossDesk와 설치 프로그램을 닫고 디스크 여유 공간을 확인한 후 다시 시도하세요."
+LangString CD_InstallFilesFailed ${LANG_GERMAN} "Die CrossDesk-Dateien konnten nicht ersetzt werden. Schließen Sie weitere Instanzen von CrossDesk und dem Installationsprogramm, prüfen Sie den freien Speicherplatz und versuchen Sie es erneut."
+LangString CD_InstallFilesFailed ${LANG_FRENCH} "Impossible de remplacer les fichiers de CrossDesk. Fermez les autres instances de CrossDesk et du programme d’installation, vérifiez l’espace disque disponible et réessayez."
+LangString CD_InstallFilesFailed ${LANG_SPANISH} "No se pudieron reemplazar los archivos de CrossDesk. Cierre las demás instancias de CrossDesk y del instalador, compruebe el espacio libre en disco e inténtelo de nuevo."
+LangString CD_InstallFilesFailed ${LANG_PORTUGUESEBR} "Não foi possível substituir os arquivos do CrossDesk. Feche as outras instâncias do CrossDesk e do instalador, verifique o espaço livre em disco e tente novamente."
+LangString CD_InstallFilesFailed ${LANG_TURKISH} "CrossDesk dosyaları değiştirilemedi. Diğer CrossDesk ve yükleyici örneklerini kapatın, boş disk alanını kontrol edip tekrar deneyin."
+LangString CD_InstallFilesFailed ${LANG_HEBREW} "לא ניתן להחליף את קובצי CrossDesk. סגרו מופעים אחרים של CrossDesk ושל תוכנית ההתקנה, בדקו את המקום הפנוי בדיסק ונסו שוב."
+
+; Shown when replacing the files failed and the previous files could not all
+; be put back. The script appends the installation folder.
+LangString CD_RestoreFilesFailed ${LANG_ENGLISH} "Some CrossDesk files could not be restored. Run the full installer again in the original installation folder."
+LangString CD_RestoreFilesFailed ${LANG_VIETNAMESE} "Không thể khôi phục một số tệp của CrossDesk. Hãy chạy lại trình cài đặt đầy đủ vào đúng thư mục cài đặt ban đầu."
+LangString CD_RestoreFilesFailed ${LANG_SIMPCHINESE} "未能恢复全部 CrossDesk 文件。请用完整安装包重新安装到原目录。"
+LangString CD_RestoreFilesFailed ${LANG_TRADCHINESE} "未能還原所有 CrossDesk 檔案。請使用完整安裝包重新安裝到原目錄。"
+LangString CD_RestoreFilesFailed ${LANG_RUSSIAN} "Не удалось восстановить все файлы CrossDesk. Повторно установите программу в исходную папку с помощью полного установщика."
+LangString CD_RestoreFilesFailed ${LANG_JAPANESE} "一部の CrossDesk ファイルを復元できませんでした。完全版インストーラーで元のフォルダーに再インストールしてください。"
+LangString CD_RestoreFilesFailed ${LANG_KOREAN} "일부 CrossDesk 파일을 복원할 수 없습니다. 전체 설치 프로그램으로 기존 폴더에 다시 설치하세요."
+LangString CD_RestoreFilesFailed ${LANG_GERMAN} "Einige CrossDesk-Dateien konnten nicht wiederhergestellt werden. Installieren Sie CrossDesk mit dem vollständigen Installationspaket erneut im ursprünglichen Ordner."
+LangString CD_RestoreFilesFailed ${LANG_FRENCH} "Certains fichiers de CrossDesk n’ont pas pu être restaurés. Réinstallez CrossDesk dans le dossier d’origine avec le programme d’installation complet."
+LangString CD_RestoreFilesFailed ${LANG_SPANISH} "No se pudieron restaurar todos los archivos de CrossDesk. Vuelva a instalar CrossDesk en la carpeta original con el instalador completo."
+LangString CD_RestoreFilesFailed ${LANG_PORTUGUESEBR} "Não foi possível restaurar todos os arquivos do CrossDesk. Reinstale o CrossDesk na pasta original com o instalador completo."
+LangString CD_RestoreFilesFailed ${LANG_TURKISH} "Bazı CrossDesk dosyaları geri yüklenemedi. Tam yükleyiciyi kullanarak CrossDesk’i özgün klasörüne yeniden yükleyin."
+LangString CD_RestoreFilesFailed ${LANG_HEBREW} "לא ניתן היה לשחזר את כל קובצי CrossDesk. התקינו מחדש בתיקייה המקורית באמצעות תוכנית ההתקנה המלאה."
+
 LangString CD_RegisteringService ${LANG_ENGLISH} "Registering the CrossDesk service"
 LangString CD_RegisteringService ${LANG_VIETNAMESE} "Đang đăng ký dịch vụ CrossDesk"
 LangString CD_RegisteringService ${LANG_SIMPCHINESE} "正在注册 CrossDesk 服务"

@@ -20,6 +20,7 @@
 #include "display_info.h"
 #include "display_label.h"
 #include "display_placement.h"
+#include "display_mode_record.h"
 #include <display_resolution.h>
 
 namespace crossdesk {
@@ -30,6 +31,22 @@ struct WindowsResolutionApi {
   decltype(&EnumDisplaySettingsW) enumerate = &EnumDisplaySettingsW;
   decltype(&ChangeDisplaySettingsExW) change = &ChangeDisplaySettingsExW;
 };
+
+inline DisplayModeRecord::Mode WindowsModeSignature(const DEVMODEW &mode) {
+  return {mode.dmPelsWidth, mode.dmPelsHeight, mode.dmBitsPerPel,
+          mode.dmDisplayFrequency, mode.dmDisplayFlags,
+          mode.dmDisplayOrientation, mode.dmDisplayFixedOutput};
+}
+
+inline void KeepWindowsDisplayLayout(DEVMODEW &mode, const DEVMODEW &current) {
+  mode.dmPosition = current.dmPosition;
+  mode.dmDisplayOrientation = current.dmDisplayOrientation;
+  mode.dmDisplayFixedOutput = current.dmDisplayFixedOutput;
+  mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL |
+                  DM_DISPLAYFLAGS | DM_DISPLAYFREQUENCY |
+                  (current.dmFields & (DM_POSITION | DM_DISPLAYORIENTATION |
+                                       DM_DISPLAYFIXEDOUTPUT));
+}
 
 inline std::vector<DEVMODEW>
 WindowsResolutionModes(const wchar_t *device, const DEVMODEW &current,
@@ -48,13 +65,7 @@ WindowsResolutionModes(const wchar_t *device, const DEVMODEW &current,
       continue;
     // Keep orientation, placement and scaling while choosing the nearest
     // supported refresh rate to the existing desktop mode.
-    mode.dmPosition = current.dmPosition;
-    mode.dmDisplayOrientation = current.dmDisplayOrientation;
-    mode.dmDisplayFixedOutput = current.dmDisplayFixedOutput;
-    mode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL |
-                    DM_DISPLAYFLAGS | DM_DISPLAYFREQUENCY |
-                    (current.dmFields & (DM_POSITION | DM_DISPLAYORIENTATION |
-                                         DM_DISPLAYFIXEDOUTPUT));
+    KeepWindowsDisplayLayout(mode, current);
     const auto key =
         std::make_pair(int(mode.dmPelsWidth), int(mode.dmPelsHeight));
     const auto found = modes.find(key);
@@ -75,7 +86,8 @@ WindowsResolutionModes(const wchar_t *device, const DEVMODEW &current,
 
 inline bool ApplyWindowsResolutionMode(const wchar_t *device,
                                        DisplayResolution requested,
-                                       const WindowsResolutionApi &api = {}) {
+                                       const WindowsResolutionApi &api = {},
+                                       const BeforeDisplayModeChange &before = {}) {
   if (!ValidDisplayResolution(requested))
     return false;
   DEVMODEW current{};
@@ -92,6 +104,14 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
     if (api.change(device, &mode, nullptr, CDS_TEST, nullptr) !=
         DISP_CHANGE_SUCCESSFUL)
       return false;
+    if (before) {
+      if (!before({WindowsModeSignature(current), WindowsModeSignature(mode)})) return false;
+      DEVMODEW latest{};
+      latest.dmSize = sizeof(latest);
+      if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &latest) ||
+          WindowsModeSignature(latest) != WindowsModeSignature(current)) return false;
+      KeepWindowsDisplayLayout(mode, latest);
+    }
     // Dynamic change only; never persist remote choices in the user's registry.
     if (api.change(device, &mode, nullptr, 0, nullptr) !=
         DISP_CHANGE_SUCCESSFUL)

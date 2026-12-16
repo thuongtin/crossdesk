@@ -116,6 +116,9 @@ Var UpdateMode
 Var ExistingInstall
 Var DriverSetupResult
 Var UnattendedBeforeInstall
+; Set when a manual install found the service running, so a failed file
+; replacement can start it again.
+Var ServiceWasRunning
 ; Why service registration failed, shown before the repair instructions.
 Var ServiceFailure
 Var InstallFailureCode
@@ -204,7 +207,22 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${PRODUCT_VERSION}"
 InstallDir "${DEFAULT_INSTALL_DIR}"
 ShowInstDetails show
 
+; Keep a single installer or uninstaller in the file replacement and service
+; registration steps. Windows releases this handle when the process exits.
+!macro LockInstallation
+    System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Global\CrossDeskInstaller") p .r0 ?e'
+    Pop $1
+    ${If} $0 = 0
+    ${OrIf} $1 = 183
+        MessageBox MB_ICONSTOP|MB_OK "$(CD_InstallFilesFailed)" /SD IDOK
+        StrCpy $InstallFailureCode 43
+        SetErrorLevel 43
+        Abort
+    ${EndIf}
+!macroend
+
 Section "MainSection" SEC_MAIN
+    !insertmacro LockInstallation
     ; The updater has already coordinated shutdown. Never kill unrelated
     ; instances by name during an unattended upgrade.
     ${If} $UpdateMode = 1
@@ -233,41 +251,72 @@ cancelInstall:
     Abort
 
 installApp:
+    ; Finish extraction in NSIS private storage before modifying the installation.
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    SetOverwrite on
+    AllowSkipFiles off
+    File "${APP_BUILD_DIR}\crossdesk_install_files.exe"
+    SetOutPath "$PLUGINSDIR\payload"
+    File /oname=CrossDesk.exe "${APP_BUILD_DIR}\crossdesk.exe"
+    File "${APP_BUILD_DIR}\slint_cpp.dll"
+    File "${APP_BUILD_DIR}\crossdesk_updater.exe"
+    File "${APP_BUILD_DIR}\crossdesk_service.exe"
+    File "${APP_BUILD_DIR}\crossdesk_session_helper.exe"
+    File "/oname=${REPAIR_FILENAME}" "${REPAIR_SCRIPT}"
+    File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
+    File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
+    File /x crossdesk_unlock.dll /x crossdesk_privacy_window.dll /x slint_cpp.dll "${APP_BUILD_DIR}\*.dll"
+    File /r "${APP_BUILD_DIR}\usbmmidd_v2"
+    File "${APP_BUILD_DIR}\VBCABLE_Driver_Pack46.zip"
+    ClearErrors
+    WriteUninstaller "$PLUGINSDIR\payload\uninstall.exe"
+    IfErrors install_files_failed
+    AllowSkipFiles on
+
     ${If} ${RunningX64}
         SetRegView 64
     ${EndIf}
     ReadRegDWORD $UnattendedBeforeInstall HKLM "Software\CrossDesk\Unattended" "Enabled"
     SetRegView 32
+    ${If} $UpdateMode = 0
+        Call RememberRunningService
+    ${EndIf}
     Call StopInstalledService
 
-    SetOutPath "$INSTDIR"
-    ; The signed release determines file versions, not filesystem timestamps.
-    SetOverwrite on
+    SetOutPath "$PLUGINSDIR"
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    IfErrors install_files_failed
+    nsExec::ExecToLog '"$PLUGINSDIR\crossdesk_install_files.exe" "$INSTDIR\."'
+    Pop $0
+    StrCmp $0 "0" files_installed
+    StrCmp $0 "43" install_files_failed
+    ; A launch failure is safe. An unexpected exit during replacement is not.
+    StrCmp $0 "error" install_files_failed restore_failed
+install_files_failed:
+    StrCpy $InstallFailureCode 43
+    ; The in-app updater handles its own service restart. Manual installs
+    ; restore only a service they found running, and only after a safe failure.
+    ${If} $ServiceWasRunning = 1
+        nsExec::ExecToLog '"$SYSDIR\sc.exe" start ${PRODUCT_SERVICE_NAME}'
+        Pop $0
+    ${EndIf}
+    MessageBox MB_ICONSTOP|MB_OK "$(CD_InstallFilesFailed)$\r$\n$INSTDIR" /SD IDOK
+    SetErrorLevel $InstallFailureCode
+    Abort
+restore_failed:
+    StrCpy $InstallFailureCode 44
+    MessageBox MB_ICONSTOP|MB_OK "$(CD_RestoreFilesFailed)$\r$\n$INSTDIR" /SD IDOK
+    SetErrorLevel $InstallFailureCode
+    Abort
 
-    ; Main application executable path
-    File /oname=CrossDesk.exe "${APP_BUILD_DIR}\crossdesk.exe"
-    File "${APP_BUILD_DIR}\crossdesk_updater.exe"
-    ; Bundle service-side binaries required by the Windows service flow
-    File "${APP_BUILD_DIR}\crossdesk_service.exe"
-    File "${APP_BUILD_DIR}\crossdesk_session_helper.exe"
+files_installed:
+    SetOutPath "$INSTDIR"
     ; Publish the repair entry before service registration or verification can fail.
-    File "/oname=${REPAIR_FILENAME}" "${REPAIR_SCRIPT}"
     SetShellVarContext all
     CreateShortCut "$SMPROGRAMS\${REPAIR_SHORTCUT}" "$INSTDIR\${REPAIR_FILENAME}" "" "$INSTDIR\CrossDesk.exe"
     SetShellVarContext current
-    File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
-    File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
-    ; Require the Slint runtime so an incomplete build cannot be packaged.
-    File "${APP_BUILD_DIR}\slint_cpp.dll"
-    ; Bundle the remaining runtime DLLs from the release output directory.
-    ; crossdesk_unlock.dll goes to the system folder below.
-    File /x crossdesk_unlock.dll /x crossdesk_privacy_window.dll /x slint_cpp.dll "${APP_BUILD_DIR}\*.dll"
-    ; Amyuni usbmmidd_v2 virtual display driver for headless hosts and the
-    ; original VB-Audio VB-CABLE package. xmake copies both from
-    ; apps\desktop\resources\windows into the release output directory after
-    ; building crossdesk; the usbmmidd License.txt ships with the driver.
-    File /r "${APP_BUILD_DIR}\usbmmidd_v2"
-    File "${APP_BUILD_DIR}\VBCABLE_Driver_Pack46.zip"
 
     ; LogonUI loads this DLL as SYSTEM. Always use the native, protected
     ; system directory even when the user chooses a custom application folder.
@@ -309,12 +358,10 @@ installApp:
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRetry)"
     ${EndIf}
 
-    ; Write uninstall information. The entry stays in the 32-bit registry view
-    ; where earlier releases wrote it: the in-app updater reads InstallLocation
-    ; from WOW6432Node, and a second entry would duplicate the program in
-    ; Installed apps.
-    WriteUninstaller "$INSTDIR\uninstall.exe"
-
+    ; Write uninstall information. The payload already placed uninstall.exe.
+    ; The entry stays in the 32-bit registry view where earlier releases wrote
+    ; it: the in-app updater reads InstallLocation from WOW6432Node, and a
+    ; second entry would duplicate the program in Installed apps.
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayName" "${PRODUCT_NAME}"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "UninstallString" "$INSTDIR\uninstall.exe"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayVersion" "${PRODUCT_VERSION}"
@@ -337,6 +384,7 @@ Section -AdditionalIcons SEC_ICONS
 SectionEnd
 
 Section "Uninstall"
+    !insertmacro LockInstallation
     ; Check if CrossDesk is running
     StrCpy $1 "CrossDesk.exe"
     
@@ -361,11 +409,11 @@ cancelUninstall:
 
 uninstallApp:
     StrCpy $UninstallIncomplete 0
-    ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" --autostart-uninstall' $0
-    ${If} ${Errors}
-    ${OrIf} $0 != 0
-        MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRemoveFailed)"
+    ; A damaged installation may not be able to load the GUI's Slint DLL.
+    nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --autostart-uninstall'
+    Pop $0
+    ${If} $0 S!= "0"
+        MessageBox MB_ICONEXCLAMATION|MB_OK "$(CD_AutostartRemoveFailed)" /SD IDOK
     ${EndIf}
 
     ; LogonUI loads this DLL as SYSTEM. Always use the native, protected
@@ -394,10 +442,9 @@ uninstallApp:
     ; and those of the SYSTEM profile. Silent uninstalls never show the data
     ; page, so they keep the data.
     ${If} $PurgeLocalData == ${BST_CHECKED}
-        ClearErrors
-        ExecWait '"$INSTDIR\CrossDesk.exe" --purge-local-data' $0
-        ${If} ${Errors}
-        ${OrIf} $0 != 0
+        nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --purge-local-data'
+        Pop $0
+        ${If} $0 S!= "0"
             MessageBox MB_ICONSTOP|MB_OK "$(CD_PurgeLocalDataFailed)" /SD IDOK
             SetErrorLevel 1
             Quit
@@ -629,15 +676,41 @@ Function SkipDirectoryPageOnUpgrade
     Abort
 FunctionEnd
 
+Function RememberRunningService
+    StrCpy $ServiceWasRunning 0
+    System::Call 'advapi32::OpenSCManagerW(p 0, p 0, i 1) p .r0'
+    ${If} $0 = 0
+        Return
+    ${EndIf}
+    System::Call 'advapi32::OpenServiceW(p r0, w "${PRODUCT_SERVICE_NAME}", i 4) p .r1'
+    System::Call 'advapi32::CloseServiceHandle(p r0)'
+    ${If} $1 = 0
+        Return
+    ${EndIf}
+    ; SERVICE_STATUS is seven DWORDs, with dwCurrentState in the second.
+    System::Alloc 28
+    Pop $2
+    ${If} $2 != 0
+        System::Call 'advapi32::QueryServiceStatus(p r1, p r2) i .r3'
+        ${If} $3 != 0
+            System::Call '*$2(i, i .r4)'
+            ${If} $4 = 4 ; SERVICE_RUNNING
+            ${OrIf} $4 = 2 ; SERVICE_START_PENDING
+                StrCpy $ServiceWasRunning 1
+            ${EndIf}
+        ${EndIf}
+        System::Free $2
+    ${EndIf}
+    System::Call 'advapi32::CloseServiceHandle(p r1)'
+FunctionEnd
+
 Function StopInstalledService
-    IfFileExists "$INSTDIR\CrossDesk.exe" 0 stop_with_sc
     IfFileExists "$INSTDIR\crossdesk_service.exe" 0 stop_with_sc
 
     DetailPrint "$(CD_StoppingService)"
-    ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
-    ${IfNot} ${Errors}
-    ${AndIf} $0 = 0
+    nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --stop'
+    Pop $0
+    ${If} $0 S== "0"
         Return
     ${EndIf}
 
@@ -712,10 +785,9 @@ Function VerifyUnattendedUpgrade
     SetRegView 32
     ${If} $1 = 1
     ${OrIf} $UnattendedBeforeInstall = 1
-        ClearErrors
-        ExecWait '"$INSTDIR\CrossDesk.exe" --service-start' $0
-        ${IfNot} ${Errors}
-        ${AndIf} $0 = 0
+        nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --start'
+        Pop $0
+        ${If} $0 S== "0"
             nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --verify-upgrade "${SERVICE_BUILD_ID}"'
             Pop $0
             StrCmp $0 "0" verified_upgrade
@@ -756,16 +828,14 @@ Function un.UnregisterInstalledService
     ${EndIf}
     DeleteRegKey HKLM "Software\CrossDesk\Unattended"
     SetRegView 32
-    IfFileExists "$INSTDIR\CrossDesk.exe" 0 unregister_with_sc
+    IfFileExists "$INSTDIR\crossdesk_service.exe" 0 unregister_with_sc
 
-    DetailPrint "$(CD_StoppingService)"
-    ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
-    ${If} $0 = 0
-        DetailPrint "$(CD_RemovingService)"
-        ExecWait '"$INSTDIR\CrossDesk.exe" --service-uninstall' $0
-        ${If} $0 = 0
-            Return
-        ${EndIf}
+    ; --uninstall waits for the service to stop before deleting it.
+    DetailPrint "$(CD_RemovingService)"
+    nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --uninstall'
+    Pop $0
+    ${If} $0 S== "0"
+        Return
     ${EndIf}
 
 unregister_with_sc:

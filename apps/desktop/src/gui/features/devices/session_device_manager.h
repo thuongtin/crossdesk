@@ -163,7 +163,7 @@ public:
   bool SendMouseCommand(const RemoteAction &action, int selected_display,
                         uint64_t modifier_flags = 0);
   bool SupportsDisplayWindows() const;
-  int SwitchDisplay(int display_id);
+  int SwitchDisplay(const std::string& remote_id, int display_id);
   InputOutcome ResetToInitialDisplay();
 
   // Whether local screen capture can serve the connected controllers. Updated
@@ -194,7 +194,11 @@ private:
   bool SyncDisplayInfo();
   void RefreshIdleDisplays();
   void UpdateSpeakerCaptureOptions(const std::vector<std::string>& controllers);
-  void UpdateDisplayCaptures(const std::vector<std::string>& controllers);
+  std::vector<std::string> DisplayViewers(int slot, std::optional<bool> separate_cursor = {}) const;
+  int SwitchPrimaryDisplay(int slot);
+  void FollowPrimaryDisplay(int slot);
+  bool PrepareIndependentDisplay(int slot, bool separate_cursor);
+  void UpdateDisplayCaptures();
   struct DisplayCaptureKey {
     int slot;
     bool separate_cursor;
@@ -219,11 +223,13 @@ private:
 #endif
     std::unique_ptr<ScreenCapturer> capturer;
   };
+  bool StartIndependentCapture(DisplayCaptureKey key, DisplayCapture& capture, bool prefer_dxgi, int fps);
   bool StartDisplayWindowCapture(DisplayCaptureKey key, DisplayCapture& capture,
                                  std::unique_ptr<ScreenCapturer> backend, int fps);
   // Serialize the input worker's primary-output switch with auxiliary startup.
   std::mutex display_captures_mutex_;
   std::map<DisplayCaptureKey, DisplayCapture> display_captures_;
+  std::chrono::steady_clock::time_point next_primary_retry_{};
   void SetDisplayInfoList(std::vector<DisplayInfo> displays);
   void ResetCaptureMetrics();
   void UpdateCaptureState(bool capture_needed);
