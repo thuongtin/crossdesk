@@ -183,7 +183,7 @@ inline float PrepareMainWindow(const slint::ComponentHandle<crossdesk::ui::MainW
     const float frame_height = display.custom_titlebar ? 8.0f : 40.0f;
     fit_scale = crossdesk::window_geometry::FitScale(
         display.usable_width, display.usable_height, frame, frame_height,
-        main->get_design_width(), main->get_design_height());
+        main->get_canvas_width(), main->get_canvas_height());
   }
   // Software renderer bỏ qua transform-scale của ui-scaler. Phép thu nhỏ đó
   // đồng đều nên gộp vào hệ số scale của thiết bị cho ra đúng kích thước pixel
