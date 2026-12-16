@@ -74,7 +74,9 @@ CPP_TESTS = [
      "transfer_pacer_test passed"),
     ("session_viewport_test", 19, ["apps/desktop/src/gui", "libs/wire/include"], "session_viewport_test passed"),
     ("hdr_tone_map_test", 21, ["apps/desktop/src/platform/windows/screen_capturer"], "hdr_tone_map_test passed"),
-    ("display_switch_test", 22, ["apps/desktop/src", "apps/desktop/tests", "libs/wire/include"],
+    ("display_switch_test", 22,
+     ["apps/desktop/src", "apps/desktop/src/gui", "apps/desktop/tests", "libs/wire/include",
+      "deps/submodules/minirtc/src/api"],
      "display_switch_test passed"),
     ("match_screen_test", 25, ["apps/desktop/src", "apps/desktop/src/gui", "apps/desktop/tests", "libs/wire/include"],
      "match_screen_test passed"),
@@ -103,6 +105,8 @@ CPP_TEST_SOURCES = {
     "bench_file_load_test": ["libs/wire/src/file_transfer.cpp"],
     "display_resolution_wire_test": ["libs/wire/src/remote_action.cpp"],
     "exact_display_wire_test": ["libs/wire/src/remote_action.cpp"],
+    # Bộ định tuyến khung của upstream (DisplayWindowFrames) là phần chính của mô phỏng chuyển màn hình.
+    "display_switch_test": ["apps/desktop/src/gui/runtime/display_window_frames.cpp"],
 }
 # --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
 LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"

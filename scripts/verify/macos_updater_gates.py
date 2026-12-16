@@ -5,6 +5,8 @@ macos-no-admin-prompt (tĩnh, mọi nền tảng): mã cập nhật không còn 
 root không có, trình cập nhật phải đi đường không cần quyền quản trị, và khi thư mục cài khoá thì
 báo người dùng cách tự sửa bằng chuỗi đã dịch thay vì hỏi mật khẩu. MaintenanceActive phải tôn
 trọng khoá đổi chỗ của đường không quyền quản trị, để CrossDesk không mở từ bundle đang bị thay.
+Mọi lần kiểm bundle sau khi cài so CFBundleVersion với MacBundleVersion(phiên bản) hoặc giá trị đọc
+từ bundle trước khi cài, không so với tag phát hành (sync v1.7.12: bản cài đúng bị gỡ ngược).
 
 macos-bundle-install (chỉ macOS): biên dịch và chạy apps/desktop/tests/macos_bundle_install_test.cpp
 với seed cố định. Test dựng gói .pkg thật bằng pkgbuild, ký ad-hoc, rồi đi qua mọi đường lỗi của
@@ -79,6 +81,31 @@ def function_body(text, name):
     return text[match.end():end - 1]
 
 
+def call_arguments(text, name):
+    """Danh sách đối số (đã bỏ khoảng trắng hai đầu) của mỗi lần gọi `name(...)`, bỏ qua khai báo."""
+    calls = []
+    for match in re.finditer(rf"(?<![\w:])(?:\w+::)*{re.escape(name)}\s*\(", text):
+        before = text[:match.start()].rstrip()
+        # `bool VerifiedBundle(` là khai báo hoặc định nghĩa, không phải lời gọi.
+        if re.search(r"\b(?:bool|void|int|auto|std::string)$", before):
+            continue
+        depth, start, arguments = 1, match.end(), []
+        end = start
+        while end < len(text) and depth:
+            character = text[end]
+            if character in "([{":
+                depth += 1
+            elif character in ")]}":
+                depth -= 1
+            elif character == "," and depth == 1:
+                arguments.append(text[start:end].strip())
+                start = end + 1
+            end += 1
+        arguments.append(text[start:end - 1].strip())
+        calls.append((text.count("\n", 0, match.start()) + 1, arguments))
+    return calls
+
+
 def updater_sources(root):
     for directory in (MACOS_UPDATER_DIR, MACOS_HELPER_DIR, SHARED_UPDATER_DIR):
         for path in sorted((root / directory).glob("*")):
@@ -105,6 +132,27 @@ def gate_macos_no_admin_prompt(context):
     elif "InstallWithoutPrivileges(" not in body:
         problems.append(f"{MACOS_UPDATE_PLATFORM}: RunElevated no longer falls back to InstallWithoutPrivileges "
                         "when the update helper is unavailable")
+
+    # CFBundleVersion của bản cài là <M>.<m>.<p*1000+n>, khác tag phát hành: so với artifact.version
+    # thì bản mới cài đúng vẫn bị coi là hỏng, bị gỡ ngược và người dùng bị bảo cài tay, tức phải
+    # nhập mật khẩu quản trị (code upstream 1.7.12 làm vậy).
+    for relative, source in ((MACOS_UPDATE_PLATFORM, platform),
+                             (USER_INSTALL, strip_cxx_comments(gates.read_text(root, USER_INSTALL)))):
+        calls = call_arguments(source, "VerifiedBundle")
+        if not calls:
+            problems.append(f"{relative}: cannot find a VerifiedBundle call; update this gate")
+        for line_number, arguments in calls:
+            expected = arguments[1] if len(arguments) == 2 else ""
+            if expected != "previous" and not re.fullmatch(r"(?:macos::)?MacBundleVersion\(.*\)", expected):
+                problems.append(f"{relative}:{line_number}: VerifiedBundle compares CFBundleVersion with "
+                                f"{expected or 'nothing'!s}; pass MacBundleVersion(version) or the version "
+                                "read from the bundle before the install")
+    body = function_body(platform, "InstallPackage")
+    if body is None:
+        problems.append(f"{MACOS_UPDATE_PLATFORM}: cannot find InstallPackage; update this gate")
+    elif not re.search(r"VerifiedBundle\(bundle,\s*(?:macos::)?MacBundleVersion\(artifact\.version\)\)", body):
+        problems.append(f"{MACOS_UPDATE_PLATFORM}: InstallPackage no longer checks the new bundle against "
+                        "MacBundleVersion(artifact.version) after the installer ran")
 
     user_install = strip_cxx_comments(gates.read_text(root, USER_INSTALL))
     if "UpdateBlocked(kInstallLocationLocked" not in user_install:
