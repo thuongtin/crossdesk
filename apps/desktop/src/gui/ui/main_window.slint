@@ -516,18 +516,32 @@ export component MainWindow inherits Window {
     out property <length> canvas-height:
         root.gallery-mode ? 448px + root.titlebar-height : root.design-height;
     in property <float> fit-scale: 1.0;
+    // Software renderer của Slint bỏ qua transform-scale. Host đặt false khi cửa
+    // sổ dùng renderer đó: canvas giữ kích thước thật và cuộn trong cửa sổ nhỏ
+    // thay vì thu nhỏ, để mọi nút vẫn với tới được.
+    in property <bool> scale-supported: true;
     out property <length> minimum-window-width: root.canvas-width * root.fit-scale;
     out property <length> minimum-window-height: root.canvas-height * root.fit-scale;
     // Tỷ lệ thực sự áp lên canvas, suy ra từ kích thước cửa sổ thật nên vẫn
     // đúng khi hệ điều hành cấp kích thước khác với yêu cầu. DeskHub lớn hơn
     // canvas tối thiểu luôn có tỷ lệ 1.
-    out property <float> ui-scale: clamp(
-        min(root.width / root.canvas-width, root.height / root.canvas-height),
-        0.25, 1.0);
-    // Kích thước cửa sổ tính theo đơn vị canvas. Mọi thứ nằm trong ui-scaler
-    // phải dùng hai giá trị này thay cho root.width và root.height.
-    out property <length> ui-width: root.width / root.ui-scale;
-    out property <length> ui-height: root.height / root.ui-scale;
+    out property <float> ui-scale: root.scale-supported
+        ? clamp(min(root.width / root.canvas-width, root.height / root.canvas-height),
+            0.25, 1.0)
+        : 1.0;
+    // Phần canvas nhìn thấy trong cửa sổ, tính theo đơn vị canvas.
+    out property <length> ui-view-width: root.width / root.ui-scale;
+    out property <length> ui-view-height: root.height / root.ui-scale;
+    // Kích thước canvas. Mọi thứ nằm trong ui-scaler phải dùng hai giá trị này
+    // thay cho root.width và root.height. Khi thu nhỏ được, canvas bằng đúng
+    // phần nhìn thấy; khi không, canvas không nhỏ hơn bố cục tối thiểu và phần
+    // dư cuộn được bằng bánh xe chuột.
+    out property <length> ui-width: root.scale-supported
+        ? root.ui-view-width : max(root.width, root.canvas-width);
+    out property <length> ui-height: root.scale-supported
+        ? root.ui-view-height : max(root.height, root.canvas-height);
+    out property <length> ui-scroll-x: -ui-viewport.viewport-x;
+    out property <length> ui-scroll-y: -ui-viewport.viewport-y;
     in property <[ControllerEntry]> controllers;
     in-out property <int> selected-controller: 0;
     in-out property <bool> controller-panel-open: false;
@@ -1358,10 +1372,21 @@ export component MainWindow inherits Window {
     ui-scaler := Rectangle {
         x: 0px;
         y: 0px;
-        width: root.ui-width;
-        height: root.ui-height;
+        width: root.ui-view-width;
+        height: root.ui-view-height;
         transform-scale: root.ui-scale;
         transform-origin: { x: 0px, y: 0px };
+    // Viewport bằng đúng kích thước khung khi thu nhỏ được, nên Flickable trong
+    // suốt với mọi sự kiện. Với software renderer, canvas lớn hơn cửa sổ cuộn
+    // bằng bánh xe; kéo chuột vẫn thuộc về nội dung (interactive: false).
+    ui-viewport := Flickable {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        viewport-width: root.ui-width;
+        viewport-height: root.ui-height;
+        interactive: false;
     window-surface := Rectangle {
         y: root.fullscreen-top-padding ? 1phx : 0px;
         width: root.ui-width;
@@ -5095,5 +5120,26 @@ export component MainWindow inherits Window {
         }
     }
     }
+    }
+    }
+    // Thanh báo vị trí cuộn, chỉ hiện khi canvas không thu nhỏ được và lớn hơn
+    // cửa sổ. Không nhận sự kiện chuột nên không che nút nào.
+    if !root.scale-supported && root.ui-height > root.height + 0.5px: Rectangle {
+        x: root.width - 6px;
+        y: 2px + (root.height - 4px - self.height) * root.ui-scroll-y
+            / max(1px, root.ui-height - root.height);
+        width: 4px;
+        height: max(24px, (root.height - 4px) * root.height / root.ui-height);
+        border-radius: Radius.control;
+        background: Palette.scrim;
+    }
+    if !root.scale-supported && root.ui-width > root.width + 0.5px: Rectangle {
+        x: 2px + (root.width - 4px - self.width) * root.ui-scroll-x
+            / max(1px, root.ui-width - root.width);
+        y: root.height - 6px;
+        width: max(24px, (root.width - 4px) * root.width / root.ui-width);
+        height: 4px;
+        border-radius: Radius.control;
+        background: Palette.scrim;
     }
 }

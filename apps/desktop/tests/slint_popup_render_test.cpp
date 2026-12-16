@@ -1438,11 +1438,86 @@ bool VerifyFileBrowserScroll(RenderTestPlatform& platform) {
                "A file browser at its design size must not scroll");
 }
 
+// Do fork sở hữu: software renderer của Slint (cũng là renderer của test này) bỏ qua
+// transform-scale, nên DeskHub thu nhỏ theo fit-scale chỉ vẽ phần trên trái của canvas
+// và cắt mất chân trang. Host nhận ra renderer đó vì nó từ chối rendering notifier, rồi
+// đặt scale-supported false: canvas giữ kích thước bố cục tối thiểu và cuộn bằng bánh
+// xe, nên nút Network ở chân trang vẫn bấm được. Khi thu nhỏ được thì không có gì cuộn.
+bool VerifyDeskHubSoftwareScroll(RenderTestPlatform& platform) {
+  auto wall = CreateMainWindow();
+  auto& screen = *platform.adapter;
+  if (!Check(wall->window().set_rendering_notifier(
+                 [](slint::RenderingState, slint::GraphicsAPI) {}) ==
+                 std::optional{slint::SetRenderingNotifierError::Unsupported},
+             "The software renderer must reject rendering notifiers")) return false;
+  wall->set_gallery_mode(true);
+  wall->set_gallery_count(2);
+  wall->set_gallery_connected(2);
+  std::vector<crossdesk::ui::GalleryTile> tiles;
+  for (int n = 0; n < 2; ++n) {
+    crossdesk::ui::GalleryTile tile{};
+    tile.id = slint::SharedString(std::to_string(123456780 + n));
+    tile.name = slint::SharedString("Fixture workstation " + std::to_string(n + 1));
+    tile.online = tile.presence_known = tile.connected = true;
+    tiles.push_back(tile);
+  }
+  wall->set_gallery_tiles(std::make_shared<slint::VectorModel<crossdesk::ui::GalleryTile>>(tiles));
+  wall->set_gallery_network_devices(
+      std::make_shared<slint::VectorModel<crossdesk::ui::GalleryNetworkDevice>>());
+  // Màn hình thấp hơn canvas 640x448 của DeskHub: host thu cửa sổ về 3/4.
+  constexpr float kFit = 0.75f;
+  wall->set_fit_scale(kFit);
+  const float canvas_width = wall->get_canvas_width();
+  const float canvas_height = wall->get_canvas_height();
+  const float width = std::round(canvas_width * kFit);
+  const float height = std::round(canvas_height * kFit);
+  wall->window().set_size(slint::LogicalSize({width, height}));
+  wall->show();
+  const slint::LogicalPosition point({width / 2, height / 2});
+  const auto scroll_down = [&] {
+    for (int step = 0; step < 4; ++step) {
+      wall->window().dispatch_pointer_scroll_event(point, 0.0f, -240.0f);
+      screen.Settle();
+    }
+  };
+  wall->window().dispatch_pointer_move_event(point);
+  screen.Settle();
+  scroll_down();
+  if (!Check(std::fabs(wall->get_ui_scale() - kFit) < 0.01f &&
+                 wall->get_ui_scroll_x() == 0.0f && wall->get_ui_scroll_y() == 0.0f,
+             "A DeskHub that can scale its canvas must not scroll")) return false;
+  wall->set_scale_supported(false);
+  screen.Settle();
+  if (!Check(wall->get_ui_scale() == 1.0f &&
+                 std::fabs(wall->get_ui_width() - canvas_width) < 0.5f &&
+                 std::fabs(wall->get_ui_height() - canvas_height) < 0.5f,
+             "Without scaling the DeskHub canvas must keep its minimum layout size")) return false;
+  scroll_down();
+  if (!Check(std::fabs(wall->get_ui_scroll_y() - (canvas_height - height)) < 0.5f,
+             "The wheel must scroll an unscaled DeskHub down to its footer")) return false;
+  // Chân trang nằm ở 34px cuối canvas; tìm nút Network theo hai cạnh viền
+  // Palette.border như VerifyGalleryPopups, trên hàng ngay dưới viền trên của nút.
+  const int row = int(height) - 32;
+  int network_x = -1;
+  for (int x = 0, start = -1; x < int(width) && network_x < 0; ++x) {
+    const auto& p = screen.pixels.at(std::size_t(row) * screen.extent.width + x);
+    if (std::abs(p.r - 0x8f) > 12 || std::abs(p.g - 0x90) > 12 || std::abs(p.b - 0x88) > 12)
+      continue;
+    if (start >= 0 && x - start >= 48) network_x = (start + x) / 2;
+    start = x;
+  }
+  if (!Check(network_x > 0, "The DeskHub footer must be painted after scrolling")) return false;
+  screen.Click(float(network_x), height - 22.0f);
+  const bool opened = wall->get_gallery_network_open();
+  wall->hide();
+  return Check(opened, "The DeskHub network button must stay reachable without scaling");
+}
+
 bool VerifyWindowsFitWorkArea(RenderTestPlatform& platform) {
   return VerifyWorkAreaLimit<crossdesk::ui::StreamWindow>(platform, "StreamWindow") &&
          VerifyWorkAreaLimit<crossdesk::ui::DisplayWindow>(platform, "DisplayWindow") &&
          VerifyWorkAreaLimit<crossdesk::ui::FileBrowserWindow>(platform, "FileBrowserWindow") &&
-         VerifyFileBrowserScroll(platform);
+         VerifyFileBrowserScroll(platform) && VerifyDeskHubSoftwareScroll(platform);
 }
 }  // namespace
 
@@ -1494,7 +1569,7 @@ int main() {
   if (!VerifyUpdateLinkAtFractionalScale(*backend)) return 12;
   if (!VerifyHeldFrameStatusNotice(*backend)) return 13;
   if (!VerifyWindowsFitWorkArea(*backend)) return 14;
-  std::cout << "Session, display and file browser windows fit the work area passed.\n";
+  std::cout << "Session, display, file browser and software DeskHub windows fit the work area passed.\n";
   std::cout << "Held-frame connection status notice passed.\n";
   std::cout << "Update link at a fractional scale passed.\n";
   std::cout << "Main window fit-scale passed.\n";

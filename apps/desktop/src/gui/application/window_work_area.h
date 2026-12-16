@@ -38,6 +38,18 @@ inline float DesktopScale(SDL_DisplayID display, float logical_scale) {
                                        mode ? mode->pixel_density : 1.0f);
 }
 
+// Tỷ lệ desktop của một vị trí đã lưu, từ scale của cửa sổ lúc lưu
+// (gallery::WindowState::PositionScale; 0 khi không rõ, tệp do bản cũ ghi).
+// macOS lưu vị trí theo point nên tỷ lệ luôn là 1.
+inline std::optional<float> SavedPositionScale([[maybe_unused]] float saved_scale) {
+#if defined(__APPLE__)
+  return 1.0f;
+#else
+  if (!(saved_scale > 0.0f) || !std::isfinite(saved_scale)) return std::nullopt;
+  return DesktopScale(SDL_GetPrimaryDisplay(), saved_scale);
+#endif
+}
+
 struct Desktop {
   std::vector<SDL_DisplayID> displays;
   std::vector<window_geometry::WorkArea> areas;

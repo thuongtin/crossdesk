@@ -121,6 +121,11 @@ struct PlacementRequest {
   // Tỷ lệ desktop của cửa sổ khi đã biết; trống thì dùng tỷ lệ của từng vùng
   // (trước khi cửa sổ gốc tồn tại).
   std::optional<float> scale;
+  // Số đơn vị desktop trên một đơn vị logic của position, tức tỷ lệ desktop của
+  // cửa sổ lúc vị trí được ghi. position nhân tỷ lệ này ra đúng điểm desktop đã
+  // lưu, dù cửa sổ sắp mở trên màn hình scale khác. Trống thì position theo
+  // scale ở trên.
+  std::optional<float> position_scale;
   // Vùng để căn giữa khi không có vị trí hợp lệ; trống thì dùng màn hình chính.
   std::optional<std::size_t> fallback_area;
 };
@@ -155,26 +160,52 @@ inline bool ValidArea(const WorkArea& area) {
 // vào trong; cửa sổ đã nằm trọn bên trong thì giữ nguyên.
 inline std::optional<Placement> PlaceWindow(const std::vector<WorkArea>& areas,
                                             const PlacementRequest& request) {
+  const auto valid_scale =
+      [](std::optional<float> scale) -> std::optional<float> {
+    if (scale && *scale > 0 && std::isfinite(*scale)) return scale;
+    return std::nullopt;
+  };
   const auto scale_for = [&](std::size_t index) {
     const float scale = request.scale.value_or(areas[index].scale);
     return scale > 0 && std::isfinite(scale) ? scale : 1.0f;
   };
+  const auto position_scale = valid_scale(request.position_scale);
+  // Vị trí và kích thước như lúc lưu, đơn vị desktop, nếu cửa sổ ở vùng index.
+  const auto saved_scale_for = [&](std::size_t index) {
+    return position_scale.value_or(scale_for(index));
+  };
   std::optional<std::size_t> chosen;
   if (request.position && std::isfinite(request.position->x) &&
       std::isfinite(request.position->y)) {
-    float best = 0;
-    for (std::size_t i = 0; i < areas.size(); ++i) {
-      if (!ValidArea(areas[i])) continue;
-      const float scale = scale_for(i);
-      const Rect outer{request.position->x * scale,
-                       request.position->y * scale,
-                       (request.client.width + request.frame.width) * scale,
-                       (request.client.height + request.frame.height) * scale};
-      const float overlap = OverlapArea(outer, areas[i].bounds);
-      if (overlap > best) {
-        best = overlap;
-        chosen = i;
+    // Dữ liệu cũ không ghi scale lúc lưu và cửa sổ gốc chưa có: cùng một vị trí
+    // logic rơi vào chỗ khác nhau tuỳ màn hình. Khung phóng to theo màn hình
+    // scale cao có thể đè lên màn hình đó nhiều hơn màn hình chứa góc đã lưu,
+    // nên ưu tiên các màn hình chứa góc trên trái theo scale của chính nó.
+    const bool ambiguous = !position_scale && !valid_scale(request.scale);
+    const auto outer_for = [&](std::size_t index) {
+      const float scale = saved_scale_for(index);
+      return Rect{request.position->x * scale, request.position->y * scale,
+                  (request.client.width + request.frame.width) * scale,
+                  (request.client.height + request.frame.height) * scale};
+    };
+    const auto contains_anchor = [&](std::size_t index) {
+      const Rect outer = outer_for(index);
+      const Rect& bounds = areas[index].bounds;
+      return outer.x >= bounds.x && outer.x < bounds.x + bounds.width &&
+             outer.y >= bounds.y && outer.y < bounds.y + bounds.height;
+    };
+    for (const bool anchored_only : {ambiguous, false}) {
+      float best = 0;
+      for (std::size_t i = 0; i < areas.size(); ++i) {
+        if (!ValidArea(areas[i])) continue;
+        if (anchored_only && !contains_anchor(i)) continue;
+        const float overlap = OverlapArea(outer_for(i), areas[i].bounds);
+        if (overlap > best) {
+          best = overlap;
+          chosen = i;
+        }
       }
+      if (chosen) break;
     }
   }
   const bool keep_anchor = chosen.has_value();
@@ -225,9 +256,10 @@ inline std::optional<Placement> PlaceWindow(const std::vector<WorkArea>& areas,
   const float max_y =
       std::max(min_y, std::floor(bounds.y + bounds.height - outer_height));
   if (keep_anchor) {
+    const float anchor_scale = saved_scale_for(*chosen);
     placement.position = {
-        std::clamp(std::round(request.position->x * scale), min_x, max_x),
-        std::clamp(std::round(request.position->y * scale), min_y, max_y)};
+        std::clamp(std::round(request.position->x * anchor_scale), min_x, max_x),
+        std::clamp(std::round(request.position->y * anchor_scale), min_y, max_y)};
   } else {
     placement.position = {
         std::clamp(std::round(bounds.x + (bounds.width - outer_width) / 2),
@@ -237,6 +269,55 @@ inline std::optional<Placement> PlaceWindow(const std::vector<WorkArea>& areas,
   }
   return placement;
 }
+
+// Do fork sở hữu: giữ kích thước người dùng chọn cho một cửa sổ co giãn được
+// (DeskHub) khi host tạm thu cửa sổ cho vừa màn hình nhỏ. Kích thước đã thu chỉ
+// là tạm: lưu lại nó thì lần sau mở trên màn hình lớn cửa sổ vẫn nhỏ. Mọi kích
+// thước là đơn vị logic.
+class PreferredSizeKeeper {
+ public:
+  // Host đã thu cửa sổ về size (nullopt: cửa sổ không còn bị thu).
+  void NoteFitted(std::optional<Size> size) { fitted_ = size; }
+
+  // Host vừa yêu cầu đổi kích thước từ from sang to. Backend có thể còn báo
+  // from vài nhịp trước khi đổi xong.
+  void NoteHostResize(Size from, Size to) { host_resize_ = HostResize{from, to}; }
+
+  void CancelHostResize() { host_resize_.reset(); }
+
+  // Kích thước cần lưu sau khi quan sát cửa sổ ở trạng thái thường: giữ saved
+  // khi observed là kích thước thu tạm hoặc kích thước cũ trong lúc chờ host
+  // đổi xong, còn lại observed là lựa chọn của người dùng.
+  Size Observe(std::optional<Size> saved, Size observed) {
+    if (host_resize_ && (Same(observed, host_resize_->to) ||
+                         !Same(observed, host_resize_->from)))
+      host_resize_.reset();
+    if (saved && (host_resize_ || (fitted_ && Same(observed, *fitted_))))
+      return *saved;
+    fitted_.reset();
+    return observed;
+  }
+
+  // Kích thước đã lưu khi cửa sổ đang ở kích thước thu tạm, để lấy lại khi
+  // màn hình đủ chỗ; nullopt nếu cửa sổ không bị thu.
+  std::optional<Size> Preferred(std::optional<Size> saved, Size current) const {
+    if (saved && fitted_ && Same(current, *fitted_)) return saved;
+    return std::nullopt;
+  }
+
+  // Kích thước logic suy từ pixel đã làm tròn lệch tối đa một pixel vật lý.
+  static bool Same(Size a, Size b) {
+    return std::fabs(a.width - b.width) <= 1.5f &&
+           std::fabs(a.height - b.height) <= 1.5f;
+  }
+
+ private:
+  struct HostResize {
+    Size from, to;
+  };
+  std::optional<Size> fitted_;
+  std::optional<HostResize> host_resize_;
+};
 
 }  // namespace crossdesk::window_geometry
 

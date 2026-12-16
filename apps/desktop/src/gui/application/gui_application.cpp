@@ -2225,7 +2225,7 @@ void GuiApplication::InitializeUi() {
 #ifdef _WIN32
   // The probe runs in a different process. Identify the actual main window's
   // GL renderer on its first draw after Windows has shown the HWND.
-  ui_->main->window().set_rendering_notifier(
+  const auto main_notifier_error = ui_->main->window().set_rendering_notifier(
       [weak = slint::ComponentWeakHandle(ui_->main), logged = false](
           slint::RenderingState state, slint::GraphicsAPI api) mutable {
         if (logged || state != slint::RenderingState::AfterRendering ||
@@ -2238,7 +2238,26 @@ void GuiApplication::InitializeUi() {
         LOG_INFO("Slint main window first draw after show: renderer={}, OpenGL={}",
                  renderer ? renderer : "unknown", version ? version : "unknown");
       });
+#else
+  const auto main_notifier_error =
+      ui_->main->window().set_rendering_notifier([](slint::RenderingState, slint::GraphicsAPI) {});
 #endif
+  // Software renderer của Slint bỏ qua transform-scale, nên canvas Postcard
+  // không thu nhỏ được theo fit-scale. Nó cũng là renderer duy nhất không nhận
+  // rendering notifier (winit có thể tự rơi về nó khi GPU hỏng), nên lỗi
+  // Unsupported cho biết cửa sổ đó phải cuộn canvas thay vì thu nhỏ.
+  const auto wall_notifier_error =
+      ui_->wall->window().set_rendering_notifier([](slint::RenderingState, slint::GraphicsAPI) {});
+  for (const auto& [window, error] :
+       {std::pair{&ui_->main, main_notifier_error}, std::pair{&ui_->wall, wall_notifier_error}}) {
+    const bool scale_supported =
+        !error || *error != slint::SetRenderingNotifierError::Unsupported;
+    (*window)->set_scale_supported(scale_supported);
+    if (!scale_supported) {
+      LOG_INFO("{} window uses the Slint software renderer: content scrolls instead of scaling",
+               window == &ui_->wall ? "DeskHub" : "Connection");
+    }
+  }
   ApplyWindowThemes();
   drain_keyboard_ = std::make_shared<std::function<void()>>([this] {
     if (exit_ || !start_keyboard_capturer_ || !keyboard_capturer_is_started_) return;
@@ -2402,6 +2421,16 @@ void GuiApplication::InitializeUi() {
         ui_->connection_window.connection_position =
             slint::LogicalPosition({saved.at("connection_x").get<float>(),
                                     saved.at("connection_y").get<float>()});
+      // Do fork sở hữu: scale của cửa sổ lúc ghi vị trí; tệp của bản cũ không có
+      // khoá này và vị trí được hiểu theo màn hình chứa nó (PlaceWindow).
+      const auto read_position_scale = [&saved](const char* key) {
+        const float value = saved.value(key, 0.0f);
+        return std::isfinite(value) && value > 0.0f ? value : 0.0f;
+      };
+      ui_->gallery_window.wall_position_scale =
+          read_position_scale("wall_position_scale");
+      ui_->connection_window.connection_position_scale =
+          read_position_scale("connection_position_scale");
       const float tile_width = saved.value("tile_width", 216.0f);
       if (std::isfinite(tile_width))
         // The rendered grid constrains the restored width to available space.
@@ -10142,10 +10171,15 @@ void GuiApplication::SaveGalleryWindowState() {
     if (ui_->gallery_window.wall_position) {
       state["wall_x"] = ui_->gallery_window.wall_position->x;
       state["wall_y"] = ui_->gallery_window.wall_position->y;
+      if (ui_->gallery_window.wall_position_scale > 0)
+        state["wall_position_scale"] = ui_->gallery_window.wall_position_scale;
     }
     if (ui_->connection_window.connection_position) {
       state["connection_x"] = ui_->connection_window.connection_position->x;
       state["connection_y"] = ui_->connection_window.connection_position->y;
+      if (ui_->connection_window.connection_position_scale > 0)
+        state["connection_position_scale"] =
+            ui_->connection_window.connection_position_scale;
     }
     const auto text = state.dump();
     if (text != ui_->saved_window_signature &&
@@ -10756,6 +10790,7 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
   // và cửa sổ chưa có vị trí được căn giữa: DeskHub trên màn hình của cửa sổ kết
   // nối, cửa sổ kết nối trên màn hình chính.
   std::optional<window_geometry::Point> desktop_position;
+  float position_scale = placement.PositionScale(wall_mode);
   {
     const auto desktop = window_work_area::QueryDesktop();
     window_geometry::PlacementRequest request;
@@ -10766,9 +10801,13 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
     if (restore_position)
       request.position =
           window_geometry::Point{restore_position->x, restore_position->y};
-    // Trước khi cửa sổ gốc tồn tại, tỷ lệ desktop lấy theo từng màn hình.
+    // Trước khi cửa sổ gốc tồn tại, tỷ lệ desktop lấy theo từng màn hình; vị trí
+    // đã lưu đổi ra desktop theo scale lúc lưu để mở lại đúng màn hình.
     if (!before_show)
       request.scale = window_work_area::WindowDesktopScale(window);
+    else
+      request.position_scale =
+          window_work_area::SavedPositionScale(placement.PositionScale(wall_mode));
     if (gallery_window)
       request.fallback_area =
           desktop.Find(window_work_area::DisplayOf(ui_->main->window()));
@@ -10778,9 +10817,16 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
         target_size = slint::PhysicalSize(slint::Size<uint32_t>{
             uint32_t(std::lround(fitted->client.width * scale)),
             uint32_t(std::lround(fitted->client.height * scale))});
+      // Kích thước thu tạm không thay kích thước DeskHub đã lưu.
+      if (gallery_window)
+        placement.NoteFittedSize(
+            fitted->clamped ? std::optional(slint::LogicalSize(
+                                  {fitted->client.width, fitted->client.height}))
+                            : std::nullopt);
       restore_position = slint::LogicalPosition(
           {fitted->position.x / fitted->scale,
            fitted->position.y / fitted->scale});
+      position_scale = fitted->scale;
       desktop_position = fitted->position;
     }
   }
@@ -10790,7 +10836,7 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
     initial_y_offset = MainWindowInitialPositionYOffset();
 #endif
     placement.PrepareForShow(window, wall_mode, target_size, restore_position,
-                            initial_y_offset);
+                            initial_y_offset, position_scale);
 #if !defined(__APPLE__)
     // Vị trí logic trước khi có cửa sổ gốc được winit đổi theo một tỷ lệ chưa
     // chắc đúng; đặt thẳng toạ độ desktop để cửa sổ mở đúng màn hình.
@@ -10894,6 +10940,8 @@ void GuiApplication::UpdateMainWindowFitScale(bool before_show,
     request.frame = frame;
     if (const auto saved = placement.RestorePosition(gallery_window, scale, true))
       request.position = window_geometry::Point{saved->x, saved->y};
+    request.position_scale = window_work_area::SavedPositionScale(
+        placement.PositionScale(gallery_window));
     if (gallery_window)
       request.fallback_area =
           desktop.Find(window_work_area::DisplayOf(ui_->main->window()));
@@ -10929,34 +10977,55 @@ void GuiApplication::UpdateMainWindowFitScale(bool before_show,
 
   // Cửa sổ đã hiện vừa sang màn hình khác, hoặc màn hình đổi độ phân giải hay
   // scale: kéo nó trọn vào vùng làm việc. DeskHub co giãn được nên còn thu kích
-  // thước lại; cửa sổ kết nối đã nhỏ lại theo fit-scale ở trên.
+  // thước lại, và lấy lại kích thước đã lưu khi màn hình mới đủ chỗ; cửa sổ kết
+  // nối đã nhỏ lại theo fit-scale ở trên.
   const float scale = std::max(window.scale_factor(), 1.0f);
   const auto size = window.size();
+  const slint::LogicalSize current(
+      slint::Size<float>{size.width / scale, size.height / scale});
   window_geometry::PlacementRequest request;
-  request.client = {size.width / scale, size.height / scale};
+  request.client = {current.width, current.height};
+  if (gallery_window) {
+    if (const auto preferred = placement.PreferredSize(current))
+      request.client = {preferred->width, preferred->height};
+  }
   request.min_client = {component->get_minimum_window_width(),
                         component->get_minimum_window_height()};
   if (!gallery_window) request.client = request.min_client;
   request.frame = frame;
   request.scale = desktop_scale;
+  // Wayland không cho đọc hay đặt vị trí toàn cục: vẫn kẹp kích thước theo màn
+  // hình đang chứa cửa sổ, còn vị trí để compositor quyết định.
+  bool place_position = true;
 #if defined(__APPLE__)
   const auto position = window.position();
   request.position = window_geometry::Point{position.x / scale,
                                             position.y / scale};
 #else
-  if (!CanUseGlobalPointerPosition()) return;
+  place_position = CanUseGlobalPointerPosition();
   const auto position = window.position();
-  request.position = window_geometry::Point{position.x / *desktop_scale,
-                                            position.y / *desktop_scale};
+  if (place_position)
+    request.position = window_geometry::Point{position.x / *desktop_scale,
+                                              position.y / *desktop_scale};
+  else
+    request.fallback_area = area;
 #endif
   const auto fitted = window_geometry::PlaceWindow(desktop.areas, request);
   if (!fitted) return;
-  if (gallery_window && fitted->clamped) {
-    LOG_INFO("DeskHub window clamped to work area: client={:.0f}x{:.0f}",
-             fitted->client.width, fitted->client.height);
-    window.set_size(slint::LogicalSize(
-        {fitted->client.width, fitted->client.height}));
+  if (gallery_window) {
+    const slint::LogicalSize client({fitted->client.width, fitted->client.height});
+    if (std::fabs(client.width - current.width) >= 1.0f ||
+        std::fabs(client.height - current.height) >= 1.0f) {
+      LOG_INFO("DeskHub window {} to work area: client={:.0f}x{:.0f}",
+               fitted->clamped ? "clamped" : "restored", client.width,
+               client.height);
+      placement.NoteHostResize(current, client);
+      window.set_size(client);
+    }
+    placement.NoteFittedSize(fitted->clamped ? std::optional(client)
+                                             : std::nullopt);
   }
+  if (!place_position) return;
   const float x = fitted->position.x / fitted->scale;
   const float y = fitted->position.y / fitted->scale;
   if (std::fabs(x - request.position->x) >= 1.0f ||
