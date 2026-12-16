@@ -1424,9 +1424,11 @@ int SessionDeviceManager::SwitchDisplay(const std::string& remote_id, int displa
   bool separate_cursor;
   bool shared = false;
   {
-    std::shared_lock lock(owner_.connection_status_mutex_);
+    std::unique_lock lock(owner_.connection_status_mutex_);
     const auto it = owner_.controller_displays_.find(remote_id);
     if (it == owner_.controller_displays_.end()) return -1;
+    // Người xem tự chọn màn hình: bỏ màn hình đã biến mất mà MoveVanishedMainViews đang chờ đưa họ về.
+    it->second.vanished_slot = -1;
     if (it->second.main_slot == display_id) return 0;
     separate_cursor = it->second.separate_main_cursor;
     epoch = owner_.controller_connection_epochs_.at(remote_id);

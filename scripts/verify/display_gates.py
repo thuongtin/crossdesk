@@ -112,7 +112,7 @@ def gate_display_switch_wiring(context):
 # Phía host khi nhiều controller xem các màn hình khác nhau: phần quyết định nằm trong
 # `gui/runtime/controller_display_routing.h` và có test `controller_display_routing_test`; cổng này giữ chỗ host
 # thật sự dùng nó. Không có nó thì người đang xem màn hình khác đứng hình khi Windows khóa, hoặc khi màn hình
-# của họ bị rút.
+# của họ bị rút; còn chế độ riêng tư của Windows (tạm ẩn màn hình thật) thì xoá mất lựa chọn màn hình của họ.
 DEVICE_MANAGER = "apps/desktop/src/gui/features/devices/session_device_manager.cpp"
 DISPLAY_ROUTING_WIRING = {
     DEVICE_MANAGER: [
@@ -125,6 +125,8 @@ DISPLAY_ROUTING_WIRING = {
          r"PeerSendVideoFrameToPeer\(peer, output, target_stream\.c_str\(\),"),
         ("views of a removed display move before captures are updated, on every tick",
          r"MoveVanishedMainViews\(\);\s*UpdateDisplayCaptures\(\);"),
+        ("a display the viewer picks replaces the one it waits to go back to",
+         r"it->second\.vanished_slot = -1;\s*if \(it->second\.main_slot == display_id\) return 0;"),
     ],
     "apps/desktop/src/gui/features/devices/display_window_capture.cpp": [
         ("a removed display is judged the same way as when its own capture is dropped",
@@ -132,6 +134,13 @@ DISPLAY_ROUTING_WIRING = {
          r"displays\[slot\]\.handle && displays\[slot\]\.width > 0 && displays\[slot\]\.height > 0;"),
         ("views of a removed display follow the main feed",
          r"moved = controller_display_routing::MoveVanishedMainViews\(owner_\.controller_displays_, primary, available\);"),
+        ("no choice changes while Windows privacy mode or the lock screen hides the real displays",
+         r"if \(owner_\.DeferDisplayPublication\(\) \|\| !PhysicalDisplayCaptureAvailable\(\)\) return;\s*#endif\s*"
+         r"std::unique_lock captures_lock\(display_captures_mutex_, std::try_to_lock\);"),
+        ("a view goes back once its display can be captured again",
+         r"returned = controller_display_routing::ReturnMainViews\(owner_\.controller_displays_, available\);"),
+        ("a view waiting for its display is checked on every tick",
+         r"if \(controller_display_routing::ReturnedMainViews\(owner_\.controller_displays_, available\)\.empty\(\) &&"),
     ],
     "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp": [
         ("the pointer follows the lock screen that every view shows",

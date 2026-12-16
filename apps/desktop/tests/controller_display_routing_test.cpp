@@ -8,7 +8,7 @@
 
 // Phía host khi nhiều controller xem các màn hình khác nhau (upstream 90eee20c): màn hình khóa của Windows
 // phải tới mọi ảnh đang xem, và người đang xem một màn hình vừa biến mất phải được chuyển sang màn hình mà
-// luồng chính đang chụp thay vì đứng hình. Controllers giống GuiRuntime::ControllerDisplays (runtime_state.h);
+// luồng chính đang chụp thay vì đứng hình, rồi quay về khi màn hình đó chụp được lại. Controllers giống GuiRuntime::ControllerDisplays (runtime_state.h);
 // cổng display-routing-wiring giữ việc host thật sự dùng các hàm này.
 
 namespace {
@@ -18,6 +18,7 @@ namespace routing = crossdesk::controller_display_routing;
 struct Controller {
   int main_slot = 0;
   std::vector<int> windows;  // Đã sắp xếp, như remote_action.cpp gửi lên.
+  int vanished_slot = -1;
 
   bool Wants(int slot) const {
     return main_slot == slot || std::binary_search(windows.begin(), windows.end(), slot);
@@ -82,6 +83,31 @@ bool VanishedExamples() {
                "a view of a display that is still there is moved");
   ok &= Expect(routing::VanishedMainViews(controllers, 0, available).empty(),
                "the same views are moved again on every tick");
+  ok &= Expect(controllers.at("b").vanished_slot == 1 && controllers.at("d").vanished_slot == 7 &&
+                   controllers.at("a").vanished_slot < 0 && controllers.at("c").vanished_slot < 0,
+               "the display a moved view had chosen is forgotten");
+  ok &= Expect(routing::ReturnedMainViews(controllers, available).empty(),
+               "a view goes back to a display that is still gone");
+
+  // Màn hình 2 chụp được lại (cắm lại cáp, hoặc Windows khôi phục danh sách sau chế độ riêng tư).
+  present = {true, true, true};
+  ok &= Expect(Describe(routing::ReturnMainViews(controllers, available)) == std::vector<std::string>{"b:1"},
+               "a view does not go back to its display once it can be captured again");
+  ok &= Expect(controllers.at("b").main_slot == 1 && controllers.at("b").vanished_slot < 0,
+               "a view that went back keeps waiting for its display");
+  ok &= Expect(controllers.at("d").main_slot == 0 && controllers.at("d").vanished_slot == 7,
+               "a view gives up on a display that is still gone");
+  ok &= Expect(routing::ReturnedMainViews(controllers, available).empty(),
+               "the same view goes back again on every tick");
+
+  // Màn hình biến mất hai lần liên tiếp: lần chuyển thứ hai không được ghi đè màn hình người xem đã chọn.
+  present = {true, true, false};
+  Controllers twice{{"e", {2, {}}}};
+  routing::MoveVanishedMainViews(twice, 1, available);
+  present = {true, false, false};
+  routing::MoveVanishedMainViews(twice, 0, available);
+  ok &= Expect(twice.at("e").main_slot == 0 && twice.at("e").vanished_slot == 2,
+               "a second move replaces the display the viewer had chosen");
 
   // Mọi màn hình cùng tắt: không có chỗ nào tốt hơn, giữ nguyên lựa chọn để màn hình quay lại thì chạy tiếp.
   present = {false, false, false};

@@ -231,6 +231,10 @@ struct ConnectionState {
     bool separate_main_cursor = true;
     std::vector<int> windows;
     bool separate_window_cursor = false;
+    // Màn hình người xem đã chọn cho ảnh chính trước khi nó biến mất và ảnh chính bị chuyển sang luồng chính
+    // (controller_display_routing.h), -1 khi không có. Màn hình đó chụp được lại thì ảnh chính quay về;
+    // người xem tự chọn màn hình (SwitchDisplay) thì xoá.
+    int vanished_slot = -1;
 
     bool Wants(int slot) const {
       return main_slot == slot || std::binary_search(windows.begin(), windows.end(), slot);

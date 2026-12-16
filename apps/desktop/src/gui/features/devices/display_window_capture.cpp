@@ -113,8 +113,15 @@ bool SessionDeviceManager::PrepareIndependentDisplay(int slot, bool separate_cur
 
 void SessionDeviceManager::MoveVanishedMainViews() {
   // UpdateDisplayCaptures bỏ bản chụp riêng của màn hình đã biến mất, nhưng ảnh chính và chuột của người đang
-  // xem nó vẫn trỏ vào đó: chuyển họ sang màn hình mà luồng chính đang chụp (controller_display_routing.h).
+  // xem nó vẫn trỏ vào đó: chuyển họ sang màn hình mà luồng chính đang chụp, và đưa họ về khi màn hình đó chụp
+  // được lại (controller_display_routing.h).
   if (!owner_.screen_capturer_is_started_ || capture_stop_pending_) return;
+#ifdef _WIN32
+  // Chế độ riêng tư buộc màn hình ảo vào luồng và tạm xoá handle của mọi màn hình thật khác
+  // (BindVirtualDisplayToStream), màn hình khóa thì dừng mọi bản chụp riêng. Các màn hình vẫn còn đó, nên không
+  // đổi lựa chọn của ai, giống UpdateDisplayCaptures chỉ tạm bỏ bản chụp riêng trong lúc này.
+  if (owner_.DeferDisplayPublication() || !PhysicalDisplayCaptureAvailable()) return;
+#endif
   std::unique_lock captures_lock(display_captures_mutex_, std::try_to_lock);
   if (!captures_lock) return;
   const auto displays = display_info_list();
@@ -126,21 +133,33 @@ void SessionDeviceManager::MoveVanishedMainViews() {
   const int primary = owner_.selected_display_.load();
   {
     std::shared_lock lock(owner_.connection_status_mutex_);
-    if (controller_display_routing::VanishedMainViews(owner_.controller_displays_, primary, available).empty())
+    if (controller_display_routing::ReturnedMainViews(owner_.controller_displays_, available).empty() &&
+        controller_display_routing::VanishedMainViews(owner_.controller_displays_, primary, available).empty())
       return;
   }
+  std::vector<controller_display_routing::Delivery> returned;
   std::vector<std::string> moved;
   {
     std::unique_lock lock(owner_.connection_status_mutex_);
+    returned = controller_display_routing::ReturnMainViews(owner_.controller_displays_, available);
     moved = controller_display_routing::MoveVanishedMainViews(owner_.controller_displays_, primary, available);
   }
   captures_lock.unlock();
-  const auto stream = MakeDisplayStreamId(primary);
-  for (const auto& id : moved) {
-    LOG_INFO("Display of a controller's main view is gone, following {}", stream);
+  // UpdateDisplayCaptures ngay sau đây dựng lại bản chụp riêng của màn hình vừa quay lại.
+  const auto request_key_frame = [&](const std::string& id, const std::string& stream) {
     owner_.WithController(id, [&](MiniRtcPeerPtr* peer, const std::string&) {
       return MiniRtcRequestVideoKeyFrame(peer, stream.c_str());
     });
+  };
+  for (const auto& view : returned) {
+    const auto stream = MakeDisplayStreamId(view.slot);
+    LOG_INFO("Display of a controller's main view is back, returning to {}", stream);
+    request_key_frame(view.remote_id, stream);
+  }
+  const auto stream = MakeDisplayStreamId(primary);
+  for (const auto& id : moved) {
+    LOG_INFO("Display of a controller's main view is gone, following {}", stream);
+    request_key_frame(id, stream);
   }
 }
 
