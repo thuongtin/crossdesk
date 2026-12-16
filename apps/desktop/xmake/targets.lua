@@ -289,12 +289,22 @@ function setup_targets()
         add_deps("crossdesk_wire")
         add_files("apps/desktop/tests/exact_display_wire_test.cpp")
 
+    -- Bộ khôi phục chế độ màn hình của upstream cho các test bên dưới. Biên dịch bằng C++17 như app:
+    -- fmt đi kèm spdlog không biên dịch được ở C++20 với Apple clang mới.
+    target("display_resolution_restoration")
+        set_kind("object")
+        set_languages("c++17")
+        set_default(false)
+        add_deps("crossdesk_wire", "rd_log", "private_file")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui")
+        add_files("apps/desktop/src/gui/runtime/display_resolution_restoration.cpp")
+
     target("virtual_display_modes_test")
         set_kind("binary")
         set_languages("c++20")
         set_default(false)
-        add_deps("crossdesk_wire")
-        add_includedirs("apps/desktop/src")
+        add_deps("crossdesk_wire", "display_resolution_restoration", "rd_log", "private_file")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui")
         add_files("apps/desktop/tests/virtual_display_modes_test.cpp")
 
     target("match_screen_settings_test")
@@ -309,8 +319,8 @@ function setup_targets()
         set_kind("binary")
         set_languages("c++20")
         set_default(false)
-        add_deps("crossdesk_wire")
-        add_includedirs("apps/desktop/src", "apps/desktop/src/common",
+        add_deps("crossdesk_wire", "display_resolution_restoration", "rd_log", "private_file")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui",
             "apps/desktop/src/platform/windows/screen_capturer", "apps/desktop/tests")
         if is_os("windows") then
             add_syslinks("user32")

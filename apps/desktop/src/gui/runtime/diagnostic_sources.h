@@ -182,7 +182,7 @@ inline constexpr std::string_view kDirectFailureCodes[] = {
     "RequiredCryptoUnsupported", "SecureTransportFailed", "SignalSendFailed", "SrtpInstallFailed",
     "SrtpKeyExportFailed", "Timeout", "UnsupportedNetworkPath",
     "Invalid LAN endpoint", "Invalid LAN port", "Invalid LAN protocol message",
-    "LAN connection limit reached", "LAN password is not ready",
+    "LAN certificate invalid or expired", "LAN connection limit reached", "LAN password is not ready",
     "LAN password must contain exactly 6 ASCII letters or digits",
     "Selected LAN interface is unavailable", "TLS 1.3 is required for LAN connections",
 };

@@ -82,13 +82,16 @@ CPP_TESTS = [
      "match_screen_test passed"),
     ("display_resolution_wire_test", 25, ["libs/wire/include"], "display_resolution_wire_test passed"),
     ("exact_display_wire_test", 25, ["libs/wire/include"], "exact_display_wire_test passed"),
-    ("virtual_display_modes_test", 25, ["apps/desktop/src", "libs/wire/include"], "virtual_display_modes_test passed"),
+    ("virtual_display_modes_test", 25,
+     ["apps/desktop/tests/standalone", "apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui",
+      "libs/wire/include"],
+     "virtual_display_modes_test passed"),
     ("match_screen_settings_test", 25, ["apps/desktop/src", "apps/desktop/src/gui", "libs/wire/include"],
      "match_screen_settings_test passed"),
     ("mobile_unlock_route_test", 27, ["libs/controller/src"], "mobile_unlock_route_test passed"),
     ("display_restore_record_test", 25,
-     ["apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/platform/windows/screen_capturer",
-      "apps/desktop/tests", "libs/wire/include"],
+     ["apps/desktop/tests/standalone", "apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui",
+      "apps/desktop/src/platform/windows/screen_capturer", "apps/desktop/tests", "libs/wire/include"],
      "display_restore_record_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
@@ -107,6 +110,16 @@ CPP_TEST_SOURCES = {
     "exact_display_wire_test": ["libs/wire/src/remote_action.cpp"],
     # Bộ định tuyến khung của upstream (DisplayWindowFrames) là phần chính của mô phỏng chuyển màn hình.
     "display_switch_test": ["apps/desktop/src/gui/runtime/display_window_frames.cpp"],
+    # Từ v1.7.12 RestoreAll của upstream nằm trong .cpp; log và private_file dùng bản thay trong
+    # apps/desktop/tests/standalone vì máy kiểm không có spdlog và OpenSSL.
+    "virtual_display_modes_test": [
+        "apps/desktop/src/gui/runtime/display_resolution_restoration.cpp",
+        "apps/desktop/tests/standalone/private_file.cpp",
+    ],
+    "display_restore_record_test": [
+        "apps/desktop/src/gui/runtime/display_resolution_restoration.cpp",
+        "apps/desktop/tests/standalone/private_file.cpp",
+    ],
 }
 # --long đặt biến này cho mọi test C++; test nào có nhiều seed thì chạy nhiều seed hơn.
 LONG_MODE_ENV = "CROSSDESK_VERIFY_LONG"
