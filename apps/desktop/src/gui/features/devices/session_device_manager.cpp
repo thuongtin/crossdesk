@@ -16,6 +16,7 @@
 #include "screen_capturer_factory.h"
 #include "platform.h"
 #include "rd_log.h"
+#include "runtime/controller_display_routing.h"
 #include "runtime/gui_runtime.h"
 #include "runtime/privacy_session_policy.h"
 #include "runtime/test_release_smoke.h"
@@ -296,6 +297,7 @@ int SessionDeviceManager::InitializeScreenCapturer() {
   SetDisplayInfoList({});
   registered_display_stream_count_ = 0;
   last_video_frame_stream_id_.clear();
+  secure_desktop_published_ = false;
   invalid_video_stream_id_logged_ = false;
 
   const int init_ret = screen_capturer_->Init(
@@ -353,8 +355,16 @@ int SessionDeviceManager::InitializeScreenCapturer() {
         // new output's subscribers. Detached windows can also use this feed.
         const int slot = owner_.selected_display_.load();
         if (stream_id != MakeDisplayStreamId(slot)) return;
-        const auto connected_remote_ids = DisplayViewers(slot);
-        if (connected_remote_ids.empty()) return;
+        // Màn hình khóa của Windows chỉ đi qua luồng chính, còn bản chụp riêng của các màn hình khác dừng
+        // khi máy khóa: gửi nó tới mọi ảnh đang xem (controller_display_routing.h).
+        secure_desktop_published_ = from_secure_desktop;
+        std::vector<controller_display_routing::Delivery> deliveries;
+        {
+          std::shared_lock lock(owner_.connection_status_mutex_);
+          deliveries = controller_display_routing::PrimaryDeliveries(
+              owner_.controller_displays_, slot, from_secure_desktop, stream_count);
+        }
+        if (deliveries.empty()) return;
         const bool request_keyframe = capture_restart_pending_.exchange(false) || source_changed;
         last_frame_from_secure_desktop_ = from_secure_desktop;
 
@@ -371,11 +381,13 @@ int SessionDeviceManager::InitializeScreenCapturer() {
         std::optional<MiniRtcVideoFrame> web_frame;
         bool web_frame_ready = false;
 #endif
-        for (const std::string &remote_id : connected_remote_ids) {
+        for (const auto& [remote_id, target_slot] : deliveries) {
           if (owner_.UsesHostMirror(remote_id)) continue;
+          const std::string target_stream =
+              target_slot == slot ? stream_id : MakeDisplayStreamId(target_slot);
           // Warm/shared capture may already be running for another controller.
           const bool send_frame = owner_.DisplayResolutionsReadyForCapture(remote_id) &&
-              owner_.preview_subscriptions_.ShouldSend(remote_id, now_time, stream_id);
+              owner_.preview_subscriptions_.ShouldSend(remote_id, now_time, target_stream);
           if (!send_frame && !request_keyframe) continue;
           auto* output = &frame;
 #ifdef _WIN32
@@ -394,15 +406,15 @@ int SessionDeviceManager::InitializeScreenCapturer() {
                     // MiniRTC retains the request until it admits a frame,
                     // including for viewers that skip this preview sample.
                     if (request_keyframe)
-                      MiniRtcRequestVideoKeyFrame(peer, stream_id.c_str());
+                      MiniRtcRequestVideoKeyFrame(peer, target_stream.c_str());
                     if (!send_frame) return 0;
 #ifdef _WIN32
                     if (request_keyframe)
                       LOG_DEBUG("Forwarding desktop keyframe request with {} {}x{}",
-                                stream_id, width, height);
+                                target_stream, width, height);
 #endif
                     output->captured_timestamp = MiniRtcGetSystemTimeMicros(peer);
-                    return PeerSendVideoFrameToPeer(peer, output, stream_id.c_str(),
+                    return PeerSendVideoFrameToPeer(peer, output, target_stream.c_str(),
                                                     wire.data(), wire.size());
                   }) != 0)
             ++send_errors;
@@ -1154,6 +1166,7 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress,
   }
 #endif
 
+  MoveVanishedMainViews();
   UpdateDisplayCaptures();
 
 #if defined(__linux__) && !defined(__OHOS__)

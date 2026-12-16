@@ -13,6 +13,9 @@ DISPLAY_SWITCH = f"{APP}/gui/runtime/display_switch.h"
 WINDOW_FRAMES = f"{APP}/gui/runtime/display_window_frames.cpp"
 MEDIA_CALLBACKS = f"{APP}/gui/runtime/peer_media_callbacks.cpp"
 PEER_DATA = f"{APP}/gui/runtime/peer_data_callbacks.cpp"
+ROUTING = f"{APP}/gui/runtime/controller_display_routing.h"
+DEVICE_MANAGER = f"{APP}/gui/features/devices/session_device_manager.cpp"
+DISPLAY_CAPTURE = f"{APP}/gui/features/devices/display_window_capture.cpp"
 MATCH_SCREEN = f"{APP}/gui/runtime/match_screen.h"
 MATCHED_DISPLAYS = f"{APP}/gui/runtime/matched_displays.h"
 REMOTE_ACTION = "libs/wire/src/remote_action.cpp"
@@ -150,6 +153,35 @@ SCENARIOS = [
      None),
     ("display-switch-wiring", 22, "frames of a detached window counted as the host's main stream",
      [replace(MEDIA_CALLBACKS, "    if (selected < 0) return;\n", "")], None),
+    ("cpp/controller_display_routing_test", 22,
+     "view on another display frozen on its last frame while the host is locked (upstream v1.7.12)",
+     [replace(ROUTING, "    if (!secure_desktop) continue;\n", "    continue;\n")], None),
+    ("cpp/controller_display_routing_test", 22, "lock screen sent on a stream the connection never registered",
+     [replace(ROUTING, " || size_t(slot) >= stream_count) return;", ") return;")], None),
+    ("cpp/controller_display_routing_test", 22, "pointer that misses the password box seen on the lock screen",
+     [replace(ROUTING, "  return secure_desktop ? primary : display;\n", "  return display;\n")], None),
+    ("cpp/controller_display_routing_test", 22, "view of a removed display frozen on its last frame (upstream v1.7.12)",
+     [replace(ROUTING, "    if (sub.main_slot != primary && !available(sub.main_slot)) ids.push_back(id);\n",
+              "    if (false) ids.push_back(id);\n")], None),
+    ("cpp/controller_display_routing_test", 22, "display choice thrown away while every display is off",
+     [replace(ROUTING, "  if (!available(primary)) return ids;\n", "")], None),
+    ("display-routing-wiring", 22, "host that sends the lock screen only to viewers of the main display",
+     [replace(DEVICE_MANAGER, "owner_.controller_displays_, slot, from_secure_desktop, stream_count);",
+              "owner_.controller_displays_, slot, false, stream_count);")], None),
+    ("display-routing-wiring", 22, "lock screen sent on the main stream to a view of another display",
+     [replace(DEVICE_MANAGER, "PeerSendVideoFrameToPeer(peer, output, target_stream.c_str(),",
+              "PeerSendVideoFrameToPeer(peer, output, stream_id.c_str(),")], None),
+    ("display-routing-wiring", 22, "host that never notices it stopped sending the lock screen",
+     [replace(DEVICE_MANAGER, "        secure_desktop_published_ = from_secure_desktop;\n", "")], None),
+    ("display-routing-wiring", 22, "pointer that keeps aiming at another display under the lock screen",
+     [replace(PEER_DATA, "  if (remote_action.type == ControlType::mouse)\n    display = controller_display_routing::",
+              "  if (false)\n    display = controller_display_routing::")], None),
+    ("display-routing-wiring", 22, "views of a removed display never moved (upstream v1.7.12)",
+     [replace(DEVICE_MANAGER, "  MoveVanishedMainViews();\n  UpdateDisplayCaptures();\n", "  UpdateDisplayCaptures();\n")],
+     None),
+    ("display-routing-wiring", 22, "removed display judged differently from the dropped capture",
+     [replace(DISPLAY_CAPTURE, "displays[slot].handle && displays[slot].width > 0 && displays[slot].height > 0;\n  };",
+              "displays[slot].width > 0;\n  };")], None),
     ("cpp/match_screen_test", 25, "host display flashed on every step of a window drag",
      [replace(MATCH_SCREEN, "|| now - since_ < kSettleMs) return std::nullopt;", ") return std::nullopt;")], None),
     ("cpp/match_screen_test", 25, "viewer that fights the host over its display mode",

@@ -274,6 +274,14 @@ function setup_targets()
         add_files("apps/desktop/tests/display_switch_test.cpp",
             "apps/desktop/src/gui/runtime/display_window_frames.cpp")
 
+    -- Host gửi màn hình khóa và màn hình còn lại cho đúng controller (controller_display_routing.h).
+    target("controller_display_routing_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_includedirs("apps/desktop/src")
+        add_files("apps/desktop/tests/controller_display_routing_test.cpp")
+
     target("match_screen_test")
         set_kind("binary")
         set_languages("c++20")

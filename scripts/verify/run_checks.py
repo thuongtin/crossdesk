@@ -78,6 +78,7 @@ CPP_TESTS = [
      ["apps/desktop/src", "apps/desktop/src/gui", "apps/desktop/tests", "libs/wire/include",
       "deps/submodules/minirtc/src/api"],
      "display_switch_test passed"),
+    ("controller_display_routing_test", 22, ["apps/desktop/src"], "controller_display_routing_test passed"),
     ("match_screen_test", 25, ["apps/desktop/src", "apps/desktop/src/gui", "apps/desktop/tests", "libs/wire/include"],
      "match_screen_test passed"),
     ("display_resolution_wire_test", 25, ["libs/wire/include"], "display_resolution_wire_test passed"),

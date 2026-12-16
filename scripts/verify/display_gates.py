@@ -109,6 +109,43 @@ def gate_display_switch_wiring(context):
     return wiring_problems(context, DISPLAY_SWITCH_WIRING)
 
 
+# Phía host khi nhiều controller xem các màn hình khác nhau: phần quyết định nằm trong
+# `gui/runtime/controller_display_routing.h` và có test `controller_display_routing_test`; cổng này giữ chỗ host
+# thật sự dùng nó. Không có nó thì người đang xem màn hình khác đứng hình khi Windows khóa, hoặc khi màn hình
+# của họ bị rút.
+DEVICE_MANAGER = "apps/desktop/src/gui/features/devices/session_device_manager.cpp"
+DISPLAY_ROUTING_WIRING = {
+    DEVICE_MANAGER: [
+        ("the host knows whether the main feed currently carries the lock screen",
+         r"secure_desktop_published_ = from_secure_desktop;"),
+        ("the main feed reaches every view while the host is locked",
+         r"deliveries = controller_display_routing::PrimaryDeliveries\(\s*"
+         r"owner_\.controller_displays_, slot, from_secure_desktop, stream_count\);"),
+        ("each view receives the frame on its own stream",
+         r"PeerSendVideoFrameToPeer\(peer, output, target_stream\.c_str\(\),"),
+        ("views of a removed display move before captures are updated, on every tick",
+         r"MoveVanishedMainViews\(\);\s*UpdateDisplayCaptures\(\);"),
+    ],
+    "apps/desktop/src/gui/features/devices/display_window_capture.cpp": [
+        ("a removed display is judged the same way as when its own capture is dropped",
+         r"return slot >= 0 && size_t\(slot\) < displays\.size\(\) && size_t\(slot\) < streams &&\s*"
+         r"displays\[slot\]\.handle && displays\[slot\]\.width > 0 && displays\[slot\]\.height > 0;"),
+        ("views of a removed display follow the main feed",
+         r"moved = controller_display_routing::MoveVanishedMainViews\(owner_\.controller_displays_, primary, available\);"),
+    ],
+    "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp": [
+        ("the pointer follows the lock screen that every view shows",
+         r"if \(remote_action\.type == ControlType::mouse\)\s*display = controller_display_routing::PointerDisplay\(\s*"
+         r"display, selected_display_\.load\(\), devices_\.PublishingSecureDesktop\(\)\);"),
+    ],
+}
+
+
+@gate("display-routing-wiring", 22)
+def gate_display_routing_wiring(context):
+    return wiring_problems(context, DISPLAY_ROUTING_WIRING)
+
+
 RESOLUTION_RUNTIME = "apps/desktop/src/gui/runtime/display_resolution_runtime.cpp"
 VIRTUAL_DISPLAY = "apps/desktop/src/platform/macos/virtual_display"
 MATCH_SCREEN_WIRING = {

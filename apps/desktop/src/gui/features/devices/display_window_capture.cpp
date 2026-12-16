@@ -6,6 +6,7 @@
 #include <display_stream_id.h>
 #include "platform.h"
 #include "rd_log.h"
+#include "runtime/controller_display_routing.h"
 #include "runtime/gui_runtime.h"
 #include "screen_capturer.h"
 
@@ -108,6 +109,39 @@ bool SessionDeviceManager::PrepareIndependentDisplay(int slot, bool separate_cur
   if (StartIndependentCapture(key, capture, prefer_dxgi, capture_frame_rate_.load())) return true;
   display_captures_.erase(key);
   return false;
+}
+
+void SessionDeviceManager::MoveVanishedMainViews() {
+  // UpdateDisplayCaptures bỏ bản chụp riêng của màn hình đã biến mất, nhưng ảnh chính và chuột của người đang
+  // xem nó vẫn trỏ vào đó: chuyển họ sang màn hình mà luồng chính đang chụp (controller_display_routing.h).
+  if (!owner_.screen_capturer_is_started_ || capture_stop_pending_) return;
+  std::unique_lock captures_lock(display_captures_mutex_, std::try_to_lock);
+  if (!captures_lock) return;
+  const auto displays = display_info_list();
+  const size_t streams = registered_display_stream_count_.load();
+  const auto available = [&](int slot) {
+    return slot >= 0 && size_t(slot) < displays.size() && size_t(slot) < streams &&
+           displays[slot].handle && displays[slot].width > 0 && displays[slot].height > 0;
+  };
+  const int primary = owner_.selected_display_.load();
+  {
+    std::shared_lock lock(owner_.connection_status_mutex_);
+    if (controller_display_routing::VanishedMainViews(owner_.controller_displays_, primary, available).empty())
+      return;
+  }
+  std::vector<std::string> moved;
+  {
+    std::unique_lock lock(owner_.connection_status_mutex_);
+    moved = controller_display_routing::MoveVanishedMainViews(owner_.controller_displays_, primary, available);
+  }
+  captures_lock.unlock();
+  const auto stream = MakeDisplayStreamId(primary);
+  for (const auto& id : moved) {
+    LOG_INFO("Display of a controller's main view is gone, following {}", stream);
+    owner_.WithController(id, [&](MiniRtcPeerPtr* peer, const std::string&) {
+      return MiniRtcRequestVideoKeyFrame(peer, stream.c_str());
+    });
+  }
 }
 
 void SessionDeviceManager::UpdateDisplayCaptures() {

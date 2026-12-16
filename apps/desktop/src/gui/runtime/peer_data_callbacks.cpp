@@ -28,6 +28,7 @@
 #include "filesystem_utf8.h"
 #include "platform.h"
 #include "rd_log.h"
+#include "runtime/controller_display_routing.h"
 #include "runtime/gui_runtime.h"
 #include "screen_capturer.h"
 #include "web_clipboard_protocol.h"
@@ -886,6 +887,10 @@ InputOutcome GuiRuntime::ApplyRemoteInput(const std::string& remote_id,
   }
   if (remote_action.type == ControlType::touch_frame)
     return devices_.ApplyTouch(remote_id, remote_action, display);
+  // Lúc host khóa, mọi ảnh đều hiện màn hình khóa của màn hình chính (controller_display_routing.h).
+  if (remote_action.type == ControlType::mouse)
+    display = controller_display_routing::PointerDisplay(
+        display, selected_display_.load(), devices_.PublishingSecureDesktop());
   if (is_server_mode_ && remote_action.type == ControlType::mouse) {
     std::lock_guard lock(remote_pointer_input_mutex_);
     const auto now = std::chrono::steady_clock::now();
