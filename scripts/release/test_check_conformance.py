@@ -4,7 +4,9 @@ nối signaling, smoke cập nhật và smoke phát hành trong check_conformanc
 Chạy: python3 -B -m unittest discover -s scripts/release -p test_check_conformance.py
 """
 
+import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -644,6 +647,133 @@ class ReleaseSmokeReportTest(unittest.TestCase):
                           report["clipboard_to_host_ok"], report["clipboard_round_trip_ok"],
                           report["firewall_checked"]),
                          (False, "host: failed clipboard", 61, True, False, True, False))
+
+
+def tar_gz(entries):
+    """Tarball gzip với các tệp thường đặt tên dạng ./<đường dẫn>, như dpkg-deb ghi."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        for name, data in entries.items():
+            info = tarfile.TarInfo("./" + name)
+            info.size = len(data)
+            info.mode = 0o755
+            archive.addfile(info, io.BytesIO(data))
+        link = tarfile.TarInfo("./usr/bin/CrossDesk")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "crossdesk"
+        archive.addfile(link)
+    return buffer.getvalue()
+
+
+def write_deb(path, files, md5sums):
+    """Ghi một gói .deb nhỏ (định dạng ar) với control.tar.gz và data.tar.gz; md5sums None thì bỏ tệp đó."""
+    control = {"control": b"Package: crossdesk\nDepends: " +
+               ", ".join(gate.LINUX_RUNTIME_DEPENDS).encode("ascii") + b"\n"}
+    if md5sums is not None:
+        control["md5sums"] = md5sums.encode("utf-8")
+    output = bytearray(b"!<arch>\n")
+    for name, data in (("debian-binary", b"2.0\n"), ("control.tar.gz", tar_gz(control)),
+                       ("data.tar.gz", tar_gz(files))):
+        output += f"{name + '/':<16}{0:<12}{0:<6}{0:<6}{100644:<8}{len(data):<10}`\n".encode("ascii")
+        output += data + (b"\n" if len(data) % 2 else b"")
+    path.write_bytes(bytes(output))
+
+
+def md5sums_of(files):
+    """md5sums như lệnh trong package_deb.sh ghi: tên đã sắp xếp, hai dấu cách, xuống dòng cuối."""
+    return "".join(f"{hashlib.md5(files[name]).hexdigest()}  {name}\n" for name in sorted(files))
+
+
+class DebMd5sumsTest(unittest.TestCase):
+    """Updater Linux từ chối cập nhật khi dpkg không đối chiếu được bản cài với DEBIAN/md5sums."""
+
+    def setUp(self):
+        self.files = {
+            "usr/bin/crossdesk": b"#!/bin/sh\nexec /usr/lib/crossdesk/crossdesk-bin\n",
+            "usr/lib/crossdesk/crossdesk-bin": b"app",
+            "usr/lib/crossdesk/crossdesk_updater": b"helper",
+            gate.SLINT_RUNTIME_PATH: b"slint " + gate.SYSTEM_FONTCONFIG.encode("ascii"),
+            "usr/lib/crossdesk/package-name": b"crossdesk\n",
+            "usr/share/applications/crossdesk.desktop": b"[Desktop Entry]\n",
+        }
+        self.directory = tempfile.TemporaryDirectory()
+        self.package = Path(self.directory.name) / "crossdesk-linux-amd64-v1.0.0-1-20260101.deb"
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def problems(self, md5sums):
+        write_deb(self.package, self.files, md5sums)
+        binaries, problems = gate.linux_binaries(self.package)
+        self.assertEqual(len(binaries), 2)
+        return [problem for problem in problems if ":md5sums:" in problem]
+
+    def test_checksums_of_every_file_pass(self):
+        self.assertEqual(self.problems(md5sums_of(self.files)), [])
+
+    def test_package_without_md5sums_fails(self):
+        problems = self.problems(None)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("DEBIAN/md5sums is missing", problems[0])
+
+    def test_unlisted_file_fails(self):
+        listed = dict(self.files)
+        del listed["usr/share/applications/crossdesk.desktop"]
+        self.assertEqual(self.problems(md5sums_of(listed)),
+                         [f"{self.package.name}:md5sums: md5sums has no checksum for "
+                          "usr/share/applications/crossdesk.desktop"])
+
+    def test_file_the_updater_verifies_must_be_listed(self):
+        listed = dict(self.files)
+        del listed["usr/lib/crossdesk/crossdesk_updater"]
+        problems = self.problems(md5sums_of(listed))
+        self.assertTrue(any("must cover usr/lib/crossdesk/crossdesk_updater" in item for item in problems),
+                        problems)
+
+    def test_stale_checksum_fails(self):
+        # md5sums dựng trước khi package-name đổi sang tên gói thứ hai.
+        stale = dict(self.files, **{"usr/lib/crossdesk/package-name": b"crossde[REDACTED-SECRET-c8f29ee3]"})
+        self.assertEqual(self.problems(md5sums_of(stale)),
+                         [f"{self.package.name}:md5sums: md5sums checksum of usr/lib/crossdesk/package-name "
+                          "does not match the packaged file"])
+
+    def test_control_files_and_links_are_not_package_files(self):
+        listed = md5sums_of(self.files) + f"{'0' * 32}  DEBIAN/postinst\n{'0' * 32}  usr/bin/CrossDesk\n"
+        self.assertEqual(self.problems(listed),
+                         [f"{self.package.name}:md5sums: md5sums lists DEBIAN/postinst, which the package "
+                          "does not hold as a file",
+                          f"{self.package.name}:md5sums: md5sums lists usr/bin/CrossDesk, which the package "
+                          "does not hold as a file"])
+
+    def test_malformed_or_unterminated_lines_fail(self):
+        good = md5sums_of(self.files)
+        one_space = good.replace("  usr/lib/crossdesk/package-name", " usr/lib/crossdesk/package-name")
+        self.assertTrue(any("is not '<md5>  <path>'" in item for item in self.problems(one_space)))
+        self.assertTrue(any("does not end with a newline" in item for item in self.problems(good[:-1])))
+        twice = good + good.splitlines(keepends=True)[0]
+        self.assertTrue(any("twice" in item for item in self.problems(twice)))
+
+    def test_checksums_written_by_package_deb_sh_pass(self):
+        # Chạy đúng lệnh dựng md5sums của package_deb.sh trên một cây giống gói (cần find và md5sum của GNU).
+        script = (Path(__file__).resolve().parents[2] / "apps" / "desktop" / "scripts" / "linux" /
+                  "package_deb.sh").read_text(encoding="utf-8")
+        start = script.index('    (cd "$DEB_DIR" && find')
+        command = script[start:script.index("\n", script.index('> "$DEBIAN_DIR/md5sums"', start))]
+        if os.name == "nt" or shutil.which("md5sum") is None or subprocess.run(
+                ["find", ".", "-maxdepth", "0", "-printf", ""], capture_output=True).returncode != 0:
+            self.skipTest("needs GNU find and md5sum")
+        root = Path(self.directory.name) / "root"
+        for name, data in self.files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(data)
+        (root / "usr/bin/CrossDesk").symlink_to("crossdesk")
+        (root / "DEBIAN").mkdir()
+        (root / "DEBIAN" / "postinst").write_bytes(b"#!/bin/sh\n")
+        subprocess.run(["bash", "-euo", "pipefail", "-c", command], check=True,
+                       env=dict(os.environ, DEB_DIR=str(root), DEBIAN_DIR=str(root / "DEBIAN")))
+        written = (root / "DEBIAN" / "md5sums").read_text(encoding="utf-8")
+        self.assertEqual(written, md5sums_of(self.files))
+        self.assertEqual(self.problems(written), [])
 
 
 if __name__ == "__main__":

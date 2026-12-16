@@ -111,6 +111,10 @@ UPDATE_CORE = "apps/desktop/src/updater/update_core.cpp"
 UPDATER_TARGETS = "apps/desktop/xmake/targets.lua"
 # The last commit whose update_source.h defined the fork paths inline (release dry-run of v1.7.11-1).
 INLINE_FORK_PATHS = "3ae0b4a2a26db0520b4291b77a5a77773c50f0eb"
+PACKAGE_DEB = "apps/desktop/scripts/linux/package_deb.sh"
+RELEASE_GATE = "scripts/release/check_conformance.py"
+# Commit cuối của PR sync v1.7.12 trước khi package_deb.sh dựng DEBIAN/md5sums.
+BEFORE_DEB_MD5SUMS = "ca57b34053d025a851bbdffb4642118a08d9d2d1"
 # Commit of the upstream tag v1.7.11-2-20261215 (kunkundi/crossdesk), merged into the fork in December 2026.
 UPSTREAM_V1_7_11_2 = "9d5711e147307f017d15ecea99cb42a3d1d8b8ec"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
@@ -422,6 +426,33 @@ SCENARIOS = [
     ("fork-binary-strings", 28, "the release path of update_source.cpp drifting from check_conformance.py",
      [replace(UPDATE_SOURCE_DEFINITIONS, 'kReleasePath[] = "/thuongtin/crossdesk/releases";',
               'kReleasePath[] = "/thuongtin/crossdesk/release";')], None),
+    ("linux-deb-md5sums", 29, "package_deb.sh without DEBIAN/md5sums (upstream v1.7.12, sync PR before the fix)",
+     [overlay(BEFORE_DEB_MD5SUMS, PACKAGE_DEB)], None),
+    ("linux-deb-md5sums", 29, "md5sums written before package-name (the second package keeps the first checksum)",
+     [replace(PACKAGE_DEB,
+              '    echo "$package_name" > "$PRIVATE_DIR/package-name"\n'
+              '    chmod 0644 "$PRIVATE_DIR/package-name"\n',
+              ""),
+      replace(PACKAGE_DEB, '    chmod 0644 "$DEBIAN_DIR/md5sums"\n',
+              '    chmod 0644 "$DEBIAN_DIR/md5sums"\n'
+              '    echo "$package_name" > "$PRIVATE_DIR/package-name"\n'
+              '    chmod 0644 "$PRIVATE_DIR/package-name"\n')], None),
+    ("linux-deb-md5sums", 29, "md5sums that also lists the DEBIAN control files",
+     [replace(PACKAGE_DEB, "find . -path ./DEBIAN -prune -o -type f", "find . -type f")], None),
+    ("linux-deb-md5sums", 29, "release gate that never reads DEBIAN/md5sums",
+     [replace(RELEASE_GATE,
+              '    problems.extend(check_deb_md5sums(f"{package.name}:md5sums", '
+              'control_member(members, package, "md5sums"),\n'
+              '                                      digests))\n', "")], None),
+    ("py/scripts/release", "-", "release gate that accepts a .deb without DEBIAN/md5sums",
+     [replace(RELEASE_GATE,
+              '        return [f"{label}: DEBIAN/md5sums is missing, so the updater can never verify the installation"]',
+              "        return []")], None),
+    ("py/scripts/release", "-", "release gate that ignores a stale md5sums checksum",
+     [replace(RELEASE_GATE, "        elif listed[name] != digests[name]:", "        elif False:")], None),
+    ("py/scripts/release", "-", "release gate that no longer requires a checksum of the updater helper",
+     [replace(RELEASE_GATE, '"usr/lib/crossdesk/crossdesk-bin", "usr/lib/crossdesk/crossdesk_updater",',
+              '"usr/lib/crossdesk/crossdesk-bin",')], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
      [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",

@@ -31,7 +31,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  19 Hình của phiên không vừa máy đang xem         -> session-viewport-wiring (display_gates.py)
  20 Input sang máy kia sai hoặc mất               -> input-frames, input-frame-wiring (input_gates.py)
  21 Màn hình HDR của host Windows bị bạc màu      -> hdr-capture-wiring (display_gates.py)
- 22 Tab màn hình không khớp với hình đang thấy     -> display-switch-wiring (display_gates.py)
+ 22 Tab màn hình không khớp với hình đang thấy     -> display-switch-wiring, display-routing-wiring
+                                                    (display_gates.py)
  23 Phím này thành phím khác ở máy kia            -> macos-key-events, windows-key-injection
                                                     (input_gates.py)
  24 Chữ có dấu gõ sang máy kia sai, mất, lặp      -> packet-key-text, remote-text-cancel,
@@ -42,6 +43,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
     là máy chủ tự host, hoặc api.crossdesk.cn quay lại
  28 Đường dẫn fork mà gate release tìm trong file  -> fork-binary-strings
     thực thi bị trình biên dịch tách nhỏ
+ 29 Gói .deb không cho updater Linux đối chiếu    -> linux-deb-md5sums
+    bản cài (thiếu DEBIAN/md5sums)
 Lớp 3 (clipboard), 5 (kết nối treo), 15 (lần chạy đầu không lưu config.ini) và 17 (chữ mờ trong phiên)
 nằm ở các test C++ mà run_checks.py biên dịch và chạy.
 """
@@ -2017,6 +2020,66 @@ def gate_fork_binary_strings(context):
                 report.append(f"fork path probe built by {Path(compiler).name} with the Linux release flags "
                               f"lacks the whole string {fork_path}")
     return report
+
+
+# ---------------------------------------------------------------------------------------------
+# Lớp 29: gói .deb không cho updater Linux đối chiếu bản cài, nên mọi lần cập nhật đều đòi cài lại tay.
+# ---------------------------------------------------------------------------------------------
+
+PACKAGE_DEB = "apps/desktop/scripts/linux/package_deb.sh"
+LINUX_UPDATE_PLATFORM = "apps/desktop/src/platform/linux/updater/update_platform.cpp"
+PACKAGE_LOOP = re.compile(r'^for package_name in "\$PKG_NAME" "\$VIRTUAL_PACKAGE_NAME"; do\n(.*?)^done$',
+                          re.S | re.M)
+
+
+def deb_md5sums_problems(root):
+    """Chỗ dựng DEBIAN/md5sums trong package_deb.sh và chỗ gate release kiểm nó."""
+    problems = []
+    script = read_text(root, PACKAGE_DEB)
+    loop = PACKAGE_LOOP.search(script)
+    if loop is None:
+        return [f"{PACKAGE_DEB}: the loop that builds both packages is missing"]
+    body = loop.group(1)
+    steps = {
+        "package-name": body.find('> "$PRIVATE_DIR/package-name"'),
+        "md5sums": body.find('> "$DEBIAN_DIR/md5sums"'),
+        "build": body.find("dpkg-deb --root-owner-group --build"),
+    }
+    if steps["md5sums"] < 0:
+        problems.append(f"{PACKAGE_DEB}: no package writes DEBIAN/md5sums, so dpkg --verify has nothing to check")
+    elif not steps["package-name"] < steps["md5sums"] < steps["build"]:
+        problems.append(f"{PACKAGE_DEB}: DEBIAN/md5sums is not written after package-name and before dpkg-deb "
+                        "builds each package")
+    else:
+        command = body[body.rfind("\n", 0, body.rfind("(cd", 0, steps["md5sums"])):steps["md5sums"]]
+        for what, piece in (("skips DEBIAN/", "-path ./DEBIAN -prune"), ("lists every regular file", "-type f"),
+                            ("uses md5sum", "md5sum")):
+            if piece not in command:
+                problems.append(f"{PACKAGE_DEB}: the md5sums command no longer {what} ({piece})")
+    conformance = read_text(root, RELEASE_CONFORMANCE)
+    linux = conformance[conformance.find("def linux_binaries("):]
+    linux = linux[:linux.find("\ndef ", 1)]
+    if "check_deb_md5sums(" not in linux:
+        problems.append(f"{RELEASE_CONFORMANCE}: linux_binaries no longer checks DEBIAN/md5sums")
+    updater = read_text(root, LINUX_UPDATE_PLATFORM)
+    if '"--control-show", name, "md5sums"' not in updater:
+        problems.append(f"{LINUX_UPDATE_PLATFORM}: the updater no longer reads md5sums; recheck this gate")
+    return problems
+
+
+@gate("linux-deb-md5sums", 29)
+def gate_linux_deb_md5sums(context):
+    """Gói .deb mang DEBIAN/md5sums khớp từng tệp, để updater Linux nhận bản cài là còn nguyên.
+
+    VerifiedInstallation (update_platform.cpp) chỉ cập nhật khi `dpkg-query --control-show <gói>
+    md5sums` có checksum của launcher, app, helper và runtime Slint, và `dpkg --verify` không báo gì.
+    package_deb.sh của upstream v1.7.12 không dựng md5sums (dpkg-deb không tự dựng), nên mọi lần
+    cập nhật trên Linux dừng ở "cần cài lại" (Codex Review chỉ ra trên
+    https://github.com/thuongtin/crossdesk/pull/59). Cổng này giữ chỗ dựng md5sums của từng gói
+    và chỗ gate release kiểm nó; `py/scripts/release` chạy chính lệnh đó (trên máy có GNU find) và
+    kiểm từng dòng, còn check_conformance.py kiểm gói thật của mỗi lần phát hành.
+    """
+    return deb_md5sums_problems(context.root)
 
 
 # ---------------------------------------------------------------------------------------------
