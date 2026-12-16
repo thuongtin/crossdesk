@@ -1524,6 +1524,11 @@ SCENARIOS = [
     ("wake-desktop", 16, "helper shown as connected in the device list (PR 46 Devin)",
      [replace(GUI_APPLICATION, "    const auto props = FindShownSession(id);\n    return props &&",
               "    const auto props = FindRemoteSession(id);\n    return props &&")], None),
+    ("wake-desktop", 16, "DeskHub hands the clipboard to the helper of a wake request (upstream v1.7.12)",
+     [replace(GUI_APPLICATION, "    if (auto viewer = FindShownSession(ui_->gallery_control_id))\n"
+              "      CaptureClipboard(viewer, RemoteSession::ClipboardTarget::Gallery);",
+              "    if (auto viewer = FindRemoteSession(ui_->gallery_control_id))\n"
+              "      CaptureClipboard(viewer, RemoteSession::ClipboardTarget::Gallery);")], None),
     ("wake-desktop", 16, "reconnect of a wake request announced on the DeskHub tile of the helper (PR 46 Devin)",
      [replace(GUI_APPLICATION, "    if (const auto pending = pending_reconnects_.find(id);\n"
               "        pending != pending_reconnects_.end() && !pending->second.mode.hidden)\n",

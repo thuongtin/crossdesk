@@ -10590,7 +10590,7 @@ void GuiApplication::GalleryAction(const std::string& action,
     ReleasePressedInput();
     gallery_group_control_id_.clear();
     ui_->wall->set_gallery_group_controlling(false);
-    if (auto viewer = FindRemoteSession(ui_->gallery_control_id))
+    if (auto viewer = FindShownSession(ui_->gallery_control_id))
       CaptureClipboard(viewer, RemoteSession::ClipboardTarget::Gallery);
   } else if (action == "control" || action == "group-control") {
     ReleaseControl();
