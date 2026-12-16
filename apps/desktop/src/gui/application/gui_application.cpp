@@ -10994,6 +10994,10 @@ void GuiApplication::UpdateMainWindowFitScale(bool before_show,
   if (!gallery_window) request.client = request.min_client;
   request.frame = frame;
   request.scale = desktop_scale;
+  // Giữ màn hình chứa tâm cửa sổ thật (màn hình đã dùng để tính fit-scale):
+  // kích thước đã lưu lớn hơn có thể đè lên màn hình cũ nhiều hơn và kéo
+  // DeskHub về đó.
+  request.area = area;
   // Wayland không cho đọc hay đặt vị trí toàn cục: vẫn kẹp kích thước theo màn
   // hình đang chứa cửa sổ, còn vị trí để compositor quyết định.
   bool place_position = true;
@@ -11007,8 +11011,6 @@ void GuiApplication::UpdateMainWindowFitScale(bool before_show,
   if (place_position)
     request.position = window_geometry::Point{position.x / *desktop_scale,
                                               position.y / *desktop_scale};
-  else
-    request.fallback_area = area;
 #endif
   const auto fitted = window_geometry::PlaceWindow(desktop.areas, request);
   if (!fitted) return;

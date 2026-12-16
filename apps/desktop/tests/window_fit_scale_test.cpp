@@ -665,6 +665,81 @@ void CheckPreferredSize() {
   }
 }
 
+// DeskHub đã hiện giữ màn hình đang chứa nó khi kích thước đã lưu lớn hơn
+// kích thước đang có (PR 60, Devin): xếp hạng màn hình theo client đã lưu thì
+// khung lớn đè lên màn hình cũ nhiều hơn và kéo DeskHub về đó.
+void CheckKnownDisplay() {
+  {
+    // Ví dụ trong review: vùng làm việc 1920x1040 bên trái, 1280x680 bên phải,
+    // cùng DPI. DeskHub ưa thích khung 1816x939, đã thu vừa màn hình phải, rồi
+    // được kéo sang trái và chồng 700px lên màn hình lớn.
+    const auto& windows = Platforms()[2];
+    const std::vector<WorkArea> areas = {
+        MakeArea(windows, {1920, 1088}, 1.0f, 0, true),
+        MakeArea(windows, {1280, 728}, 1.0f, 1920, false)};
+    Expect(areas[0].bounds.width == 1920 && areas[0].bounds.height == 1040 &&
+               areas[1].bounds.width == 1280 && areas[1].bounds.height == 680,
+           "two-display example has the wrong work areas");
+    const Size preferred{1816 - windows.frame.width, 939 - windows.frame.height};
+    PlacementRequest request;
+    request.client = preferred;
+    request.min_client = {kDeskHubMinWidth, kDeskHubMinHeight};
+    request.frame = windows.frame;
+    request.scale = 1.0f;
+    request.position = Point{1920 - 700, 0};
+    // Tiền đề: chỉ xếp hạng theo khung ưa thích thì màn hình phải thắng.
+    const auto ranked = PlaceWindow(areas, request);
+    Expect(ranked && ranked->area == 1,
+           "two-display example no longer ranks the old display first");
+    request.area = 0;
+    CheckPlacement(areas, request, 0, "DeskHub dragged onto the bigger display");
+    const auto placed = PlaceWindow(areas, request);
+    Expect(placed && placed->area == 0 && !placed->clamped &&
+               PreferredSizeKeeper::Same(placed->client, preferred),
+           "DeskHub dragged onto the bigger display did not get its size back");
+  }
+  // Mọi nền tảng × scale × kích thước: màn hình đích đã biết luôn được giữ,
+  // cửa sổ nằm trọn trong nó, dù khung đè lên màn hình kia nhiều hơn.
+  for (const auto& platform : Platforms()) {
+    for (const float left_scale : kScales) {
+      for (const float right_scale : kScales) {
+        const auto left = MakeArea(platform, {2560, 1440}, left_scale, 0, true);
+        const auto right = MakeArea(
+            platform, {1280, 720}, right_scale,
+            platform.desktop_in_points ? 2560.0f / left_scale * right_scale
+                                       : 2560.0f,
+            false);
+        const std::vector<WorkArea> areas = {left, right};
+        for (std::size_t index = 0; index < areas.size(); ++index) {
+          const auto& area = areas[index];
+          for (const Size client : {Size{960, 650}, Size{1800, 1100},
+                                    Size{2400, 1400}}) {
+            // Góc trái của cửa sổ: sát mép trong và vừa qua đường nối hai màn
+            // hình, đơn vị desktop.
+            for (const float x : {area.bounds.x + 10,
+                                  area.bounds.x + area.bounds.width - 200,
+                                  index ? area.bounds.x + 5 : area.bounds.x + 300}) {
+              std::ostringstream label;
+              label << platform.name << " left@" << left_scale << " right@"
+                    << right_scale << ": " << client.width << 'x'
+                    << client.height << " shown on "
+                    << (index ? "right" : "left") << " at " << x;
+              PlacementRequest request;
+              request.client = client;
+              request.min_client = {kDeskHubMinWidth, kDeskHubMinHeight};
+              request.frame = platform.frame;
+              request.scale = area.scale;
+              request.position = Point{x / area.scale, area.bounds.y / area.scale};
+              request.area = index;
+              CheckPlacement(areas, request, index, label.str());
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -674,6 +749,7 @@ int main() {
   CheckMultipleDisplays();
   CheckMixedScalePositions();
   CheckPreferredSize();
+  CheckKnownDisplay();
   if (failures) {
     std::cerr << "window_fit_scale_test failed: " << failures << " checks\n";
     return 1;

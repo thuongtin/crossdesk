@@ -1197,13 +1197,19 @@ SCENARIOS = [
               "        std::round(request.position->x * anchor_scale),\n"
               "        std::round(request.position->y * anchor_scale)};")], None),
     ("cpp/window_fit_scale_test", 4, "window saved on a removed display restored off every screen",
-     [replace(WINDOW_GEOMETRY, "const bool keep_anchor = chosen.has_value();",
+     [replace(WINDOW_GEOMETRY, "const bool keep_anchor = chosen.has_value() && has_position;",
               "const bool keep_anchor = request.position.has_value();")], None),
     ("cpp/window_fit_scale_test", 4, "saved position read at each display's scale: window jumps to a high-DPI display (PR 60 Devin)",
      [replace(WINDOW_GEOMETRY, "return position_scale.value_or(scale_for(index));", "return scale_for(index);")], None),
     ("cpp/window_fit_scale_test", 4, "legacy position without its scale ranked by overlap only (PR 60 Devin)",
      [replace(WINDOW_GEOMETRY, "for (const bool anchored_only : {ambiguous, false})",
               "for (const bool anchored_only : {false, false})")], None),
+    ("cpp/window_fit_scale_test", 4, "shown DeskHub reranked by its saved size: dragged onto a bigger display it snaps back (PR 60 Devin)",
+     [replace(WINDOW_GEOMETRY, "  if (request.area && *request.area < areas.size() &&\n"
+              "      ValidArea(areas[*request.area])) {\n"
+              "    chosen = request.area;\n"
+              "  } else if (has_position) {",
+              "  if (has_position) {")], None),
     ("cpp/window_fit_scale_test", 4, "temporarily fitted DeskHub size saved as the user's size (PR 60 Devin, Codex)",
      [replace(WINDOW_GEOMETRY, "if (saved && (host_resize_ || (fitted_ && Same(observed, *fitted_))))",
               "if (saved && host_resize_.has_value())")], None),

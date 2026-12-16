@@ -128,6 +128,10 @@ struct PlacementRequest {
   std::optional<float> position_scale;
   // Vùng để căn giữa khi không có vị trí hợp lệ; trống thì dùng màn hình chính.
   std::optional<std::size_t> fallback_area;
+  // Màn hình đích đã biết (cửa sổ đang hiện: màn hình chứa tâm cửa sổ thật).
+  // Có thì không xếp hạng lại các màn hình theo client yêu cầu: kích thước đã
+  // lưu lớn hơn kích thước hiện tại có thể đè lên màn hình cũ nhiều hơn.
+  std::optional<std::size_t> area;
 };
 
 struct Placement {
@@ -175,8 +179,13 @@ inline std::optional<Placement> PlaceWindow(const std::vector<WorkArea>& areas,
     return position_scale.value_or(scale_for(index));
   };
   std::optional<std::size_t> chosen;
-  if (request.position && std::isfinite(request.position->x) &&
-      std::isfinite(request.position->y)) {
+  const bool has_position = request.position &&
+                            std::isfinite(request.position->x) &&
+                            std::isfinite(request.position->y);
+  if (request.area && *request.area < areas.size() &&
+      ValidArea(areas[*request.area])) {
+    chosen = request.area;
+  } else if (has_position) {
     // Dữ liệu cũ không ghi scale lúc lưu và cửa sổ gốc chưa có: cùng một vị trí
     // logic rơi vào chỗ khác nhau tuỳ màn hình. Khung phóng to theo màn hình
     // scale cao có thể đè lên màn hình đó nhiều hơn màn hình chứa góc đã lưu,
@@ -208,7 +217,7 @@ inline std::optional<Placement> PlaceWindow(const std::vector<WorkArea>& areas,
       if (chosen) break;
     }
   }
-  const bool keep_anchor = chosen.has_value();
+  const bool keep_anchor = chosen.has_value() && has_position;
   if (!chosen && request.fallback_area &&
       *request.fallback_area < areas.size() &&
       ValidArea(areas[*request.fallback_area]))
