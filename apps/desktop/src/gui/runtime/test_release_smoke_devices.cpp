@@ -154,6 +154,10 @@ class SyntheticScreenCapturer final : public ScreenCapturer {
     return 0;
   }
   int ResetToInitialMonitor() override { return SwitchTo(0); }
+  // Host trên Windows và Linux đọc màn hình này ở mỗi nhịp và đưa lựa chọn của mình theo nó. Bản mặc định luôn
+  // trả 0, nên ngay sau khi viewer đổi sang màn hình 2, host kéo lựa chọn về màn hình 1 và bỏ mọi khung của
+  // màn hình 2: smoke trên Windows trượt bước đổi màn hình dù capturer thật không có lỗi đó.
+  int GetCurrentMonitorIndex() const override { return display_; }
   const char* CaptureMethod() const override { return "synthetic"; }
   ScreenCaptureHealth GetCaptureHealth() override {
     std::lock_guard lock(mutex_);

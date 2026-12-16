@@ -158,12 +158,18 @@ public:
   const char* CaptureMethod() const { return capture_method_.load(); }
   bool WaylandShareEnded() const { return wayland_share_ended_.load(); }
   bool UsesWaylandPointer() const { return uses_wayland_pointer_; }
-  InputOutcome ApplyTouch(const std::string& id, const RemoteAction& action, int display);
+  // display là màn hình người xem đã chọn, dùng để kiểm khung chạm; target là màn hình nhận chạm, khác display
+  // khi ảnh của người xem đang hiện luồng chính (controller_display_routing.h).
+  InputOutcome ApplyTouch(const std::string& id, const RemoteAction& action, int display, int target);
   bool ReleaseTouch(const std::string& id);
   bool SendMouseCommand(const RemoteAction &action, int selected_display,
                         uint64_t modifier_flags = 0);
   bool SupportsDisplayWindows() const;
-  int SwitchDisplay(int display_id);
+  int SwitchDisplay(const std::string& remote_id, int display_id);
+  // Luồng chính đang gửi màn hình khóa của Windows tới mọi ảnh (controller_display_routing.h).
+  bool PublishingSecureDesktop() const { return secure_desktop_published_.load(); }
+  // Bản chụp riêng của màn hình slot chạy được không; không được thì ảnh và chuột của nó dùng luồng chính.
+  bool DisplayCapturable(int slot) const;
   InputOutcome ResetToInitialDisplay();
 
   // Whether local screen capture can serve the connected controllers. Updated
@@ -194,7 +200,12 @@ private:
   bool SyncDisplayInfo();
   void RefreshIdleDisplays();
   void UpdateSpeakerCaptureOptions(const std::vector<std::string>& controllers);
-  void UpdateDisplayCaptures(const std::vector<std::string>& controllers);
+  std::vector<std::string> DisplayViewers(int slot, std::optional<bool> separate_cursor = {}) const;
+  int SwitchPrimaryDisplay(int slot);
+  void FollowPrimaryDisplay(int slot);
+  bool PrepareIndependentDisplay(int slot, bool separate_cursor);
+  void UpdateDisplayCaptures();
+  void RefreshCapturableDisplays();
   struct DisplayCaptureKey {
     int slot;
     bool separate_cursor;
@@ -219,11 +230,13 @@ private:
 #endif
     std::unique_ptr<ScreenCapturer> capturer;
   };
+  bool StartIndependentCapture(DisplayCaptureKey key, DisplayCapture& capture, bool prefer_dxgi, int fps);
   bool StartDisplayWindowCapture(DisplayCaptureKey key, DisplayCapture& capture,
                                  std::unique_ptr<ScreenCapturer> backend, int fps);
   // Serialize the input worker's primary-output switch with auxiliary startup.
   std::mutex display_captures_mutex_;
   std::map<DisplayCaptureKey, DisplayCapture> display_captures_;
+  std::chrono::steady_clock::time_point next_primary_retry_{};
   void SetDisplayInfoList(std::vector<DisplayInfo> displays);
   void ResetCaptureMetrics();
   void UpdateCaptureState(bool capture_needed);
@@ -289,6 +302,10 @@ private:
   std::mutex capture_delivery_mutex_;
   std::atomic<bool> capture_restart_pending_{true};
   bool last_frame_from_secure_desktop_ = false;
+  std::atomic<bool> secure_desktop_published_{false};
+  // Mỗi bit một slot, bit tắt khi bản chụp riêng của slot đó không chạy được (RefreshCapturableDisplays).
+  std::atomic<uint64_t> capturable_displays_{~uint64_t{0}};
+  uint64_t last_capturable_displays_ = ~uint64_t{0};
   std::atomic<int> capture_frame_rate_{60};
   std::atomic<bool> still_refresh_requested_{false};
   std::chrono::steady_clock::time_point next_frame_deadline_{};

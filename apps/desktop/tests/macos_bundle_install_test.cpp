@@ -37,6 +37,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 extern char** environ;
@@ -477,6 +478,23 @@ void TestSha256() {
   Expect(FileSha256(fixture.work() / "empty") ==
              "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
          "FileSha256 of an empty file");
+}
+
+// Trình cập nhật kiểm bundle sau khi cài theo CFBundleVersion. Fork ghi CFBundleVersion dạng
+// <PATCH*1000+BUILD>, nên so thẳng với chuỗi phiên bản (như upstream v1.7.12) thì mọi lần cập
+// nhật đều bị coi là hỏng cài đặt.
+void TestMacBundleVersion() {
+  const std::pair<const char*, const char*> cases[] = {
+      {"1.7.12-1-20261216", "1.7.12001"},  {"v1.7.12-1-20261216", "1.7.12001"},
+      {"1.7.11-1-20261215", "1.7.11001"},  {"v1.7.7-3-20261126", "1.7.7003"},
+      {"v1.7.12-001-20261216", "1.7.12001"}, {"1.7.12-999-x", "1.7.12999"},
+      {"01.07.012-2", "1.7.12002"},        {"1.7.12-1000-20261216", "1.7.12-1000-20261216"},
+      {"v1.7.12", "1.7.12"},               {"1.7.12-rc1", "1.7.12-rc1"},
+      {"", ""},
+  };
+  for (const auto& [version, expected] : cases)
+    Expect(MacBundleVersion(version) == expected,
+           std::string("MacBundleVersion(\"") + version + "\") is " + expected);
 }
 
 void TestSuccessAndRollback(Fixture& fixture, const Packages& packages) {
@@ -1013,6 +1031,7 @@ void TestSeededPermutations(Fixture& fixture, const Packages& packages, unsigned
 
 int RunTests(unsigned seed, int rounds) {
   TestSha256();
+  TestMacBundleVersion();
   Fixture fixture;
   const auto packages = BuildPackages(fixture);
   TestSuccessAndRollback(fixture, packages);

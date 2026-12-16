@@ -8,6 +8,9 @@ kết quả vào localization/catalog.json. Quy tắc:
   ngay sau key đứng trước nó trong bản fork.
 - Mỗi ngôn ngữ của một chuỗi được merge riêng: bên nào đổi so với merge base thì
   lấy bên đó; hai bên đổi khác nhau thì báo xung đột.
+- Xung đột xóa/sửa được giữ lại và báo (mã thoát 1): key fork xóa mà upstream sửa
+  giữ bản upstream; key upstream xóa mà fork viết lại chữ upstream (kể cả key desktop
+  trỏ tới chuỗi đó) giữ bản fork. Fork chỉ thêm bản dịch thì key vẫn bị bỏ theo upstream.
 - Danh sách `slint` là bảng tra theo chỉ số: giữ nguyên toàn bộ danh sách upstream,
   nối các literal chỉ có ở fork vào cuối, rồi đánh lại chỉ số
   `GalleryStrings.texts[N]` trong những tệp .slint mà chỉ fork dùng chỉ số mới.
@@ -65,18 +68,38 @@ def deleted_in_fork_but_changed_upstream(base, ours, theirs):
     return [key for key in theirs if key in base and key not in ours and theirs[key] != base[key]]
 
 
+def rewritten_in_fork(base_value, our_value):
+    """Fork sửa chính chữ upstream, không chỉ thêm bản dịch ngôn ngữ mà merge base chưa có.
+
+    Với chuỗi (dict theo ngôn ngữ), chỉ ngôn ngữ đã có ở merge base mới tính: bản dịch fork thêm
+    vào (như `vi`) mất ý nghĩa khi upstream thôi dùng chuỗi đó.
+    """
+    if isinstance(base_value, dict) and isinstance(our_value, dict):
+        return any(our_value.get(language) != text for language, text in base_value.items())
+    return our_value != base_value
+
+
+def deleted_upstream_but_changed_in_fork(base, ours, theirs):
+    """Key upstream đã xóa trong khi fork đã viết lại: xung đột xóa/sửa, giữ bản fork và báo.
+
+    Fork viết lại chữ upstream nghĩa là code của fork còn cần nó (bản 1.7.12 xóa gợi ý cập nhật
+    macOS mà fork đã viết lại thành "không cần mật khẩu quản trị viên"); bỏ âm thầm sẽ mất chuỗi đó.
+    """
+    return [key for key in ours if key in base and key not in theirs and rewritten_in_fork(base[key], ours[key])]
+
+
 def merge_sequence(base, ours, theirs, keep=()):
     """Upstream order first; fork-only items follow their fork predecessor.
 
-    Mục fork đã xóa bị bỏ khỏi kết quả, trừ các mục trong `keep` (xung đột xóa/sửa giữ bản upstream).
-    Mục upstream đã xóa cũng bị bỏ dù fork từng sửa: với catalog, phần fork sửa trên key upstream chỉ
-    là bản dịch, không còn ý nghĩa khi upstream thôi dùng chuỗi đó.
+    Mục một bên đã xóa bị bỏ khỏi kết quả, trừ các mục trong `keep` (xung đột xóa/sửa): mục fork xóa
+    mà upstream sửa giữ theo thứ tự upstream, mục upstream xóa mà fork sửa đứng sau mục trước nó
+    trong bản fork.
     """
     base_set, our_set, keep = set(base), set(ours), set(keep)
     result = [item for item in theirs if item in our_set or item not in base_set or item in keep]
     present = set(result)
     for index, item in enumerate(ours):
-        if item in present or item in base_set:
+        if item in present or (item in base_set and item not in keep):
             continue
         position = 0
         for previous in reversed(ours[:index]):
@@ -88,10 +111,16 @@ def merge_sequence(base, ours, theirs, keep=()):
     return result
 
 
-def merge_mapping(section, base, ours, theirs, conflicts, delete_conflicts):
+def merge_mapping(section, base, ours, theirs, conflicts, delete_conflicts, fork_kept_conflicts,
+                  fork_changed=()):
+    """`fork_changed`: key upstream xóa mà fork coi là đã sửa dù giá trị trong section không đổi."""
     kept = deleted_in_fork_but_changed_upstream(base, ours, theirs)
     delete_conflicts.extend((section, key) for key in kept)
-    keys = merge_sequence(list(base), list(ours), list(theirs), keep=kept)
+    fork_changed = set(fork_changed)
+    fork_kept = [key for key in ours if key in base and key not in theirs
+                 and (rewritten_in_fork(base[key], ours[key]) or key in fork_changed)]
+    fork_kept_conflicts.extend((section, key) for key in fork_kept)
+    keys = merge_sequence(list(base), list(ours), list(theirs), keep=kept + fork_kept)
     merged = {}
     for key in keys:
         if key in theirs and key in ours and theirs[key] != ours[key]:
@@ -201,13 +230,20 @@ def main():
     delete_conflicts = []
     kept_strings = deleted_in_fork_but_changed_upstream(base['strings'], ours['strings'], theirs['strings'])
     delete_conflicts.extend(('strings', key) for key in kept_strings)
+    fork_kept_conflicts = []
+    fork_kept_strings = deleted_upstream_but_changed_in_fork(base['strings'], ours['strings'], theirs['strings'])
+    fork_kept_conflicts.extend(('strings', key) for key in fork_kept_strings)
     string_keys = merge_sequence(list(base['strings']), list(ours['strings']), list(theirs['strings']),
-                                 keep=kept_strings)
+                                 keep=kept_strings + fork_kept_strings)
     strings = {}
     for key in string_keys:
         if key in kept_strings:
             # Fork đã xóa key nhưng upstream vẫn sửa: giữ nguyên bản upstream, không merge từng ngôn ngữ.
             strings[key] = dict(theirs['strings'][key])
+            continue
+        if key in fork_kept_strings:
+            # Upstream đã xóa key nhưng fork vẫn sửa: giữ nguyên bản fork.
+            strings[key] = dict(ours['strings'][key])
             continue
         strings[key] = merge_values(key, base['strings'].get(key, {}), ours['strings'].get(key, {}),
                                     theirs['strings'].get(key, {}), conflicts)
@@ -215,8 +251,13 @@ def main():
     merged = {
         'languages': merge_sequence(base['languages'], ours['languages'], theirs['languages']),
         'strings': strings,
+        # Key desktop trỏ tới chuỗi fork đã viết lại cũng là của fork, dù tên chuỗi nguồn không đổi.
         'desktop': merge_mapping('desktop', base['desktop'], ours['desktop'], theirs['desktop'],
-                                 conflicts, delete_conflicts),
+                                 conflicts, delete_conflicts, fork_kept_conflicts,
+                                 fork_changed=[key for key, source in ours['desktop'].items()
+                                               if source in base['strings'] and source in ours['strings']
+                                               and rewritten_in_fork(base['strings'][source],
+                                                                     ours['strings'][source])]),
         'slint': merge_slint(base['slint'], ours['slint'], theirs['slint']),
         'platforms': {
             name: merge_sequence(base['platforms'].get(name, []), ours['platforms'].get(name, []),
@@ -260,6 +301,11 @@ def main():
         print(f'{len(delete_conflicts)} keys deleted in the fork but changed upstream (upstream value kept):')
         for section, key in delete_conflicts:
             print(f'  [{section}] {key!r}')
+    if fork_kept_conflicts:
+        print(f'{len(fork_kept_conflicts)} keys deleted upstream but changed in the fork (fork value kept; '
+              'delete them by hand once no fork code uses them):')
+        for section, key in fork_kept_conflicts:
+            print(f'  [{section}] {key!r}')
     if unknown:
         print(f'{len(unknown)} referenced keys missing from strings:')
         print('\n'.join(f'  {key!r}' for key in unknown))
@@ -267,7 +313,7 @@ def main():
     for key in missing:
         english = merged['strings'][key].get('en', '')
         print(f'  {key!r}  # en: {english!r}')
-    return 1 if conflicts or delete_conflicts or unknown or shared_slint else 0
+    return 1 if conflicts or delete_conflicts or fork_kept_conflicts or unknown or shared_slint else 0
 
 
 if __name__ == '__main__':

@@ -247,6 +247,12 @@ EOF
     # Read beside the executable by the updater; never store this in user config.
     echo "$package_name" > "$PRIVATE_DIR/package-name"
     chmod 0644 "$PRIVATE_DIR/package-name"
+    # Updater chỉ tin bản cài mà dpkg --verify đối chiếu được từng tệp, và dpkg chỉ có checksum
+    # của tệp nào DEBIAN/md5sums liệt kê; thiếu tệp này thì mọi lần cập nhật đều đòi cài lại tay.
+    # Dựng lại cho từng gói vì package-name của hai gói khác nhau; thư mục DEBIAN không thuộc dữ liệu.
+    (cd "$DEB_DIR" && find . -path ./DEBIAN -prune -o -type f -printf '%P\0' |
+        LC_ALL=C sort -z | xargs -0 -r md5sum) > "$DEBIAN_DIR/md5sums"
+    chmod 0644 "$DEBIAN_DIR/md5sums"
     OUTPUT_FILE="$PROJECT_ROOT/${package_name}-linux-${DEBIAN_ARCH}-${APP_VERSION}.deb"
     rm -f "$OUTPUT_FILE"
     dpkg-deb --root-owner-group --build "$DEB_DIR" "$OUTPUT_FILE"

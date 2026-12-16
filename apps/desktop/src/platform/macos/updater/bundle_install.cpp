@@ -25,6 +25,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <regex>
 #include <thread>
 #include <vector>
 
@@ -243,6 +244,22 @@ class StagingGuard {
   fs::path root_;
 };
 }  // namespace
+
+std::string MacBundleVersion(const std::string& version) {
+  const std::string body = !version.empty() && version.front() == 'v' ? version.substr(1) : version;
+  // Cùng mẫu với BUNDLE_VERSION_PATTERN của pkg_arm64.sh; BUILD tối đa ba chữ số để không lấn
+  // sang PATCH.
+  static const std::regex pattern(R"(^([0-9]+)\.([0-9]+)\.([0-9]+)-(0*[0-9]{1,3})(-[0-9A-Za-z]+)?$)");
+  std::smatch match;
+  if (!std::regex_match(body, match, pattern)) return body;
+  try {
+    const auto number = [&](int index) { return std::stoull(match[index].str()); };
+    return std::to_string(number(1)) + "." + std::to_string(number(2)) + "." +
+           std::to_string(number(3) * 1000 + number(4));
+  } catch (const std::exception&) {
+    return body;
+  }
+}
 
 std::string InstallBlocker(const fs::path& bundle) {
   const auto parent = bundle.parent_path();

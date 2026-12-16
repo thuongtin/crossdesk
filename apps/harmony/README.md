@@ -11,7 +11,7 @@ HarmonyOS PC chỉ giữ ứng dụng máy tính Slint chung; điện thoại v�
 
 Cả hai vẫn là bản phát triển. Xem kiểm chứng giả lập đã hoàn tất và nghiệm thu thiết bị thật chưa hoàn tất trong tài liệu từng bản.
 
-Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, ảnh xoay theo hướng điện thoại. Khi tắt, nếu đang nằm ngang thì khóa hướng hiện tại; nếu đang dọc thì chuyển sang ngang trước rồi khóa. Có thể đổi ngay trên thanh điều khiển phiên, hoặc trong “Cài đặt → Cài đặt phiên → Hướng màn hình”. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ theo cài đặt xoay của hệ thống.
+Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, theo cài đặt xoay trong Trung tâm điều khiển. Tắt tùy chọn này trên thanh điều khiển phiên để khóa hướng hiện tại; khi kết nối lại sẽ dùng hướng ngang hoặc dọc đã lưu. Bạn cũng có thể tắt tùy chọn này trong “Cài đặt → Cài đặt phiên → Hướng màn hình” trước khi kết nối để khóa hướng dọc. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ luôn theo cài đặt xoay của hệ thống.
 
 ## Chuột và bàn phím trên điện thoại và máy tính bảng
 
@@ -19,11 +19,23 @@ Phiên toàn màn hình trên điện thoại mặc định bật “Tự độn
 
 ## Chế độ chơi game trên di động
 
-Sau khi kết nối máy được điều khiển, mở “Chế độ chơi game” trong menu nổi của phiên. Cần điều hướng bên trái mặc định ứng với WASD và hỗ trợ di chuyển chéo. Nút thao tác có thể gán phím bàn phím hoặc nút chuột, mặc định là chuột trái, chuột phải, Space và R. Khi kết nối máy Windows, macOS hoặc Linux hỗ trợ nhập chuột tương đối, vuốt vùng trống để xoay hướng liên tục; giữ LMB hoặc RMB rồi kéo để vừa bắn hoặc ngắm vừa xoay. Với máy được điều khiển đời cũ hoặc máy tính HarmonyOS, cần điều hướng và nút thao tác vẫn dùng được; nút chuột nhấp tại vị trí con trỏ hiện tại của ứng dụng.
+Sau khi kết nối máy được điều khiển, mở “Chế độ chơi game” trong menu nổi của phiên. Lần đầu vào chế độ chơi game sẽ dùng “Bố cục trống”, trên màn hình không có cần điều hướng hay nút thao tác. Những lần sau sẽ khôi phục bố cục dùng gần nhất.
+
+Trong menu nổi, nhấn “Chuột ảo” để mở bảng nút. Chế độ chơi game chỉ hỗ trợ kiểu đi theo con trỏ: kéo mép trên bảng nút để di chuyển con trỏ, vuốt vùng trống vẫn xoay được góc nhìn. Khi chỉnh sửa phím chơi game, bảng nút tạm ẩn. Chế độ chơi game mặc định thu gọn bảng nút và nhớ riêng lựa chọn ẩn hiện lần trước.
+
+Trong menu nổi, nhấn “Chỉnh sửa phím chơi game”, rồi nhấn tên bố cục trên thanh chỉnh sửa để chuyển sang “WASD”. Bố cục này gồm cần điều hướng WASD hỗ trợ di chuyển chéo và bốn nút thao tác: chuột trái, chuột phải, Space và R.
+
+Khi kết nối máy Windows, macOS hoặc Linux hỗ trợ nhập chuột tương đối, vuốt vùng trống để xoay hướng liên tục; giữ LMB hoặc RMB rồi kéo để vừa bắn hoặc ngắm vừa xoay. Với máy được điều khiển đời cũ hoặc máy tính HarmonyOS, cần điều hướng và nút thao tác vẫn dùng được; nút chuột nhấp tại vị trí con trỏ hiện tại của ứng dụng.
 
 Khi máy được điều khiển hỗ trợ nhập cảm ứng, ở chế độ chơi game bạn có thể chạm vào vùng ảnh ngoài các điều khiển để chọn điểm dịch chuyển trên bản đồ, kể cả trong lúc đang giữ cần điều hướng. Vuốt vùng trống vẫn xoay hướng nhìn. Khi cần kéo bản đồ hoặc thu phóng bằng hai ngón, có thể bật đồng thời “Cảm ứng gốc” để trò chơi tự xử lý cử chỉ ngoài các điều khiển; lúc đó giữ LMB hoặc RMB rồi kéo để xoay hướng.
 
-Trong menu nổi, nhấn “Chỉnh sửa phím chơi game” cạnh “Thoát chế độ chơi game” để chỉnh bố cục ngay trên màn hình hiện tại. Chạm vào nút hoặc cần điều hướng để chọn. Viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để di chuyển, chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu. Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa nút thao tác. Nhấn “+” để thêm nút thao tác; số nút thao tác trong mỗi bộ bố cục không có giới hạn cố định. Nút và cần điều hướng đều kéo được lên mép trên màn hình. Khi thanh chỉnh sửa che điều khiển, nhấn “⇅” để chuyển thanh chỉnh sửa sang phía bên kia. Nhấn “✓” để hoàn tất và quay lại trò chơi. Trong menu “Bộ bố cục” có thể nhân bản, đặt tên và chuyển bộ bố cục; máy này lưu được tối đa 12 bộ.
+Trong “Chỉnh sửa phím chơi game”, bạn có thể chỉnh bố cục theo nhu cầu của trò chơi.
+
+- Nhấn “+” để thêm cần điều hướng, phím bàn phím hoặc nút chuột. Mỗi bộ bố cục có tối đa một cần điều hướng, số nút thao tác không có giới hạn cố định.
+- Chạm vào điều khiển để chọn, viền vàng và phần trăm đánh dấu điều khiển đang chọn. Kéo một ngón để đổi vị trí, có thể kéo lên mép trên màn hình. Chụm hoặc mở hai ngón để đổi cỡ từ 50% đến 300%, nhấc một ngón là lưu.
+- Chạm lần nữa vào điều khiển đang chọn để đổi phím, đặt kích thước hoặc xóa. Sau khi xóa cần điều hướng, thêm lại trong cùng bố cục sẽ khôi phục vị trí, kích thước và phím đã gán trước đó.
+- Nhấn tên bố cục để mở “Bộ bố cục”, có thể nhân bản, đổi tên và chuyển bộ bố cục. Máy này lưu được tối đa 12 bộ.
+- Khi thanh chỉnh sửa che điều khiển, nhấn “⇅” để chuyển thanh chỉnh sửa sang phía bên kia. Nhấn “✓” để hoàn tất và quay lại trò chơi.
 
 ## Phím tắt di động
 

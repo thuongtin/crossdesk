@@ -68,6 +68,11 @@ struct StagedBundle {
 // Tiền tố của thư mục tạm cạnh bundle. Finder không hiện thư mục bắt đầu bằng dấu chấm.
 inline constexpr char kStagingPrefix[] = ".crossdesk-update-";
 
+// CFBundleVersion mà pkg_arm64.sh ghi cho một phiên bản: v<MAJOR>.<MINOR>.<PATCH>-<BUILD>[-<hậu tố>]
+// thành <MAJOR>.<MINOR>.<PATCH*1000+BUILD> (1.7.12-1-20261216 thành 1.7.12001), phiên bản khác dạng
+// chỉ bỏ tiền tố "v". Kiểm bundle đã cài phải so theo chuỗi này, không so với chuỗi phiên bản gốc.
+std::string MacBundleVersion(const std::string& version);
+
 // Chuỗi rỗng khi đổi chỗ bundle được bằng quyền hiện tại; ngược lại là đường dẫn đầu tiên chặn
 // việc đó (thư mục cha hay thư mục con không ghi được, cờ immutable, sticky bit, hoặc volume không
 // đổi chỗ hai thư mục nguyên tử được, như HFS+, FAT hay exFAT).

@@ -24,7 +24,9 @@ Thành viên, nhóm, thứ tự và bố cục cửa sổ được giữ. Sau kh
 
 ## Tiếp quản và nhả điều khiển
 
-Sau khi phóng to hình, nhấn **Tiếp quản điều khiển** thì bàn phím, chuột mới gửi đến máy từ xa. Nhấn **Nhả điều khiển** hoặc **Ctrl / ⌘ + Shift + Esc** để nhả. Chuyển thiết bị hoặc cửa sổ mất tiêu điểm cũng nhả điều khiển.
+Sau khi phóng to hình, nhấn **Tiếp quản điều khiển** thì bàn phím, chuột mới gửi đến máy từ xa. Khi điều khiển một máy, chuyển sang ứng dụng khác sẽ nhả các phím và nút chuột đang giữ trên máy từ xa; quay lại DeskHub để tiếp tục điều khiển. Nhấn **Nhả điều khiển**, nhấn **Ctrl / ⌘ + Shift + Esc** hoặc chuyển thiết bị để kết thúc tiếp quản.
+
+Khi cả hai máy đều bật đồng bộ clipboard, hãy tiếp quản một thiết bị, sao chép tệp hoặc thư mục trong trình quản lý tệp của máy này, quay lại DeskHub rồi nhấn **Ctrl + V** (trong Finder trên macOS dùng **⌘ + V**) tại thư mục đích trên máy từ xa. Việc truyền chỉ bắt đầu khi dán. Xem trước chỉ đọc và điều khiển nhóm không nhận tệp sao chép từ máy này. Để gửi cho nhiều thiết bị, hãy dùng tính năng gửi tệp hàng loạt bên dưới.
 
 Khi cần đầy đủ công cụ như chuyển màn hình, chế độ riêng tư, truyền tệp, bạn có thể mở cửa sổ phiên riêng của thiết bị đã kết nối từ “Kết nối gần đây” ở cửa sổ chính. Đóng cửa sổ riêng đó không ngắt kết nối vẫn được DeskHub dùng.
 

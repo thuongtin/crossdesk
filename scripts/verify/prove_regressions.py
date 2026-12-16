@@ -111,6 +111,10 @@ UPDATE_CORE = "apps/desktop/src/updater/update_core.cpp"
 UPDATER_TARGETS = "apps/desktop/xmake/targets.lua"
 # The last commit whose update_source.h defined the fork paths inline (release dry-run of v1.7.11-1).
 INLINE_FORK_PATHS = "3ae0b4a2a26db0520b4291b77a5a77773c50f0eb"
+PACKAGE_DEB = "apps/desktop/scripts/linux/package_deb.sh"
+RELEASE_GATE = "scripts/release/check_conformance.py"
+# Commit cuối của PR sync v1.7.12 trước khi package_deb.sh dựng DEBIAN/md5sums.
+BEFORE_DEB_MD5SUMS = "ca57b34053d025a851bbdffb4642118a08d9d2d1"
 # Commit of the upstream tag v1.7.11-2-20261215 (kunkundi/crossdesk), merged into the fork in December 2026.
 UPSTREAM_V1_7_11_2 = "9d5711e147307f017d15ecea99cb42a3d1d8b8ec"
 IMPAIRMENT_MODEL = "apps/desktop/tests/udp_impairment_model.h"
@@ -316,6 +320,20 @@ SCENARIOS = [
      None),
     ("macos-no-admin-prompt", 1, "MaintenanceActive ignores the user-level update's swap lock",
      [replace(UPDATER_POSIX, "  if (macos::SwapInProgress(application)) return true;\n", "")], None),
+    ("macos-no-admin-prompt", 1, "updater checks the new bundle against the release tag, not its CFBundleVersion "
+     "(upstream 7c6cdb85)",
+     [replace(MACOS_UPDATE_PLATFORM, "macos::VerifiedBundle(bundle, macos::MacBundleVersion(artifact.version))",
+              "macos::VerifiedBundle(bundle, artifact.version)")], None),
+    ("macos-no-admin-prompt", 1, "user-level update judges the kept bundle against the release tag",
+     [replace(MACOS_USER_INSTALL, "VerifiedBundle(bundle, previous) ?", "VerifiedBundle(bundle, artifact.version) ?")],
+     None),
+    ("py/scripts", "-", "catalog merge drops a string upstream deleted after the fork rewrote it (sync v1.7.12)",
+     [replace("scripts/merge_localization_catalog.py", "keep=kept_strings + fork_kept_strings)", "keep=kept_strings)")],
+     None),
+    ("py/scripts", "-", "catalog merge counts an added translation as a fork rewrite",
+     [replace("scripts/merge_localization_catalog.py",
+              "        return any(our_value.get(language) != text for language, text in base_value.items())\n",
+              "        return our_value != base_value\n")], None),
     ("py/scripts/release", "-", "update smoke picks a newer release that has no macOS package",
      [replace(MACOS_UPDATE_SMOKE,
               '        return any(asset.get("name") == mac_asset(tag) for asset in item.get("assets") or [])\n',
@@ -408,6 +426,33 @@ SCENARIOS = [
     ("fork-binary-strings", 28, "the release path of update_source.cpp drifting from check_conformance.py",
      [replace(UPDATE_SOURCE_DEFINITIONS, 'kReleasePath[] = "/thuongtin/crossdesk/releases";',
               'kReleasePath[] = "/thuongtin/crossdesk/release";')], None),
+    ("linux-deb-md5sums", 29, "package_deb.sh without DEBIAN/md5sums (upstream v1.7.12, sync PR before the fix)",
+     [overlay(BEFORE_DEB_MD5SUMS, PACKAGE_DEB)], None),
+    ("linux-deb-md5sums", 29, "md5sums written before package-name (the second package keeps the first checksum)",
+     [replace(PACKAGE_DEB,
+              '    echo "$package_name" > "$PRIVATE_DIR/package-name"\n'
+              '    chmod 0644 "$PRIVATE_DIR/package-name"\n',
+              ""),
+      replace(PACKAGE_DEB, '    chmod 0644 "$DEBIAN_DIR/md5sums"\n',
+              '    chmod 0644 "$DEBIAN_DIR/md5sums"\n'
+              '    echo "$package_name" > "$PRIVATE_DIR/package-name"\n'
+              '    chmod 0644 "$PRIVATE_DIR/package-name"\n')], None),
+    ("linux-deb-md5sums", 29, "md5sums that also lists the DEBIAN control files",
+     [replace(PACKAGE_DEB, "find . -path ./DEBIAN -prune -o -type f", "find . -type f")], None),
+    ("linux-deb-md5sums", 29, "release gate that never reads DEBIAN/md5sums",
+     [replace(RELEASE_GATE,
+              '    problems.extend(check_deb_md5sums(f"{package.name}:md5sums", '
+              'control_member(members, package, "md5sums"),\n'
+              '                                      digests))\n', "")], None),
+    ("py/scripts/release", "-", "release gate that accepts a .deb without DEBIAN/md5sums",
+     [replace(RELEASE_GATE,
+              '        return [f"{label}: DEBIAN/md5sums is missing, so the updater can never verify the installation"]',
+              "        return []")], None),
+    ("py/scripts/release", "-", "release gate that ignores a stale md5sums checksum",
+     [replace(RELEASE_GATE, "        elif listed[name] != digests[name]:", "        elif False:")], None),
+    ("py/scripts/release", "-", "release gate that no longer requires a checksum of the updater helper",
+     [replace(RELEASE_GATE, '"usr/lib/crossdesk/crossdesk-bin", "usr/lib/crossdesk/crossdesk_updater",',
+              '"usr/lib/crossdesk/crossdesk-bin",')], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it mirrored the v1.7.9-1 CI steps (df3471ba)",
      [overlay("df3471ba", LINUX_ROOTFS_BUILD)], None),
     ("linux-ci-mirror", 11, "build_in_rootfs.sh before it installed libfribidi-dev (d2e8f3a9~1)",
@@ -699,11 +744,9 @@ SCENARIOS = [
      [replace(SESSION_RESUME, "    const int chosen = step.follow >= 0 ? step.follow : selected;\n",
               "    const int chosen = selected;\n")], None),
     ("cpp/session_resume_test", 5, "viewer that follows the host display by asking the host to switch",
-     [replace(GUI_APPLICATION, "  if (restore_display.follow >= 0) SelectStreamDisplay(view, restore_display.follow);\n",
+     [replace(GUI_APPLICATION, "    view.display_keeper.Done();\n  }\n",
+              "    view.display_keeper.Done();\n  }\n"
               "  if (restore_display.follow >= 0) SwitchStreamDisplay(view, restore_display.follow);\n")], None),
-    ("cpp/session_resume_test", 5, "viewer that follows the host display in the tab only, leaving the resolution menu behind",
-     [replace(GUI_APPLICATION, "  props->first_frame_retry_ = {};\n  view.resolution_choices = {};\n",
-              "  props->first_frame_retry_ = {};\n")], None),
     ("cpp/session_resume_test", 5, "new viewer window that ignores the display the host already shows",
      [replace(SESSION_RESUME, "  bool waiting_ = true;\n", "  bool waiting_ = false;\n")], None),
     ("cpp/session_resume_test", 5, "manual connect that replaces a given-up resume during the server cooldown",
@@ -726,13 +769,13 @@ SCENARIOS = [
      [replace(GUI_APPLICATION, "                                                  props->host_display_.load());\n",
               "                                                  0);\n")], None),
     ("cpp/session_resume_test", 5, "viewer that takes a detached display window frame for the host main stream",
-     [replace(PEER_MEDIA_CALLBACKS, "    if (!to_window) props->host_display_ =", "    props->host_display_ =")], None),
-    ("cpp/session_resume_test", 5, "viewer that records the host display only for frames it shows",
+     [replace(PEER_MEDIA_CALLBACKS, "    if (selected < 0) return;\n    props->received_display_ = selected;\n",
+              "    props->received_display_ = selected;\n")], None),
+    ("cpp/session_resume_test", 5, "viewer that records the host display before the frame is routed",
      [replace(PEER_MEDIA_CALLBACKS,
-              "    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);\n"
-              "    if (!main_view) return;\n",
-              "    if (!main_view) return;\n"
-              "    if (!to_window) props->host_display_ = auto_resume::StreamDisplayIndex(source);\n")], None),
+              "    const int selected = props->display_windows_.Deliver(source, *video_frame);\n",
+              "    props->host_display_ = auto_resume::StreamDisplayIndex(source);\n"
+              "    const int selected = props->display_windows_.Deliver(source, *video_frame);\n")], None),
     ("cpp/session_resume_test", 5, "viewer that remembers the host display across a lost connection",
      [replace(PEER_EVENT_HANDLER, "        props->host_display_ = auto_resume::kNoHostFrame;\n", "")], None),
     ("cpp/bench_metrics_test", 5, "bench freeze metric that ignores the stall after the last decoded frame",
@@ -1226,7 +1269,7 @@ SCENARIOS = [
               "root.lan-access-password.character-count == 6")], None),
     ("slint-layout", 4, "connection status hidden behind a held frame while the session resumes (2026-12-14 smoke)",
      [replace(STREAM_WINDOW, "warning-text: root.has-frame && root.status-text != \"\" ? root.status-text\n"
-              "        : root.drop-error", "warning-text: root.drop-error")], None),
+              "        : root.disconnect-lock-pending", "warning-text: root.disconnect-lock-pending")], None),
     ("slint-layout", 4, "Esc no longer cancels the password prompt",
      [replace(CONNECTION_PROMPT, "if root.show-cancel { root.cancel(); } else if root.show-acknowledge",
               "if root.show-acknowledge")], None),
@@ -1512,6 +1555,11 @@ SCENARIOS = [
     ("wake-desktop", 16, "helper shown as connected in the device list (PR 46 Devin)",
      [replace(GUI_APPLICATION, "    const auto props = FindShownSession(id);\n    return props &&",
               "    const auto props = FindRemoteSession(id);\n    return props &&")], None),
+    ("wake-desktop", 16, "DeskHub hands the clipboard to the helper of a wake request (upstream v1.7.12)",
+     [replace(GUI_APPLICATION, "    if (auto viewer = FindShownSession(ui_->gallery_control_id))\n"
+              "      CaptureClipboard(viewer, RemoteSession::ClipboardTarget::Gallery);",
+              "    if (auto viewer = FindRemoteSession(ui_->gallery_control_id))\n"
+              "      CaptureClipboard(viewer, RemoteSession::ClipboardTarget::Gallery);")], None),
     ("wake-desktop", 16, "reconnect of a wake request announced on the DeskHub tile of the helper (PR 46 Devin)",
      [replace(GUI_APPLICATION, "    if (const auto pending = pending_reconnects_.find(id);\n"
               "        pending != pending_reconnects_.end() && !pending->second.mode.hidden)\n",

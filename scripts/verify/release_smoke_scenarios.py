@@ -111,6 +111,9 @@ WIRING_SCENARIOS = [
     ("release-smoke-wiring", 18, "release smoke mode switched on without a test profile",
      [replace(SMOKE_DEVICES, "  if (!kSupported || !platform::TestProfileActive()) return state;\n",
               "  if (!kSupported) return state;\n")], None),
+    ("release-smoke-wiring", 18,
+     "synthetic capturer that never reports its display, so the host snaps back to display 1 (sync v1.7.12, Windows)",
+     [replace(SMOKE_DEVICES, "  int GetCurrentMonitorIndex() const override { return display_; }\n", "")], None),
     ("release-smoke-wiring", 18, "smoke host that opens its listener before checking its devices",
      [replace(DRIVER, "      if (!release_smoke::IsSynthetic(runtime_.devices_.screen_capturer_)) {\n",
               "      runtime_.lan_->SetAccepting(true);\n"

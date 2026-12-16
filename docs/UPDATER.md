@@ -16,9 +16,9 @@ Khi việc tự tải nền bị gián đoạn do lỗi mạng tạm thời ho�
 
 Tắt tự tải hoặc khi bản cập nhật bị thu hồi sẽ hủy việc chờ. Khi phát hiện bản cập nhật hợp lệ mới hơn, ứng dụng tải ngay phiên bản mới; khởi động lại ứng dụng cũng kiểm tra cập nhật lại. Lỗi xác minh chữ ký hoặc hash, lỗi ghi tệp, lỗi cài đặt hoặc cấp quyền sẽ không tự thử lại.
 
-**macOS** chỉ có tự tải. Muốn cài, bạn xác nhận trong CrossDesk; cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên, xem [Cài đặt bản cập nhật](#cài-đặt-bản-cập-nhật). Kể cả khi cấu hình cũ từng bật cài khi rảnh, ứng dụng cũng không tự cài.
+**macOS và Linux** chỉ có tự tải. Trên macOS, bạn xác nhận cài trong CrossDesk; cập nhật trong ứng dụng không hỏi mật khẩu quản trị viên, xem [Cài đặt bản cập nhật](#cài-đặt-bản-cập-nhật). Trên Linux, bạn xác nhận cài rồi cấp quyền theo lời nhắc của hệ thống. Kể cả khi cấu hình cũ từng bật cài khi rảnh, ứng dụng cũng không tự cài hay tự mở cửa sổ cấp quyền.
 
-**Windows và Linux** có thêm công tắc riêng **Tự cài bản cập nhật khi rảnh**, mặc định tắt. Hai tùy chọn có thể dùng kết hợp.
+Chỉ **Windows** có công tắc riêng **Tự cài bản cập nhật khi rảnh**, mặc định tắt. Bảng dưới liệt kê cách kết hợp hai tùy chọn trên Windows.
 
 | Tự động tải bản cập nhật | Tự cài bản cập nhật khi rảnh | Sau khi phát hiện bản mới xác minh được |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Tắt tự tải hoặc khi bản cập nhật bị thu hồi sẽ hủy việc 
 | Tắt | Bật | Tải và cài sau 5 phút rảnh liên tục |
 | Bật | Bật | Tải và kiểm tra trong nền trước, rồi cài sau 5 phút rảnh liên tục |
 
-“Rảnh” ở đây tính theo cách dùng CrossDesk. Đang kết nối, đang điều khiển hoặc bị điều khiển, thao tác hàng loạt trên DeskHub, truyền tệp và đang sửa cài đặt đều làm hoãn việc cài. Có hoạt động trong lúc chờ thì tính giờ lại từ đầu. Nếu có kết nối hoặc lượt truyền mới trong lúc chuẩn bị tự cài, ứng dụng hủy lần cài này. Windows không tự cài khi chưa xác nhận được trạng thái tiến trình chủ chạy nền. Chế độ không giao diện (headless) trên Linux chỉ tự tải.
+“Rảnh” ở đây tính theo cách dùng CrossDesk. Đang kết nối, đang điều khiển hoặc bị điều khiển, thao tác hàng loạt trên DeskHub, truyền tệp và đang sửa cài đặt đều làm hoãn việc cài. Có hoạt động trong lúc chờ thì tính giờ lại từ đầu. Nếu có kết nối hoặc lượt truyền mới trong lúc chuẩn bị tự cài, ứng dụng hủy lần cài này. Windows không tự cài khi chưa xác nhận được trạng thái tiến trình chủ chạy nền.
 
 Nhấn **Hủy** trong cửa sổ cập nhật để bỏ qua việc tự cài gói cập nhật này trong lần chạy hiện tại; việc tải nền đã bật vẫn tiếp tục. Có thể mở lại chi tiết bản cập nhật trong **Giới thiệu** để xem tiến độ tải hoặc cài thủ công. Riêng việc tải không đóng CrossDesk. Trên Windows và Linux, việc cài vẫn cần hệ thống cấp quyền; macOS không hỏi mật khẩu quản trị viên. Cài xong CrossDesk sẽ khởi động lại.
 
@@ -66,7 +66,7 @@ Postcard bằng bản upstream, mất cấu hình máy chủ báo hiệu nội b
 | Bản cài đặt Windows | Dùng gói đầy đủ cập nhật chương trình chính, dịch vụ và trình trợ giúp; cần quyền quản trị viên |
 | Bản Windows portable | Tải và giải nén gói portable đầy đủ; nếu đã đăng ký dịch vụ, còn cần cập nhật thư mục dịch vụ trỏ đến, xem [quản lý dịch vụ](USER_GUIDE.md#windows-service-development-update) |
 | macOS | `/Applications/CrossDesk.app` hỗ trợ tự tải; cài cần bạn xác nhận trong ứng dụng. Vị trí khác cài PKG thủ công. Sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên: dùng helper cập nhật, hoặc thay ứng dụng tại chỗ khi quyền người dùng đủ, không thì báo cách sửa. Cập nhật lên từ bản cũ hơn vẫn có thể hỏi một lần |
-| Linux | Bản cài DEB cần thành phần cấp quyền hệ thống và trình quản lý gói khả dụng; cập nhật chọn gói thường hoặc màn hình ảo theo loại đã cài |
+| Linux | Bản cài DEB hỗ trợ tự tải; cài cần bạn xác nhận. Hệ thống cần thành phần cấp quyền và trình quản lý gói khả dụng; cập nhật chọn gói thường hoặc màn hình ảo theo loại đã cài |
 | iOS / iPadOS | Cập nhật từ App Store; ứng dụng tự ký cài lại theo cách ký cũ |
 | Android / HarmonyOS | Tải qua liên kết do ứng dụng hoặc trang phát hành cung cấp, cài bằng cách ký tương thích |
 
@@ -82,6 +82,10 @@ Nếu Linux tự cấu hình systemd hoặc trình giám sát tiến trình khá
 | macOS báo không thể tự cập nhật ở vị trí này nếu không có mật khẩu quản trị viên | Bật CrossDesk trong **System Settings → General → Login Items & Extensions → Allow in the Background** rồi thử lại, hoặc tải gói cài PKG và mở nó |
 | Không tự mở sau cài đặt | Chạy CrossDesk thủ công; nếu vẫn thất bại, sửa cài đặt bằng gói đầy đủ |
 | Windows báo “Chưa nâng cấp xong dịch vụ” hoặc trình cài đặt trả về mã 42 | Mở **CrossDesk Service Repair** từ menu Start của Windows |
+| Trình cài đặt Windows trả về mã 43 | Chưa thay xong tệp. Đóng CrossDesk trong các phiên khác và các trình cài đặt khác, kiểm tra dung lượng trống trên ổ hệ thống và ổ cài đặt rồi thử lại |
+| Trình cài đặt Windows trả về mã 44 | Chưa khôi phục xong tệp. Giữ thư mục `.crossdesk-update-*` trong thư mục cài đặt, dùng gói cài đầy đủ cùng kiến trúc cài đè vào đúng thư mục cũ |
+| macOS báo không xác nhận được tính toàn vẹn của bản cài và đã dừng tự khởi động lại | Giữ tệp khôi phục trong `/Applications/.crossdesk-update-*`, cài lại bằng gói PKG đầy đủ cùng kiến trúc |
+| Linux báo không xác nhận được tính toàn vẹn của bản cài và đã dừng tự khởi động lại | Kiểm tra lỗi do trình quản lý gói của hệ thống báo, sửa lần cài chưa hoàn tất rồi cài lại bằng gói DEB đầy đủ cùng loại |
 | Nhập liệu màn hình khóa không dùng được sau cập nhật | Xác nhận chương trình chính, dịch vụ và trình trợ giúp phiên Windows cùng phiên bản |
 | Chỉ khác ngày biên dịch nhưng không nhắc cập nhật | Cập nhật so sánh phiên bản số và số bản vá, chỉ đổi ngày không kích hoạt nâng cấp |
 
@@ -124,7 +128,7 @@ Gói cài đặt lớn hơn 1 MiB được chia thành các phân đoạn 1 MiB.
 ### Quy trình phối hợp cài đặt
 
 1. Ứng dụng kiểm tra vị trí cài đặt, chữ ký manifest, nền tảng và phiên bản. Khi bật tự tải, chương trình chính tải bất đồng bộ vào `updates/package.partial` trong bộ nhớ đệm của người dùng, kiểm tra kích thước và SHA-256 rồi đổi tên thành `package`. Chỉ lưu một gói hoàn chỉnh; sau khi khởi động lại, gói được kiểm tra lại theo manifest đã ký hiện tại. Giai đoạn này không tạo tác vụ cài đặt, không khởi động trình nâng cấp.
-2. Sau khi người dùng xác nhận cài (kết nối và truyền tệp sẽ bị ngắt), hoặc khi Windows / Linux thỏa điều kiện cài khi rảnh, chương trình chính sao chép gói đã kiểm tra vào thư mục tạm riêng và kiểm tra bản sao. Không có bản lưu tạm hợp lệ thì tải thẳng vào thư mục tạm riêng rồi kiểm tra. Tự cài phải thỏa điều kiện rảnh cho tới trước khi gửi xác nhận cài.
+2. Sau khi người dùng xác nhận cài (kết nối và truyền tệp sẽ bị ngắt), hoặc khi Windows thỏa điều kiện cài khi rảnh, chương trình chính sao chép gói đã kiểm tra vào thư mục tạm riêng và kiểm tra bản sao. Không có bản lưu tạm hợp lệ thì tải thẳng vào thư mục tạm riêng rồi kiểm tra. Tự cài phải thỏa điều kiện rảnh cho tới trước khi gửi xác nhận cài.
 3. Trình nâng cấp khởi động từ thư mục tạm riêng. Trên Windows, tiến trình điều phối lấy khóa bảo trì cho thư mục cài đặt tương ứng.
 4. macOS/Linux yêu cầu quyền hệ thống trước, sau đó tiến trình cài đã nâng quyền xác minh lại chữ ký,
    sao chép gói vào thư mục riêng chỉ quản trị viên ghi được, xác minh bản sao rồi lấy khóa bảo trì hệ thống cho đường dẫn cài đặt. Chỉ sau các bước này mới
@@ -140,7 +144,7 @@ Gói cài đặt lớn hơn 1 MiB được chia thành các phân đoạn 1 MiB.
    kết nối trong lúc chờ hệ thống cấp quyền.
 6. Sau khi xác nhận chương trình liên quan đã thoát, tiến trình cài gọi trình cài nền tảng. macOS/Linux không cài nếu chưa nhận
    xác nhận cài của chương trình chính, nhận thông báo hủy hoặc hết thời gian chờ xác nhận.
-7. Trình nâng cấp khởi động lại chương trình bằng danh tính bên gọi ban đầu. Chương trình mới xác nhận khởi động sau khi vào vòng lặp sự kiện GUI;
+7. Sau khi xác nhận được phép khởi động lại, trình nâng cấp mở lại chương trình bằng danh tính bên gọi ban đầu. Chương trình mới xác nhận khởi động sau khi vào vòng lặp sự kiện GUI;
    nếu không nhận xác nhận trong 90 giây thì ghi nhận thất bại. Xác nhận khởi động không phụ thuộc kết nối máy chủ từ xa.
 
 Ký mã hệ thống không phải cơ chế xác minh nguồn cập nhật ở đây: nguồn được xác minh bằng envelope Ed25519.
@@ -202,7 +206,7 @@ xmake f --CROSSDESK_UPDATE_PUBLIC_KEY=<khóa-công-khai-64-ký-tự-thập-lục
 xmake b crossdesk
 ```
 
-Bản biên dịch không có khóa công khai vẫn chạy và kiểm tra phiên bản bình thường nhưng không tự cài:
+Bản biên dịch không có khóa công khai vẫn chạy và kiểm tra phiên bản bình thường, chỉ cung cấp liên kết tải thủ công:
 ứng dụng đọc phiên bản trong mục `downloads` của đúng nền tảng rồi mở trang Releases để tải thủ công.
 Bản Linux tự biên dịch không có dấu `package-name` cũng tải thủ công như vậy, theo mục gói thường cùng
 kiến trúc (`linux-amd64` hoặc `linux-arm64`).
@@ -234,7 +238,7 @@ Bản portable không tự cài: ứng dụng chỉ đọc phiên bản trong m�
 `.deb` dùng `linux-amd64`/`linux-arm64`) rồi mở trang Releases của bản fork.
 Giao diện máy tính chạy trên HarmonyOS cũng vậy: chỉ đọc mục `harmony-arm64`, nên bản phát hành
 không có gói HarmonyOS không được báo là có cập nhật.
-Gói portable và di động không có tùy chọn tự cài này.
+Gói portable và di động không có lối cập nhật trong ứng dụng này.
 
 ## Ranh giới nền tảng
 
@@ -251,7 +255,7 @@ Gói portable và di động không có tùy chọn tự cài này.
   gói thường hoặc màn hình ảo theo `package-name`. Dùng `pkexec` cấp quyền và `apt-get install`
   cài DEB cục bộ; cấm trình quản lý gói tự xóa phụ thuộc. Cần tác nhân cấp quyền khả dụng.
   Khi khởi động lại, khôi phục tham số gốc `--headless`, `--no-headless`, `--headless-display`,
-  `--headless-size` và `--headless-session`, kể cả khởi động lại sau cài thất bại;
+  `--headless-size` và `--headless-session`, kể cả lần khởi động lại được phép sau khi cài thất bại;
   không phát lại tham số chế độ chạy nội bộ.
   Quản trị viên phải phối hợp dừng systemd/headless supervisor tùy chỉnh trước;
   phát hiện chương trình vẫn chạy sẽ hủy nâng cấp, không đoán hay dừng dịch vụ khác.
@@ -333,7 +337,8 @@ Kẻ tấn công giả định là một tiến trình chạy bằng tài khoả
      lúc kiểm và lúc cài (TOCTOU).
 - **Phiên**: một kết nối gồm `prepare` rồi `commit`. `prepare` trả `ready`, `rejected` hoặc `unsupported`;
   `commit` chỉ được nhận sau `ready` trên cùng kết nối, helper chờ CrossDesk thoát rồi cài và trả `installed`
-  hoặc `failed`. Client phải gửi `prepare` trong 60 giây sau khi nối và `commit` trong 180 giây sau `ready`;
+  hoặc `failed`, kèm trường số nguyên `result` mang mã kết quả cài (từ v1.7.12; helper cũ hơn không gửi trường
+  này, khi đó trình nâng cấp coi trạng thái bản đang cài là không rõ và không tự mở lại ứng dụng). Client phải gửi `prepare` trong 60 giây sau khi nối và `commit` trong 180 giây sau `ready`;
   helper thoát sau 30 giây rảnh và được launchd khởi động lại theo yêu cầu. Helper giữ khóa bảo trì hệ thống như
   mọi tiến trình cài bằng root (xem [Ranh giới nền tảng](#ranh-giới-nền-tảng)).
 - **Mốc phiên bản**: "mới hơn" là so với binary helper đang chạy. Tiến trình helper đã cài xong một gói, hoặc
@@ -470,7 +475,8 @@ lần cập nhật đó hỏi mật khẩu một lần rồi cài lại helper �
   và trường `protocol` (`kHelperProtocol`, hiện là 1) là một phần của giao thức. Đổi một trong số đó thì hai
   đầu không nhận nhau và cập nhật rơi về đường người dùng, mà với bản cài bằng PKG thì gần như luôn dừng ở
   bước vị trí ghi được. Thay đổi message không tương thích phải tăng
-  `kHelperProtocol` ở cả client lẫn helper. `sign_app.sh` ký hai binary bằng các identifier này và
+  `kHelperProtocol` ở cả client lẫn helper. Trường `result` thêm vào câu trả lời `commit` là thay đổi tương
+  thích (client cũ chỉ đọc `status`), nên không tăng `kHelperProtocol`. `sign_app.sh` ký hai binary bằng các identifier này và
   `verify_app.sh` kiểm lại.
 - Khi helper đang chạy chính lượt cài (cập nhật im lặng), script cài không `bootout` nó, vì launchd sẽ giết
   luôn `installer`. Tiến trình cũ thoát ngay khi phiên cài kết thúc và binary mới có hiệu lực từ lần launchd
@@ -502,8 +508,8 @@ plist) để thấy lý do trong unified log và lần cài kế tiếp đăng k
 
 ## Xử lý thất bại và kiểm chứng
 
-Tải xuống, xác minh chữ ký hoặc chuẩn bị thất bại không đóng chương trình chính. Cài thất bại sau khi chương trình chính thoát sẽ thử
-khởi động lại; macOS/Linux giữ chương trình và kết nối cũ khi hủy cấp quyền trước lúc thoát.
+Tải xuống, xác minh chữ ký hoặc chuẩn bị thất bại không đóng chương trình chính. macOS/Linux giữ chương trình và
+kết nối cũ khi hủy cấp quyền trước lúc thoát.
 `last-update` ở thư mục bộ nhớ đệm ứng dụng, trỏ đến thư mục tạm riêng; `request.json` và
 `result.json` giữ phiên bản nâng cấp và kết quả, tác vụ chưa hoàn tất không tự phát lại. Sau khi bản mới xác nhận
 khởi động, thông báo trình nâng cấp trước rồi xóa `last-update` để tránh báo nhầm nâng cấp gián đoạn khi thư mục tạm bị hệ thống
@@ -511,10 +517,42 @@ dọn; bản ghi đã được ứng dụng cũ xác nhận thành công cũng b
 Sau đó trình nâng cấp xóa gói cài lớn, giữ một ít tệp chẩn đoán. Tác vụ thất bại giữ bản ghi và gói đã tải
 để thuận tiện điều tra.
 
-Thao tác cài NSIS, PKG và DEB không phải giao dịch xuyên nền tảng. Hiện không cam kết tự quay lui với chúng:
-nếu cài bị gián đoạn hoặc bản mới khởi động thất bại, giữ lỗi và cung cấp cách sửa cài thủ công. Riêng đường thay
-ứng dụng tại chỗ trên macOS giữ bản cũ và tự đưa về khi bản mới không chạy được. Không thể
-chỉ khôi phục EXE để quay lui dịch vụ, thư viện phụ thuộc hoặc di chuyển cấu hình.
+Cập nhật trong ứng dụng và cài đè thủ công trên Windows dùng chung một quy trình thay tệp. Trình cài đặt bung gói
+vào thư mục tạm, đặt tạm tệp cài lên ổ đích rồi kiểm tra các tệp cần thay còn bị chiếm dụng hay không. Trình cài
+đặt sao lưu chương trình chính trước, sau đó sao lưu các tệp khác; chỉ khi sao lưu xong toàn bộ mới đặt tệp bản mới
+vào, chương trình chính được đặt sau cùng. Khi thay tệp thất bại, trình cài đặt rút lại các tệp đã đặt và khôi phục
+bản sao lưu. Nếu khôi phục không trọn vẹn thì giữ bản sao lưu, và trình nâng cấp hiểu mã trả về 44 sẽ bỏ qua việc tự
+khởi động lại ứng dụng và dịch vụ. Trình nâng cấp cũ có thể chỉ hiện thông báo lỗi chung.
+
+Cơ chế khôi phục này chỉ áp dụng cho việc thay tệp trong thư mục cài đặt Windows. Thành phần trong thư mục hệ thống,
+cài driver, đăng ký dịch vụ và di chuyển cấu hình được xử lý riêng. Khi mất điện, tiến trình cài bị buộc dừng hoặc
+bản mới khởi động thất bại, vẫn có thể cần sửa bằng gói cài đầy đủ.
+
+Cập nhật trong ứng dụng trên macOS và Linux tiếp tục dùng trình cài của hệ thống. Sau khi chương trình chính thoát,
+nếu việc cài chưa bắt đầu thì trình nâng cấp có thể mở lại chương trình cũ. Khi việc cài đã bắt đầu, chỉ tự khởi
+động lại nếu qua các bước kiểm sau.
+
+- macOS qua helper cập nhật: trước khi chạy `installer`, helper sao lưu toàn bộ `CrossDesk.app` vào thư mục riêng
+  `.crossdesk-update-XXXXXX` trên cùng volume với ứng dụng, kiểm phiên bản bundle, chương trình chính, trình nâng
+  cấp và chữ ký mã của cả bundle. Phiên bản bundle được so theo `CFBundleVersion`: bản cũ đọc từ chính bundle đang
+  cài, bản mới tính từ phiên bản phát hành bằng `MacBundleVersion` (dạng `<MAJOR>.<MINOR>.<PATCH*1000+BUILD>` mà
+  `pkg_arm64.sh` ghi). Khi PKG báo lỗi hoặc bản mới không qua kiểm tra, nếu bản cũ không còn qua kiểm tra hoặc đã
+  bị thay, helper khôi phục cả bundle từ bản sao lưu rồi kiểm lại. Khôi phục thất bại thì giữ thư mục khôi phục.
+  Việc này không quay lui driver micrô ảo, biên nhận cài đặt của hệ thống và cấu hình người dùng. Helper trả mã kết
+  quả trong trường `result` của câu trả lời `commit`, trình nâng cấp dùng mã đó để quyết định có mở lại ứng dụng.
+- macOS qua đường thay tại chỗ bằng quyền người dùng: bản cũ nằm lại trong thư mục tạm sau bước đổi chỗ và được
+  đổi về khi bản mới không chạy thử được, xem [Khi helper không dùng được](#khi-helper-không-dùng-được).
+- Linux kiểm tên gói, phiên bản và trạng thái cấu hình dpkg của gói thường hoặc màn hình ảo, đối chiếu checksum tệp
+  của gói, script khởi động, chương trình chính, trình nâng cấp và thư viện động Slint. Việc sửa tệp do trình quản
+  lý gói đảm nhận.
+
+Khi trình cài báo lỗi nhưng bản cũ đã được khôi phục hoặc tệp cài qua kiểm tra, trình nâng cấp khởi động lại chương
+trình và vẫn ghi kết quả cập nhật là thất bại. Khi không rõ trạng thái cài hoặc khôi phục không trọn vẹn, trình nâng
+cấp bỏ qua tự khởi động lại, ghi gợi ý sửa vào `result.json` và cố nhắc người dùng bằng hộp thoại hệ thống hoặc
+thông báo trên màn hình. Trên macOS, bản fork hiện hộp thông báo bằng `CFUserNotificationDisplayNotice`, không chạy
+`osascript` (gate `macos-no-admin-prompt`). Trên Linux, thông báo cần Zenity hoặc `notify-send`. Khi chạy trực tiếp
+PKG hoặc DEB, trình cài của hệ thống xử lý lỗi. Không thể chỉ khôi phục EXE để quay lui dịch vụ, thư viện phụ thuộc
+hoặc di chuyển cấu hình.
 
 ```sh
 xmake b update_checker_test version_checker_test

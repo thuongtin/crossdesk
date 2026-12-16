@@ -74,6 +74,15 @@ LINUX_RUNTIME_DEPENDS = (
     "libxkbcommon0", "libxkbcommon-x11-0", "libx11-xcb1", "libfontconfig1", "libegl1",
     "libwayland-client0", "libwayland-cursor0", "libwayland-egl1", "zlib1g", "ca-certificates",
 )
+# Updater Linux (VerifiedInstallation trong update_platform.cpp) chỉ cập nhật bản cài mà
+# `dpkg --verify` không thấy khác biệt và có checksum trong md5sums cho launcher, app, helper và
+# runtime Slint. Gói không có DEBIAN/md5sums (upstream v1.7.12 và các bản fork trước) thì mọi lần
+# cập nhật đều dừng ở bước "cần cài lại", nên gate đòi md5sums khớp từng tệp thường của gói.
+LINUX_CHECKSUMMED = (
+    "usr/bin/crossdesk", "usr/lib/crossdesk/crossdesk-bin", "usr/lib/crossdesk/crossdesk_updater",
+    SLINT_RUNTIME_PATH,
+)
+MD5SUMS_LINE = re.compile(r"([0-9a-f]{32})  (\S.*)")
 # Script trong phần Scripts của gói macOS mà pkg_*.sh ghi ra: postinstall gọi update_helper_install
 # để cài helper và trình gỡ cài; thiếu một trong ba thì gói vẫn mang helper nhưng không đăng ký nó.
 PKG_SCRIPTS = ("postinstall", "update_helper_install", "uninstall")
@@ -160,6 +169,39 @@ def check_slint_runtime(label, data):
         problems.append(f"{label}: does not load the system {SYSTEM_FONTCONFIG}")
     if PRIVATE_FONTCONFIG_PREFIX.encode("ascii") in data:
         problems.append(f"{label}: links a private fontconfig that reads fonts.conf from the build machine")
+    return problems
+
+
+def check_deb_md5sums(label, md5sums, digests):
+    """Trả về lỗi khi DEBIAN/md5sums không khớp đúng từng tệp thường (tên tương đối, MD5) của gói.
+
+    md5sums là None khi gói không có tệp này. Updater tìm từng tệp bằng chuỗi "  <đường dẫn>\\n",
+    nên dòng cuối cũng phải kết thúc bằng xuống dòng.
+    """
+    if md5sums is None:
+        return [f"{label}: DEBIAN/md5sums is missing, so the updater can never verify the installation"]
+    problems = []
+    listed = {}
+    for number, line in enumerate(md5sums.split("\n")[:-1], 1):
+        match = MD5SUMS_LINE.fullmatch(line)
+        if match is None:
+            problems.append(f"{label}: md5sums line {number} is not '<md5>  <path>'")
+        elif match.group(2) in listed:
+            problems.append(f"{label}: md5sums lists {match.group(2)} twice")
+        else:
+            listed[match.group(2)] = match.group(1)
+    if md5sums and not md5sums.endswith("\n"):
+        problems.append(f"{label}: md5sums does not end with a newline, so its last file is never found")
+    for name in sorted(digests):
+        if name not in listed:
+            problems.append(f"{label}: md5sums has no checksum for {name}")
+        elif listed[name] != digests[name]:
+            problems.append(f"{label}: md5sums checksum of {name} does not match the packaged file")
+    for name in sorted(listed.keys() - digests.keys()):
+        problems.append(f"{label}: md5sums lists {name}, which the package does not hold as a file")
+    for name in LINUX_CHECKSUMMED:
+        if name not in listed:
+            problems.append(f"{label}: md5sums must cover {name}, which the updater verifies")
     return problems
 
 
@@ -407,12 +449,20 @@ def read_tar_member(members, prefix, package):
     return tarfile.open(fileobj=io.BytesIO(decompress(name, members[name])), mode="r:")
 
 
-def linux_control(members, package):
+def control_member(members, package, name):
+    """Nội dung tệp `name` trong control.tar của gói, hoặc None khi gói không có tệp đó."""
     with read_tar_member(members, "control.tar", package) as archive:
         for member in archive:
-            if member.isreg() and member.name.lstrip("./") == "control":
+            if member.isreg() and member.name.lstrip("./") == name:
                 return archive.extractfile(member).read().decode("utf-8")
-    raise ValueError(f"{package.name}: control file is missing")
+    return None
+
+
+def linux_control(members, package):
+    control = control_member(members, package, "control")
+    if control is None:
+        raise ValueError(f"{package.name}: control file is missing")
+    return control
 
 
 def linux_binaries(package):
@@ -424,16 +474,20 @@ def linux_binaries(package):
     }
     found = []
     slint_runtime = None
+    digests = {}
     with read_tar_member(members, "data.tar", package) as archive:
         for member in archive:
             name = member.name.lstrip("./") if member.name.startswith("./") else member.name
             if not member.isreg():
                 continue
+            data = archive.extractfile(member).read()
+            digests[name] = hashlib.md5(data).hexdigest()
             if name in wanted:
-                extracted = archive.extractfile(member)
-                found.append((f"{package.name}:{name.rsplit('/', 1)[-1]}", extracted.read(), wanted[name]))
+                found.append((f"{package.name}:{name.rsplit('/', 1)[-1]}", data, wanted[name]))
             elif name == SLINT_RUNTIME_PATH:
-                slint_runtime = archive.extractfile(member).read()
+                slint_runtime = data
+    problems.extend(check_deb_md5sums(f"{package.name}:md5sums", control_member(members, package, "md5sums"),
+                                      digests))
     if len(found) != len(wanted):
         raise ValueError(f"{package.name}: crossdesk-bin or crossdesk_updater is missing")
     if slint_runtime is None:

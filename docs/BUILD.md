@@ -220,7 +220,7 @@ nếu không có thư viện này vẫn dùng được ghi hình X11 (và DRM n�
 --USE_DRM=true/false: Bật ghi hình DRM trên Linux, mặc định tắt
 --CROSSDESK_PORTABLE=true/false: Biên dịch bản portable, mặc định tắt
 --CROSSDESK_VERSION=xxx: Chỉ định phiên bản CrossDesk
---CROSSDESK_UPDATE_PUBLIC_KEY=xxx: Khóa công khai Ed25519 tùy chọn để xác minh chữ ký cập nhật, 64 ký tự thập lục phân viết thường; mặc định rỗng, không bật tự cài bản cập nhật
+--CROSSDESK_UPDATE_PUBLIC_KEY=xxx: Khóa công khai Ed25519 tùy chọn để xác minh chữ ký cập nhật, 64 ký tự thập lục phân viết thường; mặc định rỗng, không bật cập nhật trong ứng dụng
 --MINIRTC_ENABLE_AOM=true/false: Biên dịch backend libaom tùy chọn, mặc định tắt; AV1 dự phòng bằng phần mềm dùng SVT-AV1 / dav1d
 
 # Ví dụ
@@ -237,9 +237,9 @@ xmake r crossdesk
 
 ### Khóa công khai cập nhật (tùy chọn)
 
-`CROSSDESK_UPDATE_PUBLIC_KEY` được nhúng vào ứng dụng máy tính khi biên dịch để xác minh chữ ký Ed25519 của manifest cập nhật. Khi tự biên dịch có thể bỏ qua: chương trình vẫn biên dịch, chạy và kiểm tra phiên bản mới bình thường, nhưng chỉ cung cấp liên kết tải thủ công, không tự cài trong ứng dụng.
+`CROSSDESK_UPDATE_PUBLIC_KEY` được nhúng vào ứng dụng máy tính khi biên dịch để xác minh chữ ký Ed25519 của manifest cập nhật. Khi tự biên dịch có thể bỏ qua: chương trình vẫn biên dịch, chạy và kiểm tra phiên bản mới bình thường, nhưng chỉ cung cấp liên kết tải thủ công.
 
-Nếu cần tự cài bản cập nhật trong ứng dụng, thêm tham số này vào lệnh cấu hình `xmake f` của nền tảng tương ứng rồi biên dịch. Ví dụ, sau khi cấu hình nền tảng, thực hiện (thay chỗ giữ chỗ bằng khóa công khai thực tế):
+Nếu cần bật cập nhật trong ứng dụng, thêm tham số này vào lệnh cấu hình `xmake f` của nền tảng tương ứng rồi biên dịch. Ví dụ, sau khi cấu hình nền tảng, thực hiện (thay chỗ giữ chỗ bằng khóa công khai thực tế):
 
 ```sh
 xmake f --CROSSDESK_UPDATE_PUBLIC_KEY="<khóa-công-khai-64-ký-tự-thập-lục-phân-viết-thường>"

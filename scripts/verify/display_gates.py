@@ -10,9 +10,11 @@ Lớp 21 (màn hình HDR ra hình bạc màu): phép quy đổi màu và shader 
 tĩnh `hdr-capture-wiring` giữ ba đường chụp màn hình (DXGI, WGC, màn hình bảo mật) đều đi qua phép quy đổi đó
 khi màn hình là HDR, và chỉ khi đó, để đường SDR không đổi.
 
-Lớp 22 (tab một đằng, hình một nẻo): quyết định nằm trong `gui/runtime/display_switch.h` và có test mô phỏng
-(`display_switch_test`). Cổng tĩnh `display-switch-wiring` giữ phần nối dây: thời điểm của từng màn hình được ghi
-khi nhận khung, yêu cầu đã gửi được báo cho tracker, và đi theo host không bao giờ gửi gì cho host.
+Lớp 22 (tab một đằng, hình một nẻo): quyết định nằm trong `gui/runtime/display_window_frames.cpp` (bộ định tuyến
+khung của upstream) và `gui/runtime/display_switch.h`, có test mô phỏng (`display_switch_test`). Cổng tĩnh
+`display-switch-wiring` giữ phần nối dây: mọi khung đi qua bộ định tuyến, yêu cầu đã gửi được báo cho nó, tab đổi
+theo khung của ảnh chính ở mỗi nhịp UI, đi theo host không bao giờ gửi gì cho host, và thời gian xả sau cửa sổ
+riêng cuối cùng tính theo RTT của chính kết nối.
 
 Lớp 25 ("Match my screen" chọn sai chế độ, hoặc để màn hình của host kẹt ở chế độ của một phiên đã mất): phần
 chọn chế độ, bản ghi khôi phục và phần nhớ công tắc có test C++ (`match_screen_test`, `display_restore_record_test`,
@@ -60,33 +62,39 @@ def gate_session_viewport_wiring(context):
 
 
 MEDIA_CALLBACKS = "apps/desktop/src/gui/runtime/peer_media_callbacks.cpp"
+# Khối trong SyncDisplayWindows đổi tab theo khung mà DisplayWindowFrames vừa nhận cho ảnh chính.
+FOLLOW_BLOCK = (r"const auto selection = session\.display_windows_\.Poll\(now\);\s*"
+                r"if \(session\.selected_display_ != selection\.current\) \{")
 DISPLAY_SWITCH_WIRING = {
     MEDIA_CALLBACKS: [
-        ("frames that did not go to a detached window say which display the host shows, and when",
-         r"const int main_display = to_window \? -1 : auto_resume::StreamDisplayIndex\(source\);\s*"
-         r"if \(main_display >= 0 && main_display < int\(props->display_frame_at_\.size\(\)\)\)\s*"
-         r"props->display_frame_at_\[main_display\] = auto_resume::NowMs\(\);\s*"
-         r"if \(!to_window\) props->host_display_ = auto_resume::StreamDisplayIndex\(source\);"),
+        ("every frame goes through the router, and only frames of the main view say which display the host shows",
+         r"const int selected = props->display_windows_\.Deliver\(source, \*video_frame\);\s*"
+         r"if \(selected < 0\) return;\s*props->received_display_ = selected;\s*(?://[^\n]*\s*)*"
+         r"props->host_display_ = auto_resume::StreamDisplayIndex\(source\);"),
+    ],
+    "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp": [
+        ("the router knows how many displays the host has",
+         r"props->display_windows_\.SetDisplayCount\(props->display_info_list_\.size\(\)\);"),
     ],
     GUI_APPLICATION: [
-        ("a switch that was sent to the host starts its timeout",
-         r"view\.display_switch\.Requested\(auto_resume::NowMs\(\)\);\s*SelectStreamDisplay\(view, slot\);"),
-        ("the tabs follow the host on every UI tick",
-         r"if \(restore_display\.follow >= 0\) SelectStreamDisplay\(view, restore_display\.follow\);\s*"
-         r"FollowHostDisplay\(view, int\(display_info\.size\(\)\)\);"),
+        ("a switch that was sent to the host is a wish of this viewer and waits for its frames",
+         r"view\.requested_displays\.push_back\(slot\);\s*props->display_windows_\.Request\(slot\);"),
+        ("the tabs follow the frames of the host on every UI tick",
+         FOLLOW_BLOCK + r"(?:(?!\n  \})[\s\S])*?\n    session\.selected_display_ = selection\.current;\s*"
+         r"view\.resolution_choices = \{\};"),
         ("following the host only changes this viewer (two viewers would fight over the display)",
-         r"void GuiApplication::FollowHostDisplay\((?:(?!\n\}|SwitchStreamDisplay|MiniRtcSend)[\s\S])*"
-         r"\n  SelectStreamDisplay\(view, shown\);\n\}"),
-        ("a hidden main view next to detached windows is not judged",
-         r"if \(!view\.display_windows\.empty\(\) && !view\.Visible\(\)\) return view\.display_switch\.Hold\(\);"),
+         FOLLOW_BLOCK + r"(?:(?!\n  \}|SwitchStreamDisplay|MiniRtcSend|SendDisplayResolutionRequest)[\s\S])*\n  \}\n"),
         ("the main view keeps its own stream next to detached windows, also when all of them are minimized",
          r"requested = display_switch::Subscriptions\(std::move\(requested\), !view\.display_windows\.empty\(\), selected,\s*"
          r"std::min\(int\(count\), int\(kMaxResolutionDisplays\)\), view\.Visible\(\)\);"),
-        ("a new subscription restarts the wait",
-         r"view\.subscribed_displays = std::move\(requested\);\s*view\.display_switch\.Hold\(\);"),
+        ("a closed display window stops taking the frames of its display",
+         r"display\.Hide\(\);\s*session\.display_windows_\.Close\(slot\);"),
+        ("the main view follows the host again only after the frames of the last window drained on this link",
+         r"if \(view\.display_windows\.empty\(\) && view\.subscribed_displays\.empty\(\)\) \{\s*"
+         r"const auto rtt = session\.net_traffic_stats_\.SmoothedRttMs\(\);\s*"
+         r"session\.display_windows_\.Unsubscribed\(std::chrono::milliseconds\(rtt \? int64_t\(\*rtt\) : 0\)\);"),
     ],
 }
-
 
 def wiring_problems(context, wiring):
     problems = []
@@ -99,6 +107,72 @@ def wiring_problems(context, wiring):
 @gate("display-switch-wiring", 22)
 def gate_display_switch_wiring(context):
     return wiring_problems(context, DISPLAY_SWITCH_WIRING)
+
+
+# Phía host khi nhiều controller xem các màn hình khác nhau: phần quyết định nằm trong
+# `gui/runtime/controller_display_routing.h` và có test `controller_display_routing_test`; cổng này giữ chỗ host
+# thật sự dùng nó. Không có nó thì người đang xem màn hình khác đứng hình khi Windows khóa, khi màn hình của họ
+# bị rút, hoặc khi chế độ riêng tư của Windows tạm ẩn màn hình thật. Host không đổi lựa chọn của ai: đổi thì
+# phía người xem bỏ khung của màn hình mới khi đang mở cửa sổ riêng (DisplayWindowFrames), và chế độ riêng tư
+# xoá mất lựa chọn của họ.
+DEVICE_MANAGER = "apps/desktop/src/gui/features/devices/session_device_manager.cpp"
+DISPLAY_ROUTING_WIRING = {
+    DEVICE_MANAGER: [
+        ("the host knows whether the main feed currently carries the lock screen",
+         r"secure_desktop_published_ = from_secure_desktop;"),
+        ("the main feed reaches every view while the host is locked or its display cannot be captured",
+         r"deliveries = controller_display_routing::PrimaryDeliveries\(\s*"
+         r"owner_\.controller_displays_, slot, from_secure_desktop, stream_count,\s*"
+         r"\[capturable\]\(int display\) \{ return controller_display_routing::Capturable\(capturable, display\); \}\);"),
+        ("each view receives the frame on its own stream",
+         r"PeerSendVideoFrameToPeer\(peer, output, target_stream\.c_str\(\),"),
+        ("a view whose source changes gets a fresh key frame",
+         r"const uint64_t capturable = capturable_displays_\.load\(\);\s*"
+         r"const bool source_changed = [^;]*capturable != last_capturable_displays_ \|\|"),
+        ("the change is noticed once, by the frame that is sent",
+         r"const bool request_keyframe = capture_restart_pending_\.exchange\(false\) \|\| source_changed;\s*"
+         r"last_frame_from_secure_desktop_ = from_secure_desktop;\s*last_capturable_displays_ = capturable;"),
+        ("which displays can be captured is refreshed before captures are updated, on every tick",
+         r"RefreshCapturableDisplays\(\);\s*UpdateDisplayCaptures\(\);"),
+    ],
+    "apps/desktop/src/gui/features/devices/display_window_capture.cpp": [
+        ("a display is judged the same way as when its own capture is dropped",
+         r"if \(physical && slot < displays\.size\(\) && displays\[slot\]\.handle && displays\[slot\]\.width > 0 &&\s*"
+         r"displays\[slot\]\.height > 0\)\s*continue;"),
+        ("Windows privacy mode and the lock screen stop every separate capture",
+         r"const bool physical = !owner_\.DeferDisplayPublication\(\) && PhysicalDisplayCaptureAvailable\(\);"),
+        ("the capture and input threads see the result",
+         r"if \(capturable_displays_\.exchange\(capturable\) != capturable\)"),
+        ("the input thread reads the same result",
+         r"return controller_display_routing::Capturable\(capturable_displays_\.load\(\), slot\);"),
+    ],
+    "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp": [
+        ("input aims at the main feed that a view shows in place of its display",
+         r"const auto shown_display = \[this\]\(int slot\) \{\s*"
+         r"return controller_display_routing::PointerDisplay\(\s*"
+         r"slot, selected_display_\.load\(\), devices_\.PublishingSecureDesktop\(\),\s*"
+         r"\[this\]\(int other\) \{ return devices_\.DisplayCapturable\(other\); \}\);\s*\};"),
+        ("native touch lands on the display the view shows",
+         r"return devices_\.ApplyTouch\(remote_id, remote_action, display, shown_display\(display\)\);"),
+        ("the pointer lands on the display the view shows",
+         r"if \(remote_action\.type == ControlType::mouse\) display = shown_display\(display\);"),
+    ],
+}
+# Khung chạm mang ID màn hình người xem đã chọn: kiểm ID theo màn hình đó, rồi đặt chạm theo kích thước của màn hình
+# đang hiện trong ảnh của họ.
+DISPLAY_ROUTING_WIRING[DEVICE_MANAGER] += [
+    ("a touch frame is checked against the display the viewer picked",
+     r"display != action\.touch_display\) return InputOutcome::ignored;"),
+    ("a touch is placed on the display that receives it",
+     r"if \(target < 0 \|\| size_t\(target\) >= displays\.size\(\) \|\|\s*"
+     r"displays\[target\]\.width <= 0 \|\| displays\[target\]\.height <= 0\) return InputOutcome::ignored;\s*"
+     r"return touch_\.Apply\(\*mouse_controller_, id, displays\[target\], action\.contacts\);"),
+]
+
+
+@gate("display-routing-wiring", 22)
+def gate_display_routing_wiring(context):
+    return wiring_problems(context, DISPLAY_ROUTING_WIRING)
 
 
 RESOLUTION_RUNTIME = "apps/desktop/src/gui/runtime/display_resolution_runtime.cpp"
@@ -119,8 +193,11 @@ MATCH_SCREEN_WIRING = {
          r"else\s*windowless\.push_back\(session\);[\s\S]*?"
          r"for \(const auto& session : windowless\) RequestMatchScreen\(\*session, \{\}\);\n\}"),
         ("a tab that followed the host is not a wish of this user",
-         r"std::lock_guard lock\(props->display_resolution_mutex_\);\s*"
-         r"props->screen_matcher_\.Follow\(shown\);\s*\}\s*SelectStreamDisplay\(view, shown\);"),
+         r"std::ranges::find\(view\.requested_displays, selection\.current\) == view\.requested_displays\.end\(\)\) \{"
+         r"(?:\s*//[^\n]*)*\s*LOG_INFO\([^\n]*\n\s*std::lock_guard lock\(session\.display_resolution_mutex_\);\s*"
+         r"session\.screen_matcher_\.Follow\(selection\.current\);"),
+        ("a switch of this user stays its wish until the host shows it or gives up",
+         r"\n  if \(selection\.pending < 0\) view\.requested_displays\.clear\(\);"),
         ("picking a fixed resolution turns the switch off and keeps the picked mode",
          r"view\.window->invoke_save_match_screen\(false\);\s*"
          r"KeepPickedResolution\(props->device_preference_key_, view\.resolution_choices\.display_key\);"),
