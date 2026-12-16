@@ -124,6 +124,24 @@ Giữ riêng, có lý do (vẫn chỉ đọc token):
 | R1 | Cửa sổ máy chủ (đang bị điều khiển) | `SessionButton` bo 4px và 7px, 9 màu riêng | PR B: `PostcardButton`, màu từ token |
 | T1 | Thanh tiêu đề Linux | Nút tiêu đề bo 12px | Giữ có chủ đích: theo GNOME Adwaita cho giống thanh tiêu đề gốc; giá trị nằm trong allowlist kèm lý do |
 
+### Cửa sổ lớn hơn màn hình nhỏ
+
+Lỗi có sẵn từ trước các PR giao diện: DeskHub khôi phục kích thước đã lưu (ví dụ client 960x650 ở scale 1, 1920x1300 ở scale 2) mà không đối chiếu với màn hình hiện tại, nên trên 1280x720, 1366x768 hay 1440x900 ở 2x cửa sổ cao hơn vùng làm việc và thanh dưới bị taskbar hay dock che. Cùng loại lỗi có ở mọi cửa sổ có kích thước cố định. Quy tắc chung, đúng cho macOS, Windows và Linux:
+
+- Vùng làm việc là vùng của màn hình nơi cửa sổ mở, trừ thanh menu, taskbar và dock (`SDL_GetDisplayUsableBounds`). Khung gốc của hệ điều hành (thanh tiêu đề macOS, khung Windows, decoration Wayland) được trừ trước khi tính chỗ cho client.
+- Vị trí và kích thước được đặt bằng một hàm thuần `window_geometry::PlaceWindow`: kích thước đã lưu lớn hơn vùng làm việc bị thu lại (không xuống dưới mức tối thiểu của cửa sổ), cửa sổ nằm một phần ngoài màn hình được kéo trọn vào trong, cửa sổ nằm trên màn hình đã rút được căn giữa màn hình dự phòng.
+- Nội dung không co được thì co theo tỷ lệ hoặc cuộn: cửa sổ kết nối và DeskHub thu nhỏ cả canvas theo `fit-scale` (sàn 0.25, đủ cho 1280x720 ở 200%); trình duyệt tệp bọc bố cục 760x500 trong `ScrollView`.
+
+| # | Cửa sổ | Lệch | Sửa |
+| --- | --- | --- | --- |
+| Z1 | DeskHub | Kích thước đã lưu và mặc định 960x720 không kẹp; tối thiểu 640x448 không co; vị trí cũ có thể nằm ngoài màn hình | Khôi phục qua `PlaceWindow` trước khi hiện; canvas tối thiểu co theo `fit-scale`; khi đổi màn hình hay scale thì kẹp lại |
+| Z2 | Cửa sổ kết nối | `fit-scale` dừng ở 0.5 nên vẫn tràn ở 1280x720 200%; lần mở đầu theo vị trí mặc định của hệ điều hành | Sàn 0.25; lần mở đầu căn giữa vùng làm việc của màn hình chính |
+| Z3 | Cửa sổ phiên (stream) | Mặc định 1280x(720 + thanh tiêu đề), tối thiểu 640x360 không theo màn hình trên macOS và Linux | `work-area-width`/`work-area-height` giới hạn min và preferred; mở trên màn hình của cửa sổ chính qua `PlaceWindow` |
+| Z4 | Cửa sổ màn hình phụ | Mở theo vị trí mặc định, không kẹp | Định vị và kẹp như cửa sổ phiên |
+| Z5 | Trình duyệt tệp | Tối thiểu 760x500, căn giữa không kẹp | Kẹp theo vùng làm việc, nội dung cuộn được |
+
+Thông báo, hộp thoại và popup nằm trong cửa sổ cha nên theo cửa sổ đó. Trên Wayland hệ điều hành không cho đặt vị trí, chỉ kích thước được kẹp.
+
 ## Kiểm tra máy
 
 - `slint-tokens` (`scripts/verify/slint_tokens_gate.py`): chặn màu, bán kính, độ dày viền, cỡ chữ và khoảng cách viết cứng ngoài `design_tokens.slint`. Trên `origin/mcp` gate FAIL vì chưa có module token; khi thêm module token và một allowlist chưa có dòng `pending`, nó liệt kê đủ 1243 chỗ. Sau PR B gate PASS với 23 dòng `allow` và không còn dòng `pending`.
@@ -131,4 +149,6 @@ Giữ riêng, có lý do (vẫn chỉ đọc token):
 - `slint-layout`: `slint_component_probe.h` đo `PostcardSwitch` trên ảnh render của Settings (track 36x20px, thumb 14px, lề 3px mọi phía, thumb nằm đúng phía theo trạng thái) ở ba trạng thái bật, tắt và khoá trong phiên, và đo `PostcardCheckbox` trong hộp thoại kết nối là ô vuông 18px.
 - `slint-layout`: `slint_main_window_layout_test` đặt cùng một chuỗi cho Recent Devices và This device rồi so bề rộng nét chữ, để hai tiêu đề mục luôn cùng cỡ ở mọi ngôn ngữ và cấu hình màn hình (M16), và so hàng trên, hàng dưới của khối nét chữ để hai tiêu đề nằm trên cùng một đường giữa (M17).
 - `slint-layout`: `slint_settings_layout_test` kiểm nút trong hàng Settings cao `ControlSize.compact`, nằm gọn và căn giữa trong hàng, nhãn hiển thị có trong tên trình đọc màn hình; `slint_password_dialog_layout_test` kiểm hộp thoại kết nối giữ một lưới, che mật khẩu, xử lý Enter và Esc.
+- `cpp/window_fit_scale_test`: thuộc tính trên 6 nền tảng giả lập (macOS, Windows, X11, Wayland, có và không có thanh tiêu đề tự vẽ) x 13 cỡ màn hình x scale 1, 1.25, 1.5, 2 x kích thước đã lưu x vị trí đã lưu, cùng các trường hợp nhiều màn hình: cửa sổ đặt xong luôn nằm trọn trong vùng làm việc, không nhỏ hơn mức tối thiểu khi còn chỗ, giữ nguyên khi đã vừa (Z1 đến Z5).
+- `slint-layout`: `slint_popup_render_test` kiểm canvas DeskHub co theo `fit-scale`, min và preferred mà cửa sổ phiên, cửa sổ màn hình phụ và trình duyệt tệp gửi cho hệ điều hành không vượt vùng làm việc, và trình duyệt tệp nhỏ hơn bố cục cuộn được theo cả hai chiều.
 - Những gì chưa kiểm được bằng máy: xem mục "Chưa phủ" trong [VERIFY.md](VERIFY.md).

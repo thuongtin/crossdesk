@@ -97,6 +97,7 @@ SESSION_RETURN_POLICY = "apps/desktop/src/platform/windows/gui/session_return_po
 CONNECTION_PROMPT = "apps/desktop/src/gui/ui/connection_prompt_dialog.slint"
 PASSWORD_INPUT = "apps/desktop/src/gui/ui/password_input.slint"
 MAIN_WINDOW = "apps/desktop/src/gui/ui/main_window.slint"
+FILE_BROWSER_WINDOW = "apps/desktop/src/gui/ui/file_browser.slint"
 UI_THEME_HEADER = "apps/desktop/src/gui/ui/ui_theme.h"
 UI_THEME_SLINT = "apps/desktop/src/gui/ui/ui_theme.slint"
 THEME_PREFERENCE = "apps/desktop/src/config_center/theme_preference.h"
@@ -1178,12 +1179,26 @@ SCENARIOS = [
               "std::min(usable_width / design_width,\n               usable_height / design_height)")], None),
     ("cpp/window_fit_scale_test", 4, "fit scale allowed above 1 on large screens",
      [replace(WINDOW_GEOMETRY, "return std::clamp(fit, min_scale, 1.0f);", "return std::max(fit, min_scale);")], None),
-    ("cpp/window_fit_scale_test", 4, "saved logical position divided by scale on macOS (pre-v1.7.10 physical units)",
-     [replace(WINDOW_GEOMETRY, "const float desktop_scale = desktop_in_points ? 1.0f : scale;",
-              "const float desktop_scale = desktop_in_points ? 1.0f / scale : scale;")], None),
-    ("cpp/window_fit_scale_test", 4, "saved logical position used as raw pixels on Windows/Linux",
-     [replace(WINDOW_GEOMETRY, "const float desktop_scale = desktop_in_points ? 1.0f : scale;",
-              "const float desktop_scale = desktop_in_points ? 1.0f : 1.0f;")], None),
+    ("cpp/window_fit_scale_test", 4, "saved logical position scaled on the macOS point desktop (doubled at 2x)",
+     [replace(WINDOW_GEOMETRY, "if (desktop_in_points) return 1.0f;",
+              "if (desktop_in_points && logical_scale < 0.0f) return 1.0f;")], None),
+    ("cpp/window_fit_scale_test", 4, "Wayland point desktop multiplied by the window scale",
+     [replace(WINDOW_GEOMETRY, "const float scale = logical_scale / pixel_density;",
+              "const float scale = logical_scale;")], None),
+    ("cpp/window_fit_scale_test", 4, "fit-scale floor kept at 0.5 (window cut off at 1280x720 200%)",
+     [replace(WINDOW_GEOMETRY, "inline constexpr float kMinFitScale = 0.25f;",
+              "inline constexpr float kMinFitScale = 0.5f;")], None),
+    ("cpp/window_fit_scale_test", 4, "saved DeskHub size larger than the work area restored unclamped",
+     [replace(WINDOW_GEOMETRY, "if (requested * scale <= available + kEpsilon) return requested;",
+              "if (requested * scale <= available + kEpsilon || true) return requested;")], None),
+    ("cpp/window_fit_scale_test", 4, "window restored half off-screen left where it was",
+     [replace(WINDOW_GEOMETRY, "        std::clamp(std::round(request.position->x * scale), min_x, max_x),\n"
+              "        std::clamp(std::round(request.position->y * scale), min_y, max_y)};",
+              "        std::round(request.position->x * scale),\n"
+              "        std::round(request.position->y * scale)};")], None),
+    ("cpp/window_fit_scale_test", 4, "window saved on a removed display restored off every screen",
+     [replace(WINDOW_GEOMETRY, "const bool keep_anchor = chosen.has_value();",
+              "const bool keep_anchor = request.position.has_value();")], None),
     ("slint-tokens", 4, "PostcardButton background written as a hex color instead of Palette.canvas",
      [replace(POSTCARD_BUTTON, "    in property <color> normal-background: Palette.canvas;\n",
               "    in property <color> normal-background: #faf6ec;\n")], None),
@@ -1270,6 +1285,25 @@ SCENARIOS = [
     ("slint-layout", 4, "connection status hidden behind a held frame while the session resumes (2026-12-14 smoke)",
      [replace(STREAM_WINDOW, "warning-text: root.has-frame && root.status-text != \"\" ? root.status-text\n"
               "        : root.disconnect-lock-pending", "warning-text: root.disconnect-lock-pending")], None),
+    ("slint-layout", 4, "DeskHub minimum size not scaled by fit-scale (window taller than a small screen)",
+     [replace(MAIN_WINDOW, "out property <length> minimum-window-height: root.canvas-height * root.fit-scale;",
+              "out property <length> minimum-window-height:\n"
+              "        root.gallery-mode ? root.canvas-height : root.canvas-height * root.fit-scale;")], None),
+    ("slint-layout", 4, "session window minimum width ignores the work area (wider than a small screen)",
+     [replace(STREAM_WINDOW, "min-width: root.work-area-width > 0 ? min(640px, root.work-area-width) : 640px;",
+              "min-width: 640px;")], None),
+    ("slint-layout", 4, "display window preferred height ignores the work area",
+     [replace(STREAM_WINDOW, "preferred-height: root.work-area-height > 0\n"
+              "        ? min(540px + root.titlebar-height, root.work-area-height)\n"
+              "        : 540px + root.titlebar-height;",
+              "preferred-height: 540px + root.titlebar-height;")], None),
+    ("slint-layout", 4, "file browser minimum height ignores the work area",
+     [replace(FILE_BROWSER_WINDOW,
+              "min-height: root.work-area-height > 0 ? min(500px, root.work-area-height) : 500px;",
+              "min-height: 500px;")], None),
+    ("slint-layout", 4, "file browser cuts off its bottom controls instead of scrolling on a small screen",
+     [replace(FILE_BROWSER_WINDOW, "content-height: max(self.visible-height, 500px);",
+              "content-height: self.visible-height;")], None),
     ("slint-layout", 4, "Esc no longer cancels the password prompt",
      [replace(CONNECTION_PROMPT, "if root.show-cancel { root.cancel(); } else if root.show-acknowledge",
               "if root.show-acknowledge")], None),

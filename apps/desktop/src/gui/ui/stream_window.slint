@@ -909,10 +909,19 @@ export component DisplayWindow inherits Window {
     forward-focus: input;
     title: root.display-title;
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
-    preferred-width: 960px;
-    preferred-height: 540px + root.titlebar-height;
-    min-width: 240px;
-    min-height: 135px + root.titlebar-height;
+    // Do fork sở hữu: vùng client lớn nhất trên vùng làm việc (trừ menu bar,
+    // taskbar, dock) của màn hình nơi cửa sổ mở, do phía host đặt; 0 là chưa
+    // biết. Min và preferred không vượt quá nó nên cửa sổ không lớn hơn màn hình.
+    in property <length> work-area-width: 0px;
+    in property <length> work-area-height: 0px;
+    preferred-width: root.work-area-width > 0 ? min(960px, root.work-area-width) : 960px;
+    preferred-height: root.work-area-height > 0
+        ? min(540px + root.titlebar-height, root.work-area-height)
+        : 540px + root.titlebar-height;
+    min-width: root.work-area-width > 0 ? min(240px, root.work-area-width) : 240px;
+    min-height: root.work-area-height > 0
+        ? min(135px + root.titlebar-height, root.work-area-height)
+        : 135px + root.titlebar-height;
     no-frame: root.custom-titlebar || (root.windows-titlebar && WindowsTitlebarTheme.native-buttons);
     background: root.native-video-enabled || root.custom-titlebar || root.windows-titlebar ? transparent : Palette.video-backdrop;
     Rectangle {
@@ -1008,10 +1017,19 @@ export component StreamWindow inherits Window {
     in property <string> session-title: "CrossDesk";
     title: root.session-title;
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
-    preferred-width: 1280px;
-    preferred-height: 720px + root.titlebar-height;
-    min-width: 640px;
-    min-height: 360px + root.titlebar-height;
+    // Do fork sở hữu: vùng client lớn nhất trên vùng làm việc (trừ menu bar,
+    // taskbar, dock) của màn hình nơi cửa sổ mở, do phía host đặt; 0 là chưa
+    // biết. Min và preferred không vượt quá nó nên cửa sổ không lớn hơn màn hình.
+    in property <length> work-area-width: 0px;
+    in property <length> work-area-height: 0px;
+    preferred-width: root.work-area-width > 0 ? min(1280px, root.work-area-width) : 1280px;
+    preferred-height: root.work-area-height > 0
+        ? min(720px + root.titlebar-height, root.work-area-height)
+        : 720px + root.titlebar-height;
+    min-width: root.work-area-width > 0 ? min(640px, root.work-area-width) : 640px;
+    min-height: root.work-area-height > 0
+        ? min(360px + root.titlebar-height, root.work-area-height)
+        : 360px + root.titlebar-height;
     no-frame: root.custom-titlebar || (root.windows-titlebar && WindowsTitlebarTheme.native-buttons);
     background: root.native-video-enabled || root.draws-caption ? transparent : Palette.video-backdrop;
     default-font-size: Type.body;

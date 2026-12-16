@@ -1104,33 +1104,70 @@ bool VerifyServerPanel(RenderTestPlatform& platform) {
                "Controlled-side file progress must resize the panel immediately");
 }
 
-// Do fork sở hữu: cửa sổ kết nối co theo fit-scale, còn tỷ lệ canvas suy ra
-// từ kích thước cửa sổ thật nên không có gì bị cắt.
+// Do fork sở hữu: cửa sổ kết nối và DeskHub co theo fit-scale, còn tỷ lệ canvas
+// suy ra từ kích thước cửa sổ thật nên không có gì bị cắt. 0.42 là tỷ lệ cửa sổ
+// kết nối cần ở 1280x720 200% (vùng làm việc 640x312), dưới sàn 0.5 cũ.
 bool VerifyMainWindowFitScale(RenderTestPlatform&) {
   auto main = CreateMainWindow();
   const float design_width = main->get_design_width();
   const float design_height = main->get_design_height();
   if (!Check(main->get_minimum_window_width() == design_width &&
                  main->get_minimum_window_height() == design_height &&
+                 main->get_canvas_width() == design_width &&
+                 main->get_canvas_height() == design_height &&
                  main->get_ui_scale() == 1.0f,
              "Default fit-scale must keep the design size")) return false;
-  const std::pair<float, float> cases[] = {{0.825f, 0.825f}, {0.5f, 0.5f}};
-  for (const auto& [fit, expected] : cases) {
+  const float fits[] = {0.825f, 0.5f, 0.42f};
+  for (const float fit : fits) {
     main->set_fit_scale(fit);
     main->window().set_size(slint::LogicalSize(
         {main->get_minimum_window_width(), main->get_minimum_window_height()}));
     main->show();
     if (!Check(std::fabs(main->get_minimum_window_width() - design_width * fit) < 0.5f &&
-                   std::fabs(main->get_ui_scale() - expected) < 0.01f &&
+                   std::fabs(main->get_minimum_window_height() - design_height * fit) < 0.5f &&
+                   std::fabs(main->get_ui_scale() - fit) < 0.01f &&
                    std::fabs(main->get_ui_width() - design_width) < 1.0f &&
                    std::fabs(main->get_ui_height() - design_height) < 1.0f,
                "Scaled window must expose the full design canvas")) return false;
   }
-  main->set_gallery_mode(true);
-  main->set_fit_scale(0.5f);
-  main->window().set_size(slint::LogicalSize({960.0f, 720.0f}));
-  return Check(main->get_ui_scale() == 1.0f && main->get_minimum_window_width() == 640.0f,
-               "DeskHub mode must ignore fit-scale");
+  main->hide();
+
+  // DeskHub: bố cục cần tối thiểu 640x448 (cộng thanh tiêu đề tự vẽ). Cửa sổ lớn
+  // hơn mức đó giữ tỷ lệ 1; màn hình nhỏ hơn thì canvas co theo fit-scale.
+  auto wall = CreateMainWindow();
+  wall->set_gallery_mode(true);
+  const float canvas_width = wall->get_canvas_width();
+  const float canvas_height = wall->get_canvas_height();
+  if (!Check(canvas_width == 640.0f && canvas_height >= 448.0f &&
+                 canvas_height <= 448.0f + 40.0f,
+             "DeskHub canvas must be 640x448 plus its titlebar")) return false;
+  wall->set_fit_scale(1.0f);
+  wall->window().set_size(slint::LogicalSize({960.0f, 720.0f}));
+  wall->show();
+  if (!Check(wall->get_ui_scale() == 1.0f &&
+                 wall->get_minimum_window_width() == canvas_width &&
+                 wall->get_minimum_window_height() == canvas_height,
+             "A large DeskHub window must stay unscaled")) return false;
+  // Màn hình thấp hơn canvas (ví dụ 1280x720 ở 150% có taskbar): fit-scale 0.82.
+  constexpr float kWallFit = 0.82f;
+  wall->set_fit_scale(kWallFit);
+  wall->window().set_size(slint::LogicalSize(
+      {wall->get_minimum_window_width(), wall->get_minimum_window_height()}));
+  if (!Check(std::fabs(wall->get_minimum_window_width() - canvas_width * kWallFit) < 0.5f &&
+                 std::fabs(wall->get_minimum_window_height() - canvas_height * kWallFit) < 0.5f &&
+                 std::fabs(wall->get_ui_scale() - kWallFit) < 0.01f &&
+                 std::fabs(wall->get_ui_width() - canvas_width) < 1.0f &&
+                 std::fabs(wall->get_ui_height() - canvas_height) < 1.0f,
+             "A DeskHub window on a small screen must scale its whole canvas")) return false;
+  // Rộng đủ nhưng thấp: chỉ chiều thiếu quyết định tỷ lệ, bố cục vẫn đủ 448.
+  wall->window().set_size(slint::LogicalSize({960.0f, canvas_height * kWallFit}));
+  const bool short_wall = Check(
+      std::fabs(wall->get_ui_scale() - kWallFit) < 0.01f &&
+          std::fabs(wall->get_ui_height() - canvas_height) < 1.0f &&
+          wall->get_ui_width() > 960.0f,
+      "A short DeskHub window must keep the full canvas height");
+  wall->hide();
+  return short_wall;
 }
 
 // Dòng link "GitHub Releases" trong hộp thoại cập nhật, theo toạ độ canvas thiết kế.
@@ -1316,6 +1353,97 @@ bool VerifyHeldFrameStatusNotice(RenderTestPlatform& platform) {
          Check(cleared, "The status notice must disappear once the session is connected") &&
          Check(single, "Without a frame the centered status must stay the only status text");
 }
+
+// Do fork sở hữu: cửa sổ phiên, cửa sổ màn hình phụ và trình duyệt tệp nhận vùng
+// làm việc của màn hình từ phía host (work-area-*). Min và preferred mà nền tảng
+// nhận được không được vượt vùng đó, nếu không hệ điều hành giữ cửa sổ lớn hơn
+// màn hình nhỏ. Chưa biết vùng làm việc (0) thì giữ nguyên kích thước thiết kế.
+template <typename Component>
+bool VerifyWorkAreaLimit(RenderTestPlatform& platform, const char* name) {
+  auto component = Component::create();
+  auto& screen = *platform.adapter;
+  component->window().set_size(slint::LogicalSize({1280, 720}));
+  component->show();
+  screen.Settle(2);
+  const auto design_min = screen.min_size;
+  const auto design_preferred = screen.preferred_size;
+  bool ok = Check(design_min && design_min->width >= 240.0f && design_min->height >= 135.0f &&
+                      design_preferred.width >= design_min->width &&
+                      design_preferred.height >= design_min->height,
+                  "A window without a work area must keep its design size");
+  // Vùng làm việc nhỏ hơn min thiết kế theo cả hai chiều, rồi chỉ theo một chiều.
+  const slint::LogicalSize areas[] = {slint::LogicalSize({200.0f, 120.0f}),
+                                      slint::LogicalSize({1920.0f, 300.0f}),
+                                      slint::LogicalSize({500.0f, 1080.0f})};
+  for (const auto& area : areas) {
+    component->set_work_area_width(area.width);
+    component->set_work_area_height(area.height);
+    screen.Settle(2);
+    const auto min = screen.min_size;
+    const auto preferred = screen.preferred_size;
+    if (!min || min->width > area.width + 0.5f || min->height > area.height + 0.5f ||
+        preferred.width > area.width + 0.5f || preferred.height > area.height + 0.5f) {
+      std::cerr << name << ": work area " << area.width << "x" << area.height
+                << " got min " << (min ? min->width : -1.0f) << "x"
+                << (min ? min->height : -1.0f) << " preferred " << preferred.width << "x"
+                << preferred.height << "\n";
+      ok = Check(false, "Window size constraints must fit the work area");
+    }
+  }
+  component->set_work_area_width(0.0f);
+  component->set_work_area_height(0.0f);
+  screen.Settle(2);
+  ok = Check(screen.min_size && design_min &&
+                 screen.min_size->width == design_min->width &&
+                 screen.min_size->height == design_min->height,
+             "Clearing the work area must restore the design minimum") && ok;
+  component->hide();
+  if (!ok) std::cerr << name << " failed the work-area limit\n";
+  return ok;
+}
+
+// Trình duyệt tệp cần tối thiểu 760x500 cho bố cục hai ngăn. Trên vùng làm việc
+// nhỏ hơn, cửa sổ bị thu lại và nội dung phải cuộn được để với tới mọi nút
+// (ví dụ nút gửi ở đáy); ở kích thước đủ lớn thì không có gì để cuộn.
+bool VerifyFileBrowserScroll(RenderTestPlatform& platform) {
+  auto browser = crossdesk::ui::FileBrowserWindow::create();
+  RegisterFixtureIcons(browser);
+  auto& screen = *platform.adapter;
+  browser->set_chinese(false);
+  browser->set_peer_name("Peer");
+  const auto scrolled = [&](float width, float height) {
+    browser->window().set_size(slint::LogicalSize({width, height}));
+    browser->show();
+    // Đặt con trỏ trên dòng tiêu đề, ngoài các danh sách tệp tự cuộn được; hiệu
+    // ứng hover (nếu có) xong trước khi lấy ảnh gốc.
+    const slint::LogicalPosition point({width / 2, 12.0f});
+    browser->window().dispatch_pointer_move_event(point);
+    screen.Settle();
+    const auto before = screen.Region(0, 0, int(width), int(height));
+    browser->window().dispatch_pointer_scroll_event(point, 0.0f, -240.0f);
+    screen.Settle();
+    const bool vertical = screen.Region(0, 0, int(width), int(height)) != before;
+    const auto middle = screen.Region(0, 0, int(width), int(height));
+    browser->window().dispatch_pointer_scroll_event(point, -240.0f, 0.0f);
+    screen.Settle();
+    const bool horizontal = screen.Region(0, 0, int(width), int(height)) != middle;
+    browser->hide();
+    return std::pair{vertical, horizontal};
+  };
+  const auto [small_vertical, small_horizontal] = scrolled(560.0f, 360.0f);
+  const auto [large_vertical, large_horizontal] = scrolled(900.0f, 620.0f);
+  return Check(small_vertical && small_horizontal,
+               "A file browser smaller than its layout must scroll to every control") &&
+         Check(!large_vertical && !large_horizontal,
+               "A file browser at its design size must not scroll");
+}
+
+bool VerifyWindowsFitWorkArea(RenderTestPlatform& platform) {
+  return VerifyWorkAreaLimit<crossdesk::ui::StreamWindow>(platform, "StreamWindow") &&
+         VerifyWorkAreaLimit<crossdesk::ui::DisplayWindow>(platform, "DisplayWindow") &&
+         VerifyWorkAreaLimit<crossdesk::ui::FileBrowserWindow>(platform, "FileBrowserWindow") &&
+         VerifyFileBrowserScroll(platform);
+}
 }  // namespace
 
 int main() {
@@ -1348,6 +1476,10 @@ int main() {
       test && std::string(test) == "held-frame-status") {
     return VerifyHeldFrameStatusNotice(*backend) ? 0 : 13;
   }
+  if (const char* test = std::getenv("CROSSDESK_POPUP_TEST");
+      test && std::string(test) == "work-area") {
+    return VerifyWindowsFitWorkArea(*backend) ? 0 : 14;
+  }
   if (!VerifyStreamPopups(*backend)) return 1;
   if (!VerifyWorkbenchPopups(*backend)) return 2;
   if (!VerifyGalleryPopups(*backend)) return 3;
@@ -1361,6 +1493,8 @@ int main() {
   if (!VerifyConnectionDialogSurface(*backend)) return 11;
   if (!VerifyUpdateLinkAtFractionalScale(*backend)) return 12;
   if (!VerifyHeldFrameStatusNotice(*backend)) return 13;
+  if (!VerifyWindowsFitWorkArea(*backend)) return 14;
+  std::cout << "Session, display and file browser windows fit the work area passed.\n";
   std::cout << "Held-frame connection status notice passed.\n";
   std::cout << "Update link at a fractional scale passed.\n";
   std::cout << "Main window fit-scale passed.\n";

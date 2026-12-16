@@ -505,21 +505,25 @@ export component MainWindow inherits Window {
     in property <bool> window-active: true;
     private property <length> titlebar-height:
         root.custom-titlebar && !root.gallery-fullscreen ? LinuxTitlebarStyle.height : 0px;
-    // Canvas thiết kế của Postcard. Phía host đặt fit-scale (0.5 đến 1) theo
+    // Canvas thiết kế của Postcard. Phía host đặt fit-scale (0.25 đến 1) theo
     // vùng làm việc của màn hình nơi cửa sổ mở, xem window_geometry.h.
     out property <length> design-width: 960px;
     out property <length> design-height: 650px + root.titlebar-height;
+    // Canvas nhỏ nhất mà bố cục cần: cửa sổ kết nối cố định ở kích thước thiết
+    // kế; DeskHub co giãn được nhưng bố cục không xuống dưới 640x448. Khi vùng
+    // làm việc nhỏ hơn, cả hai chế độ thu nhỏ canvas thay vì tràn màn hình.
+    out property <length> canvas-width: root.gallery-mode ? 640px : root.design-width;
+    out property <length> canvas-height:
+        root.gallery-mode ? 448px + root.titlebar-height : root.design-height;
     in property <float> fit-scale: 1.0;
-    out property <length> minimum-window-width:
-        root.gallery-mode ? 640px : root.design-width * root.fit-scale;
-    out property <length> minimum-window-height: root.gallery-mode
-        ? 448px + root.titlebar-height
-        : root.design-height * root.fit-scale;
+    out property <length> minimum-window-width: root.canvas-width * root.fit-scale;
+    out property <length> minimum-window-height: root.canvas-height * root.fit-scale;
     // Tỷ lệ thực sự áp lên canvas, suy ra từ kích thước cửa sổ thật nên vẫn
-    // đúng khi hệ điều hành cấp kích thước khác với yêu cầu.
-    out property <float> ui-scale: root.gallery-mode ? 1.0 : clamp(
-        min(root.width / root.design-width, root.height / root.design-height),
-        0.5, 1.0);
+    // đúng khi hệ điều hành cấp kích thước khác với yêu cầu. DeskHub lớn hơn
+    // canvas tối thiểu luôn có tỷ lệ 1.
+    out property <float> ui-scale: clamp(
+        min(root.width / root.canvas-width, root.height / root.canvas-height),
+        0.25, 1.0);
     // Kích thước cửa sổ tính theo đơn vị canvas. Mọi thứ nằm trong ui-scaler
     // phải dùng hai giá trị này thay cho root.width và root.height.
     out property <length> ui-width: root.width / root.ui-scale;

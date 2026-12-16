@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -27,6 +28,17 @@ class RenderTestWindow : public slint::platform::WindowAdapter {
   slint::PhysicalSize size() override { return extent; }
   slint::platform::AbstractRenderer& renderer() override { return software; }
   void request_redraw() override { dirty = true; }
+  // Ràng buộc kích thước mà Slint gửi cho cửa sổ gốc (min, max, preferred), để
+  // test đọc đúng giá trị nền tảng thật nhận được.
+  std::optional<slint::LogicalSize> min_size;
+  std::optional<slint::LogicalSize> max_size;
+  slint::LogicalSize preferred_size{{0, 0}};
+  void update_window_properties(const WindowProperties& properties) override {
+    const auto constraints = properties.layout_constraints();
+    min_size = constraints.min;
+    max_size = constraints.max;
+    preferred_size = constraints.preferred;
+  }
   void set_size(slint::PhysicalSize value) override {
     extent = value;
     pixels.resize(extent.width * extent.height);

@@ -13,6 +13,7 @@ extern unsigned int fa_solid_900_ttf_len;
 #include "ui/ui_localization.h"
 #include "application/window_geometry.h"
 #include "application/window_presentation.h"
+#include "application/window_work_area.h"
 #if defined(__APPLE__)
 #include "platform/window_drag.h"
 #elif defined(_WIN32)
@@ -21,8 +22,6 @@ extern unsigned int fa_solid_900_ttf_len;
 #endif
 #include <windows.h>
 #include "platform/windows/gui/stream_titlebar.h"
-#else
-#include <SDL3/SDL.h>
 #endif
 
 namespace crossdesk {
@@ -234,44 +233,35 @@ bool FileBrowserWindow::PresentsResult(uint32_t id,
 bool FileBrowserWindow::CenterOnScreen() {
   auto& window = window_->window();
   if (window.is_fullscreen() || window.is_maximized()) return true;
-#if defined(__APPLE__)
-  return CenterNativeWindowOnScreen(window.appkit_view());
-#elif defined(_WIN32)
-  const HWND hwnd = window.win32_hwnd();
-  if (!hwnd) return false;
-  MONITORINFO monitor{sizeof(MONITORINFO)};
-  RECT frame{};
-  if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor) ||
-      !GetWindowRect(hwnd, &frame)) return false;
-  const auto& bounds = monitor.rcWork;
-  const auto target = window_geometry::CenteredPosition(
-      {static_cast<int>(bounds.left), static_cast<int>(bounds.top),
-       static_cast<int>(bounds.right - bounds.left),
-       static_cast<int>(bounds.bottom - bounds.top)},
-      {static_cast<int>(frame.right - frame.left),
-       static_cast<int>(frame.bottom - frame.top)});
-  return SetWindowPos(hwnd, nullptr, target.x, target.y, 0, 0,
-      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) != 0;
-#else
+  // Do fork sở hữu: giữ kích thước người dùng đã chọn nhưng kẹp nó vào vùng làm
+  // việc (trừ menu bar, taskbar, dock) của màn hình rồi căn giữa, để cửa sổ
+  // không lớn hơn màn hình nhỏ. Nội dung cuộn được khi nhỏ hơn bố cục tối thiểu.
+  const auto desktop = window_work_area::QueryDesktop();
+  const float scale = std::max(window.scale_factor(), 1.0f);
+  const auto size = window.size();
+  window_geometry::PlacementRequest request;
+  request.client = {900.0f, 620.0f};
+  if (size.width && size.height)
+    request.client = {size.width / scale, size.height / scale};
+  request.frame = window_work_area::NativeFrame(false);
+  request.scale = window_work_area::WindowDesktopScale(window);
+  request.fallback_area = desktop.Find(window_work_area::DisplayOf(window));
+  const auto placement = window_geometry::PlaceWindow(desktop.areas, request);
+  // Không đọc được vùng làm việc nào: vẫn hiện cửa sổ ở vị trí hệ thống chọn.
+  if (!placement) return true;
+  const auto client = window_work_area::ClientArea(
+      desktop.areas[placement->area], request.frame, placement->scale);
+  window_->set_work_area_width(client.width);
+  window_->set_work_area_height(client.height);
+  if (placement->clamped)
+    window.set_size(slint::LogicalSize(
+        {placement->client.width, placement->client.height}));
 #if defined(__linux__) && !defined(__OHOS__)
   // Native Wayland placement belongs to the compositor.
   if (window.wayland_surface()) return true;
 #endif
-  const auto position = window.position();
-  const auto size = window.size();
-  if (!size.width || !size.height) return false;
-  const SDL_Point center{position.x + static_cast<int>(size.width / 2),
-                         position.y + static_cast<int>(size.height / 2)};
-  SDL_DisplayID display = SDL_GetDisplayForPoint(&center);
-  if (!display) display = SDL_GetPrimaryDisplay();
-  SDL_Rect bounds{};
-  if (!display || !SDL_GetDisplayUsableBounds(display, &bounds)) return false;
-  const auto target = window_geometry::CenteredPosition(
-      {bounds.x, bounds.y, bounds.w, bounds.h},
-      {static_cast<int>(size.width), static_cast<int>(size.height)});
-  window.set_position(slint::PhysicalPosition({target.x, target.y}));
+  window_work_area::SetDesktopPosition(window, placement->position);
   return true;
-#endif
 }
 void FileBrowserWindow::Show(bool expand_tasks) {
   if (expand_tasks) window_->set_tasks_expanded(true);
