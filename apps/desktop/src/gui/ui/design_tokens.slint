@@ -107,6 +107,18 @@ export global Border {
     out property <length> focus: 2px;
 }
 
+// Nút caption tự vẽ trên thanh tiêu đề Windows của cửa sổ phiên, khi Windows không vẽ nút gốc.
+// Giá trị theo nút caption của Windows 11 chứ không theo bảng màu Postcard, để thanh tiêu đề
+// khớp với cửa sổ khác của hệ thống.
+export global WindowsCaption {
+    out property <color> close-hover: #c42b1c;
+    out property <color> close-pressed: #c84031;
+    out property <color> close-glyph: white;
+    // Bo góc của nét ngang (nút thu nhỏ) và của khung (nút phóng to, khôi phục).
+    out property <length> line-radius: 0.5px;
+    out property <length> frame-radius: 2px;
+}
+
 // Thang khoảng cách bước 4px, thêm bậc 2px cho khoảng hở rất nhỏ (inset của thumb).
 export global Space {
     out property <length> xxs: 2px;

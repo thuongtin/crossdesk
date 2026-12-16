@@ -9,7 +9,7 @@ import { DetailPopup, DetailPopupRow, EndpointPopup } from "detail_popup.slint";
 import { FontAwesomeIcons, IconButton, DialogSurface, ScrollingText } from "common.slint";
 import { PostcardSwitch, PostcardCheckbox } from "postcard_toggles.slint";
 import { PostcardCard } from "postcard_controls.slint";
-import { Palette, Radius, Type, Border, Space, ControlSize } from "design_tokens.slint";
+import { Palette, Radius, Type, Border, Space, ControlSize, WindowsCaption } from "design_tokens.slint";
 
 export struct FileTransferEntry {
     name: string,
@@ -639,13 +639,13 @@ component WindowsCaptionButton inherits Rectangle {
     private property <color> foreground: WindowsTitlebarTheme.high-contrast || !root.window-active
         ? WindowsTitlebarTheme.caption-text(root.window-active) : Palette.text;
     out property <color> glyph-color: touch.has-hover && WindowsTitlebarTheme.high-contrast
-        ? WindowsTitlebarTheme.highlight-text : root.close-button && touch.has-hover ? white : root.foreground;
+        ? WindowsTitlebarTheme.highlight-text : root.close-button && touch.has-hover ? WindowsCaption.close-glyph : root.foreground;
     callback clicked();
     horizontal-stretch: 1;
     preferred-width: 0px;
     background: !touch.has-hover ? transparent
         : WindowsTitlebarTheme.high-contrast ? WindowsTitlebarTheme.highlight
-        : root.close-button ? (touch.pressed ? #c84031 : #c42b1c)
+        : root.close-button ? (touch.pressed ? WindowsCaption.close-pressed : WindowsCaption.close-hover)
         : root.foreground.with-alpha(touch.pressed ? 0.06 : 0.1);
     accessible-role: button;
     accessible-label: root.label;
@@ -700,7 +700,7 @@ component StreamTitlebar inherits Rectangle {
             window-active: root.window-active;
             clicked => { root.minimize-stream-window(); }
             Rectangle {
-                width: 10px; height: 1px; border-radius: 0.5px;
+                width: 10px; height: 1px; border-radius: WindowsCaption.line-radius;
                 background: minimize.glyph-color;
             }
         }
@@ -717,7 +717,7 @@ component StreamTitlebar inherits Rectangle {
             Rectangle {
                 x: 0px; y: root.window-maximized ? 2px : 0px;
                 width: root.window-maximized ? 8px : 10px; height: self.width;
-                border-radius: 2px; border-width: 1px; border-color: maximize.glyph-color;
+                border-radius: WindowsCaption.frame-radius; border-width: Border.thin; border-color: maximize.glyph-color;
             }
         }
         close := WindowsCaptionButton {
@@ -1422,7 +1422,7 @@ export component StreamWindow inherits Window {
             input-focus-timer.restart();
         }
     }
-    private property <length> disconnect-padding: 16px;
+    private property <length> disconnect-padding: Space.lg;
     private property <length> disconnect-menu-width:
         min(max(disconnect-actions.preferred-width, lock-option.visible ? root.lock-option-width : 0px)
             + 2 * root.disconnect-padding, video.width - 8px);
