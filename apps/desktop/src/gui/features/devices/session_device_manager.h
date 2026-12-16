@@ -166,6 +166,8 @@ public:
   int SwitchDisplay(const std::string& remote_id, int display_id);
   // Luồng chính đang gửi màn hình khóa của Windows tới mọi ảnh (controller_display_routing.h).
   bool PublishingSecureDesktop() const { return secure_desktop_published_.load(); }
+  // Bản chụp riêng của màn hình slot chạy được không; không được thì ảnh và chuột của nó dùng luồng chính.
+  bool DisplayCapturable(int slot) const;
   InputOutcome ResetToInitialDisplay();
 
   // Whether local screen capture can serve the connected controllers. Updated
@@ -201,7 +203,7 @@ private:
   void FollowPrimaryDisplay(int slot);
   bool PrepareIndependentDisplay(int slot, bool separate_cursor);
   void UpdateDisplayCaptures();
-  void MoveVanishedMainViews();
+  void RefreshCapturableDisplays();
   struct DisplayCaptureKey {
     int slot;
     bool separate_cursor;
@@ -299,6 +301,9 @@ private:
   std::atomic<bool> capture_restart_pending_{true};
   bool last_frame_from_secure_desktop_ = false;
   std::atomic<bool> secure_desktop_published_{false};
+  // Mỗi bit một slot, bit tắt khi bản chụp riêng của slot đó không chạy được (RefreshCapturableDisplays).
+  std::atomic<uint64_t> capturable_displays_{~uint64_t{0}};
+  uint64_t last_capturable_displays_ = ~uint64_t{0};
   std::atomic<int> capture_frame_rate_{60};
   std::atomic<bool> still_refresh_requested_{false};
   std::chrono::steady_clock::time_point next_frame_deadline_{};

@@ -111,56 +111,33 @@ bool SessionDeviceManager::PrepareIndependentDisplay(int slot, bool separate_cur
   return false;
 }
 
-void SessionDeviceManager::MoveVanishedMainViews() {
-  // UpdateDisplayCaptures bỏ bản chụp riêng của màn hình đã biến mất, nhưng ảnh chính và chuột của người đang
-  // xem nó vẫn trỏ vào đó: chuyển họ sang màn hình mà luồng chính đang chụp, và đưa họ về khi màn hình đó chụp
-  // được lại (controller_display_routing.h).
-  if (!owner_.screen_capturer_is_started_ || capture_stop_pending_) return;
-#ifdef _WIN32
-  // Chế độ riêng tư buộc màn hình ảo vào luồng và tạm xoá handle của mọi màn hình thật khác
-  // (BindVirtualDisplayToStream), màn hình khóa thì dừng mọi bản chụp riêng. Các màn hình vẫn còn đó, nên không
-  // đổi lựa chọn của ai, giống UpdateDisplayCaptures chỉ tạm bỏ bản chụp riêng trong lúc này.
-  if (owner_.DeferDisplayPublication() || !PhysicalDisplayCaptureAvailable()) return;
-#endif
-  std::unique_lock captures_lock(display_captures_mutex_, std::try_to_lock);
-  if (!captures_lock) return;
+void SessionDeviceManager::RefreshCapturableDisplays() {
+  // Ảnh đang xem một màn hình mà bản chụp riêng không chạy được nhận khung của luồng chính trên đúng luồng
+  // của nó, chuột cũng rơi vào màn hình chính (controller_display_routing.h). Điều kiện trùng với chỗ
+  // UpdateDisplayCaptures bỏ bản chụp riêng; luồng chụp và luồng nhập chỉ đọc một số 64 bit, không chép
+  // danh sách màn hình mỗi khung.
   const auto displays = display_info_list();
-  const size_t streams = registered_display_stream_count_.load();
-  const auto available = [&](int slot) {
-    return slot >= 0 && size_t(slot) < displays.size() && size_t(slot) < streams &&
-           displays[slot].handle && displays[slot].width > 0 && displays[slot].height > 0;
-  };
-  const int primary = owner_.selected_display_.load();
-  {
-    std::shared_lock lock(owner_.connection_status_mutex_);
-    if (controller_display_routing::ReturnedMainViews(owner_.controller_displays_, available).empty() &&
-        controller_display_routing::VanishedMainViews(owner_.controller_displays_, primary, available).empty())
-      return;
+  const size_t streams = std::min<size_t>(registered_display_stream_count_.load(), 64);
+#ifdef _WIN32
+  // Chế độ riêng tư (màn hình ảo chiếm luồng chính, handle của các màn hình thật bị xoá tạm thời) và màn hình
+  // khóa dừng mọi bản chụp riêng, dù các màn hình vẫn còn đó.
+  const bool physical = !owner_.DeferDisplayPublication() && PhysicalDisplayCaptureAvailable();
+#else
+  const bool physical = true;
+#endif
+  uint64_t capturable = ~uint64_t{0};
+  for (size_t slot = 0; slot < streams; ++slot) {
+    if (physical && slot < displays.size() && displays[slot].handle && displays[slot].width > 0 &&
+        displays[slot].height > 0)
+      continue;
+    capturable &= ~(uint64_t{1} << slot);
   }
-  std::vector<controller_display_routing::Delivery> returned;
-  std::vector<std::string> moved;
-  {
-    std::unique_lock lock(owner_.connection_status_mutex_);
-    returned = controller_display_routing::ReturnMainViews(owner_.controller_displays_, available);
-    moved = controller_display_routing::MoveVanishedMainViews(owner_.controller_displays_, primary, available);
-  }
-  captures_lock.unlock();
-  // UpdateDisplayCaptures ngay sau đây dựng lại bản chụp riêng của màn hình vừa quay lại.
-  const auto request_key_frame = [&](const std::string& id, const std::string& stream) {
-    owner_.WithController(id, [&](MiniRtcPeerPtr* peer, const std::string&) {
-      return MiniRtcRequestVideoKeyFrame(peer, stream.c_str());
-    });
-  };
-  for (const auto& view : returned) {
-    const auto stream = MakeDisplayStreamId(view.slot);
-    LOG_INFO("Display of a controller's main view is back, returning to {}", stream);
-    request_key_frame(view.remote_id, stream);
-  }
-  const auto stream = MakeDisplayStreamId(primary);
-  for (const auto& id : moved) {
-    LOG_INFO("Display of a controller's main view is gone, following {}", stream);
-    request_key_frame(id, stream);
-  }
+  if (capturable_displays_.exchange(capturable) != capturable)
+    LOG_INFO("Capturable display mask changed to {:#x}", capturable);
+}
+
+bool SessionDeviceManager::DisplayCapturable(int slot) const {
+  return controller_display_routing::Capturable(capturable_displays_.load(), slot);
 }
 
 void SessionDeviceManager::UpdateDisplayCaptures() {

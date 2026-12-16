@@ -7,9 +7,10 @@
 #include "gui/runtime/controller_display_routing.h"
 
 // Phía host khi nhiều controller xem các màn hình khác nhau (upstream 90eee20c): màn hình khóa của Windows
-// phải tới mọi ảnh đang xem, và người đang xem một màn hình vừa biến mất phải được chuyển sang màn hình mà
-// luồng chính đang chụp thay vì đứng hình, rồi quay về khi màn hình đó chụp được lại. Controllers giống GuiRuntime::ControllerDisplays (runtime_state.h);
-// cổng display-routing-wiring giữ việc host thật sự dùng các hàm này.
+// phải tới mọi ảnh đang xem, và ảnh đang xem một màn hình không chụp riêng được (rút cáp, tắt màn hình, chế
+// độ riêng tư của Windows) phải nhận luồng chính trên đúng luồng của nó thay vì đứng hình, mà không đổi lựa
+// chọn của ai. Controllers giống GuiRuntime::ControllerDisplays (runtime_state.h); cổng
+// display-routing-wiring giữ việc host thật sự dùng các hàm này.
 
 namespace {
 
@@ -18,7 +19,6 @@ namespace routing = crossdesk::controller_display_routing;
 struct Controller {
   int main_slot = 0;
   std::vector<int> windows;  // Đã sắp xếp, như remote_action.cpp gửi lên.
-  int vanished_slot = -1;
 
   bool Wants(int slot) const {
     return main_slot == slot || std::binary_search(windows.begin(), windows.end(), slot);
@@ -40,80 +40,66 @@ std::vector<std::string> Describe(const std::vector<routing::Delivery>& deliveri
 
 bool DeliveryExamples() {
   bool ok = true;
+  const auto everything = [](int) { return true; };
   const Controllers controllers{
       {"a", {0, {}}},       // Xem màn hình mà luồng chính đang chụp.
       {"b", {1, {}}},       // Xem màn hình khác qua bản chụp riêng.
       {"c", {1, {0}}},      // Ảnh chính ở màn hình 2, cửa sổ riêng ở màn hình 1.
       {"d", {2, {1, 3}}},   // Cửa sổ riêng ở màn hình 4, host chỉ đăng ký 3 luồng.
   };
-  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, false, 3)) ==
+  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, false, 3, everything)) ==
                    std::vector<std::string>{"a:0", "c:0"},
                "the primary feed reaches someone who does not watch its display");
-  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, true, 3)) ==
+  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, true, 3, everything)) ==
                    std::vector<std::string>{"a:0", "b:1", "c:0", "c:1", "d:1", "d:2"},
                "a view on another display stays on its last frame while the host is locked");
-  ok &= Expect(routing::PrimaryDeliveries(Controllers{{"e", {1, {1}}}}, 0, true, 3).size() == 1,
+  ok &= Expect(routing::PrimaryDeliveries(Controllers{{"e", {1, {1}}}}, 0, true, 3, everything).size() == 1,
                "the lock screen is sent twice on one stream");
-  ok &= Expect(routing::PrimaryDeliveries(Controllers{{"f", {5, {}}}}, 0, true, 3).empty(),
+  ok &= Expect(routing::PrimaryDeliveries(Controllers{{"f", {5, {}}}}, 0, true, 3, everything).empty(),
                "the lock screen is sent on a stream the connection never registered");
-  ok &= Expect(routing::PointerDisplay(2, 0, true) == 0,
+  ok &= Expect(routing::PointerDisplay(2, 0, true, everything) == 0,
                "the pointer misses the password box that the viewer sees on the lock screen");
-  ok &= Expect(routing::PointerDisplay(2, 0, false) == 2,
+  ok &= Expect(routing::PointerDisplay(2, 0, false, everything) == 2,
                "the pointer leaves the display the viewer chose outside the lock screen");
   return ok;
 }
 
-bool VanishedExamples() {
+bool UncapturableExamples() {
   bool ok = true;
-  // Màn hình 2 đã được rút: còn slot nhưng kích thước 0 (X11) hoặc ngoài danh sách.
-  std::vector<bool> present{true, false, true};
-  const auto available = [&](int slot) {
-    return slot >= 0 && size_t(slot) < present.size() && present[size_t(slot)];
+  // Màn hình 2 không chụp riêng được (rút cáp, hoặc Windows đang ở chế độ riêng tư), luồng chính chụp màn
+  // hình 1. Mặt nạ giống SessionDeviceManager::RefreshCapturableDisplays: bit 1 tắt.
+  const uint64_t mask = ~(uint64_t{1} << 1);
+  const auto capturable = [&](int slot) { return routing::Capturable(mask, slot); };
+  ok &= Expect(routing::Capturable(mask, 0) && !routing::Capturable(mask, 1) && routing::Capturable(mask, 2),
+               "a display slot reads the wrong bit of the capturable mask");
+  ok &= Expect(routing::Capturable(0, -1) && routing::Capturable(0, 64),
+               "a slot outside the mask is treated as gone");
+  const Controllers controllers{
+      {"a", {0, {}}},      // Xem màn hình chính.
+      {"b", {1, {2}}},     // Ảnh chính ở màn hình đã mất, cửa sổ riêng ở màn hình 3 vẫn chụp được.
+      {"c", {2, {1}}},     // Cửa sổ riêng ở màn hình đã mất.
+      {"d", {2, {}}},      // Màn hình 3 vẫn chụp được: không nhận gì từ luồng chính.
   };
-  Controllers controllers{{"a", {0, {}}}, {"b", {1, {2}}}, {"c", {2, {}}}, {"d", {7, {}}}};
-  ok &= Expect(routing::VanishedMainViews(controllers, 0, available) == std::vector<std::string>{"b", "d"},
-               "a view of a removed display is not noticed");
-  const auto moved = routing::MoveVanishedMainViews(controllers, 0, available);
-  ok &= Expect(moved == std::vector<std::string>{"b", "d"}, "the moved views are not reported");
-  ok &= Expect(controllers.at("b").main_slot == 0 && controllers.at("d").main_slot == 0,
-               "a view of a removed display stays frozen on its last frame");
-  ok &= Expect(controllers.at("b").windows == std::vector<int>{2},
-               "moving the main view closes a detached window");
-  ok &= Expect(controllers.at("a").main_slot == 0 && controllers.at("c").main_slot == 2,
-               "a view of a display that is still there is moved");
-  ok &= Expect(routing::VanishedMainViews(controllers, 0, available).empty(),
-               "the same views are moved again on every tick");
-  ok &= Expect(controllers.at("b").vanished_slot == 1 && controllers.at("d").vanished_slot == 7 &&
-                   controllers.at("a").vanished_slot < 0 && controllers.at("c").vanished_slot < 0,
-               "the display a moved view had chosen is forgotten");
-  ok &= Expect(routing::ReturnedMainViews(controllers, available).empty(),
-               "a view goes back to a display that is still gone");
-
-  // Màn hình 2 chụp được lại (cắm lại cáp, hoặc Windows khôi phục danh sách sau chế độ riêng tư).
-  present = {true, true, true};
-  ok &= Expect(Describe(routing::ReturnMainViews(controllers, available)) == std::vector<std::string>{"b:1"},
-               "a view does not go back to its display once it can be captured again");
-  ok &= Expect(controllers.at("b").main_slot == 1 && controllers.at("b").vanished_slot < 0,
-               "a view that went back keeps waiting for its display");
-  ok &= Expect(controllers.at("d").main_slot == 0 && controllers.at("d").vanished_slot == 7,
-               "a view gives up on a display that is still gone");
-  ok &= Expect(routing::ReturnedMainViews(controllers, available).empty(),
-               "the same view goes back again on every tick");
-
-  // Màn hình biến mất hai lần liên tiếp: lần chuyển thứ hai không được ghi đè màn hình người xem đã chọn.
-  present = {true, true, false};
-  Controllers twice{{"e", {2, {}}}};
-  routing::MoveVanishedMainViews(twice, 1, available);
-  present = {true, false, false};
-  routing::MoveVanishedMainViews(twice, 0, available);
-  ok &= Expect(twice.at("e").main_slot == 0 && twice.at("e").vanished_slot == 2,
-               "a second move replaces the display the viewer had chosen");
-
-  // Mọi màn hình cùng tắt: không có chỗ nào tốt hơn, giữ nguyên lựa chọn để màn hình quay lại thì chạy tiếp.
-  present = {false, false, false};
-  Controllers dark{{"a", {0, {}}}, {"b", {1, {}}}};
-  ok &= Expect(routing::MoveVanishedMainViews(dark, 0, available).empty() && dark.at("b").main_slot == 1,
-               "a choice is thrown away while every display is off");
+  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, false, 3, capturable)) ==
+                   std::vector<std::string>{"a:0", "b:1", "c:1"},
+               "a view of a display that cannot be captured stays frozen on its last frame");
+  // Luồng chính gửi trên đúng luồng của ảnh: phía người xem chỉ nhận khung của màn hình đang hiện hoặc của
+  // cửa sổ riêng, nên gửi trên luồng của màn hình chính sẽ bị bỏ khi họ đang mở cửa sổ riêng.
+  for (const auto& delivery : routing::PrimaryDeliveries(controllers, 0, false, 3, capturable))
+    ok &= Expect(delivery.remote_id == "a" || delivery.slot == 1,
+                 "the primary feed reaches a frozen view on a stream that view does not show");
+  ok &= Expect(routing::PointerDisplay(1, 0, false, capturable) == 0,
+               "the pointer aims at a display that cannot be captured instead of the one the viewer sees");
+  ok &= Expect(routing::PointerDisplay(2, 0, false, capturable) == 2,
+               "the pointer leaves a display that can still be captured");
+  // Màn hình chính chụp được lại: không ai bị đổi lựa chọn, nên ảnh tự về màn hình người xem đã chọn.
+  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, false, 3, [](int) { return true; })) ==
+                   std::vector<std::string>{"a:0"},
+               "a view keeps the primary feed after its display can be captured again");
+  // Mọi bản chụp riêng dừng (chế độ riêng tư): mọi ảnh của màn hình khác nhận màn hình ảo của luồng chính.
+  ok &= Expect(Describe(routing::PrimaryDeliveries(controllers, 0, false, 3, [](int slot) { return slot == 0; })) ==
+                   std::vector<std::string>{"a:0", "b:1", "b:2", "c:1", "c:2", "d:2"},
+               "a view stays frozen while privacy mode stops every separate capture");
   return ok;
 }
 
@@ -121,7 +107,7 @@ bool VanishedExamples() {
 
 int main() {
   bool ok = DeliveryExamples();
-  ok &= VanishedExamples();
+  ok &= UncapturableExamples();
   if (!ok) return 1;
   std::cout << "controller_display_routing_test passed\n";
   return 0;

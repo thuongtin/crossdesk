@@ -298,6 +298,7 @@ int SessionDeviceManager::InitializeScreenCapturer() {
   registered_display_stream_count_ = 0;
   last_video_frame_stream_id_.clear();
   secure_desktop_published_ = false;
+  capturable_displays_ = ~uint64_t{0};
   invalid_video_stream_id_logged_ = false;
 
   const int init_ret = screen_capturer_->Init(
@@ -323,7 +324,10 @@ int SessionDeviceManager::InitializeScreenCapturer() {
         const auto stream_count = registered_display_stream_count_.load();
         const std::string stream_id = ResolveDisplayStreamId(
             display_name, stream_count, -1, last_video_frame_stream_id_);
+        // Một màn hình vừa không chụp riêng được hoặc chụp được lại: ảnh của nó đổi nguồn, cần khung khóa mới.
+        const uint64_t capturable = capturable_displays_.load();
         const bool source_changed = from_secure_desktop != last_frame_from_secure_desktop_ ||
+                                    capturable != last_capturable_displays_ ||
                                     stream_id != last_video_frame_stream_id_;
         if (!ShouldSendCapturedFrame(now_time, fps) &&
             !capture_restart_pending_ && !source_changed) {
@@ -356,17 +360,20 @@ int SessionDeviceManager::InitializeScreenCapturer() {
         const int slot = owner_.selected_display_.load();
         if (stream_id != MakeDisplayStreamId(slot)) return;
         // Màn hình khóa của Windows chỉ đi qua luồng chính, còn bản chụp riêng của các màn hình khác dừng
-        // khi máy khóa: gửi nó tới mọi ảnh đang xem (controller_display_routing.h).
+        // khi máy khóa hoặc khi màn hình đó không chụp được: gửi luồng chính tới những ảnh đó
+        // (controller_display_routing.h).
         secure_desktop_published_ = from_secure_desktop;
         std::vector<controller_display_routing::Delivery> deliveries;
         {
           std::shared_lock lock(owner_.connection_status_mutex_);
           deliveries = controller_display_routing::PrimaryDeliveries(
-              owner_.controller_displays_, slot, from_secure_desktop, stream_count);
+              owner_.controller_displays_, slot, from_secure_desktop, stream_count,
+              [capturable](int display) { return controller_display_routing::Capturable(capturable, display); });
         }
         if (deliveries.empty()) return;
         const bool request_keyframe = capture_restart_pending_.exchange(false) || source_changed;
         last_frame_from_secure_desktop_ = from_secure_desktop;
+        last_capturable_displays_ = capturable;
 
         MiniRtcVideoFrame frame{};
         frame.data = reinterpret_cast<const char *>(data);
@@ -1166,7 +1173,7 @@ void SessionDeviceManager::UpdateInteractions(bool window_shortcut_in_progress,
   }
 #endif
 
-  MoveVanishedMainViews();
+  RefreshCapturableDisplays();
   UpdateDisplayCaptures();
 
 #if defined(__linux__) && !defined(__OHOS__)
@@ -1424,11 +1431,9 @@ int SessionDeviceManager::SwitchDisplay(const std::string& remote_id, int displa
   bool separate_cursor;
   bool shared = false;
   {
-    std::unique_lock lock(owner_.connection_status_mutex_);
+    std::shared_lock lock(owner_.connection_status_mutex_);
     const auto it = owner_.controller_displays_.find(remote_id);
     if (it == owner_.controller_displays_.end()) return -1;
-    // Người xem tự chọn màn hình: bỏ màn hình đã biến mất mà MoveVanishedMainViews đang chờ đưa họ về.
-    it->second.vanished_slot = -1;
     if (it->second.main_slot == display_id) return 0;
     separate_cursor = it->second.separate_main_cursor;
     epoch = owner_.controller_connection_epochs_.at(remote_id);
