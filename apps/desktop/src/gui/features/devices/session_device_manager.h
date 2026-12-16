@@ -158,7 +158,9 @@ public:
   const char* CaptureMethod() const { return capture_method_.load(); }
   bool WaylandShareEnded() const { return wayland_share_ended_.load(); }
   bool UsesWaylandPointer() const { return uses_wayland_pointer_; }
-  InputOutcome ApplyTouch(const std::string& id, const RemoteAction& action, int display);
+  // display là màn hình người xem đã chọn, dùng để kiểm khung chạm; target là màn hình nhận chạm, khác display
+  // khi ảnh của người xem đang hiện luồng chính (controller_display_routing.h).
+  InputOutcome ApplyTouch(const std::string& id, const RemoteAction& action, int display, int target);
   bool ReleaseTouch(const std::string& id);
   bool SendMouseCommand(const RemoteAction &action, int selected_display,
                         uint64_t modifier_flags = 0);

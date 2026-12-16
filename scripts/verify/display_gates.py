@@ -147,12 +147,27 @@ DISPLAY_ROUTING_WIRING = {
          r"return controller_display_routing::Capturable\(capturable_displays_\.load\(\), slot\);"),
     ],
     "apps/desktop/src/gui/runtime/peer_data_callbacks.cpp": [
-        ("the pointer follows the main feed that a view shows in place of its display",
-         r"if \(remote_action\.type == ControlType::mouse\)\s*display = controller_display_routing::PointerDisplay\(\s*"
-         r"display, selected_display_\.load\(\), devices_\.PublishingSecureDesktop\(\),\s*"
-         r"\[this\]\(int slot\) \{ return devices_\.DisplayCapturable\(slot\); \}\);"),
+        ("input aims at the main feed that a view shows in place of its display",
+         r"const auto shown_display = \[this\]\(int slot\) \{\s*"
+         r"return controller_display_routing::PointerDisplay\(\s*"
+         r"slot, selected_display_\.load\(\), devices_\.PublishingSecureDesktop\(\),\s*"
+         r"\[this\]\(int other\) \{ return devices_\.DisplayCapturable\(other\); \}\);\s*\};"),
+        ("native touch lands on the display the view shows",
+         r"return devices_\.ApplyTouch\(remote_id, remote_action, display, shown_display\(display\)\);"),
+        ("the pointer lands on the display the view shows",
+         r"if \(remote_action\.type == ControlType::mouse\) display = shown_display\(display\);"),
     ],
 }
+# Khung chạm mang ID màn hình người xem đã chọn: kiểm ID theo màn hình đó, rồi đặt chạm theo kích thước của màn hình
+# đang hiện trong ảnh của họ.
+DISPLAY_ROUTING_WIRING[DEVICE_MANAGER] += [
+    ("a touch frame is checked against the display the viewer picked",
+     r"display != action\.touch_display\) return InputOutcome::ignored;"),
+    ("a touch is placed on the display that receives it",
+     r"if \(target < 0 \|\| size_t\(target\) >= displays\.size\(\) \|\|\s*"
+     r"displays\[target\]\.width <= 0 \|\| displays\[target\]\.height <= 0\) return InputOutcome::ignored;\s*"
+     r"return touch_\.Apply\(\*mouse_controller_, id, displays\[target\], action\.contacts\);"),
+]
 
 
 @gate("display-routing-wiring", 22)

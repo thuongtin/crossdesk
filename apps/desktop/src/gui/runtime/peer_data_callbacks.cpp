@@ -885,14 +885,16 @@ InputOutcome GuiRuntime::ApplyRemoteInput(const std::string& remote_id,
     if (it == controller_displays_.end()) return InputOutcome::ignored;
     display = it->second.main_slot;
   }
-  if (remote_action.type == ControlType::touch_frame)
-    return devices_.ApplyTouch(remote_id, remote_action, display);
   // Lúc host khóa, hoặc màn hình người xem chọn không chụp được, ảnh của họ hiện luồng chính, nên chuột
-  // cũng rơi vào màn hình chính (controller_display_routing.h).
-  if (remote_action.type == ControlType::mouse)
-    display = controller_display_routing::PointerDisplay(
-        display, selected_display_.load(), devices_.PublishingSecureDesktop(),
-        [this](int slot) { return devices_.DisplayCapturable(slot); });
+  // và chạm cũng rơi vào màn hình chính (controller_display_routing.h).
+  const auto shown_display = [this](int slot) {
+    return controller_display_routing::PointerDisplay(
+        slot, selected_display_.load(), devices_.PublishingSecureDesktop(),
+        [this](int other) { return devices_.DisplayCapturable(other); });
+  };
+  if (remote_action.type == ControlType::touch_frame)
+    return devices_.ApplyTouch(remote_id, remote_action, display, shown_display(display));
+  if (remote_action.type == ControlType::mouse) display = shown_display(display);
   if (is_server_mode_ && remote_action.type == ControlType::mouse) {
     std::lock_guard lock(remote_pointer_input_mutex_);
     const auto now = std::chrono::steady_clock::now();

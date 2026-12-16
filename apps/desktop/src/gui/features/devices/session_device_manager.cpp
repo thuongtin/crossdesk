@@ -1399,17 +1399,18 @@ bool SessionDeviceManager::ReleaseTouch(const std::string& id) {
 }
 
 InputOutcome SessionDeviceManager::ApplyTouch(const std::string& id,
-                                              const RemoteAction& action, int display) {
+                                              const RemoteAction& action, int display, int target) {
   std::lock_guard lock(mouse_controller_mutex_);
   if (action.contacts.empty())
     return !touch_.OwnedBy(id) || touch_.Cancel(mouse_controller_)
                ? InputOutcome::applied : InputOutcome::failed;
   if (!mouse_controller_ || !native_touch_available_ ||
       (action.contacts.front().pen && !SupportsNativePen()) || display != action.touch_display) return InputOutcome::ignored;
+  // Đổi target giữa chừng (màn hình bị rút rồi cắm lại) thì touch_ huỷ nét đang vẽ trước khi chạm màn hình mới.
   const auto displays = display_info_list();
-  if (display < 0 || size_t(display) >= displays.size() ||
-      displays[display].width <= 0 || displays[display].height <= 0) return InputOutcome::ignored;
-  return touch_.Apply(*mouse_controller_, id, displays[display], action.contacts);
+  if (target < 0 || size_t(target) >= displays.size() ||
+      displays[target].width <= 0 || displays[target].height <= 0) return InputOutcome::ignored;
+  return touch_.Apply(*mouse_controller_, id, displays[target], action.contacts);
 }
 
 bool SessionDeviceManager::SendMouseCommand(const RemoteAction &action,
