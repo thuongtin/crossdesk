@@ -116,6 +116,41 @@ class DeleteEditConflictTest(unittest.TestCase):
         self.assertIn("[desktop] 'connect': fork='断开' upstream='取消'", output)
 
 
+class UpstreamDeletionOfForkEditTest(unittest.TestCase):
+    """Upstream xóa chuỗi mà fork đã sửa (v1.7.12 xóa gợi ý cập nhật macOS fork viết lại "không cần mật khẩu")."""
+
+    def test_fork_edit_survives_an_upstream_deletion(self):
+        base = catalog(strings=strings(连接='Connect', 授权='Approve the macOS prompt'),
+                       desktop={'connect': '连接', 'macos_hint': '授权'})
+        ours = catalog(strings={**strings(连接='Connect'),
+                                '授权': {'zh': '授权', 'en': 'No administrator password is needed.',
+                                         'vi': 'Không cần mật khẩu quản trị viên.'}},
+                       desktop={'connect': '连接', 'macos_hint': '授权'})
+        theirs = catalog(strings=strings(连接='Connect'), desktop={'connect': '连接'})
+        status, output, written = run_main_writing({'base': base, 'ours': ours, 'theirs': theirs})
+        self.assertEqual(status, 1)
+        self.assertEqual(written['strings']['授权'], ours['strings']['授权'])
+        self.assertEqual(written['desktop'], {'connect': '连接', 'macos_hint': '授权'})
+        self.assertIn('2 keys deleted upstream but changed in the fork', output)
+        self.assertIn("[strings] '授权'", output)
+        self.assertIn("[desktop] 'macos_hint'", output)
+
+    def test_upstream_deletion_of_an_untouched_or_only_translated_key_still_drops_it(self):
+        base = catalog(strings=strings(连接='Connect', 授权='Approve'),
+                       desktop={'connect': '连接', 'macos_hint': '授权'})
+        translated = catalog(strings={**strings(连接='Connect'),
+                                      '授权': {'zh': '授权', 'en': 'Approve', 'vi': 'Cấp quyền'}},
+                             desktop={'connect': '连接', 'macos_hint': '授权'})
+        theirs = catalog(strings=strings(连接='Connect'), desktop={'connect': '连接'})
+        for name, ours in (('untouched', base), ('translated', translated)):
+            with self.subTest(fork=name):
+                status, output, written = run_main_writing({'base': base, 'ours': ours, 'theirs': theirs})
+                self.assertEqual(status, 0)
+                self.assertNotIn('授权', written['strings'])
+                self.assertNotIn('macos_hint', written['desktop'])
+                self.assertNotIn('deleted upstream', output)
+
+
 class SlintRemapTest(unittest.TestCase):
     PATH = 'apps/desktop/src/gui/ui/sample.slint'
     # Literal 'f' là của fork (chỉ số 2 phía fork); upstream chèn 'u' vào chỉ số 2, nên 'f' chuyển sang 3.
