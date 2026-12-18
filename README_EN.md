@@ -88,7 +88,7 @@ Download the CrossDesk Postcard desktop builds (macOS, Windows, Linux) from the 
 | Platform | Support and installation |
 | --- | --- |
 | Windows | **Control + host**. Windows 10+, x64 and x86. This fork's releases ship the x64 installer; x86 and portable packages can be built from source. [Build instructions](docs/BUILD_EN.md#windows). |
-| macOS | **Control + host**. macOS 14.0+; x64 / arm64 `.pkg` for Intel / Apple Silicon |
+| macOS | **Control + host**. macOS 13.0+; x64 / arm64 `.pkg` for Intel / Apple Silicon |
 | Linux | **Control + host**. Ubuntu 20.04+, glibc 2.31 baseline; amd64 / arm64 `.deb` |
 | iOS / iPadOS | **Control only**. Install from the [App Store](https://apps.apple.com/app/id6828859211); check the listing for its OS requirements. Current source targets iOS 16.0+ and can also be built and signed locally |
 | Android | **Control only**. Android 8.0+, arm64; install the signed APK or build from source |

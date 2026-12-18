@@ -101,7 +101,7 @@ elif [[ ! -f "$DIST_DIR/RELEASE_NOTES.md" ]]; then
     cat >"$DIST_DIR/RELEASE_NOTES.md" <<'EOF'
 ## Downloads
 
-- macOS 14 or later, Apple Silicon: signed, notarized, stapled Developer ID installer.
+- macOS 13 or later, Apple Silicon: signed, notarized, stapled Developer ID installer.
 - Windows x64 installer.
 - Linux amd64 (Ubuntu 20.04 or later): `crossdesk` and `crossdesk-virtual-desktop-xfce` .deb packages.
 - Use `SHA256SUMS.txt` to verify the downloads.
