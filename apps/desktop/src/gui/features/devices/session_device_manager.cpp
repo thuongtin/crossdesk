@@ -1408,7 +1408,11 @@ bool SessionDeviceManager::SendKeyboardCommand(int key_code, bool is_down,
 bool SessionDeviceManager::SendMacKeyboardCommand(const KeyboardKey& key, bool down,
                                                   uint64_t modifiers) {
   auto* capture = dynamic_cast<PlatformKeyboardCapturer*>(keyboard_capturer_);
-  return capture && capture->SendKeyWithModifiers(key, down, modifiers) == 0;
+  if (capture) return capture->SendKeyWithModifiers(key, down, modifiers) == 0;
+  // Fork: bộ bắt phím khác (bộ ghi của release smoke) không có phím bổ trợ theo phiên; nếu trả false ở đây
+  // thì mọi phím tới host Mac trong smoke đều thất bại. Gửi qua giao diện chung như trước v1.7.13.
+  return keyboard_capturer_ &&
+         keyboard_capturer_->SendKeyboardCommand(key.key_code, down, key.scan_code, key.extended) == 0;
 }
 #endif
 

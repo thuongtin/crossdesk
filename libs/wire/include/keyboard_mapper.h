@@ -296,6 +296,11 @@ class KeyboardMapper {
   // Freeze the profile for the entire physical chord. The target of a rule
   // never passes through the mapper again, including the built-in swap.
   std::vector<Edge> Apply(Key input, bool down, const KeyboardProfile& profile, bool swap) {
+    // Fork: phím packet (VK_PACKET) mang một ký tự trong scan_code, không phải một vị trí phím, nên không
+    // có luật nào ánh xạ nó. Heartbeat của bộ điều khiển không bao giờ liệt kê nó (UpdatePressedKey bỏ
+    // qua), nên nếu giữ nó trong presses_ thì heartbeat đến giữa lần nhấn và lần nhả sẽ xoá nó rồi nuốt
+    // lần nhả, để host Windows còn một phím packet bị giữ. Chuyển thẳng cả hai cạnh.
+    if (input.key_value == kPacketVk) return {{input, down}};
     auto press = std::find_if(presses_.begin(), presses_.end(),
                               [&](const auto& p) { return Same(p.input, input); });
     if (!down) {
@@ -355,6 +360,7 @@ class KeyboardMapper {
   }
 
  private:
+  static constexpr size_t kPacketVk = 0xE7;
   struct Press {
     Key input, output;
     unsigned add = 0, consume = 0;

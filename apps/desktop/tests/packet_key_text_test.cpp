@@ -3,11 +3,13 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <vector>
 
 #include "input_frame.h"
+#include "keyboard_mapper.h"
 #include "keyboard_state.h"
 #include "packet_key_text.h"
 #include "typed_text_route.h"
@@ -154,6 +156,40 @@ void TestHeldState() {
          "a heartbeat must still restore the real keys");
 }
 
+// Bộ ánh xạ phím (upstream v1.7.13) chạy trên mọi phím vật lý của bộ điều khiển. Heartbeat của bộ điều khiển
+// không liệt kê phím packet (TestHeldState), nên heartbeat đến giữa lần nhấn và lần nhả không được làm mất lần nhả.
+void TestMapperPassesPacketKeys() {
+  KeyboardMapper mapper;
+  KeyboardProfile profile;
+  const auto heartbeat = [&](std::initializer_list<KeyboardStateKey> held) {
+    KeyboardState state{};
+    for (const auto& key : held) state.pressed_keys[state.pressed_count++] = key;
+    mapper.Reconcile(state, profile, false);
+    return state;
+  };
+  const auto only = [](const std::vector<KeyboardMapper::Edge>& edges, KeyboardStateKey key, bool down) {
+    return edges.size() == 1 && edges[0].down == down && edges[0].key.key_value == key.key_value &&
+           edges[0].key.scan_code == key.scan_code;
+  };
+  const KeyboardStateKey shift{0xA0, 0x2A, false};
+  const KeyboardStateKey first{kPacketKey, 0xD83C, false};
+  const KeyboardStateKey second{kPacketKey, 0xDF89, false};
+  Expect(only(mapper.Apply(shift, true, profile, false), shift, true), "Shift goes down once");
+  Expect(only(mapper.Apply(first, true, profile, false), first, true), "a packet press keeps its UTF-16 unit");
+  const auto state = heartbeat({shift});
+  Expect(state.pressed_count == 1 && state.pressed_keys[0].key_value == shift.key_value,
+         "a heartbeat must report Shift and never a packet key");
+  Expect(only(mapper.Apply(first, false, profile, false), first, false),
+         "a heartbeat between the press and the release of a packet key must not drop the release");
+  Expect(only(mapper.Apply(second, true, profile, false), second, true) &&
+             only(mapper.Apply(second, false, profile, false), second, false),
+         "the second half of a surrogate pair is its own press and release");
+  // Heartbeat có liệt kê phím packet cũng không được biến nó thành phím đang giữ hay gõ lại ký tự.
+  const auto reported = heartbeat({shift, first});
+  Expect(reported.pressed_count == 1 && mapper.Held().size() == 1, "a reported packet key must not be held");
+  Expect(only(mapper.Apply(shift, false, profile, false), shift, false), "Shift still goes up once");
+}
+
 void TestRoute() {
   for (const auto platform : {HostPlatform::Unknown, HostPlatform::Windows, HostPlatform::MacOS, HostPlatform::Linux})
     Expect(RouteTypedText(true, platform) == TypedTextRoute::kText, "a host that takes text must get text");
@@ -238,6 +274,7 @@ int main() {
   TestAnyBytes(random);
   TestLineEnds();
   TestHeldState();
+  TestMapperPassesPacketKeys();
   TestRoute();
   TestHostInputMethod();
   if (failures) {
