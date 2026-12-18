@@ -121,11 +121,13 @@ IOS_SCENARIOS = [
      [replace(IOS_SYSTEM, "            if !shortcut && !mapped, let key = keys[usage],\n",
               "            if false, let key = keys[usage],\n")], None),
     ("py/scripts/verify", "-", "an iOS hardware key sent as text to a host that only accepts keys drops `é`",
-     [replace(IOS_PHYSICAL, "        return hostAcceptsText || (!characters.isEmpty && ", "        return true || (")],
+     [replace(IOS_PHYSICAL, "        hostAcceptsText && !reproducesLocalCharacter(", "        !reproducesLocalCharacter(")],
      None),
-    ("py/scripts/verify", "-", "a German Z forwarded by position to a key-only host types Y",
-     [replace(IOS_PHYSICAL, "        return hostAcceptsText || (!characters.isEmpty && ",
-              "        return hostAcceptsText || (false && ")], None),
+    ("py/scripts/verify", "-", "ASCII from an iOS hardware key retyped with US keys on a key-only host (AZERTY `&` "
+     "becomes `7`, held Shift released)",
+     [replace(IOS_PHYSICAL, "        hostAcceptsText && !reproducesLocalCharacter(",
+              "        (hostAcceptsText || characters.unicodeScalars.allSatisfy { $0.isASCII })\n"
+              "            && !reproducesLocalCharacter(")], None),
     ("py/scripts/verify", "-", "the iOS system keyboard never learns that the host accepts text",
      [replace(IOS_SYSTEM, "        controller.editor.hostAcceptsText = hostAcceptsText\n", "")], None),
 ]

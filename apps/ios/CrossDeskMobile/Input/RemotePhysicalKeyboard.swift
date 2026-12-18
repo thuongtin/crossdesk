@@ -165,15 +165,14 @@ final class RemotePhysicalKeyboard {
         return characters == (modifiers.contains(.shift) ? shifted : plain)
     }
 
-    /// Fork (PR 61, Devin): phím mà bố cục US gõ ra ký tự khác thì để UIKit gửi thành chữ. Host nhận chữ đã ghép
-    /// (`supportsTextInput`) nhận mọi chữ. Host chỉ nhận phím vẫn nhận chữ ASCII in được, vì cầu nối đổi nó thành
-    /// phím theo bố cục US (`MapASCII`), nên `z` của bàn phím Đức vẫn là `z`; còn chữ ngoài ASCII như `é` của bàn phím
-    /// Pháp thì `sendSystemTextEdit` bỏ, nên phím đó vẫn đi thẳng như upstream để host gõ theo bố cục của nó.
+    /// Fork (PR 61, Devin): phím mà bố cục US gõ ra ký tự khác chỉ để UIKit gửi thành chữ khi host nhận chữ đã ghép
+    /// (`supportsTextInput`, mọi host Windows và macOS hiện nay): chữ đó tới host nguyên văn, bất kể bố cục của host.
+    /// Host chỉ nhận phím (bản cũ) thì phím vẫn đi thẳng như upstream để host gõ theo bố cục của nó, vì máy điều khiển
+    /// không biết bố cục đó. Không gửi chữ qua đường ASCII của cầu nối (`sendText`, `MapASCII`): đường đó bỏ chữ ngoài
+    /// ASCII (`é` mất), gõ lại bằng phím của bố cục US nên host AZERTY gõ `7` thay cho `&`, và tự nhấn rồi nhả Shift
+    /// nên Shift người dùng đang giữ bị nhả trên host.
     static func sendsAsText(usage: Int, characters: String, modifiers: UIKeyModifierFlags,
                             hostAcceptsText: Bool) -> Bool {
-        guard !reproducesLocalCharacter(usage: usage, characters: characters, modifiers: modifiers) else { return false }
-        return hostAcceptsText || (!characters.isEmpty && characters.unicodeScalars.allSatisfy {
-            (0x20...0x7E).contains($0.value)
-        })
+        hostAcceptsText && !reproducesLocalCharacter(usage: usage, characters: characters, modifiers: modifiers)
     }
 }
