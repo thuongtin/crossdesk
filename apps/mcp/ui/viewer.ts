@@ -1,4 +1,11 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
+import { resolveLocale } from "../src/locale.js";
+import { en } from "./locales/en.js";
+import { ja } from "./locales/ja.js";
+import { ru } from "./locales/ru.js";
+import { tr } from "./locales/tr.js";
+import { vi } from "./locales/vi.js";
+import { zhCN } from "./locales/zh-CN.js";
 import "./viewer.css";
 import { AudioPlayer } from "./audio-player.js";
 import { HumanInput } from "./human-input.js";
@@ -10,6 +17,11 @@ declare const CROSSDESK_LOGO: string;
 declare const CROSSDESK_MCP_VERSION: string;
 type Data = Record<string, any>;
 type Invoke = (name: string, args?: Data) => Promise<Data>;
+const locale = resolveLocale(navigator.languages?.length ? navigator.languages : [navigator.language || ""]);
+document.documentElement.lang = locale;
+const t = { en, ja, ru, tr, vi, "zh-CN": zhCN }[locale];
+const messages: Record<string, string> = t.errors;
+const unlockStates: Record<string, string> = t.unlockStates;
 const icons = {
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
@@ -24,96 +36,96 @@ const icons = {
 };
 const icon = (name: keyof typeof icons) => `<svg class="icon icon-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const root = document.querySelector<HTMLDivElement>("#app")!;
-document.documentElement.lang = "vi";
 root.innerHTML = `
 <header class="app-header">
-  <div class="brand"><img class="brand-logo" src="${CROSSDESK_LOGO}" alt="" width="24" height="24"><h1>CrossDesk</h1><span class="brand-context">Phiên Agent</span></div>
-  <div class="header-right"><button id="details-toggle" class="quiet" aria-expanded="false" aria-controls="sidebar">${icon("info")}<span id="details-label">Chi tiết phiên</span></button><span class="connection" id="connection" role="status"><span id="connection-label">Đang chờ kết nối</span></span></div>
+  <div class="brand"><img class="brand-logo" src="${CROSSDESK_LOGO}" alt="" width="24" height="24"><h1>CrossDesk</h1><span class="brand-context">${t.agentSession}</span></div>
+  <div class="header-right"><button id="details-toggle" class="quiet" aria-expanded="false" aria-controls="sidebar">${icon("info")}<span id="details-label">${t.sessionDetails}</span></button><span class="connection" id="connection" role="status"><span id="connection-label">${t.waitingForConnection}</span></span></div>
 </header>
 <div id="error" role="alert" hidden></div>
 <main>
-  <button id="details-backdrop" class="details-backdrop" aria-label="Đóng chi tiết phiên" tabindex="-1" hidden></button>
+  <button id="details-backdrop" class="details-backdrop" aria-label="${t.closeDetails}" tabindex="-1" hidden></button>
   <aside id="sidebar" aria-labelledby="sidebar-title">
-    <div class="sidebar-heading"><h2 id="sidebar-title">Cấp quyền kết nối cho Agent</h2><button id="details-close" class="quiet icon-button" aria-label="Đóng chi tiết phiên">×</button></div>
-    <div id="connect-form" role="form" aria-label="Kết nối máy tính từ xa">
-      <p class="authorization-note">Sau khi bạn chọn thiết bị và cấp quyền, Agent sẽ tiếp tục tác vụ. Bạn có thể xem hình ảnh hoặc tạm dừng điều khiển tại đây.</p>
+    <div class="sidebar-heading"><h2 id="sidebar-title">${t.authorizeAgent}</h2><button id="details-close" class="quiet icon-button" aria-label="${t.closeDetails}">×</button></div>
+    <div id="connect-form" role="form" aria-label="${t.connectRemote}">
+      <p class="authorization-note">${t.authorizationNote}</p>
       <fieldset id="connection-fields">
-        <label for="device">Thiết bị</label><select id="device"><option value="">Kết nối thiết bị mới</option></select>
+        <label for="device">${t.device}</label><select id="device"><option value="">${t.newDevice}</option></select>
         <div id="new-device">
-          <label for="device-id">ID thiết bị</label><input id="device-id" inputmode="numeric" autocomplete="off" placeholder="Nhập ID thiết bị 9 chữ số" maxlength="11">
+          <label for="device-id">${t.deviceId}</label><input id="device-id" inputmode="numeric" autocomplete="off" placeholder="${t.deviceIdHint}" maxlength="11">
         </div>
-        <label for="password">Mật khẩu truy cập</label><div class="password-field"><input id="password" type="password" autocomplete="off" maxlength="256" placeholder="Nhập mật khẩu truy cập từ xa"><button type="button" id="password-toggle" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></div>
-        <label for="mode">Phạm vi cấp quyền</label><select id="mode" aria-describedby="mode-description"><option value="observe">Chỉ xem hình ảnh</option><option value="control">Cho phép Agent thao tác</option></select>
-        <p class="field-hint" id="mode-description">Agent có thể xem màn hình, không thể thao tác chuột và bàn phím.</p>
-        <details class="preferences"><summary>Lưu và cấp quyền</summary>
-          <div id="new-device-label"><label for="label">Ghi chú thiết bị <span class="optional">Không bắt buộc</span></label><input id="label" placeholder="Ví dụ: Máy tính công việc" maxlength="80"></div>
+        <label for="password">${t.accessPassword}</label><div class="password-field"><input id="password" type="password" autocomplete="off" maxlength="256" placeholder="${t.passwordHint}" aria-describedby="password-description"><button type="button" id="password-toggle" aria-label="${t.showPassword}" aria-pressed="false">${t.show}</button></div>
+        <p class="field-hint" id="password-description"></p>
+        <label for="mode">${t.permissions}</label><select id="mode" aria-describedby="mode-description"><option value="observe">${t.observeMode}</option><option value="control">${t.controlMode}</option></select>
+        <p class="field-hint" id="mode-description">${t.observeHint}</p>
+        <details class="preferences"><summary>${t.preferences}</summary>
+          <div id="new-device-label"><label for="label">${t.deviceLabel} <span class="optional">${t.optional}</span></label><input id="label" placeholder="${t.labelHint}" maxlength="80"></div>
           <div class="checks">
-            <label><input id="save" type="checkbox"><span>Lưu thiết bị</span></label>
-            <label><input id="remember" type="checkbox" disabled><span>Nhớ mật khẩu<small>Lưu trong kho xác thực hệ thống trên máy này</small></span></label>
-            <label><input id="remember-unlock" type="checkbox" disabled><span>Lưu mật khẩu khóa màn hình và cho phép tự mở khóa<small>Lưu riêng trong kho xác thực hệ thống trên máy này</small></span></label>
-            <label><input id="authorize" type="checkbox" disabled><span>Cho phép tự kết nối lần sau<small>Dùng lại phạm vi cấp quyền lần này</small></span></label>
+            <label><input id="save" type="checkbox"><span>${t.saveDevice}</span></label>
+            <label><input id="remember" type="checkbox" disabled><span>${t.rememberPassword}<small>${t.passwordStorage}</small></span></label>
+            <label><input id="remember-unlock" type="checkbox" disabled><span>${t.rememberUnlock}<small>${t.unlockStorage}</small></span></label>
+            <label><input id="authorize" type="checkbox" disabled><span>${t.authorizeFuture}<small>${t.reusePermissions}</small></span></label>
           </div>
-          <div id="saved-unlock-field" hidden><label for="saved-unlock-password">Mật khẩu khóa màn hình hệ thống</label><input id="saved-unlock-password" type="password" autocomplete="off" maxlength="256"></div>
+          <div id="saved-unlock-field" hidden><label for="saved-unlock-password">${t.systemPassword}</label><input id="saved-unlock-password" type="password" autocomplete="off" maxlength="256"></div>
         </details>
-        <details id="advanced"><summary>Cài đặt nâng cao</summary>
-          <label for="server">Máy chủ</label><input id="server" value="api.crossdesk.cn" autocomplete="off">
-          <div class="row"><div><label for="port">Cổng</label><input id="port" type="number" min="1" max="65535" value="9099"></div><div><label for="display">Chỉ số màn hình</label><input id="display" type="number" min="0" max="63" value="0"></div></div>
+        <details id="advanced"><summary>${t.advanced}</summary>
+          <label for="server">${t.server}</label><input id="server" value="api.crossdesk.cn" autocomplete="off">
+          <div class="row"><div><label for="port">${t.port}</label><input id="port" type="number" min="1" max="65535" value="9099"></div><div><label for="display">${t.displayIndex}</label><input id="display" type="number" min="0" max="63" value="0"></div></div>
         </details>
       </fieldset>
-      <button id="connect" type="button" class="primary" disabled><span id="connect-label">Cấp quyền và kết nối</span>${icon("arrow")}</button>
-      <p class="privacy">Mật khẩu không được gửi vào hội thoại Agent.</p>
+      <button id="connect" type="button" class="primary" disabled><span id="connect-label">${t.connect}</span>${icon("arrow")}</button>
+      <p class="privacy">${t.privacy}</p>
     </div>
     <div id="session-card" hidden>
-      <div class="device-card"><div class="device-icon">${icon("monitor")}</div><div class="device-identity"><strong id="session-device">Máy tính từ xa</strong><span id="session-platform">Đã kết nối</span></div></div>
-      <dl class="session-details"><div id="session-device-id-row" hidden><dt>ID thiết bị</dt><dd id="session-device-id"></dd></div><div><dt>Quyền truy cập</dt><dd id="session-access"></dd></div><div><dt>Màn hình</dt><dd id="session-display"></dd></div><div><dt>Trạng thái Agent</dt><dd id="session-agent"></dd></div><div><dt>Mật khẩu khóa màn hình</dt><dd id="session-unlock-credential"></dd></div><div id="session-unlock-row" hidden><dt>Trạng thái mở khóa</dt><dd class="session-unlock-details"><span id="session-unlock-state"></span></dd></div></dl>
-      <label class="check"><input id="recovery" type="checkbox"><span>Tự khôi phục khi mất kết nối</span></label>
-      <p class="session-note">Đóng trang không ngắt kết nối.</p>
+      <div class="device-card"><div class="device-icon">${icon("monitor")}</div><div class="device-identity"><strong id="session-device">${t.remoteComputer}</strong><span id="session-platform">${t.connected}</span></div></div>
+      <dl class="session-details"><div id="session-device-id-row" hidden><dt>${t.deviceId}</dt><dd id="session-device-id"></dd></div><div><dt>${t.access}</dt><dd id="session-access"></dd></div><div><dt>${t.display}</dt><dd id="session-display"></dd></div><div><dt>${t.agentStatus}</dt><dd id="session-agent"></dd></div><div><dt>${t.lockPassword}</dt><dd id="session-unlock-credential"></dd></div><div id="session-unlock-row" hidden><dt>${t.unlockStatus}</dt><dd class="session-unlock-details"><span id="session-unlock-state"></span></dd></div></dl>
+      <label class="check"><input id="recovery" type="checkbox"><span>${t.autoReconnect}</span></label>
+      <p class="session-note">${t.sessionNote}</p>
     </div>
   </aside>
-  <section class="workspace" aria-label="Hình ảnh từ xa và điều khiển phiên">
+  <section class="workspace" aria-label="${t.workspace}">
     <div class="viewer-card">
       <div class="viewer-toolbar">
-        <div class="viewer-title"><h2 id="device-name">Hình ảnh từ xa</h2><span id="agent-state" role="status">Đang chờ cấp quyền</span></div>
+        <div class="viewer-title"><h2 id="device-name">${t.remoteScreen}</h2><span id="agent-state" role="status">${t.waitingForAccess}</span></div>
         <div class="viewer-controls">
-          <button id="return-agent" class="soft" hidden>${icon("arrow")}<span>Trả quyền cho Agent</span></button>
-          <button id="pause" title="Tạm dừng điều khiển của Agent" hidden disabled>${icon("pause")}<span id="pause-label">Tạm dừng Agent</span></button>
-          <button id="more-toggle" class="quiet icon-button" aria-label="Tùy chọn phiên" title="Tùy chọn phiên" aria-expanded="false" aria-controls="session-menu" aria-haspopup="dialog">${icon("more")}</button>
+          <button id="return-agent" class="soft" hidden>${icon("arrow")}<span>${t.returnAgent}</span></button>
+          <button id="pause" title="${t.pauseControl}" hidden disabled>${icon("pause")}<span id="pause-label">${t.pauseAgent}</span></button>
+          <button id="more-toggle" class="quiet icon-button" aria-label="${t.options}" title="${t.options}" aria-expanded="false" aria-controls="session-menu" aria-haspopup="dialog">${icon("more")}</button>
         </div>
       </div>
-      <div id="attention" class="attention" role="status" hidden><span>Agent đang chờ mở khóa hệ thống</span><button id="unlock-open" type="button" hidden>Nhập mật khẩu</button></div>
+      <div id="attention" class="attention" role="status" hidden><span>${t.waitingForUnlock}</span><button id="unlock-open" type="button" hidden>${t.enterPassword}</button></div>
       <div class="screen" id="screen">
-        <canvas id="frame" role="img" aria-label="Hình ảnh trực tiếp của desktop từ xa" hidden></canvas>
+        <canvas id="frame" role="img" aria-label="${t.liveScreen}" hidden></canvas>
         <canvas id="agent-cursor" aria-hidden="true"></canvas>
-        <textarea id="remote-input" aria-label="Nhập bàn phím từ xa" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <textarea id="remote-input" aria-label="${t.remoteInput}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <div class="control-halo" aria-hidden="true"></div>
-        <div id="empty"><div class="empty-icon">${icon("monitor")}</div><h3 id="empty-title">Chưa kết nối thiết bị</h3><p id="empty-description">Chọn thiết bị và nhập mật khẩu truy cập.</p></div>
-        <div class="stale" id="stale" role="status" hidden>Hình ảnh tạm chưa cập nhật</div>
+        <div id="empty"><div class="empty-icon">${icon("monitor")}</div><h3 id="empty-title">${t.noDevice}</h3><p id="empty-description">${t.chooseDevice}</p></div>
+        <div class="stale" id="stale" role="status" hidden>${t.stale}</div>
       </div>
-      <div class="telemetry"><span id="video-state">Chờ kết nối</span><div class="stream-metrics"><span id="resolution">—</span><span id="fps">—</span></div><span id="session-info">Đang chờ thiết bị kết nối</span></div>
+      <div class="telemetry"><span id="video-state">${t.idle}</span><div class="stream-metrics"><span id="resolution">—</span><span id="fps">—</span></div><span id="session-info">${t.waitingForDevice}</span></div>
     </div>
-    <div class="video-options"><button id="video-retry" hidden>Tải lại hình ảnh</button><button id="video-browser" hidden>Xem trong trình duyệt</button></div>
+    <div class="video-options"><button id="video-retry" hidden>${t.reloadVideo}</button><button id="video-browser" hidden>${t.watchInBrowser}</button></div>
     <p id="panel-status" class="panel-status" role="status" hidden></p>
   </section>
 </main>
-<div id="session-menu" class="session-menu" role="dialog" aria-label="Tùy chọn phiên" hidden>
-  <p class="menu-caption">Xem và can thiệp thủ công</p>
-  <button id="focus-view" class="quiet" aria-label="Phóng to hình ảnh" aria-pressed="false" disabled>${icon("expand")}<span id="focus-label">Phóng to hình ảnh</span></button>
-  <button id="take-over" class="quiet" disabled>${icon("mouse")}<span id="take-over-label">Tiếp quản thủ công</span></button>
-  <button id="invert-wheel" class="quiet" aria-pressed="false" hidden>${icon("wheel")}<span>Đảo chiều cuộn</span></button>
-  <div class="menu-audio"><button id="audio-play" class="quiet" aria-label="Phát âm thanh" aria-pressed="false" disabled>${icon("volume")}<span id="audio-label">Phát âm thanh</span></button><label class="audio-volume"><span>Âm lượng</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" disabled></label></div>
-  <button id="disconnect" class="quiet danger" disabled>${icon("power")}<span>Ngắt kết nối</span></button>
-  <p class="menu-note">Ngắt kết nối sẽ kết thúc phiên từ xa hiện tại.</p>
+<div id="session-menu" class="session-menu" role="dialog" aria-label="${t.options}" hidden>
+  <p class="menu-caption">${t.menuCaption}</p>
+  <button id="focus-view" class="quiet" aria-label="${t.expand}" aria-pressed="false" disabled>${icon("expand")}<span id="focus-label">${t.expand}</span></button>
+  <button id="take-over" class="quiet" disabled>${icon("mouse")}<span id="take-over-label">${t.takeOver}</span></button>
+  <button id="invert-wheel" class="quiet" aria-pressed="false" hidden>${icon("wheel")}<span>${t.invertWheel}</span></button>
+  <div class="menu-audio"><button id="audio-play" class="quiet" aria-label="${t.playAudio}" aria-pressed="false" disabled>${icon("volume")}<span id="audio-label">${t.playAudio}</span></button><label class="audio-volume"><span>${t.volume}</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" disabled></label></div>
+  <button id="disconnect" class="quiet danger" disabled>${icon("power")}<span>${t.disconnect}</span></button>
+  <p class="menu-note">${t.disconnectNote}</p>
 </div>
 <dialog id="unlock-dialog" class="unlock-dialog" aria-labelledby="unlock-title" aria-describedby="unlock-status">
-  <div class="unlock-dialog-header"><h2 id="unlock-title">Mở khóa máy tính từ xa</h2><button id="unlock-close" type="button" aria-label="Đóng hộp mở khóa">×</button></div>
+  <div class="unlock-dialog-header"><h2 id="unlock-title">${t.unlockComputer}</h2><button id="unlock-close" type="button" aria-label="${t.closeUnlock}">×</button></div>
   <p id="unlock-status" role="status"></p>
   <form id="unlock-form">
-    <label for="unlock-password">Mật khẩu khóa màn hình hệ thống</label><input id="unlock-password" type="password" autocomplete="off" maxlength="256" required autofocus>
-    <div class="checks"><label><input id="unlock-remember" type="checkbox"><span>Lưu mật khẩu và cho phép tự mở khóa sau<small>Lưu riêng trong kho xác thực hệ thống trên máy này</small></span></label></div>
-    <div class="unlock-buttons"><button id="unlock-submit" class="primary" type="submit">Mở khóa</button><button id="unlock-cancel" type="button">Hủy mở khóa</button></div>
+    <label for="unlock-password">${t.systemPassword}</label><input id="unlock-password" type="password" autocomplete="off" maxlength="256" required autofocus>
+    <div class="checks"><label><input id="unlock-remember" type="checkbox"><span>${t.rememberForUnlock}<small>${t.unlockStorage}</small></span></label></div>
+    <div class="unlock-buttons"><button id="unlock-submit" class="primary" type="submit">${t.unlock}</button><button id="unlock-cancel" type="button">${t.cancelUnlock}</button></div>
   </form>
 </dialog>
-<div id="unlock-toast" class="unlock-toast" role="status" hidden><div><strong id="unlock-toast-title"></strong><p id="unlock-toast-message"></p></div><button id="unlock-toast-close" type="button" aria-label="Đóng thông báo mở khóa">×</button></div>`;
+<div id="unlock-toast" class="unlock-toast" role="status" hidden><div><strong id="unlock-toast-title"></strong><p id="unlock-toast-message"></p></div><button id="unlock-toast-close" type="button" aria-label="${t.dismissUnlock}">×</button></div>`;
 const element = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const input = (id: string) => element<HTMLInputElement>(id);
@@ -148,75 +160,11 @@ const humanInput = new HumanInput(element("screen"), element<HTMLTextAreaElement
   (args) => invoke("input", args), showError);
 const invertWheel = element<HTMLButtonElement>("invert-wheel");
 function ownsInput() { return status.control_owner === "human" && status.human_view === context?.view_id; }
-const messages: Record<string, string> = {
-  AUDIO_INVALID: "Định dạng âm thanh từ xa không hợp lệ.",
-  AUDIO_UNAVAILABLE: "Chưa nhận được âm thanh từ xa, hãy kiểm tra quyền ghi âm phía từ xa.",
-  HUMAN_CONTROL_ACTIVE: "Người dùng đang thao tác máy từ xa, hãy trả quyền cho Agent trước.",
-  STALE_OBSERVATION: "Hình ảnh đã thay đổi, hãy chờ hình mới rồi tiếp tục thao tác.",
-  STALE_CONTROL: "Quyền điều khiển đã được bàn giao.",
-  INPUT_QUEUE_FULL: "Nhập quá nhanh, đã nhả các phím. Hãy tiếp tục sau.",
-  NATIVE_INPUT_UNSUPPORTED: "Hãy cập nhật CLI native để bật tiếp quản thủ công.",
-  VIDEO_UNSUPPORTED: "Trình duyệt hiện tại không hỗ trợ định dạng video này, hãy dùng trình duyệt hỗ trợ WebCodecs.",
-  VIDEO_UNAVAILABLE: "Kênh video tạm không khả dụng. Bạn có thể tải lại hình ảnh; nếu bảng nhúng bị giới hạn, hãy xem trong trình duyệt.",
-  VIDEO_FIRST_FRAME_TIMEOUT: "Quá hạn chờ khung hình video đầu tiên. Bạn có thể tải lại hình ảnh.",
-  VIDEO_POLICY_BLOCKED: "Chính sách bảo mật của host đã chặn kết nối video trực tiếp.",
-  VIDEO_INVALID: "Định dạng video đã thay đổi, hãy tải lại hình ảnh.",
-  VIDEO_LIMIT: "Số bảng xem đã đạt giới hạn, hãy đóng các bảng khác.",
-  AUTH_FAILED: "Sai mật khẩu truy cập, hãy nhập lại.",
-  AUTH_REQUIRED: "Hãy nhập mật khẩu truy cập hoặc cấu hình thông tin xác thực qua setup trên máy này.",
-  CONNECTION_FAILED: "Kết nối thất bại, hãy kiểm tra thiết bị có trực tuyến và cài đặt máy chủ.",
-  CONNECTION_TIMEOUT: "Quá hạn chờ hình ảnh từ xa, hãy kiểm tra trạng thái máy từ xa rồi thử lại.",
-  CONNECTION_LOST: "Kết nối từ xa đã bị ngắt. Hãy kiểm tra trạng thái máy từ xa và kết nối lại.",
-  signaling_timeout: "Quá hạn kết nối signaling server, hãy kiểm tra mạng, proxy trên máy này và trạng thái máy chủ.",
-  signaling_disconnected: "Kết nối signaling đã bị ngắt, hãy kiểm tra mạng, proxy trên máy này và trạng thái máy chủ.",
-  server_restarting: "Máy chủ đang được nâng cấp",
-  signaling_login_failed: "Đăng nhập signaling server thất bại, hãy kiểm tra cấu hình máy chủ.",
-  tls_certificate_error: "Xác minh chứng chỉ signaling server thất bại, hãy kiểm tra chứng chỉ và thời gian máy này.",
-  cli_identity_not_supported: "Signaling server cần hỗ trợ đăng ký danh tính CLI, hãy cập nhật máy chủ.",
-  join_request_failed: "Gửi yêu cầu kết nối thiết bị thất bại, hãy kiểm tra kết nối signaling.",
-  incorrect_password: "Sai mật khẩu truy cập, hãy nhập lại.",
-  device_not_found: "ID thiết bị không hợp lệ hoặc đã hết hạn, hãy xác nhận ID thiết bị.",
-  device_offline_or_unavailable: "Tạm không thể kết nối thiết bị từ xa, hãy kiểm tra trạng thái trực tuyến của máy được điều khiển.",
-  connection_timeout: "Quá hạn chờ kết nối từ xa, hãy kiểm tra máy được điều khiển và trạng thái mạng.",
-  connection_failed: "Không thể thiết lập kết nối từ xa, hãy kiểm tra mạng hai bên và trạng thái relay server.",
-  connection_lost: "Kết nối từ xa đã bị ngắt, hãy kiểm tra trạng thái mạng hai bên.",
-  remote_disconnected: "Máy từ xa đã ngắt kết nối.",
-  display_not_available: "Màn hình đã chọn hiện không khả dụng, hãy kiểm tra chỉ số màn hình.",
-  invalid_signaling_address: "Địa chỉ signaling server không hợp lệ, hãy kiểm tra địa chỉ và cổng. Địa chỉ IPv6 có thể nhập dạng [::1].",
-  invalid_network_proxy: "Cấu hình proxy không hợp lệ, hãy kiểm tra địa chỉ proxy HTTP hoặc SOCKS5 và cài đặt xác thực.",
-  diagnostics_initialization_failed: "Không thể khởi tạo log phiên trên máy này, hãy kiểm tra quyền ghi thư mục cấu hình và dung lượng đĩa.",
-  peer_creation_failed: "Máy này không thể tạo kết nối hoặc đăng ký luồng dữ liệu, hãy xem transport.log của phiên này.",
-  signaling_initialization_failed: "Máy này không thể khởi động kết nối signaling, hãy xem transport.log của phiên này.",
-  resource_exhausted: "Máy này không đủ tài nguyên, hãy kiểm tra giới hạn số tiến trình và luồng, bộ nhớ trống và giới hạn file descriptor.",
-  media_initialization_failed: "Khởi tạo kết nối trên máy này thất bại, hãy kiểm tra địa chỉ signaling, proxy và tài nguyên hệ thống, hoặc cập nhật CLI native để có thông báo cụ thể hơn.",
-  control_event_overflow: "Hàng đợi sự kiện kết nối đã đầy, hãy kết nối lại sau.",
-  SESSION_REPLACED: "Kết nối đã khôi phục, hãy dùng phiên đã cập nhật.",
-  SESSION_LIMIT: "Đã có tám kết nối hoạt động, hãy ngắt một kết nối trước.",
-  DEVICE_BUSY: "Thiết bị này đã có kết nối hoạt động.",
-  CREDENTIAL_STORE_UNAVAILABLE: "Kho xác thực hệ thống không khả dụng, mật khẩu chưa được lưu.",
-  CREDENTIAL_ROLLBACK_FAILED: "Lưu thông tin xác thực bị gián đoạn, hãy cấu hình lại mật khẩu qua setup trên máy này.",
-  PAIRING_REQUIRED:
-    "Hãy chạy lệnh ghép đôi setup --open-panel từ kết quả công cụ Agent trong terminal, rồi mở lại bảng.",
-  PANEL_UNAUTHORIZED: "Quyền của bảng đã hết hiệu lực, hãy mở lại.",
-  VIEW_UNAUTHORIZED: "Bảng này đã hết hiệu lực, hãy dùng bảng mới mở nhất.",
-  CONTROL_DENIED: "Phiên hiện tại không có quyền điều khiển hoặc đã bị người dùng tạm dừng.",
-  UNLOCK_PENDING: "Hãy hoàn tất hoặc hủy yêu cầu mở khóa hiện tại trước.",
-  UNLOCK_CREDENTIAL_REQUIRED: "Hãy nhập mật khẩu khóa màn hình hệ thống.",
-  UNLOCK_EXPIRED: "Yêu cầu mở khóa đã hết hiệu lực, hãy để Agent quan sát lại màn hình khóa và gửi yêu cầu mới.",
-  UNLOCK_NOT_CONFIRMED: "Trạng thái mở khóa hệ thống chưa được xác nhận, hãy kiểm tra hình ảnh từ xa.",
-  NATIVE_UNLOCK_UNSUPPORTED: "Hãy cập nhật CLI native để bật mở khóa màn hình.",
-  SAVE_DEVICE_REQUIRED: "Hãy lưu thiết bị trước khi lưu mật khẩu khóa màn hình.",
-  SAVE_UNLOCK_REQUIRED: "Hãy chọn lưu mật khẩu khóa màn hình.",
-  NATIVE_PACKAGE_MISSING:
-    "Thiếu thành phần chạy CLI cho nền tảng tương ứng, hãy kiểm tra đã bật optional dependencies khi cài gói.",
-  INVALID_ARGUMENT: "Hãy kiểm tra ID thiết bị, máy chủ và nội dung nhập.",
-  DEVICE_ALIAS_CONFLICT: "Ghi chú này đã thuộc thiết bị khác, hãy dùng ghi chú khác.",
-};
 function text(id: string, value: string) {
   if (element(id).textContent !== value) element(id).textContent = value;
 }
 function platformName(platform?: string) {
-  return ({ macos: "macOS", windows: "Windows", linux: "Linux", android: "Android", ios: "iOS" } as Record<string, string>)[platform ?? ""] ?? "Máy tính từ xa";
+  return ({ macos: "macOS", windows: "Windows", linux: "Linux", android: "Android", ios: "iOS" } as Record<string, string>)[platform ?? ""] ?? t.remoteComputer;
 }
 function resetMetrics() {
   humanInput.setFrame(undefined);
@@ -229,7 +177,7 @@ function resetMetrics() {
 function setFocus(focused: boolean) {
   root.classList.toggle("focus-mode", focused);
   const button = element<HTMLButtonElement>("focus-view");
-  const label = focused ? "Khôi phục bố cục" : "Phóng to hình ảnh";
+  const label = focused ? t.restore : t.expand;
   text("focus-label", label);
   if (focused) setDetails(false);
   button.setAttribute("aria-pressed", String(focused));
@@ -242,7 +190,7 @@ function setDetails(open: boolean) {
   root.classList.toggle("details-open", open);
   element("details-backdrop").hidden = !open;
   element("details-toggle").setAttribute("aria-expanded", String(open));
-  text("details-label", open ? "Thu gọn chi tiết" : "Chi tiết phiên");
+  text("details-label", open ? t.hideDetails : t.sessionDetails);
   if (open) { setSessionMenu(false, false); element("details-close").focus(); }
   else if (restoreFocus && !root.classList.contains("focus-mode")) element("details-toggle").focus();
 }
@@ -289,27 +237,27 @@ window.addEventListener("keydown", (event) => {
 });
 function hidePassword() {
   input("password").type = "password";
-  text("password-toggle", "Hiện");
-  element("password-toggle").setAttribute("aria-label", "Hiện mật khẩu");
+  text("password-toggle", t.show);
+  element("password-toggle").setAttribute("aria-label", t.showPassword);
   element("password-toggle").setAttribute("aria-pressed", "false");
 }
 element("password-toggle").onclick = () => {
   if (input("password").type === "text") return hidePassword();
   input("password").type = "text";
-  text("password-toggle", "Ẩn");
-  element("password-toggle").setAttribute("aria-label", "Ẩn mật khẩu");
+  text("password-toggle", t.hide);
+  element("password-toggle").setAttribute("aria-label", t.hidePassword);
   element("password-toggle").setAttribute("aria-pressed", "true");
 };
 select("mode").onchange = () => {
   text("mode-description", select("mode").value === "control"
-    ? "Agent có thể thao tác chuột và bàn phím, bạn có thể tạm dừng bất cứ lúc nào."
-    : "Agent có thể xem màn hình, không thể thao tác chuột và bàn phím.");
+    ? t.controlHint
+    : t.observeHint);
 };
 function showError(error: unknown) {
   const code = error instanceof Error ? error.message : "INTERNAL_ERROR";
   element("error").textContent =
     messages[code] ??
-    `Thao tác chưa hoàn tất (${/^[A-Z_]+$/.test(code) ? code : "CONNECTION_ERROR"})`;
+    t.operationFailed(/^[A-Z_]+$/.test(code) ? code : "CONNECTION_ERROR");
   element("error").hidden = false;
 }
 function check(result: Data): Data {
@@ -328,7 +276,7 @@ async function devices() {
     input("port").value = String(result.defaults.port);
   }
   const chosen = select("device").value || context?.device_alias || "";
-  select("device").replaceChildren(new Option("Kết nối thiết bị mới", ""));
+  select("device").replaceChildren(new Option(t.newDevice, ""));
   savedDevices = result.devices ?? [];
   for (const d of savedDevices)
     select("device").add(
@@ -346,9 +294,8 @@ function deviceChanged() {
   element("new-device").hidden = saved;
   element("new-device-label").hidden = saved;
   input("server").disabled = input("port").disabled = saved;
-  input("password").placeholder = saved
-    ? "Để trống để dùng mật khẩu đã lưu"
-    : "Nhập mật khẩu truy cập từ xa";
+  input("password").placeholder = saved ? "" : t.passwordHint;
+  text("password-description", saved ? t.savedPasswordHint : "");
 }
 select("device").onchange = deviceChanged;
 input("save").onchange = () => {
@@ -404,14 +351,10 @@ function renderUnlock(s: Data) {
   const device = savedDevices.find((d) => d.device_alias === s.device_alias);
   if (request?.credential_saved && device) device.unlock_credential_provider = "keyring";
   const provider = request?.credential_saved ? "keyring" : device?.unlock_credential_provider;
-  text("session-unlock-credential", provider === "keyring" ? "Đã lưu · Tự mở khóa"
-    : provider === "environment" ? "Biến môi trường · Tự mở khóa" : "Chờ cấu hình");
+  text("session-unlock-credential", provider === "keyring" ? t.savedUnlock
+    : provider === "environment" ? t.environmentUnlock : t.notConfigured);
   element("session-unlock-row").hidden = !visible;
-  const states: Record<string, string> = {
-    preparing: "Đang chuẩn bị", awaiting_password: "Đang chờ mật khẩu", submitting: "Đang gửi",
-    submitted: "Đã gửi", verifying: "Đang xác minh", verified: "Đã mở khóa", cancelled: "Đã hủy", failed: "Gửi thất bại",
-  };
-  text("session-unlock-state", states[request?.state] ?? "—");
+  text("session-unlock-state", unlockStates[request?.state] ?? "—");
   element("session-unlock-state").dataset.state = request?.state ?? "";
   element("unlock-open").hidden = !visible || !pending;
   element("attention").hidden = !visible || !pending;
@@ -422,16 +365,16 @@ function renderUnlock(s: Data) {
   element<HTMLButtonElement>("unlock-submit").disabled = unlockBusy;
   element<HTMLButtonElement>("unlock-cancel").disabled = unlockBusy;
   text("unlock-status", unlockError || (unlockBusy || request?.state === "submitting"
-    ? "Đang gửi yêu cầu mở khóa, vui lòng chờ." : "Hãy xác nhận ô mật khẩu hệ thống từ xa đã có tiêu điểm, rồi nhập mật khẩu khóa màn hình."));
+    ? t.unlockSubmitting : t.unlockHint));
   if (visible && pending && stateChanged) openUnlockDialog();
   if (visible && finished) {
-    text("unlock-toast-title", request.state === "verified" ? "Hệ thống đã mở khóa" : request.state === "submitted" ? "Đã gửi yêu cầu mở khóa"
-      : request.state === "cancelled" ? "Đã hủy mở khóa" : "Thao tác mở khóa chưa hoàn tất");
-    let message = ["submitted", "verified"].includes(request.state) ? "Agent sẽ kiểm tra hình ảnh và tiếp tục tác vụ." : "";
-    if (request.credential_saved) message = "Đã lưu mật khẩu khóa màn hình, Agent sẽ kiểm tra hình ảnh và tiếp tục tác vụ.";
-    if (request.error) message = messages[request.error.code] ?? "Hãy kiểm tra hình ảnh từ xa rồi yêu cầu mở khóa lại.";
+    text("unlock-toast-title", request.state === "verified" ? t.unlocked : request.state === "submitted" ? t.unlockSubmitted
+      : request.state === "cancelled" ? t.unlockCancelled : t.unlockIncomplete);
+    let message = ["submitted", "verified"].includes(request.state) ? t.agentContinue : "";
+    if (request.credential_saved) message = t.passwordSaved;
+    if (request.error) message = messages[request.error.code] ?? t.checkUnlock;
     if (request.persistence_error) message = request.persistence_error === "UNLOCK_NOT_CONFIRMED"
-      ? "Mật khẩu khóa màn hình cần được lưu sau khi xác nhận mở khóa, hãy kiểm tra hình ảnh từ xa." : "Lưu mật khẩu thất bại, bạn có thể cấu hình lại qua setup trên máy này.";
+      ? t.confirmUnlock : t.saveFailed;
     text("unlock-toast-message", message);
     element("unlock-toast-message").hidden = !message;
     element("unlock-toast").dataset.state = request.state;
@@ -456,7 +399,7 @@ element<HTMLFormElement>("unlock-form").onsubmit = async (event) => {
     renderStatus({ ...status, unlock: result.unlock });
     await devices();
   } catch (error) {
-    unlockError = messages[error instanceof Error ? error.message : ""] ?? "Tạm không thể gửi yêu cầu mở khóa, hãy kiểm tra trạng thái kết nối.";
+    unlockError = messages[error instanceof Error ? error.message : ""] ?? t.unlockFailed;
   }
   finally { args.password = undefined; unlockBusy = false; renderUnlock(status); }
 };
@@ -467,7 +410,7 @@ element("unlock-cancel").onclick = async () => {
     const result = await invoke("unlock", { request_id: unlockRequestId, cancel: true });
     renderStatus({ ...status, unlock: result.unlock });
   } catch (error) {
-    unlockError = messages[error instanceof Error ? error.message : ""] ?? "Tạm không thể gửi yêu cầu hủy, hãy kiểm tra trạng thái kết nối.";
+    unlockError = messages[error instanceof Error ? error.message : ""] ?? t.cancelFailed;
     renderUnlock(status);
   }
 };
@@ -480,7 +423,7 @@ function renderStatus(s: Data) {
   status = s;
   element<HTMLButtonElement>("audio-play").disabled = !connected || usePreview;
   input("audio-volume").disabled = !connected || usePreview;
-  const audioLabel = audioPlayer.enabled ? "Tắt tiếng" : "Phát âm thanh";
+  const audioLabel = audioPlayer.enabled ? t.mute : t.playAudio;
   text("audio-label", audioLabel);
   element("audio-play").setAttribute("aria-label", audioLabel);
   element("audio-play").setAttribute("aria-pressed", String(audioPlayer.enabled));
@@ -490,7 +433,7 @@ function renderStatus(s: Data) {
   humanInput.invertWheel = s.invert_wheel === true;
   invertWheel.hidden = !connected || !ownsInput();
   invertWheel.setAttribute("aria-pressed", String(humanInput.invertWheel));
-  text("take-over-label", ownsInput() ? "Trả quyền cho Agent" : "Tiếp quản thủ công");
+  text("take-over-label", ownsInput() ? t.returnAgent : t.takeOver);
   element("take-over").setAttribute("aria-pressed", String(ownsInput()));
   element<HTMLButtonElement>("take-over").disabled = !connected || !s.control_allowed ||
     s.viewer_input_protocol !== "events/1" || controlBusy || (!imageAt && !ownsInput());
@@ -504,32 +447,33 @@ function renderStatus(s: Data) {
   root.dataset.connecting = String(connecting);
   root.dataset.controlling = String(connected && s.control === true && s.control_allowed === true && !s.human_paused);
   element("connection").dataset.state = connected ? "online" : connecting ? "connecting" : lost && !disconnectedByUser ? "offline" : "idle";
-  text("connection-label", connected ? "Đã kết nối" : connecting ? "Đang kết nối" : lost ? "Chưa kết nối" : "Đang chờ kết nối");
+  text("connection-label", connected ? t.connected : connecting ? t.connecting : lost ? t.disconnected : t.waitingForConnection);
   element("connect-form").hidden = connected || s.state === "reconnecting";
   element("session-card").hidden = !connected && s.state !== "reconnecting";
-  text("sidebar-title", hasSession ? "Chi tiết phiên" : "Cấp quyền kết nối cho Agent");
-  text("device-name", hasSession ? s.device_alias || "Máy tính từ xa" : "Hình ảnh từ xa");
+  text("sidebar-title", hasSession ? t.sessionDetails : t.authorizeAgent);
+  text("device-name", hasSession ? s.device_alias || t.remoteComputer : t.remoteScreen);
   if (!hasSession || changedSession) { setDetails(false); setSessionMenu(false, false); }
   // Native control state describes permissions/ownership, not task execution.
   const agentState = s.state === "reconnecting" ? "recovering" : !connected ? "idle"
     : s.control_owner === "human" ? "human" : s.human_paused ? "paused"
     : s.unlock?.state === "awaiting_password" ? "unlock"
     : !s.control_allowed ? "observe" : s.control ? "enabled" : "idle";
-  const agentLabel = s.state === "reconnecting" ? "Đang khôi phục kết nối" : !connected ? "Đang chờ cấp quyền"
-    : agentState === "human" ? ownsInput() ? "Đang tiếp quản thủ công · Agent đã nhường quyền điều khiển" : "Người dùng đang thao tác trong bảng khác"
-    : agentState === "paused" ? "Điều khiển của Agent đã tạm dừng" : agentState === "unlock" ? "Agent đang chờ mở khóa hệ thống"
-    : agentState === "observe" ? "Agent chỉ xem" : agentState === "enabled" ? "Đã bật điều khiển của Agent" : "Chưa bật điều khiển của Agent";
+  const agentLabel = s.state === "reconnecting" ? t.reconnecting : !connected ? t.waitingForAccess
+    : agentState === "human" ? ownsInput() ? t.humanControl : t.otherControl
+    : agentState === "paused" ? t.agentPaused : agentState === "unlock" ? t.waitingForUnlock
+    : agentState === "observe" ? t.agentObserving : agentState === "enabled" ? t.agentEnabled : t.agentDisabled;
   text("agent-state", agentLabel);
   element("agent-state").dataset.state = agentState;
   const platform = platformName(s.platform);
-  text("session-info", connected ? `${platform} · Màn hình ${(s.display ?? 0) + 1}` : "Đang chờ thiết bị kết nối");
-  text("session-device", s.device_alias || "Máy tính từ xa");
+  const display = `${t.display} ${(s.display ?? 0) + 1}`;
+  text("session-info", connected ? `${platform} · ${display}` : t.waitingForDevice);
+  text("session-device", s.device_alias || t.remoteComputer);
   text("session-platform", platform);
   const device = savedDevices.find((d) => d.device_alias === s.device_alias);
   element("session-device-id-row").hidden = !device;
   text("session-device-id", device ? String(device.device_id).replace(/(\d{3})(?=\d)/g, "$1 ") : "");
-  text("session-access", s.control_allowed ? "Xem và thao tác" : "Chỉ xem");
-  text("session-display", `Màn hình ${(s.display ?? 0) + 1}`);
+  text("session-access", s.control_allowed ? t.viewControl : t.viewOnly);
+  text("session-display", display);
   text("session-agent", agentLabel);
   input("recovery").checked = s.reconnect_enabled === true;
   input("recovery").disabled = !s.session_id;
@@ -537,14 +481,14 @@ function renderStatus(s: Data) {
   element<HTMLButtonElement>("pause").disabled = !connected || !s.control_allowed || controlBusy || s.control_owner === "human";
   element("pause").hidden = !connected || !s.control_allowed || s.control_owner === "human";
   element("pause").classList.toggle("soft", !!s.human_paused);
-  const pauseLabel = s.human_paused ? "Tiếp tục Agent" : "Tạm dừng Agent";
+  const pauseLabel = s.human_paused ? t.resumeAgent : t.pauseAgent;
   text("pause-label", pauseLabel);
-  element("pause").title = s.human_paused ? "Tiếp tục điều khiển của Agent" : "Tạm dừng điều khiển của Agent";
+  element("pause").title = s.human_paused ? t.resumeControl : t.pauseControl;
   element<HTMLButtonElement>("disconnect").disabled = !s.session_id || controlBusy || busy;
   element<HTMLButtonElement>("connect").disabled = busy || connected || !invoke;
   element<HTMLFieldSetElement>("connection-fields").disabled = busy;
   element("connect").setAttribute("aria-busy", String(busy));
-  text("connect-label", busy ? "Đang kết nối…" : "Cấp quyền và kết nối");
+  text("connect-label", busy ? `${t.connecting}…` : t.connect);
   if (!connected) {
     element("frame").hidden = true;
     element("empty").hidden = false;
@@ -557,9 +501,9 @@ function renderStatus(s: Data) {
     element("empty").hidden = false;
   }
   if (!imageAt && !videoFailed && !videoRetryCount) {
-    text("empty-title", connecting || connected ? "Đang thiết lập kết nối từ xa" : lost ? "Phiên đã kết thúc" : "Chưa kết nối thiết bị");
-    text("empty-description", connecting || connected ? "Đang chờ hình ảnh từ xa, vui lòng chờ." : lost ? "Hãy kết nối lại thiết bị." : "Chọn thiết bị và nhập mật khẩu truy cập.");
-    text("video-state", connecting || connected ? "Đang chờ hình ảnh" : "Chờ kết nối");
+    text("empty-title", connecting || connected ? t.establishing : lost ? t.ended : t.noDevice);
+    text("empty-description", connecting || connected ? t.waitingForScreen : lost ? t.reconnectHint : t.chooseDevice);
+    text("video-state", connecting || connected ? t.waitingForVideo : t.idle);
     element("video-state").dataset.state = "idle";
   }
 }
@@ -724,10 +668,10 @@ async function startPreview() {
         videoRetryAt = performance.now() + delay;
         ++videoRetryCount;
         element("video-retry").hidden = false;
-        text("video-state", "Đang khôi phục hình ảnh");
+        text("video-state", t.recoveringVideo);
         element("video-state").dataset.state = "stale";
-        text("empty-title", "Đang khôi phục hình ảnh từ xa");
-        text("empty-description", `Quá hạn chờ khung hình đầu tiên, đang thử lại (${videoRetryCount}/${firstFrameRetryDelaysMs.length}).`);
+        text("empty-title", t.recoveringScreen);
+        text("empty-description", t.retryFirstFrame(videoRetryCount, firstFrameRetryDelaysMs.length));
         return;
       }
     }
@@ -745,11 +689,11 @@ async function startPreview() {
     element("video-retry").hidden = false;
     element("video-browser").hidden = !CROSSDESK_APPS;
     element("stale").hidden = !imageAt;
-    text("video-state", "Hình ảnh không khả dụng");
+    text("video-state", t.videoUnavailable);
     element("video-state").dataset.state = "stale";
     if (!imageAt) {
-      text("empty-title", "Tạm không thể hiển thị hình ảnh");
-      text("empty-description", "Phiên vẫn được giữ. Hãy thử tải lại hình ảnh.");
+      text("empty-title", t.noVideo);
+      text("empty-description", t.reloadHint);
     }
   };
   const presented = (info: FrameInfo) => {
@@ -764,11 +708,11 @@ async function startPreview() {
     element("empty").hidden = true;
     element("stale").hidden = true;
     const size = `${info.width} × ${info.height}`;
-    const rate = info.fps > 0 ? `${info.fps.toFixed(1)} FPS` : "Đang đo";
+    const rate = info.fps > 0 ? `${info.fps.toFixed(1)} FPS` : t.measuring;
     if (size !== frameSize) { frameSize = size; text("resolution", size); }
     if (rate !== frameRate) { frameRate = rate; text("fps", rate); }
     element<HTMLButtonElement>("focus-view").disabled = false;
-    text("video-state", usePreview ? "Xem trước" : "Trực tiếp");
+    text("video-state", usePreview ? t.preview : t.live);
     element("video-state").dataset.state = "live";
   };
   try {
@@ -777,7 +721,7 @@ async function startPreview() {
       element<HTMLButtonElement>("audio-play").disabled = true;
       input("audio-volume").disabled = true;
       element("error").hidden = true;
-      text("panel-status", "Video trực tiếp không khả dụng, đã chuyển sang xem trước nhúng: tối đa 1 khung/giây, không âm thanh. Bạn có thể dùng bảng trình duyệt nếu cần hình ảnh mượt.");
+      text("panel-status", t.previewHint);
       element("panel-status").hidden = false;
       const preview = new PreviewPlayer(element<HTMLCanvasElement>("frame"), status.generation,
         (args) => invoke("preview", args), presented, failed);
@@ -813,7 +757,7 @@ element("video-browser").onclick = async () => {
     for (const name of ["connect", "pause", "disconnect"])
       element<HTMLButtonElement>(name).disabled = true;
     element("panel-status").hidden = false;
-    element("panel-status").textContent = "Đã mở bảng xem trong trình duyệt.";
+    element("panel-status").textContent = t.browserOpened;
   } catch (error) { showError(error); }
 };
 async function poll() {
@@ -837,7 +781,7 @@ async function poll() {
     const stale = !!imageAt && Date.now() - imageAt > 2000;
     element("stale").hidden = !stale;
     if (stale) {
-      if (!videoRetryCount && !videoFailed) text("video-state", "Đang chờ hình ảnh");
+      if (!videoRetryCount && !videoFailed) text("video-state", t.waitingForVideo);
       element("video-state").dataset.state = "stale";
       text("fps", "—");
       frameRate = "";

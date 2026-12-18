@@ -22,7 +22,7 @@ class ScreenSharingPower {
   ScreenSharingPower(const ScreenSharingPower&) = delete;
   ScreenSharingPower& operator=(const ScreenSharingPower&) = delete;
 
-  void Update(bool sharing, KeepAwakeMode mode);
+  void Update(bool sharing, KeepAwakeMode mode, bool defer_display = false);
   void Reset();
   // Turns a sleeping display back on while sharing, so capture can resume.
   // Only macOS can wake it this way; elsewhere this does nothing.

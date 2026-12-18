@@ -21,7 +21,9 @@ Bạn cần hai máy tính:
 
 Cài đặt cần mạng để tải phụ thuộc. MCP và ứng dụng hiển thị hình ảnh nên chạy trên cùng máy cục bộ. Nếu máy từ xa dùng máy chủ tự triển khai, nhập cùng máy chủ và cổng trong “Cài đặt nâng cao” của bảng kết nối.
 
-MCP dùng CLI gốc để lập phiên bằng ID thiết bị; máy chủ cần hỗ trợ danh tính `cli` tạm thời. Quyền đã lưu trong bảng dùng để quản lý việc Agent truy cập thiết bị đó. Nếu máy được điều khiển bật **Chỉ cho phép thiết bị đáng tin cậy điều khiển**, MCP hiện chưa có khả năng ghép nối thiết bị cần thiết; khi đó hãy dùng ứng dụng máy tính hoặc di động đã ghép nối với máy được điều khiển. Xem [thiết bị đáng tin cậy và ghép nối](../../docs/CONNECTIONS.md#trusted-devices).
+CrossDesk MCP hỗ trợ tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Nhật, tiếng Thổ Nhĩ Kỳ và tiếng Việt. Trình duyệt và bảng MCP Apps chọn ngôn ngữ theo thứ tự ngôn ngữ ưu tiên của trình duyệt; trang khởi động, màn hình terminal và lời nhắc `setup` theo ngôn ngữ của máy này. Khi không có ngôn ngữ phù hợp thì dùng tiếng Anh.
+
+MCP dùng CLI gốc để lập phiên bằng ID thiết bị; máy chủ cần hỗ trợ danh tính `cli` tạm thời. Quyền đã lưu trong bảng dùng để quản lý việc Agent truy cập thiết bị đó. Nếu máy được điều khiển bật **Chỉ cho phép thiết bị đáng tin cậy điều khiển**, MCP hiện chưa có khả năng ghép đôi thiết bị cần thiết; khi đó hãy dùng ứng dụng máy tính hoặc di động đã ghép đôi với máy được điều khiển. Xem [thiết bị đáng tin cậy và ghép đôi](../../docs/CONNECTIONS.md#trusted-devices).
 
 Thanh bên hiện đã được kiểm chứng trên Codex macOS và DSH 0.2.2-rc.1; Harness bản web không hỗ trợ thanh bên này. Hình ảnh, nhập liệu và quyền hệ thống trên nền tảng khác cần theo môi trường thực tế.
 
@@ -49,7 +51,7 @@ Mac xem chip trong “About This Mac”; Windows xem loại hệ thống trong �
 
 Tên `.tgz` sau giải nén giống nhau giữa các nền tảng, hãy phân biệt bằng tên sản phẩm khi tải. Nếu một lần chạy không có sản phẩm tương ứng trong bảng, chọn lần khác có cung cấp; cũng có thể tự biên dịch theo [hướng dẫn mã nguồn](DEVELOPMENT.md#chạy-từ-mã-nguồn).
 
-Dưới đây dùng `0.2.0` làm ví dụ. **Mọi `/absolute/path/...` cần thay bằng đường dẫn đầy đủ trên máy bạn**, số phiên bản cũng nên khớp tệp tải thực tế. Giữ dấu nháy nếu đường dẫn có dấu cách.
+**Mọi `/absolute/path/...` ở dưới cần thay bằng đường dẫn đầy đủ trên máy bạn**, số phiên bản cũng nên khớp tệp tải thực tế. Giữ dấu nháy nếu đường dẫn có dấu cách.
 
 <a id="install-dsh"></a>
 
@@ -57,10 +59,12 @@ Dưới đây dùng `0.2.0` làm ví dụ. **Mọi `/absolute/path/...` cần th
 
 ### 1. Cài plugin
 
+Với DSH 0.3.x (từ 0.3.0-rc.1), hãy dùng gói nền tảng đã có [bản sửa lỗi 1099](https://github.com/kunkundi/crossdesk/issues/1099). Nếu sau khi nâng cấp báo không tìm thấy `@deepseek-ai/dsh-mcp-client`, hãy cập nhật plugin và khởi động lại Harness; không cần tự chép phụ thuộc DSH vào profile.
+
 Chọn gói `.tgz` cục bộ trên trang plugin Harness, hoặc chạy trong terminal:
 
 ```sh
-dsh plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-0.2.0.tgz"
+dsh plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.12.tgz"
 ```
 
 Gói plugin này tự cung cấp công cụ MCP và hình ảnh thanh bên, không cần cài riêng Node.js, CLI native hay điền cấu hình khởi động MCP.
@@ -68,7 +72,7 @@ Gói plugin này tự cung cấp công cụ MCP và hình ảnh thanh bên, khô
 Nếu terminal macOS báo không tìm thấy `dsh`, bạn có thể dùng lệnh kèm ứng dụng:
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-0.2.0.tgz"
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.12.tgz"
 ```
 
 Lệnh trên tương ứng vị trí cài mặc định và cấu hình `desktop`. Nếu dùng vị trí hoặc profile tùy chỉnh, thay bằng giá trị của bạn.

@@ -91,6 +91,8 @@ Khi cấu hình người dùng ghi đè toàn bộ `config`, cần giữ các tr
 
 Nguồn DSH ở `integrations/deepseek-harness/src/`: `plugin.js` quản lý kiểm tra chương trình native và vòng đời MCP, `host.js` bàn giao kết quả công cụ, `client.js` mở thanh bên của hội thoại tương ứng. Điểm vào biên dịch sinh `dist/harness.js` và `dist/harness-client.js`; `cordis.patch.yml` ở gốc gói đăng ký thành phần `crossdesk`. Host cung cấp MCP Client, dùng lại quyền công cụ, giữ chỗ namespace, xử lý ảnh và dọn kết nối của nó.
 
+Dòng 0.2 của DSH (từ 0.2.2-rc.1) và dòng 0.3 (từ 0.3.0-rc.1) dùng chung giao diện `Config` và `apply`. Khi kích hoạt, plugin ưu tiên tìm MCP Client do host cài trong `ctx.get("pluginPackages").resolution` và phân giải điểm vào theo manifest khai báo phụ thuộc đó. Khi host không cung cấp ánh xạ này, plugin phân giải peer theo quy tắc Node.js thông thường. Cả hai peer liên quan tới DSH đều giữ là phụ thuộc tùy chọn, nên cài stdio độc lập không cần tải Harness.
+
 ## Gói chung và phụ thuộc native
 
 Tải/cài gói nền tảng xem [hướng dẫn cài đặt](README.md#install-package). Nếu dùng gói chung không chứa chương trình native, như `chunkdash-crossdesk-mcp-0.2.0.tgz`, hãy cài ở thư mục cố định. Bạn có thể tìm sản phẩm `mcp-package` trong lần chạy [Build MCP](https://github.com/kunkundi/crossdesk/actions/workflows/build-mcp.yml) thành công. Tệp tải từ Actions là ZIP bọc ngoài; giải nén trước rồi đưa `.tgz` bên trong cho npm, không đưa ZIP trực tiếp. Nếu chưa có gói cài phù hợp, dùng [biên dịch từ nguồn](#chạy-từ-mã-nguồn).

@@ -11,11 +11,13 @@
 
 namespace {
 
+using crossdesk::lan::kLegacyDefaultDirectStartBitrateBps;
 using crossdesk::lan::kSameSubnetStartBitrateBps;
 using crossdesk::lan::LanSessionStartBitrate;
 using crossdesk::lan::OnPhysicalSubnet;
 
-constexpr int kDefaultDirect = 2'500'000;
+// Mặc định của MiniRTC từ v1.7.13 (MiniRtcDefaultStartBitrateBps).
+constexpr int kDefaultDirect = 300'000;
 
 // Cùng hình dạng với lan::Interface để test không kéo theo OpenSSL của lan_identity.h.
 struct FakeInterface {
@@ -94,6 +96,13 @@ bool StartBitrateRespectsUserSetting() {
                "user-lowered start was overridden on LAN");
   ok &= Expect(LanSessionStartBitrate(20'000'000, kDefaultDirect, true) == 20'000'000,
                "user-raised start was overridden on LAN");
+  // config.ini của bản cài cũ đã ghi sẵn mặc định 2,5 Mbps.
+  ok &= Expect(LanSessionStartBitrate(kLegacyDefaultDirectStartBitrateBps, kDefaultDirect, true) ==
+                   kSameSubnetStartBitrateBps,
+               "same subnet with the pre-1.7.13 default did not start high");
+  ok &= Expect(LanSessionStartBitrate(kLegacyDefaultDirectStartBitrateBps, kDefaultDirect, false) ==
+                   kLegacyDefaultDirectStartBitrateBps,
+               "other network changed the pre-1.7.13 default");
   ok &= Expect(kSameSubnetStartBitrateBps >= 300'000 && kSameSubnetStartBitrateBps <= 20'000'000,
                "LAN start outside the MiniRTC range");
   return ok;

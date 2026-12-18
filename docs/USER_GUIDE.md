@@ -170,8 +170,8 @@ Khi phiên ID đang chạy mà mạng chập chờn (đổi Wi-Fi, bật hoặc 
 | Loa | Phát âm thanh / tắt tiếng |
 | Micrô | Gửi micrô mặc định của máy điều khiển tới ứng dụng trên máy được điều khiển. Xem [Chuyển tiếp micrô](#microphone-forwarding). |
 | Thư mục | Mở cửa sổ duyệt tệp hai khung, duyệt thư mục máy này và máy từ xa, truyền tệp và thư mục hai chiều |
-| Chế độ chơi game | Nhấn biểu tượng tay cầm, rồi đưa chuột vào hình ảnh từ xa để xoay góc nhìn liên tục. Muốn hủy, nhấn lại tay cầm khi con trỏ đang ở trên thanh công cụ. Khi đang chơi, nhấn **Esc** hoặc chuyển cửa sổ để thoát. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
-| Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình, độ phân giải từ xa được hỗ trợ và tùy chọn hình ảnh trong phiên hiện tại |
+| Chế độ chơi game | Nhấn biểu tượng tay cầm để bật, nhấn lại để hủy. Khi đưa con trỏ vào hình ảnh từ xa, thanh công cụ tự thu gọn và bạn có thể xoay góc nhìn liên tục. Muốn thoát, nhấn **Control+Option+Return** (macOS) hoặc **Ctrl+Alt+Enter** (Windows, Linux) trên bàn phím máy điều khiển; chuyển cửa sổ cũng thoát chế độ chơi game. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
+| Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình và độ phân giải từ xa được hỗ trợ trong phiên hiện tại |
 | Trạng thái mạng | Xem lưu lượng, tỷ lệ mất gói, tốc độ khung hình, độ phân giải, trực tiếp / relay, trạng thái mã hóa, bộ mã hóa máy được điều khiển và bộ giải mã máy điều khiển |
 | Chế độ riêng tư | Bật hoặc tắt chế độ riêng tư của máy tính được điều khiển; di chuột để xem trạng thái hiện tại và thao tác khả dụng |
 | Toàn màn hình | Bật / tắt toàn màn hình cho cửa sổ phiên hiện tại bằng `Globe+F` trên macOS hoặc `Ctrl+Alt+F` trên Windows, kể cả ở chế độ chỉ xem. Khi điều khiển Windows từ xa, Ctrl và Alt vẫn được gửi đi bình thường, còn phím F được xử lý trên máy này. |
@@ -280,9 +280,9 @@ Trong lúc truyền tệp và thư mục, CrossDesk theo dõi độ trễ của 
 
 ### Điều chỉnh hình ảnh trong phiên
 
-Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao, tốc độ khung hình mục tiêu, cùng ưu tiên độ mượt / ưu tiên chất lượng / cân bằng. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
+Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao và tốc độ khung hình mục tiêu. Máy được điều khiển bản mới tự điều chỉnh độ phân giải và tốc độ khung hình video theo tải mạng và tải mã hóa. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
 
-Ứng dụng máy tính điều khiển nhớ theo từng thiết bị chất lượng hình ảnh, tốc độ khung hình mục tiêu và ưu tiên hình ảnh mà máy được điều khiển đã xác nhận. Ví dụ, sau khi chọn 120 FPS cho một thiết bị, kết nối lại hoặc khởi động lại máy điều khiển đều sẽ yêu cầu lại 120 FPS. Nếu máy được điều khiển chỉ hỗ trợ 30 / 60 FPS, lần kết nối đó yêu cầu tối đa 60 FPS.
+Ứng dụng máy tính điều khiển nhớ theo từng thiết bị chất lượng hình ảnh và tốc độ khung hình mục tiêu mà máy được điều khiển đã xác nhận. Ví dụ, sau khi chọn 120 FPS cho một thiết bị, kết nối lại hoặc khởi động lại máy điều khiển đều sẽ yêu cầu lại 120 FPS. Nếu máy được điều khiển chỉ hỗ trợ 30 / 60 FPS, lần kết nối đó yêu cầu tối đa 60 FPS.
 
 Trong **Trạng thái mạng**, “FPS hiển thị” cho biết mỗi giây cửa sổ hiển thị bao nhiêu khung hình mới. Di chuột lên nhãn hoặc giá trị của mục này để xem tốc độ khung hình mục tiêu được máy được điều khiển xác nhận và tốc độ máy điều khiển nhận khung hình đã giải mã. Khi màn hình đứng yên, số đo có thể giảm xuống từ 0 đến vài khung hình mỗi giây. Khi thử tần số quét cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục. Ví dụ mục tiêu là 120, giải mã gần 120 nhưng hiển thị khoảng 60, trước tiên hãy kiểm tra tần số quét và hiệu năng hiển thị của màn hình máy điều khiển.
 
@@ -292,21 +292,33 @@ Mở **Cài đặt hình ảnh** trên thanh công cụ phiên rồi điều ch�
 
 Trên máy điều khiển Windows, **Cài đặt hình ảnh → Chuyển tiếp phím tắt hệ thống (hook toàn cục)** trên thanh công cụ phiên mặc định bật. Khi tắt, các phím thông thường vẫn được gửi qua cửa sổ phiên, còn các phím tắt hệ thống như `Alt+Tab`, `Win+D` do máy này xử lý. Tùy chọn này áp dụng cho mọi phiên và vẫn giữ sau khi khởi động lại.
 
-Khi điều khiển qua lại giữa macOS và Windows hoặc Linux, **Cài đặt hình ảnh → Hoán đổi Ctrl và Command** trên thanh công cụ phiên mặc định bật. Khi điều khiển macOS từ Windows hoặc Linux, `Ctrl` tương ứng với `Command`, còn `Win` hoặc `Super` tương ứng với `Control`. Khi điều khiển theo chiều ngược lại, `Command` tương ứng với `Ctrl`, còn `Control` tương ứng với `Win` hoặc `Super`. Sau khi chuyển, mọi phiên áp dụng được đều cập nhật theo, và lựa chọn được giữ sau khi khởi động lại.
+**Ánh xạ phím**
+
+Mở **Cài đặt hình ảnh → Ánh xạ phím** trên thanh công cụ phiên. Khi điều khiển qua lại giữa macOS và Windows hoặc Linux, bạn có thể chọn một trong các phương án dưới đây hoặc sửa trực tiếp ba phím bổ trợ. Các phím khác giữ nguyên hành vi.
+
+| Phương án ánh xạ | Khi điều khiển Mac từ Windows, Ctrl, Win, Alt lần lượt tương ứng với |
+|---|---|
+| Phím gốc | Control, Command, Option |
+| Phím tắt quen thuộc (mặc định trên máy tính) | Command, Control, Option |
+| Vị trí phím | Control, Option, Command |
+
+Ví dụ, sau khi chọn **Phím tắt quen thuộc**, nhấn Ctrl+C là sao chép được trên Mac. Hệ điều hành của máy này có thể giữ lại một số phím tắt nên CrossDesk không chuyển tiếp được.
+
+Nhấn **Lưu** để áp dụng ngay. CrossDesk ghi nhớ thiết lập theo hệ điều hành của máy được điều khiển. Giữa các bố cục bàn phím cùng loại, mặc định dùng phím gốc và bạn có thể sửa từng phím. Cấu hình riêng của thiết bị đã có được ưu tiên; khi thấy **Chỉ thiết bị này**, nhấn **Đặt lại** rồi lưu để dùng lại cài đặt theo nền tảng.
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn còn có thể chọn độ phân giải màn hình nền được màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**. Điều chỉnh không cần kết nối lại; khi máy điều khiển cuối cùng ngắt kết nối, chế độ hiển thị trước lần điều chỉnh đầu tiên trong thời gian kết nối được khôi phục. Linux cần ghi hình X11 và máy chủ hiển thị hỗ trợ RandR; Wayland, XWayland và cấu hình hiển thị dùng thu phóng hoặc di chuyển khung nhìn tùy chỉnh hiện chưa được hỗ trợ. Độ phân giải khả dụng do màn hình hoặc máy chủ hiển thị ảo cung cấp; màn hình ảo chỉ có một chế độ sẽ không được tạo thêm chế độ.
 
 Bật **Cài đặt hình ảnh → Khớp với màn hình của tôi** để màn hình máy từ xa tự theo cửa sổ phiên, thay vì tự chọn độ phân giải. CrossDesk chọn chế độ được hỗ trợ gần với hình dạng và kích thước cửa sổ nhất, rồi chọn lại sau khi bạn đổi cỡ cửa sổ hoặc chuyển màn hình. Màn hình trở về chế độ trước đó khi bạn tắt công tắc, đóng cửa sổ phiên hoặc ngắt kết nối; nếu CrossDesk trên máy từ xa thoát đột ngột, nó khôi phục chế độ đó ở lần chạy kế tiếp. Công tắc mặc định tắt và được nhớ riêng cho từng thiết bị. Với máy Mac không cắm màn hình, dùng màn hình ảo do CrossDesk tạo, màn hình nền lấy đúng kích thước cửa sổ của bạn, sắc nét cả trên màn hình Retina và HiDPI, tối đa 3840 × 2160 pixel. Nếu máy Mac đó không dựng được kích thước này, CrossDesk dùng chế độ được hỗ trợ gần nhất.
 
 <p align="center">
-  <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên từ xa hiện tại: độ phân giải, chất lượng hình ảnh, tốc độ khung hình ghi hình và tùy chọn hình ảnh; nền là ảnh minh họa trang công khai" />
+  <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên hiện tại, gồm độ phân giải, chất lượng hình ảnh và tốc độ khung hình ghi hình. Nền là ảnh minh họa trang công khai" />
 </p>
 
 Ứng dụng máy tính và di động native ghi nhớ độ phân giải đã được xác nhận thành công theo thiết bị từ xa và màn hình. Khi kết nối lại, nếu màn hình đó vẫn hỗ trợ chế độ đã lưu, ứng dụng yêu cầu áp dụng lại; hành vi khôi phục chế độ hiển thị ban đầu của máy được điều khiển khi máy điều khiển cuối cùng ngắt kết nối không thay đổi.
 
 #### Bitrate tham khảo khi stream màn hình máy tính
 
-Mỗi ô ghi **ngân sách khuyến nghị / mức trần bitrate mục tiêu của video**, đơn vị Mbps, đã làm tròn. Ngân sách khuyến nghị áp dụng cho màn hình SDR có chuyển động liên tục. Với chữ tĩnh, mạng yếu hoặc bộ giải mã chậm, bitrate thực tế có thể thấp hơn. Cột 15 FPS là mức xem trước của DeskHub; máy được điều khiển bản mới hỗ trợ cả ba ưu tiên hình ảnh ở mức này.
+Mỗi ô ghi **ngân sách khuyến nghị / mức trần bitrate mục tiêu của video**, đơn vị Mbps, đã làm tròn. Ngân sách khuyến nghị áp dụng cho màn hình SDR có chuyển động liên tục. Với chữ tĩnh, mạng yếu hoặc bộ giải mã chậm, bitrate thực tế có thể thấp hơn. Cột 15 FPS là mức xem trước của DeskHub.
 
 | Độ phân giải | 15 FPS | 30 FPS | 60 FPS | 120 FPS | 144 FPS |
 |---|---:|---:|---:|---:|---:|
@@ -319,9 +331,7 @@ Mỗi ô ghi **ngân sách khuyến nghị / mức trần bitrate mục tiêu c�
 | 2560 × 1440 | 8.5 / 10 | 17 / 20 | 34 / 40 | 48.1 / 56.6 | 52.7 / 62 |
 | 3840 × 2160 | 12.5 / 16 | 25 / 32 | 50 / 64 | 70.7 / 90.5 | 77.5 / 99.1 |
 
-**Ưu tiên chất lượng** cố giữ độ phân giải mà chất lượng đã chọn và khung nhìn cho phép, rồi điều chỉnh tốc độ khung hình theo ngân sách của luồng video, thấp nhất là 5 FPS. Trên kết nối native, nếu chỉ một vùng nhỏ như đồng hồ hay con trỏ thay đổi, mạng ổn định và bitrate còn dư, bên gửi sẽ thử tăng tốc độ khung hình dựa trên kích thước mã hóa thực tế gần đây; cách này chỉ tăng tối đa tới 30 FPS và không vượt giá trị đã đặt.
-
-**Ưu tiên độ mượt** giữ tốc độ khung hình mục tiêu; với màn hình thông thường, đạt 60% ngân sách khuyến nghị trong bảng là đủ để thử độ phân giải tương ứng. **Cân bằng** khôi phục độ phân giải ở 30 FPS trước (hoặc ở giá trị đã đặt nếu thấp hơn 30 FPS), rồi dùng băng thông dư để tăng tốc độ khung hình. Với màn hình thông thường, chế độ cân bằng thử độ phân giải khi đạt 48% ngân sách khuyến nghị ở tốc độ khung hình đó; HEVC chất lượng cao trên kết nối native dùng một ngân sách riêng cho chữ. Việc tăng mức thực tế còn phụ thuộc vào hàng đợi bộ mã hóa, kích thước khung hình chính (keyframe) và phản hồi từ đường truyền. Phiên trên trình duyệt còn chịu giới hạn bộ giải mã đã thương lượng và mức trần tốc độ khung hình theo mạng. Mức trần trong bảng tính theo độ phân giải và tốc độ khung hình đã chọn; DeskHub còn bị giới hạn bởi tổng băng thông của nhiều phiên. Âm thanh, RTP và lưu lượng sửa lỗi làm giảm ngân sách còn lại cho video.
+Khi băng thông phục hồi, máy được điều khiển trước tiên tăng dần độ phân giải ở 30 FPS (hoặc ở giá trị đã đặt nếu thấp hơn 30 FPS), rồi dùng băng thông dư để tăng tốc độ khung hình. Việc tăng mức thực tế còn phụ thuộc vào hàng đợi bộ mã hóa, kích thước khung hình chính (keyframe) và phản hồi từ đường truyền. Phiên trên trình duyệt còn chịu giới hạn bộ giải mã đã thương lượng và mức trần tốc độ khung hình theo mạng. Mức trần trong bảng tính theo độ phân giải và tốc độ khung hình đã chọn; DeskHub còn bị giới hạn bởi tổng băng thông của nhiều phiên. Âm thanh, RTP và lưu lượng sửa lỗi làm giảm ngân sách còn lại cho video.
 
 Để so sánh, preset chia sẻ màn hình của LiveKit dùng 1,5 Mbps cho 720p15, 2 Mbps cho 720p30 và 5 Mbps cho 1080p30. CrossDesk tính riêng ngân sách khuyến nghị cho chuyển động liên tục và ngưỡng để thử tăng độ phân giải; cả hai đều thay đổi theo tốc độ khung hình. [Preset chia sẻ màn hình của LiveKit](https://github.com/livekit/client-sdk-js/blob/main/src/room/track/options.ts#L514-L524)
 
@@ -331,7 +341,7 @@ Giá trị khuyến nghị ở 60 FPS cho 720p, 1080p, 1440p và 4K dựa theo t
 
 ## Cài đặt và cập nhật ứng dụng
 
-Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chuyển **Chung / DeskHub** ở phía trên, sau khi sửa nhấn **Lưu**. Chuyển thẻ vẫn giữ thay đổi chưa lưu; nhấn “Hủy” để bỏ thay đổi. “Chung” sắp xếp tùy chọn theo các mục giao diện, video, kết nối mạng; bạn có thể cuộn xuống để xem cài đặt còn lại. Nên điều chỉnh tùy chọn mã hóa và kết nối trước khi thiết lập kết nối; một số tùy chọn không thể sửa khi phiên đang chạy. Chất lượng hình ảnh, tốc độ khung hình và tùy chọn hình ảnh của phiên thông thường được điều chỉnh trên thanh công cụ phiên từ xa.
+Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chuyển **Chung / DeskHub** ở phía trên, sau khi sửa nhấn **Lưu**. Chuyển thẻ vẫn giữ thay đổi chưa lưu; nhấn “Hủy” để bỏ thay đổi. “Chung” sắp xếp tùy chọn theo các mục giao diện, video, kết nối mạng; bạn có thể cuộn xuống để xem cài đặt còn lại. Nên điều chỉnh tùy chọn mã hóa và kết nối trước khi thiết lập kết nối; một số tùy chọn không thể sửa khi phiên đang chạy. Chất lượng hình ảnh và tốc độ khung hình của phiên thông thường được điều chỉnh trên thanh công cụ phiên từ xa.
 
 <p align="center">
   <img src="images/desktop-settings-zh.png" width="720" alt="Cài đặt chung mới: thẻ Chung và DeskHub, ngôn ngữ, mã hóa video và cài đặt kết nối mạng" />
@@ -339,7 +349,7 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 
 | Cài đặt | Giải thích |
 | --- | --- |
-| Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 13 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew và Tiếng Việt, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
+| Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 13 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew và tiếng Việt, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
 | Codec video | Chọn H.264, H.265 hoặc AV1. Mặc định là H.265, tự chuyển về H.264 khi một trong hai bên không hỗ trợ. Chọn H.264 nếu chỉ muốn dùng H.264. Khi nâng cấp, tùy chọn gộp H.264 / H.265 cũ được chuyển thành H.265, còn AV1 được giữ nguyên. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
 | Mã hóa tải thấp | Mặc định bật; từ lần kết nối máy tính tiếp theo, ưu tiên dùng thiết lập tải thấp mà bộ mã hóa hỗ trợ |
 | Tạm dừng video khi thu nhỏ | Mặc định bật; thu nhỏ cửa sổ điều khiển thông thường giúp giảm tải giải mã video trên máy này. Âm thanh từ xa đang bật vẫn phát khi cửa sổ mất tiêu điểm hoặc bị thu nhỏ; muốn tắt tiếng, nhấn nút loa trên thanh công cụ của phiên |
@@ -350,7 +360,7 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 | Chỉ phát âm thanh trên máy điều khiển | Mặc định tắt. Bật và lưu trên máy được điều khiển. Có hiệu lực khi máy điều khiển đầu tiên bắt đầu nghe, và khôi phục khi máy cuối cùng dừng nghe hoặc ngắt kết nối. Windows tắt tiếng các thiết bị phát đang hoạt động (trừ VB-CABLE tiêu chuẩn), kể cả thiết bị cắm vào trong lúc đang nghe. Các thiết bị vẫn bị tắt tiếng khi đầu ra mặc định thay đổi. Nếu bạn tự bỏ tắt tiếng trong Windows, CrossDesk sẽ tắt tiếng lại. Muốn phát đồng thời trên máy được điều khiển, hãy tắt tùy chọn này rồi lưu. Linux tắt tiếng đầu ra mặc định; ứng dụng dùng đầu ra khác vẫn có thể phát trên máy được điều khiển. macOS cần phiên bản 14.2 trở lên và quyền ghi âm thanh hệ thống. |
 | Thu mọi thiết bị phát âm thanh | Chỉ hiện trên máy Windows được điều khiển có hỗ trợ, mặc định tắt. Khi tắt, chỉ gửi âm thanh của thiết bị phát mặc định của hệ thống. Khi bật, CrossDesk thu cả các đầu ra khác, kể cả card âm thanh ảo. Tùy chọn này không thay đổi phạm vi tắt tiếng trên máy được điều khiển. |
 | Bật chế độ riêng tư khi có kết nối đến | Mặc định tắt. Khi bật, chế độ riêng tư tự bật khi máy này được kết nối từ xa. Trong phiên cũng có thể chuyển qua thanh công cụ của máy điều khiển |
-| Chế độ màn hình riêng tư | Windows x64 và macOS mặc định dùng **Màn hình thông báo riêng tư** và có thêm **Màn hình đen**. Trên máy Windows x86 được điều khiển, chỉ chọn được **Tắt màn hình vật lý**; hai chế độ còn lại bị làm mờ. Chọn **Tắt màn hình vật lý** rồi lưu để dùng chế độ này ở lần bật chế độ riêng tư tiếp theo. Windows dùng driver màn hình ảo của CrossDesk, macOS 14 trở lên dùng màn hình ảo. Tắt chế độ riêng tư hoặc ngắt kết nối sẽ khôi phục các màn hình. Linux X11 luôn dùng **Màn hình đen** và không có ô chọn chế độ. Phiên Wayland hiện chưa hỗ trợ chế độ riêng tư. |
+| Chế độ màn hình riêng tư | Windows x64 và macOS mặc định dùng **Màn hình thông báo riêng tư** và có thêm **Màn hình đen**. Trên macOS 13, không chọn được **Tắt màn hình vật lý**. Nếu cấu hình đã lưu đang chọn chế độ này, CrossDesk dùng **Màn hình đen** và màn hình vật lý vẫn bật. Trên máy Windows x86 được điều khiển, chỉ chọn được **Tắt màn hình vật lý**; hai chế độ còn lại bị làm mờ. Chọn **Tắt màn hình vật lý** rồi lưu để dùng chế độ này ở lần bật chế độ riêng tư tiếp theo. Windows dùng driver màn hình ảo của CrossDesk, macOS 14 trở lên dùng màn hình ảo. Tắt chế độ riêng tư hoặc ngắt kết nối thông thường sẽ khôi phục bố cục màn hình ban đầu. Trên Windows, **Tắt màn hình vật lý** vẫn dùng được khi người dùng đã đăng nhập khóa máy. Khi bật tự động chế độ riêng tư, kết nối lại vào màn hình khóa sẽ cô lập màn hình vật lý trước rồi mới đánh thức màn hình ảo. Khi máy điều khiển cuối cùng khóa máy và ngắt kết nối, máy hỗ trợ Modern Standby tiếp tục cô lập màn hình vật lý cho tới khi có thao tác tại máy, phiên được mở khóa hoặc máy điều khiển kết nối lại. Máy dùng chế độ ngủ truyền thống chờ Windows xác nhận đã khóa và tắt màn hình rồi mới khôi phục bố cục ban đầu. Nếu khóa thất bại, chờ quá hạn hoặc yêu cầu tắt màn hình bị hủy, bố cục được khôi phục và màn hình có thể sáng lên. Linux X11 luôn dùng **Màn hình đen** và không có ô chọn chế độ. Phiên Wayland hiện chưa hỗ trợ chế độ riêng tư. |
 | Cho phép mở khóa chế độ riêng tư khi đang được điều khiển | Cho phép người ngồi tại máy thoát chế độ riêng tư bằng phím tắt trên bàn phím của máy. Áp dụng cho mọi chế độ màn hình riêng tư. |
 | Khóa màn hình khi ngắt kết nối | Mặc định tắt. Khi bật, máy này yêu cầu khóa màn hình sau khi mọi máy điều khiển đã ngắt kết nối. Khi tắt, máy điều khiển trên máy tính, Android, iOS và HarmonyOS có thể chọn **Khóa màn hình và ngắt kết nối** trong hộp thoại xác nhận ngắt kết nối. Ở chế độ chỉ xem, khi máy được điều khiển không hỗ trợ khóa màn hình hoặc còn máy điều khiển khác đang kết nối, đóng trực tiếp cửa sổ phiên trên máy tính chỉ ngắt kết nối và giữ nguyên lựa chọn đã lưu. |
 | Proxy mạng | Trong nhóm Kết nối mạng, chọn “Dùng proxy cố định của hệ thống” hoặc “Thiết lập thủ công”. Khi thiết lập thủ công, nhập địa chỉ proxy HTTP hoặc SOCKS5, có thể nhập riêng tài khoản và mật khẩu. “Kiểm tra proxy” dùng các giá trị đang nhập để kết nối tới dịch vụ tín hiệu ID. “Lưu” áp dụng proxy cho các phiên ID đến và đi trên máy này. Chọn “Không dùng proxy” rồi lưu sẽ xóa cài đặt proxy thủ công đã lưu. |
@@ -394,12 +404,12 @@ Sau khi thoát ứng dụng, sửa phần `[Settings]` của `config.ini` trong 
 
 ```ini
 [Settings]
-direct_start_bitrate_bps = 2500000
-relay_start_bitrate_bps = 1500000
+direct_start_bitrate_bps = 300000
+relay_start_bitrate_bps = 300000
 disable_receiver_padding_probing = true
 ```
 
-Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Giá trị mặc định trên máy tính là 2.5 Mbps và 1.5 Mbps, phạm vi cho phép là 300000–20000000; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Nếu một giá trị đã nhập không hợp lệ, cuối cửa sổ chính hiện một thông báo có thể đóng, nêu tùy chọn bị ảnh hưởng và giá trị mặc định của nó; bạn vẫn kết nối tới thiết bị được khi thông báo đang hiển thị. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
+Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Cả hai mặc định bắt đầu từ 300 kbps, phạm vi cho phép là 300000–20000000 bps. Khi nâng cấp, giá trị hợp lệ đã có được giữ nguyên; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Nếu một giá trị đã nhập không hợp lệ, cuối cửa sổ chính hiện một thông báo có thể đóng, nêu tùy chọn bị ảnh hưởng và giá trị mặc định của nó; bạn vẫn kết nối tới thiết bị được khi thông báo đang hiển thị. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
 
 Phiên IP trực tiếp bắt đầu ở 12 Mbps thay cho giá trị trên khi máy bên kia nằm cùng subnet với một card mạng vật lý của máy này và `direct_start_bitrate_bps` vẫn là mặc định 2500000, nhờ vậy chữ nét trong khoảng nửa giây trên mạng LAN. Địa chỉ trên VPN, Tailscale hay card mạng ảo khác không bao giờ được tính là cùng subnet, và giá trị bạn tự đặt luôn được giữ nguyên. Kết nối ID vẫn dùng giá trị đã cấu hình kể cả khi hai máy cùng mạng LAN.
 
@@ -531,6 +541,7 @@ Khi bật **Chỉ xem**, nếu máy tính từ xa cung cấp vị trí con trỏ
 | Đặt riêng các nút chuột | Tắt **Ghim con trỏ** và **Đi theo con trỏ**, rồi kéo cạnh trên của bảng nút để đổi vị trí. Mặc định bảng nằm ở góc dưới bên phải; khi thoát chế độ đi theo con trỏ, bảng trở về vị trí cũ. |
 | Đảo chiều cuộn lên xuống | Bật **Đảo chiều cuộn** trong menu nổi hoặc trong **Cài đặt phiên → Điều khiển chuột**. Chuột ngoài, bàn di chuột, con lăn ảo và thao tác cuộn hai ngón ở chế độ chuột đảo chiều ngay. Cuộn ngang và cử chỉ cảm ứng gốc giữ nguyên |
 | Viết hoặc vẽ trên máy từ xa bằng bút cảm ứng | Thoát chế độ chơi game rồi viết trực tiếp lên hình ảnh từ xa bằng đầu bút. Máy Windows được điều khiển có hỗ trợ nhập bằng bút gốc sẽ nhận lực nhấn và góc nghiêng; các máy khác xử lý như kéo bằng chuột trái. Không cần bật **Cảm ứng gốc**. |
+| Dùng bút cảm ứng để nhấn nút trên Android | Chạm nhẹ đầu bút để nhấp chuột trái. Khi bắt đầu vẽ nét hoặc giữ đầu bút, máy tính hỗ trợ nhập bằng bút gốc sẽ nhận quỹ đạo, lực nhấn và góc nghiêng. Muốn chấm một điểm có lực nhấn trên khung vẽ, giữ yên đầu bút một chút rồi mới nhấc lên. Nếu chạm ngón tay chỉ di chuyển con trỏ, hãy tắt **Cảm ứng gốc** |
 | Dùng hai ngón tay thu phóng nội dung trong ứng dụng từ xa | Bật **Cảm ứng gốc**. Các điểm chạm được chuyển cho ứng dụng từ xa xử lý cử chỉ. Khi không ở chế độ chơi game, tắt nó để quay về cử chỉ chuột. |
 | Dùng chuột ảo khi chơi game | Trong menu nổi, nhấn **Chuột ảo**. Chế độ chơi game chỉ hỗ trợ thao tác đi theo con trỏ: kéo cạnh trên của bảng để di chuyển con trỏ, vuốt vào vùng trống vẫn xoay được góc nhìn. Nhấn **Ẩn chuột** để ẩn bảng. Chế độ chơi game mặc định ẩn bảng và ghi nhớ riêng lựa chọn ẩn hoặc hiện |
 | Chọn một điểm trên bản đồ trong chế độ chơi game | Trên máy được điều khiển có hỗ trợ nhập cảm ứng, mở **Chế độ chơi game** rồi chạm vào điểm đến nằm ngoài các nút điều khiển. Bạn có thể chạm trong lúc đang giữ cần điều hướng và vuốt vào vùng trống để xoay hướng. Bật thêm **Cảm ứng gốc** để kéo hoặc chụm bản đồ. |
@@ -539,6 +550,16 @@ Khi bật **Chỉ xem**, nếu máy tính từ xa cung cấp vị trí con trỏ
 | Xoay góc nhìn liên tục bằng chuột ngoài trên Android | Khi máy được điều khiển hỗ trợ nhập chuột tương đối, mở **Chế độ chơi game** rồi đưa chuột vào hình ảnh từ xa. Nhấn **Ctrl+Alt+Enter** để bật hoặc tắt việc bắt chuột. Bạn cũng có thể dùng cử chỉ quay lại để nhả chuột, rồi nhấp vào hình ảnh để bắt lại |
 
 Ở chế độ bàn di chuột và chạm trực tiếp, chạm một ngón để nhấp chuột trái, chạm hai lần liên tiếp để nhấp đúp, vuốt để di chuyển con trỏ. Khi kéo tệp, nhấn giữ trên mục tiêu, chờ nút trái được giữ rồi mới di chuyển, nhấc ngón tay để thả. Chạm hai ngón một lần để nhấp chuột phải, hoặc nhấn nút phải ảo. Ở chế độ bàn di chuột, nhấp phải diễn ra tại vị trí con trỏ hiện tại; ở chế độ chạm trực tiếp, nhấp phải diễn ra tại điểm giữa hai ngón. Vuốt hai ngón cùng hướng để cuộn ngang hoặc dọc nội dung từ xa, chụm để thu phóng hình ảnh trên máy này. Khi phóng to, dùng ba ngón để di chuyển; ở mức gốc cũng có thể dùng ba ngón để kéo phần bị bàn phím che ra.
+
+**Tùy chỉnh bàn phím ngoài**
+
+Trên điện thoại hoặc máy tính bảng Android, iOS, iPadOS và HarmonyOS, mở **menu nổi → Ánh xạ phím**, chọn phương án hoặc chỉnh từng phím bổ trợ rồi nhấn **Lưu**. Thiết bị di động mặc định dùng phím gốc và thiết lập chỉ ảnh hưởng tới bàn phím ngoài. Bàn phím trên màn hình, thanh phím tắt và nút chơi game cảm ứng giữ nguyên cài đặt riêng.
+
+**Dùng bàn phím ngoài gõ tiếng Trung trên máy từ xa**
+
+Trên máy Mac hoặc Windows được điều khiển, chọn bộ gõ tiếng Trung, nhấn vào ô văn bản từ xa, dùng bàn phím ngoài gõ Pinyin và chọn từ trên máy từ xa. Bạn có thể mở cùng lúc bàn phím hệ thống của điện thoại hoặc máy tính bảng. Khi nhập bằng bàn phím trên màn hình, việc chọn từ vẫn diễn ra trên máy này và văn bản chỉ được gửi sau khi xác nhận. Nếu máy này còn từ chưa xác nhận, hãy chọn từ hoặc hủy soạn từ trước.
+
+Trên Mac, sao chép và dán mặc định dùng Command+C và Command+V. Nếu quen dùng Ctrl+C và Ctrl+V, hãy vào **Ánh xạ phím** và ánh xạ Ctrl của máy này sang Command. Các tổ hợp phím mà hệ thống giữ lại cũng có thể gửi qua thanh phím tắt của bàn phím trên màn hình.
 
 **Sao chép văn bản giữa điện thoại, máy tính bảng và máy tính**
 
@@ -559,7 +580,7 @@ Trên điện thoại và máy tính bảng Android, iOS / iPadOS và HarmonyOS,
 - **Tệp trên máy từ xa** cho phép duyệt thư mục chính và các ổ đĩa của máy tính. Chạm vào thư mục để mở, chọn các tệp trong cùng một thư mục rồi chạm **Tải xuống**; mỗi lần chọn tối đa 256 tệp. Sau khi tải xong, lưu từng mục trong lịch sử truyền. Trên Android, hãy lưu trước khi ngắt kết nối; trên iOS / iPadOS, bạn cũng có thể chia sẻ tệp từ `Documents/Received`.
 - Ở chế độ chỉ xem, bạn không thể chủ động duyệt hoặc truyền tệp. Nếu máy tính không hỗ trợ duyệt từ xa, trên cửa sổ chính CrossDesk của máy tính, nhấn **Đang được điều khiển**, chọn điện thoại hoặc máy tính bảng, rồi nhấn **Gửi tệp**.
 
-Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh, tốc độ khung hình và ưu tiên thích ứng trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
+Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh và tốc độ khung hình trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
 
 **Cài đặt → Vào chế độ hình trong hình khi chuyển ứng dụng** được bật mặc định cho mọi thiết bị từ xa. Tắt nó để ẩn màn hình từ xa khi bạn rời CrossDesk.
 
@@ -580,7 +601,7 @@ Khi cửa sổ phiên chiếm toàn màn hình iPad, vùng video và vùng chạ
 
 Khi viết bằng Apple Pencil trên iPad, hình ảnh từ xa bỏ qua chạm bằng ngón tay cho tới khoảng 0,3 giây sau khi nhấc bút. Đặt lòng bàn tay lên màn hình cũng không tạo ra cú nhấp. Khi kết nối tới máy tính Windows hỗ trợ nhập bằng bút gốc, chạm hai lần vào thân bút mặc định gửi `Ctrl+Z` để hoàn tác. Trong **Cài đặt → Apple Pencil → Chạm hai lần vào bút**, bạn có thể chọn **Làm lại**, **Chuyển bút/tẩy** (`E`) hoặc **Không làm gì**. Để gán tổ hợp phím khác, trước tiên tạo phím tắt Windows mới trong **Quản lý phím tắt**, rồi quay lại **Chạm hai lần vào bút** để chọn phím tắt đó.
 
-Khi dùng bàn phím ngoài để điều khiển Windows hoặc Linux, bạn có thể bật **Đổi chỗ Ctrl và Cmd** trong menu nổi. Khi bật, `Command+C` gửi `Ctrl+C`, còn `Control` tương ứng với `Win` hoặc `Super`. Tùy chọn này mặc định tắt và không ảnh hưởng tới bàn phím trên màn hình hay các phím tắt đã lưu.
+Trên iPad, khi dùng bàn phím ngoài để điều khiển Windows hoặc Linux, chọn **Ánh xạ phím → Phím tắt quen thuộc**. Khi đó Command+C gửi Ctrl+C, còn Control tương ứng với Win hoặc Super.
 
 Ở chế độ chuột trên iOS, chụm ngón tay để thu phóng và kéo bằng ba ngón để di chuyển khung nhìn khi đang phóng to. Vuốt hai ngón tay để cuộn trong ứng dụng từ xa. Khi thiết bị hỗ trợ hình trong hình và hệ thống cho phép, sau khi nhận khung hình đầu tiên, chuyển sang ứng dụng khác vẫn có thể tiếp tục xem màn hình từ xa trong cửa sổ nhỏ; nhấn cửa sổ nhỏ để quay lại phiên hiện tại. Ứng dụng theo ngôn ngữ hệ thống hoặc ngôn ngữ ứng dụng đặt riêng; xem phạm vi hỗ trợ trong [tài liệu ngôn ngữ](../localization/README.md).
 
@@ -589,6 +610,8 @@ Khi dùng bàn phím ngoài để điều khiển Windows hoặc Linux, bạn c�
 ## Ứng dụng điều khiển Android native
 
 Ứng dụng Android hỗ trợ điện thoại và máy tính bảng arm64 dùng Android 8.0+; có thể tải APK đã ký từ [trang web chính thức](https://www.crossdesk.cn/) hoặc [GitHub Releases](https://github.com/kunkundi/crossdesk/releases) để cài. Để tự biên dịch, xem [hướng dẫn sử dụng và biên dịch Android](../apps/android/README.md).
+
+Để cập nhật, mở **Cài đặt → Giới thiệu CrossDesk → Kiểm tra cập nhật**. Khi có bản mới, nhấn **Tải xuống và cài đặt bản cập nhật** rồi xác nhận theo lời nhắc của Android. Ở lần cập nhật đầu tiên, có thể cần cho phép CrossDesk cài ứng dụng không rõ nguồn gốc trong cài đặt hệ thống, sau đó quay lại và thử lại.
 
 1. Chạy CrossDesk trên máy tính, nhập ID thiết bị của máy tính ở trang chủ điện thoại, nhập mật khẩu sau khi kết nối.
 2. Chọn chế độ bàn di chuột (touchpad) hoặc chạm trực tiếp trong cài đặt. Vuốt hai ngón tay cùng hướng để cuộn nội dung từ xa, kể cả khi đang phóng to vẫn cuộn được lên xuống hoặc sang ngang; chụm để thu phóng hình ảnh trên máy này, rồi dùng ba ngón tay di chuyển hình ảnh đã phóng to. Chạm hai ngón để nhấp chuột phải; cũng hỗ trợ bàn phím và chuột ngoài.

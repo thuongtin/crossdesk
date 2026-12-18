@@ -11,9 +11,13 @@ HarmonyOS PC chỉ giữ ứng dụng máy tính Slint chung; điện thoại v�
 
 Cả hai vẫn là bản phát triển. Xem kiểm chứng giả lập đã hoàn tất và nghiệm thu thiết bị thật chưa hoàn tất trong tài liệu từng bản.
 
-Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”, theo cài đặt xoay trong Trung tâm điều khiển. Tắt tùy chọn này trên thanh điều khiển phiên để khóa hướng hiện tại; khi kết nối lại sẽ dùng hướng ngang hoặc dọc đã lưu. Bạn cũng có thể tắt tùy chọn này trong “Cài đặt → Cài đặt phiên → Hướng màn hình” trước khi kết nối để khóa hướng dọc. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ luôn theo cài đặt xoay của hệ thống.
+Phiên toàn màn hình trên điện thoại mặc định bật “Tự động xoay màn hình”. Kể cả khi Trung tâm điều khiển đã khóa hướng màn hình, hình ảnh từ xa vẫn xoay theo điện thoại mà không cần đổi cài đặt hệ thống. Tắt tùy chọn này trên thanh điều khiển phiên để khóa hướng hiện tại; khi kết nối lại sẽ dùng hướng ngang hoặc dọc đã lưu. Bạn cũng có thể tắt tùy chọn này trong “Cài đặt → Cài đặt phiên → Hướng màn hình” trước khi kết nối để khóa hướng dọc. Khi bật cài đặt riêng cho thiết bị, lựa chọn được lưu theo máy được điều khiển; nếu không thì dùng giá trị mặc định chung. Máy tính bảng và chế độ đa cửa sổ luôn theo cài đặt xoay của hệ thống.
 
 ## Chuột và bàn phím trên điện thoại và máy tính bảng
+
+Khi kết nối tới máy Mac hoặc Windows, bàn phím ngoài có thể dùng trực tiếp bộ gõ tiếng Trung của máy từ xa. Khi chạm vào bàn phím hệ thống HarmonyOS, việc chọn từ vẫn diễn ra trên máy này. Nếu máy này đang soạn từ, hãy chọn từ hoặc hủy soạn từ trước.
+
+Khi kết nối tới máy Mac, chọn **Phím tắt quen thuộc** trong **menu nổi → Ánh xạ phím**, khi đó Ctrl+C, Ctrl+V trên bàn phím ngoài sẽ gửi Command+C, Command+V. Bạn cũng có thể chọn **Vị trí phím** hoặc chỉnh riêng từng phím bổ trợ. Mặc định dùng phím gốc; phím tắt trên màn hình và chế độ chơi game không bị ảnh hưởng.
 
 Ở cả chế độ bàn di chuột lẫn chạm trực tiếp, chạm một ngón để nhấp trái, chạm hai lần liên tiếp để nhấp đúp, vuốt thẳng để di chuyển con trỏ. Để kéo tệp, nhấn giữ trên mục cần kéo, chờ nút trái được giữ rồi mới di chuyển, nhấc tay để thả. Chạm hai ngón một lần hoặc nhấn nút phải ảo để nhấp phải. Vuốt hai ngón để cuộn trên máy từ xa, kéo ba ngón để di chuyển ảnh đã phóng to. Mục “Bàn phím” trong menu ưu tiên mở bộ gõ hệ thống. Trên thanh công cụ có thể chuyển sang bàn phím máy tính ở cuối màn hình, rồi chọn trang chữ cái và chữ số hoặc trang ký hiệu và phím chức năng.
 
@@ -88,7 +92,7 @@ Cần DevEco Studio (SDK, Native SDK, Node, ohpm, hvigor, Java), Xmake 3.1.1+ v�
 | `XMAKE_BIN` | `xmake` trong PATH; máy này cũng có thể chỉ định `$HOME/.local/bin/xmake` |
 | `SLINT_COMPILER` | Slint compiler bản máy chủ; mặc định tìm bộ nhớ đệm 1.19.1 của Xmake |
 
-Script dùng cấu hình Xmake và bộ nhớ đệm gói riêng, không đổi cấu hình máy tính ở gốc kho. Phiên bản Slint, httplib và công cụ biên dịch Python do cấu hình biên dịch chỉ định; kho gói Xmake theo chính sách chọn ở trên. Biên dịch PC và di động dùng chung khóa để tránh ghi đè đồng thời phụ thuộc native.
+Script dùng cấu hình Xmake và bộ nhớ đệm gói riêng, không đổi cấu hình máy tính ở gốc kho. Phiên bản Slint, libcurl và công cụ biên dịch Python do cấu hình biên dịch chỉ định; kho gói Xmake theo chính sách chọn ở trên. Biên dịch PC và di động dùng chung khóa để tránh ghi đè đồng thời phụ thuộc native.
 
 ## Biên dịch bằng GitHub Actions
 

@@ -68,7 +68,8 @@ Postcard bằng bản upstream, mất cấu hình máy chủ báo hiệu nội b
 | macOS | `/Applications/CrossDesk.app` hỗ trợ tự tải; cài cần bạn xác nhận trong ứng dụng. Vị trí khác cài PKG thủ công. Sau v1.7.10-2, cập nhật trong ứng dụng không bao giờ hỏi mật khẩu quản trị viên: dùng helper cập nhật, hoặc thay ứng dụng tại chỗ khi quyền người dùng đủ, không thì báo cách sửa. Cập nhật lên từ bản cũ hơn vẫn có thể hỏi một lần |
 | Linux | Bản cài DEB hỗ trợ tự tải; cài cần bạn xác nhận. Hệ thống cần thành phần cấp quyền và trình quản lý gói khả dụng; cập nhật chọn gói thường hoặc màn hình ảo theo loại đã cài |
 | iOS / iPadOS | Cập nhật từ App Store; ứng dụng tự ký cài lại theo cách ký cũ |
-| Android / HarmonyOS | Tải qua liên kết do ứng dụng hoặc trang phát hành cung cấp, cài bằng cách ký tương thích |
+| Android | Tải bản cập nhật trong **Cài đặt → Giới thiệu CrossDesk**, rồi xác nhận cài đè trong giao diện hệ thống Android. Lần đầu dùng cần cho phép CrossDesk cài ứng dụng không rõ nguồn gốc |
+| HarmonyOS | Tải qua liên kết do ứng dụng hoặc trang phát hành cung cấp, cài bằng cách ký tương thích |
 
 Nếu Linux tự cấu hình systemd hoặc trình giám sát tiến trình khác, dừng dịch vụ tương ứng trước rồi cài cập nhật, sau đó khởi động lại. Nếu không, tiến trình cũ có thể ngăn cài đặt.
 
@@ -104,7 +105,7 @@ Script hiện thông báo bằng tiếng Việt khi ngôn ngữ hiển thị c�
 
 ## Bản tự biên dịch
 
-Không đặt khóa công khai cập nhật vẫn chạy và kiểm tra phiên bản bình thường nhưng cần tải và cài thủ công. Khi bật cập nhật trong ứng dụng, cần cấu hình [tham số biên dịch](BUILD.md#update-public-key) và [ký phát hành](#khóa-phát-hành) bên dưới.
+Bản máy tính tự biên dịch không đặt khóa công khai cập nhật vẫn chạy và kiểm tra phiên bản bình thường nhưng cần tải và cài thủ công. Khi bật cập nhật trong ứng dụng máy tính, cần cấu hình [tham số biên dịch](BUILD.md#update-public-key) và [ký phát hành](#khóa-phát-hành) bên dưới. Android dùng chứng chỉ ký của APK; gói cập nhật phải có cùng chữ ký với bản đang cài.
 
 ## Biên dịch và phát hành trình nâng cấp
 
@@ -238,7 +239,8 @@ Bản portable không tự cài: ứng dụng chỉ đọc phiên bản trong m�
 `.deb` dùng `linux-amd64`/`linux-arm64`) rồi mở trang Releases của bản fork.
 Giao diện máy tính chạy trên HarmonyOS cũng vậy: chỉ đọc mục `harmony-arm64`, nên bản phát hành
 không có gói HarmonyOS không được báo là có cập nhật.
-Gói portable và di động không có lối cập nhật trong ứng dụng này.
+Gói portable không có lối cập nhật trong ứng dụng này. Manifest đã ký này chỉ dùng cho gói cài máy tính;
+cập nhật Android dùng chứng chỉ ký của APK phát hành cùng kích thước và SHA-256 của mục tải xuống.
 
 ## Ranh giới nền tảng
 

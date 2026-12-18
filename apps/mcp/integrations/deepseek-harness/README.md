@@ -8,7 +8,7 @@ Sau khi cài plugin CrossDesk, bạn có thể để Agent thao tác máy từ x
 2. Cài tệp này trên trang plugin của Harness bản máy tính, hoặc chạy lệnh sau. Thay đường dẫn và số phiên bản ví dụ bằng tệp thực tế:
 
    ```sh
-   dsh plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-0.2.0.tgz"
+   dsh plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.12.tgz"
    ```
 
 3. Khởi động lại Harness, xác nhận plugin CrossDesk đã bật.

@@ -259,6 +259,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   void HandlePrivacy();
   void SyncPrivacyScreenSettings();
   void HandleScreenLock();
+  bool PrivacyDisplaysOff() const;
   bool HasOtherLockControllers() const {  // Caller holds connection_status_mutex_.
 #ifdef _WIN32
     if (frontend_lan_controller_ || (unattended_host_ && id_router_.HasGuiSessions())) return true;
@@ -384,10 +385,12 @@ class GuiRuntime : protected gui_detail::GuiState {
   std::shared_ptr<RemoteSession> FindShownSession(const std::string& remote_id);
   // Luồng giao diện: thiết bị chỉ có kết nối do ứng dụng tự mở.
   bool OnlyHiddenSession(const std::string& remote_id);
+  enum class KeyboardSource { Physical, RemoteCommand };
   // UI thread: send mapped mouse/keyboard input to the current control target,
   // or every connected session while that target leads DeskHub group control.
   void SendRemoteInput(RemoteAction action, float wheel_delta = 0,
-                       bool precise_scroll = false, const std::string& relay_target = {});
+                       bool precise_scroll = false, const std::string& relay_target = {},
+                       KeyboardSource source = KeyboardSource::Physical);
   InputOutcome ApplyRemoteInput(const std::string& remote_id, const RemoteAction& action);
   void HandleAutomation(const std::string& remote_id, const nlohmann::json& request);
   DesktopAutomation desktop_automation_;
@@ -436,6 +439,10 @@ class GuiRuntime : protected gui_detail::GuiState {
   PrivacyController privacy_;
   // Set before initializing callbacks; immutable for the process lifetime.
   bool unattended_host_ = false;
+#if CROSSDESK_HAS_DEVICE_CLI
+  bool UpdateMaintenanceActive() const;
+  bool device_cli_only_ = false;
+#endif
   bool managed_host_frontend_ = false;
   bool UsesHostMirror(const std::string& id) const;
 #ifdef _WIN32
@@ -534,7 +541,6 @@ class GuiRuntime : protected gui_detail::GuiState {
   // Link details the service sent for the sessions this frontend mirrors,
   // kept only for the controller epochs mirrored right now.
   diagnostics::HostLinks MirroredHostLinks();
-  bool UpdateMaintenanceActive() const;
   void SendLocalHostHello();
   bool SendLocalHostCommand(nlohmann::json message);
 #endif
@@ -548,6 +554,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   AnnouncementInbox announcements_;
   PrivacySessionPolicy privacy_sessions_;
   DisconnectLockPolicy disconnect_lock_;
+#ifdef _WIN32
+  std::shared_ptr<void> privacy_restore_hold_;  // connection_status_mutex_
+#endif
   struct PendingDisconnectLock {
     std::string id;
     uint32_t request;
@@ -584,6 +593,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   // boundary even if a new connection arrives before the application tick.
   std::atomic<uint64_t> display_resolution_epoch_{0};
   uint64_t handled_display_resolution_epoch_ = 0;
+  // Epoch cuối cùng đã xoá matched_displays_; tách khỏi handled_display_resolution_epoch_ vì
+  // epoch đó có thể chờ nhiều tick tới khi desktop cho phép đổi chế độ.
+  uint64_t matched_display_epoch_ = 0;
   uint64_t next_display_resolution_restore_ = 0;
   RecordedDisplayRestoration display_resolution_restoration_;
   MatchedDisplays matched_displays_;

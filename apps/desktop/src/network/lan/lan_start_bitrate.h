@@ -73,11 +73,19 @@ bool OnPhysicalSubnet(const std::string& local_address, const std::string& remot
   return false;
 }
 
+// Mặc định trước v1.7.13. Bản cũ ghi sẵn giá trị này vào config.ini của mọi bản
+// cài (bước điền khóa còn thiếu khi nạp cấu hình), nên nó vẫn tính là "chưa chỉnh"
+// dù mặc định mới của MiniRTC đã là 300 kbps.
+inline constexpr int kLegacyDefaultDirectStartBitrateBps = 2'500'000;
+
 // Người dùng đã sửa direct_start_bitrate_bps khác mặc định thì giữ đúng giá trị
-// đó; còn để mặc định thì phiên cùng subnet vật lý bắt đầu ở 12 Mbps.
+// đó; còn để mặc định (mới hoặc cũ) thì phiên cùng subnet vật lý bắt đầu ở 12 Mbps.
 inline int LanSessionStartBitrate(int configured_direct_bps, int default_direct_bps,
                                   bool on_physical_subnet) {
-  if (!on_physical_subnet || configured_direct_bps != default_direct_bps) return configured_direct_bps;
+  if (!on_physical_subnet) return configured_direct_bps;
+  if (configured_direct_bps != default_direct_bps &&
+      configured_direct_bps != kLegacyDefaultDirectStartBitrateBps)
+    return configured_direct_bps;
   return kSameSubnetStartBitrateBps;
 }
 

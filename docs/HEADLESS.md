@@ -41,6 +41,8 @@ Tùy chọn ghi đè này chỉ kết nối màn hình hiện có được chỉ
 
 ## Console dòng lệnh
 
+Script có thể chạy thẳng `crossdesk --device-status` hoặc `crossdesk --device-help` trong shell. Lệnh quản lý thiết bị dùng chung [tham số, đầu ra JSON và mã thoát](COMMAND_LINE.md#device-management) với Windows. Hãy chạy trong một terminal khác, với cùng người dùng và tệp thực thi của tiến trình headless.
+
 Ở chế độ headless, terminal chỉ hiện ID thiết bị, mật khẩu kết nối, trạng thái trực tuyến và kết quả thao tác; nhật ký thông thường ghi vào tệp. Khởi động bình thường qua SSH / môi trường không đồ họa sẽ tự vào chế độ này; cũng có thể bật rõ:
 
 ```bash
@@ -67,9 +69,9 @@ Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ư
 
 | Tên cài đặt | Giá trị / định dạng | Cách có hiệu lực |
 | --- | --- | --- |
-| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `vi` / `tr` / `he` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
+| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `tr` / `he` / `vi` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
 | `codec` | `h264` / `h265` / `av1` | Kết nối lại sau khi lưu |
-| `turn` | `off` / `auto` / `udp` / `tcp` | Kết nối lại sau khi lưu; `udp` / `tcp` nghĩa là buộc dùng relay |
+| `turn` | `off` / `auto` / `udp` / `tcp` / `relay` | Có hiệu lực từ lần kết nối từ xa tiếp theo. `udp` và `tcp` buộc relay qua giao thức tương ứng, `relay` chỉ dùng relay do máy chủ cung cấp |
 | `network_proxy` | `http://proxy:8080`, `socks5://proxy:1080`, `system` hoặc `off` | Kết nối dịch vụ ID qua proxy cố định, và truyền dữ liệu phiên điều khiển từ xa qua relay TCP đi qua proxy |
 | `signaling_proxy` | Proxy HTTP, ví dụ `proxy.example:8080`, hoặc `off` để kết nối trực tiếp | Sau khi lưu, kết nối lại máy chủ ID theo đường đã chọn |
 | `server_host` | Tên máy, IP hoặc địa chỉ signaling HTTPS/WSS, hỗ trợ đường dẫn và cổng rõ ràng | Khi dùng máy chủ mặc định có thể điền từng bước. Giữa các máy chủ tự dựng, hãy dùng `server use` để chỉ định đầy đủ địa chỉ trong một lần |
