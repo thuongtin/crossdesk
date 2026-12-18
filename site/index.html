@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CrossDesk — Điều khiển máy tính từ xa nhẹ, đa nền tảng</title>
+  <meta name="description" content="CrossDesk Postcard: điều khiển máy tính từ xa đa nền tảng, kết nối bằng ID hoặc IP trực tiếp, DeskHub xem nhiều thiết bị, CLI terminal và Agent / MCP. Mã nguồn mở GPL-3.0." />
+  <meta name="theme-color" content="#faf6ec" />
+  <meta property="og:title" content="CrossDesk — Remote desktop nhẹ, đa nền tảng" />
+  <meta property="og:description" content="Kết nối bằng ID hoặc IP, DeskHub, CLI terminal, Agent / MCP. Windows · macOS · Linux · Web · iOS · Android." />
+  <meta property="og:image" content="https://crossdesk.pages.dev/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://crossdesk.pages.dev/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/icon.png" />
+  <link rel="preload" as="image" href="assets/app-main.webp" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body id="top">
+  <a class="skip" href="#main">Bỏ qua đến nội dung</a>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <div class="cursor-glow" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="CrossDesk">
+      <img src="assets/icon.png" width="32" height="32" alt="" />
+      <span>CrossDesk</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Mở menu"><span></span><span></span></button>
+    <nav class="nav-links" id="nav-links" aria-label="Điều hướng chính">
+      <a href="#features">Tính năng</a>
+      <a href="#gallery">Giao diện</a>
+      <a href="#deskhub">DeskHub</a>
+      <a href="#cli">CLI &amp; MCP</a>
+      <a href="#download">Tải xuống</a>
+    </nav>
+    <a class="btn btn-small" href="https://github.com/thuongtin/crossdesk/releases/latest">Tải ngay</a>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-bg" aria-hidden="true">
+        <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+        <div class="grid-lines"></div>
+      </div>
+      <div class="hero-copy">
+        <p class="eyebrow reveal">CROSSDESK <span>/</span> Remote Desktop</p>
+        <h1 class="reveal" data-delay="80">
+          Kết nối tới<br />
+          <span class="type-target" data-words="mọi thiết bị.|máy tính ở nhà.|cả phòng máy.|terminal của bạn.">mọi thiết bị.</span>
+        </h1>
+        <p class="lead reveal" data-delay="160">
+          Ứng dụng điều khiển máy tính từ xa nhẹ, đa nền tảng. Kết nối bằng ID 9 chữ số hoặc IP trực tiếp trong LAN,
+          xem tập trung nhiều máy với <strong>DeskHub</strong>, điều khiển từ terminal hoặc để Agent thao tác qua <strong>MCP</strong>.
+        </p>
+        <div class="cta reveal" data-delay="240">
+          <a class="btn magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16" /></svg>
+            Tải CrossDesk Postcard
+          </a>
+          <a class="btn btn-ghost magnetic" href="https://github.com/thuongtin/crossdesk">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.5-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" /></svg>
+            Mã nguồn trên GitHub
+          </a>
+        </div>
+        <ul class="hero-meta reveal" data-delay="320">
+          <li><b data-count="6">0</b> nền tảng</li>
+          <li><b data-count="9">0</b> chữ số ID</li>
+          <li><b>P2P</b> + TURN relay</li>
+          <li><b>GPL-3.0</b></li>
+        </ul>
+      </div>
+
+      <div class="hero-visual reveal" data-delay="200">
+        <div class="tilt" data-tilt>
+          <figure class="window window-main">
+            <div class="window-bar"><i></i><i></i><i></i><span>CrossDesk</span></div>
+            <img src="assets/app-main.webp" width="946" height="641" alt="Cửa sổ chính CrossDesk Postcard ở chế độ kết nối ID: ô Remote ID, nút Connect, Recent Devices và thông tin This device" />
+            <div class="scanline" aria-hidden="true"></div>
+          </figure>
+          <figure class="window window-float f1" data-depth="40">
+            <img src="assets/app-ip.webp" width="946" height="641" alt="Chế độ IP: kết nối bằng IP hoặc hostname trong LAN" loading="lazy" />
+          </figure>
+          <figure class="window window-float f2" data-depth="70">
+            <img src="assets/deskhub.webp" width="1600" height="887" alt="DeskHub hiển thị sáu thiết bị" loading="lazy" />
+          </figure>
+          <div class="chip chip-online" data-depth="90"><span class="dot"></span>Connected to server</div>
+          <div class="chip chip-id" data-depth="110">ID <b class="id-roll">123 456 789</b></div>
+        </div>
+      </div>
+      <a class="scroll-hint" href="#platforms" aria-label="Cuộn xuống"><span></span></a>
+    </section>
+
+    <!-- PLATFORMS MARQUEE -->
+    <section class="marquee" id="platforms" aria-label="Nền tảng hỗ trợ">
+      <div class="marquee-track">
+        <span>Windows</span><span>macOS</span><span>Linux</span><span>Web</span><span>iOS / iPadOS</span><span>Android</span><span>HarmonyOS</span><span>CLI terminal</span><span>Agent / MCP</span>
+        <span aria-hidden="true">Windows</span><span aria-hidden="true">macOS</span><span aria-hidden="true">Linux</span><span aria-hidden="true">Web</span><span aria-hidden="true">iOS / iPadOS</span><span aria-hidden="true">Android</span><span aria-hidden="true">HarmonyOS</span><span aria-hidden="true">CLI terminal</span><span aria-hidden="true">Agent / MCP</span>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="section-head">
+        <p class="eyebrow reveal">01 <span>/</span> Tính năng</p>
+        <h2 class="reveal" data-delay="80">Mọi thứ cần cho một phiên remote, gói gọn trong một ứng dụng nhỏ.</h2>
+      </div>
+      <div class="features">
+        <article class="card reveal" data-delay="0">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+          <h3>Điều khiển đa nền tảng</h3>
+          <p>Windows, macOS, Linux điều khiển lẫn nhau; truy cập từ trình duyệt và ứng dụng iOS / Android native.</p>
+        </article>
+        <article class="card reveal" data-delay="80">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
+          <h3>Kết nối IP trực tiếp</h3>
+          <p>Trong LAN, kết nối bằng IP, cổng và mật khẩu sáu ký tự — không cần signaling đám mây.</p>
+        </article>
+        <article class="card reveal" data-delay="160">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></div>
+          <h3>DeskHub</h3>
+          <p>Xem trước nhiều thiết bị theo thời gian thực, phân nhóm, phóng to để điều khiển, điều khiển nhóm và gửi tệp hàng loạt.</p>
+        </article>
+        <article class="card reveal" data-delay="0">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></div>
+          <h3>CLI terminal</h3>
+          <p>Xem và điều khiển máy từ xa ngay trong terminal với ANSI, Kitty hoặc Sixel; thu phóng và di chuyển từng vùng.</p>
+        </article>
+        <article class="card reveal" data-delay="80">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5zM4 22a8 8 0 0 1 16 0"/></svg></div>
+          <h3>Agent / MCP</h3>
+          <p>Cho Agent quan sát và thao tác máy từ xa qua MCP, có giám sát trực tiếp và tiếp quản thủ công bất cứ lúc nào.</p>
+        </article>
+        <article class="card reveal" data-delay="160">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>Bảo mật &amp; self-host</h3>
+          <p>P2P, TURN relay, SRTP, thiết bị đáng tin cậy và tự triển khai máy chủ signaling của riêng bạn.</p>
+        </article>
+        <article class="card reveal" data-delay="0">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h12"/></svg></div>
+          <h3>Hình ảnh &amp; âm thanh</h3>
+          <p>H.264, AV1, H.265 phần cứng khi hai bên hỗ trợ; đổi chất lượng, khung hình và độ phân giải ngay trong phiên.</p>
+        </article>
+        <article class="card reveal" data-delay="80">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 4h6v16H4zM14 4h6v16h-6z"/></svg></div>
+          <h3>Truyền tệp hai khung</h3>
+          <p>Duyệt thư mục hai máy, kéo thả tệp và thư mục hai chiều, theo dõi và hủy tác vụ.</p>
+        </article>
+        <article class="card reveal" data-delay="160">
+          <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+          <h3>Không cần người trực</h3>
+          <p>Windows Service cho màn hình khóa và đăng nhập, màn hình ảo trên macOS, chạy Linux headless.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- GALLERY -->
+    <section class="section section-alt" id="gallery">
+      <div class="section-head">
+        <p class="eyebrow reveal">02 <span>/</span> Giao diện Postcard</p>
+        <h2 class="reveal" data-delay="80">Gọn, rõ, tập trung vào việc kết nối.</h2>
+        <p class="sub reveal" data-delay="140">Ảnh chụp trực tiếp từ bản phát hành CrossDesk Postcard cho Windows.</p>
+      </div>
+      <div class="showcase reveal" data-delay="120">
+        <div class="tabs" role="tablist" aria-label="Màn hình ứng dụng">
+          <button role="tab" aria-selected="true" data-shot="0"><b>ID mode</b><span>Kết nối bằng ID 9 chữ số, chia sẻ ID và mật khẩu máy này.</span><i class="bar"></i></button>
+          <button role="tab" aria-selected="false" data-shot="1"><b>IP mode</b><span>Kết nối IP / hostname trong LAN, đổi IP và cổng của máy này.</span><i class="bar"></i></button>
+          <button role="tab" aria-selected="false" data-shot="2"><b>Settings</b><span>Ngôn ngữ, codec, low-load encoding, bật kết nối IP…</span><i class="bar"></i></button>
+          <button role="tab" aria-selected="false" data-shot="3"><b>About</b><span>Phiên bản, giấy phép GPL v3 và kiểm tra cập nhật.</span><i class="bar"></i></button>
+        </div>
+        <div class="stage">
+          <figure class="window stage-window">
+            <div class="window-bar"><i></i><i></i><i></i><span>CrossDesk</span></div>
+            <div class="stage-imgs" id="shots" role="tabpanel" aria-live="polite">
+              <img class="is-active" src="assets/app-main.webp" width="946" height="641" alt="ID mode" data-zoom />
+              <img src="assets/app-ip.webp" width="946" height="641" alt="IP mode" loading="lazy" data-zoom />
+              <img src="assets/app-settings.webp" width="946" height="641" alt="Settings" loading="lazy" data-zoom />
+              <img src="assets/app-about.webp" width="946" height="641" alt="About" loading="lazy" data-zoom />
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESKHUB -->
+    <section class="section" id="deskhub">
+      <div class="split">
+        <div class="split-copy">
+          <p class="eyebrow reveal">03 <span>/</span> DeskHub</p>
+          <h2 class="reveal" data-delay="80">Cả phòng máy trên một màn hình.</h2>
+          <p class="reveal" data-delay="140">Xem nhiều thiết bị theo nhóm, nhấn vào hình để phóng to rồi tiếp quản điều khiển. Hỗ trợ kết nối hàng loạt, tắt tiếng, gửi tệp và điều khiển nhóm — thao tác nhập được gửi đến mọi thiết bị đã kết nối.</p>
+          <ul class="ticks reveal" data-delay="200">
+            <li>Lưới xem trước thời gian thực</li>
+            <li>Phân nhóm &amp; lọc thiết bị</li>
+            <li>Giới hạn băng thông, khung hình, độ phân giải</li>
+          </ul>
+        </div>
+        <div class="stack">
+          <figure class="window stack-a reveal-zoom"><img src="assets/deskhub.webp" width="1600" height="887" alt="Lưới DeskHub sáu thiết bị" loading="lazy" data-zoom /></figure>
+          <figure class="window stack-b reveal-zoom" data-delay="150"><img src="assets/deskhub-focus.webp" width="1600" height="1217" alt="DeskHub chế độ phóng to" loading="lazy" data-zoom /></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- SESSION -->
+    <section class="section section-dark" id="session">
+      <div class="section-head">
+        <p class="eyebrow reveal">04 <span>/</span> Trong phiên</p>
+        <h2 class="reveal" data-delay="80">Điều chỉnh hình ảnh, truyền tệp — không cần kết nối lại.</h2>
+      </div>
+      <div class="duo">
+        <figure class="window reveal-left"><img src="assets/session-video.webp" width="1600" height="1053" alt="Thanh công cụ phiên và cài đặt hình ảnh" loading="lazy" data-zoom /><figcaption>Chất lượng, khung hình &amp; độ phân giải màn hình từ xa</figcaption></figure>
+        <figure class="window reveal-right" data-delay="120"><img src="assets/files.webp" width="1600" height="1087" alt="Truyền tệp hai khung" loading="lazy" data-zoom /><figcaption>Truyền tệp hai khung, kéo thả hai chiều</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- CLI & MCP -->
+    <section class="section" id="cli">
+      <div class="section-head">
+        <p class="eyebrow reveal">05 <span>/</span> Terminal &amp; Agent</p>
+        <h2 class="reveal" data-delay="80">Remote desktop ngay trong terminal. Và cho cả Agent.</h2>
+      </div>
+      <div class="cli-grid">
+        <div class="terminal reveal-left">
+          <div class="window-bar dark"><i></i><i></i><i></i><span>zsh — crossdesk-cli</span></div>
+          <pre><code class="typed" data-lines="npm install -g @chunkdash/crossdesk-cli@latest|crossdesk-cli doctor --json|crossdesk-cli 123456789 --server your-server.example --port 9099 --renderer kitty"></code></pre>
+        </div>
+        <div class="compare reveal-right" data-delay="120">
+          <img src="assets/cli-kitty.webp" width="1280" height="800" alt="CLI Kitty: hiển thị điểm ảnh" loading="lazy" />
+          <div class="compare-top"><img src="assets/cli-ansi.webp" width="1280" height="800" alt="CLI ANSI: hiển thị ký tự màu" loading="lazy" /></div>
+          <input type="range" min="0" max="100" value="50" aria-label="Kéo để so sánh ANSI và Kitty" />
+          <span class="compare-handle" aria-hidden="true"></span>
+          <span class="tag tag-l">ANSI</span><span class="tag tag-r">Kitty</span>
+        </div>
+      </div>
+      <div class="mcp reveal">
+        <figure class="window"><picture><source srcset="assets/mcp-still.webp" media="(prefers-reduced-motion: reduce)" /><img src="assets/mcp.gif" width="784" height="528" alt="Codex dùng CrossDesk MCP để chơi Minesweeper trên máy Mac từ xa" loading="lazy" /></picture></figure>
+        <div>
+          <h3>Agent / MCP</h3>
+          <p>Giao tác vụ từ xa trong Codex hoặc DeepSeek Harness và xem màn hình máy từ xa ngay bên cạnh. Tối đa 8 phiên đồng thời, nhiều màn hình, clipboard, tệp, âm thanh — bạn có thể tạm dừng Agent, tiếp quản thủ công hoặc ngắt kết nối.</p>
+          <a class="link-arrow" href="https://github.com/thuongtin/crossdesk/blob/mcp/apps/mcp/README.md">Hướng dẫn MCP</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEPS -->
+    <section class="section section-alt" id="start">
+      <div class="section-head">
+        <p class="eyebrow reveal">06 <span>/</span> Kết nối nhanh</p>
+        <h2 class="reveal" data-delay="80">Ba bước là xong.</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal" data-delay="0"><span class="num">1</span><h3>Mở CrossDesk trên máy cần điều khiển</h3><p>Chờ “Connected to server”, xem ID và mật khẩu ở “This device”.</p></li>
+        <li class="reveal" data-delay="120"><span class="num">2</span><h3>Nhập ID trên máy của bạn</h3><p>Gõ ID 9 chữ số và nhấn <b>Connect</b> trên máy chạy CrossDesk Postcard. Điện thoại, Web và CLI cần dùng cùng máy chủ signaling (self-host); trong LAN, ứng dụng di động cũng có thể dùng IP mode.</p></li>
+        <li class="reveal" data-delay="240"><span class="num">3</span><h3>Nhập mật khẩu</h3><p>Hình ảnh từ xa xuất hiện. Chọn “Nhớ mật khẩu” để kết nối lại nhanh từ Recent Devices.</p></li>
+      </ol>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section class="section download" id="download">
+      <div class="download-inner reveal-zoom">
+        <img class="dl-icon" src="assets/icon.png" width="96" height="96" alt="" />
+        <h2>Tải CrossDesk Postcard</h2>
+        <p>Chọn gói khớp hệ điều hành và kiến trúc CPU trên trang Releases.</p>
+        <div class="dl-grid">
+          <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>Windows</b><span>10+ · x64 · .exe</span></a>
+          <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>macOS</b><span>14.0+ · Apple Silicon · .pkg</span></a>
+          <a class="dl magnetic" href="https://github.com/thuongtin/crossdesk/releases/latest"><b>Linux</b><span>Ubuntu 20.04+ · amd64 · .deb</span></a>
+          <a class="dl magnetic" href="https://www.npmjs.com/package/@chunkdash/crossdesk-cli"><b>CLI</b><span>npm · Node.js 22+</span></a>
+        </div>
+        <p class="note">Dùng gói Postcard từ trang này để giữ cấu hình máy chủ signaling nội bộ.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div>
+      <img src="assets/banner.svg" width="180" height="42" alt="CrossDesk" />
+      <p>Dựa trên <a href="https://github.com/kunkundi/crossdesk">CrossDesk</a> và <a href="https://github.com/kunkundi/minirtc">MiniRTC</a>. Giấy phép <a href="https://github.com/thuongtin/crossdesk/blob/mcp/LICENSE">GPL-3.0</a>.</p>
+    </div>
+    <nav aria-label="Liên kết">
+      <a href="https://github.com/thuongtin/crossdesk">GitHub</a>
+      <a href="https://github.com/thuongtin/crossdesk/releases">Releases</a>
+      <a href="https://github.com/thuongtin/crossdesk/blob/mcp/docs/USER_GUIDE.md">Hướng dẫn sử dụng</a>
+      <a href="https://github.com/thuongtin/crossdesk/blob/mcp/PRIVACY.md">Quyền riêng tư</a>
+    </nav>
+  </footer>
+
+  <div class="lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh lớn" hidden>
+    <button class="lightbox-close" aria-label="Đóng">×</button>
+    <figure><img alt="" /><figcaption class="lightbox-cap"></figcaption></figure>
+  </div>
+
+  <script src="main.js?v=2" defer></script>
+</body>
+</html>
