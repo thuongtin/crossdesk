@@ -164,4 +164,12 @@ final class RemotePhysicalKeyboard {
         if (0x04...0x1D).contains(usage) { return characters.lowercased() == plain }
         return characters == (modifiers.contains(.shift) ? shifted : plain)
     }
+
+    /// Fork (PR 61, Devin): phím gõ ký tự chỉ để UIKit gửi thành chữ khi host nhận chữ đã ghép
+    /// (`supportsTextInput`). Host chỉ nhận phím thì `sendSystemTextEdit` bỏ chữ ngoài ASCII, nên `é` của bàn phím
+    /// Pháp sẽ mất; phím vẫn đi thẳng như upstream để host gõ theo bố cục của nó.
+    static func sendsAsText(usage: Int, characters: String, modifiers: UIKeyModifierFlags,
+                            hostAcceptsText: Bool) -> Bool {
+        hostAcceptsText && !reproducesLocalCharacter(usage: usage, characters: characters, modifiers: modifiers)
+    }
 }

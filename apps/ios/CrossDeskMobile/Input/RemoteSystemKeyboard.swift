@@ -22,6 +22,7 @@ struct RemoteSystemKeyboard: View {
             edit: session.sendSystemTextEdit,
             inputContext: inputContext,
             preferImeKeys: session.prefersImeKeys,
+            hostAcceptsText: session.supportsTextInput,
             geometry: geometry,
             animatePresentation: animatePresentation,
             didPresent: didPresent,
@@ -48,6 +49,7 @@ private struct RemoteKeyboardHost: UIViewControllerRepresentable {
     let edit: (Int, String) -> Bool
     let inputContext: RemoteKeyboardInputContext?
     let preferImeKeys: Bool
+    let hostAcceptsText: Bool
     let geometry: RemoteKeyboardGeometry?
     let animatePresentation: Bool
     let didPresent: () -> Void
@@ -76,6 +78,7 @@ private struct RemoteKeyboardHost: UIViewControllerRepresentable {
         inputContext?.editor = controller.editor
         controller.editor.inputContext = inputContext
         controller.editor.preferImeKeys = preferImeKeys
+        controller.editor.hostAcceptsText = hostAcceptsText
         controller.geometry = geometry
         geometry?.systemInputBar = controller.inputBar
         controller.animatePresentation = animatePresentation
@@ -590,6 +593,8 @@ final class RemoteKeyboardInputContext: ObservableObject {
 final class RemoteTextInputView: UITextField, UITextFieldDelegate {
     weak var inputContext: RemoteKeyboardInputContext?
     var preferImeKeys = false
+    // Fork: host nhận chữ đã ghép (supportsTextInput); host chỉ nhận phím thì sendSystemTextEdit bỏ chữ ngoài ASCII.
+    var hostAcceptsText = false
     var applyEdit: ((Int, String) -> Bool)?
     var key: ((UInt) -> Void)?
     private(set) var acceptingInput = true
@@ -642,10 +647,12 @@ final class RemoteTextInputView: UITextField, UITextFieldDelegate {
             let mapped = keyboard.mapped(usage)
             guard preferImeKeys || shortcut || mapped else { return false }
             // Fork: ký tự mà phím ở vị trí này gõ ra trên host bố cục US khác ký tự bàn phím này vừa gõ thì để UIKit
-            // gửi thành chữ, như `ö` của bàn phím Đức (xem reproducesLocalCharacter).
+            // gửi thành chữ, như `ö` của bàn phím Đức, nếu host nhận chữ (xem sendsAsText).
             if !shortcut && !mapped, let key = keys[usage],
-               !RemotePhysicalKeyboard.reproducesLocalCharacter(usage: Int(usage.rawValue), characters: key.characters,
-                                                                modifiers: key.modifierFlags) { return false }
+               RemotePhysicalKeyboard.sendsAsText(usage: Int(usage.rawValue), characters: key.characters,
+                                                  modifiers: key.modifierFlags, hostAcceptsText: hostAcceptsText) {
+                return false
+            }
             return (!hasText && sentText.isEmpty) || prepareShortcut()
         }
     }

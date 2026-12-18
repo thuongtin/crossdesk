@@ -120,6 +120,11 @@ IOS_SCENARIOS = [
     ("py/scripts/verify", "-", "the iOS system keyboard forwards every hardware key to a Windows host (upstream v1.7.13)",
      [replace(IOS_SYSTEM, "            if !shortcut && !mapped, let key = keys[usage],\n",
               "            if false, let key = keys[usage],\n")], None),
+    ("py/scripts/verify", "-", "an iOS hardware key sent as text to a host that only accepts keys drops `é`",
+     [replace(IOS_PHYSICAL, "        hostAcceptsText && !reproducesLocalCharacter(", "        !reproducesLocalCharacter(")],
+     None),
+    ("py/scripts/verify", "-", "the iOS system keyboard never learns that the host accepts text",
+     [replace(IOS_SYSTEM, "        controller.editor.hostAcceptsText = hostAcceptsText\n", "")], None),
 ]
 
 KEY_SCENARIOS = [

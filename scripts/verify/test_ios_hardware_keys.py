@@ -3,7 +3,9 @@
 Upstream v1.7.13 chuyển mọi phím của bàn phím phần cứng tới host Windows thành phím vật lý trước khi UIKit áp bố cục
 của máy, nên `ö` trên bàn phím Đức tới host bố cục US thành `;` (PR 61, Devin). Test biên dịch đúng
 `RemotePhysicalKeyboard.swift` của app cho Mac Catalyst rồi chạy bảng kịch bản, và đọc chỗ gọi trong
-`RemoteSystemKeyboard.swift`. Fork không phát hành bản iOS, nên đây là kiểm tra trên mã nguồn, không phải trên app.
+`RemoteSystemKeyboard.swift`. Host chỉ nhận phím (không báo `supportsTextInput`) bỏ chữ ngoài ASCII, nên với host đó
+phím vẫn đi thẳng như upstream (PR 61, Devin lần hai). Fork không phát hành bản iOS, nên đây là kiểm tra trên mã nguồn,
+không phải trên app.
 """
 
 from __future__ import annotations
@@ -21,8 +23,8 @@ INPUT = ROOT / "apps/ios/CrossDeskMobile/Input"
 PHYSICAL = INPUT / "RemotePhysicalKeyboard.swift"
 SYSTEM = INPUT / "RemoteSystemKeyboard.swift"
 
-# (vị trí phím HID, ký tự UIKit gõ ra, phím bổ trợ, có chuyển phím vật lý không, mô tả)
-CASES = (
+# (vị trí phím HID, ký tự UIKit gõ ra, phím bổ trợ, host nhận chữ không, có chuyển phím vật lý không, mô tả)
+TEXT_HOST_CASES = (
     (0x04, "a", "", True, "US a"),
     (0x04, "A", "shift", True, "US Shift+A"),
     (0x04, "A", "", True, "US A with Caps Lock"),
@@ -47,7 +49,19 @@ CASES = (
     (0x04, "å", "alternate", True, "Option+A stays a shortcut"),
     (0x33, "ö", "command", True, "Command+o umlaut stays a shortcut"),
     (0x06, "c", "control", True, "Control+C"),
+    (0x1F, "é", "", False, "French e acute"),
 )
+KEY_ONLY_HOST_CASES = (
+    (0x04, "a", "", True, "US a to a key-only host"),
+    (0x33, "ö", "", True, "German o umlaut to a key-only host"),
+    (0x1F, "é", "", True, "French e acute to a key-only host"),
+    (0x1C, "z", "", True, "German Z to a key-only host"),
+    (0x2E, "", "", True, "dead key to a key-only host"),
+)
+CASES = tuple((usage, characters, modifier, True, forwarded, name)
+              for usage, characters, modifier, forwarded, name in TEXT_HOST_CASES) + tuple(
+    (usage, characters, modifier, False, forwarded, name)
+    for usage, characters, modifier, forwarded, name in KEY_ONLY_HOST_CASES)
 
 HARNESS = r'''
 import UIKit
@@ -63,10 +77,10 @@ enum HardwareKeyTests {
             let usage = Int(parts[0], radix: 16)!
             let characters = String(String.UnicodeScalarView(parts[1].split(separator: ",").compactMap {
                 UInt32($0, radix: 16).flatMap(UnicodeScalar.init) }))
-            let forwarded = RemotePhysicalKeyboard.reproducesLocalCharacter(
-                usage: usage, characters: characters, modifiers: names[parts[2]]!)
-            if forwarded != (parts[3] == "1") {
-                print("FAIL \(parts[4]): forwarded=\(forwarded)")
+            let forwarded = !RemotePhysicalKeyboard.sendsAsText(
+                usage: usage, characters: characters, modifiers: names[parts[2]]!, hostAcceptsText: parts[3] == "1")
+            if forwarded != (parts[4] == "1") {
+                print("FAIL \(parts[5]): forwarded=\(forwarded)")
                 failed += 1
             }
         }
@@ -76,9 +90,9 @@ enum HardwareKeyTests {
 '''
 
 
-def case_argument(usage, characters, modifier, forwarded, name):
+def case_argument(usage, characters, modifier, host_accepts_text, forwarded, name):
     scalars = ",".join(f"{ord(char):x}" for char in characters)
-    return f"{usage:x}\t{scalars}\t{modifier}\t{int(forwarded)}\t{name}"
+    return f"{usage:x}\t{scalars}\t{modifier}\t{int(host_accepts_text)}\t{int(forwarded)}\t{name}"
 
 
 class CallSiteTest(unittest.TestCase):
@@ -87,11 +101,19 @@ class CallSiteTest(unittest.TestCase):
         start = text.find("private func unhandledPresses(")
         body = text[start:text.find("\n    }\n", start)] if start >= 0 else ""
         pattern = (r"if !shortcut && !mapped, let key = keys\[usage\],\s*"
-                   r"!RemotePhysicalKeyboard\.reproducesLocalCharacter\(usage: Int\(usage\.rawValue\), "
-                   r"characters: key\.characters,\s*modifiers: key\.modifierFlags\) \{ return false \}")
+                   r"RemotePhysicalKeyboard\.sendsAsText\(usage: Int\(usage\.rawValue\), "
+                   r"characters: key\.characters,\s*modifiers: key\.modifierFlags, "
+                   r"hostAcceptsText: hostAcceptsText\) \{\s*return false\s*\}")
         self.assertEqual(len(re.findall(pattern, body)), 1, "RemoteSystemKeyboard.unhandledPresses must leave a key "
                          "whose character the host would type differently to UIKit")
-        self.assertLess(body.find("reproducesLocalCharacter"), body.find("prepareShortcut()"))
+        self.assertLess(body.find("sendsAsText"), body.find("prepareShortcut()"))
+
+    def test_the_host_text_capability_reaches_the_editor(self):
+        # Thiếu một mắt nối thì hostAcceptsText giữ false và mọi phím lại đi thẳng như upstream, kể cả `ö`.
+        text = SYSTEM.read_text(encoding="utf-8")
+        for wiring in ("hostAcceptsText: session.supportsTextInput,", "    let hostAcceptsText: Bool\n",
+                       "controller.editor.hostAcceptsText = hostAcceptsText\n"):
+            self.assertEqual(text.count(wiring), 1, wiring)
 
 
 @unittest.skipUnless(sys.platform == "darwin" and shutil.which("xcrun"), "needs the Apple Swift toolchain")
