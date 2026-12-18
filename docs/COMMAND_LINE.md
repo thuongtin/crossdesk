@@ -4,13 +4,95 @@
 
 Tài liệu này mô tả những thao tác chạy được ngay trên máy tính được điều khiển, theo mã nguồn hiện tại. Muốn kết nối tới máy tính khác từ terminal, hãy dùng [máy điều khiển crossdesk-cli](../apps/cli/README.md).
 
-| Việc cần làm | Windows | macOS | Console headless trên Linux |
+| Việc cần làm | Dòng lệnh Windows và Linux | macOS | Console headless trên Linux |
 | --- | --- | --- | --- |
-| Đổi mật khẩu kết nối ID | Không có tham số dòng lệnh. Trong cửa sổ chính, ở “Màn hình máy này”, nhấn nút bút chì cạnh mật khẩu | Giống Windows | Dùng `password` để nhập thủ công, hoặc `random` để tạo ngẫu nhiên |
-| Chuyển sang máy chủ signaling tự dựng | Không có tham số dòng lệnh. Mở **Cài đặt → Chung → Signaling server** | Giống Windows | Nhập `server list` để xem danh sách, dùng `server use` để chuyển |
-| Đổi cách relay của kết nối ID | Không có tham số dòng lệnh. Đổi trong nhóm Kết nối mạng ở **Cài đặt → Chung** | Giống Windows | `settings set turn <off\|auto\|udp\|tcp\|relay>` |
-| Xem ID thiết bị, mật khẩu và trạng thái trực tuyến | Xem trong cửa sổ chính. Khi đã cấu hình chế độ không giám sát, quản trị viên cũng có thể chạy `CrossDesk.exe --unattended-status` | Xem trong cửa sổ chính | `status` |
-| Kiểm tra dịch vụ Windows bằng script | `crossdesk_service.exe --ping` hoặc `--status`, đọc JSON từ đầu ra chuẩn | Không áp dụng | Không áp dụng |
+| Đổi mật khẩu kết nối ID | `--device-set-password`, đọc mật khẩu mới từ đầu vào chuẩn | Trong cửa sổ chính, ở “Màn hình máy này”, nhấn nút bút chì cạnh mật khẩu | Dùng `password` để nhập thủ công, hoặc `random` để tạo ngẫu nhiên |
+| Chuyển sang máy chủ signaling tự dựng | `--device-set-server` | Mở **Cài đặt → Chung → Signaling server** | Nhập `server list` để xem danh sách, dùng `server use` để chuyển |
+| Đổi cách relay của kết nối ID | `--device-set-turn` | Đổi trong nhóm Kết nối mạng ở **Cài đặt → Chung** | `settings set turn <off\|auto\|udp\|tcp\|relay>` |
+| Xem ID thiết bị và trạng thái trực tuyến | `--device-status` | Xem trong cửa sổ chính | `status` |
+| Kiểm tra dịch vụ Windows bằng script | Chỉ có trên Windows: chạy `crossdesk_service.exe --ping` hoặc `--status`, đọc JSON từ đầu ra chuẩn | Không áp dụng | Không áp dụng |
+
+<a id="device-management"></a>
+
+## Quản lý thiết bị được điều khiển trên Windows và Linux
+
+Chạy lệnh `--device-*` trên máy tính được điều khiển. Hai nền tảng dùng cùng tham số, định dạng JSON và mã thoát. Lệnh chỉ quản lý **kết nối ID**: không đổi mật khẩu kết nối IP trực tiếp, không bật chế độ không giám sát và không đổi chính sách chỉ kết nối IP trực tiếp.
+
+- Windows dùng `CrossDesk.exe` trong cùng thư mục cài đặt. Bản Release cài đặt cần PowerShell quyền quản trị; bản portable dùng tài khoản Windows đang chạy ứng dụng.
+- Linux dùng người dùng hệ thống đang chạy ứng dụng và cùng tệp thực thi `crossdesk`. Chạy lệnh thẳng trong shell, không cần `--headless`, `DISPLAY` hay phiên Wayland. Nếu console headless đang chạy, hãy chạy lệnh từ một terminal khác.
+
+| Lệnh | Tác dụng | Thời điểm có hiệu lực |
+| --- | --- | --- |
+| `--device-help` | Chỉ đọc, liệt kê lệnh và mã lỗi | Ngay lập tức |
+| `--device-status` | Chỉ đọc, xem ID thiết bị máy này, trạng thái trực tuyến, máy chủ hiện tại, chế độ relay và có yêu cầu đổi mật khẩu đang chờ xác nhận hay không. Không trả về mật khẩu | Ngay lập tức |
+| `--device-set-password` | Đọc 6 chữ cái tiếng Anh hoặc chữ số ở dòng đầu tiên của đầu vào chuẩn. Chỉ nhận qua pipe hoặc tệp, không nhận mật khẩu trên dòng lệnh | Trả về 0 sau khi máy chủ xác nhận và máy này lưu thành công; ứng dụng đang chạy sau đó kết nối lại |
+| `--device-set-server <host:port[/path]>` | Chuyển sang máy chủ signaling tự dựng, ví dụ `rd.example.com:443/team`. Mỗi máy chủ dùng danh tính thiết bị riêng | Kiểm tra máy chủ đích trước khi chuyển. Kiểm tra thất bại thì giữ cấu hình cũ; thành công thì ứng dụng đang chạy kết nối lại |
+| `--device-set-server public` | Quay về máy chủ signaling mặc định | Như trên |
+| `--device-set-turn <off\|auto\|udp\|tcp\|relay>` | Lần lượt là tắt relay, tự động, buộc UDP, buộc TCP, chỉ dùng relay do máy chủ cung cấp | Có hiệu lực từ lần kết nối tiếp theo sau khi lưu |
+
+Khi ứng dụng đang chạy, tiến trình máy tính đang giữ danh tính thiết bị, tiến trình headless trên Linux hoặc host nền trên Windows sẽ thực hiện lệnh. Khi đã bật chế độ không giám sát trên Windows, hãy bảo đảm host nền đang chạy. Khi ứng dụng thường đã thoát, lệnh truy vấn đọc trạng thái đã lưu; đổi mật khẩu hoặc chuyển máy chủ sẽ mở kết nối signaling tạm khi cần rồi thoát khi xong. Không cần mở cửa sổ hay khởi động lại máy.
+
+Lần triển khai đầu, chọn máy chủ trước rồi mới đặt mật khẩu trên máy chủ đó. Các script mẫu dưới đây dành cho ứng dụng thường đã thoát. Nếu ứng dụng đang chạy, sau khi chuyển máy chủ hãy dùng `--device-status` để xác nhận `online` đã trở lại `true` rồi mới đổi mật khẩu. Nếu đang có phiên từ xa hoặc đang chuyển cấu hình, hãy thử lại sau.
+
+### Ví dụ Bash trên Linux
+
+```bash
+set -e
+crossdesk --device-status
+crossdesk --device-set-server rd.example.com:443/team
+crossdesk --device-set-turn relay
+
+# Chương trình triển khai lấy new_password từ kho mật khẩu được bảo vệ. Không bật trace lệnh.
+printf '%s\n' "$new_password" | crossdesk --device-set-password
+```
+
+### Ví dụ PowerShell trên Windows
+
+```powershell
+$reply = .\CrossDesk.exe --device-status | ConvertFrom-Json -ErrorAction Stop
+if (-not $reply.ok) { throw $reply.error }
+$reply.data.device_id
+$reply.data.online
+
+$reply = .\CrossDesk.exe --device-set-server rd.example.com:443/team | ConvertFrom-Json -ErrorAction Stop
+if (-not $reply.ok) { throw $reply.error }
+
+$reply = .\CrossDesk.exe --device-set-turn relay | ConvertFrom-Json -ErrorAction Stop
+if (-not $reply.ok) { throw $reply.error }
+
+# Chương trình triển khai lấy $newPassword từ kho mật khẩu được bảo vệ. Không ghi mật khẩu vào script hay nhật ký.
+$reply = $newPassword | .\CrossDesk.exe --device-set-password | ConvertFrom-Json -ErrorAction Stop
+if (-not $reply.ok) { throw $reply.error }
+```
+
+### JSON và mã thoát
+
+Mỗi lần gọi chỉ ghi một dòng JSON ra đầu ra chuẩn. `code` trùng với mã thoát của tiến trình; khi thành công `error` là `null`, khi thất bại `data` là `null`. Ví dụ, truy vấn một thiết bị đã thoát có thể cho kết quả sau.
+
+```json
+{"ok":true,"code":0,"error":null,"data":{"device_id":"012345678","online":false,"mode":"stopped","shared":false,"ip_only":false,"password_pending":false,"server":"public","self_hosted":false,"turn":"auto"}}
+```
+
+`device_id` là chuỗi, để trống khi chưa đăng ký. `mode` là `desktop`, `headless` (tiến trình headless trên Linux), `service` (host nền trên Windows) hoặc `stopped`. `shared` cho biết có dùng danh tính dùng chung của máy Windows hay không; trên Linux luôn là `false`. `online` cho biết đã kết nối máy chủ signaling. `server` là `public` khi dùng máy chủ signaling mặc định. Các lệnh cũ `--service-*` và `--unattended-*` giữ nguyên đầu ra và mã thoát như trước.
+
+| Mã thoát | `error` | Ý nghĩa |
+| --- | --- | --- |
+| 0 | `null` | Thành công |
+| 1 | `internal_error` | Lỗi nội bộ |
+| 2 | `invalid_argument` | Tham số, địa chỉ máy chủ, chế độ relay hoặc mật khẩu nhập vào không hợp lệ |
+| 3 | `access_denied` | Không đủ quyền, hoặc chương trình đang chạy không khớp bản cài hiện tại |
+| 4 | `busy` | Đang có phiên, lệnh khác hoặc thao tác bảo trì |
+| 5 | `offline` | Không mở được kết nối hoặc không gửi được yêu cầu |
+| 6 | `rejected` | Máy chủ từ chối yêu cầu |
+| 7 | `timeout` | Hết thời gian chờ, kết quả thao tác có thể chưa xác định |
+| 8 | `storage_error` | Không đọc hoặc lưu được cấu hình hay danh tính |
+| 9 | `confirmation_required` | Danh tính trên máy chủ tự dựng kiểu cũ cần được xác nhận quyền sở hữu trong ứng dụng máy tính |
+| 10 | `ip_only` | Ở chế độ chỉ kết nối IP trực tiếp thì không đổi được cài đặt kết nối ID |
+| 11 | `tls_error` | Xác minh chứng chỉ máy chủ thất bại |
+| 12 | `recovery_required` | Lần đổi mật khẩu trước chưa xong; hãy để ứng dụng kết nối tới máy chủ cũ và hoàn tất khôi phục trước |
+| 13 | `host_unavailable` | Không liên lạc được ứng dụng đang chạy hoặc host nền; hãy kiểm tra phiên bản và trạng thái dịch vụ |
+
+Khi đổi mật khẩu bị quá hạn hoặc mất liên lạc với host, hãy kiểm tra `password_pending` và chờ khôi phục trước. Tránh gửi lại ngay. Tham số truy vấn trong địa chỉ máy chủ không xuất hiện trong kết quả trả về.
 
 ## Linux Wayland: chế độ tương thích nhập văn bản GTK
 
@@ -56,7 +138,9 @@ if ($reply.ok -ne $true) {
 }
 ```
 
-`ping` thành công chỉ cho biết dịch vụ trên máy này phản hồi được yêu cầu. Muốn xem trạng thái trực tuyến và thông tin kết nối của máy không giám sát, hãy chạy `.\CrossDesk.exe --unattended-status` trong terminal quyền quản trị. Đầu ra có thể chứa ID thiết bị, chế độ của tiến trình chủ và mật khẩu kết nối dạng rõ, nên tránh ghi vào nhật ký triển khai. Các tham số dịch vụ và không giám sát của `CrossDesk.exe` gắn lại đầu ra vào console.
+Các lệnh dịch vụ và không giám sát của `CrossDesk.exe` giữ nguyên chuyển hướng riêng của đầu ra chuẩn và đầu ra lỗi chuẩn. Script có thể đọc kết quả qua pipe, hoặc ghi hai luồng ra hai tệp riêng.
+
+`ping` thành công chỉ cho biết dịch vụ trên máy này phản hồi được yêu cầu. Muốn xem trạng thái trực tuyến và thông tin kết nối của máy không giám sát, hãy chạy `.\CrossDesk.exe --unattended-status` trong terminal quyền quản trị. Đầu ra có thể chứa ID thiết bị, chế độ của tiến trình chủ và mật khẩu kết nối dạng rõ, nên tránh ghi vào nhật ký triển khai.
 
 ### Lệnh quản trị
 
@@ -95,6 +179,6 @@ Trước tiên xác định máy này đọc cấu hình từ đâu, rồi kiể
 | `signal_server_host` | Địa chỉ máy chủ signaling tự dựng |
 | `signal_server_port` | Cổng máy chủ signaling tự dựng, trong khoảng 1–65535 |
 | `enable_self_hosted` | Có bật máy chủ tự dựng hay không, lưu dưới dạng `true` / `false` |
-| `turn_mode` | `0` tắt, `1` tự động, `2` buộc relay UDP, `3` buộc relay TCP |
+| `turn_mode` | `0` tắt, `1` tự động, `2` buộc relay UDP, `3` buộc relay TCP, `4` chỉ dùng relay do máy chủ cung cấp |
 
-Dữ liệu dùng chung của máy chỉ quản trị viên và SYSTEM truy cập được. Có thể dùng các đường dẫn và khóa trên để kiểm tra cài đặt hiện có. Hiện Windows chỉ hỗ trợ đổi các cài đặt này qua giao diện máy tính, chưa có lệnh cấu hình hàng loạt tương ứng.
+Dữ liệu dùng chung của máy chỉ quản trị viên và SYSTEM truy cập được. Có thể dùng các đường dẫn và khóa trên để kiểm tra cài đặt hiện có. Để đổi hàng loạt, hãy dùng các lệnh quản lý thiết bị ở trên, tránh sửa trực tiếp cấu hình hoặc dữ liệu dùng chung của máy đang được dùng.

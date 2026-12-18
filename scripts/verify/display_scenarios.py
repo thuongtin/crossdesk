@@ -438,6 +438,8 @@ SCENARIOS = [
     ("match-screen-wiring", 25, "switch of this user taken for a tab that followed the host",
      [replace(GUI_APPLICATION, "  if (selection.pending < 0) view.requested_displays.clear();\n",
               "  view.requested_displays.clear();\n")], None),
+    ("match-screen-wiring", 25, "remembered startup resolution later returned as a viewer window size",
+     [replace(RESOLUTION_RUNTIME, "        matched_displays_.Fix(display->display_key);\n", "")], None),
     ("match-screen-wiring", 25, "picked resolution replaced by the mode from before the session",
      [replace(GUI_APPLICATION,
               "    KeepPickedResolution(props->device_preference_key_, view.resolution_choices.display_key);\n", "")], None),
@@ -459,7 +461,11 @@ SCENARIOS = [
      [replace(RESOLUTION_RUNTIME, "    return source && source->IsActive() && source == ControllerEvents(id) && "
               "IsAuthorizedController(id);\n  };\n  matched", "    return bool(source);\n  };\n  matched")], None),
     ("match-screen-wiring", 25, "claims of old viewers kept after the host restored its displays",
-     [replace(RESOLUTION_RUNTIME, "  if (disconnected) matched_displays_.Clear();\n", "")], None),
+     [replace(RESOLUTION_RUNTIME, "  if (epoch != matched_display_epoch_) {\n    matched_display_epoch_ = epoch;\n"
+              "    matched_displays_.Clear();\n  }\n", "")], None),
+    ("match-screen-wiring", 25, "claims of a viewer that reconnected forgotten on every retry of a pending restore",
+     [replace(RESOLUTION_RUNTIME, "  if (epoch != matched_display_epoch_) {\n    matched_display_epoch_ = epoch;\n"
+              "    matched_displays_.Clear();\n  }\n", "  if (disconnected) matched_displays_.Clear();\n")], None),
     ("match-screen-wiring", 25, "modes of the last connection taken for modes of the new one",
      [replace(PEER_EVENTS, "          props->screen_matcher_ = {};\n", "")], None),
     ("match-screen-wiring", 25, "matcher that is not told about a view-only session",

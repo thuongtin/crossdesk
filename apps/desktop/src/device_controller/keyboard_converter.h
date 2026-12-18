@@ -16,7 +16,7 @@ namespace crossdesk {
 inline constexpr int kVkMacMissionControl = 0x9A;
 inline constexpr int kVkMacLaunchpad = 0x9B;
 
-// Windows vkCode to macOS CGKeyCode (104 keys)
+// Windows vkCode to macOS CGKeyCode
 std::map<int, int> vkCodeToCGKeyCode = {
     // A-Z
     {0x41, 0x00},  // A
@@ -266,6 +266,8 @@ std::map<int, int> CGKeyCodeToVkCode = {
     {0x43, 0x6A},  // Numpad *
     {0x4E, 0x6D},  // Numpad -
     {0x45, 0x6B},  // Numpad +
+    {0x51, 0xBB},  // Numpad =
+    {0x5F, 0xBC},  // JIS Numpad ,
 
     // symbol keys
     {0x29, 0xBA},  // ; (Semicolon)

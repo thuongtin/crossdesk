@@ -34,7 +34,7 @@ Asset của một release `v<VERSION>`:
 
 | Nền tảng | Asset | Khoá trong feed |
 | --- | --- | --- |
-| macOS 14+ arm64 | `crossdesk-macos-arm64-v<VERSION>.pkg` | `macos-arm64` |
+| macOS 13+ arm64 | `crossdesk-macos-arm64-v<VERSION>.pkg` | `macos-arm64` |
 | Windows x64 | `crossdesk-win-x64-v<VERSION>.exe` | `windows-x64` |
 | Linux amd64 | `crossdesk-linux-amd64-v<VERSION>.deb` | `linux-amd64` |
 | Linux amd64 (desktop ảo XFCE) | `crossdesk-virtual-desktop-xfce-linux-amd64-v<VERSION>.deb` | `linux-amd64-virtual-desktop-xfce` |
@@ -232,7 +232,7 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
     `Contents/Resources/uninstall.sh` (trình gỡ cài chạy bằng `sudo` nên chỉ được nằm ở bản root);
   - file thực thi trong `Contents/MacOS`, helper cập nhật và dylib trong `Contents/Frameworks` của gói macOS không
     weak-import hàm nào của libSystem ngoài `__availability_version_check` (đọc bằng `nm -m`). Hàm
-    bị weak-import là hàm SDK lúc build có mà macOS 14 có thể không có; thư viện C bên thứ ba gọi
+    bị weak-import là hàm SDK lúc build có mà macOS 13 có thể không có; thư viện C bên thứ ba gọi
     nó không kiểm tra nên trên máy thiếu hàm tiến trình nhảy tới địa chỉ 0. glib build bằng SDK
     macOS 27 từng gọi `pipe2` (chỉ có từ macOS 27) mỗi khi ICE tạo main context, nên các bản tới
     `v1.7.7-8-20261130` crash ở mọi kết nối trên macOS 14 đến 26, cả khi điều khiển lẫn khi được

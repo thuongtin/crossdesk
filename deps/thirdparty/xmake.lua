@@ -1,4 +1,4 @@
-includes("cpp-httplib", "openssl", "rust", "slint", "libsdl3")
+includes("cpp-httplib", "openssl", "rust", "slint", "libsdl3", "miniaudio")
 
 -- Fork-owned: recipes that compile build-machine independent default directories
 -- into release binaries. MiniRTC is included first, so the glib and upnp-libxml2

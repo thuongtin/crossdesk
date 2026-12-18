@@ -24,6 +24,9 @@ public:
 
   int Save();
   int Load();
+#if CROSSDESK_HAS_DEVICE_CLI
+  bool LoadDeviceStatus();
+#endif
   std::string ActiveIdentity() const;
   bool ApplyHostIdentity(const std::string& identity, bool self_hosted);
 
@@ -87,7 +90,7 @@ private:
 
   int SaveLocked(bool publish = true);
   void ResetPendingLocked();
-  void LoadIdentitiesLocked();
+  void LoadIdentitiesLocked(bool read_only = false);
   bool BindLocked(const std::string& key, const std::string& identity, bool reuse);
   std::string IdentityLocked(const std::string& key) const;
   ServerIdentities identities_;

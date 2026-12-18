@@ -17,6 +17,24 @@ MAC_KEY_EVENT = f"{APP}/platform/macos/input/keyboard/macos_key_event.h"
 MAC_KEY_POSITION = f"{APP}/platform/macos/input/keyboard/macos_key_position.h"
 MAC_TYPING_KEYS = f"{APP}/platform/common/input/mac_typing_keys.h"
 KEY_CONVERTER = f"{APP}/device_controller/keyboard_converter.h"
+KEYBOARD_CONTROLLER = f"{APP}/gui/features/input/keyboard_controller.cpp"
+IOS_PHYSICAL = "apps/ios/CrossDeskMobile/Input/RemotePhysicalKeyboard.swift"
+IOS_SYSTEM = "apps/ios/CrossDeskMobile/Input/RemoteSystemKeyboard.swift"
+# Khối của upstream v1.7.13 trong CheckRemoteTimeouts mà fork đã bỏ (PR 61, Devin).
+UPSTREAM_MODIFIER_EXPIRY = """#ifdef __APPLE__
+    state.last_seen_tick = now;
+    for (auto held = state.pressed_keys.begin(); held != state.pressed_keys.end();) {
+      const auto& key = held->second;
+      if (IsKeyboardModifier(key.key_code) &&
+          ApplyRemoteKey(it->first, state, {key.key_code, false, key.scan_code, key.extended}))
+        held = state.pressed_keys.erase(held);
+      else
+        ++held;
+    }
+#endif
+    ++it;
+  }
+"""
 
 
 def replace(path, old, new):
@@ -74,6 +92,15 @@ WIRING_SCENARIOS = [
     ("input-frame-wiring", 20, "clicks and relative moves on the channel that may lose them",
      [replace(GUI_RUNTIME, "    const int result = mouse_move && !action.m.relative\n", "    const int result = mouse\n")],
      None),
+    ("remote-key-expiry", 20, "a Mac host releases Shift held by MCP key_down after 2.5 s (upstream v1.7.13-1 merge)",
+     [replace(KEYBOARD_CONTROLLER, "    const auto& state = it->second;\n    if (state.pressed_keys.empty()",
+              "    auto& state = it->second;\n    if (state.pressed_keys.empty()"),
+      replace(KEYBOARD_CONTROLLER, "    ++it;\n  }\n}\n\n}  // namespace crossdesk",
+              UPSTREAM_MODIFIER_EXPIRY + "}\n\n}  // namespace crossdesk")],
+     None),
+    ("remote-key-expiry", 20, "keys of a peer that never sent keyboard_state expire like those of a peer that did",
+     [replace(KEYBOARD_CONTROLLER, "    if (state.keyboard_state_seen) {\n      const auto expired = it++;",
+              "    if (true) {\n      const auto expired = it++;")], None),
 ]
 
 SMOKE_SCENARIOS = [
@@ -81,6 +108,28 @@ SMOKE_SCENARIOS = [
      [replace(SMOKE, 'controller.get("input_frame_version") == 0', "False")], None),
     ("py/scripts/verify", "-", "release smoke that runs one build twice although a second one was given",
      [replace(SMOKE, 'host_binary if role == "host" and host_binary else binary', "binary")], None),
+]
+
+# Bàn phím phần cứng của iOS tới host Windows (PR 61, Devin); fork không phát hành iOS nên chỉ có test trên mã nguồn.
+IOS_SCENARIOS = [
+    ("py/scripts/verify", "-", "an iOS hardware key forwarded although a US host types another character",
+     [replace(IOS_PHYSICAL, "        return characters == (modifiers.contains(.shift) ? shifted : plain)\n",
+              "        return true\n")], None),
+    ("py/scripts/verify", "-", "iOS hardware letters compared without Caps Lock and Shift folded",
+     [replace(IOS_PHYSICAL, "return characters.lowercased() == plain }", "return characters == plain }")], None),
+    ("py/scripts/verify", "-", "the iOS system keyboard forwards every hardware key to a Windows host (upstream v1.7.13)",
+     [replace(IOS_SYSTEM, "            if !shortcut && !mapped, let key = keys[usage],\n",
+              "            if false, let key = keys[usage],\n")], None),
+    ("py/scripts/verify", "-", "an iOS hardware key sent as text to a host that only accepts keys drops `é`",
+     [replace(IOS_PHYSICAL, "        hostAcceptsText && !reproducesLocalCharacter(", "        !reproducesLocalCharacter(")],
+     None),
+    ("py/scripts/verify", "-", "ASCII from an iOS hardware key retyped with US keys on a key-only host (AZERTY `&` "
+     "becomes `7`, held Shift released)",
+     [replace(IOS_PHYSICAL, "        hostAcceptsText && !reproducesLocalCharacter(",
+              "        (hostAcceptsText || characters.unicodeScalars.allSatisfy { $0.isASCII })\n"
+              "            && !reproducesLocalCharacter(")], None),
+    ("py/scripts/verify", "-", "the iOS system keyboard never learns that the host accepts text",
+     [replace(IOS_SYSTEM, "        controller.editor.hostAcceptsText = hostAcceptsText\n", "")], None),
 ]
 
 KEY_SCENARIOS = [
@@ -91,9 +140,12 @@ KEY_SCENARIOS = [
               "    kCGEventFlagMaskNumericPad | kCGEventFlagMaskHelp;")], None),
     ("macos-key-events", 23, "a held modifier that is missing from the next key",
      [replace(MAC_KEY_EVENT, "held | MacKeyClassFlags(key)", "MacKeyClassFlags(key)")], None),
+    # PostKeyboardEvent của upstream gắn lại dấu trước khi gửi, nên phải gỡ cả hai chỗ mới thành phím thật.
     ("macos-key-events", 23, "an injected key the capture code cannot tell from a real one",
      [replace(MAC_KEY_EVENT, "  CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCrossDeskInjectedEvent);\n",
-              "")], None),
+              ""),
+      replace(MAC_KEYBOARD, "  CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCrossDeskInjectedEvent);\n"
+              "  CGEventPost(kCGHIDEventTap, event);\n", "  CGEventPost(kCGHIDEventTap, event);\n")], None),
     ("macos-key-events", 23, "a key of a French or German layout sent by its US name only",
      [replace(MAC_KEY_POSITION, "character != static_cast<UniChar>(typing.us_character) ? typing.scan_code : 0",
               "character != static_cast<UniChar>(typing.us_character) ? 0 : 0")], None),
@@ -120,4 +172,4 @@ KEY_SCENARIOS = [
      [replace(KEY_CONVERTER, "    {0x80, 0x40},  // F17\n", "    {0x80, 0x4F},  // F17\n")], None),
 ]
 
-SCENARIOS = KEY_SCENARIOS + FRAME_SCENARIOS + WIRING_SCENARIOS + SMOKE_SCENARIOS
+SCENARIOS = KEY_SCENARIOS + FRAME_SCENARIOS + WIRING_SCENARIOS + SMOKE_SCENARIOS + IOS_SCENARIOS

@@ -70,7 +70,7 @@ public:
   // Makes the next Present() draw the cached frame on the native macOS video
   // surface again even when no new frame arrived. No-op on other platforms.
   void InvalidateSurface();
-  void Invalidate();
+  void OnVisibilityChanged(bool visible);
 
   PresentResult Present(const Frame& frame);
   void Detach();

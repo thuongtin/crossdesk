@@ -16,8 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vietnamese_typing as typing  # noqa: E402
 
 SEEDS = range(12)
-# (name, windows, mac) of every host operating system the release smoke grades.
-HOSTS = (("linux", False, False), ("macos", False, True), ("windows", True, False))
+# (name, windows) của mọi hệ điều hành host mà release smoke chấm.
+HOSTS = (("linux", False), ("macos", False), ("windows", True))
 
 
 def log_text(events):
@@ -25,9 +25,9 @@ def log_text(events):
     return "".join(typing.step_line(event) + "\n" for event in events)
 
 
-def perfect_log(items, windows, mac=False):
+def perfect_log(items, windows):
     """Nhật ký của một host đúng: mốc của từng kịch bản rồi các sự kiện của nó."""
-    return typing.expected_log(typing.trace_steps(items), windows, mac)
+    return typing.expected_log(typing.trace_steps(items), windows)
 
 
 class SyllableTest(unittest.TestCase):
@@ -59,24 +59,23 @@ class LogTest(unittest.TestCase):
     def test_a_correct_host_passes_on_every_seed(self):
         for seed in SEEDS:
             items = typing.scenarios(seed)
-            for host, windows, mac in HOSTS:
+            for host, windows in HOSTS:
                 with self.subTest(seed=seed, host=host):
-                    self.assertEqual(typing.check_log(items, log_text(perfect_log(items, windows, mac)), windows, mac),
-                                     [])
+                    self.assertEqual(typing.check_log(items, log_text(perfect_log(items, windows)), windows), [])
 
     def damaged(self, change, kinds=("key", "text")):
         """Đổi một sự kiện ngẫu nhiên (không phải mốc) của nhật ký đúng; bộ chấm phải báo lỗi ở mọi seed."""
         for seed in SEEDS:
             source = random.Random(seed)
             items = typing.scenarios(seed)
-            for host, windows, mac in HOSTS:
-                events = perfect_log(items, windows, mac)
+            for host, windows in HOSTS:
+                events = perfect_log(items, windows)
                 places = [index for index, event in enumerate(events)
                           if event[0] in kinds and not (event[0] == "key" and event[1] == typing.MARKER)]
                 index = source.choice(places)
                 with self.subTest(seed=seed, host=host, event=events[index]):
                     broken = log_text(change(events, index))
-                    self.assertNotEqual(typing.check_log(items, broken, windows, mac), [])
+                    self.assertNotEqual(typing.check_log(items, broken, windows), [])
 
     def test_a_lost_event_is_reported(self):
         self.damaged(lambda events, index: events[:index] + events[index + 1:])
@@ -94,19 +93,37 @@ class LogTest(unittest.TestCase):
         events[index] = ("text", "e")
         self.assertIn("the host would type", typing.check_log(items, log_text(events), False)[0])
 
-    def test_only_a_mac_host_drops_the_stray_release(self):
-        # The input tool swallowed the press of the key, so a Mac host that tracks its own presses must not release
-        # it, while Linux and Windows hosts inject every release. Grading one host with the other's log must fail.
+    def test_no_host_gets_the_stray_release(self):
+        # Bộ gõ đã nuốt lần nhấn của phím, nên bộ điều khiển (KeyboardMapper từ upstream v1.7.13) không gửi lần nhả
+        # của nó tới host nào. Một host ghi lại lần nhả lạc đó phải bị báo lỗi.
         items = typing.scenarios(0)
         name = "Windows tool, VNI, packet keys, stray key-ups, heartbeats"
-        steps = next(item for item in items if item.name == name).steps
-        everything, on_mac = typing.expected_log(steps, False), typing.expected_log(steps, False, mac=True)
-        self.assertLess(len(on_mac), len(everything))
-        stray = [event for event in everything if event not in on_mac]
-        self.assertTrue(stray and all(event[0] == "key" and not event[2] for event in stray), stray)
-        mac_log, other_log = log_text(perfect_log(items, False, True)), log_text(perfect_log(items, False))
-        self.assertTrue(any(name in problem for problem in typing.check_log(items, other_log, False, mac=True)))
-        self.assertTrue(any(name in problem for problem in typing.check_log(items, mac_log, False)))
+        position = next(index for index, item in enumerate(items) if item.name == name)
+
+        def strays(keys):
+            """Các lần nhả của phím không đang giữ, theo thứ tự."""
+            held, found = set(), []
+            for event in keys:
+                if event[0] != "key" or event[1] == typing.PACKET:
+                    continue
+                if event[2]:
+                    held.add(event[1])
+                elif event[1] in held:
+                    held.discard(event[1])
+                else:
+                    found.append(event)
+            return found
+
+        stray = strays(items[position].steps)
+        self.assertTrue(stray, "the scenario must hold a release of a key it never pressed")
+        for host, windows in HOSTS:
+            with self.subTest(host=host):
+                self.assertEqual(strays(typing.expected_log(items[position].steps, windows)), [])
+                events = perfect_log(items, windows)
+                marker = next(index for index, event in enumerate(events) if event[0] == "key"
+                              and event[1] == typing.MARKER and event[2] and event[3] == position + 1)
+                broken = events[:marker + 2] + [stray[0]] + events[marker + 2:]
+                self.assertTrue(any(name in problem for problem in typing.check_log(items, log_text(broken), windows)))
 
     def test_a_packet_key_that_reaches_a_mac_types_nothing(self):
         # Host macOS bản cũ nhận phím packet mà không gõ được: chữ có dấu phải được báo là mất.

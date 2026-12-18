@@ -96,7 +96,7 @@ Terminal cục bộ người dùng hiển thị byte SSH. Chưa kiểm chứng t
 
 `--fps 1..30` là mục tiêu đầu ra cục bộ. ANSI, Sixel, Kitty nội tuyến và bộ nhớ chung của CLI tương tác mặc định đều 30 FPS; chuyển về nội tuyến khi bộ nhớ chung lỗi vẫn giữ mục tiêu. bridge vẫn mặc định 8 FPS theo giao thức ứng dụng tích hợp.
 
-Xem trước từ xa của CLI riêng và bridge đều yêu cầu ưu tiên độ rõ nét (giữ độ phân giải), gồm mặc định 30 FPS, `--fps` tường minh và tự đổi tốc độ xem trước. Tăng FPS không đổi chiến lược mã hóa về ưu tiên FPS; độ phân giải thực vẫn bị giới hạn bởi trần chất lượng, kích thước nguồn, hỗ trợ máy được điều khiển và điều kiện mã hóa／truyền tải.
+Xem trước từ xa của CLI riêng và bridge đều dùng chiến lược tự động. Dù dùng mặc định 30 FPS, `--fps` tường minh hay tự đổi tốc độ xem trước, máy được điều khiển bản mới đều điều chỉnh độ phân giải và tốc độ khung hình video theo tải mạng và tải mã hóa. Độ phân giải thực vẫn bị giới hạn bởi trần chất lượng, kích thước nguồn, hỗ trợ của máy được điều khiển và điều kiện mã hóa/truyền tải.
 
 Nếu không chỉ định `--fps`, xem trước từ xa bắt đầu 30 FPS, tự chọn yêu cầu 8／15／30 FPS theo thời gian từ bắt đầu chuyển đổi đến xuất xong cả khung; gồm chờ xác nhận tải bộ nhớ chung, không gồm thời gian rảnh chờ khung nguồn. Dùng ước lượng làm mượt, ngưỡng tăng/giảm khác nhau và ít nhất 8 mẫu khung mới, chậm liên tục 2 giây mới giảm, phục hồi liên tục 4 giây mới tăng, giữ dư địa cấp khung. 15 FPS chỉ dùng khi máy từ xa tuyên bố hỗ trợ; xem trước chưa được chấp nhận thì không tự điều chỉnh thêm. Đổi viewport, chuyển màn hình, quay về từ bộ nhớ chung đặt lại ước lượng. `--fps` tường minh cố định mục tiêu cục bộ và yêu cầu từ xa, tắt tự chỉnh; ví dụ `--fps 30` để đối chiếu chiến lược tự động.
 

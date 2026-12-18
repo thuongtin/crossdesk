@@ -8,6 +8,24 @@ final class RemotePhysicalKeyboard {
 
     var shortcutHeld: Bool { held.values.contains { [0x11, 0x12, 0x5B].contains($0) } }
 
+    // Both the video surface and the system keyboard's text field can own focus.
+    // Route a release to the original owner even if the host changed input methods.
+    @MainActor
+    func unhandledPresses(_ presses: Set<UIPress>, down: Bool,
+                          allowNewPress: (UIKeyboardHIDUsage) -> Bool = { _ in true }) -> Set<UIPress> {
+        var remaining = presses
+        // UIKit can deliver a chord in one set. Send modifiers first on press and last on release.
+        for modifier in [down, !down] {
+            for press in presses {
+                guard let usage = press.key?.keyCode,
+                      (0xE0...0xE7).contains(usage.rawValue) == modifier,
+                      held[usage] != nil || (down && allowNewPress(usage)) else { continue }
+                if update(usage, down: down) { remaining.remove(press) }
+            }
+        }
+        return remaining
+    }
+
     @discardableResult
     func update(_ usage: UIKeyboardHIDUsage, down: Bool) -> Bool {
         guard let code = held[usage] ?? windowsCode(usage) else { return false }
@@ -38,7 +56,20 @@ final class RemotePhysicalKeyboard {
         return swapCtrlAndCommand
     }
 
-    private func windowsCode(_ usage: UIKeyboardHIDUsage) -> UInt? {
+    var mappedTypingKeys = Set<Int>()
+    var mappedShortcuts = Set<Int>()
+
+    func mapped(_ usage: UIKeyboardHIDUsage) -> Bool {
+        guard !mappedTypingKeys.isEmpty, let code = windowsCode(usage) else { return false }
+        if held.values.contains(where: { mappedShortcuts.contains(Int($0)) }) { return true }
+        var mask = 0
+        for (bit, key) in [17, 16, 18, 91].enumerated() {
+            if held.values.contains(UInt(key)) { mask |= 1 << bit }
+        }
+        return mappedTypingKeys.contains(Int(code)) || mappedTypingKeys.contains(Int(code) | (mask << 16))
+    }
+
+    func windowsCode(_ usage: UIKeyboardHIDUsage) -> UInt? {
         let raw = UInt(usage.rawValue)
         switch raw {
         case 0x04...0x1D: return 0x41 + raw - 0x04 // A–Z
@@ -95,5 +126,53 @@ final class RemotePhysicalKeyboard {
         case .keyboardLeftGUI, .keyboardRightGUI: return swapForCurrentChord ? 0x11 : 0x5B
         default: return nil
         }
+    }
+
+    /// Fork: ký tự mà bố cục US gõ ra ở vị trí phím này, không Shift và có Shift; nil với phím không gõ ra ký tự.
+    static func usCharacters(_ usage: Int) -> (String, String)? {
+        switch usage {
+        case 0x04...0x1D:
+            let letter = String(UnicodeScalar(UInt8(0x61 + usage - 0x04)))
+            return (letter, letter.uppercased())
+        case 0x1E...0x27:
+            let index = usage - 0x1E
+            return (String(Array("1234567890")[index]), String(Array("!@#$%^&*()")[index]))
+        case 0x2C: return (" ", " ")
+        case 0x2D: return ("-", "_")
+        case 0x2E: return ("=", "+")
+        case 0x2F: return ("[", "{")
+        case 0x30: return ("]", "}")
+        case 0x31, 0x32, 0x64: return ("\\", "|")
+        case 0x33: return (";", ":")
+        case 0x34: return ("'", "\"")
+        case 0x35: return ("`", "~")
+        case 0x36: return (",", "<")
+        case 0x37: return (".", ">")
+        case 0x38: return ("/", "?")
+        default: return nil
+        }
+    }
+
+    /// Fork (PR 61, Devin): phím vật lý tới host Windows được gõ theo bố cục của host, mà host thường dùng bố cục
+    /// US. Chỉ chuyển phím gõ ký tự khi bố cục US gõ ra đúng ký tự mà bố cục của bàn phím này vừa gõ; phím khác
+    /// (`ö` của bàn phím Đức, phím chết) để UIKit ghép rồi gửi thành chữ. Phím tắt và phím không gõ ký tự vẫn đi
+    /// thẳng.
+    static func reproducesLocalCharacter(usage: Int, characters: String, modifiers: UIKeyModifierFlags) -> Bool {
+        guard modifiers.isDisjoint(with: [.control, .alternate, .command]),
+              let (plain, shifted) = usCharacters(usage) else { return true }
+        // Caps Lock chỉ đổi hoa thường của chữ cái.
+        if (0x04...0x1D).contains(usage) { return characters.lowercased() == plain }
+        return characters == (modifiers.contains(.shift) ? shifted : plain)
+    }
+
+    /// Fork (PR 61, Devin): phím mà bố cục US gõ ra ký tự khác chỉ để UIKit gửi thành chữ khi host nhận chữ đã ghép
+    /// (`supportsTextInput`, mọi host Windows và macOS hiện nay): chữ đó tới host nguyên văn, bất kể bố cục của host.
+    /// Host chỉ nhận phím (bản cũ) thì phím vẫn đi thẳng như upstream để host gõ theo bố cục của nó, vì máy điều khiển
+    /// không biết bố cục đó. Không gửi chữ qua đường ASCII của cầu nối (`sendText`, `MapASCII`): đường đó bỏ chữ ngoài
+    /// ASCII (`é` mất), gõ lại bằng phím của bố cục US nên host AZERTY gõ `7` thay cho `&`, và tự nhấn rồi nhả Shift
+    /// nên Shift người dùng đang giữ bị nhả trên host.
+    static func sendsAsText(usage: Int, characters: String, modifiers: UIKeyModifierFlags,
+                            hostAcceptsText: Bool) -> Bool {
+        hostAcceptsText && !reproducesLocalCharacter(usage: usage, characters: characters, modifiers: modifiers)
     }
 }

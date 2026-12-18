@@ -58,7 +58,7 @@ TYPING_SEED = 7
 def correct_typing_log(profile):
     """Nhật ký gõ mà một host đúng ghi vào hồ sơ của nó cho vết mang TYPING_SEED."""
     steps = vietnamese_typing.trace_steps(vietnamese_typing.scenarios(TYPING_SEED))
-    events = vietnamese_typing.expected_log(steps, sys.platform == "win32", sys.platform == "darwin")
+    events = vietnamese_typing.expected_log(steps, sys.platform == "win32")
     (profile / vietnamese_typing.LOG_FILE).write_text(
         "".join(vietnamese_typing.step_line(event) + "\n" for event in events), encoding="utf-8")
 

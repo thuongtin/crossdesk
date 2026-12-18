@@ -36,7 +36,7 @@ target_end()
 
 target("crossdesk-cli")
     set_kind("binary")
-    set_version("1.7.12")
+    set_version("1.7.13-1")
     add_deps("crossdesk_terminal", "crossdesk_diagnostics", "crossdesk_wake", "path_manager")
     -- "status" reports this version; pack-npm.cjs keeps it equal to package.json.
     on_load(function (target)

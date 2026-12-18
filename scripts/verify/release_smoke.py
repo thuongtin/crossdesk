@@ -580,7 +580,7 @@ def check_typing(items, log):
     if not log.is_file():
         return False, ["typing: the host wrote no typing log"]
     problems = vietnamese_typing.check_log(items, log.read_text(encoding="utf-8", errors="replace"),
-                                           windows=sys.platform == "win32", mac=sys.platform == "darwin")
+                                           windows=sys.platform == "win32")
     return not problems, problems
 
 

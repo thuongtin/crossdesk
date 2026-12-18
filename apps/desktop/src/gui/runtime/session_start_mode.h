@@ -10,6 +10,8 @@ struct SessionStartMode {
   // Phiên nền do ứng dụng tự mở cho việc riêng, ví dụ nhờ máy đó đánh thức máy khác. Người dùng không
   // xin kết nối, nên phiên này không vào DeskHub, không vào danh sách gần đây và không nhận điều khiển nhóm.
   bool hidden = false;
+  // Đọc mật khẩu đã lưu ngay trước lúc Join, sau khi peer cũ đã đóng hẳn (upstream bb830a2e).
+  bool load_saved_password = false;
 
   bool OnWall() const { return background && !hidden; }
 

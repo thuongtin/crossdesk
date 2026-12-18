@@ -34,7 +34,7 @@ PACKET_INCLUDES = (f"{APP}/platform/common/input", f"{APP}/gui/features/input")
 COMMITTED_TEXT_WIRING = (
     (input_gates.PEER_EVENTS, input_gates.ADVERTISE,
      "a Mac that asks for key events must still say that it types composed text",
-     r"if \(\*key_events\) AskForKeyEvents\(info\);"),
+     r"if \(\*key_events && legacy_ime_hint\) AskForKeyEvents\(info\);"),
     (input_gates.PEER_DATA, input_gates.RECEIVE,
      "the controller must route composed text by both capabilities of the host",
      # An upstream Mac host that sends prefers_ime_keys also takes committed text.
@@ -105,7 +105,7 @@ def gate_macos_typed_text(context):
         raise Skip("builds the key events of an input method with Quartz")
     return input_gates.run_key_tests(
         context.root, MACOS_TYPING_TESTS, [Path(f"{APP}/platform/macos/input")],
-        ["-framework", "ApplicationServices", "-framework", "Carbon", "-framework", "IOKit"])
+        list(input_gates.MACOS_KEY_LIBRARIES), input_gates.MACOS_KEY_SOURCES)
 
 
 @gate("linux-x11-typing", 24)

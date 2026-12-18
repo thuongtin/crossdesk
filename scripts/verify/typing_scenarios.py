@@ -18,6 +18,7 @@ SMOKE = "scripts/verify/release_smoke.py"
 PEER_EVENTS = f"{APP}/gui/runtime/peer_event_handler.cpp"
 PEER_DATA = f"{APP}/gui/runtime/peer_data_callbacks.cpp"
 REMOTE_ACTION = "libs/wire/src/remote_action.cpp"
+KEY_MAPPER = "libs/wire/include/keyboard_mapper.h"
 WINDOWS_ONLY = "return platform == HostPlatform::Windows ? TypedTextRoute::kPacketKeys : TypedTextRoute::kNone;"
 
 
@@ -51,8 +52,8 @@ PACKET_SCENARIOS = [
     ("packet-key-text", 24, "a packet key that is pressed and never released",
      [replace(TEXT_ROUTE, "{KeyFlag::key_down, KeyFlag::key_up}", "{KeyFlag::key_down}")], None),
     ("packet-key-text", 24, "a Mac with its input method on taken for an older Mac (PR 54 Devin)",
-     [replace(PEER_EVENTS, 'if (*key_events) AskForKeyEvents(info);',
-              'if (*key_events) info["supports_text_input"] = false;')], None),
+     [replace(PEER_EVENTS, 'if (*key_events && legacy_ime_hint) AskForKeyEvents(info);',
+              'if (*key_events && legacy_ime_hint) info["supports_text_input"] = false;')], None),
     ("packet-key-text", 24, "a controller that reads only the capability for layout text",
      [replace(PEER_DATA, "TakesCommittedText(remote_action.i)", "remote_action.i.supports_text_input")], None),
     ("packet-key-text", 24, "a Mac with its input method on sent letters instead of keys",
@@ -61,6 +62,9 @@ PACKET_SCENARIOS = [
      [replace(TEXT_ROUTE, '  if (host_info.value("supports_text_input", false)) host_info', "  host_info")], None),
     ("packet-key-text", 24, "host information dropped over a capability of the wrong type",
      [replace(REMOTE_ACTION, "committed_text->is_boolean() && ", "")], None),
+    ("packet-key-text", 24,
+     "a packet key held on a Windows host after a heartbeat drops it from the key mapper (upstream v1.7.13-1 merge)",
+     [replace(KEY_MAPPER, "    if (input.key_value == kPacketVk) return {{input, down}};\n", "")], None),
 ]
 
 CAN_CONTINUE = "return !stopping_ && connected_.count(id) && !blocked_.count(id);"
@@ -110,6 +114,8 @@ SMOKE_SCENARIOS = [
       replace(CHECKER, "        if actual != expected:\n", "        if False:\n")], None),
     ("py/scripts/verify", "-", "a typing check that ignores keys left held",
      [replace(CHECKER, "        if editor.held:\n", "        if False:\n")], None),
+    ("py/scripts/verify", "-", "a typing check that expects a stray release the controller no longer sends (upstream v1.7.13)",
+     [replace(CHECKER, "            if not down and vk not in held:\n", "            if False:\n")], None),
     ("py/scripts/verify", "-", "release smoke that passes when the host wrote no typing log",
      [replace(SMOKE, 'return False, ["typing: the host wrote no typing log"]', "return None, []")],
      None),

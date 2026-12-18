@@ -32,7 +32,7 @@ python3 apps/harmony/tests/run.py --desktop
 
 `--device` chỉ định thiết bị HDC. `--version` đặt cùng số phiên bản với bản máy tính khác, mặc định `0.0.0`, nên gói phát triển sẽ có lời nhắc bản mới hiện có. Khi không có tệp phát hành HarmonyOS, mục cập nhật mở trang chủ, không được tải gói Linux.
 
-Cần Slint compiler 1.19.1 trên máy chủ, thư viện chuẩn Rust OHOS và DevEco SDK. Định vị bộ công cụ và yêu cầu tải lần đầu xem [biên dịch HarmonyOS](../README.md), tùy chọn ký xem dưới. Nguồn Slint/httplib đều cố định phiên bản và SHA-256. Dự án sinh ở `.native/slint-poc/desktop-project`, mở được bằng DevEco Studio. HAP tại `entry/build/default/outputs/default/entry-default-unsigned.hap`; cài máy thật vẫn cần chữ ký debug riêng.
+Cần Slint compiler 1.19.1 trên máy chủ, thư viện chuẩn Rust OHOS và DevEco SDK. Định vị bộ công cụ và yêu cầu tải lần đầu xem [biên dịch HarmonyOS](../README.md), tùy chọn ký xem dưới. Nguồn Slint/libcurl đều cố định phiên bản và SHA-256. Dự án sinh ở `.native/slint-poc/desktop-project`, mở được bằng DevEco Studio. HAP tại `entry/build/default/outputs/default/entry-default-unsigned.hap`; cài máy thật vẫn cần chữ ký debug riêng.
 
 ## Biên bản kiểm chứng (2026-10-15)
 

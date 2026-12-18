@@ -60,12 +60,12 @@ Cài Xcode cùng công cụ dòng lệnh và Xmake, rồi thực hiện:
 ```bash
 git clone --recurse-submodules https://github.com/thuongtin/crossdesk.git
 cd crossdesk
-xmake f -c -m release --target_minver=14.0 --CROSSDESK_VERSION=1.4.3 --USE_CUDA=false -y
+xmake f -c -m release --target_minver=13.0 --CROSSDESK_VERSION=1.4.3 --USE_CUDA=false -y
 xmake b -vy crossdesk
 xmake r crossdesk
 ```
 
-CI hiện đặt macOS 14.0 làm phiên bản đích tối thiểu cho cả Intel và Apple Silicon; xem phiên bản Xcode/SDK trong [quy trình CI](../.github/workflows/build.yml). Khi đóng gói, chạy một script theo kiến trúc máy này:
+CI hiện đặt macOS 13.0 làm phiên bản đích tối thiểu cho cả Intel và Apple Silicon; xem phiên bản Xcode/SDK trong [quy trình CI](../.github/workflows/build.yml). Khi đóng gói, chạy một script theo kiến trúc máy này:
 
 ```bash
 # Apple Silicon

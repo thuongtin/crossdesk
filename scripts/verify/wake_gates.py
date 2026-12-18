@@ -66,7 +66,7 @@ SHOWN_LOOKUPS = {
         "device.remote_id = id;\n    const auto props = FindRemoteSession(id);",
         "if (const auto active = FindRemoteSession(operation.id)) {",
         'operation.action == "connect" ? FindRemoteSession(operation.id)',
-        "{.background = true});\n          props = FindRemoteSession(operation.id);",
+        "{.background = true, .load_saved_password = !operation.password});\n          props = FindRemoteSession(operation.id);",
         "operation.session = FindRemoteSession(operation.id);",
     ),
 }

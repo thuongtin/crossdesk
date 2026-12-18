@@ -6,9 +6,9 @@
 
 #include "version_checker.h"
 
-#include <httplib.h>
 #include <nlohmann/json.hpp>
 
+#include "network/https_request.h"
 #include "rd_log.h"
 #include "updater/update_source.h"
 #ifndef __OHOS__
@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -27,18 +28,52 @@ namespace crossdesk {
 
 namespace {
 
-void LogHttpError(const httplib::Result& result) {
-  LOG_WARN("Failed to fetch version.json: error={}, message={}",
-           static_cast<int>(result.error()), httplib::to_string(result.error()));
-  // The 0.22 header used on Win32 has neither the version-number macro
-  // nor the per-request OpenSSL diagnostics.
-#if defined(CPPHTTPLIB_OPENSSL_SUPPORT) && defined(CPPHTTPLIB_VERSION_NUM)
-  LOG_WARN("version.json SSL error={}, OpenSSL error={}", result.ssl_error(),
-           result.ssl_openssl_error());
-#endif
+using namespace std::chrono_literals;
+
+size_t AppendManifest(char* data, size_t size, size_t count, void* context) {
+  auto& body = *static_cast<std::string*>(context);
+  constexpr size_t kMaxManifestBytes = 1024 * 1024;
+  if (size != 1 || count > kMaxManifestBytes - body.size()) return 0;
+  try {
+    body.append(data, count);
+    return count;
+  } catch (...) {
+    return 0;
+  }
 }
 
-#if defined(CPPHTTPLIB_OPENSSL_SUPPORT) && defined(__linux__)
+bool CanRetryVersionRequest(CURLcode code, long status) {
+  if (code == CURLE_HTTP_RETURNED_ERROR) {
+    return status == 408 || status == 500 || status == 502 ||
+           status == 503 || status == 504;
+  }
+  return code == CURLE_COULDNT_RESOLVE_HOST || code == CURLE_COULDNT_RESOLVE_PROXY ||
+         code == CURLE_COULDNT_CONNECT || code == CURLE_OPERATION_TIMEDOUT ||
+         code == CURLE_SSL_CONNECT_ERROR || code == CURLE_SEND_ERROR ||
+         code == CURLE_RECV_ERROR || code == CURLE_GOT_NOTHING ||
+         code == CURLE_PARTIAL_FILE || code == CURLE_HTTP2 ||
+         code == CURLE_HTTP2_STREAM;
+}
+
+void LogRequestFailure(CURL* request, int attempt, CURLcode code, long status,
+                       size_t received) {
+  long connect_status = 0;
+  curl_easy_getinfo(request, CURLINFO_HTTP_CONNECTCODE, &connect_status);
+  // Elapsed times from the start of the request. A stalled TLS handshake
+  // and a stalled body both return CURLE_OPERATION_TIMEDOUT.
+  auto elapsed_ms = [request](CURLINFO milestone) {
+    curl_off_t us = 0;
+    curl_easy_getinfo(request, milestone, &us);
+    return us / 1000;
+  };
+  LOG_WARN("Failed to fetch fork update manifest: attempt={}, curl={} ({}), CONNECT={}, "
+           "HTTP={}, bytes={}, tcp_ms={}, tls_ms={}, total_ms={}",
+           attempt, static_cast<int>(code), curl_easy_strerror(code), connect_status,
+           status, received, elapsed_ms(CURLINFO_CONNECT_TIME_T),
+           elapsed_ms(CURLINFO_APPCONNECT_TIME_T), elapsed_ms(CURLINFO_TOTAL_TIME_T));
+}
+
+#if defined(__linux__) && !defined(__OHOS__)
 bool PathExists(const std::string& path) {
   if (path.empty()) {
     return false;
@@ -68,7 +103,7 @@ std::string FindFirstExistingPath(
   return "";
 }
 
-void ConfigureLinuxCaCerts(httplib::Client* cli) {
+bool ConfigureLinuxCaCerts(CURL* request) {
   const std::string ca_file = [&]() {
     const std::string env_path = GetEnvPathIfExists("SSL_CERT_FILE");
     if (!env_path.empty()) {
@@ -96,15 +131,10 @@ void ConfigureLinuxCaCerts(httplib::Client* cli) {
     });
   }();
 
-  if (ca_file.empty() && ca_dir.empty()) {
-    LOG_WARN("No Linux CA bundle found for version.json request; relying on OpenSSL defaults");
-    return;
-  }
-
-  cli->set_ca_cert_path(ca_file, ca_dir);
-  LOG_DEBUG("Configured version.json TLS CA bundle: file={}, dir={}",
-            ca_file.empty() ? "<none>" : ca_file,
-            ca_dir.empty() ? "<none>" : ca_dir);
+  return (ca_file.empty() ||
+          curl_easy_setopt(request, CURLOPT_CAINFO, ca_file.c_str()) == CURLE_OK) &&
+         (ca_dir.empty() ||
+          curl_easy_setopt(request, CURLOPT_CAPATH, ca_dir.c_str()) == CURLE_OK);
 }
 #endif
 
@@ -192,8 +222,6 @@ std::optional<VersionInfo> ParseDesktopUpdateManifest(
 
 namespace {
 
-constexpr std::size_t kMaxManifestSize = 256 * 1024;
-
 // Đọc manifest của fork theo đúng loại bản đang chạy, dùng chung cho đường trực tiếp và đường proxy.
 UpdateCheckResult ParseForkManifest(const std::string& body) {
   try {
@@ -232,60 +260,49 @@ UpdateCheckResult ParseForkManifest(const std::string& body) {
 }  // namespace
 
 UpdateCheckResult CheckUpdateViaProxy(const HttpProxyRoute& proxy) {
-  if (!proxy.valid) return UpdateCheckError::Failed;
-  if (proxy.url.empty()) return CheckUpdate();
-  std::string body;
-  // Manifest nằm thẳng trên máy chủ của updater::kManifestOrigin nên, giống đường trực tiếp,
-  // không theo chuyển hướng sang máy chủ khác.
-  const auto result = GetViaProxy(
-      proxy, std::string(updater::kManifestOrigin) + updater::kManifestPath, false, 15,
-      [&](const char* bytes, size_t length) {
-        if (length > kMaxManifestSize - body.size()) return false;
-        body.append(bytes, length);
-        return true;
-      });
-  if (result.ok) return ParseForkManifest(body);
-  LOG_WARN("Proxied fork update manifest check failed: CONNECT={} HTTP={}",
-           result.connect_status, result.status);
-  return result.certificate_error ? UpdateCheckError::CertificateVerification
-                                  : UpdateCheckError::Failed;
-}
-
-UpdateCheckResult CheckUpdate() {
-  httplib::Client cli(updater::kManifestOrigin);
-  cli.set_connection_timeout(5);
-  cli.set_read_timeout(5);
-  cli.set_write_timeout(5);
-  cli.set_max_timeout(15000);
-  cli.set_follow_location(false);
-
-#if defined(CPPHTTPLIB_OPENSSL_SUPPORT) && defined(__linux__)
-  ConfigureLinuxCaCerts(&cli);
+  if (!proxy.valid || !InitializeCurl()) return UpdateCheckError::Failed;
+  using Clock = std::chrono::steady_clock;
+  const auto url = std::string(updater::kManifestOrigin) + updater::kManifestPath;
+  // Give a stalled connection one fresh attempt within the original budget.
+  // Both attempts use the same route, including an explicitly selected proxy.
+  const auto deadline = Clock::now() + 15s;
+  for (int attempt = 1; attempt <= 2; ++attempt) {
+    const auto remaining =
+        std::chrono::duration_cast<std::chrono::seconds>(deadline - Clock::now());
+    if (remaining < 1s) break;
+    const auto timeout = attempt == 1 ? 8s : remaining;
+    // Discard any incomplete body before retrying on a new connection.
+    std::string body;
+    // Manifest nằm thẳng trên máy chủ của updater::kManifestOrigin nên, dù đi trực tiếp hay qua
+    // proxy, không theo chuyển hướng sang máy chủ khác.
+    auto request = MakeHttpsRequest(proxy, url, false, static_cast<long>(timeout.count()));
+    auto* c = request.get();
+    if (!c || curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, AppendManifest) != CURLE_OK ||
+        curl_easy_setopt(c, CURLOPT_WRITEDATA, &body) != CURLE_OK) {
+      LOG_WARN("Cannot configure fork update manifest request");
+      return UpdateCheckError::Failed;
+    }
+#if defined(__linux__) && !defined(__OHOS__)
+    if (!ConfigureLinuxCaCerts(c)) return UpdateCheckError::CertificateVerification;
 #endif
 
-  std::string body;
-  int status = 0;
-  const auto res = cli.Get(updater::kManifestPath,
-      [&](const httplib::Response& headers) {
-        status = headers.status;
-        return status == 200;
-      },
-      [&](const char* data, std::size_t length) {
-        if (length > kMaxManifestSize - body.size()) return false;
-        body.append(data, length);
-        return true;
-      });
-  if (res && status == 200) return ParseForkManifest(body);
-  if (status != 0 && status != 200) {
-    LOG_WARN("Fork update manifest HTTP status={}", status);
-    return UpdateCheckError::Failed;
-  }
-  LogHttpError(res);
-  if (res.error() == httplib::Error::SSLServerVerification ||
-      res.error() == httplib::Error::SSLServerHostnameVerification) {
-    return UpdateCheckError::CertificateVerification;
+    const auto code = curl_easy_perform(c);
+    long status = 0;
+    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+    if (code == CURLE_OK && status == 200) return ParseForkManifest(body);
+
+    LogRequestFailure(c, attempt, code, status, body.size());
+    if (code == CURLE_PEER_FAILED_VERIFICATION || code == CURLE_SSL_CACERT_BADFILE) {
+      return UpdateCheckError::CertificateVerification;
+    }
+    curl_off_t retry_after = 0;
+    curl_easy_getinfo(c, CURLINFO_RETRY_AFTER, &retry_after);
+    if (attempt == 2 || retry_after > 0 || !CanRetryVersionRequest(code, status)) break;
+    std::this_thread::sleep_for(250ms);
   }
   return UpdateCheckError::Failed;
 }
+
+UpdateCheckResult CheckUpdate() { return CheckUpdateViaProxy({}); }
 
 }  // namespace crossdesk

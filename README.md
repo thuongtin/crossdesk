@@ -88,7 +88,7 @@ Bản máy tính CrossDesk Postcard (macOS, Windows, Linux) tải từ [Releases
 | Nền tảng | Phạm vi hỗ trợ và yêu cầu cài đặt |
 | --- | --- |
 | Windows | **Điều khiển / được điều khiển**; Windows 10+, x64 và x86; bản phát hành của fork có gói cài đặt x64, gói x86 và bản portable có thể tự biên dịch, xem [hướng dẫn biên dịch](docs/BUILD.md#windows) |
-| macOS | **Điều khiển / được điều khiển**; macOS 14.0+; chọn `.pkg` x64 / arm64 theo Intel / Apple Silicon |
+| macOS | **Điều khiển / được điều khiển**; macOS 13.0+; chọn `.pkg` x64 / arm64 theo Intel / Apple Silicon |
 | Linux | **Điều khiển / được điều khiển**; Ubuntu 20.04+, mức cơ sở glibc 2.31; `.deb` amd64 / arm64 |
 | iOS / iPadOS | **Chỉ điều khiển**; cài từ [App Store](https://apps.apple.com/app/id6828859211), xem yêu cầu hệ thống của bản trên cửa hàng tại trang ứng dụng; mã nguồn hiện nhắm tới iOS 16.0+, bạn cũng có thể tự biên dịch và ký |
 | Android | **Chỉ điều khiển**; Android 8.0+, arm64; tải APK đã ký để cài đặt hoặc tự biên dịch |

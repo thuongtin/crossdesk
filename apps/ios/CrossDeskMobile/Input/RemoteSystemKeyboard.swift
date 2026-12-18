@@ -21,6 +21,8 @@ struct RemoteSystemKeyboard: View {
             controller: keyboard,
             edit: session.sendSystemTextEdit,
             inputContext: inputContext,
+            preferImeKeys: session.prefersImeKeys,
+            hostAcceptsText: session.supportsTextInput,
             geometry: geometry,
             animatePresentation: animatePresentation,
             didPresent: didPresent,
@@ -46,6 +48,8 @@ private struct RemoteKeyboardHost: UIViewControllerRepresentable {
     let controller: RemoteKeyboardController
     let edit: (Int, String) -> Bool
     let inputContext: RemoteKeyboardInputContext?
+    let preferImeKeys: Bool
+    let hostAcceptsText: Bool
     let geometry: RemoteKeyboardGeometry?
     let animatePresentation: Bool
     let didPresent: () -> Void
@@ -72,6 +76,9 @@ private struct RemoteKeyboardHost: UIViewControllerRepresentable {
     private func update(_ controller: RemoteKeyboardController) {
         controller.editor.applyEdit = edit
         inputContext?.editor = controller.editor
+        controller.editor.inputContext = inputContext
+        controller.editor.preferImeKeys = preferImeKeys
+        controller.editor.hostAcceptsText = hostAcceptsText
         controller.geometry = geometry
         geometry?.systemInputBar = controller.inputBar
         controller.animatePresentation = animatePresentation
@@ -253,7 +260,7 @@ final class RemoteKeyboardController: UIViewController, ObservableObject {
         inputBar.sendShortcut = nil
         inputBar.dismiss = nil
         let dismiss = {
-            self.editor.resignFirstResponder()
+            _ = self.editor.resignFirstResponder()
             self.editor.removeFromSuperview()
         }
         if animateDismissal {
@@ -584,6 +591,10 @@ final class RemoteKeyboardInputContext: ObservableObject {
 }
 
 final class RemoteTextInputView: UITextField, UITextFieldDelegate {
+    weak var inputContext: RemoteKeyboardInputContext?
+    var preferImeKeys = false
+    // Fork: host nhận chữ đã ghép (supportsTextInput); host chỉ nhận phím thì sendSystemTextEdit bỏ chữ ngoài ASCII.
+    var hostAcceptsText = false
     var applyEdit: ((Int, String) -> Bool)?
     var key: ((UInt) -> Void)?
     private(set) var acceptingInput = true
@@ -621,6 +632,52 @@ final class RemoteTextInputView: UITextField, UITextFieldDelegate {
     override func selectionRects(for range: UITextRange) -> [UITextSelectionRect] { [] }
 
     func textFieldDidChangeSelection(_ textField: UITextField) { scheduleTextChange() }
+
+    private func unhandledPresses(_ presses: Set<UIPress>, down: Bool) -> Set<UIPress> {
+        guard acceptingInput, isFirstResponder, window?.isKeyWindow == true,
+              let keyboard = inputContext?.physicalKeyboard else { return presses }
+        let keys = Dictionary(presses.compactMap { press in press.key.map { ($0.keyCode, $0) } },
+                              uniquingKeysWith: { first, _ in first })
+        return keyboard.unhandledPresses(presses, down: down) { usage in
+            // Let UIKit finish marked text. Only hardware presses reach this path,
+            // so software keyboard commits and dictation still use insertText.
+            guard markedTextRange == nil else { return false }
+            let shortcut = keyboard.shortcutHeld || usage == .keyboardLeftControl || usage == .keyboardRightControl
+                || usage == .keyboardLeftGUI || usage == .keyboardRightGUI
+            let mapped = keyboard.mapped(usage)
+            guard preferImeKeys || shortcut || mapped else { return false }
+            // Fork: ký tự mà phím ở vị trí này gõ ra trên host bố cục US khác ký tự bàn phím này vừa gõ thì để UIKit
+            // gửi thành chữ, như `ö` của bàn phím Đức, nếu host nhận chữ (xem sendsAsText).
+            if !shortcut && !mapped, let key = keys[usage],
+               RemotePhysicalKeyboard.sendsAsText(usage: Int(usage.rawValue), characters: key.characters,
+                                                  modifiers: key.modifierFlags, hostAcceptsText: hostAcceptsText) {
+                return false
+            }
+            return (!hasText && sentText.isEmpty) || prepareShortcut()
+        }
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let remaining = unhandledPresses(presses, down: true)
+        if !remaining.isEmpty { super.pressesBegan(remaining, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let remaining = unhandledPresses(presses, down: false)
+        if !remaining.isEmpty { super.pressesEnded(remaining, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let remaining = unhandledPresses(presses, down: false)
+        if !remaining.isEmpty { super.pressesCancelled(remaining, with: event) }
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ownedKeyboard = isFirstResponder
+        let resigned = super.resignFirstResponder()
+        if ownedKeyboard && resigned { inputContext?.physicalKeyboard?.releaseAll() }
+        return resigned
+    }
 
     override func insertText(_ text: String) {
         guard acceptingInput else { return }
