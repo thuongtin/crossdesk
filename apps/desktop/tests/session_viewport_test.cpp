@@ -157,7 +157,7 @@ bool Sources() {
 
 // Peer cũ: tin gửi đi phải giống hệt trước khi có tính năng này.
 bool OldHost() {
-  auto demand = PreviewSubscription::Interactive(1, 60, 2, true);
+  auto demand = PreviewSubscription::Interactive(1, 60, true);
   demand.request_id = 7;
   const auto before = demand.ToJson().dump();
   ApplyBound(demand, false, {1281, 721});

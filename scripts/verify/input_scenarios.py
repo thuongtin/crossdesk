@@ -91,9 +91,12 @@ KEY_SCENARIOS = [
               "    kCGEventFlagMaskNumericPad | kCGEventFlagMaskHelp;")], None),
     ("macos-key-events", 23, "a held modifier that is missing from the next key",
      [replace(MAC_KEY_EVENT, "held | MacKeyClassFlags(key)", "MacKeyClassFlags(key)")], None),
+    # PostKeyboardEvent của upstream gắn lại dấu trước khi gửi, nên phải gỡ cả hai chỗ mới thành phím thật.
     ("macos-key-events", 23, "an injected key the capture code cannot tell from a real one",
      [replace(MAC_KEY_EVENT, "  CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCrossDeskInjectedEvent);\n",
-              "")], None),
+              ""),
+      replace(MAC_KEYBOARD, "  CGEventSetIntegerValueField(event, kCGEventSourceUserData, kCrossDeskInjectedEvent);\n"
+              "  CGEventPost(kCGHIDEventTap, event);\n", "  CGEventPost(kCGHIDEventTap, event);\n")], None),
     ("macos-key-events", 23, "a key of a French or German layout sent by its US name only",
      [replace(MAC_KEY_POSITION, "character != static_cast<UniChar>(typing.us_character) ? typing.scan_code : 0",
               "character != static_cast<UniChar>(typing.us_character) ? 0 : 0")], None),

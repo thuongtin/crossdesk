@@ -77,6 +77,11 @@ MACOS_KEY_TESTS = (
     ("macos_keyboard_capturer_test.cpp", "macOS keyboard capture: PASS", ()),
     ("macos_keyboard_tap_state_test.cpp", "macOS keyboard tap state: PASS", ("CGEventTapCreate",)),
 )
+# Phím mở rộng (F20-F24, Stop, phím media) dựng bằng NSEvent trong tệp Objective-C++ riêng, nên mọi test nạp
+# keyboard_capturer.cpp phải biên dịch kèm tệp này và AppKit, như target test của xmake.
+MACOS_KEY_SOURCES = (Path("apps/desktop/src/platform/macos/input/keyboard/extended_keys.mm"),)
+MACOS_KEY_LIBRARIES = ("-framework", "AppKit", "-framework", "ApplicationServices", "-framework", "Carbon",
+                       "-framework", "IOKit")
 WINDOWS_KEY_TESTS = (
     ("windows_key_injection_test.cpp", "windows_key_injection_test passed", ()),
     ("windows_keyboard_capturer_test.cpp", "keyboard capture scenarios: PASS", ("SendInput", "SetWindowsHookExW")),
@@ -113,7 +118,7 @@ def live_input_problems(root, tests):
     return problems
 
 
-def run_key_tests(root, tests, includes, libraries):
+def run_key_tests(root, tests, includes, libraries, sources=()):
     problems = live_input_problems(root, tests)
     if problems:
         return problems
@@ -123,7 +128,8 @@ def run_key_tests(root, tests, includes, libraries):
     with tempfile.TemporaryDirectory(prefix="crossdesk-verify-keys-") as directory:
         for name, marker, _ in tests:
             binary = Path(directory) / (Path(name).stem + (".exe" if os.name == "nt" else ""))
-            error = gates.compile_cxx(compiler, [root / KEY_TEST_DIR / name], binary,
+            files = [root / KEY_TEST_DIR / name, *(root / item for item in sources)]
+            error = gates.compile_cxx(compiler, files, binary,
                                       [root / item for item in (*includes, *KEY_INCLUDES)], libraries=libraries)
             problems += [f"cannot build {name}: {error}"] if error else run_test_binary(binary, name, marker)
     return problems
@@ -187,7 +193,7 @@ def gate_macos_key_events(context):
     if sys.platform != "darwin":
         raise Skip("builds key events with Quartz and reads the layouts of macOS")
     return run_key_tests(context.root, MACOS_KEY_TESTS, [Path("apps/desktop/src/platform/macos/input")],
-                         ["-framework", "ApplicationServices", "-framework", "Carbon", "-framework", "IOKit"])
+                         list(MACOS_KEY_LIBRARIES), MACOS_KEY_SOURCES)
 
 
 @gate("windows-key-injection", 23)

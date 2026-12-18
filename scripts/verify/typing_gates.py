@@ -105,7 +105,7 @@ def gate_macos_typed_text(context):
         raise Skip("builds the key events of an input method with Quartz")
     return input_gates.run_key_tests(
         context.root, MACOS_TYPING_TESTS, [Path(f"{APP}/platform/macos/input")],
-        ["-framework", "ApplicationServices", "-framework", "Carbon", "-framework", "IOKit"])
+        list(input_gates.MACOS_KEY_LIBRARIES), input_gates.MACOS_KEY_SOURCES)
 
 
 @gate("linux-x11-typing", 24)

@@ -235,7 +235,11 @@ void Capture(int key, bool down, uint32_t scan, bool extended, void*) {
 }
 
 // Viewer Mac gửi phím F, phím Mission Control, phím ISO, và host Mac nhận lại đúng phím đó.
+// Riêng phím = trên bàn phím số và phím , bàn phím số của JIS: Windows không có mã VK riêng nên upstream
+// gửi chúng bằng VK của phím chính (VK_OEM_PLUS, VK_OEM_COMMA), host Mac nhận phím chính cùng ký tự.
 void TestCaptureRoundTrip() {
+  const std::map<int, int> shared_vk_keys = {{kVK_ANSI_KeypadEquals, kVK_ANSI_Equal},
+                                             {kVK_JIS_KeypadComma, kVK_ANSI_Comma}};
   for (const auto& [cg_key, vk] : crossdesk::CGKeyCodeToVkCode) {
     if (crossdesk::IsKeyboardModifier(vk) || vk == 0x14) continue;
     crossdesk::PlatformKeyboardCapturer viewer;
@@ -257,7 +261,9 @@ void TestCaptureRoundTrip() {
     }
     for (const auto& input : captured)
       host.SendKeyboardCommand(input.key_code, input.is_down, input.scan_code, input.extended);
-    if (recorder::posted.size() < 2 || recorder::posted[0].key != cg_key || recorder::posted[1].key != cg_key)
+    const auto shared = shared_vk_keys.find(cg_key);
+    const int expected = shared == shared_vk_keys.end() ? cg_key : shared->second;
+    if (recorder::posted.size() < 2 || recorder::posted[0].key != expected || recorder::posted[1].key != expected)
       Fail("key ", cg_key, " became another key on a Mac host");
   }
   crossdesk::g_on_key_action = nullptr;
