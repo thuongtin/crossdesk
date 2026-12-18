@@ -13,6 +13,10 @@ không quảng bá (hoặc quảng bá giá trị hỏng) nhận đúng từng b
 `input-frame-wiring` giữ phần nối dây mà test trên không chạm tới: tiến trình nào được quảng bá, kênh nào
 chở loại sự kiện nào, và đường JSON cũ không bao giờ chở khung. Hành vi trong app thật do release-smoke kiểm.
 
+`remote-key-expiry` (tĩnh) giữ việc host chỉ tự nhả phím của peer có gửi `keyboard_state`. Peer chỉ gửi cạnh phím
+(lệnh key_down của MCP, bộ điều khiển bản cũ) được giữ Shift hay Cmd bao lâu cũng được; upstream v1.7.13 nhả phím
+bổ trợ của nó trên host Mac sau 2,5 s, nên Shift+click thành click (PR 61, Devin).
+
 Lớp 23, phím bấm ở máy này thành phím khác ở máy kia. `macos-key-events` và `windows-key-injection` biên dịch mã
 bắt phím và tiêm phím thật của từng hệ điều hành rồi đọc lại sự kiện nó dựng ra. Máy chạy cổng là máy đang có người
 dùng, nên không sự kiện nào được gửi: mọi lời gọi gửi phím trong test phải bị thay bằng bản ghi lại, và cổng kiểm
@@ -43,6 +47,8 @@ SEND = "void GuiRuntime::SendRemoteInput("
 RECEIVE = "void PeerEventHandler::OnReceiveDataBuffer("
 ADVERTISE = "void GuiRuntime::SendHostInformation("
 ADVERTISED = 'information["host_info"]["input_frame_version"]'
+KEYBOARD_CONTROLLER = "apps/desktop/src/gui/features/input/keyboard_controller.cpp"
+TIMEOUTS = "void KeyboardController::CheckRemoteTimeouts("
 # Mỗi mục: tệp, hàm (None là cả tệp), điều phải giữ, mẫu phải khớp đúng một lần trong hàm.
 WIRING = (
     (PEER_EVENTS, ADVERTISE, "only the process that decodes input may advertise frames",
@@ -64,6 +70,17 @@ WIRING = (
      r"message\.size\(\),\s*props->data_label_\.c_str\(\)\)\s*: MiniRtcSendReliableDataFrame\(\s*props->peer_, "
      r"message\.data\(\), message\.size\(\),\s*props->keyboard_label_\.c_str\(\)\)"),
 )
+
+EXPIRY = (
+    (KEYBOARD_CONTROLLER, TIMEOUTS, "only a peer that sends keyboard_state may have its held keys expire",
+     r'if \(state\.keyboard_state_seen\) \{\s*const auto expired = it\+\+;\s*'
+     r'ReleaseRemotePressedKeysLocked\(expired->first, "keyboard_heartbeat_timeout"\);'),
+)
+# Vòng lặp qua các peer (sau phần thử lại các lần nhả đã hẹn trong pending_key_releases_) chỉ được nhả trong nhánh
+# trên: không nhả, tiêm hay xoá phím đang giữ của peer nào khác.
+PEER_LOOP = "for (auto it = remote_states_.begin(); it != remote_states_.end();)"
+EXPIRY_FORBIDDEN = re.compile(
+    r"\b(?:ApplyRemoteKey|InjectRemoteKey|SendMacKeyboardCommand|ReleaseRemotePressedKeys)\s*\(|pressed_keys\.erase\(")
 
 
 KEY_INCLUDES = tuple(Path(item) for item in (
@@ -186,6 +203,22 @@ def gate_input_frames(context):
 @gate("input-frame-wiring", 20)
 def gate_input_frame_wiring(context):
     return wiring_problems(context.root)
+
+
+def key_expiry_problems(root):
+    problems = pattern_problems(root, EXPIRY)
+    body = gates.function_body((root / KEYBOARD_CONTROLLER).read_text(encoding="utf-8"), TIMEOUTS) or ""
+    loop = body[body.find(PEER_LOOP):] if body.count(PEER_LOOP) == 1 else ""
+    if (not loop or len(re.findall(r"ReleaseRemotePressedKeysLocked\(", loop)) != 1
+            or EXPIRY_FORBIDDEN.search(loop)):
+        problems.append(f"{KEYBOARD_CONTROLLER}: CheckRemoteTimeouts may release only the keys of a peer that sends "
+                        "keyboard_state, so a modifier held by MCP key_down or an older controller stays held")
+    return problems
+
+
+@gate("remote-key-expiry", 20)
+def gate_remote_key_expiry(context):
+    return key_expiry_problems(context.root)
 
 
 @gate("macos-key-events", 23)

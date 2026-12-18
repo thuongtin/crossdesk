@@ -29,7 +29,8 @@ Các lớp lỗi (đánh số như trong docs/VERIFY.md):
  18 Hai bản app không nối được với nhau, không    -> release-smoke-wiring, release-smoke
     thấy hình, input hay clipboard                   (release_smoke_gates.py)
  19 Hình của phiên không vừa máy đang xem         -> session-viewport-wiring (display_gates.py)
- 20 Input sang máy kia sai hoặc mất               -> input-frames, input-frame-wiring (input_gates.py)
+ 20 Input sang máy kia sai hoặc mất               -> input-frames, input-frame-wiring, remote-key-expiry
+                                                    (input_gates.py)
  21 Màn hình HDR của host Windows bị bạc màu      -> hdr-capture-wiring (display_gates.py)
  22 Tab màn hình không khớp với hình đang thấy     -> display-switch-wiring, display-routing-wiring
                                                     (display_gates.py)

@@ -631,13 +631,21 @@ final class RemoteTextInputView: UITextField, UITextFieldDelegate {
     private func unhandledPresses(_ presses: Set<UIPress>, down: Bool) -> Set<UIPress> {
         guard acceptingInput, isFirstResponder, window?.isKeyWindow == true,
               let keyboard = inputContext?.physicalKeyboard else { return presses }
+        let keys = Dictionary(presses.compactMap { press in press.key.map { ($0.keyCode, $0) } },
+                              uniquingKeysWith: { first, _ in first })
         return keyboard.unhandledPresses(presses, down: down) { usage in
             // Let UIKit finish marked text. Only hardware presses reach this path,
             // so software keyboard commits and dictation still use insertText.
             guard markedTextRange == nil else { return false }
             let shortcut = keyboard.shortcutHeld || usage == .keyboardLeftControl || usage == .keyboardRightControl
                 || usage == .keyboardLeftGUI || usage == .keyboardRightGUI
-            guard preferImeKeys || shortcut || keyboard.mapped(usage) else { return false }
+            let mapped = keyboard.mapped(usage)
+            guard preferImeKeys || shortcut || mapped else { return false }
+            // Fork: ký tự mà phím ở vị trí này gõ ra trên host bố cục US khác ký tự bàn phím này vừa gõ thì để UIKit
+            // gửi thành chữ, như `ö` của bàn phím Đức (xem reproducesLocalCharacter).
+            if !shortcut && !mapped, let key = keys[usage],
+               !RemotePhysicalKeyboard.reproducesLocalCharacter(usage: Int(usage.rawValue), characters: key.characters,
+                                                                modifiers: key.modifierFlags) { return false }
             return (!hasText && sentText.isEmpty) || prepareShortcut()
         }
     }

@@ -127,4 +127,41 @@ final class RemotePhysicalKeyboard {
         default: return nil
         }
     }
+
+    /// Fork: ký tự mà bố cục US gõ ra ở vị trí phím này, không Shift và có Shift; nil với phím không gõ ra ký tự.
+    static func usCharacters(_ usage: Int) -> (String, String)? {
+        switch usage {
+        case 0x04...0x1D:
+            let letter = String(UnicodeScalar(UInt8(0x61 + usage - 0x04)))
+            return (letter, letter.uppercased())
+        case 0x1E...0x27:
+            let index = usage - 0x1E
+            return (String(Array("1234567890")[index]), String(Array("!@#$%^&*()")[index]))
+        case 0x2C: return (" ", " ")
+        case 0x2D: return ("-", "_")
+        case 0x2E: return ("=", "+")
+        case 0x2F: return ("[", "{")
+        case 0x30: return ("]", "}")
+        case 0x31, 0x32, 0x64: return ("\\", "|")
+        case 0x33: return (";", ":")
+        case 0x34: return ("'", "\"")
+        case 0x35: return ("`", "~")
+        case 0x36: return (",", "<")
+        case 0x37: return (".", ">")
+        case 0x38: return ("/", "?")
+        default: return nil
+        }
+    }
+
+    /// Fork (PR 61, Devin): phím vật lý tới host Windows được gõ theo bố cục của host, mà host thường dùng bố cục
+    /// US. Chỉ chuyển phím gõ ký tự khi bố cục US gõ ra đúng ký tự mà bố cục của bàn phím này vừa gõ; phím khác
+    /// (`ö` của bàn phím Đức, phím chết) để UIKit ghép rồi gửi thành chữ. Phím tắt và phím không gõ ký tự vẫn đi
+    /// thẳng.
+    static func reproducesLocalCharacter(usage: Int, characters: String, modifiers: UIKeyModifierFlags) -> Bool {
+        guard modifiers.isDisjoint(with: [.control, .alternate, .command]),
+              let (plain, shifted) = usCharacters(usage) else { return true }
+        // Caps Lock chỉ đổi hoa thường của chữ cái.
+        if (0x04...0x1D).contains(usage) { return characters.lowercased() == plain }
+        return characters == (modifiers.contains(.shift) ? shifted : plain)
+    }
 }

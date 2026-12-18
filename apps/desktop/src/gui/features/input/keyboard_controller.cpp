@@ -1125,7 +1125,7 @@ void KeyboardController::CheckRemoteTimeouts() {
   // Keep the timeout decision and release under the same lock, so a fresh
   // heartbeat cannot arrive between selecting a stale peer and clearing it.
   for (auto it = remote_states_.begin(); it != remote_states_.end();) {
-    auto& state = it->second;
+    const auto& state = it->second;
     if (state.pressed_keys.empty() || now - state.last_seen_tick <= kRemoteReleaseTimeoutMs) {
       ++it;
       continue;
@@ -1135,19 +1135,10 @@ void KeyboardController::CheckRemoteTimeouts() {
       ReleaseRemotePressedKeysLocked(expired->first, "keyboard_heartbeat_timeout");
       continue;
     }
-#ifdef __APPLE__
-    // A peer that never sent a snapshot cannot reconcile a lost modifier up.
-    // Expire only its idle modifiers, preserving ordinary long presses.
-    state.last_seen_tick = now;
-    for (auto held = state.pressed_keys.begin(); held != state.pressed_keys.end();) {
-      const auto& key = held->second;
-      if (IsKeyboardModifier(key.key_code) &&
-          ApplyRemoteKey(it->first, state, {key.key_code, false, key.scan_code, key.extended}))
-        held = state.pressed_keys.erase(held);
-      else
-        ++held;
-    }
-#endif
+    // Fork: peer chưa từng gửi keyboard_state (lệnh key_down của MCP, bộ điều khiển bản cũ) giữ Shift hay Cmd
+    // lâu hơn 2,5 s là hợp lệ, ví dụ giữ Shift rồi click. Upstream v1.7.13 nhả phím bổ trợ của peer đó trên host
+    // Mac sau 2,5 s, làm Shift+click thành click. Fork giữ hành vi v1.7.12: phím của peer đó chỉ được nhả khi
+    // nó nhả hoặc khi ngắt kết nối.
     ++it;
   }
 }
