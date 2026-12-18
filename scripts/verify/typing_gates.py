@@ -34,7 +34,7 @@ PACKET_INCLUDES = (f"{APP}/platform/common/input", f"{APP}/gui/features/input")
 COMMITTED_TEXT_WIRING = (
     (input_gates.PEER_EVENTS, input_gates.ADVERTISE,
      "a Mac that asks for key events must still say that it types composed text",
-     r"if \(\*key_events\) AskForKeyEvents\(info\);"),
+     r"if \(\*key_events && legacy_ime_hint\) AskForKeyEvents\(info\);"),
     (input_gates.PEER_DATA, input_gates.RECEIVE,
      "the controller must route composed text by both capabilities of the host",
      # An upstream Mac host that sends prefers_ime_keys also takes committed text.

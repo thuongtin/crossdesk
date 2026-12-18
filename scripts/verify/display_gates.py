@@ -244,10 +244,12 @@ MATCH_SCREEN_WIRING = {
          r"IsAuthorizedController\(id\);\s*\};\s*matched_displays_\.Claim\("),
         ("a resolution that somebody picked belongs to no window, at startup too",
          r"matched_displays_\.Fix\(change\.display_key\);\s*return true;[\s\S]*?"
-         r"if \(ApplyHostDisplayResolution\(change, preference\.pixel_size\)\)\s*"
-         r"matched_displays_\.Fix\(change\.display_key\);"),
+         r"ApplyHostDisplayResolution\(\{display->display_id, display->display_key,\s*"
+         r"preference\.resolution\}, preference\.pixel_size\)\) \{\s*(?://[^\n]*\n\s*)*"
+         r"matched_displays_\.Fix\(display->display_key\);"),
         ("claims do not outlive the restoration after the last viewer",
-         r"if \(disconnected\) matched_displays_\.Clear\(\);"),
+         r"if \(epoch != matched_display_epoch_\) \{\s*matched_display_epoch_ = epoch;\s*"
+         r"matched_displays_\.Clear\(\);\s*\}"),
         ("a recovery uses the mode that Windows keeps in its registry",
          r"return ApplyNative\(displays, change, pixel_size, true\);"),
         ("the pixels of an exact size reach the check and the display",
