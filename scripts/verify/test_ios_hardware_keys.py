@@ -4,8 +4,8 @@ Upstream v1.7.13 chuyển mọi phím của bàn phím phần cứng tới host 
 của máy, nên `ö` trên bàn phím Đức tới host bố cục US thành `;` (PR 61, Devin). Test biên dịch đúng
 `RemotePhysicalKeyboard.swift` của app cho Mac Catalyst rồi chạy bảng kịch bản, và đọc chỗ gọi trong
 `RemoteSystemKeyboard.swift`. Host chỉ nhận phím (không báo `supportsTextInput`) bỏ chữ ngoài ASCII, nên với host đó
-phím vẫn đi thẳng như upstream (PR 61, Devin lần hai). Fork không phát hành bản iOS, nên đây là kiểm tra trên mã nguồn,
-không phải trên app.
+phím gõ chữ ngoài ASCII vẫn đi thẳng như upstream, còn chữ ASCII in được vẫn đi thành chữ (PR 61, Devin lần hai và ba).
+Fork không phát hành bản iOS, nên đây là kiểm tra trên mã nguồn, không phải trên app.
 """
 
 from __future__ import annotations
@@ -55,8 +55,11 @@ KEY_ONLY_HOST_CASES = (
     (0x04, "a", "", True, "US a to a key-only host"),
     (0x33, "ö", "", True, "German o umlaut to a key-only host"),
     (0x1F, "é", "", True, "French e acute to a key-only host"),
-    (0x1C, "z", "", True, "German Z to a key-only host"),
     (0x2E, "", "", True, "dead key to a key-only host"),
+    (0x1C, "z", "", False, "German Z to a key-only host goes as ASCII text"),
+    (0x1F, '"', "shift", False, "German Shift+2 to a key-only host goes as ASCII text"),
+    (0x1E, "&", "", False, "French 1 key to a key-only host goes as ASCII text"),
+    (0x64, "<", "", False, "German 102nd key to a key-only host goes as ASCII text"),
 )
 CASES = tuple((usage, characters, modifier, True, forwarded, name)
               for usage, characters, modifier, forwarded, name in TEXT_HOST_CASES) + tuple(
