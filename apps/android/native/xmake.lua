@@ -6,6 +6,12 @@ set_policy("package.precompiled", false)
 add_cxflags("-fPIC")
 includes("../../../deps/submodules/minirtc")
 add_requires("openssl3 3.3.2", {system = false, configs = {shared = false}})
+-- meson (dùng để build glib) cần Python của máy build. Nếu máy có sẵn python3 đủ pip, setuptools và wheel,
+-- xmake coi gói này là đã có nên không cài openssl cho nó, rồi strict_compatibility vẫn bắt build lại
+-- Python từ nguồn: bản đó thiếu module ssl và dừng ở bước cài pip. OpenSSL 4 của Homebrew cũng làm
+-- module ssl không nạp được, nên cả hai gói luôn lấy từ xmake.
+add_requireconfs("**.python", {system = false})
+add_requireconfs("**.openssl", {system = false})
 
 includes("../../../libs/controller/mobile_direct.lua")
 target("crossdesk_android")
