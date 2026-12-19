@@ -38,6 +38,10 @@ class MatchedDisplays {
     Remove(display, [&](const auto& claim) { return claim.viewer == viewer; });
     display.claims.push_back({viewer, std::move(present), Mode(*to)});
     display.shown = Mode(*to);
+    // Lần trả còn dở đã bị thay bằng chế độ này. Nhớ tiếp đích của nó thì khi người ngồi ở host tự chọn đúng kích
+    // thước đó, lựa chọn của họ bị coi là lần trả tới trễ và bị đè; nhớ số lần thử thì lần trả sau bỏ cuộc sớm.
+    display.returning.reset();
+    display.attempts = 0;
   }
 
   // Một người dùng vừa chọn độ phân giải cố định: màn hình này không còn theo cửa sổ nào nữa.

@@ -83,6 +83,9 @@ struct Monitor {
   std::vector<std::pair<std::function<bool()>, DisplayResolution>> followed;
   DisplayResolution base;
   std::optional<DisplayResolution> picked;  // không theo cửa sổ nào: kích thước được nhận gần nhất
+  std::optional<DisplayResolution> set_by_app;  // kích thước của lệnh gần nhất đã có hiệu lực
+  std::optional<DisplayResolution> replaced;    // kích thước ngay trước đó
+  int chosen_at = 0;                            // lần gần nhất chủ máy tự chọn độ phân giải
 
   std::optional<DisplayResolution> Wanted() const {
     if (followed.empty()) return picked;
@@ -109,7 +112,7 @@ class Host {
 
   bool Run() {
     for (int step = 0; step < 40 && ok_; ++step) {
-      switch (rng_.Range(0, 18)) {
+      switch (rng_.Range(0, 20)) {
         case 0: LastViewerLeaves(); break;
         case 1: Restart(); break;
         case 2: StartupPreference(); break;
@@ -119,6 +122,7 @@ class Host {
         case 7: locked_ = false; break;
         case 8: case 9: case 10: ViewerLeaves(); break;
         case 11: case 12: OwnerMoves(); break;
+        case 13: case 14: OwnerPicks(); break;
         default: LiveChange(); break;
       }
       Wait(rng_.Range(0, 3) * kTick);
@@ -164,11 +168,16 @@ class Host {
 
   DisplayPosition Somewhere() { return {rng_.Range(-30, 30) * 64, rng_.Range(-10, 10) * 48}; }
 
+  // Desktop đang hiện, driver không còn lệnh nào dở, và app đã kịp đọc lại màn hình sau lần đổi cuối.
+  bool Quiet() const {
+    return !locked_ && now_ > std::max(sent_at_ + kSettle, landed_at_) + kNotice &&
+           std::all_of(monitors_.begin(), monitors_.end(), [](const auto& entry) { return entry.queue.empty(); });
+  }
+
   // Chủ máy chỉ xếp lại được khi desktop đang hiện. Dời đúng lúc màn hình còn đang đổi dở thì không ai phân biệt được
   // với việc Windows dời, nên ở đây họ đợi mọi lần đổi xong và app đã kịp đọc lại màn hình.
   void OwnerMoves() {
-    if (locked_ || now_ <= std::max(sent_at_ + kSettle, landed_at_) + kNotice) return;
-    if (std::any_of(monitors_.begin(), monitors_.end(), [](const auto& entry) { return !entry.queue.empty(); })) return;
+    if (!Quiet()) return;
     auto& monitor = monitors_[rng_.Range(0, int(monitors_.size()) - 1)];
     // Dời đi rồi dời về đúng chỗ app để lại thì cũng không ai phân biệt được, nên mỗi lần họ chọn một chỗ mới.
     auto place = Somewhere();
@@ -177,12 +186,35 @@ class Host {
     if (monitor.held) monitor.moved = place;
   }
 
+  // Chủ máy tự chọn độ phân giải trong cài đặt của Windows: các viewer phải để yên tới khi có người xin cái khác.
+  // Chọn lại đúng kích thước ứng dụng vừa đặt thì không ai biết đó là ý của họ. Trong phiên thì khi mọi người rời đi
+  // màn hình vẫn về chế độ trước phiên; ngoài phiên thì lựa chọn này là chế độ mới của họ.
+  void OwnerPicks() {
+    if (!Quiet()) return;
+    // App chưa biết mình trả xong (nó kiểm lại mỗi 2 giây) thì nó còn trả tiếp, nên ở đây họ đợi việc đó xong.
+    if (pending_ || !parked_.Empty() || late_->Any() || app_->NeedsRecovery() || (!Watched() && !app_->Empty())) return;
+    auto& monitor = monitors_[rng_.Range(0, int(monitors_.size()) - 1)];
+    const auto size = rng_.Range(0, 3) == 0 ? kOwnerModes[rng_.Range(0, int(kOwnerModes.size()) - 1)].size
+                                            : kSessionSizes[rng_.Range(0, int(kSessionSizes.size()) - 1)];
+    if (monitor.shown.size == size || monitor.set_by_app == size || now_ - monitor.chosen_at < 2500) return;
+    // Còn một lần trả chưa tổng kết thì kích thước ngay trước nó cũng vậy: lần trả đó có thể chưa hề tới.
+    if (monitor.replaced == size && matched_.Abandoned(INT64_MAX)) return;
+    monitor.shown = {size, 60};
+    monitor.way_back.reset();
+    monitor.followed.clear();
+    monitor.picked = size;
+    monitor.chosen_at = now_;
+    if (disk_.find(monitor.key) == std::string::npos) monitor.owner = monitor.shown;
+  }
+
   // ---- driver ----
   // Windows chỉ xếp lại các màn hình khi cỡ của một màn hình đổi.
   void Show(Monitor& monitor, const NativeMode& mode) {
-    const bool resized = !(std::exchange(monitor.shown, mode).size == mode.size);
+    const auto before = std::exchange(monitor.shown, mode).size;
+    monitor.set_by_app = mode.size;
     landed_at_ = now_;
-    if (!resized) return;
+    if (before == mode.size) return;
+    monitor.replaced = before;
     for (auto& other : monitors_)
       if (rng_.Range(0, 1)) other.place = Somewhere();
   }

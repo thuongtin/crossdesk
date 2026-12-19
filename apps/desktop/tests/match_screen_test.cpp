@@ -15,6 +15,7 @@
 #include "gui/runtime/match_screen.h"
 #include "gui/runtime/matched_displays.h"
 #include "gui/runtime/test_release_smoke_displays.h"
+#include "matched_display_orders.h"
 
 // "Match my screen". Phần đầu: chọn chế độ, kiểm bằng ví dụ đặt tay và bằng thuộc tính trên hàng nghìn cặp
 // cửa sổ viewer và danh sách chế độ. Phần sau: mô phỏng nhiều viewer, một host và người ngồi ở host theo
@@ -901,6 +902,15 @@ bool HostExamples() {
   match("b", second);
   ok &= Expect(leaves("b") == first && leaves("a") == base, "took a late return for a choice of the person at the host");
   lands_late = false;
+  // Một viewer xin lại trước khi lần trả tới: lần trả đó không còn nữa, nên ai chọn đúng kích thước của nó là tự chọn.
+  match("a", first);
+  match("b", second);
+  present["b"] = false;
+  matched.Return(now, [&] { return host; }, [](const auto&, const auto&) { return false; });
+  match("b", second);
+  host[0].current = first;
+  ok &= Expect(leaves("a") == first && leaves("b") == first, "overrode the person at the host who chose the size of an older return");
+  host[0].current = base;
   // Hệ điều hành từ chối: thử vài lần rồi thôi, không thử mãi.
   match("a", first);
   refuses = true;
@@ -1013,6 +1023,8 @@ int main() {
   ok &= SmokeDisplaysBehaveLikeRealOnes();
   ok &= SmokeDisplaysTakeExactSizes();
   ok &= SmokeDisplaysSettleLate();
+  int64_t orders = 0;
+  ok &= matched_display_orders::EveryOrder(LongMode() ? 8 : 7, orders);
   const uint64_t scale = LongMode() ? 50 : 1;
   int failures = 0;
   for (uint64_t seed = 1; seed <= 4000 * scale && failures < 5; ++seed) failures += !ChooserProperties(seed);
