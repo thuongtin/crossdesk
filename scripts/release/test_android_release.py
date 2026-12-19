@@ -31,6 +31,7 @@ def load(name):
 
 versions = load("android_version")
 gate = load("check_conformance")
+feed = load("make_release_feed")
 
 LIB_SH = (RELEASE_DIR / "lib.sh").read_text(encoding="utf-8")
 FORK_CERT = re.search(r'^FORK_ANDROID_CERT_SHA256="([0-9a-f]{64})"$', LIB_SH, re.MULTILINE).group(1)
@@ -136,6 +137,16 @@ class AndroidGateTest(unittest.TestCase):
         self.assertEqual(labels, {f"{self.apk.name}/{name}" for name in
                                   ("classes.dex", gate.ANDROID_LIBRARY, "assets/about/README.md")})
 
+    def test_unsigned_apk_is_checked_strictly(self):
+        for dex, code in ((self.dex, 0), (self.dex + gate.UPSTREAM_SIGNALING_HOST, 1), ("nothing here", 1)):
+            with self.subTest(dex=dex):
+                self.content_problems(classes__dex=dex)
+                result = subprocess.run(
+                    [sys.executable, "-I", "-B", str(RELEASE_DIR / "check_conformance.py"), "--unsigned-apk",
+                     str(self.apk)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual("ERROR: " in result.stderr, code == 1)
+
     def test_gate_needs_the_certificate(self):
         result = subprocess.run(
             [sys.executable, "-B", str(RELEASE_DIR / "check_conformance.py"), "--dist", self.directory.name,
@@ -151,6 +162,15 @@ def has_openssl3():
         return False
     output = subprocess.run(["openssl", "version"], stdout=subprocess.PIPE, universal_newlines=True).stdout
     return re.match(r"OpenSSL [3-9]", output) is not None
+
+
+class AndroidFeedKeyTest(unittest.TestCase):
+    def test_app_reads_keys_that_the_feed_has(self):
+        source = (RELEASE_DIR.parents[1] / "apps/android/app/src/main/java/cn/crossdesk/mobile/ForkDefaults.java")
+        pairs = re.search(r"DESKTOP_DOWNLOADS =\s*Map\.of\(([^)]*)\)", source.read_text(encoding="utf-8")).group(1)
+        names = re.findall(r'"([^"]+)"', pairs)
+        wanted = {platform: assets[0][0] for platform, assets in feed.PLATFORM_ASSETS.items() if platform != "android"}
+        self.assertEqual(dict(zip(names[::2], names[1::2])), wanted)
 
 
 @unittest.skipUnless(os.name != "nt" and has_openssl3(), "needs OpenSSL 3 and POSIX file modes")
@@ -333,7 +353,8 @@ class InstallScriptTest(unittest.TestCase):
         self.assert_refused("Found 0 connected", device="")
 
     def test_finds_the_new_wireless_port_on_the_same_host(self):
-        for port in range(49999, 30000, -1):
+        # Cổng trên 50000 cũng thuộc khoảng cổng tạm của Android (32768-60999).
+        for port in range(60999, 50000, -1):
             listener = socket.socket()
             self.addCleanup(listener.close)
             try:

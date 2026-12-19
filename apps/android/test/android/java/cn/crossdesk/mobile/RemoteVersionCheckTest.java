@@ -13,8 +13,9 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class RemoteVersionCheckTest {
     private static byte[] json(String value) { return value.getBytes(StandardCharsets.UTF_8); }
-    private static JSONObject host(Object version) {
-        try { return new JSONObject().put("app_version", version); }
+    private static JSONObject host(Object version) { return host(version, "windows"); }
+    private static JSONObject host(Object version, String platform) {
+        try { return new JSONObject().put("app_version", version).put("platform", platform); }
         catch (Exception error) { throw new AssertionError(error); }
     }
     private static final class Fetches implements RemoteVersionCheck.Fetcher {
@@ -52,13 +53,29 @@ public class RemoteVersionCheckTest {
     @Test public void disconnectCancelsAndOldReplyCannotAffectANewPeer() {
         Fetches fetches = new Fetches(); int[] notices = {0};
         RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> notices[0]++);
+        byte[] feed = json("{\"downloads\":{\"windows-x64\":{\"version\":\"2.0.0\"}}}");
         check.hostInfo(host("1.0.0")); check.connected(); check.reset();
         assertEquals(1, fetches.cancellations);
-        fetches.replies.get(0).accept(json("{\"version\":\"2.0.0\"}")); assertEquals(0, notices[0]);
+        fetches.replies.get(0).accept(feed); assertEquals(0, notices[0]);
         check.connected(); check.hostInfo(host("3.0.0"));
-        fetches.replies.get(0).accept(json("{\"version\":\"2.0.0\"}"));
-        fetches.replies.get(1).accept(json("{\"version\":\"2.0.0\"}")); assertEquals(0, notices[0]);
+        fetches.replies.get(0).accept(feed);
+        fetches.replies.get(1).accept(feed); assertEquals(0, notices[0]);
         check.reset(); assertEquals(1, fetches.cancellations);
+    }
+
+    // Bản phát hành chỉ có APK nâng phiên bản cấp cao nhất của feed, nhưng không có gói mới cho desktop.
+    @Test public void comparesWithTheReleaseOfThePeerPlatform() {
+        byte[] feed = json("{\"latest_version\":\"1.7.14-1-20270105\",\"patch\":1,\"downloads\":{"
+                + "\"android-arm64\":{\"version\":\"1.7.14-1-20270105\"},"
+                + "\"macos-arm64\":{\"version\":\"1.7.13-3-20261225\"},"
+                + "\"windows-x64\":{\"version\":\"1.7.13-2-20261219\"}}}");
+        for (String[] peer : new String[][]{{"windows", "0"}, {"macos", "1"}, {"linux", "0"}, {"unknown", "0"}}) {
+            Fetches fetches = new Fetches(); int[] notices = {0};
+            RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> notices[0]++);
+            check.hostInfo(host("1.7.13-2-20261219", peer[0])); check.connected();
+            fetches.replies.get(0).accept(feed);
+            assertEquals(peer[0], Integer.parseInt(peer[1]), notices[0]);
+        }
     }
 
 }

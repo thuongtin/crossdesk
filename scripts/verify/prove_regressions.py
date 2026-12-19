@@ -447,6 +447,8 @@ SCENARIOS = [
     ("signal-namespace", 27, "one Android custom-server check comparing with a literal host",
      [replace(f"{ANDROID_JAVA}/MainActivity.java", "boolean custom = !ForkDefaults.isDefaultServer(host, port);",
               'boolean custom = !host.equals("crossdesk.ecom.io.vn") || port != 9099;')], None),
+    ("signal-namespace", 27, "build_android.sh signing the APK before checking its server",
+     [replace(BUILD_ANDROID, 'check_conformance.py" --unsigned-apk', 'check_conformance.py" --help')], None),
     ("fork-binary-strings", 28, "update_source.h defining the fork paths inline (Linux updater of v1.7.11-1)",
      [overlay(INLINE_FORK_PATHS, UPDATE_SOURCE_HEADER)], None),
     ("fork-binary-strings", 28, "updater_core no longer building update_source.cpp",

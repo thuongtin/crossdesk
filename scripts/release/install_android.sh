@@ -18,9 +18,9 @@ source "$SCRIPT_DIR/lib.sh"
 
 [[ $# -eq 1 && "$1" != -* ]] || die "Usage: $0 <version | file.apk>"
 DEVICE_MODEL="25079RPDCG"
-# Cổng gỡ lỗi không dây của Android nằm trong khoảng cổng tạm này.
-WIRELESS_PORT_FIRST=30000
-WIRELESS_PORT_LAST=49999
+# Android lấy cổng gỡ lỗi không dây từ khoảng cổng tạm của kernel (/proc/sys/net/ipv4/ip_local_port_range).
+WIRELESS_PORT_FIRST=32768
+WIRELESS_PORT_LAST=60999
 WATCH_SECONDS=10
 
 # Biến môi trường thắng release.env, giống cách người dùng ghi đè một lần chạy.

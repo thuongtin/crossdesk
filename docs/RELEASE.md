@@ -191,6 +191,9 @@ APK build trên chính máy Mac chạy release. Script dùng các đường dẫ
 - SHA-256 của chứng thư (công khai) nằm ở `FORK_ANDROID_CERT_SHA256` trong `scripts/release/lib.sh`.
   `build_android.sh` so keystore với giá trị này trước khi build, gate so lại trên APK, và
   `install_android.sh` so trên cả APK lẫn bản đang cài.
+- `build_android.sh` kiểm máy chủ mặc định và kênh cập nhật trong APK **trước khi ký**
+  (`check_conformance.py --unsigned-apk`). Ref còn mặc định của upstream thì build dừng, kể cả khi
+  dry-run, nên không có APK nào mang chữ ký của fork mà trỏ server khác.
 - **Mọi bản phát hành phải dùng lại đúng keystore này.** Android từ chối cài đè APK ký bằng khoá khác,
   và gỡ app để cài lại thì mất danh tính thiết bị, mật khẩu và các kết nối đã lưu. Không tạo keystore
   mới khi tệp cũ còn. Chủ máy tự quyết định việc sao lưu cả hai tệp ra nơi an toàn; mất chúng thì mọi
@@ -753,7 +756,7 @@ với `SHA256SUMS.txt`, rồi kiểm phiên bản và chứng thư của APK. Tr
 
 - Đặt địa chỉ tablet một lần trong `release.env` (`CROSSDESK_ANDROID_DEVICE="<host>:<port>"`). Không ghi địa
   chỉ này vào tệp commit nào; script cũng không in nó. Gỡ lỗi không dây đổi cổng mỗi lần bật lại, khi đó
-  script tự tìm cổng mới (30000-49999) trên đúng host đó. Máy mới phải ghép đôi trước bằng
+  script tự tìm cổng mới (32768-60999) trên đúng host đó. Máy mới phải ghép đôi trước bằng
   `adb pair <host>:<cổng ghép đôi>`.
 - Script **không bao giờ** gỡ app, xoá dữ liệu hay hạ phiên bản. Khi bản đang cài ký bằng khoá khác, ví dụ
   APK chính thức của upstream, script dừng với `Signer mismatch` và không đổi gì trên tablet. Gỡ app làm

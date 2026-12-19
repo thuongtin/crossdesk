@@ -73,9 +73,14 @@ log "Building the unsigned APK $VERSION_NAME ($VERSION_CODE)"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/crossdesk-android.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
+# Kiểm máy chủ mặc định và kênh cập nhật trước khi ký: ref còn mặc định của upstream thì không được có APK
+# mang chữ ký của fork, kể cả khi dry-run.
+UNSIGNED_APK="$SRC_DIR/apps/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+python3 -I -B "$SCRIPT_DIR/check_conformance.py" --unsigned-apk "$UNSIGNED_APK" ||
+    die "The unsigned APK does not use the fork's server and update feed; nothing was signed"
+
 log "Aligning and signing"
-"$ANDROID_BUILD_TOOLS/zipalign" -P 16 -f 4 \
-    "$SRC_DIR/apps/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$WORK/aligned.apk"
+"$ANDROID_BUILD_TOOLS/zipalign" -P 16 -f 4 "$UNSIGNED_APK" "$WORK/aligned.apk"
 "$ANDROID_BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
     --ks-pass "file:$PASSWORD_FILE" --v4-signing-enabled false --out "$WORK/signed.apk" "$WORK/aligned.apk" </dev/null
 

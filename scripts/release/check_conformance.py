@@ -818,7 +818,17 @@ def collect(platform, dist, version):
     raise ValueError(f"unknown platform {platform}")
 
 
+def check_unsigned_apk(apk):
+    """Kiểm APK chưa ký cho build_android.sh; luôn nghiêm ngặt, vì bước kế tiếp là ký bằng khoá của fork."""
+    problems = android_content_problems(apk.name, apk)
+    for problem in problems:
+        print(f"ERROR: {problem}", file=sys.stderr)
+    return 1 if problems else 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--unsigned-apk":
+        return check_unsigned_apk(Path(sys.argv[2]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", required=True, type=Path)
     parser.add_argument("--version", required=True)

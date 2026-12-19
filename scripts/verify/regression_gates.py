@@ -1901,6 +1901,11 @@ def android_default_problems(root):
                 report.append(f"{name}:{number}: names the upstream host {match.group(0)}; use ForkDefaults")
             elif FORK_SIGNAL_HOST in line and name != ANDROID_DEFAULTS:
                 report.append(f"{name}:{number}: repeats the default signaling host; use ForkDefaults.SIGNAL_HOST")
+    # APK mang chữ ký của fork mà trỏ server upstream thì cài đè được lên app thật, nên phải kiểm trước khi ký.
+    build_android = read_text(root, BUILD_ANDROID)
+    check, sign = build_android.find('check_conformance.py" --unsigned-apk'), build_android.find('apksigner" sign')
+    if not 0 <= check < sign:
+        report.append(f"{BUILD_ANDROID}: the server and update feed of the APK are not checked before signing")
     return report
 
 

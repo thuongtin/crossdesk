@@ -27,7 +27,7 @@ SPEC.loader.exec_module(SIGNER)
 
 # Khoá nền tảng trong feed và tên asset tương ứng; với desktop phải khớp PlatformKey() và
 # ExpectedFilename() trong apps/desktop/src/updater/update_core.cpp của fork. Khoá android-arm64 là
-# khoá mà RemoteVersionCheck.java đọc.
+# khoá mà AppUpdatePackage.java đọc; ForkDefaults.java đọc khoá của desktop để so phiên bản máy từ xa.
 PLATFORM_ASSETS = {
     "macos": [("macos-arm64", "crossdesk-macos-arm64-{tag}.pkg")],
     "windows": [("windows-x64", "crossdesk-win-x64-{tag}.exe")],
