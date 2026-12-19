@@ -758,6 +758,8 @@ với `SHA256SUMS.txt`, rồi kiểm phiên bản và chứng thư của APK. Tr
   chỉ này vào tệp commit nào; script cũng không in nó. Gỡ lỗi không dây đổi cổng mỗi lần bật lại, khi đó
   script tự tìm cổng mới (32768-60999) trên đúng host đó. Máy mới phải ghép đôi trước bằng
   `adb pair <host>:<cổng ghép đôi>`.
+- Mở khoá tablet trước khi chạy và để mắt tới màn hình: HyperOS hỏi có cho cài qua adb không, và tự huỷ sau
+  khoảng 12 giây khi không ai bấm. Chép APK qua Tailscale mất hơn một phút nên hộp này hiện muộn.
 - Script **không bao giờ** gỡ app, xoá dữ liệu hay hạ phiên bản. Khi bản đang cài ký bằng khoá khác, ví dụ
   APK chính thức của upstream, script dừng với `Signer mismatch` và không đổi gì trên tablet. Gỡ app làm
   mất danh tính thiết bị và các kết nối đã lưu, nên chỉ chủ máy được quyết định.
@@ -794,6 +796,10 @@ mục `android-arm64` từ lần `--publish` kế tiếp, còn trước đó tra
 - **`install_android.sh` không tới được tablet**: kiểm tablet đang bật, Tailscale đang kết nối và Wireless
   debugging còn bật trong Developer options. `adb devices` phải hiện thiết bị ở trạng thái `device`;
   `unauthorized` nghĩa là phải chấp nhận khoá của máy Mac trên màn hình tablet.
+- **`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`**: không ai bấm cho phép trên tablet, thường vì
+  máy đang khoá hoặc tắt màn hình. Mở khoá rồi chạy lại `install_android.sh`. Nếu phải gỡ một app khác chữ ký,
+  chỉ gỡ khi chủ máy đang cầm tablet: thử `adb install -r` trước đó chỉ dừng ở bước so chữ ký, không cho biết
+  máy có đòi xác nhận hay không.
 - **APK mang đường dẫn máy build**: `CROSSDESK_RELEASE_ANDROID_DIR` hoặc cache xmake từng nằm trong thư mục
   home. Trỏ lại ra ngoài thư mục home, xoá `xmake/` và `packages/` trong thư mục build rồi build lại.
 - **Build một nền tảng lỗi**: xem `dist/<version>/logs/<platform>.log`. Có thể dry-run lại riêng

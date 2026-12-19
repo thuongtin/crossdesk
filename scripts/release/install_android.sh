@@ -181,8 +181,13 @@ if [[ -n "$INSTALLED" ]]; then
 else
     log "Installing $VERSION_NAME ($VERSION_CODE); the app is not on the device yet"
 fi
+# HyperOS hiện hộp hỏi cho cài qua adb và tự huỷ sau khoảng 12 giây, kể cả khi màn hình tắt hoặc máy khoá.
+log "Keep the device unlocked; if it asks whether to install the app, allow it at once"
 device_adb install -r "$APK" >"$WORK/install.txt" || {
     sed "s/$SERIAL/<device>/g" "$WORK/install.txt" >&2
+    ! grep -Fq INSTALL_FAILED_USER_RESTRICTED "$WORK/adb-error.txt" "$WORK/install.txt" ||
+        die "The install was not allowed on the device's screen; nothing was installed." \
+            "Unlock the device, run this command again and allow the install when it asks"
     die "adb install failed; the app on the device was left as it was"
 }
 
