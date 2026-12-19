@@ -269,6 +269,7 @@ bool GuiRuntime::ApplyControllerResolution(PendingDisplayResolution &command) {
 void GuiRuntime::RememberControllerResolution(const PendingDisplayResolution &command,
                                               const std::vector<DisplayResolutionInfo> &after) {
   const auto &change = command.change;
+  parked_undos_.Drop(change.display_key);
   if (change.reason == DisplayResolutionReason::kPicked) {
     matched_displays_.Fix(change.display_key);
     return;
@@ -283,7 +284,8 @@ void GuiRuntime::RememberControllerResolution(const PendingDisplayResolution &co
 // Viewer bật "Match my screen" đã rời đi mà viewer khác còn xem: màn hình không được kẹt ở cỡ cửa sổ của nó.
 void GuiRuntime::ReturnMatchedDisplays() {
   const auto now = int64_t(SDL_GetTicks());
-  if (!matched_displays_.Abandoned(now) || !DesktopAllowsModeChange()) return;
+  // Màn hình chưa quay lui xong thì không ở chế độ của ai, và trả lúc này sẽ quên mất viewer còn đang giữ nó.
+  if (!parked_undos_.Empty() || !matched_displays_.Abandoned(now) || !DesktopAllowsModeChange()) return;
   const int returned = matched_displays_.Return(
       now, [this] { return QueryHostDisplayResolutions(); },
       [&](const DisplayResolutionChange &change, const std::optional<DisplayResolution> &pixel_size) {
@@ -299,6 +301,18 @@ bool GuiRuntime::AwaitsDisplayVerification() {
   return !display_resolution_commands_.empty() && display_resolution_commands_.front().next_check != 0;
 }
 
+// Màn hình này còn đang được quay lui, hoặc chờ desktop hiện lại để quay lui.
+bool GuiRuntime::UndoesDisplay(const std::string &display_key) {
+  if (parked_undos_.Holds(display_key)) return true;
+#ifdef _WIN32
+  std::lock_guard lock(display_resolution_commands_mutex_);
+  return std::any_of(display_resolution_commands_.begin(), display_resolution_commands_.end(),
+      [&](const auto &command) { return command.undo_until && command.change.display_key == display_key; });
+#else
+  return false;
+#endif
+}
+
 void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
   const auto epoch = display_resolution_epoch_.load();
   const bool disconnected = epoch != handled_display_resolution_epoch_;
@@ -308,6 +322,7 @@ void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
   if (epoch != matched_display_epoch_) {
     matched_display_epoch_ = epoch;
     matched_displays_.Clear();
+    parked_undos_.Clear();
   }
   if (display_resolution_restoration_.Empty()) {
     handled_display_resolution_epoch_ = epoch;
@@ -385,8 +400,10 @@ void GuiRuntime::UndoDisplayResolution(PendingDisplayResolution command) {
     // Trong lúc chờ, một yêu cầu khác đã đổi xong chính màn hình này.
     if (command.undo_until && !AwaitsNative(command.change.display_key)) return;
     if (!DesktopAllowsModeChange()) {
-      LOG_WARN("Display resolution: request={} skipping rollback on inactive desktop",
-               command.change.request_id);
+      LOG_INFO("Display resolution: request={} rollback waits for the user desktop", command.change.request_id);
+      command.undo_until = 0;  // khi desktop hiện lại thì quay lui từ đầu, với đủ thời gian
+      const auto display_key = command.change.display_key;
+      parked_undos_.Park(display_key, std::move(command));
       return;
     }
     // The saved callback checks the native identity again before restoring.
@@ -401,6 +418,12 @@ void GuiRuntime::UndoDisplayResolution(PendingDisplayResolution command) {
   command.next_check = now + kRetryMs;
   std::lock_guard lock(display_resolution_commands_mutex_);
   display_resolution_commands_.push_front(std::move(command));
+}
+
+// Desktop của người dùng đã hiện lại: quay lui nốt những lần đổi dở dang, trước khi nhận yêu cầu mới.
+void GuiRuntime::ResumeParkedUndos() {
+  if (parked_undos_.Empty() || AwaitsDisplayVerification() || !DesktopAllowsModeChange()) return;
+  for (auto &parked : parked_undos_.Take()) UndoDisplayResolution(std::move(parked.second));
 }
 #endif
 
@@ -448,7 +471,8 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
           [&](const auto &info) { return info.display_key == preference.display_key; });
       // Resolve a fresh slot from the native identity: hotplug can reorder the
       // list, and another display must never inherit the remembered mode.
-      if (display != available.end() &&
+      // Màn hình còn phải quay lui thì để lần thử sau, nếu không hai bên giành nhau đổi nó.
+      if (display != available.end() && !UndoesDisplay(display->display_key) &&
           ApplyHostDisplayResolution({display->display_id, display->display_key,
                                       preference.resolution}, preference.pixel_size)) {
         // Chế độ đã nhớ là lựa chọn của người dùng, không phải cỡ theo cửa sổ viewer.
@@ -478,6 +502,7 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
   // Startup preferences must finish so capture can start. Queue live mode
   // changes and withhold geometry polls until the isolated frame is confirmed.
   if (DeferDisplayPublication()) return;
+  ResumeParkedUndos();
 #endif
   // Màn hình còn đang đổi theo yêu cầu đầu hàng đợi thì chưa biết nó đang ở chế độ của ai.
   if (!AwaitsDisplayVerification()) ReturnMatchedDisplays();

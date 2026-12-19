@@ -37,6 +37,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "runtime/disconnect_lock_policy.h"
 #include "runtime/display_restore_record.h"
 #include "runtime/matched_displays.h"
+#include "runtime/parked_undos.h"
 #include "runtime/announcement_inbox.h"
 #include "runtime/diagnostic_sources.h"
 #include "runtime/peer_event_handler.h"
@@ -587,9 +588,11 @@ class GuiRuntime : protected gui_detail::GuiState {
                                     const std::vector<DisplayResolutionInfo>& after);
   void ReturnMatchedDisplays();
   bool AwaitsDisplayVerification();
+  bool UndoesDisplay(const std::string& display_key);
 #ifdef _WIN32
   bool VerifyWindowsDisplayResolution(PendingDisplayResolution& command, RemoteAction& reply);
   void UndoDisplayResolution(PendingDisplayResolution command);
+  void ResumeParkedUndos();
 #endif
   static constexpr size_t kMaxDisplayResolutionCommands = 32;
   std::mutex display_resolution_commands_mutex_;
@@ -619,6 +622,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   uint64_t next_display_resolution_restore_ = 0;
   RecordedDisplayRestoration display_resolution_restoration_;
   MatchedDisplays matched_displays_;
+  ParkedUndos<PendingDisplayResolution> parked_undos_;  // application thread
   uint64_t next_display_recovery_ = 0;
   int display_recovery_rounds_ = 0;
   bool privacy_settings_changed_ = false;

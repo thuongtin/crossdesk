@@ -25,6 +25,7 @@ RESOLUTION_STATE = f"{APP}/gui/runtime/display_resolution_state.h"
 RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 PLACEMENT = f"{CAPTURE}/display_placement.h"
 LATE_MODES = f"{CAPTURE}/late_display_modes.h"
+PARKED_UNDOS = f"{APP}/gui/runtime/parked_undos.h"
 RESTORATION = f"{APP}/gui/runtime/display_resolution_restoration.h"
 RESOLUTION_WIN = f"{CAPTURE}/display_resolution_win.h"
 RESOLUTION_MAC = f"{APP}/platform/macos/screen_capturer/display_resolution_mac.h"
@@ -467,6 +468,14 @@ SCENARIOS = [
     ("cpp/late_display_modes_test", 25, "remembered mode sent back on every try of a slow driver",
      [replace(RESTORATION, "    if (result == false) RestoreOriginal(key);\n", "    if (!accepted) RestoreOriginal(key);\n")],
      None),
+    ("cpp/late_display_modes_test", 25, "undo dropped while the screen is locked",
+     [replace(PARKED_UNDOS, "parked_.try_emplace(display_key, std::move(undo));", "(void)display_key, (void)undo;")], None),
+    ("cpp/late_display_modes_test", 25, "waiting undo that takes a display from the viewer who got it meanwhile",
+     [replace(PARKED_UNDOS, "parked_.erase(display_key);", "(void)display_key;")], None),
+    ("cpp/late_display_modes_test", 25, "waiting undo that outlives the last viewer",
+     [replace(PARKED_UNDOS, "{ parked_.clear(); }", "{}")], None),
+    ("cpp/late_display_modes_test", 25, "first waiting undo of a display replaced by a later one",
+     [replace(PARKED_UNDOS, "parked_.try_emplace(", "parked_.insert_or_assign(")], None),
     ("match-screen-wiring", 25, "match my screen that never runs",
      [replace(GUI_APPLICATION, "  SyncMatchScreen(view);\n\n  SyncStreamCursor(view);\n",
               "  SyncStreamCursor(view);\n")], None),
@@ -535,10 +544,22 @@ SCENARIOS = [
               "IsAuthorizedController(id);\n  };\n  matched", "    return bool(source);\n  };\n  matched")], None),
     ("match-screen-wiring", 25, "claims of old viewers kept after the host restored its displays",
      [replace(RESOLUTION_RUNTIME, "  if (epoch != matched_display_epoch_) {\n    matched_display_epoch_ = epoch;\n"
-              "    matched_displays_.Clear();\n  }\n", "")], None),
+              "    matched_displays_.Clear();\n    parked_undos_.Clear();\n  }\n", "")], None),
     ("match-screen-wiring", 25, "claims of a viewer that reconnected forgotten on every retry of a pending restore",
      [replace(RESOLUTION_RUNTIME, "  if (epoch != matched_display_epoch_) {\n    matched_display_epoch_ = epoch;\n"
-              "    matched_displays_.Clear();\n  }\n", "  if (disconnected) matched_displays_.Clear();\n")], None),
+              "    matched_displays_.Clear();\n    parked_undos_.Clear();\n  }\n", "  if (disconnected) matched_displays_.Clear();\n")], None),
+    ("match-screen-wiring", 25, "undo dropped because the lock screen was showing (before this fix)",
+     [replace(RESOLUTION_RUNTIME, "      parked_undos_.Park(display_key, std::move(command));\n", "")], None),
+    ("match-screen-wiring", 25, "undo that waits for the user desktop and never runs",
+     [replace(RESOLUTION_RUNTIME, "  ResumeParkedUndos();\n", "")], None),
+    ("match-screen-wiring", 25, "waiting undo that outlives the last viewer",
+     [replace(RESOLUTION_RUNTIME, "    parked_undos_.Clear();\n", "")], None),
+    ("match-screen-wiring", 25, "waiting undo that takes a display from the viewer who got it meanwhile",
+     [replace(RESOLUTION_RUNTIME, "  parked_undos_.Drop(change.display_key);\n", "")], None),
+    ("match-screen-wiring", 25, "claims settled while an undo still waits",
+     [replace(RESOLUTION_RUNTIME, "  if (!parked_undos_.Empty() || !matched", "  if (!matched")], None),
+    ("match-screen-wiring", 25, "remembered mode that fights with the undo of the same display",
+     [replace(RESOLUTION_RUNTIME, " && !UndoesDisplay(display->display_key)", "")], None),
     ("match-screen-wiring", 25, "modes of the last connection taken for modes of the new one",
      [replace(PEER_EVENTS, "          props->screen_matcher_ = {};\n", "")], None),
     ("match-screen-wiring", 25, "matcher that is not told about a view-only session",

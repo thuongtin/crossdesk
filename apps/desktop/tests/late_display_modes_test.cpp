@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <deque>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,11 +13,13 @@
 
 #include "display_keeper_checks.h"
 #include "gui/runtime/display_restore_record.h"
+#include "gui/runtime/parked_undos.h"
 #include "platform/windows/screen_capturer/late_display_modes.h"
 
 // Driver Windows nhận lệnh đổi chế độ rồi mới đổi xong sau đó. Viewer rời đi, hết giờ chờ hoặc thoát app đúng trong
 // khoảng ấy thì host vẫn phải về chế độ của chủ nó. Driver ở đây là giả: nó chạy các lệnh đúng thứ tự, trễ một
-// khoảng ngẫu nhiên, và như Windows, nó bỏ qua lệnh về đúng chế độ đang hiện nếu lệnh đó không có CDS_RESET.
+// khoảng ngẫu nhiên, và như Windows, nó bỏ qua lệnh về đúng chế độ đang hiện nếu lệnh đó không có CDS_RESET. Máy
+// cũng có thể khoá màn hình bất cứ lúc nào, và trong lúc khoá thì không đổi được chế độ nào.
 
 namespace {
 
@@ -65,6 +68,8 @@ struct Monitor {
   // Lần gửi về gần nhất chưa bị lệnh khác thay: gửi lại cùng chế độ trước khi nó kịp có hiệu lực là chớp vô ích.
   std::optional<NativeMode> way_back;
   int sent_back = 0;
+  // Chế độ phải quay về cho các viewer còn lại; rỗng là không còn nợ ai.
+  std::optional<NativeMode> owed;
 };
 
 class Host {
@@ -82,16 +87,22 @@ class Host {
 
   bool Run() {
     for (int step = 0; step < 40 && ok_; ++step) {
-      switch (rng_.Range(0, 9)) {
+      switch (rng_.Range(0, 12)) {
         case 0: LastViewerLeaves(); break;
         case 1: Restart(); break;
         case 2: StartupPreference(); break;
         case 3: ForcedRestore(); break;
         case 4: case 5: Wait(rng_.Range(0, 40) * kTick); break;
+        case 6: locked_ = true; break;
+        case 7: locked_ = false; break;
         default: LiveChange(); break;
       }
       Wait(rng_.Range(0, 3) * kTick);
     }
+    locked_ = false;
+    Wait(8000);
+    for (const auto& monitor : monitors_)
+      ok_ &= Expect(!monitor.owed, At() + monitor.key + " was never put back for the viewers who stayed");
     LastViewerLeaves();
     if (rng_.Range(0, 1)) Restart();
     Wait(20000);
@@ -111,8 +122,8 @@ class Host {
     app_ = std::make_unique<RecordedDisplayRestoration>();
     late_ = std::make_unique<LateDisplayModes>();
     app_->Load(disk_, [this](const std::string& text) { disk_ = text; return true; });
-    pending_.reset();
-    viewers_ = false;
+    Forget();
+    viewers_ = disconnected_ = false;
     next_recovery_ = next_restore_ = now_;
   }
 
@@ -200,6 +211,7 @@ class Host {
       late_->Confirm(monitor.key, size);
       return true;
     }
+    if (locked_) return false;
     return app_->Apply(
         Info(monitor).CurrentPreference(), size, std::nullopt,
         [&] {
@@ -226,6 +238,8 @@ class Host {
 
   void LiveChange() {
     viewers_ = true;
+    RestoreAfterLastViewer();
+    ResumeUndo();
     if (pending_) return;  // yêu cầu sau đứng chờ trong hàng đợi
     auto& monitor = monitors_[rng_.Range(0, int(monitors_.size()) - 1)];
     const auto size = rng_.Range(0, 4) == 0 ? monitor.owner.size : kSessionSizes[rng_.Range(0, int(kSessionSizes.size()) - 1)];
@@ -239,19 +253,31 @@ class Host {
   void Verify() {
     auto& pending = *pending_;
     auto& monitor = *pending.monitor;
-    if (!pending.undo_until) {
-      if (!pending.abandoned && monitor.shown.size == pending.size) {
-        late_->Confirm(monitor.key, pending.size);
-        if (pending.rollback) app_->Commit(monitor.key);
-        pending_.reset();
-        return;
-      }
-      if (!pending.abandoned && now_ < pending.verify_until) return;
-    } else if (!late_->Awaits(monitor.key)) {
+    if (pending.undo_until) return Undo();
+    if (!pending.abandoned && monitor.shown.size == pending.size) {
+      late_->Confirm(monitor.key, pending.size);
+      if (pending.rollback) app_->Commit(monitor.key);
+      parked_.Drop(monitor.key);
+      monitor.owed.reset();
       pending_.reset();
       return;
     }
-    if (!pending.rollback) {
+    if (!pending.abandoned && now_ < pending.verify_until) return;
+    if (pending.rollback) return Undo();
+    pending_.reset();
+  }
+
+  void Undo() {
+    auto& pending = *pending_;
+    auto& monitor = *pending.monitor;
+    if (!monitor.owed) monitor.owed = pending.before;
+    if (pending.undo_until && !late_->Awaits(monitor.key)) {
+      pending_.reset();
+      return;
+    }
+    if (locked_) {
+      pending.undo_until = 0;
+      parked_.Park(monitor.key, std::move(pending));
       pending_.reset();
       return;
     }
@@ -262,11 +288,28 @@ class Host {
     const bool at_home = pending.size == monitor.owner.size && monitor.shown == monitor.owner;
     ok_ &= Expect(restored && (at_home || monitor.shown == pending.before),
                   At() + monitor.key + " was not put back to " + Text(pending.before) + " for the viewers who stayed");
+    monitor.owed.reset();
     pending_.reset();
   }
 
+  void ResumeUndo() {
+    if (parked_.Empty() || pending_ || locked_) return;
+    for (auto& [key, undo] : parked_.Take()) {
+      ok_ &= Expect(undo.monitor->owed.has_value(), At() + key + " was taken back from a viewer who got it meanwhile");
+      pending_ = std::move(undo);
+      Undo();
+    }
+  }
+
+  void RestoreAfterLastViewer() {
+    if (locked_ || !disconnected_) return;
+    disconnected_ = false;
+    next_restore_ = now_ + 2000;
+    app_->RestoreAll();
+  }
+
   void Tick() {
-    if (app_->NeedsRecovery() && now_ >= next_recovery_) {
+    if (app_->NeedsRecovery() && now_ >= next_recovery_ && !locked_) {
       next_recovery_ = now_ + 2000;
       std::vector<DisplayResolutionInfo> displays;
       for (const auto& monitor : monitors_) displays.push_back(Info(monitor));
@@ -277,29 +320,40 @@ class Host {
         return monitor.shown == monitor.owner;
       });
     }
-    if (!viewers_ && !app_->Empty() && now_ >= next_restore_) {
+    RestoreAfterLastViewer();
+    if (!viewers_ && !app_->Empty() && now_ >= next_restore_ && !locked_) {
       next_restore_ = now_ + 2000;
       app_->RestoreAll();
     }
+    ResumeUndo();
     if (pending_) Verify();
   }
 
   void LastViewerLeaves() {
     viewers_ = false;
+    disconnected_ = true;
+    Forget();
+    RestoreAfterLastViewer();
+  }
+
+  // Mọi màn hình sẽ được trả về chế độ gốc, nên không còn lần đổi nào phải chờ hay quay lui riêng.
+  void Forget() {
     pending_.reset();
-    next_restore_ = now_ + 2000;
-    app_->RestoreAll();
+    parked_.Clear();
+    for (auto& monitor : monitors_) monitor.owed.reset();
   }
 
   void ForcedRestore() {
-    if (pending_) return;
+    if (pending_ || locked_ || !parked_.Empty()) return;
     app_->RestoreAll();
     app_->RestoreAll();
   }
 
   // Thoát app trả màn hình đúng một lần rồi đi luôn; phần còn lại là của bản ghi trên đĩa và lần chạy sau. Driver
-  // làm xong các lệnh đã nhận trước khi lần chạy sau kịp nạp bản ghi đó.
+  // làm xong các lệnh đã nhận trước khi lần chạy sau kịp nạp bản ghi đó. Thoát lúc đang khoá thì không trả được gì,
+  // chỉ còn trông vào bản ghi như khi bị kill: đó là phần của display_restore_record_test.
   void Restart() {
+    locked_ = false;
     app_->RestoreAll();
     while (std::any_of(monitors_.begin(), monitors_.end(), [](const auto& entry) { return !entry.queue.empty(); })) {
       now_ += kTick;
@@ -310,6 +364,7 @@ class Host {
 
   // Chế độ đã nhớ được đặt và kiểm ngay, thử lại mỗi 250 ms trong 5 giây.
   void StartupPreference() {
+    locked_ = false;
     LastViewerLeaves();
     Wait(6000);
     viewers_ = true;
@@ -330,7 +385,8 @@ class Host {
   std::unique_ptr<RecordedDisplayRestoration> app_;
   std::unique_ptr<LateDisplayModes> late_;
   std::optional<Pending> pending_;
-  bool viewers_ = false, ok_ = true;
+  ParkedUndos<Pending> parked_;
+  bool viewers_ = false, disconnected_ = false, locked_ = false, ok_ = true;
   int next_recovery_ = 0, next_restore_ = 0;
 };
 
@@ -346,6 +402,14 @@ bool Examples() {
   late.Sent("sample", next);
   late.Sent("sample", {1280, 720});
   ok &= Expect(!late.Confirm("sample", {1280, 720}) && late.Any(), "a change was confirmed with another one before it");
+  // Hai lần đổi dở dang của cùng một màn hình: chỉ lần đầu biết chế độ trước cả hai.
+  ParkedUndos<int> parked;
+  parked.Park("sample", 1);
+  parked.Park("sample", 2);
+  parked.Park("other", 3);
+  ok &= Expect(parked.Holds("sample") && parked.Take() == std::map<std::string, int>{{"other", 3}, {"sample", 1}} &&
+                   parked.Empty(),
+               "a later undo replaced the first one of the same display");
   return ok;
 }
 

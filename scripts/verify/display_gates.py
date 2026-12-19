@@ -263,7 +263,25 @@ MATCH_SCREEN_WIRING = {
          r"matched_displays_\.Fix\(display->display_key\);"),
         ("claims do not outlive the restoration after the last viewer",
          r"if \(epoch != matched_display_epoch_\) \{\s*matched_display_epoch_ = epoch;\s*"
-         r"matched_displays_\.Clear\(\);\s*\}"),
+         r"matched_displays_\.Clear\(\);\s*parked_undos_\.Clear\(\);\s*\}"),
+        ("an undo that meets the lock screen waits for the user desktop instead of being dropped",
+         r"if \(!DesktopAllowsModeChange\(\)\) \{\s*LOG_INFO\([^\n]*\n\s*command\.undo_until = 0;[^\n]*\n\s*"
+         r"const auto display_key = command\.change\.display_key;\s*"
+         r"parked_undos_\.Park\(display_key, std::move\(command\)\);\s*return;"),
+        ("a waiting undo runs once the user desktop is back, before any new request",
+         r"if \(parked_undos_\.Empty\(\) \|\| AwaitsDisplayVerification\(\) \|\| !DesktopAllowsModeChange\(\)\) return;\s*"
+         r"for \(auto &parked : parked_undos_\.Take\(\)\) UndoDisplayResolution\(std::move\(parked\.second\)\);[\s\S]*?"
+         r"if \(DeferDisplayPublication\(\)\) return;\s*ResumeParkedUndos\(\);\s*#endif\s*(?://[^\n]*\s*)*"
+         r"if \(!AwaitsDisplayVerification\(\)\) ReturnMatchedDisplays\(\);"),
+        ("a viewer whose request was accepted keeps the display from a waiting undo",
+         r"const auto &change = command\.change;\s*parked_undos_\.Drop\(change\.display_key\);\s*"
+         r"if \(change\.reason == DisplayResolutionReason::kPicked\)"),
+        ("no display is given back while an undo still waits",
+         r"if \(!parked_undos_\.Empty\(\) \|\| !matched_displays_\.Abandoned\(now\) \|\| !DesktopAllowsModeChange\(\)\) return;"),
+        ("a remembered mode waits until its display has been put back",
+         r"if \(parked_undos_\.Holds\(display_key\)\) return true;\s*#ifdef _WIN32[\s\S]*?"
+         r"return command\.undo_until && command\.change\.display_key == display_key;[\s\S]*?"
+         r"!UndoesDisplay\(display->display_key\) &&\s*ApplyHostDisplayResolution\(\{display->display_id,"),
         ("a recovery uses the mode that Windows keeps in its registry",
          r"return ApplyNative\(displays, change, pixel_size, true, false\);"),
         ("the pixels of an exact size reach the check and the display",
