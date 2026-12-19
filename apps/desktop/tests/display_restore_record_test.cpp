@@ -441,6 +441,21 @@ bool Examples() {
     ok &= Expect(late({1280, 720}, rollback), "the second late change was refused");
     display.current = {1280, 720};
     ok &= Expect(rollback() && display.current == matched && !app.Empty(), "a late change was undone past the mode before it");
+    // Windows nhận lệnh mà màn hình chưa đổi: vẫn là thất bại, nhưng chưa được trả hay quên chế độ gốc, vì lần
+    // đổi ấy còn có thể tới sau.
+    RecordedDisplayRestoration waiting;
+    std::string saved;
+    waiting.Load("", [&](const std::string& text) { saved = text; return true; });
+    int restores = 0;
+    const auto unseen = [&](std::optional<bool> result) {
+      return waiting.Apply(display.CurrentPreference(), {1280, 720}, std::nullopt,
+                           [&] { return DisplayResolutionRestoration::Restore([&] { return ++restores > 0; }); },
+                           [result] { return result; });
+    };
+    ok &= Expect(!unseen(std::nullopt) && restores == 0 && !waiting.Empty() && saved.find("sample-monitor") != std::string::npos,
+                 "the original mode was dropped while a change could still arrive");
+    ok &= Expect(waiting.RestoreAll() && restores == 1 && waiting.Empty(), "a change that never showed up was not undone");
+    ok &= Expect(!unseen(false) && restores == 2 && waiting.Empty(), "a refused change was not undone at once");
     // Viewer cuối cùng rời đi trong lúc chờ: chế độ gốc đã được trả, quay lui lúc này là kẹt ở chế độ của phiên.
     ok &= Expect(late({1280, 720}, rollback) && app.RestoreAll() && display.current == original, "the host was not restored");
     ok &= Expect(!rollback() && display.current == original, "a late undo replaced the original mode");
@@ -534,8 +549,8 @@ bool Placements(uint64_t seed) {
             for (const auto& other : names)
               if (rng.Range(0, 1)) desktop[other] = somewhere();
           return changes;
-        }, late);
-        settling = changes && late;
+        }, [&] { return late; });
+        settling = late;
         ok &= Expect(result == changes, "lost the result of a change");
         note_places();
         if (rng.Range(0, 2) == 0) {
@@ -554,6 +569,7 @@ DEVMODEW fake_current, fake_registry;
 std::vector<DEVMODEW> fake_modes;
 int fake_resets = 0, fake_mode_changes = 0;
 bool fake_refuses_reset = false, fake_refuses_modes = false, fake_settles_late = false;
+std::vector<DEVMODEW> fake_pending;  // lệnh đã nhận mà chưa có hiệu lực, theo đúng thứ tự gửi
 
 DEVMODEW Mode(int width, int height, int frequency) {
   DEVMODEW mode{};
@@ -574,7 +590,8 @@ BOOL WINAPI FakeEnumerate(LPCWSTR, DWORD index, DEVMODEW* mode) {
 
 LONG WINAPI FakeChange(LPCWSTR, DEVMODEW* mode, HWND, DWORD flags, LPVOID) {
   if (flags == CDS_TEST) return fake_refuses_modes ? DISP_CHANGE_BADMODE : DISP_CHANGE_SUCCESSFUL;
-  if (flags != 0) return DISP_CHANGE_BADFLAGS;  // ghi registry là giữ lựa chọn của một phiên mãi mãi
+  // Ghi registry là giữ lựa chọn của một phiên mãi mãi.
+  if (flags != 0 && flags != CDS_RESET) return DISP_CHANGE_BADFLAGS;
   if (!mode) {
     ++fake_resets;
     if (fake_refuses_reset) return DISP_CHANGE_FAILED;
@@ -583,9 +600,16 @@ LONG WINAPI FakeChange(LPCWSTR, DEVMODEW* mode, HWND, DWORD flags, LPVOID) {
   }
   ++fake_mode_changes;
   if (fake_refuses_modes) return DISP_CHANGE_FAILED;
-  if (fake_settles_late) return DISP_CHANGE_SUCCESSFUL;
+  // Không có CDS_RESET thì Windows bỏ qua lệnh về đúng chế độ mà màn hình đang báo.
+  if (flags == 0 && SameWindowsResolutionMode(fake_current, *mode)) return DISP_CHANGE_SUCCESSFUL;
+  if (fake_settles_late) return fake_pending.push_back(*mode), DISP_CHANGE_SUCCESSFUL;
   fake_current = *mode;
   return DISP_CHANGE_SUCCESSFUL;
+}
+
+void LandFakeChanges() {
+  for (const auto& mode : fake_pending) fake_current = mode;
+  fake_pending.clear();
 }
 
 bool WindowsRecovery() {
@@ -621,7 +645,8 @@ bool WindowsRecovery() {
     fake_refuses_modes = false;
     fake_current = Mode(1280, 720, 60);
     fake_current.dmPosition = {-1280, 0};
-    ok &= Expect(RestoreWindowsResolutionMode(L"sample", first, chosen, api) && at(2560, 1440) &&
+    LateDisplayModes late;
+    ok &= Expect(RestoreWindowsResolutionMode(L"sample", "sample", first, chosen, late, api) && at(2560, 1440) &&
                      fake_current.dmDisplayFrequency == 144 && fake_current.dmPosition.x == (chosen ? 0 : 2560) &&
                      fake_current.dmPosition.y == (chosen ? 1080 : 0),
                  chosen ? "Windows did not put a display back where its owner had moved it"
@@ -632,10 +657,26 @@ bool WindowsRecovery() {
     const auto before = fake_current;
     fake_settles_late = true;
     fake_mode_changes = 0;
-    const bool accepted = ApplyWindowsResolutionMode(L"sample", {1920, 1080}, api, {}, deferred);
-    fake_settles_late = false;
-    ok &= Expect(accepted == deferred && fake_mode_changes == (deferred ? 1 : 2) && SameWindowsResolutionMode(fake_current, before),
+    bool unseen = false;
+    const bool accepted = ApplyWindowsResolutionMode(L"sample", {1920, 1080}, api, {}, deferred, &unseen);
+    ok &= Expect(unseen && accepted == deferred && fake_mode_changes == (deferred ? 1 : 2) &&
+                     SameWindowsResolutionMode(fake_current, before),
                  deferred ? "Windows undid a change that was still settling" : "Windows reported a mode that never appeared");
+    // Viewer cuối rời đi đúng lúc này: màn hình còn báo chế độ gốc, nhưng lần đổi kia vẫn sẽ tới.
+    using namespace std::chrono_literals;
+    const LateDisplayModes::Clock::time_point start{};
+    LateDisplayModes late;
+    late.Sent("sample", {1920, 1080});
+    const auto restore = [&](std::chrono::milliseconds after) {
+      return RestoreWindowsResolutionMode(L"sample", "sample", before, {}, late, api, start + after);
+    };
+    fake_mode_changes = 0;
+    ok &= Expect(!restore(0ms) && !restore(1000ms) && fake_mode_changes == 1,
+                 "Windows was not sent back exactly once while a change was still on its way");
+    LandFakeChanges();
+    fake_settles_late = false;
+    ok &= Expect(restore(1500ms) && !late.Any() && fake_mode_changes == 1 && SameWindowsResolutionMode(fake_current, before),
+                 "Windows stayed in the mode of a viewer who had left");
   }
   const auto position = LocateWindowsDisplay(api)(L"sample");
   ok &= Expect(position && *position == DisplayPosition{0, 1080}, "Windows reported another position");

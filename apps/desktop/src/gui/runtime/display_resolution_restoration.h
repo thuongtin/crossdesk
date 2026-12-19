@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -32,6 +33,8 @@ public:
   // A live Windows change can need several application ticks to verify.
   // Retain both the session baseline and the immediately preceding mode
   // until the caller commits the change or runs its rollback.
+  // change() trả về nullopt khi hệ điều hành đã nhận lệnh mà màn hình chưa đổi: vẫn là thất bại, nhưng lần đổi
+  // có thể tới sau nên chế độ gốc được giữ cho lần trả kế tiếp.
   template <typename Capture, typename Change>
   bool Apply(const std::string &key, Capture capture, Change change,
              Restore *rollback = nullptr) {
@@ -41,7 +44,8 @@ public:
         *rollback = capture();
         if (!*rollback) return false;
       }
-      const bool accepted = change();
+      const std::optional<bool> result = change();
+      const bool accepted = result.value_or(false);
       if (accepted && !rollback) Commit(key);
       return accepted;
     }
@@ -54,9 +58,10 @@ public:
     // Save before changing anything, including a failed change whose native
     // rollback might fail. Subsequent requests never replace this baseline.
     originals_.emplace(key, std::move(restore));
-    const bool accepted = change();
-    if (!accepted) RestoreOriginal(key);
-    else if (rollback) *rollback = [this, key] { return RestoreOriginal(key); };
+    const std::optional<bool> result = change();
+    const bool accepted = result.value_or(false);
+    if (result == false) RestoreOriginal(key);
+    else if (accepted && rollback) *rollback = [this, key] { return RestoreOriginal(key); };
     return accepted;
   }
 

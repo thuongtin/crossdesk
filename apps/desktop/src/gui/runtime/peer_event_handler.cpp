@@ -509,8 +509,9 @@ void PeerEventHandler::ProcessConnectionStatus(MiniRtcConnectionStatus status,
       if (runtime->ForgetControllerTrust(remote_id, handler) && runtime->wake_)
         runtime->wake_->OnPeerGone(wake::PeerRole::kController, remote_id, handler);
       std::lock_guard lock(runtime->display_resolution_commands_mutex_);
+      // Lệnh đã gửi tới màn hình thì phải ở lại hàng đợi để được quay lui.
       std::erase_if(runtime->display_resolution_commands_, [&](const auto& request) {
-        return request.remote_id == remote_id;
+        return request.remote_id == remote_id && !request.next_check;
       });
       runtime->initial_display_resolutions_.erase(remote_id);
     }

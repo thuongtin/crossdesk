@@ -21,6 +21,7 @@
 #include "display_label.h"
 #include "display_placement.h"
 #include "display_mode_record.h"
+#include "late_display_modes.h"
 #include "rd_log.h"
 #include <display_resolution.h>
 
@@ -85,11 +86,13 @@ WindowsResolutionModes(const wchar_t *device, const DEVMODEW &current,
   return result;
 }
 
+// unseen: Windows đã nhận lệnh mà màn hình chưa ở chế độ đó, nên nó vẫn có thể đổi sau khi hàm này trả về.
 inline bool ApplyWindowsResolutionMode(const wchar_t *device,
                                        DisplayResolution requested,
                                        const WindowsResolutionApi &api = {},
                                        const BeforeDisplayModeChange &before = {},
-                                       bool defer_verification = false) {
+                                       bool defer_verification = false,
+                                       bool *unseen = nullptr) {
   const auto label = GetDisplayLabel(device);
   if (!ValidDisplayResolution(requested))
     return false;
@@ -130,6 +133,7 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
     const LONG result = api.change(device, &mode, nullptr, 0, nullptr);
     LOG_INFO("Display resolution: {} ChangeDisplaySettingsExW result={}", label, result);
     if (result != DISP_CHANGE_SUCCESSFUL) return false;
+    if (unseen) *unseen = true;
     // Live requests verify against the actual snapshot used for the reply.
     // Startup preferences still use the synchronous path and its own retry loop.
     if (defer_verification) return true;
@@ -137,8 +141,10 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
     applied.dmSize = sizeof(applied);
     if (api.enumerate(device, ENUM_CURRENT_SETTINGS, &applied) &&
         applied.dmPelsWidth == requested.width &&
-        applied.dmPelsHeight == requested.height)
+        applied.dmPelsHeight == requested.height) {
+      if (unseen) *unseen = false;
       return true;
+    }
     const LONG rollback = api.change(device, &current, nullptr, 0, nullptr);
     LOG_WARN("Display resolution: {} verification failed, read {}x{}@{}, rollback={}",
              label, applied.dmPelsWidth, applied.dmPelsHeight, applied.dmDisplayFrequency, rollback);
@@ -231,6 +237,12 @@ inline DisplayPlacements &WindowsDisplayPlacements() {
   return placements;
 }
 
+// Những lần đổi đã gửi mà chưa thấy có hiệu lực. Cũng chỉ dùng khi đang giữ khoá đổi chế độ của host.
+inline LateDisplayModes &WindowsLateModes() {
+  static LateDisplayModes late;
+  return late;
+}
+
 inline DisplayPlacements::Locate
 LocateWindowsDisplay(const WindowsResolutionApi &api = {}) {
   return [api](const std::wstring &device) -> std::optional<DisplayPosition> {
@@ -242,33 +254,40 @@ LocateWindowsDisplay(const WindowsResolutionApi &api = {}) {
   };
 }
 
+// Trả về true khi màn hình chắc chắn đã về chế độ gốc, kể cả khi còn một lần đổi chưa thấy có hiệu lực.
 // chosen: chỗ mà người ngồi ở host đã tự xếp màn hình này vào, thay cho vị trí gốc.
-inline bool RestoreWindowsResolutionMode(const wchar_t *device,
-                                         const DEVMODEW &original,
-                                         std::optional<DisplayPosition> chosen,
-                                         const WindowsResolutionApi &api = {}) {
+inline bool RestoreWindowsResolutionMode(
+    const wchar_t *device, const std::string &key, const DEVMODEW &original,
+    std::optional<DisplayPosition> chosen, LateDisplayModes &late,
+    const WindowsResolutionApi &api = {},
+    LateDisplayModes::Clock::time_point now = LateDisplayModes::Clock::now()) {
   DEVMODEW current{};
   current.dmSize = sizeof(current);
   if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &current)) return false;
-  if (SameWindowsResolutionMode(current, original)) return true;
-  auto mode = original;
-  if (chosen) mode.dmPosition = {chosen->x, chosen->y};
-  const LONG test = api.change(device, &mode, nullptr, CDS_TEST, nullptr);
-  if (test != DISP_CHANGE_SUCCESSFUL) {
-    LOG_WARN("Display resolution: {} restore {}x{}@{} CDS_TEST={}", GetDisplayLabel(device),
-             mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, test);
-    return false;
-  }
-  const LONG result = api.change(device, &mode, nullptr, 0, nullptr);
-  LOG_INFO("Display resolution: {} restore {}x{}@{} result={}", GetDisplayLabel(device),
-           mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, result);
-  if (result != DISP_CHANGE_SUCCESSFUL) return false;
-  if (api.enumerate(device, ENUM_CURRENT_SETTINGS, &current) &&
-      SameWindowsResolutionMode(current, original))
-    return true;
-  LOG_WARN("Display resolution: {} restore verification failed, read {}x{}@{}",
-           GetDisplayLabel(device), current.dmPelsWidth, current.dmPelsHeight,
-           current.dmDisplayFrequency);
+  const auto at_original = [&] {
+    return api.enumerate(device, ENUM_CURRENT_SETTINGS, &current) &&
+           SameWindowsResolutionMode(current, original);
+  };
+  const auto send = [&](bool reset) {
+    auto mode = original;
+    if (chosen) mode.dmPosition = {chosen->x, chosen->y};
+    const LONG test = api.change(device, &mode, nullptr, CDS_TEST, nullptr);
+    if (test != DISP_CHANGE_SUCCESSFUL) {
+      LOG_WARN("Display resolution: {} restore {}x{}@{} CDS_TEST={}", GetDisplayLabel(device),
+               mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, test);
+      return false;
+    }
+    // Windows bỏ qua lệnh về đúng chế độ nó đang báo, trừ khi có CDS_RESET.
+    const LONG result = api.change(device, &mode, nullptr, reset ? CDS_RESET : 0, nullptr);
+    LOG_INFO("Display resolution: {} restore {}x{}@{} reset={} result={}", GetDisplayLabel(device),
+             mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, reset, result);
+    return result == DISP_CHANGE_SUCCESSFUL;
+  };
+  if (late.Restore(key, WindowsModeSignature(original), now, at_original, send)) return true;
+  if (late.Awaits(key))
+    LOG_INFO("Display resolution: {} restore not settled yet, read {}x{}@{}",
+             GetDisplayLabel(device), current.dmPelsWidth, current.dmPelsHeight,
+             current.dmDisplayFrequency);
   return false;
 }
 
@@ -296,9 +315,10 @@ inline std::function<bool()> CaptureWindowsDisplayResolution(
       return false;
     auto &placements = WindowsDisplayPlacements();
     const bool restored = placements.Around(LocateWindowsDisplay(api), [&] {
-      return RestoreWindowsResolutionMode(device.c_str(), original,
-                                          placements.ChosenByOwner(device), api);
-    });
+      return RestoreWindowsResolutionMode(device.c_str(), key, original,
+                                          placements.ChosenByOwner(device),
+                                          WindowsLateModes(), api);
+    }, [] { return WindowsLateModes().Any(); });
     if (restored && baseline) placements.Release(device);
     return restored;
   };
@@ -348,14 +368,20 @@ ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
              change.request_id, change.display_id);
     return false;
   }
+  auto &late = WindowsLateModes();
   return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {
-    return recover ? RecoverWindowsResolutionMode(device.c_str(), change.resolution)
-                   : ApplyWindowsResolutionMode(device.c_str(), change.resolution, {},
-                                                [&](const DisplayModeRecord &) {
-                                                  return WindowsResolutionDeviceKey(device, key) &&
-                                                         key == change.display_key;
-                                                }, defer_verification);
-  }, defer_verification);
+    if (recover) return RecoverWindowsResolutionMode(device.c_str(), change.resolution);
+    bool unseen = false;
+    const bool applied = ApplyWindowsResolutionMode(
+        device.c_str(), change.resolution, {},
+        [&](const DisplayModeRecord &) {
+          return WindowsResolutionDeviceKey(device, key) && key == change.display_key;
+        },
+        defer_verification, &unseen);
+    if (unseen) late.Sent(change.display_key, change.resolution);
+    else if (applied) late.Confirm(change.display_key, change.resolution);
+    return applied;
+  }, [&] { return late.Any(); });
 }
 
 } // namespace crossdesk

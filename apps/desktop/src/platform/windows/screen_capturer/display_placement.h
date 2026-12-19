@@ -30,10 +30,10 @@ class DisplayPlacements {
   void Release(const std::wstring& device) { held_.erase(device); }
 
   // Bọc quanh mọi lần ứng dụng đổi chế độ, vì đổi một màn hình có thể dời cả những màn hình khác.
-  // settles_later: Windows nhận lệnh rồi mới đổi xong sau đó, nên chỗ lệch thấy được từ lúc này tới lần Settle
-  // hoặc Around kế tiếp là do Windows dời, không phải do người ngồi ở host xếp.
+  // settles_later, hỏi sau khi đổi: còn lệnh mà Windows đã nhận nhưng chưa đổi xong không. Còn thì chỗ lệch thấy
+  // được từ lúc này tới lần Settle hoặc Around kế tiếp là do Windows dời, không phải do người ngồi ở host xếp.
   template <typename Change>
-  bool Around(const Locate& locate, Change change, bool settles_later = false) {
+  bool Around(const Locate& locate, Change change, const std::function<bool()>& settles_later = {}) {
     if (settling_) {
       Settle(locate);
     } else {
@@ -44,7 +44,7 @@ class DisplayPlacements {
     }
     const bool changed = change();
     Settle(locate);
-    settling_ = changed && settles_later;
+    settling_ = settles_later && settles_later();
     return changed;
   }
 

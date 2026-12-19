@@ -578,6 +578,7 @@ class GuiRuntime : protected gui_detail::GuiState {
     std::vector<DisplayResolutionInfo> before{};  // các màn hình ngay trước khi đổi
 #ifdef _WIN32
     uint64_t verify_until = 0;
+    uint64_t undo_until = 0;  // khác 0: đang quay lui, và chỉ còn chờ việc đó xong
     DisplayResolutionRestoration::Restore rollback;
 #endif
   };
@@ -588,7 +589,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool AwaitsDisplayVerification();
 #ifdef _WIN32
   bool VerifyWindowsDisplayResolution(PendingDisplayResolution& command, RemoteAction& reply);
-  void UndoAbandonedResolution(const PendingDisplayResolution& command);
+  void UndoDisplayResolution(PendingDisplayResolution command);
 #endif
   static constexpr size_t kMaxDisplayResolutionCommands = 32;
   std::mutex display_resolution_commands_mutex_;

@@ -24,6 +24,8 @@ PEER_EVENTS = f"{APP}/gui/runtime/peer_event_handler.cpp"
 RESOLUTION_STATE = f"{APP}/gui/runtime/display_resolution_state.h"
 RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 PLACEMENT = f"{CAPTURE}/display_placement.h"
+LATE_MODES = f"{CAPTURE}/late_display_modes.h"
+RESTORATION = f"{APP}/gui/runtime/display_resolution_restoration.h"
 RESOLUTION_WIN = f"{CAPTURE}/display_resolution_win.h"
 RESOLUTION_MAC = f"{APP}/platform/macos/screen_capturer/display_resolution_mac.h"
 SETTINGS_STORE = f"{APP}/gui/features/settings/remote_display_settings_store.cpp"
@@ -426,7 +428,7 @@ SCENARIOS = [
               "      if (const auto position = locate(device)) {\n        held.left = *position;\n"
               "        if (held.chosen) held.chosen = position;\n      }\n")], None),
     ("cpp/display_restore_record_test", 25, "late shift of Windows taken for a choice of the owner",
-     [replace(PLACEMENT, "    settling_ = changed && settles_later;\n", "")], None),
+     [replace(PLACEMENT, "    settling_ = settles_later && settles_later();\n", "")], None),
     ("cpp/display_restore_record_test", 25, "place chosen by the owner forgotten by a second change of the session",
      [replace(PLACEMENT, "held_.try_emplace(device, Held{position, std::nullopt}).second;",
               "held_.insert_or_assign(device, Held{position, std::nullopt}).second;")], None),
@@ -445,6 +447,26 @@ SCENARIOS = [
     ("cpp/display_restore_record_test", 25, "record of a dead run that hides the mode picked since then",
      [replace(RESTORE_RECORD, "(before.resolution == found->original.resolution || !Includes(found->ours, before.resolution))",
               "before.resolution == found->original.resolution")], None),
+    ("cpp/display_restore_record_test", 25, "original mode dropped while a change can still arrive",
+     [replace(RESTORATION, "    if (result == false) RestoreOriginal(key);\n", "    if (!accepted) RestoreOriginal(key);\n")],
+     None),
+    ("cpp/late_display_modes_test", 25, "host counted as restored while a change is on its way (before this fix)",
+     [replace(LATE_MODES, "    if (found == late_.end()) {\n      if (at_target()) return true;\n",
+              "    if (at_target()) return true;\n    if (found == late_.end()) {\n")], None),
+    ("cpp/late_display_modes_test", 25, "way back that Windows ignores because it still reports the original mode",
+     [replace(LATE_MODES, "    if (send(!sent_back))", "    if (send(false))")], None),
+    ("cpp/late_display_modes_test", 25, "way back counted as done before the late change had time to arrive",
+     [replace(LATE_MODES, "      if (now - late.sent_back < kSettleTime) return false;\n", "")], None),
+    ("cpp/late_display_modes_test", 25, "way back to one mode taken for a way back to another",
+     [replace(LATE_MODES, "late.way_back == target;", "late.way_back.has_value();")], None),
+    ("cpp/late_display_modes_test", 25, "change confirmed by the mode from before it",
+     [replace(LATE_MODES, "found == late_.end() || !(found->second.awaited == size)", "found == late_.end()")], None),
+    ("cpp/late_display_modes_test", 25, "change confirmed while an earlier one is still on its way",
+     [replace(LATE_MODES, "    if (late.way_back || !(late.awaited == size)) late.awaited.reset();\n",
+              "    late.awaited = size;\n")], None),
+    ("cpp/late_display_modes_test", 25, "remembered mode sent back on every try of a slow driver",
+     [replace(RESTORATION, "    if (result == false) RestoreOriginal(key);\n", "    if (!accepted) RestoreOriginal(key);\n")],
+     None),
     ("match-screen-wiring", 25, "match my screen that never runs",
      [replace(GUI_APPLICATION, "  SyncMatchScreen(view);\n\n  SyncStreamCursor(view);\n",
               "  SyncStreamCursor(view);\n")], None),
@@ -477,18 +499,37 @@ SCENARIOS = [
      [replace(RESOLUTION_RUNTIME, "  if (!AwaitsDisplayVerification()) ReturnMatchedDisplays();\n",
               "  ReturnMatchedDisplays();\n")], None),
     ("match-screen-wiring", 25, "display left in the window size of a viewer that left before it settled",
-     [replace(RESOLUTION_RUNTIME, "#ifdef _WIN32\n      UndoAbandonedResolution(command);\n#endif\n", "")], None),
+     [replace(RESOLUTION_RUNTIME, "      if (command.change.reason == DisplayResolutionReason::kFitWindow) "
+              "UndoDisplayResolution(command);\n", "")], None),
     ("match-screen-wiring", 25, "late Windows mode whose shift is never recorded as made by Windows",
-     [replace(RESOLUTION_RUNTIME, "      SettleNative();\n", "")], None),
+     [replace(RESOLUTION_RUNTIME, "      SettleNative(change);\n", "")], None),
+    ("match-screen-wiring", 25, "remembered mode that showed up on a later try but stays awaited",
+     [replace(RESOLUTION_RUNTIME, "    std::lock_guard lock(native_display_resolution_mutex);\n    SettleNative(change);\n",
+              "")], None),
+    ("match-screen-wiring", 25, "late Windows change reported as a plain failure",
+     [replace(RESOLUTION_RUNTIME, "        if (AwaitsNative(change.display_key)) return std::nullopt;\n", "")], None),
+    ("match-screen-wiring", 25, "undo that gives up while the late change is still on its way",
+     [replace(RESOLUTION_RUNTIME, "  display_resolution_commands_.push_front(std::move(command));\n}\n", "}\n")], None),
+    ("match-screen-wiring", 25, "change on its way forgotten when its viewer disconnects",
+     [replace(PEER_EVENTS, "request.remote_id == remote_id && !request.next_check;", "request.remote_id == remote_id;")],
+     None),
+    ("match-screen-wiring", 25, "late Windows change that nobody remembers",
+     [replace(RESOLUTION_WIN, "    if (unseen) late.Sent(change.display_key, change.resolution);\n    else if (applied)",
+              "    if (applied)")], None),
+    ("match-screen-wiring", 25, "way back that Windows drops for the mode it still reports",
+     [replace(RESOLUTION_WIN, "reset ? CDS_RESET : 0", "0")], None),
     ("match-screen-wiring", 25, "Windows mode remembered before it showed up",
      [replace(RESOLUTION_RUNTIME, "  command.verify_until = SDL_GetTicks() + kVerificationTimeoutMs;\n",
               "  command.verify_until = SDL_GetTicks() + kVerificationTimeoutMs;\n"
               "  RememberControllerResolution(command, QueryHostDisplayResolutions());\n"),
       replace(RESOLUTION_RUNTIME, "    RememberControllerResolution(command, displays);\n", "")], None),
     ("match-screen-wiring", 25, "Windows change that settles later without telling the placements",
-     [replace(RESOLUTION_WIN, "  }, defer_verification);\n}\n", "  });\n}\n")], None),
+     [replace(RESOLUTION_WIN, "  }, [&] { return late.Any(); });\n}\n", "  });\n}\n")], None),
+    ("match-screen-wiring", 25, "way back that settles later without telling the placements",
+     [replace(RESOLUTION_WIN, "    }, [] { return WindowsLateModes().Any(); });\n", "    });\n")], None),
     ("match-screen-wiring", 25, "startup mode on Windows that nobody verifies",
-     [replace(RESOLUTION_RUNTIME, "pixel_size, false, rollback != nullptr);", "pixel_size, false, true);")], None),
+     [replace(RESOLUTION_RUNTIME, "pixel_size, false, rollback != nullptr)) return true;",
+              "pixel_size, false, true)) return true;")], None),
     ("match-screen-wiring", 25, "claim that survives the connection of its viewer",
      [replace(RESOLUTION_RUNTIME, "    return source && source->IsActive() && source == ControllerEvents(id) && "
               "IsAuthorizedController(id);\n  };\n  matched", "    return bool(source);\n  };\n  matched")], None),
@@ -512,21 +553,23 @@ SCENARIOS = [
      [replace(RESOLUTION_RUNTIME, "  const bool applied = display_resolution_restoration_.Apply(\n"
               "      selected->CurrentPreference(), change.resolution, pixel_size,\n"
               "      [&] { return CaptureNative(displays, change); },\n"
-              "      [&] {\n        attempted = true;\n"
-              "        return ApplyNative(displays, change, pixel_size, false, rollback != nullptr);\n      },\n"
+              "      [&]() -> std::optional<bool> {\n        attempted = true;\n"
+              "        if (ApplyNative(displays, change, pixel_size, false, rollback != nullptr)) return true;\n"
+              "        if (AwaitsNative(change.display_key)) return std::nullopt;\n        return false;\n      },\n"
               "      rollback);\n",
               "  const bool applied = ApplyNative(displays, change, pixel_size, false, rollback != nullptr);\n")], None),
     ("match-screen-wiring", 25, "click on a tab that is not told to the matcher",
      [replace(GUI_APPLICATION, "    view.session->screen_matcher_.Pick();\n", "")], None),
     ("match-screen-wiring", 25, "old position of a Windows display replayed over the choice of its owner",
-     [replace(RESOLUTION_WIN, "placements.ChosenByOwner(device), api);", "std::nullopt, api);")], None),
+     [replace(RESOLUTION_WIN, "                                          placements.ChosenByOwner(device),\n",
+              "                                          std::nullopt,\n")], None),
     ("match-screen-wiring", 25, "refresh rate that the host does not read from Windows",
      [replace(RESOLUTION_WIN, "    info.refresh_rate = current.dmDisplayFrequency;\n", "")], None),
     ("match-screen-wiring", 25, "refresh rate of the headless Mac display taken for a choice of its owner",
      [replace(RESOLUTION_MAC, "    if (displays[index].name != kCrossDeskVirtualDisplayName)\n  ", "")], None),
     ("match-screen-wiring", 25, "shift by Windows that counts as a choice of the owner",
      [replace(RESOLUTION_WIN, "  return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {\n"
-              "    return recover ?", "  return ([&] {\n    return recover ?")], None),
+              "    if (recover)", "  return ([&] {\n    if (recover)")], None),
     ("match-screen-wiring", 25, "real monitor offered as a display that takes any size",
      [replace(HEADLESS_RESOLUTION, "MacHeadlessDisplay::CustomLimit(MacDisplayOf(displays, {info.display_id, "
               "info.display_key}));", "virtual_display::kLimit;")], None),

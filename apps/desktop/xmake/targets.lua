@@ -337,6 +337,15 @@ function setup_targets()
         end
         add_files("apps/desktop/tests/display_restore_record_test.cpp")
 
+    target("late_display_modes_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_deps("crossdesk_wire", "display_resolution_restoration", "rd_log", "private_file")
+        add_includedirs("apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui",
+            "apps/desktop/src/platform/windows/screen_capturer", "apps/desktop/tests")
+        add_files("apps/desktop/tests/late_display_modes_test.cpp")
+
     target("diagnostic_sources_test")
         set_kind("binary")
         set_languages("c++20")
