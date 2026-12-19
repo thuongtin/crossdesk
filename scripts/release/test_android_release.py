@@ -378,6 +378,16 @@ class InstallScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("<device>: INSTALL_FAILED_USER_RESTRICTED", result.stdout)
 
+    def test_unconfirmed_install_says_what_to_do_on_the_device(self):
+        for error, expected in (("INSTALL_FAILED_USER_RESTRICTED: Install canceled by user", True),
+                                ("INSTALL_FAILED_INSUFFICIENT_STORAGE", False)):
+            with self.subTest(error=error):
+                self.state["install_error"] = error
+                result, _ = self.install()
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual("Unlock the device" in result.stdout, expected, result.stdout)
+                self.assertEqual("adb install failed" in result.stdout, not expected, result.stdout)
+
     def test_detects_an_app_that_does_not_stay_alive(self):
         for pids, message in (([""], "did not start"), (["100", "100", ""], "stopped or restarted"),
                               (["100", "101"], "stopped or restarted")):
