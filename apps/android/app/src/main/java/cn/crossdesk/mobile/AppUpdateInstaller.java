@@ -199,7 +199,9 @@ final class AppUpdateInstaller {
                 connection.setConnectTimeout(5000);
                 connection.setReadTimeout(10000);
                 connection.setUseCaches(false);
-                connection.setInstanceFollowRedirects(false);
+                // GitHub trả asset release qua một lần chuyển hướng. HttpsURLConnection không theo
+                // chuyển hướng sang http, và tệp tải về vẫn phải khớp size, SHA-256 và chữ ký.
+                connection.setInstanceFollowRedirects(true);
                 if (connection.getResponseCode() != 200) throw new IOException("Unexpected update HTTP status");
                 long length = connection.getContentLengthLong();
                 if (length != -1 && length != release.size()) return false;

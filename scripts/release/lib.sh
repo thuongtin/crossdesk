@@ -20,7 +20,13 @@ LINUX_BUILD_IMAGE_TAG="buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmak
 LINUX_BUILD_IMAGE_DIGEST="sha256:ff9ca3bed9d8b1747c28452f447252c5ae76a1d101f37f976bbc51c776657d46"
 
 MACOS_DEPLOYMENT_TARGET="13.0"
-ALL_PLATFORMS="macos windows linux"
+ALL_PLATFORMS="macos windows linux android"
+
+# APK Android ký bằng một keystore riêng của fork, nằm ngoài repo (docs/RELEASE.md, mục 2.6). Đây là
+# SHA-256 của certificate công khai. Đổi khoá thì mọi máy đã cài phải gỡ app và mất dữ liệu.
+FORK_ANDROID_CERT_SHA256="cb49c163966ac32d8d2e5a67442f6cfd2dde3899d582765aee51cd24cd5b5a38"
+ANDROID_PACKAGE="cn.crossdesk.mobile"
+ANDROID_BUILD_TOOLS_VERSION="36.0.0"
 
 log() {
     printf '[release %s] %s\n' "$(date +%H:%M:%S)" "$*" >&2
@@ -63,6 +69,7 @@ asset_name() {
         windows) echo "crossdesk-win-x64-${version}.exe" ;;
         linux) echo "crossdesk-linux-amd64-${version}.deb" ;;
         linux-virtual-desktop) echo "crossdesk-virtual-desktop-xfce-linux-amd64-${version}.deb" ;;
+        android) echo "crossdesk-android-arm64-${version}.apk" ;;
         *) die "Unknown asset platform: $platform" ;;
     esac
 }
@@ -77,6 +84,7 @@ platform_assets() {
             asset_name linux "$version"
             asset_name linux-virtual-desktop "$version"
             ;;
+        android) asset_name android "$version" ;;
         *) die "Unknown platform: $platform" ;;
     esac
 }
@@ -93,6 +101,27 @@ load_release_config() {
         set +a
         log "Loaded release config: $config"
     fi
+}
+
+# Đặt ANDROID_HOME, JAVA_HOME và ANDROID_BUILD_TOOLS cho script build, cài và gate của APK. JDK lấy từ
+# Homebrew vì /usr/bin/java của macOS chỉ là stub mở hộp thoại khi máy chưa cài Java.
+load_android_tools() {
+    export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+    export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"
+    export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION"
+    [[ -x "$JAVA_HOME/bin/java" ]] || die "JDK 21 is missing; set JAVA_HOME or install openjdk@21"
+    local tool
+    for tool in aapt2 apksigner zipalign; do
+        [[ -x "$ANDROID_BUILD_TOOLS/$tool" ]] ||
+            die "Android Build Tools $ANDROID_BUILD_TOOLS_VERSION are missing ($tool); see docs/RELEASE.md, section 2.6"
+    done
+}
+
+# SHA-256 của certificate đã ký một APK, mỗi certificate một dòng, đã sắp xếp. apksigner trả mã lỗi khi
+# chữ ký hỏng, và pipefail của script gọi hàm giữ lại mã đó.
+apk_signers() {
+    "$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$1" </dev/null |
+        sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' | sort
 }
 
 # Chuẩn bị bản clone riêng cho việc build: clone từ fork nếu chưa có, kiểm tra
