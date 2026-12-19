@@ -12,14 +12,14 @@ import javax.net.ssl.HttpsURLConnection;
 /** One check per desktop session. State and completion callbacks run on main. */
 final class RemoteVersionCheck {
     static final String NOTICE = "被控端版本过低，请升级到最新版本。";
-    static final String RELEASE_URL = "https://version.crossdesk.cn/version.json";
+    static final String RELEASE_URL = ForkDefaults.UPDATE_FEED;
     interface Cancellation { void cancel(); }
     interface Fetcher { Cancellation fetch(Consumer<byte[]> completion); }
 
     private final Fetcher fetcher;
     private final Runnable notify;
     private boolean connected, receivedHostInfo, attempted;
-    private String version = "";
+    private String version = "", platform = "";
     private long generation;
     private Cancellation request;
 
@@ -36,6 +36,7 @@ final class RemoteVersionCheck {
         Object value = info.opt("app_version");
         version = value instanceof String && NativeSession.nValidAppVersion((String)value)
                 ? (String)value : "";
+        platform = info.optString("platform", "");
         check();
     }
 
@@ -45,18 +46,19 @@ final class RemoteVersionCheck {
         // iOS treats missing/invalid peer versions as legacy, without a request.
         if (version.isEmpty()) { notify.run(); return; }
         long currentGeneration = generation;
-        String currentVersion = version;
+        String currentVersion = version, currentPlatform = platform;
         request = fetcher.fetch(data -> {
             if (generation != currentGeneration || !connected) return;
             request = null;
-            if (data != null && NativeSession.nHasAppUpdate(currentVersion, data)) notify.run();
+            byte[] release = data == null ? null : ForkDefaults.desktopRelease(data, currentPlatform);
+            if (release != null && NativeSession.nHasAppUpdate(currentVersion, release)) notify.run();
         });
     }
 
     void reset() {
         ++generation;
         connected = receivedHostInfo = attempted = false;
-        version = "";
+        version = platform = "";
         if (request != null) request.cancel();
         request = null;
     }

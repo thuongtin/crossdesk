@@ -1,8 +1,8 @@
-# Phát hành CrossDesk Postcard (macOS, Windows, Linux)
+# Phát hành CrossDesk Postcard (macOS, Windows, Linux, Android)
 
 Tài liệu này mô tả quy trình phát hành lặp lại được cho fork `thuongtin/crossdesk`. Mọi bước
 đều chạy bằng `scripts/release/release.sh` từ một máy Mac Apple Silicon; bản Windows và Linux
-được build trên máy từ xa qua SSH rồi chép về bằng `scp`.
+được build trên máy từ xa qua SSH rồi chép về bằng `scp`, còn APK Android build ngay trên máy Mac.
 
 - Mặc định là **dry-run**: build, ký (nếu đã cấu hình), đóng gói, chạy fork-conformance gate và
   tạo checksum trong `dist/<version>/`. Không tạo tag, release, không sửa feed.
@@ -16,10 +16,14 @@ Tài liệu này mô tả quy trình phát hành lặp lại được cho fork `
 
 | File | Việc làm |
 | --- | --- |
-| `scripts/release/release.sh` | Điểm vào: chọn commit, build song song ba nền tảng, gate, checksum, publish |
+| `scripts/release/release.sh` | Điểm vào: chọn commit, build song song bốn nền tảng, gate, checksum, publish |
 | `scripts/release/build_macos.sh` | Build, ký, notarize và kiểm tra gói `.pkg` ngay trên máy Mac |
 | `scripts/release/build_windows.sh` + `windows/build.ps1` | Build bộ cài NSIS trên máy Windows qua SSH |
 | `scripts/release/build_linux.sh` + `linux/*` | Build hai gói `.deb` trong bubblewrap trên máy Linux qua SSH |
+| `scripts/release/build_android.sh` | Build, ký và kiểm APK arm64-v8a ngay trên máy Mac (xem mục 2.6) |
+| `scripts/release/android_version.py` | Đổi tag thành `versionName` và `versionCode` của APK (xem mục 3) |
+| `scripts/release/install_android.sh` | Cài đè APK lên tablet của chủ máy qua adb (xem bước 6 của mục 4) |
+| `scripts/release/test_android_release.py` | Unit test cho phần Android: phiên bản, gate APK, mục feed và script cài với adb giả |
 | `scripts/release/installed_release_notes.py` | Tách mục `## Changes` của release notes để nhúng vào hộp thoại Release Notes của app |
 | `scripts/release/test_installed_release_notes.py` | Unit test của `installed_release_notes.py` (xem bước 3 của mục 4) |
 | `scripts/release/check_conformance.py` | Fork-conformance gate trên file thực thi trong từng gói |
@@ -38,10 +42,12 @@ Asset của một release `v<VERSION>`:
 | Windows x64 | `crossdesk-win-x64-v<VERSION>.exe` | `windows-x64` |
 | Linux amd64 | `crossdesk-linux-amd64-v<VERSION>.deb` | `linux-amd64` |
 | Linux amd64 (desktop ảo XFCE) | `crossdesk-virtual-desktop-xfce-linux-amd64-v<VERSION>.deb` | `linux-amd64-virtual-desktop-xfce` |
+| Android 8.0+ arm64-v8a | `crossdesk-android-arm64-v<VERSION>.apk` | `android-arm64` |
 | Checksum | `SHA256SUMS.txt` | |
 
 Tên asset và khoá feed phải khớp `ExpectedFilename()` và `PlatformKey()` trong
-`apps/desktop/src/updater/update_core.cpp`, nên Linux dùng `amd64` (không phải `x64`).
+`apps/desktop/src/updater/update_core.cpp`, nên Linux dùng `amd64` (không phải `x64`). Tên APK và khoá
+`android-arm64` phải khớp `apps/android/app/src/main/java/cn/crossdesk/mobile/AppUpdatePackage.java`.
 
 ## 2. Chuẩn bị một lần
 
@@ -156,6 +162,46 @@ dung khoá vào đây. Có thể trỏ tới file khác bằng `CROSSDESK_RELEAS
   (đổi tên hoặc chuyển khoá cũ đi trước), cập nhật `FORK_UPDATE_PUBLIC_KEY`, rồi coi mọi bản đã cài
   như ở trên: phải cài tay một lần. Chủ máy tự quyết định việc sao lưu khoá bí mật ra nơi an toàn.
 
+### 2.6. Android: SDK, thư mục build và khoá ký APK
+
+APK build trên chính máy Mac chạy release. Script dùng các đường dẫn mặc định dưới đây, đổi được trong
+`release.env`.
+
+- JDK 21 (`brew install openjdk@21`) và `xmake` từ 3.1.1.
+- Android SDK ở `~/Library/Android/sdk`. Tải Command-line Tools từ trang chính thức
+  <https://developer.android.com/studio#command-line-tools-only>, so SHA-256 ghi trên trang đó, đặt vào
+  `~/Library/Android/sdk/cmdline-tools/latest` rồi cài đúng các gói cần dùng (khoảng 3,3 GB):
+
+  ```bash
+  export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+  ~/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+  ~/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager \
+    "platforms;android-36.1" "build-tools;36.0.0" "ndk;28.2.13676358" "platform-tools"
+  ```
+
+- Thư mục build `/Users/Shared/crossdesk-android` (`CROSSDESK_RELEASE_ANDROID_DIR`) phải nằm **ngoài thư
+  mục home**. OpenSSL, glib và các chuỗi `__FILE__` nhúng đường dẫn tuyệt đối lúc build vào
+  `libcrossdesk_android.so`, mà NDK không có option đổi đường dẫn như bản desktop. Thư mục này giữ clone
+  của fork, cache xmake và package native, nên lần build sau chỉ mất vài phút; xoá nó thì lần kế build
+  lại toàn bộ phụ thuộc.
+- Khoá ký APK là **một** keystore PKCS12 tự ký dành riêng cho fork:
+  `~/.private_keys/crossdesk-android-release.p12` (alias `crossdesk-release`), mật khẩu ở
+  `~/.private_keys/crossdesk-android-release.password`. Cả hai `chmod 600`, nằm ngoài mọi repo, không
+  in, không chép, không commit. Script chỉ truyền đường dẫn tệp mật khẩu cho `keytool` và `apksigner`.
+- SHA-256 của chứng thư (công khai) nằm ở `FORK_ANDROID_CERT_SHA256` trong `scripts/release/lib.sh`.
+  `build_android.sh` so keystore với giá trị này trước khi build, gate so lại trên APK, và
+  `install_android.sh` so trên cả APK lẫn bản đang cài.
+- `build_android.sh` kiểm máy chủ mặc định và kênh cập nhật trong APK **trước khi ký**
+  (`check_conformance.py --unsigned-apk`). Ref còn mặc định của upstream thì build dừng, kể cả khi
+  dry-run, nên không có APK nào mang chữ ký của fork mà trỏ server khác.
+- **Mọi bản phát hành phải dùng lại đúng keystore này.** Android từ chối cài đè APK ký bằng khoá khác,
+  và gỡ app để cài lại thì mất danh tính thiết bị, mật khẩu và các kết nối đã lưu. Không tạo keystore
+  mới khi tệp cũ còn. Chủ máy tự quyết định việc sao lưu cả hai tệp ra nơi an toàn; mất chúng thì mọi
+  máy đã cài phải gỡ app một lần.
+- APK chính thức của CrossDesk ký bằng khoá của upstream, nên bản của fork không cài đè lên nó được và
+  ngược lại. Vì vậy app của fork chỉ kiểm cập nhật trên feed của fork, không bao giờ mời tải APK của
+  upstream (`ForkDefaults.java`).
+
 ## 3. Quy ước phiên bản
 
 - Tag và tên asset: `v<MAJOR.MINOR.PATCH>-<BUILD>-<YYYYMMDD>`, ví dụ `v1.7.7-3-20261126`.
@@ -173,6 +219,11 @@ dung khoá vào đây. Có thể trỏ tới file khác bằng `CROSSDESK_RELEAS
   mà macOS chỉ đọc thành `1.7.7`, nhỏ hơn `1.7.7003`. `make_release_feed.py` và
   `make_fork_update_manifest.py` kiểm giá trị này; `--publish` dừng trước khi tạo release nếu
   giá trị sai.
+- APK ghi `versionName` là `<MAJOR.MINOR.PATCH>-<BUILD>` (ví dụ `1.7.13-2`) và `versionCode` là
+  `MAJOR*100000000 + MINOR*1000000 + PATCH*1000 + BUILD` (ví dụ `107013002`). Android chỉ cho cài đè khi
+  `versionCode` không giảm, nên giá trị này phải tăng đúng thứ tự của trình cập nhật; `MINOR` và `PATCH`
+  tối đa lần lượt là 99 và 999. `android_version.py` là nơi duy nhất tính hai giá trị này và từ chối số
+  vượt giới hạn; `versionCode` trong `apps/android/gradle.properties` là của upstream và bị ghi đè.
 - Dry-run có thể dùng chữ thay cho ngày, ví dụ `v1.7.7-3-dryrun`; dạng này không bao giờ được
   publish (trình cập nhật chỉ chấp nhận phiên bản gồm chữ số, dấu chấm và gạch ngang).
 
@@ -199,7 +250,7 @@ scripts/release/release.sh v1.7.7-3-20261126
 # Hoặc chỉ một phần: --platforms macos,linux; build commit/nhánh khác: --ref <sha>
 ```
 
-Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
+Bốn nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
 
 - Các asset ở bảng mục 1 và `SHA256SUMS.txt`.
 - `gate/CONFORMANCE.txt`: kết quả fork-conformance gate cho từng file thực thi. Gate kiểm cả chuỗi
@@ -270,6 +321,13 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
   Postcard (xem `docs/UPSTREAM_SYNC.md`). Bản `v1.7.7-2-20261125` đã qua gate strict với khoá cập
   nhật cũ; từ đợt đổi khoá (mục 2.5) gate chạy trên gói đó báo thiếu khoá công khai, đúng như mong
   đợi.
+  - APK có đúng một chứng thư ký là `FORK_ANDROID_CERT_SHA256`, package `cn.crossdesk.mobile`,
+    `versionName` và `versionCode` đúng với tag, chỉ có ABI `arm64-v8a`, không bật debug và không có tệp
+    nào mang thư mục home hay tên tài khoản của máy build. Phần Java (mọi `classes*.dex`) chứa
+    `crossdesk.ecom.io.vn`, đường dẫn feed và trang release của fork, không chứa `api.crossdesk.cn`, hai
+    origin cập nhật hay trang issue của upstream. `libcrossdesk_android.so` được phép chứa
+    `api.crossdesk.cn` vì `mobile_unlock_routes.h` nhận cả hai host là máy chủ biên dịch sẵn; host mặc
+    định của app luôn do Java truyền xuống.
 - `gate/macos-signing.txt`: trạng thái ký (kèm identity còn thiếu), kết quả kiểm Team ID,
   notarize và cách notarize, `CFBundleVersion`, `CFBundleShortVersionString` và kết quả kiểm
   bundle version (kiểm cả bản dry-run, vì hậu tố ngày hay chữ không ảnh hưởng tới giá trị mong
@@ -288,7 +346,7 @@ Ba nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
 - `RELEASE_NOTES.md`: bản sao của `--notes`, hoặc bản nháp theo khuôn các bản Postcard trước khi
   không truyền `--notes`.
 - `INSTALLED_RELEASE_NOTES.md`: mục `## Changes` của `RELEASE_NOTES.md`, được viết trước khi build
-  và nhúng vào app của cả ba nền tảng (bước 3).
+  và nhúng vào app desktop của cả ba nền tảng (bước 3). APK không có hộp thoại Release Notes này.
 
 #### Đường dẫn của máy build
 
@@ -446,6 +504,9 @@ trượt khi thiếu báo cáo, khi báo cáo ghi `skipped`, khi `ok` khác `tru
 phiên bản, nền tảng hay endpoint không khớp bản đang phát hành. Gate dùng mốc chứ không chỉ "TCP mở
 được", vì v1.7.7-7 vẫn bắt tay TLS bình thường mà không bao giờ vào được trạng thái connected.
 
+APK không có bước kiểm này vì máy Mac không chạy được nó; việc vào mạng của app Android được xem trên
+thiết bị thật sau khi cài (bước 6).
+
 Bước kiểm cần mạng tới `crossdesk.ecom.io.vn:9099` từ cả ba máy build. Server sập thì mọi bản build
 đều trượt ở bước này: xác nhận server đã chạy lại rồi build lại, không bỏ qua gate. Server giới hạn
 số lần đăng nhập theo địa chỉ nguồn (120 lần trong 15 phút), nên đừng chạy bước kiểm trong vòng
@@ -518,7 +579,7 @@ GitHub. Bấm link `https://` trong hộp thoại thì mở nó bằng trình du
 
 - Notes phải hoàn chỉnh trước lần build publish. `release.sh` tách mục này bằng
   `installed_release_notes.py` vào `dist/<version>/INSTALLED_RELEASE_NOTES.md` trước khi build và
-  truyền nó cho xmake (`--CROSSDESK_RELEASE_NOTES=<file>`) trên cả ba nền tảng; gate kiểm từng file
+  truyền nó cho xmake (`--CROSSDESK_RELEASE_NOTES=<file>`) trên cả ba nền tảng desktop; gate kiểm từng file
   thực thi chính chứa nguyên văn mục đó.
 - Mục phải có ít nhất một dòng; thiếu mục thì dừng trước khi build. Khi `--publish`, dòng giữ chỗ
   `- TODO` của bản nháp bị từ chối, kể cả khi có khoảng trắng thừa. Dry-run không có `--notes` nhúng bản nháp, nên muốn soát hộp
@@ -623,7 +684,7 @@ scripts/release/release.sh v1.7.7-3-20261126 --publish --notes ~/release-notes/v
 
 `--publish` chỉ chấp nhận `--ref mcp` và làm lần lượt, dừng ngay khi một bước lỗi:
 
-1. Build lại sạch cả ba nền tảng từ đầu `origin/mcp`, nhúng mục `## Changes` của `--notes`.
+1. Build lại sạch cả bốn nền tảng từ đầu `origin/mcp`, nhúng mục `## Changes` của `--notes`.
    macOS bắt buộc ký Developer ID, notarize và staple; thiếu identity, keychain đang khoá hay
    thiếu thông tin notarize thì dừng trước khi build.
 2. Chạy gate ở chế độ nghiêm ngặt và tính `SHA256SUMS.txt`.
@@ -635,7 +696,8 @@ scripts/release/release.sh v1.7.7-3-20261126 --publish --notes ~/release-notes/v
    OpenSSL 3, quyền file khoá (600), phiên bản mới hơn feed đang công bố, kiểm gói macOS
    (`spctl`, `stapler`, `codesign`, `lipo`, `CFBundleVersion`), ký payload
    `{schema, platform, version, filename, url, size, sha256}` cho từng nền tảng rồi tự kiểm lại
-   chữ ký bằng khoá công khai. Mục của nền tảng không build lần này được giữ nguyên.
+   chữ ký bằng khoá công khai. Mục của nền tảng không build lần này được giữ nguyên. Mục
+   `android-arm64` còn có `size` và `sha256` ở cấp ngoài, vì app Android đọc hai trường đó.
 5. Tạo GitHub release dạng **draft** với tiêu đề `CrossDesk Postcard <version>` tại đúng commit,
    tải lên mọi asset và `SHA256SUMS.txt`.
 6. Đọc lại tên và kích thước asset, tải toàn bộ draft về và so SHA-256. Lệch thì dừng, draft được
@@ -679,6 +741,48 @@ ls -l /Library/LaunchDaemons/cn.crossdesk.app.update-helper.plist /Library/Privi
 Binary helper còn mà plist mất thường là do trình dọn dẹp (xem
 [UPDATER.md](UPDATER.md#trình-dọn-dẹp-như-mole)).
 
+### Bước 6: Cài APK lên tablet
+
+Sau mỗi lần phát hành, cài đè bản mới lên Xiaomi Pad Mini của chủ máy bằng một lệnh:
+
+```bash
+scripts/release/install_android.sh v1.7.13-3-20270105
+```
+
+Script lấy APK trong `dist/<version>/`, hoặc tải từ GitHub release của fork khi máy này không có sẵn, so
+với `SHA256SUMS.txt`, rồi kiểm phiên bản và chứng thư của APK. Trên tablet, script kiểm model
+`25079RPDCG`, so chứng thư và `versionCode` của bản đang cài, chạy `adb install -r`, so SHA-256 của APK
+đã cài, mở app và theo dõi 10 giây xem app có dừng hay crash không.
+
+- Đặt địa chỉ tablet một lần trong `release.env` (`CROSSDESK_ANDROID_DEVICE="<host>:<port>"`). Không ghi địa
+  chỉ này vào tệp commit nào; script cũng không in nó. Gỡ lỗi không dây đổi cổng mỗi lần bật lại, khi đó
+  script tự tìm cổng mới (32768-60999) trên đúng host đó. Máy mới phải ghép đôi trước bằng
+  `adb pair <host>:<cổng ghép đôi>`.
+- Script **không bao giờ** gỡ app, xoá dữ liệu hay hạ phiên bản. Khi bản đang cài ký bằng khoá khác, ví dụ
+  APK chính thức của upstream, script dừng với `Signer mismatch` và không đổi gì trên tablet. Gỡ app làm
+  mất danh tính thiết bị và các kết nối đã lưu, nên chỉ chủ máy được quyết định.
+- App còn chạy chưa có nghĩa là đã vào mạng: xem trang chủ của app hiện đã kết nối máy chủ, và **Cài đặt →
+  Máy chủ** hiện máy chủ mặc định `crossdesk.ecom.io.vn:9099`.
+
+### Thêm APK vào release đã công bố
+
+Dùng khi một release đã có sẵn mà thiếu APK, như `v1.7.13-2-20261219`. `publish.sh` từ chối tag đã tồn tại,
+nên thêm bằng tay. Chỉ thêm tệp mới và cập nhật `SHA256SUMS.txt`, không ghi đè asset nào khác:
+
+```bash
+V=v1.7.13-2-20261219
+scripts/release/release.sh "$V" --platforms android
+WORK="$(mktemp -d)"
+gh release download "$V" -R thuongtin/crossdesk -p SHA256SUMS.txt -D "$WORK"
+grep -F " crossdesk-android-arm64-$V.apk" "dist/$V/SHA256SUMS.txt" >>"$WORK/SHA256SUMS.txt"
+gh release upload "$V" "dist/$V/crossdesk-android-arm64-$V.apk" -R thuongtin/crossdesk
+gh release upload "$V" "$WORK/SHA256SUMS.txt" --clobber -R thuongtin/crossdesk
+```
+
+Sau đó tải lại toàn bộ asset và chạy `shasum -a 256 -c SHA256SUMS.txt` như bước 5. Khi APK build từ commit
+mới hơn commit của tag, ghi commit đó vào mô tả release. Feed không đổi theo cách này: app Android chỉ thấy
+mục `android-arm64` từ lần `--publish` kế tiếp, còn trước đó trang About báo không kiểm được cập nhật.
+
 ## 5. Xử lý sự cố
 
 - **Keychain ký đang khoá**: `build_macos.sh` dừng trước khi build và in lệnh
@@ -687,6 +791,11 @@ Binary helper còn mà plist mất thường là do trình dọn dẹp (xem
 - **Notarize trượt**: phản hồi và nhật ký của Apple nằm trong `<CROSSDESK_RELEASE_MACOS_DIR>/notary`.
   Đọc lý do trước khi gửi lại; hay gặp nhất là thiếu Hardened Runtime, thiếu timestamp hoặc có
   binary ad-hoc hay của team khác.
+- **`install_android.sh` không tới được tablet**: kiểm tablet đang bật, Tailscale đang kết nối và Wireless
+  debugging còn bật trong Developer options. `adb devices` phải hiện thiết bị ở trạng thái `device`;
+  `unauthorized` nghĩa là phải chấp nhận khoá của máy Mac trên màn hình tablet.
+- **APK mang đường dẫn máy build**: `CROSSDESK_RELEASE_ANDROID_DIR` hoặc cache xmake từng nằm trong thư mục
+  home. Trỏ lại ra ngoài thư mục home, xoá `xmake/` và `packages/` trong thư mục build rồi build lại.
 - **Build một nền tảng lỗi**: xem `dist/<version>/logs/<platform>.log`. Có thể dry-run lại riêng
   nền tảng đó bằng `--platforms <platform>`. `--publish` luôn build lại cả các nền tảng được chọn.
 - **Đọc lại draft lỗi**: release vẫn là draft (chưa có tag công khai). Kiểm tra rồi xoá bằng
@@ -712,7 +821,8 @@ Binary helper còn mà plist mất thường là do trình dọn dẹp (xem
 
 - Không in, xuất hay chép chứng thư, mật khẩu, token hay khoá bí mật (kể cả file `.p8` và file env
   chứa thông tin notarize). Script chỉ đọc tên identity trong keychain, đọc khoá Ed25519 từ file
-  để ký trong thư mục tạm, và không đọc secret trong keychain hay đổi cấu hình keychain.
+  để ký trong thư mục tạm, và không đọc secret trong keychain hay đổi cấu hình keychain. Keystore và mật
+  khẩu ký APK cũng chỉ được truyền bằng đường dẫn tệp.
 - Output của `codesign -dv`, `security find-identity` và `pkgutil --check-signature` chứa họ tên
   và Team ID: không dán vào repo, issue hay PR.
 - Mọi lệnh `gh` ghi dữ liệu đều có `-R thuongtin/crossdesk`. Không tạo release, PR, issue hay

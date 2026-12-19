@@ -2,7 +2,7 @@
 """Sinh feed cập nhật đã ký cho một release CrossDesk Postcard.
 
 Đọc feed hiện tại của nhánh desktop-updates, ký payload Ed25519 cho từng asset
-desktop trong dist/<version>/ và ghi feed mới ra file chưa tồn tại. Script không
+trong dist/<version>/ và ghi feed mới ra file chưa tồn tại. Script không
 push, không gọi GitHub và không bao giờ in nội dung khoá bí mật.
 """
 
@@ -25,8 +25,9 @@ SPEC = importlib.util.spec_from_file_location(
 SIGNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SIGNER)
 
-# Khoá nền tảng trong feed và tên asset tương ứng; phải khớp PlatformKey() và
-# ExpectedFilename() trong apps/desktop/src/updater/update_core.cpp của fork.
+# Khoá nền tảng trong feed và tên asset tương ứng; với desktop phải khớp PlatformKey() và
+# ExpectedFilename() trong apps/desktop/src/updater/update_core.cpp của fork. Khoá android-arm64 là
+# khoá mà AppUpdatePackage.java đọc; ForkDefaults.java đọc khoá của desktop để so phiên bản máy từ xa.
 PLATFORM_ASSETS = {
     "macos": [("macos-arm64", "crossdesk-macos-arm64-{tag}.pkg")],
     "windows": [("windows-x64", "crossdesk-win-x64-{tag}.exe")],
@@ -34,6 +35,7 @@ PLATFORM_ASSETS = {
         ("linux-amd64", "crossdesk-linux-amd64-{tag}.deb"),
         ("linux-amd64-virtual-desktop-xfce", "crossdesk-virtual-desktop-xfce-linux-amd64-{tag}.deb"),
     ],
+    "android": [("android-arm64", "crossdesk-android-arm64-{tag}.apk")],
 }
 TAG_PATTERN = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-[0-9]{8}")
 
@@ -121,7 +123,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", required=True, type=Path)
     parser.add_argument("--tag", required=True)
-    parser.add_argument("--platforms", default="macos,windows,linux")
+    parser.add_argument("--platforms", default="macos,windows,linux,android")
     parser.add_argument("--notes", required=True, type=Path)
     parser.add_argument("--current", required=True, type=Path)
     parser.add_argument("--public-key", required=True)
@@ -172,6 +174,9 @@ def main():
             verify_signature(signed, args.public_key)
             downloads[key] = {"version": version, "releaseDate": info["releaseDate"],
                               "filename": filename, "url": url, "update": signed}
+            if platform == "android":
+                # AppUpdatePackage.java đọc size và sha256 ở ngoài payload; Android tự kiểm chữ ký APK.
+                downloads[key].update(size=payload["size"], sha256=payload["sha256"])
             print(f"Signed {key}: {filename} size={payload['size']} sha256={payload['sha256']}")
     del private_key
 

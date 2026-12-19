@@ -963,6 +963,9 @@ def run_leak_scanner(root, work, identities, target):
     return result.returncode
 
 
+BUILD_ANDROID = "scripts/release/build_android.sh"
+
+
 @gate("build-path-wiring", 8)
 def gate_build_path_wiring(context):
     root = context.root
@@ -1002,8 +1005,15 @@ def gate_build_path_wiring(context):
         problems.append("scripts/release/build_windows.sh: Windows artefacts are not scanned with the Windows identity")
     if '$configureArgs += "--CROSSDESK_REMAP_BUILD_PATHS=y"' not in read_text(root, "scripts/release/windows/build.ps1"):
         problems.append("scripts/release/windows/build.ps1: xmake is not configured with --CROSSDESK_REMAP_BUILD_PATHS=y")
+    build_android = read_text(root, BUILD_ANDROID)
+    if 'build_path_leaks.py" "$WORK/unpacked"' not in build_android:
+        problems.append(f"{BUILD_ANDROID}: the unpacked APK is not scanned by build_path_leaks.py")
+    # Thư viện native của APK nhúng thẳng đường dẫn package, nên không có cờ remap: cả clone, package và
+    # cache xmake phải nằm ngoài thư mục home.
+    if '[[ "$BUILD_ROOT/" != "$HOME"/* ]]' not in build_android or 'XMAKE_GLOBALDIR="$BUILD_ROOT/xmake"' not in build_android:
+        problems.append(f"{BUILD_ANDROID}: the native build may run inside the home folder of the build account")
     conformance = read_text(root, "scripts/release/check_conformance.py")
-    if '"build_path_leaks.py"' not in conformance or "LEAKS.scan_items(" not in conformance:
+    if 'load_sibling("build_path_leaks")' not in conformance or "LEAKS.scan_items(" not in conformance:
         problems.append("scripts/release/check_conformance.py: the release gate no longer scans for build paths")
     if 'includes(path.join(source_dir, "apps/desktop/xmake/build_paths.lua"))' not in read_text(root, "xmake.lua"):
         problems.append("xmake.lua: apps/desktop/xmake/build_paths.lua is not included")
@@ -1241,6 +1251,9 @@ BUILD_MACOS = "scripts/release/build_macos.sh"
 FEED_SCRIPT = "scripts/release/make_release_feed.py"
 MANIFEST_SCRIPT = f"{MACOS_SCRIPTS}/make_fork_update_manifest.py"
 SIGNER_SCRIPT = ".github/scripts/update_version_manifest.py"
+ANDROID_VERSION_SCRIPT = "scripts/release/android_version.py"
+# Giới hạn từng thành phần của versionCode Android: MAJOR, MINOR, PATCH, BUILD.
+ANDROID_VERSION_LIMITS = (20, 99, 999, 999)
 TAG_SHAPE = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]+)-([0-9]{8})")
 DRY_SHAPE = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9]+)-[0-9A-Za-z]+")
 VERSION_SEED = 20261209
@@ -1271,6 +1284,21 @@ def spec_bundle(tag):
 
 def bundle_key(tag):
     return tuple(int(part) for part in spec_bundle(tag)[0].split("."))
+
+
+def android_code(module, tag):
+    """versionCode mà android_version.py tính, hoặc None khi nó từ chối tag."""
+    try:
+        return module.android_version(tag)[1]
+    except ValueError:
+        return None
+
+
+def spec_android(tag):
+    """Tag có được phép sinh ra versionCode hay không."""
+    match = DRY_SHAPE.fullmatch(tag)
+    parts = [int(part) for part in match.groups()] if match else []
+    return any(parts) and all(part <= limit for part, limit in zip(parts, ANDROID_VERSION_LIMITS))
 
 
 FIRST_DAY = datetime.date(2025, 1, 1).toordinal()
@@ -1399,8 +1427,14 @@ def gate_version_format(context):
     feed = load_repo_module(root, FEED_SCRIPT)
     manifest = load_repo_module(root, MANIFEST_SCRIPT)
     signer = load_repo_module(root, SIGNER_SCRIPT)
+    android = load_repo_module(root, ANDROID_VERSION_SCRIPT)
     for tag, row in zip(tags, rows):
         _, publish, dry, bundle, short, expected, expected_short = row
+        code = android_code(android, tag)
+        if (code is not None) != spec_android(tag):
+            log.add(f"P6a {ANDROID_VERSION_SCRIPT} accepted tags", f"{tag!r} -> {code}")
+        elif code is not None and not 0 < code <= 2100000000:
+            log.add(f"P6b {ANDROID_VERSION_SCRIPT} versionCode range", f"{tag} -> {code}")
         if (publish == "1") != spec_publish(tag):
             log.add(f"P1a {LIB_SH} publish validation", f"{tag!r} -> {publish}")
         if bool(feed.TAG_PATTERN.fullmatch(tag)) != bool(TAG_SHAPE.fullmatch(tag)):
@@ -1435,6 +1469,10 @@ def gate_version_format(context):
         if got != want:
             # Cặp chỉ khác ngày có want = 0, nên đây cũng là P4: ngày không bao giờ quyết định thứ tự.
             log.add(f"P3 {SIGNER_SCRIPT} release_order", f"{current} vs {latest}: {got}, want {want}")
+        # Android chỉ cài đè khi versionCode không giảm, nên nó phải có cùng thứ tự với trình cập nhật.
+        codes = android_code(android, latest), android_code(android, current)
+        if None not in codes and compare(*codes) != want:
+            log.add(f"P7 {ANDROID_VERSION_SCRIPT} order", f"{current} vs {latest}: {codes[1]} and {codes[0]}, want {want}")
     return log.render()
 
 
@@ -1830,6 +1868,45 @@ SIGNAL_DEFAULT_HOST = re.compile(r'\bkDefaultSignalServerHost\s*=\s*"([^"]*)"\s*
 UPSTREAM_HOST_COMPARISON = re.compile(r'[!=]=\s*"api\.crossdesk\.cn"|"api\.crossdesk\.cn"\s*[!=]=')
 FORK_HOST_COMPARISON = re.compile(r'[!=]=\s*"crossdesk\.ecom\.io\.vn"|"crossdesk\.ecom\.io\.vn"\s*[!=]=')
 NATIVE_SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".mm"})
+ANDROID_APP_SOURCES = "apps/android/app/src/main/"
+ANDROID_DEFAULTS = f"{ANDROID_APP_SOURCES}java/cn/crossdesk/mobile/ForkDefaults.java"
+ANDROID_DEFAULT_HOST = re.compile(r'\bSIGNAL_HOST\s*=\s*"([^"]*)"\s*;')
+ANDROID_DEFAULT_PORT = re.compile(r'\bSIGNAL_PORT\s*=\s*(\d+)\s*;')
+# Không khớp tên package cn.crossdesk.mobile, chỉ khớp tên miền của upstream và các host con của nó.
+UPSTREAM_DOMAIN = re.compile(r"\b(?:[\w-]+\.)*crossdesk\.cn\b")
+
+
+def android_default_problems(root):
+    """Máy chủ mặc định của app Android nằm ở đúng một hằng và mã app không nhắc tới host của upstream.
+
+    Upstream viết thẳng api.crossdesk.cn ở bốn chỗ trong MainActivity.java: giá trị đọc từ preferences,
+    hai phép so "tùy chỉnh" và giá trị lưu lại khi tắt tùy chỉnh. Một lần đồng bộ mang lại dù chỉ một chỗ
+    thì app nối sang server khác hoặc hiện server của fork là "Tùy chỉnh".
+    """
+    defaults = root / ANDROID_DEFAULTS
+    if not defaults.is_file():
+        return [f"{ANDROID_DEFAULTS}: missing"]
+    text = defaults.read_text(encoding="utf-8", errors="replace")
+    report = []
+    found = ANDROID_DEFAULT_HOST.findall(text), ANDROID_DEFAULT_PORT.findall(text)
+    if found != ([FORK_SIGNAL_HOST], ["9099"]):
+        report.append(f"{ANDROID_DEFAULTS}: the default server is {found}, expected {FORK_SIGNAL_HOST!r} port 9099")
+    for path in repo_files(root):
+        name = relative(root, path)
+        if not name.startswith(ANDROID_APP_SOURCES) or path.suffix not in (".java", ".kt", ".xml") or not path.is_file():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            match = UPSTREAM_DOMAIN.search(line)
+            if match:
+                report.append(f"{name}:{number}: names the upstream host {match.group(0)}; use ForkDefaults")
+            elif FORK_SIGNAL_HOST in line and name != ANDROID_DEFAULTS:
+                report.append(f"{name}:{number}: repeats the default signaling host; use ForkDefaults.SIGNAL_HOST")
+    # APK mang chữ ký của fork mà trỏ server upstream thì cài đè được lên app thật, nên phải kiểm trước khi ký.
+    build_android = read_text(root, BUILD_ANDROID)
+    check, sign = build_android.find('check_conformance.py" --unsigned-apk'), build_android.find('apksigner" sign')
+    if not 0 <= check < sign:
+        report.append(f"{BUILD_ANDROID}: the server and update feed of the APK are not checked before signing")
+    return report
 
 
 @gate("signal-namespace", 27)
@@ -1842,10 +1919,11 @@ def gate_signal_namespace(context):
     custom: v1.7.11 mobile Windows unlock built ["signal", true, "crossdesk.ecom.io.vn", ...] while
     the fork desktop signed ["signal", false, ...], and every unlock offer failed its signature.
     Every native comparison with the upstream host must therefore also accept the fork host on the
-    same line, and the desktop default must stay the fork host.
+    same line, and the desktop default must stay the fork host. The Android app has its own copy of the
+    default in Java, which must name the same server.
     """
     root = context.root
-    report = []
+    report = android_default_problems(root)
     path = root / SIGNAL_DEFAULT_SOURCE
     if not path.is_file():
         report.append(f"{SIGNAL_DEFAULT_SOURCE}: missing")

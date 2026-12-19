@@ -3,7 +3,7 @@
 
 Bản phát hành không được mang đường dẫn tuyệt đối của máy build (thư mục home của tài khoản
 build, nơi chứa thư mục toàn cục của xmake và cargo). Module này được check_conformance.py dùng
-cho cả ba nền tảng và được build_macos.sh, build_windows.sh gọi trực tiếp ngay sau khi build.
+cho mọi nền tảng và được build_macos.sh, build_windows.sh, build_android.sh gọi trực tiếp ngay sau khi build.
 
 Mỗi danh tính build gồm thư mục home và tên tài khoản. Danh tính của máy đang chạy luôn được
 kiểm; máy build từ xa (Windows, Linux) ghi danh tính của nó vào một tệp mà --identity đọc lại.
