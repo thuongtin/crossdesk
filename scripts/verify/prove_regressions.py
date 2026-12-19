@@ -106,6 +106,13 @@ IOS_README = "apps/ios/README.md"
 MOBILE_WINDOWS_UNLOCK = "libs/controller/src/mobile_windows_unlock.cpp"
 MOBILE_UNLOCK_ROUTES = "libs/controller/src/mobile_unlock_routes.h"
 SIGNAL_CONFIG_CENTER = "apps/desktop/src/config_center/config_center.cpp"
+ANDROID_JAVA = "apps/android/app/src/main/java/cn/crossdesk/mobile"
+ANDROID_DEFAULTS = f"{ANDROID_JAVA}/ForkDefaults.java"
+# Merge commit trên mcp ngay trước khi app Android dùng máy chủ và kênh cập nhật của fork.
+BEFORE_ANDROID_DEFAULTS = "8cd95c0b"
+BUILD_ANDROID = "scripts/release/build_android.sh"
+INSTALL_ANDROID = "scripts/release/install_android.sh"
+ANDROID_VERSION = "scripts/release/android_version.py"
 UPDATE_SOURCE_HEADER = "apps/desktop/src/updater/update_source.h"
 UPDATE_SOURCE_DEFINITIONS = "apps/desktop/src/updater/update_source.cpp"
 UPDATE_CORE = "apps/desktop/src/updater/update_core.cpp"
@@ -347,6 +354,16 @@ SCENARIOS = [
     ("build-path-wiring", 8, "remap flag that keeps debug info paths (-fmacro-prefix-map)",
      [replace(BUILD_PATHS, 'return "-ffile-prefix-map=" .. home .. "/=~/"',
               'return "-fmacro-prefix-map=" .. home .. "/=~/"')], None),
+    ("build-path-wiring", 8, "build_android.sh no longer scanning the unpacked APK",
+     [replace(BUILD_ANDROID, 'build_path_leaks.py" "$WORK/unpacked"', 'build_path_leaks.py" "$WORK/signed.apk"')], None),
+    ("build-path-wiring", 8, "build_android.sh building inside the home folder",
+     [replace(BUILD_ANDROID, '[[ "$BUILD_ROOT/" != "$HOME"/* ]]', '[[ -n "$BUILD_ROOT" ]]')], None),
+    ("py/scripts/release", "-", "install_android.sh removing an app signed by another key",
+     [replace(INSTALL_ANDROID, '        die "Signer mismatch:', '        device_adb uninstall "$ANDROID_PACKAGE"\n'
+              '        : "Signer mismatch:')], None),
+    ("py/scripts/release", "-", "the release gate accepting the upstream signaling host in the APK",
+     [replace(RELEASE_GATE, "for text in (UPSTREAM_SIGNALING_HOST, *UPSTREAM_UPDATE_ORIGINS, UPSTREAM_ISSUE_PATH):\n"
+              "        if any(", "for text in (*UPSTREAM_UPDATE_ORIGINS, UPSTREAM_ISSUE_PATH):\n        if any(")], None),
     ("build-path-artefacts", 8, "artefact that carries /Users/<name>/ in UTF-8 and C:\\Users\\<name>\\ in UTF-16",
      [write(LEAKY_ARTEFACT, b"\x7fELF.../Users/someone/src/a.cpp\0" + "C:\\Users\\Someone\\x".encode("utf-16-le"))],
      LEAKY_ARTEFACT),
@@ -368,6 +385,10 @@ SCENARIOS = [
     ("version-format", 6, "lib.sh without the BUILD <= 999 limit",
      [replace(LIB_SH, '    [[ "$version" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+-0*[0-9]{1,3}- ]] ||\n'
               '        die "BUILD must be at most 999 to fit the macOS CFBundleVersion, got: $version"\n', "")], None),
+    ("version-format", 6, "Android versionCode without the build number",
+     [replace(ANDROID_VERSION, "patch * 1000 + build\n", "patch * 1000\n")], None),
+    ("version-format", 6, "Android versionCode whose MINOR overflows into MAJOR",
+     [replace(ANDROID_VERSION, "major * 100000000 + minor", "major * 10000000 + minor")], None),
     ("version-order-cpp", 6, "updater treating the same build as newer",
      [replace(APP_VERSION, "    return resolved_latest_patch > resolved_current_patch;",
               "    return resolved_latest_patch >= resolved_current_patch;")], None),
@@ -417,6 +438,15 @@ SCENARIOS = [
     ("signal-namespace", 27, "the desktop default signaling host set back to api.crossdesk.cn",
      [replace(SIGNAL_CONFIG_CENTER, 'kDefaultSignalServerHost = "crossdesk.ecom.io.vn";',
               'kDefaultSignalServerHost = "api.crossdesk.cn";')], None),
+    ("signal-namespace", 27, "MainActivity.java with api.crossdesk.cn as the default (upstream, before the fork APK)",
+     [overlay(BEFORE_ANDROID_DEFAULTS, f"{ANDROID_JAVA}/MainActivity.java")], None),
+    ("signal-namespace", 27, "the Android update check reading the upstream manifest",
+     [overlay(BEFORE_ANDROID_DEFAULTS, f"{ANDROID_JAVA}/RemoteVersionCheck.java")], None),
+    ("signal-namespace", 27, "the Android default signaling host set back to api.crossdesk.cn",
+     [replace(ANDROID_DEFAULTS, 'SIGNAL_HOST = "crossdesk.ecom.io.vn";', 'SIGNAL_HOST = "api.crossdesk.cn";')], None),
+    ("signal-namespace", 27, "one Android custom-server check comparing with a literal host",
+     [replace(f"{ANDROID_JAVA}/MainActivity.java", "boolean custom = !ForkDefaults.isDefaultServer(host, port);",
+              'boolean custom = !host.equals("crossdesk.ecom.io.vn") || port != 9099;')], None),
     ("fork-binary-strings", 28, "update_source.h defining the fork paths inline (Linux updater of v1.7.11-1)",
      [overlay(INLINE_FORK_PATHS, UPDATE_SOURCE_HEADER)], None),
     ("fork-binary-strings", 28, "updater_core no longer building update_source.cpp",
