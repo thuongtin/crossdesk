@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Điểm vào của quy trình release CrossDesk Postcard cho macOS arm64, Windows x64 và Linux amd64.
+# Điểm vào của quy trình release CrossDesk Postcard cho macOS arm64, Windows x64, Linux amd64 và
+# Android arm64.
 # Mặc định là dry-run: build, đóng gói, chạy fork-conformance gate và tạo checksum trong
 # dist/<version>/, không tạo tag, release hay sửa feed. Chỉ --publish mới công bố.
 set -euo pipefail
@@ -11,14 +12,14 @@ source "$SCRIPT_DIR/lib.sh"
 
 usage() {
     cat >&2 <<EOF
-Usage: $0 <version> [--publish] [--ref <ref>] [--platforms macos,windows,linux]
+Usage: $0 <version> [--publish] [--ref <ref>] [--platforms macos,windows,linux,android]
           [--notes <file>] [--skip-build]
 
   <version>     v<base>-<build>-<YYYYMMDD>, for example v1.7.7-3-20261126.
                 Dry-runs may use a word instead of the date (v1.7.7-3-dryrun).
   --publish     Create the GitHub release and update the desktop-updates feed.
   --ref         Branch, tag or SHA of thuongtin/crossdesk to build (default: mcp).
-  --platforms   Comma-separated subset of macos,windows,linux (default: all).
+  --platforms   Comma-separated subset of macos,windows,linux,android (default: all).
   --notes       Release notes (Markdown). Required with --publish.
   --skip-build  Reuse the artifacts already in dist/<version>/.
 EOF
@@ -30,7 +31,7 @@ VERSION="$1"
 shift
 MODE="dry-run"
 REF="mcp"
-PLATFORMS="macos,windows,linux"
+PLATFORMS="macos,windows,linux,android"
 NOTES=""
 SKIP_BUILD=0
 while [[ $# -gt 0 ]]; do
@@ -104,6 +105,7 @@ elif [[ ! -f "$DIST_DIR/RELEASE_NOTES.md" ]]; then
 - macOS 13 or later, Apple Silicon: signed, notarized, stapled Developer ID installer.
 - Windows x64 installer.
 - Linux amd64 (Ubuntu 20.04 or later): `crossdesk` and `crossdesk-virtual-desktop-xfce` .deb packages.
+- Android 8.0 or later, arm64: APK signed with the fork's own key. It cannot be installed over the official CrossDesk app, which uses another key.
 - Use `SHA256SUMS.txt` to verify the downloads.
 - Installs of v1.7.7-1 or v1.7.7-2 must download and install this release manually once: the update signing key changed in v1.7.7-3, so those builds cannot verify the new update feed. Builds from v1.7.7-3 on update from the app.
 
@@ -165,8 +167,10 @@ fi
 
 if [[ -n "$PLATFORMS" ]]; then
     gate_args=(--dist "$DIST_DIR" --version "$VERSION" --platforms "$PLATFORMS"
-        --public-key "$FORK_UPDATE_PUBLIC_KEY" --notes "$DIST_DIR/INSTALLED_RELEASE_NOTES.md")
+        --public-key "$FORK_UPDATE_PUBLIC_KEY" --notes "$DIST_DIR/INSTALLED_RELEASE_NOTES.md"
+        --android-cert "$FORK_ANDROID_CERT_SHA256")
     [[ "$MODE" == "publish" ]] && gate_args+=(--strict)
+    [[ ",$PLATFORMS," != *,android,* ]] || load_android_tools
     log "Running fork-conformance gate"
     python3 "$SCRIPT_DIR/check_conformance.py" "${gate_args[@]}"
 

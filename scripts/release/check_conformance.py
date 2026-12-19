@@ -21,6 +21,10 @@ không hỏi mật khẩu quản trị (scripts/release/macos_update_smoke.py).
 macOS và Windows còn cần gate/release-smoke/<nền tảng>.json: hai bản app đã đóng gói nối với nhau qua
 LAN, bên điều khiển giải mã đủ khung hình đúng kích thước, input tới host và clipboard văn bản đi hai chiều
 (scripts/verify/release_smoke.py, docs/VERIFY.md mục smoke phát hành).
+Gói Android được kiểm riêng: APK phải do đúng keystore của fork ký (--android-cert), mang đúng package,
+versionName, versionCode và ABI, và mã Java của nó phải dùng signaling cùng kênh cập nhật của fork. APK
+không chạy được trên máy build nên không có báo cáo signaling; kết nối thật được kiểm trên thiết bị sau khi
+cài (scripts/release/install_android.sh).
 Mặc định chỉ cảnh báo; với --strict thì thoát mã khác 0 khi có lỗi.
 """
 
@@ -31,6 +35,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import os
 import plistlib
 import re
 import shutil
@@ -38,12 +43,19 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
 
 # Nạp module anh em theo đường dẫn tệp để chạy được cả với python3 -I.
-_SPEC = importlib.util.spec_from_file_location("build_path_leaks", Path(__file__).with_name("build_path_leaks.py"))
-LEAKS = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(LEAKS)
+def load_sibling(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(f"{name}.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+LEAKS = load_sibling("build_path_leaks")
+ANDROID_VERSION = load_sibling("android_version")
 
 FEED_PATH = "/thuongtin/crossdesk/desktop-updates/crossdesk-desktop-update.json"
 # Trình cập nhật của fork chỉ chấp nhận URL asset https://github.com/thuongtin/crossdesk/releases/
@@ -61,6 +73,13 @@ UPSTREAM_UPDATE_ORIGINS = ("https://version.crossdesk.cn", "https://downloads.cr
 # đưa người dùng tới đó. Liên kết mã nguồn kunkundi/crossdesk trong mục giới thiệu vẫn được giữ.
 UPSTREAM_ISSUE_PATH = "/kunkundi/crossdesk/issues"
 LINUX_PACKAGES = ("crossdesk", "crossdesk-virtual-desktop-xfce")
+# Giữ nguyên applicationId của upstream để lịch đồng bộ không phải sửa manifest; chỉ chữ ký là của fork.
+ANDROID_PACKAGE = "cn.crossdesk.mobile"
+ANDROID_ABI = "arm64-v8a"
+ANDROID_LIBRARY = f"lib/{ANDROID_ABI}/libcrossdesk_android.so"
+ANDROID_SIGNER = re.compile(r"^Signer .*certificate SHA-256 digest: ([0-9a-f]{64})$", re.MULTILINE)
+ANDROID_BADGING_PACKAGE = re.compile(
+    r"^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'", re.MULTILINE)
 # Runtime Slint trên Linux phải dlopen fontconfig của hệ thống. Bản fontconfig tĩnh do xmake build
 # đọc fonts.conf dưới thư mục cài trên máy build (chuỗi đường dẫn chứa PRIVATE_FONTCONFIG_PREFIX);
 # máy người dùng không có tệp đó nên sans-serif rơi về một phông serif bất kỳ.
@@ -529,6 +548,12 @@ def artifact_files(platform, dist, version, scratch):
     elif platform == "linux":
         for package in LINUX_PACKAGES:
             yield from deb_files(dist / f"{package}-linux-amd64-{version}.deb")
+    elif platform == "android":
+        apk = dist / f"crossdesk-android-arm64-{version}.apk"
+        with zipfile.ZipFile(apk) as archive:
+            for name in archive.namelist():
+                if not name.endswith("/"):
+                    yield f"{apk.name}/{name}", archive.read(name)
     else:
         raise ValueError(f"unknown platform {platform}")
 
@@ -555,8 +580,95 @@ def check_build_paths(platform, dist, version):
     return [f"{problem} (build machine path leak)" for problem in problems], info
 
 
+def android_signer_problems(label, output, certificate):
+    """So certificate trong kết quả `apksigner verify --print-certs` với khoá của fork."""
+    signers = sorted(set(ANDROID_SIGNER.findall(output)))
+    if signers == [certificate]:
+        return []
+    return [f"{label}: signed by {', '.join(signers) or 'an unknown certificate'}, not only by the fork "
+            f"release key {certificate}; installed apps would refuse the update"]
+
+
+def android_badging_problems(label, output, version):
+    """So `aapt2 dump badging` với phiên bản mà tag phải sinh ra."""
+    version_name, version_code = ANDROID_VERSION.android_version(version)
+    wanted = (ANDROID_PACKAGE, str(version_code), version_name)
+    match = ANDROID_BADGING_PACKAGE.search(output)
+    problems = []
+    if not match or match.groups() != wanted:
+        problems.append(f"{label}: package, versionCode and versionName are "
+                        f"{match.groups() if match else 'missing'}, expected {wanted}")
+    lines = output.splitlines()
+    if f"native-code: '{ANDROID_ABI}'" not in lines:
+        problems.append(f"{label}: the APK does not target exactly {ANDROID_ABI}")
+    if "application-debuggable" in lines:
+        problems.append(f"{label}: the APK is debuggable")
+    return problems
+
+
+def android_content_problems(label, apk):
+    """Kiểm máy chủ mặc định và kênh cập nhật trong mã Java (dex) và thư viện native của APK.
+
+    Dex không được chứa host signaling của upstream ở bất kỳ đâu: mọi giá trị mặc định, phép so sánh và
+    giá trị lưu lại đều lấy từ ForkDefaults.java. Thư viện native thì có, vì mobile_unlock_routes.h nhận
+    cả host upstream làm nơi dùng cấu hình unlock biên dịch sẵn; đó không phải giá trị mặc định, nên với
+    thư viện chỉ đòi có host của fork và không có địa chỉ cập nhật của upstream. README đóng gói trong
+    assets không được soi: nó được quyền nhắc tới upstream.
+    """
+    with zipfile.ZipFile(apk) as archive:
+        names = archive.namelist()
+        dex = [archive.read(name) for name in names if re.fullmatch(r"classes\d*\.dex", name)]
+        library = archive.read(ANDROID_LIBRARY) if ANDROID_LIBRARY in names else None
+    problems = []
+    if not dex:
+        problems.append(f"{label}: the APK has no dex code")
+    for text, meaning in ((FORK_SIGNALING_HOST, "default signaling host"), (FEED_PATH, "fork update feed path"),
+                          (RELEASE_PATH, "fork release asset path")):
+        if dex and not any(contains(data, text) for data in dex):
+            problems.append(f"{label}: {meaning} {text} is missing from the app code")
+    for text in (UPSTREAM_SIGNALING_HOST, *UPSTREAM_UPDATE_ORIGINS, UPSTREAM_ISSUE_PATH):
+        if any(contains(data, text) for data in dex):
+            problems.append(f"{label}: upstream address {text} is present in the app code")
+    if library is None:
+        problems.append(f"{label}: {ANDROID_LIBRARY} is missing")
+    else:
+        if not contains(library, FORK_SIGNALING_HOST):
+            problems.append(f"{label}: {ANDROID_LIBRARY} does not know {FORK_SIGNALING_HOST}")
+        problems.extend(f"{label}: upstream update origin {origin} is present in {ANDROID_LIBRARY}"
+                        for origin in UPSTREAM_UPDATE_ORIGINS if contains(library, origin))
+    return problems
+
+
+def android_tool(name):
+    """Đường dẫn công cụ trong Build Tools; load_android_tools trong lib.sh đặt ANDROID_BUILD_TOOLS."""
+    directory = os.environ.get("ANDROID_BUILD_TOOLS")
+    if not directory:
+        raise ValueError("ANDROID_BUILD_TOOLS is not set; run the gate through release.sh")
+    return str(Path(directory) / name)
+
+
+def check_android(dist, version, certificate):
+    """Trả về danh sách lỗi của APK: chữ ký, danh tính gói, máy chủ mặc định và kênh cập nhật."""
+    apk = dist / f"crossdesk-android-arm64-{version}.apk"
+    if not apk.is_file():
+        return [f"android: {apk.name} is missing"]
+    # apksigner thoát mã khác 0 khi chữ ký hỏng hoặc APK bị sửa sau khi ký.
+    signers = subprocess.run([android_tool("apksigner"), "verify", "--print-certs", str(apk)],
+                             check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True).stdout
+    badging = subprocess.run([android_tool("aapt2"), "dump", "badging", str(apk)],
+                             check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True).stdout
+    return (android_signer_problems(apk.name, signers, certificate)
+            + android_badging_problems(apk.name, badging, version)
+            + android_content_problems(apk.name, apk))
+
+
 def check_signaling(platform, dist, version):
-    """Đọc báo cáo kiểm kết nối signaling của app đã đóng gói cho một nền tảng."""
+    """Đọc báo cáo kiểm kết nối signaling của app đã đóng gói cho một nền tảng.
+
+    APK không chạy trên máy build nên không có báo cáo này; xem docstring của tệp.
+    """
+    if platform == "android":
+        return []
     name = f"gate/signaling/{platform}.json"
     path = dist / "gate" / "signaling" / f"{platform}.json"
     if not path.is_file():
@@ -710,12 +822,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", required=True, type=Path)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--platforms", default="macos,windows,linux")
+    parser.add_argument("--platforms", default="macos,windows,linux,android")
     parser.add_argument("--public-key", required=True)
+    parser.add_argument("--android-cert", help="SHA-256 of the certificate that must sign the Android APK")
     parser.add_argument("--notes", type=Path,
                         help="the '## Changes' section the builds embed (INSTALLED_RELEASE_NOTES.md)")
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
+    platforms = [item for item in args.platforms.split(",") if item]
+    if "android" in platforms and not re.fullmatch(r"[0-9a-f]{64}", args.android_cert or ""):
+        parser.error("--android-cert must be a lowercase hex SHA-256 when android is checked")
     notes = None
     if args.notes is not None:
         notes = normalize_notes(args.notes.read_text(encoding="utf-8-sig"))
@@ -724,10 +840,13 @@ def main():
 
     report_lines = []
     failed = []
-    for platform in [item for item in args.platforms.split(",") if item]:
+    for platform in platforms:
         info = []
         try:
-            binaries, problems = collect(platform, args.dist, args.version)
+            if platform == "android":
+                binaries, problems = [], check_android(args.dist, args.version, args.android_cert)
+            else:
+                binaries, problems = collect(platform, args.dist, args.version)
             for label, data, is_main in binaries:
                 problems.extend(check_binary(label, data, args.public_key, is_main, notes))
             path_problems, info = check_build_paths(platform, args.dist, args.version)
@@ -735,7 +854,8 @@ def main():
             problems.extend(check_signaling(platform, args.dist, args.version))
             problems.extend(check_update_smoke(platform, args.dist, args.version))
             problems.extend(check_release_smoke(platform, args.dist, args.version))
-        except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
+        except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError,
+                zipfile.BadZipFile) as error:
             problems = [f"{platform}: cannot inspect build output: {error}"]
         status = "PASS" if not problems else "FAIL"
         if problems:

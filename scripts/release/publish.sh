@@ -60,10 +60,11 @@ done
 # Chạy lại đúng gate của release.sh (kể cả --notes) để gate/CONFORMANCE.txt giữ kết quả kiểm notes.
 INSTALLED_NOTES="$DIST_DIR/INSTALLED_RELEASE_NOTES.md"
 [[ -s "$INSTALLED_NOTES" ]] || die "Missing $INSTALLED_NOTES; run the release through release.sh"
+[[ ",$PLATFORMS," != *,android,* ]] || load_android_tools
 log "Running strict fork-conformance gate"
 python3 "$SCRIPT_DIR/check_conformance.py" --dist "$DIST_DIR" --version "$VERSION" \
     --platforms "$PLATFORMS" --public-key "$FORK_UPDATE_PUBLIC_KEY" \
-    --notes "$INSTALLED_NOTES" --strict
+    --android-cert "$FORK_ANDROID_CERT_SHA256" --notes "$INSTALLED_NOTES" --strict
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/crossdesk-publish.XXXXXX")"
 FEED_WORKTREE="$WORK/feed"
@@ -132,7 +133,8 @@ import sys
 feed = json.load(open(sys.argv[1], encoding="utf-8"))
 tag = sys.argv[2]
 expected = {"macos": ["macos-arm64"], "windows": ["windows-x64"],
-            "linux": ["linux-amd64", "linux-amd64-virtual-desktop-xfce"]}
+            "linux": ["linux-amd64", "linux-amd64-virtual-desktop-xfce"],
+            "android": ["android-arm64"]}
 assert feed["tagName"] == tag and feed["version"] == tag[1:], "feed version mismatch"
 for platform in sys.argv[3].split(","):
     for key in expected[platform]:
@@ -141,6 +143,8 @@ for platform in sys.argv[3].split(","):
         url = f"https://github.com/thuongtin/crossdesk/releases/download/{tag}/{entry['filename']}"
         assert entry["url"] == url == payload["url"], f"{key} url mismatch"
         assert payload["version"] == feed["version"] and payload["platform"] == key, f"{key} payload mismatch"
+        if platform == "android":
+            assert (entry["size"], entry["sha256"]) == (payload["size"], payload["sha256"]), f"{key} size mismatch"
 PY
 git -C "$FEED_WORKTREE" add "$FEED_FILE"
 git -C "$FEED_WORKTREE" commit --quiet -m "Publish signed desktop updates $VERSION" \
