@@ -20,23 +20,27 @@ class LateDisplayModes {
  public:
   using Mode = DisplayModeRecord::Mode;
   using Clock = std::chrono::steady_clock;
-  // Sau chừng này thì mọi lệnh đã gửi coi như đã có hiệu lực, bằng thời gian host chờ một lần đổi.
+  // Sau chừng này kể từ một lệnh thì mọi lệnh trước nó coi như đã có hiệu lực.
   static constexpr std::chrono::milliseconds kSettleTime{1500};
+  // Riêng lệnh sau cùng có thể treo lâu hơn thế. Quá hạn này mà vẫn không thấy gì thì driver đã bỏ nó.
+  static constexpr std::chrono::seconds kDroppedTime{30};
 
   // Windows vừa nhận lệnh đổi sang kích thước này mà màn hình chưa ở đó.
-  void Sent(const std::string& display_key, DisplayResolution size) {
-    const auto [found, first] = late_.try_emplace(display_key, Late{size});
-    if (first) return;
-    // Còn lệnh khác chạy trước lệnh này, nên thấy kích thước này chưa chứng tỏ mọi lệnh đã xong.
+  void Sent(const std::string& display_key, DisplayResolution size, Clock::time_point now) {
+    const auto [found, alone] = late_.try_emplace(display_key, Late{size, std::nullopt, now, now});
     auto& late = found->second;
-    if (late.way_back || !(late.awaited == size)) late.awaited.reset();
-    late.way_back.reset();
+    // Còn lệnh khác chạy trước lệnh này, nên thấy kích thước này ngay bây giờ chưa chứng tỏ mọi lệnh đã xong.
+    if (!alone && (late.way_back || !(late.awaited == size))) late = {size, std::nullopt, now + kSettleTime, now};
+    late.sent_at = now;
   }
 
-  // Màn hình đang ở kích thước này. Trả về true khi đó đúng là lần đổi đang chờ, và không còn lệnh nào khác.
-  bool Confirm(const std::string& display_key, DisplayResolution size) {
+  // Vừa đọc thấy màn hình ở kích thước này. Trả về true khi từ giờ không còn lệnh nào phải chờ nữa.
+  bool Confirm(const std::string& display_key, DisplayResolution size, Clock::time_point now) {
     const auto found = late_.find(display_key);
-    if (found == late_.end() || !(found->second.awaited == size)) return false;
+    if (found == late_.end()) return false;
+    const auto& late = found->second;
+    const bool landed = (late.way_back || late.awaited == size) && now >= late.sure_from;
+    if (!landed && now - late.sent_at < kDroppedTime) return false;
     late_.erase(found);
     return true;
   }
@@ -55,29 +59,33 @@ class LateDisplayModes {
       if (at_target()) return true;
       if (!send(false)) return false;
       if (at_target()) return true;
-      late_[display_key] = {std::nullopt, target, now};
+      late_[display_key] = WayBack(target, now);
       return false;
     }
     auto& late = found->second;
     const bool sent_back = late.way_back == target;
     if (sent_back) {
-      if (now - late.sent_back < kSettleTime) return false;
+      if (now < late.sure_from) return false;
       if (at_target()) {
         late_.erase(found);
         return true;
       }
     }
     // Lần đầu thì luôn cần reset. Gửi lại là vì màn hình đang ở chế độ khác, và reset khi đó chỉ làm nó chớp.
-    if (send(!sent_back)) late = {std::nullopt, target, now};
+    if (send(!sent_back)) late = WayBack(target, now);
     return false;
   }
 
  private:
   struct Late {
-    std::optional<DisplayResolution> awaited;  // thấy kích thước này là mọi lệnh đã có hiệu lực
-    std::optional<Mode> way_back;  // chế độ đã gửi để quay về, sau lần đổi chưa thấy có hiệu lực
-    Clock::time_point sent_back{};
+    DisplayResolution awaited;     // kích thước của lệnh sau cùng, khi đó không phải lệnh quay về
+    std::optional<Mode> way_back;  // lệnh sau cùng là để quay về chế độ này, và nó không treo quá kSettleTime
+    Clock::time_point sure_from;   // trước lúc này thì chưa chắc các lệnh đứng trước đã xong
+    Clock::time_point sent_at;
   };
+  static Late WayBack(const Mode& target, Clock::time_point now) {
+    return {{}, target, now + kSettleTime, now};
+  }
   std::map<std::string, Late> late_;  // theo khoá định danh của màn hình
 };
 

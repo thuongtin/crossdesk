@@ -22,7 +22,7 @@ namespace {
 // application thread (EnumDisplaySettings also caches its enumeration).
 std::mutex native_display_resolution_mutex;
 
-// Bốn hàm dưới là chỗ duy nhất đọc và đổi màn hình thật. Cổng smoke phát hành dùng màn hình tổng hợp,
+// Các hàm ...Native dưới đây là chỗ duy nhất đọc và đổi màn hình thật. Cổng smoke phát hành dùng màn hình tổng hợp,
 // nên không bao giờ đi tiếp xuống các hàm của hệ điều hành.
 std::vector<DisplayResolutionInfo> QueryNative(const std::vector<DisplayInfo> &displays) {
   if (release_smoke::Active()) return release_smoke::DisplayModes().Query();
@@ -78,15 +78,28 @@ bool AwaitsNative(const std::string &display_key) {
 #endif
 }
 
+// Còn lần đổi nào như vậy không, ở bất kỳ màn hình nào.
+bool AwaitsAnyNative() {
+  if (release_smoke::Active()) return false;
 #ifdef _WIN32
-// Lần đổi còn chờ đã có hiệu lực: chỗ của các màn hình lúc này là do Windows xếp.
-void SettleNative(const DisplayResolutionChange &change) {
-  if (release_smoke::Active()) return;
-  auto &late = WindowsLateModes();
-  if (late.Confirm(change.display_key, change.resolution) && !late.Any())
-    WindowsDisplayPlacements().Settle(LocateWindowsDisplay());
-}
+  return WindowsLateModes().Any();
+#else
+  return false;
 #endif
+}
+
+// Mọi lần đọc màn hình đều có thể là lần đầu thấy một lần đổi tới trễ. Khi không còn lần đổi nào phải chờ thì chỗ
+// của các màn hình lúc này là do Windows xếp, và từ đây chỗ nào lệch đi là do người ngồi ở host dời.
+void SettleNative(const std::vector<DisplayResolutionInfo> &displays) {
+  if (release_smoke::Active()) return;
+#ifdef _WIN32
+  auto &late = WindowsLateModes();
+  const auto now = LateDisplayModes::Clock::now();
+  bool landed = false;
+  for (const auto &display : displays) landed |= late.Confirm(display.display_key, display.current, now);
+  if (landed && !late.Any()) WindowsDisplayPlacements().Settle(LocateWindowsDisplay());
+#endif
+}
 
 // Windows chỉ cho đổi chế độ khi desktop của người dùng đang hiện, không phải màn hình khoá hay UAC.
 bool DesktopAllowsModeChange() {
@@ -100,7 +113,9 @@ bool DesktopAllowsModeChange() {
 
 std::vector<DisplayResolutionInfo> GuiRuntime::QueryHostDisplayResolutions() {
   std::lock_guard lock(native_display_resolution_mutex);
-  return QueryNative(devices_.display_info_list());
+  auto displays = QueryNative(devices_.display_info_list());
+  SettleNative(displays);
+  return displays;
 }
 
 void GuiRuntime::LoadChangedDisplays(const std::filesystem::path &path) {
@@ -212,17 +227,12 @@ bool GuiRuntime::ApplyHostDisplayResolution(DisplayResolutionChange change,
     return false;
   }
   if (pixel_size && !selected->pixel_size) return false;
-  if (selected->current == change.resolution &&
-      (!pixel_size || selected->pixel_size == pixel_size)) {
-#ifdef _WIN32
-    // Lần thử trước của chính yêu cầu này giờ mới có hiệu lực.
-    std::lock_guard lock(native_display_resolution_mutex);
-    SettleNative(change);
-#endif
-    return true;
-  }
   const auto displays = devices_.display_info_list();
   std::lock_guard lock(native_display_resolution_mutex);
+  // Còn một lần đổi khác đang tới thì nó sẽ đưa màn hình đi khỏi chế độ đang hiện: phải đặt lại chế độ này sau nó.
+  if (selected->current == change.resolution && (!pixel_size || selected->pixel_size == pixel_size) &&
+      !AwaitsNative(change.display_key))
+    return true;
   if (!DesktopAllowsModeChange()) {
     LOG_WARN("Display resolution: request={} user desktop inactive", change.request_id);
     return false;
@@ -255,7 +265,8 @@ bool GuiRuntime::ApplyControllerResolution(PendingDisplayResolution &command) {
   }
   command.before = QueryHostDisplayResolutions();
 #ifdef _WIN32
-  constexpr uint64_t kVerificationTimeoutMs = 1500;
+  // Dài hơn LateDisplayModes::kSettleTime một nhịp, để lần kiểm cuối chắc chắn đã qua mọi lệnh đứng trước lệnh này.
+  constexpr uint64_t kVerificationTimeoutMs = 1600;
   if (!ApplyHostDisplayResolution(change, change.pixel_size, &command.rollback)) return false;
   command.verify_until = SDL_GetTicks() + kVerificationTimeoutMs;
 #else
@@ -269,7 +280,7 @@ bool GuiRuntime::ApplyControllerResolution(PendingDisplayResolution &command) {
 void GuiRuntime::RememberControllerResolution(const PendingDisplayResolution &command,
                                               const std::vector<DisplayResolutionInfo> &after) {
   const auto &change = command.change;
-  parked_undos_.Drop(change.display_key);
+  const auto parked = parked_undos_.Drop(change.display_key);
   if (change.reason == DisplayResolutionReason::kPicked) {
     matched_displays_.Fix(change.display_key);
     return;
@@ -278,7 +289,8 @@ void GuiRuntime::RememberControllerResolution(const PendingDisplayResolution &co
     const auto source = events.lock();
     return source && source->IsActive() && source == ControllerEvents(id) && IsAuthorizedController(id);
   };
-  matched_displays_.Claim(command.remote_id, present, change.display_key, command.before, after);
+  matched_displays_.Claim(command.remote_id, present, change.display_key, parked ? parked->before : command.before,
+                          after);
 }
 
 // Viewer bật "Match my screen" đã rời đi mà viewer khác còn xem: màn hình không được kẹt ở cỡ cửa sổ của nó.
@@ -356,13 +368,13 @@ bool GuiRuntime::VerifyWindowsDisplayResolution(PendingDisplayResolution &comman
   auto &change = reply.resolution_change;
   const auto &displays = reply.display_resolutions;
   const auto *actual = FindResolutionDisplay(displays, change);
-  change.accepted = actual && actual->current == change.resolution;
+  {
+    // Chế độ đã hiện mà còn lệnh khác đang tới thì màn hình vẫn có thể đổi thêm lần nữa: chưa nhận.
+    std::lock_guard lock(native_display_resolution_mutex);
+    change.accepted = actual && actual->current == change.resolution && !AwaitsNative(change.display_key);
+    if (change.accepted && command.rollback) display_resolution_restoration_.Commit(change.display_key);
+  }
   if (change.accepted) {
-    if (command.rollback) {
-      std::lock_guard lock(native_display_resolution_mutex);
-      SettleNative(change);
-      display_resolution_restoration_.Commit(change.display_key);
-    }
     RememberControllerResolution(command, displays);
     return true;
   }
@@ -397,8 +409,6 @@ void GuiRuntime::UndoDisplayResolution(PendingDisplayResolution command) {
   const auto now = SDL_GetTicks();
   {
     std::lock_guard lock(native_display_resolution_mutex);
-    // Trong lúc chờ, một yêu cầu khác đã đổi xong chính màn hình này.
-    if (command.undo_until && !AwaitsNative(command.change.display_key)) return;
     if (!DesktopAllowsModeChange()) {
       LOG_INFO("Display resolution: request={} rollback waits for the user desktop", command.change.request_id);
       command.undo_until = 0;  // khi desktop hiện lại thì quay lui từ đầu, với đủ thời gian
@@ -427,7 +437,22 @@ void GuiRuntime::ResumeParkedUndos() {
 }
 #endif
 
+// Còn lần đổi nào đang tới thì đọc lại màn hình thật dày, kể cả khi không còn viewer nào: lần đọc đầu tiên sau khi
+// nó tới là mốc để phân biệt chỗ do Windows xếp với chỗ mà người ngồi ở host tự dời tới sau đó.
+void GuiRuntime::NoticeLateDisplayModes() {
+  constexpr uint64_t kNoticeMs = 100;
+  const auto now = SDL_GetTicks();
+  if (now < next_late_display_check_) return;
+  next_late_display_check_ = now + kNoticeMs;
+  {
+    std::lock_guard lock(native_display_resolution_mutex);
+    if (!AwaitsAnyNative()) return;
+  }
+  QueryHostDisplayResolutions();
+}
+
 void GuiRuntime::HandleDisplayResolutionChanges() {
+  NoticeLateDisplayModes();
   RecoverChangedDisplays();
   RestoreHostDisplayResolutions();
   std::vector<std::pair<std::string, InitialDisplayResolutions>> initial;

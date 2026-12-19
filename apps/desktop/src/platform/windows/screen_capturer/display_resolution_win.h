@@ -87,12 +87,14 @@ WindowsResolutionModes(const wchar_t *device, const DEVMODEW &current,
 }
 
 // unseen: Windows đã nhận lệnh mà màn hình chưa ở chế độ đó, nên nó vẫn có thể đổi sau khi hàm này trả về.
+// in_flight: một lệnh trước còn có thể tới, nên màn hình đang báo đúng chế độ này thì cũng phải đặt lại.
 inline bool ApplyWindowsResolutionMode(const wchar_t *device,
                                        DisplayResolution requested,
                                        const WindowsResolutionApi &api = {},
                                        const BeforeDisplayModeChange &before = {},
                                        bool defer_verification = false,
-                                       bool *unseen = nullptr) {
+                                       bool *unseen = nullptr,
+                                       bool in_flight = false) {
   const auto label = GetDisplayLabel(device);
   if (!ValidDisplayResolution(requested))
     return false;
@@ -106,9 +108,9 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
     if (mode.dmPelsWidth != requested.width ||
         mode.dmPelsHeight != requested.height)
       continue;
-    if (current.dmPelsWidth == requested.width &&
-        current.dmPelsHeight == requested.height)
-      return true;
+    const bool shown = current.dmPelsWidth == requested.width &&
+                       current.dmPelsHeight == requested.height;
+    if (shown && !in_flight) return true;
     const LONG test = api.change(device, &mode, nullptr, CDS_TEST, nullptr);
     LOG_INFO("Display resolution: {} {}x{}@{} -> {}x{}@{}, CDS_TEST={}", label,
              current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency,
@@ -130,7 +132,7 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
       KeepWindowsDisplayLayout(mode, latest);
     }
     // Dynamic change only; never persist remote choices in the user's registry.
-    const LONG result = api.change(device, &mode, nullptr, 0, nullptr);
+    const LONG result = api.change(device, &mode, nullptr, shown ? CDS_RESET : 0, nullptr);
     LOG_INFO("Display resolution: {} ChangeDisplaySettingsExW result={}", label, result);
     if (result != DISP_CHANGE_SUCCESSFUL) return false;
     if (unseen) *unseen = true;
@@ -371,15 +373,16 @@ ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
   auto &late = WindowsLateModes();
   return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {
     if (recover) return RecoverWindowsResolutionMode(device.c_str(), change.resolution);
+    const bool in_flight = late.Awaits(change.display_key);
     bool unseen = false;
     const bool applied = ApplyWindowsResolutionMode(
         device.c_str(), change.resolution, {},
         [&](const DisplayModeRecord &) {
           return WindowsResolutionDeviceKey(device, key) && key == change.display_key;
         },
-        defer_verification, &unseen);
-    if (unseen) late.Sent(change.display_key, change.resolution);
-    else if (applied) late.Confirm(change.display_key, change.resolution);
+        defer_verification, &unseen, in_flight);
+    if (unseen || (applied && in_flight))
+      late.Sent(change.display_key, change.resolution, LateDisplayModes::Clock::now());
     return applied;
   }, [&] { return late.Any(); });
 }

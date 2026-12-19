@@ -2,6 +2,7 @@
 #define CROSSDESK_GUI_RUNTIME_PARKED_UNDOS_H_
 
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -16,8 +17,12 @@ class ParkedUndos {
   // Màn hình đã có lần quay lui để dành thì giữ lần đầu: chỉ nó biết chế độ trước mọi lần đổi dở dang.
   void Park(const std::string& display_key, Undo undo) { parked_.try_emplace(display_key, std::move(undo)); }
 
-  // Một yêu cầu khác vừa được nhận cho màn hình này, nên chế độ đang hiện là của người đó.
-  void Drop(const std::string& display_key) { parked_.erase(display_key); }
+  // Một yêu cầu khác vừa được nhận cho màn hình này, nên chế độ đang hiện là của người đó. Trả về lần quay lui bị
+  // bỏ, vì chỉ nó biết chế độ trước khi màn hình đổi sang cái mà người đó được nhận.
+  std::optional<Undo> Drop(const std::string& display_key) {
+    auto found = parked_.extract(display_key);
+    return found ? std::optional<Undo>(std::move(found.mapped())) : std::nullopt;
+  }
 
   // Mọi viewer đã rời đi, host tự trả tất cả.
   void Clear() { parked_.clear(); }

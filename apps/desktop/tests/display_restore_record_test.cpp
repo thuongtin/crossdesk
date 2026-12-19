@@ -666,7 +666,7 @@ bool WindowsRecovery() {
     using namespace std::chrono_literals;
     const LateDisplayModes::Clock::time_point start{};
     LateDisplayModes late;
-    late.Sent("sample", {1920, 1080});
+    late.Sent("sample", {1920, 1080}, start);
     const auto restore = [&](std::chrono::milliseconds after) {
       return RestoreWindowsResolutionMode(L"sample", "sample", before, {}, late, api, start + after);
     };
@@ -677,6 +677,21 @@ bool WindowsRecovery() {
     fake_settles_late = false;
     ok &= Expect(restore(1500ms) && !late.Any() && fake_mode_changes == 1 && SameWindowsResolutionMode(fake_current, before),
                  "Windows stayed in the mode of a viewer who had left");
+  }
+  // Xin đúng chế độ đang hiện khi một lệnh trước còn đang tới: phải đặt lại chế độ này sau lệnh đó.
+  for (const bool in_flight : {true, false}) {
+    const auto shown = fake_current;
+    fake_settles_late = true;
+    fake_pending = {Mode(1920, 1080, 60)};
+    bool unseen = false;
+    ok &= Expect(ApplyWindowsResolutionMode(L"sample", original, api, {}, true, &unseen, in_flight) && unseen == in_flight,
+                 "Windows reported the wrong state of a mode that was already showing");
+    LandFakeChanges();
+    fake_settles_late = false;
+    ok &= Expect(SameWindowsResolutionMode(fake_current, shown) == in_flight,
+                 in_flight ? "an earlier change arrived after the mode that was asked for"
+                           : "Windows was sent a mode that was already showing");
+    fake_current = shown;
   }
   const auto position = LocateWindowsDisplay(api)(L"sample");
   ok &= Expect(position && *position == DisplayPosition{0, 1080}, "Windows reported another position");

@@ -230,7 +230,8 @@ MATCH_SCREEN_WIRING = {
     ],
     RESOLUTION_RUNTIME: [
         ("a display left changed by a killed run is restored before any new request",
-         r"void GuiRuntime::HandleDisplayResolutionChanges\(\) \{\s*RecoverChangedDisplays\(\);\s*"
+         r"void GuiRuntime::HandleDisplayResolutionChanges\(\) \{\s*NoticeLateDisplayModes\(\);\s*"
+         r"RecoverChangedDisplays\(\);\s*"
          r"RestoreHostDisplayResolutions\(\);"),
         ("every change of a display goes through the record on disk",
          r"= display_resolution_restoration_\.Apply\(\s*selected->CurrentPreference\(\), change\.resolution, "
@@ -239,9 +240,21 @@ MATCH_SCREEN_WIRING = {
          r"\[&\]\(\) -> std::optional<bool> \{\s*attempted = true;\s*"
          r"if \(ApplyNative\(displays, change, pixel_size, false, rollback != nullptr\)\) return true;\s*"
          r"if \(AwaitsNative\(change\.display_key\)\) return std::nullopt;\s*return false;\s*\},\s*rollback\);"),
-        ("a change that showed up after all is no longer awaited",
-         r"selected->pixel_size == pixel_size\)\) \{\s*#ifdef _WIN32\s*(?://[^\n]*\s*)*"
-         r"std::lock_guard lock\(native_display_resolution_mutex\);\s*SettleNative\(change\);\s*#endif\s*return true;"),
+        ("every read of the displays can be the first one that sees a late change, and records its shifts",
+         r"landed \|= late\.Confirm\(display\.display_key, display\.current, now\);\s*"
+         r"if \(landed && !late\.Any\(\)\) WindowsDisplayPlacements\(\)\.Settle\(LocateWindowsDisplay\(\)\);[\s\S]*?"
+         r"std::lock_guard lock\(native_display_resolution_mutex\);\s*"
+         r"auto displays = QueryNative\(devices_\.display_info_list\(\)\);\s*SettleNative\(displays\);\s*"
+         r"return displays;"),
+        ("the displays are read again soon while a change is on its way, with or without a viewer",
+         r"constexpr uint64_t kNoticeMs = 100;\s*const auto now = SDL_GetTicks\(\);\s*"
+         r"if \(now < next_late_display_check_\) return;\s*next_late_display_check_ = now \+ kNoticeMs;\s*\{\s*"
+         r"std::lock_guard lock\(native_display_resolution_mutex\);\s*if \(!AwaitsAnyNative\(\)\) return;\s*\}\s*"
+         r"QueryHostDisplayResolutions\(\);"),
+        ("a mode that shows while another change is on its way is set again after it",
+         r"std::lock_guard lock\(native_display_resolution_mutex\);\s*(?://[^\n]*\s*)*"
+         r"if \(selected->current == change\.resolution && \(!pixel_size \|\| selected->pixel_size == pixel_size\) &&\s*"
+         r"!AwaitsNative\(change\.display_key\)\)\s*return true;"),
         ("a display that followed a viewer who left is given back while others still watch",
          r"if \(!AwaitsDisplayVerification\(\)\) ReturnMatchedDisplays\(\);[\s\S]*?"
          r"for \(size_t budget = kMaxDisplayResolutionCommands; budget > 0; --budget\) \{"),
@@ -274,8 +287,11 @@ MATCH_SCREEN_WIRING = {
          r"if \(DeferDisplayPublication\(\)\) return;\s*ResumeParkedUndos\(\);\s*#endif\s*(?://[^\n]*\s*)*"
          r"if \(!AwaitsDisplayVerification\(\)\) ReturnMatchedDisplays\(\);"),
         ("a viewer whose request was accepted keeps the display from a waiting undo",
-         r"const auto &change = command\.change;\s*parked_undos_\.Drop\(change\.display_key\);\s*"
+         r"const auto &change = command\.change;\s*const auto parked = parked_undos_\.Drop\(change\.display_key\);\s*"
          r"if \(change\.reason == DisplayResolutionReason::kPicked\)"),
+        ("a claim that replaces a waiting undo goes back to the mode from before that undo",
+         r"matched_displays_\.Claim\(command\.remote_id, present, change\.display_key, "
+         r"parked \? parked->before : command\.before,\s*after\);"),
         ("no display is given back while an undo still waits",
          r"if \(!parked_undos_\.Empty\(\) \|\| !matched_displays_\.Abandoned\(now\) \|\| !DesktopAllowsModeChange\(\)\) return;"),
         ("a remembered mode waits until its display has been put back",
@@ -289,10 +305,11 @@ MATCH_SCREEN_WIRING = {
          r"if \(!ApplyHostDisplayResolution\(change, change\.pixel_size, &command\.rollback\)\) return false;[\s\S]*?"
          r"if \(!ApplyHostDisplayResolution\(change, change\.pixel_size\)\) return false;"),
         ("a live change on Windows is remembered only after its mode showed up",
-         r"if \(change\.accepted\) \{\s*if \(command\.rollback\) \{\s*"
-         r"std::lock_guard lock\(native_display_resolution_mutex\);\s*SettleNative\(change\);\s*"
+         r"change\.accepted = actual && actual->current == change\.resolution && "
+         r"!AwaitsNative\(change\.display_key\);\s*"
+         r"if \(change\.accepted && command\.rollback\) "
          r"display_resolution_restoration_\.Commit\(change\.display_key\);\s*\}\s*"
-         r"RememberControllerResolution\(command, displays\);\s*return true;"),
+         r"if \(change\.accepted\) \{\s*RememberControllerResolution\(command, displays\);\s*return true;"),
         ("a mode that never showed up is undone instead of reported",
          r"if \(!command\.rollback\) return true;\s*UndoDisplayResolution\(command\);\s*"
          r"reply\.display_resolutions = QueryHostDisplayResolutions\(\);\s*return true;"),
@@ -356,9 +373,13 @@ MATCH_SCREEN_WIRING = {
          r"WindowsDisplayPlacements\(\)\.Around\(LocateWindowsDisplay\(\), \[&\] \{\s*"
          r"if \(recover\) return RecoverWindowsResolutionMode[\s\S]*?\}, \[&\] \{ return late\.Any\(\); \}\);\s*\}"),
         ("a change that Windows took but nobody saw is remembered until it shows up",
-         r"\},\s*defer_verification, &unseen\);\s*"
-         r"if \(unseen\) late\.Sent\(change\.display_key, change\.resolution\);\s*"
-         r"else if \(applied\) late\.Confirm\(change\.display_key, change\.resolution\);\s*return applied;"),
+         r"const bool in_flight = late\.Awaits\(change\.display_key\);[\s\S]*?"
+         r"\},\s*defer_verification, &unseen, in_flight\);\s*"
+         r"if \(unseen \|\| \(applied && in_flight\)\)\s*"
+         r"late\.Sent\(change\.display_key, change\.resolution, LateDisplayModes::Clock::now\(\)\);\s*return applied;"),
+        ("a mode that Windows already shows is set again while an earlier change can still arrive",
+         r"if \(shown && !in_flight\) return true;[\s\S]*?"
+         r"api\.change\(device, &mode, nullptr, shown \? CDS_RESET : 0, nullptr\);"),
         ("the way back is sent even while Windows still reports the original mode",
          r"api\.change\(device, &mode, nullptr, reset \? CDS_RESET : 0, nullptr\);"),
     ],
@@ -368,7 +389,7 @@ NATIVE_DISPLAY_CALL = re.compile(
     r"|\bShowOnHeadlessDisplay\(|\bLocateWindowsDisplay\(|\bWindowsLateModes\(")
 NATIVE_WRAPPER = re.compile(
     r"^[^\n]*\b(?:(?:Query|Capture|Apply)Native\([^{]*\{\n  if \(release_smoke::Active\(\)\) return "
-    r"release_smoke::DisplayModes\(\)\.|AwaitsNative\([^)]*\) \{\n  if \(release_smoke::Active\(\)\) return false;"
+    r"release_smoke::DisplayModes\(\)\.|Awaits(?:Any)?Native\([^)]*\) \{\n  if \(release_smoke::Active\(\)\) return false;"
     r"|SettleNative\([^)]*\) \{\n  if \(release_smoke::Active\(\)\) return;)"
     r"[\s\S]*?^\}\n", re.MULTILINE)
 
@@ -378,8 +399,8 @@ def gate_match_screen_wiring(context):
     problems = wiring_problems(context, MATCH_SCREEN_WIRING)
     text = (context.root / RESOLUTION_RUNTIME).read_text(encoding="utf-8")
     outside, wrappers = NATIVE_WRAPPER.subn("", text)
-    if wrappers != 5:
-        problems.append(f"{RESOLUTION_RUNTIME}: {wrappers} of 5 native display calls check for the release smoke first")
+    if wrappers != 6:
+        problems.append(f"{RESOLUTION_RUNTIME}: {wrappers} of 6 native display calls check for the release smoke first")
     if NATIVE_DISPLAY_CALL.search(outside):
         problems.append(f"{RESOLUTION_RUNTIME}: a real display is reachable without passing the release smoke check")
     return problems

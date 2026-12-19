@@ -586,6 +586,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool ApplyControllerResolution(PendingDisplayResolution& command);
   void RememberControllerResolution(const PendingDisplayResolution& command,
                                     const std::vector<DisplayResolutionInfo>& after);
+  void NoticeLateDisplayModes();
   void ReturnMatchedDisplays();
   bool AwaitsDisplayVerification();
   bool UndoesDisplay(const std::string& display_key);
@@ -606,6 +607,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   uint64_t next_display_resolution_startup_ = 0;
   std::vector<DisplayResolutionInfo> last_display_resolutions_;
   uint64_t next_display_resolution_poll_ = 0;
+  uint64_t next_late_display_check_ = 0;
 #ifdef _WIN32
   std::atomic<bool> display_geometry_changed_{false};
 #endif

@@ -817,7 +817,7 @@ bool HostExamples() {
   std::map<std::string, bool> present;
   MatchedDisplays matched;
   int64_t now = 0;
-  bool refuses = false;
+  bool refuses = false, lands_late = false;
   const std::string key = host[0].display_key;
   const auto match = [&](const std::string& viewer, DisplayResolution mode, double refresh_rate = 0) {
     const auto before = host;
@@ -834,7 +834,7 @@ bool HostExamples() {
         if (refuses) return false;
         host[0].current = change.resolution;
         host[0].refresh_rate = 50;
-        return true;
+        return !lands_late;
       });
     return host[0].current;
   };
@@ -894,8 +894,14 @@ bool HostExamples() {
   match("a", first);
   matched.Fix(key);
   ok &= Expect(leaves("a") == first, "undid the resolution that another viewer picked");
-  // Hệ điều hành từ chối: thử vài lần rồi thôi, không thử mãi.
+  // Driver Windows đổi xong trễ: lần trả bị báo hỏng rồi mới tới. Đó không phải là người ngồi ở host tự chọn.
   host[0].current = base;
+  lands_late = true;
+  match("a", first);
+  match("b", second);
+  ok &= Expect(leaves("b") == first && leaves("a") == base, "took a late return for a choice of the person at the host");
+  lands_late = false;
+  // Hệ điều hành từ chối: thử vài lần rồi thôi, không thử mãi.
   match("a", first);
   refuses = true;
   attempts = 0;
