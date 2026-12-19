@@ -758,8 +758,10 @@ với `SHA256SUMS.txt`, rồi kiểm phiên bản và chứng thư của APK. Tr
   chỉ này vào tệp commit nào; script cũng không in nó. Gỡ lỗi không dây đổi cổng mỗi lần bật lại, khi đó
   script tự tìm cổng mới (32768-60999) trên đúng host đó. Máy mới phải ghép đôi trước bằng
   `adb pair <host>:<cổng ghép đôi>`.
-- Mở khoá tablet trước khi chạy và để mắt tới màn hình: HyperOS hỏi có cho cài qua adb không, và tự huỷ sau
-  khoảng 12 giây khi không ai bấm. Chép APK qua Tailscale mất hơn một phút nên hộp này hiện muộn.
+- Mở khoá tablet trước khi chạy và để mắt tới màn hình: HyperOS có thể hỏi có cho cài qua adb không, và tự
+  huỷ sau khoảng 12 giây khi không ai bấm. Chép APK qua Tailscale mất hơn một phút nên hộp này hiện muộn.
+  Lần thử ngày 2026-12-19: cài lần đầu phải bấm cho phép, còn cài đè cùng chữ ký bốn phút sau thì hộp tự
+  đóng. Chưa biết HyperOS nhớ lựa chọn đó bao lâu, nên lần nào cũng giữ tablet mở khoá.
 - Script **không bao giờ** gỡ app, xoá dữ liệu hay hạ phiên bản. Khi bản đang cài ký bằng khoá khác, ví dụ
   APK chính thức của upstream, script dừng với `Signer mismatch` và không đổi gì trên tablet. Gỡ app làm
   mất danh tính thiết bị và các kết nối đã lưu, nên chỉ chủ máy được quyết định.
