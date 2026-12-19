@@ -115,6 +115,7 @@ UninstPage custom un.DataPage un.LeaveDataPage
 !include /CHARSET=UTF8 "installer_strings.nsh"
 Var UpdateMode
 Var ExistingInstall
+Var CreateDesktopShortcut
 Var DriverSetupResult
 Var UnlockSetupResult
 Var UnattendedBeforeInstall
@@ -253,6 +254,13 @@ cancelInstall:
     Abort
 
 installApp:
+    ; Manual upgrades lack /CROSSDESK_UPDATE. Check before replacing the executable.
+    StrCpy $CreateDesktopShortcut 0
+    ${If} $UpdateMode = 0
+    ${AndIfNot} ${FileExists} "$INSTDIR\CrossDesk.exe"
+        StrCpy $CreateDesktopShortcut 1
+    ${EndIf}
+
     ; Finish extraction in NSIS private storage before modifying the installation.
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
@@ -387,8 +395,9 @@ files_installed:
 SectionEnd
 
 Section -AdditionalIcons SEC_ICONS
-    ; Desktop shortcut
-    CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
+    ${If} $CreateDesktopShortcut = 1
+        CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
+    ${EndIf}
 
     ; Start menu shortcut
     CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"

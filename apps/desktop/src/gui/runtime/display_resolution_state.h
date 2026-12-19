@@ -11,6 +11,15 @@
 
 namespace crossdesk {
 
+inline const DisplayResolutionInfo *FindResolutionDisplay(
+    const std::vector<DisplayResolutionInfo> &displays,
+    const DisplayResolutionChange &change) {
+  for (const auto &display : displays)
+    if (display.display_id == change.display_id && display.display_key == change.display_key)
+      return &display;
+  return nullptr;
+}
+
 // Guarded by RemoteSession::display_resolution_mutex_. The current selection
 // always comes from the host, never from an unacknowledged request.
 struct DisplayResolutionState {
@@ -43,40 +52,51 @@ struct DisplayResolutionState {
     return false;
   }
 
+  // Older hosts can accept a change before the driver reports the new mode.
+  // Only an explicit acceptance allows a later host snapshot to confirm it.
+  std::optional<DisplayResolutionPreference> UpdateDisplays(
+      std::vector<DisplayResolutionInfo> actual) {
+    displays = std::move(actual);
+    if (!pending || !requested.accepted) return std::nullopt;
+    const auto *display = FindResolutionDisplay(displays, requested);
+    const bool confirmed = display && display->current == requested.resolution &&
+                           (!requested.pixel_size || display->pixel_size == requested.pixel_size);
+    // Trả lại thì host tự chọn chế độ cần về: viewer khác có thể vẫn đang dùng màn hình này.
+    if (!confirmed &&
+        !(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease))
+      return std::nullopt;
+    pending = false;
+    failed = false;
+    // Cỡ theo cửa sổ không phải lựa chọn của người dùng, nên không được nhớ cho lần kết nối sau.
+    if (requested.reason != DisplayResolutionReason::kPicked) return std::nullopt;
+    return display->CurrentPreference();
+  }
+
+  bool Matches(const DisplayResolutionChange &response) const {
+    return pending && response.request_id == requested.request_id &&
+           response.display_id == requested.display_id &&
+           response.display_key == requested.display_key &&
+           response.resolution == requested.resolution;
+  }
+
   std::optional<DisplayResolutionPreference> Complete(const DisplayResolutionChange &response,
                 std::vector<DisplayResolutionInfo> actual) {
-    if (response.request_id != requested.request_id ||
-        response.display_id != requested.display_id ||
-        response.display_key != requested.display_key ||
-        !(response.resolution == requested.resolution))
-      return std::nullopt;
-    displays = std::move(actual);
-    pending = false;
+    if (!Matches(response)) return std::nullopt;
+    requested.accepted = response.accepted;
+    pending = response.accepted;
     failed = !response.accepted;
     if (requested.reason != DisplayResolutionReason::kPicked)
       host_tracks_viewers = response.reason == requested.reason;
-    // Trả lại thì host tự chọn chế độ cần về: viewer khác có thể vẫn đang dùng màn hình này.
-    if (response.accepted &&
-        !(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease)) {
-      const auto found = std::find_if(
-          displays.begin(), displays.end(), [&](const auto &display) {
-            return display.display_id == response.display_id &&
-                   display.display_key == response.display_key &&
-                   display.current == response.resolution &&
-                   (!requested.pixel_size || display.pixel_size == requested.pixel_size);
-          });
-      if (found == displays.end()) failed = true;
-      else if (requested.reason == DisplayResolutionReason::kPicked)
-        return found->CurrentPreference();
-    }
-    return std::nullopt;
+    return UpdateDisplays(std::move(actual));
   }
 
-  void Expire(uint64_t now) {
+  bool Expire(uint64_t now) {
     if (pending && now - request_tick >= 10000) {
       pending = false;
       failed = true;
+      return true;
     }
+    return false;
   }
 };
 

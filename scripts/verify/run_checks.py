@@ -94,6 +94,10 @@ CPP_TESTS = [
      ["apps/desktop/tests/standalone", "apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui",
       "apps/desktop/src/platform/windows/screen_capturer", "apps/desktop/tests", "libs/wire/include"],
      "display_restore_record_test passed"),
+    ("late_display_modes_test", 25,
+     ["apps/desktop/tests/standalone", "apps/desktop/src", "apps/desktop/src/common", "apps/desktop/src/gui",
+      "apps/desktop/src/platform/windows/screen_capturer", "apps/desktop/tests", "libs/wire/include"],
+     "late_display_modes_test passed"),
 ]
 CPP_TEST_TIMEOUT = 120
 # Thư viện hệ thống phải link thêm theo nền tảng (Winsock cho test dùng socket thật).
@@ -118,6 +122,10 @@ CPP_TEST_SOURCES = {
         "apps/desktop/tests/standalone/private_file.cpp",
     ],
     "display_restore_record_test": [
+        "apps/desktop/src/gui/runtime/display_resolution_restoration.cpp",
+        "apps/desktop/tests/standalone/private_file.cpp",
+    ],
+    "late_display_modes_test": [
         "apps/desktop/src/gui/runtime/display_resolution_restoration.cpp",
         "apps/desktop/tests/standalone/private_file.cpp",
     ],

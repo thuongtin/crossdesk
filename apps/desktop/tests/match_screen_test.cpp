@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -6,6 +7,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "display_keeper_checks.h"
@@ -13,6 +15,7 @@
 #include "gui/runtime/match_screen.h"
 #include "gui/runtime/matched_displays.h"
 #include "gui/runtime/test_release_smoke_displays.h"
+#include "matched_display_orders.h"
 
 // "Match my screen". Phần đầu: chọn chế độ, kiểm bằng ví dụ đặt tay và bằng thuộc tính trên hàng nghìn cặp
 // cửa sổ viewer và danh sách chế độ. Phần sau: mô phỏng nhiều viewer, một host và người ngồi ở host theo
@@ -815,7 +818,7 @@ bool HostExamples() {
   std::map<std::string, bool> present;
   MatchedDisplays matched;
   int64_t now = 0;
-  bool refuses = false;
+  bool refuses = false, lands_late = false;
   const std::string key = host[0].display_key;
   const auto match = [&](const std::string& viewer, DisplayResolution mode, double refresh_rate = 0) {
     const auto before = host;
@@ -832,7 +835,7 @@ bool HostExamples() {
         if (refuses) return false;
         host[0].current = change.resolution;
         host[0].refresh_rate = 50;
-        return true;
+        return !lands_late;
       });
     return host[0].current;
   };
@@ -892,8 +895,23 @@ bool HostExamples() {
   match("a", first);
   matched.Fix(key);
   ok &= Expect(leaves("a") == first, "undid the resolution that another viewer picked");
-  // Hệ điều hành từ chối: thử vài lần rồi thôi, không thử mãi.
+  // Driver Windows đổi xong trễ: lần trả bị báo hỏng rồi mới tới. Đó không phải là người ngồi ở host tự chọn.
   host[0].current = base;
+  lands_late = true;
+  match("a", first);
+  match("b", second);
+  ok &= Expect(leaves("b") == first && leaves("a") == base, "took a late return for a choice of the person at the host");
+  lands_late = false;
+  // Một viewer xin lại trước khi lần trả tới: lần trả đó không còn nữa, nên ai chọn đúng kích thước của nó là tự chọn.
+  match("a", first);
+  match("b", second);
+  present["b"] = false;
+  matched.Return(now, [&] { return host; }, [](const auto&, const auto&) { return false; });
+  match("b", second);
+  host[0].current = first;
+  ok &= Expect(leaves("a") == first && leaves("b") == first, "overrode the person at the host who chose the size of an older return");
+  host[0].current = base;
+  // Hệ điều hành từ chối: thử vài lần rồi thôi, không thử mãi.
   match("a", first);
   refuses = true;
   attempts = 0;
@@ -969,6 +987,31 @@ bool SmokeDisplaysTakeExactSizes() {
   return ok;
 }
 
+// Trên Windows, smoke cho màn hình đổi xong trễ: ngay sau lệnh nó vẫn ở chế độ cũ, rồi tự sang chế độ mới.
+bool SmokeDisplaysSettleLate() {
+  namespace rs = crossdesk::release_smoke;
+  using Displays = rs::SyntheticDisplays;
+  bool ok = true;
+  const DisplayResolution full{1280, 720}, matched{rs::MatchedMode(1280, 720).width, rs::MatchedMode(1280, 720).height};
+  const DisplayResolutionChange fit{0, Displays::Key(0), matched};
+  const auto shows = [](const Displays& displays, DisplayResolution mode) {
+    return displays.Query()[0].current == mode && displays.Current(0).width == mode.width;
+  };
+  Displays displays(1280, 720, false);
+  const auto undo = displays.Capture(fit);
+  ok &= Expect(displays.Apply(fit, true) && shows(displays, full) && displays.AtOriginal(),
+               "a late smoke display changed at once");
+  std::this_thread::sleep_for(Displays::kDriverDelay + std::chrono::milliseconds(50));
+  ok &= Expect(shows(displays, matched) && displays.Matched() && !displays.AtOriginal(),
+               "a late smoke display never changed");
+  ok &= Expect(undo && undo() && shows(displays, full), "a late smoke display did not go back");
+  // Trả lại trong lúc driver còn đang đổi: lệnh sau cùng thắng, chế độ cũ không được hiện lại.
+  ok &= Expect(displays.Apply(fit, true) && undo() && shows(displays, full), "the last change did not win");
+  std::this_thread::sleep_for(Displays::kDriverDelay + std::chrono::milliseconds(50));
+  ok &= Expect(shows(displays, full), "a replaced change came back");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -979,6 +1022,9 @@ int main() {
   ok &= HostExamples();
   ok &= SmokeDisplaysBehaveLikeRealOnes();
   ok &= SmokeDisplaysTakeExactSizes();
+  ok &= SmokeDisplaysSettleLate();
+  int64_t orders = 0;
+  ok &= matched_display_orders::EveryOrder(LongMode() ? 8 : 7, orders);
   const uint64_t scale = LongMode() ? 50 : 1;
   int failures = 0;
   for (uint64_t seed = 1; seed <= 4000 * scale && failures < 5; ++seed) failures += !ChooserProperties(seed);

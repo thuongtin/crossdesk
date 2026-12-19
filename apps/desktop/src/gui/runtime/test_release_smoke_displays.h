@@ -6,8 +6,10 @@
 // màn hình nào của máy build.
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,6 +32,9 @@ class SyntheticDisplays {
         matched_(Size(MatchedMode(width, height))),
         current_{left_over ? matched_ : original_[0], original_[1]} {}
 
+  using Clock = std::chrono::steady_clock;
+  static constexpr std::chrono::milliseconds kDriverDelay{250};
+
   std::vector<DisplayResolutionInfo> Query() const {
     std::lock_guard lock(mutex_);
     std::vector<DisplayResolutionInfo> result;
@@ -37,10 +42,10 @@ class SyntheticDisplays {
       DisplayResolutionInfo info;
       info.display_id = index;
       info.display_key = Key(index);
-      info.current = current_[index];
+      info.current = Shown(index);
       info.modes = Modes(index);
       if (index == 0 && exact_) {
-        info.pixel_size = current_[0];
+        info.pixel_size = info.current;
         info.custom_limit = original_[0];
       }
       result.push_back(std::move(info));
@@ -48,13 +53,16 @@ class SyntheticDisplays {
     return result;
   }
 
-  bool Apply(const DisplayResolutionChange& change) {
+  // late: như driver Windows, nhận lệnh ngay nhưng một lúc sau mới đổi xong, nên host phải chờ rồi kiểm lại.
+  bool Apply(const DisplayResolutionChange& change, bool late = false) {
     const auto displays = Query();
     if (std::none_of(displays.begin(), displays.end(),
                      [&](const auto& display) { return SupportsDisplayResolution(display, change); }))
       return false;
     std::lock_guard lock(mutex_);
-    current_[change.display_id] = change.resolution;
+    FinishLateChange();
+    if (late) late_ = LateChange{change.display_id, change.resolution, Clock::now() + kDriverDelay};
+    else current_[change.display_id] = change.resolution;
     if (change.display_id != 0) return true;
     if (change.resolution == matched_) asked_ = true;
     else if (asked_) exact_ = true;
@@ -65,29 +73,44 @@ class SyntheticDisplays {
     std::lock_guard lock(mutex_);
     if (change.display_id < 0 || change.display_id > 1 || change.display_key != Key(change.display_id)) return {};
     auto back = change;
-    back.resolution = current_[change.display_id];
+    back.resolution = Shown(change.display_id);
     back.pixel_size.reset();  // số pixel của yêu cầu là của kích thước mới
     return [this, back] { return Apply(back); };
   }
 
   VideoArea Current(int index) const {
     std::lock_guard lock(mutex_);
-    return {current_[index].width, current_[index].height};
+    const auto shown = Shown(index);
+    return {shown.width, shown.height};
   }
   // Màn hình đầu đang ở một chế độ mà viewer phải xin.
   bool Matched() const {
     std::lock_guard lock(mutex_);
-    return current_[0] == matched_ || current_[0] == Size(kExactArea);
+    return Shown(0) == matched_ || Shown(0) == Size(kExactArea);
   }
   bool AtOriginal() const {
     std::lock_guard lock(mutex_);
-    return current_[0] == original_[0] && current_[1] == original_[1];
+    return Shown(0) == original_[0] && Shown(1) == original_[1];
   }
 
   // Script ghi bản ghi khôi phục của "lần chạy trước" bằng đúng khoá này.
   static std::string Key(int index) { return "synthetic-" + std::to_string(index + 1); }
 
  private:
+  struct LateChange {
+    int display_id;
+    DisplayResolution resolution;
+    Clock::time_point shown_at;
+  };
+  DisplayResolution Shown(int index) const {
+    const bool arrived = late_ && late_->display_id == index && Clock::now() >= late_->shown_at;
+    return arrived ? late_->resolution : current_[index];
+  }
+  void FinishLateChange() {
+    if (late_) current_[late_->display_id] = late_->resolution;
+    late_.reset();
+  }
+
   static DisplayResolution Size(VideoArea area) { return {area.width, area.height}; }
   std::vector<DisplayResolution> Modes(int index) const {
     if (index == 0) return {original_[0], matched_};
@@ -98,6 +121,7 @@ class SyntheticDisplays {
   const DisplayResolution original_[2];
   const DisplayResolution matched_;
   DisplayResolution current_[2];
+  std::optional<LateChange> late_;
   bool asked_ = false;  // đã có viewer xin chế độ vừa cửa sổ
   bool exact_ = false;
 };

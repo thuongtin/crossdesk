@@ -34,9 +34,14 @@ class MatchedDisplays {
     if (!from || !to) return;
     auto& display = displays_[display_key];
     // Màn hình không ở chế độ của viewer nào: người ngồi ở host đã tự chọn, và đó mới là chế độ phải trả về.
-    if (display.claims.empty() || !display.Top().Still(*from)) display = {Mode(*from), {}, 0};
+    if (display.claims.empty() || !display.Ours(*from)) display = {Mode(*from)};
     Remove(display, [&](const auto& claim) { return claim.viewer == viewer; });
     display.claims.push_back({viewer, std::move(present), Mode(*to)});
+    display.shown = Mode(*to);
+    // Lần trả còn dở đã bị thay bằng chế độ này. Nhớ tiếp đích của nó thì khi người ngồi ở host tự chọn đúng kích
+    // thước đó, lựa chọn của họ bị coi là lần trả tới trễ và bị đè; nhớ số lần thử thì lần trả sau bỏ cuộc sớm.
+    display.returning.reset();
+    display.attempts = 0;
   }
 
   // Một người dùng vừa chọn độ phân giải cố định: màn hình này không còn theo cửa sổ nào nữa.
@@ -77,18 +82,21 @@ class MatchedDisplays {
         continue;
       }
       const auto* info = Find(displays, entry->first);
-      bool keep = info && display.Top().Still(*info);
-      if (keep && left.Top().SameSize(display.Top())) {
-        // Không phải đổi gì, nhưng màn hình đang chạy ở tần số quét của người vừa rời đi.
-        left.Top().refresh_rate = info->refresh_rate;
+      bool keep = info && display.Ours(*info);
+      left.returning.reset();
+      if (keep && !display.returning && left.Top().SameSize(Mode(*info))) {
+        // Không phải đổi gì, hoặc lần trả trước giờ mới có hiệu lực.
+        left.shown = Mode(*info);
       } else if (keep) {
         if (apply(DisplayResolutionChange{info->display_id, entry->first, left.Top().resolution},
                   left.Top().pixel_size)) {
           ++changed;
+          left.shown = left.Top();
           // Hệ điều hành có thể chọn một tần số quét khác với lần trước ở cùng kích thước.
           const Displays after = query();
-          if (const auto* shown = Find(after, entry->first)) left.Top().refresh_rate = shown->refresh_rate;
+          if (const auto* shown = Find(after, entry->first)) left.shown.refresh_rate = shown->refresh_rate;
         } else if (++display.attempts < kMaxAttempts) {
+          display.returning = left.Top();
           next_return_ = now + kRetryMs;
           ++entry;
           continue;
@@ -129,10 +137,20 @@ class MatchedDisplays {
     Mode mode;
   };
   struct Display {
-    Mode base;                   // chế độ trước khi có viewer nào xin
-    std::vector<Holder> claims;  // người xin sau cùng ở cuối, và màn hình đang ở chế độ của người đó
+    Mode base;                      // chế độ trước khi có viewer nào xin
+    std::vector<Holder> claims;     // người xin sau cùng ở cuối
+    Mode shown;                     // chế độ mà ứng dụng để lại màn hình này
+    std::optional<Mode> returning;  // lần trả đã gửi mà chưa thấy có hiệu lực: driver Windows có thể đổi xong trễ
     int attempts = 0;
     Mode& Top() { return claims.empty() ? base : claims.back().mode; }
+    // Màn hình vẫn ở chế độ do ứng dụng đặt, kể cả khi đó là lần trả trước giờ mới tới.
+    bool Ours(const DisplayResolutionInfo& info) {
+      if (returning && returning->SameSize(Mode(info))) {
+        shown = Mode(info);
+        returning.reset();
+      }
+      return shown.Still(info);
+    }
   };
 
   static const DisplayResolutionInfo* Find(const Displays& displays, const std::string& display_key) {

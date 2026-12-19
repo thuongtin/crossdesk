@@ -215,13 +215,13 @@ nếu không có thư viện này vẫn dùng được ghi hình X11 (và DRM n�
 ## Tùy chọn biên dịch chung
 
 ```text
---USE_CUDA=true/false: Bật mã hóa và giải mã phần cứng CUDA, mặc định tắt
+--USE_CUDA=true/false: Bật mã hóa và giải mã phần cứng CUDA, mặc định tắt. Khi chạy, mã hóa NVENC 13.0 trực tiếp cần driver NVIDIA 570 trở lên; giải mã NVDEC được dò riêng.
 --USE_WAYLAND=true/false: Bật ghi hình Wayland/PipeWire trên Linux, mặc định tắt
 --USE_DRM=true/false: Bật ghi hình DRM trên Linux, mặc định tắt
 --CROSSDESK_PORTABLE=true/false: Biên dịch bản portable, mặc định tắt
 --CROSSDESK_VERSION=xxx: Chỉ định phiên bản CrossDesk
 --CROSSDESK_UPDATE_PUBLIC_KEY=xxx: Khóa công khai Ed25519 tùy chọn để xác minh chữ ký cập nhật, 64 ký tự thập lục phân viết thường; mặc định rỗng, không bật cập nhật trong ứng dụng
---MINIRTC_ENABLE_AOM=true/false: Biên dịch backend libaom tùy chọn, mặc định tắt; AV1 dự phòng bằng phần mềm dùng SVT-AV1 / dav1d
+--MINIRTC_ENABLE_AOM=true/false: Bật gửi AV1 hai lớp không gian bằng libaom (L2T2) cho kết nối gốc, mặc định tắt. Gửi hai lớp thời gian bằng SVT-AV1 (L1T2) và nhận bằng dav1d không cần bật tùy chọn này.
 
 # Ví dụ
 xmake f --CROSSDESK_VERSION=1.4.3 --USE_CUDA=true
@@ -360,3 +360,12 @@ Tham khảo thêm cách dùng trong [tài liệu Xmake chính thức](https://xm
 [CI Android](../.github/workflows/build-android.yml) có thể chạy thủ công; PR sửa tệp liên quan tới Android và quy trình biên dịch chính cũng kích hoạt. CI tải lên APK Debug ký bằng khóa gỡ lỗi tạm thời và APK Release chưa ký, kiểm tra tên gói, phiên bản, kiến trúc arm64, căn chỉnh 16 KB, chính sách quyền riêng tư, thông tin mã nguồn và chữ ký Debug. Lint, unit test và kiểm thử thiết bị chạy cục bộ theo nhu cầu.
 
 Phát hành tag toàn nền tảng và phát hành tag Android riêng đều gọi [quy trình ký](../.github/workflows/sign-android.yml) để cung cấp APK Release cài trực tiếp được. Khi tự dùng sản phẩm chưa ký của CI, hãy ký theo [hướng dẫn ký Release](../apps/android/README.md#ký-release) rồi mới cài.
+
+## Tệp khóa Action của workflow
+
+[`.github/workflows/actions.lock`](../.github/workflows/actions.lock) ghi commit của từng Action mà các workflow dùng; mọi Action được dùng đều phải có mục tương ứng trong tệp này. Sau khi thêm hoặc sửa một dòng `uses:`, hãy tạo lại tệp từ thư mục gốc của repo bằng tiện ích mở rộng của GitHub CLI rồi commit cùng thay đổi:
+
+```bash
+gh extension install github/gh-actions-lock   # chỉ lần đầu
+gh actions-lock
+```

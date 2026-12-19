@@ -123,8 +123,52 @@ void OnlyFixedChoicesAreRemembered() {
     Check(state.Begin(Wish({1280, 720}, reason), 300), "a third request starts");
     reply = state.requested;
     reply.accepted = true;
-    Check(!state.Complete(reply, {Display({1600, 900})}) && state.failed,
-          "a host that says yes but shows another mode counts as failed");
+    Check(!state.Complete(reply, {Display({1600, 900})}) && state.pending && !state.failed,
+          "a host that says yes while its display still changes is not a failure yet");
+    Check(!state.Expire(300 + 9999) && state.Expire(300 + 10000) && !state.pending && state.failed,
+          "a host that says yes but never shows the mode counts as failed");
+  }
+}
+
+// Host đời cũ nhận lời trước khi driver đổi xong: chỉ bản tin màn hình sau đó mới cho biết kết quả. Thử mọi thứ
+// tự của lời nhận, chế độ đúng, chế độ khác và màn hình khác; yêu cầu chỉ xong khi đã được nhận VÀ đúng chế độ.
+void LateModeIsConfirmedByTheDisplayAlone() {
+  enum Event { kAccept, kRefuse, kShown, kOther, kElsewhere };
+  const auto apply = [](DisplayResolutionState& state, Event event) {
+    auto reply = state.requested;
+    auto elsewhere = Display({1280, 720});
+    elsewhere.display_key = "display-b";
+    switch (event) {
+      case kAccept: reply.accepted = true; return state.Complete(reply, {Display({1920, 1080})});
+      case kRefuse: reply.accepted = false; return state.Complete(reply, {Display({1920, 1080})});
+      case kShown: return state.UpdateDisplays({Display({1280, 720})});
+      case kOther: return state.UpdateDisplays({Display({1600, 900})});
+      default: return state.UpdateDisplays({elsewhere});
+    }
+  };
+  constexpr int kEvents = 5, kSteps = 4;
+  for (const auto reason : {Reason::kPicked, Reason::kFitWindow}) {
+    for (int order = 0; order < kEvents * kEvents * kEvents * kEvents; ++order) {
+      DisplayResolutionState state;
+      state.displays = {Display({1920, 1080})};
+      state.Begin(Wish({1280, 720}, reason), 100);
+      bool accepted = false, done = false, failed = false;
+      int remembered = 0;
+      for (int step = 0, rest = order; step < kSteps; ++step, rest /= kEvents) {
+        const auto event = Event(rest % kEvents);
+        const bool open = !done && !failed;
+        if (open && event == kAccept) accepted = true;
+        if (open && event == kRefuse) failed = true;
+        if (open && accepted && event == kShown) done = true;
+        remembered += apply(state, event).has_value();
+        Check(state.pending == (!done && !failed) && state.failed == failed,
+              "order " + std::to_string(order) + " step " + std::to_string(step) + ": wrong state of the request");
+      }
+      Check(remembered == (done && reason == Reason::kPicked),
+            "order " + std::to_string(order) + ": the mode is remembered once, and only when the user picked it");
+      state.Expire(100 + 10000);
+      Check(!state.pending && state.failed == !done, "order " + std::to_string(order) + ": a request never ends");
+    }
   }
 }
 
@@ -158,7 +202,9 @@ void HostThatTracksItsViewersIsRecognized() {
     Check(state.host_tracks_viewers == tracks && !state.failed, "the host is recognized by its answer");
     Check(state.Begin(Wish({1920, 1080}, Reason::kRelease), 200), "the display is given back");
     answer({1600, 900});  // chế độ của một viewer khác còn đang dùng màn hình
-    Check(state.failed == !tracks, "another viewer that still uses the display is not a failure");
+    Check(state.pending == !tracks && !state.failed, "another viewer that still uses the display is not a failure");
+    Check(state.Expire(200 + 10000) == !tracks && state.failed == !tracks,
+          "an older host that never gives the display back counts as failed");
     // Yêu cầu do người dùng chọn không nói gì về khả năng này.
     Check(state.Begin(Wish({1280, 720}), 300), "the user picks a mode");
     auto reply = state.requested;
@@ -187,7 +233,8 @@ void PixelDensityIsPartOfTheRequest() {
     auto after = display;
     if (obeyed) after.pixel_size = retina.pixel_size;
     state.Complete(reply, {after});
-    Check(!state.pending && state.failed == !obeyed, "the pixels of the display decide whether the request worked");
+    Check(state.pending == !obeyed && !state.failed, "the pixels of the display decide whether the request worked");
+    Check(state.Expire(100 + 10000) == !obeyed && state.failed == !obeyed, "another pixel density counts as failed");
   }
 }
 }  // namespace
@@ -197,6 +244,7 @@ int main() {
   SwitchIsRememberedPerDevice(directory.path / "settings.json");
   DamagedSectionKeepsTheRest(directory.path / "damaged.json");
   OnlyFixedChoicesAreRemembered();
+  LateModeIsConfirmedByTheDisplayAlone();
   PickingTheModeInUseReachesTheHost();
   HostThatTracksItsViewersIsRecognized();
   PixelDensityIsPartOfTheRequest();

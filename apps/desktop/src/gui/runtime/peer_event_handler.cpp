@@ -509,8 +509,9 @@ void PeerEventHandler::ProcessConnectionStatus(MiniRtcConnectionStatus status,
       if (runtime->ForgetControllerTrust(remote_id, handler) && runtime->wake_)
         runtime->wake_->OnPeerGone(wake::PeerRole::kController, remote_id, handler);
       std::lock_guard lock(runtime->display_resolution_commands_mutex_);
+      // Lệnh đã gửi tới màn hình thì phải ở lại hàng đợi để được quay lui.
       std::erase_if(runtime->display_resolution_commands_, [&](const auto& request) {
-        return request.remote_id == remote_id;
+        return request.remote_id == remote_id && !request.next_check;
       });
       runtime->initial_display_resolutions_.erase(remote_id);
     }
@@ -692,6 +693,7 @@ void PeerEventHandler::ProcessConnectionStatus(MiniRtcConnectionStatus status,
           std::lock_guard<std::mutex> lock(props->video_frame_mutex_);
           LogVideoFrameDiagnostics(props->remote_id_, props->video_latency_->Reset());
           props->video_frame_timing_ = {};
+          props->video_frame_sequence_ = ++props->video_input_sequence_;
           props->front_frame_.reset();
           props->back_frame_.reset();
           if (native_snapshot &&
@@ -873,10 +875,11 @@ bool GuiRuntime::SupportsClipboardWriteAck() const {
 }
 
 nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
-    const std::vector<DisplayResolutionPreference>& preferences) {
+    const std::vector<DisplayResolutionPreference>& preferences,
+    const std::vector<DisplayResolutionInfo>* resolutions) {
   auto action = MakeHostInformation(GetHostName(), devices_.host_display_list(),
       UserSessionFeaturesAvailable(), CROSSDESK_VERSION, ClientPlatform());
-  action.display_resolutions = QueryHostDisplayResolutions();
+  action.display_resolutions = resolutions ? *resolutions : QueryHostDisplayResolutions();
   action.preferred_display_resolutions = preferences;
   action.i.supports_video_settings = true;
 #ifndef __OHOS__

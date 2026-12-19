@@ -1143,6 +1143,15 @@ bool PositionWindowAtCenter(const slint::ComponentHandle<Component>& component,
   return true;
 }
 
+// Yêu cầu đổi độ phân giải hết hạn ở cả vòng vẽ cửa sổ lẫn "Match my screen", nơi nào thấy trước thì ghi log.
+void ExpireDisplayResolution(DisplayResolutionState& state, uint64_t now) {
+  if (!state.Expire(now)) return;
+  const auto& request = state.requested;
+  LOG_WARN("Display resolution: request={} slot={} requested={}x{} timed out waiting for {}",
+           request.request_id, request.display_id, request.resolution.width,
+           request.resolution.height, request.accepted ? "matching mode" : "host reply");
+}
+
 template <typename WindowHandle>
 void DragWindow(WindowHandle& component, int phase, float mouse_x,
                 float mouse_y, WindowDragState& state) {
@@ -1527,6 +1536,11 @@ struct GuiApplication::StreamView {
     window->set_window_maximized(maximized);
 #endif
     if (position_attempts > 0 || !Visible() || fullscreen || maximized) return;
+#if defined(_WIN32)
+    // Đang kéo hay co khung thì kích thước chưa phải cỡ người dùng chọn: đi qua màn hình khác DPI, Windows
+    // còn đổi nó giữa chừng. Đợi vòng kéo kết thúc rồi mới nhớ.
+    if (PollWindowsStreamMove(window) == WindowsStreamMove::Active) return;
+#endif
     const auto size = native.size();
     const float scale = native.scale_factor();
     if (!(scale > 0)) return;
@@ -6920,7 +6934,7 @@ void GuiApplication::RequestMatchScreen(RemoteSession& session, match_screen::Se
     std::lock_guard lock(session.display_resolution_mutex_);
     auto& resolution = session.display_resolution_;
     const auto now = SDL_GetTicks();
-    resolution.Expire(now);
+    ExpireDisplayResolution(resolution, now);
     state.pending = resolution.pending;
     state.tracked = resolution.host_tracks_viewers;
     const auto change = session.screen_matcher_.Observe(state, resolution.displays, int64_t(now));
@@ -6954,8 +6968,11 @@ void GuiApplication::SendDisplayResolutionRequest(RemoteSession& session) {
     action.resolution_change = session.display_resolution_.requested;
   }
   const auto message = action.to_json();
-  if (MiniRtcSendReliableDataFrame(session.peer_, message.data(), message.size(),
-                                  session.control_data_label_.c_str()) == 0) return;
+  const int result = MiniRtcSendReliableDataFrame(session.peer_, message.data(), message.size(),
+                                                  session.control_data_label_.c_str());
+  if (result == 0) return;
+  LOG_WARN("Display resolution: request={} slot={} send failed, ret={}",
+           action.resolution_change.request_id, action.resolution_change.display_id, result);
   std::lock_guard lock(session.display_resolution_mutex_);
   if (session.display_resolution_.requested.request_id != action.resolution_change.request_id) return;
   session.display_resolution_.pending = false;
@@ -7549,7 +7566,7 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   {
     std::lock_guard lock(props->display_resolution_mutex_);
     auto& state = props->display_resolution_;
-    state.Expire(SDL_GetTicks());
+    ExpireDisplayResolution(state, SDL_GetTicks());
     view.resolution_choices = {};
     int selected = -1;
     std::vector<slint::SharedString> resolutions;
@@ -7634,10 +7651,9 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
         " → " + remote_endpoint;
   stream->set_stats_remote_endpoint(UiText(remote_endpoint));
 
-  stream->set_stats_fps(UiText(std::to_string(props->fps_)));
   if (props->net_traffic_stats_button_pressed_) {
     const auto decoded = props->received_video_stats_.Get();
-    stream->set_stats_decode_fps(UiText(decoded.fps ? std::to_string(*decoded.fps) : "—"));
+    stream->set_stats_fps(UiText(decoded.fps ? std::to_string(*decoded.fps) : "—"));
     stream->set_stats_target_fps(UiText(view.confirmed_frame_rate ? std::to_string(*view.confirmed_frame_rate) : "—"));
   }
   const auto now = std::chrono::steady_clock::now();
@@ -7694,6 +7710,11 @@ void GuiApplication::SyncSessionVideoStats() {
                         props->preview_requested_.fps == 0;
     const auto* view = FindStreamView(id);
     const bool active = connected && view && view->Visible() && !props->closing_ && !paused;
+    if (log && active) {
+      const auto decoded = props->received_video_stats_.Get(now);
+      LOG_DEBUG("Video receive cadence: session={} decoded_fps={} presented_fps={}",
+                id, decoded.fps.value_or(-1), props->fps_);
+    }
     LogVideoFrameDiagnostics(id,
         props->video_latency_->SetFrameGapTrackingEnabled(
             active, props->selected_display_, now));
@@ -8077,7 +8098,7 @@ void GuiApplication::SyncClipboardNotification() {
   const bool completed = progress.status == Status::Completed;
   const bool failed = progress.status == Status::Failed;
   using OfferError = Clipboard::FileOfferError;
-  const bool unavailable = snapshot->offer_error != OfferError::NoError;
+  const bool unavailable = snapshot->paste_failed || snapshot->offer_error != OfferError::NoError;
   const auto now = std::chrono::steady_clock::now();
   if (!active && now - snapshot->updated > (failed ? 6s : 3s)) {
     clipboard_.DismissNotification(snapshot->id); hide(); return;
@@ -8114,7 +8135,11 @@ void GuiApplication::SyncClipboardNotification() {
     return UiText(localization::Literal(key, localization_language_index_));
   };
   component->set_unavailable(unavailable);
-  if (unavailable) {
+  if (snapshot->paste_failed) {
+    component->set_heading(text("剪贴板文件粘贴失败"));
+    component->set_detail(UiText(progress.name));
+    component->set_summary(text("可使用文件传输窗口发送文件。"));
+  } else if (unavailable) {
     const bool fuse_error = snapshot->offer_error == OfferError::UnavailableRuntime ||
                             snapshot->offer_error == OfferError::MountFailed;
     component->set_heading(text("文件粘贴暂不可用"));
@@ -11559,7 +11584,6 @@ void GuiApplication::SyncGallery() {
       if (mode != MiniRtcTraversalUnknown && has_report) {
         device.inbound = UiText(FormatBitrate(stats.total_inbound_stats.bitrate));
         device.outbound = UiText(FormatBitrate(stats.total_outbound_stats.bitrate));
-        // MiniRTC's total loss is a sum of media fractions, not an aggregate.
         // Report video loss explicitly, and only after receiving video packets.
         if (stats.video_inbound_stats.rtp_packet_count > 0 &&
             std::isfinite(stats.video_inbound_stats.loss_rate)) {
