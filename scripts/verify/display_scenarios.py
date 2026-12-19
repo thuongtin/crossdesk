@@ -357,8 +357,13 @@ SCENARIOS = [
     ("cpp/match_screen_settings_test", 25, "request for an exact size that loses its pixels",
      [replace(RESOLUTION_STATE, "selection.reason, selection.pixel_size};", "selection.reason};")], None),
     ("cpp/match_screen_settings_test", 25, "wrong density reported as the size that was asked for",
-     [replace(RESOLUTION_STATE, " &&\n                   (!requested.pixel_size || display.pixel_size == requested.pixel_size);",
-              ";")], None),
+     [replace(RESOLUTION_STATE, " &&\n                           (!requested.pixel_size || "
+              "display->pixel_size == requested.pixel_size);", ";")], None),
+    ("cpp/match_screen_settings_test", 25, "host that said yes too early reported as failed before its display settled",
+     [replace(RESOLUTION_STATE, "!(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease))\n"
+              "      return std::nullopt;\n",
+              "!(host_tracks_viewers && requested.reason == DisplayResolutionReason::kRelease)) {\n"
+              "      pending = false;\n      failed = true;\n      return std::nullopt;\n    }\n")], None),
     ("cpp/virtual_display_modes_test", 25, "headless display that starts with other modes than before",
      [replace(VIRTUAL_MODES, "{1920, kLimit.width, 2560, 1600, 1280}", "{kLimit.width, 1920, 2560, 1600, 1280}")], None),
     ("cpp/virtual_display_modes_test", 25, "headless display stuck between modes after a size it cannot show",
@@ -380,8 +385,8 @@ SCENARIOS = [
     ("cpp/virtual_display_modes_test", 25, "Retina size never offered as a Retina mode",
      [replace(VIRTUAL_MODES, "  list.hidpi = !(wanted.pixels == wanted.size);\n", "")], None),
     ("cpp/match_screen_settings_test", 25, "matched mode remembered as the resolution the user picked",
-     [replace(RESOLUTION_STATE, "      else if (requested.reason == DisplayResolutionReason::kPicked)\n", "      else\n")],
-     None),
+     [replace(RESOLUTION_STATE, "    if (requested.reason != DisplayResolutionReason::kPicked) return std::nullopt;\n",
+              "")], None),
     ("cpp/match_screen_settings_test", 25, "picking the mode in use kept from the host",
      [replace(RESOLUTION_STATE, "        continue;\n      // M",
               "        continue;\n      if (display.current == selection.resolution &&\n"
@@ -395,8 +400,10 @@ SCENARIOS = [
      [replace(RESTORE_RECORD, "    if (!Remember(before, next)) return false;\n", "    Remember(before, next);\n")], None),
     ("cpp/display_restore_record_test", 25, "original mode recorded only after the display changed",
      [replace(RESTORE_RECORD, "    if (!Remember(before, next)) return false;\n"
-              "    const bool accepted = restoration_.Apply(before.display_key, std::move(capture), std::move(change));\n",
-              "    const bool accepted = restoration_.Apply(before.display_key, std::move(capture), std::move(change));\n"
+              "    const bool accepted =\n"
+              "        restoration_.Apply(before.display_key, std::move(capture), std::move(change), rollback);\n",
+              "    const bool accepted =\n"
+              "        restoration_.Apply(before.display_key, std::move(capture), std::move(change), rollback);\n"
               "    if (accepted) Remember(before, next);\n")], None),
     ("cpp/display_restore_record_test", 25, "recovery that overrides the mode a person picked after the crash",
      [replace(RESTORE_RECORD, " &&\n                              Includes(entry->ours, display->current);", ";")], None),
@@ -418,6 +425,16 @@ SCENARIOS = [
      [replace(PLACEMENT, "      if (const auto position = locate(device)) held.left = *position;\n",
               "      if (const auto position = locate(device)) {\n        held.left = *position;\n"
               "        if (held.chosen) held.chosen = position;\n      }\n")], None),
+    ("cpp/display_restore_record_test", 25, "late shift of Windows taken for a choice of the owner",
+     [replace(PLACEMENT, "    settling_ = changed && settles_later;\n", "")], None),
+    ("cpp/display_restore_record_test", 25, "place chosen by the owner forgotten by a second change of the session",
+     [replace(PLACEMENT, "held_.try_emplace(device, Held{position, std::nullopt}).second;",
+              "held_.insert_or_assign(device, Held{position, std::nullopt}).second;")], None),
+    ("cpp/display_restore_record_test", 25, "undone change that stays on disk",
+     [replace(RESTORE_RECORD, "        const bool restored = restore();\n        Settle();\n",
+              "        const bool restored = restore();\n")], None),
+    ("cpp/display_restore_record_test", 25, "late undo that replaces the original mode after the session ended",
+     [replace(RESTORE_RECORD, "        if (!restoration_.Holds(key)) return false;\n", "")], None),
     ("cpp/display_restore_record_test", 25, "refresh rate of the original mode lost after a crash and a new session",
      [replace(RESTORE_RECORD, "(before.resolution == found->original.resolution || !Includes(found->ours, before.resolution))",
               "!Includes(found->ours, before.resolution)")], None),
@@ -455,8 +472,23 @@ SCENARIOS = [
               "    std::lock_guard lock(session->display_resolution_mutex_);\n"
               "    session->screen_matcher_.Keep(display_key);\n")], None),
     ("match-screen-wiring", 25, "display given back only when the last viewer leaves",
-     [replace(RESOLUTION_RUNTIME, "  ReturnMatchedDisplays();\n  for (const auto &command", "  for (const auto &command")],
-     None),
+     [replace(RESOLUTION_RUNTIME, "  if (!AwaitsDisplayVerification()) ReturnMatchedDisplays();\n", "")], None),
+    ("match-screen-wiring", 25, "display given back while its next mode still settles",
+     [replace(RESOLUTION_RUNTIME, "  if (!AwaitsDisplayVerification()) ReturnMatchedDisplays();\n",
+              "  ReturnMatchedDisplays();\n")], None),
+    ("match-screen-wiring", 25, "display left in the window size of a viewer that left before it settled",
+     [replace(RESOLUTION_RUNTIME, "#ifdef _WIN32\n      UndoAbandonedResolution(command);\n#endif\n", "")], None),
+    ("match-screen-wiring", 25, "late Windows mode whose shift is never recorded as made by Windows",
+     [replace(RESOLUTION_RUNTIME, "      SettleNative();\n", "")], None),
+    ("match-screen-wiring", 25, "Windows mode remembered before it showed up",
+     [replace(RESOLUTION_RUNTIME, "  command.verify_until = SDL_GetTicks() + kVerificationTimeoutMs;\n",
+              "  command.verify_until = SDL_GetTicks() + kVerificationTimeoutMs;\n"
+              "  RememberControllerResolution(command, QueryHostDisplayResolutions());\n"),
+      replace(RESOLUTION_RUNTIME, "    RememberControllerResolution(command, displays);\n", "")], None),
+    ("match-screen-wiring", 25, "Windows change that settles later without telling the placements",
+     [replace(RESOLUTION_WIN, "  }, defer_verification);\n}\n", "  });\n}\n")], None),
+    ("match-screen-wiring", 25, "startup mode on Windows that nobody verifies",
+     [replace(RESOLUTION_RUNTIME, "pixel_size, false, rollback != nullptr);", "pixel_size, false, true);")], None),
     ("match-screen-wiring", 25, "claim that survives the connection of its viewer",
      [replace(RESOLUTION_RUNTIME, "    return source && source->IsActive() && source == ControllerEvents(id) && "
               "IsAuthorizedController(id);\n  };\n  matched", "    return bool(source);\n  };\n  matched")], None),
@@ -477,11 +509,13 @@ SCENARIOS = [
      [replace(RESOLUTION_RUNTIME, "  RecoverChangedDisplays();\n  RestoreHostDisplayResolutions();\n",
               "  RestoreHostDisplayResolutions();\n")], None),
     ("match-screen-wiring", 25, "display changed without a record on disk",
-     [replace(RESOLUTION_RUNTIME, "  return display_resolution_restoration_.Apply(\n"
+     [replace(RESOLUTION_RUNTIME, "  const bool applied = display_resolution_restoration_.Apply(\n"
               "      selected->CurrentPreference(), change.resolution, pixel_size,\n"
               "      [&] { return CaptureNative(displays, change); },\n"
-              "      [&] { return ApplyNative(displays, change, pixel_size, false); });\n",
-              "  return ApplyNative(displays, change, pixel_size, false);\n")], None),
+              "      [&] {\n        attempted = true;\n"
+              "        return ApplyNative(displays, change, pixel_size, false, rollback != nullptr);\n      },\n"
+              "      rollback);\n",
+              "  const bool applied = ApplyNative(displays, change, pixel_size, false, rollback != nullptr);\n")], None),
     ("match-screen-wiring", 25, "click on a tab that is not told to the matcher",
      [replace(GUI_APPLICATION, "    view.session->screen_matcher_.Pick();\n", "")], None),
     ("match-screen-wiring", 25, "old position of a Windows display replayed over the choice of its owner",
@@ -515,12 +549,17 @@ SCENARIOS = [
     ("match-screen-wiring", 25, "pixels of an exact size dropped by the host",
      [replace(RESOLUTION_RUNTIME, "ApplyHostDisplayResolution(change, change.pixel_size)",
               "ApplyHostDisplayResolution(change, std::nullopt)")], None),
+    ("match-screen-wiring", 25, "pixels of an exact size dropped by a Windows host",
+     [replace(RESOLUTION_RUNTIME, "ApplyHostDisplayResolution(change, change.pixel_size, &command.rollback)",
+              "ApplyHostDisplayResolution(change, std::nullopt, &command.rollback)")], None),
     ("match-screen-wiring", 25, "release smoke that reads the modes of a real display",
      [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Query();\n", "")],
      None),
     ("match-screen-wiring", 25, "release smoke that changes the mode of a real display",
-     [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Apply(change);\n",
-              "")], None),
+     [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return release_smoke::DisplayModes().Apply(change, "
+              "defer_verification);\n", "")], None),
+    ("match-screen-wiring", 25, "release smoke that reads the places of real displays",
+     [replace(RESOLUTION_RUNTIME, "  if (release_smoke::Active()) return;\n", "")], None),
     ("py/localization", "-", "string written to the generated header but not to the catalog",
      [replace("localization/catalog.json", '    "match_screen": "匹配我的屏幕",\n', "")], None),
 ]

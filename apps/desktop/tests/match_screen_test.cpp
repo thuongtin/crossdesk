@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -6,6 +7,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "display_keeper_checks.h"
@@ -969,6 +971,31 @@ bool SmokeDisplaysTakeExactSizes() {
   return ok;
 }
 
+// Trên Windows, smoke cho màn hình đổi xong trễ: ngay sau lệnh nó vẫn ở chế độ cũ, rồi tự sang chế độ mới.
+bool SmokeDisplaysSettleLate() {
+  namespace rs = crossdesk::release_smoke;
+  using Displays = rs::SyntheticDisplays;
+  bool ok = true;
+  const DisplayResolution full{1280, 720}, matched{rs::MatchedMode(1280, 720).width, rs::MatchedMode(1280, 720).height};
+  const DisplayResolutionChange fit{0, Displays::Key(0), matched};
+  const auto shows = [](const Displays& displays, DisplayResolution mode) {
+    return displays.Query()[0].current == mode && displays.Current(0).width == mode.width;
+  };
+  Displays displays(1280, 720, false);
+  const auto undo = displays.Capture(fit);
+  ok &= Expect(displays.Apply(fit, true) && shows(displays, full) && displays.AtOriginal(),
+               "a late smoke display changed at once");
+  std::this_thread::sleep_for(Displays::kDriverDelay + std::chrono::milliseconds(50));
+  ok &= Expect(shows(displays, matched) && displays.Matched() && !displays.AtOriginal(),
+               "a late smoke display never changed");
+  ok &= Expect(undo && undo() && shows(displays, full), "a late smoke display did not go back");
+  // Trả lại trong lúc driver còn đang đổi: lệnh sau cùng thắng, chế độ cũ không được hiện lại.
+  ok &= Expect(displays.Apply(fit, true) && undo() && shows(displays, full), "the last change did not win");
+  std::this_thread::sleep_for(Displays::kDriverDelay + std::chrono::milliseconds(50));
+  ok &= Expect(shows(displays, full), "a replaced change came back");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -979,6 +1006,7 @@ int main() {
   ok &= HostExamples();
   ok &= SmokeDisplaysBehaveLikeRealOnes();
   ok &= SmokeDisplaysTakeExactSizes();
+  ok &= SmokeDisplaysSettleLate();
   const uint64_t scale = LongMode() ? 50 : 1;
   int failures = 0;
   for (uint64_t seed = 1; seed <= 4000 * scale && failures < 5; ++seed) failures += !ChooserProperties(seed);

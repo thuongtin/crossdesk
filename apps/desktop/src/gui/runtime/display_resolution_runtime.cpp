@@ -22,7 +22,7 @@ namespace {
 // application thread (EnumDisplaySettings also caches its enumeration).
 std::mutex native_display_resolution_mutex;
 
-// Ba hàm dưới là chỗ duy nhất đọc và đổi màn hình thật. Cổng smoke phát hành dùng màn hình tổng hợp,
+// Bốn hàm dưới là chỗ duy nhất đọc và đổi màn hình thật. Cổng smoke phát hành dùng màn hình tổng hợp,
 // nên không bao giờ đi tiếp xuống các hàm của hệ điều hành.
 std::vector<DisplayResolutionInfo> QueryNative(const std::vector<DisplayInfo> &displays) {
   if (release_smoke::Active()) return release_smoke::DisplayModes().Query();
@@ -52,11 +52,13 @@ std::function<bool()> CaptureNative(const std::vector<DisplayInfo> &displays,
 }
 
 // recover: trả chế độ gốc do một tiến trình đã chết để lại, thay vì đổi theo yêu cầu của viewer.
+// defer_verification: caller tự kiểm kết quả ở các tick sau, vì driver Windows có thể đổi xong trễ.
 bool ApplyNative(const std::vector<DisplayInfo> &displays, const DisplayResolutionChange &change,
-                 const std::optional<DisplayResolution> &pixel_size, bool recover) {
-  if (release_smoke::Active()) return release_smoke::DisplayModes().Apply(change);
+                 const std::optional<DisplayResolution> &pixel_size, bool recover,
+                 bool defer_verification) {
+  if (release_smoke::Active()) return release_smoke::DisplayModes().Apply(change, defer_verification);
 #ifdef _WIN32
-  return ApplyWindowsDisplayResolution(displays, change, recover);
+  return ApplyWindowsDisplayResolution(displays, change, recover, defer_verification);
 #elif defined(__APPLE__)
   return ApplyMacHostResolution(displays, change, pixel_size);
 #elif defined(__linux__) && !defined(__OHOS__)
@@ -65,6 +67,14 @@ bool ApplyNative(const std::vector<DisplayInfo> &displays, const DisplayResoluti
   return false;
 #endif
 }
+
+#ifdef _WIN32
+// Lần đổi được kiểm sau đã có hiệu lực: chỗ của các màn hình lúc này là do Windows xếp.
+void SettleNative() {
+  if (release_smoke::Active()) return;
+  WindowsDisplayPlacements().Settle(LocateWindowsDisplay());
+}
+#endif
 
 // Windows chỉ cho đổi chế độ khi desktop của người dùng đang hiện, không phải màn hình khoá hay UAC.
 bool DesktopAllowsModeChange() {
@@ -112,7 +122,7 @@ void GuiRuntime::RecoverChangedDisplays() {
   std::lock_guard lock(native_display_resolution_mutex);
   const int restored = display_resolution_restoration_.Recover(
       available, [&](const DisplayResolutionChange &change, const std::optional<DisplayResolution> &pixel_size) {
-        return ApplyNative(displays, change, pixel_size, true);
+        return ApplyNative(displays, change, pixel_size, true, false);
       });
   if (restored == 0) return;
   LOG_INFO("Restored {} display mode(s) left by a session that ended abruptly", restored);
@@ -127,8 +137,10 @@ void GuiRuntime::QueueDisplayResolutionChange(
   if (events.get() != source || !IsAuthorizedController(id))
     return;
   std::lock_guard lock(display_resolution_commands_mutex_);
-  if (display_resolution_commands_.size() >= 32)
+  if (display_resolution_commands_.size() >= kMaxDisplayResolutionCommands) {
+    LOG_WARN("Display resolution: request={} slot={} queue full", change.request_id, change.display_id);
     return;
+  }
   display_resolution_commands_.push_back({id, events, change, epoch});
 }
 
@@ -173,46 +185,78 @@ bool GuiRuntime::DisplayResolutionsReadyForCapture(const std::string &id) {
 }
 
 bool GuiRuntime::ApplyHostDisplayResolution(DisplayResolutionChange change,
-                                            std::optional<DisplayResolution> pixel_size) {
+                                            std::optional<DisplayResolution> pixel_size,
+                                            DisplayResolutionRestoration::Restore *rollback) {
   // Chế độ phải trả về có thể là một kích thước tự dựng: chỉ có số pixel mới cho biết host dựng lại được nó.
   change.pixel_size = pixel_size;
   const auto available = QueryHostDisplayResolutions();
   const auto selected = std::find_if(available.begin(), available.end(),
       [&](const auto &info) { return SupportsDisplayResolution(info, change); });
   // Unsupported or stale requests must never create a restoration record.
-  if (selected == available.end()) return false;
+  if (selected == available.end()) {
+    if (change.request_id)
+      LOG_WARN("Display resolution: request={} slot={} {}", change.request_id, change.display_id,
+               FindResolutionDisplay(available, change) ? "unsupported mode" : "target unavailable or replaced");
+    return false;
+  }
   if (pixel_size && !selected->pixel_size) return false;
   if (selected->current == change.resolution &&
       (!pixel_size || selected->pixel_size == pixel_size)) return true;
   const auto displays = devices_.display_info_list();
   std::lock_guard lock(native_display_resolution_mutex);
-  if (!DesktopAllowsModeChange()) return false;
-  return display_resolution_restoration_.Apply(
+  if (!DesktopAllowsModeChange()) {
+    LOG_WARN("Display resolution: request={} user desktop inactive", change.request_id);
+    return false;
+  }
+  bool attempted = false;
+  const bool applied = display_resolution_restoration_.Apply(
       selected->CurrentPreference(), change.resolution, pixel_size,
       [&] { return CaptureNative(displays, change); },
-      [&] { return ApplyNative(displays, change, pixel_size, false); });
+      [&] {
+        attempted = true;
+        return ApplyNative(displays, change, pixel_size, false, rollback != nullptr);
+      },
+      rollback);
+  if (!applied && !attempted)
+    LOG_WARN("Display resolution: request={} cannot preserve original mode for restoration",
+             change.request_id);
+  return applied;
 }
 
-// Đổi màn hình theo yêu cầu của một viewer đang kết nối, và nhớ ai đang giữ chế độ nào.
-bool GuiRuntime::ApplyControllerResolution(const PendingDisplayResolution &command) {
+// Đổi màn hình theo yêu cầu của một viewer đang kết nối. Driver Windows có thể đổi xong trễ, nên ở đó chỉ khi
+// VerifyWindowsDisplayResolution thấy đúng chế độ mới được nhớ ai đang giữ nó.
+bool GuiRuntime::ApplyControllerResolution(PendingDisplayResolution &command) {
   const auto &change = command.change;
   if (change.reason == DisplayResolutionReason::kRelease) {
     matched_displays_.Release(command.remote_id, change.display_key);
     ReturnMatchedDisplays();
     return true;
   }
-  const auto before = QueryHostDisplayResolutions();
+  command.before = QueryHostDisplayResolutions();
+#ifdef _WIN32
+  constexpr uint64_t kVerificationTimeoutMs = 1500;
+  if (!ApplyHostDisplayResolution(change, change.pixel_size, &command.rollback)) return false;
+  command.verify_until = SDL_GetTicks() + kVerificationTimeoutMs;
+#else
   if (!ApplyHostDisplayResolution(change, change.pixel_size)) return false;
+  RememberControllerResolution(command, QueryHostDisplayResolutions());
+#endif
+  return true;
+}
+
+// Nhớ ai đang giữ chế độ vừa đặt; after là các màn hình sau khi đổi xong.
+void GuiRuntime::RememberControllerResolution(const PendingDisplayResolution &command,
+                                              const std::vector<DisplayResolutionInfo> &after) {
+  const auto &change = command.change;
   if (change.reason == DisplayResolutionReason::kPicked) {
     matched_displays_.Fix(change.display_key);
-    return true;
+    return;
   }
   const auto present = [this, id = command.remote_id, events = command.source] {
     const auto source = events.lock();
     return source && source->IsActive() && source == ControllerEvents(id) && IsAuthorizedController(id);
   };
-  matched_displays_.Claim(command.remote_id, present, change.display_key, before, QueryHostDisplayResolutions());
-  return true;
+  matched_displays_.Claim(command.remote_id, present, change.display_key, command.before, after);
 }
 
 // Viewer bật "Match my screen" đã rời đi mà viewer khác còn xem: màn hình không được kẹt ở cỡ cửa sổ của nó.
@@ -227,6 +271,11 @@ void GuiRuntime::ReturnMatchedDisplays() {
   if (returned == 0) return;
   LOG_INFO("Returned {} display mode(s) that followed the window of a viewer", returned);
   next_display_resolution_poll_ = 0;
+}
+
+bool GuiRuntime::AwaitsDisplayVerification() {
+  std::lock_guard lock(display_resolution_commands_mutex_);
+  return !display_resolution_commands_.empty() && display_resolution_commands_.front().next_check != 0;
 }
 
 void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
@@ -261,6 +310,73 @@ void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
     LOG_WARN("Could not restore every display mode; will retry while idle");
   next_display_resolution_poll_ = 0;
 }
+
+#ifdef _WIN32
+// Only a matching native mode in the reply confirms a live change. Returning
+// false keeps the same command at the front of the queue for a later tick.
+bool GuiRuntime::VerifyWindowsDisplayResolution(PendingDisplayResolution &command,
+                                                RemoteAction &reply) {
+  constexpr uint64_t kRetryMs = 100;
+  auto &change = reply.resolution_change;
+  const auto &displays = reply.display_resolutions;
+  const auto *actual = FindResolutionDisplay(displays, change);
+  change.accepted = actual && actual->current == change.resolution;
+  if (change.accepted) {
+    if (command.rollback) {
+      std::lock_guard lock(native_display_resolution_mutex);
+      SettleNative();
+      display_resolution_restoration_.Commit(change.display_key);
+    }
+    RememberControllerResolution(command, displays);
+    return true;
+  }
+
+  const auto now = SDL_GetTicks();
+  const bool expired = now >= command.verify_until;
+  if (!command.next_check || expired) {
+    const bool present = std::any_of(displays.begin(), displays.end(),
+        [&](const auto &display) { return display.display_id == change.display_id; });
+    LOG_INFO("Display resolution: request={} slot={} verification={} reason={} current={}x{}",
+             change.request_id, change.display_id, expired ? "timeout" : "pending",
+             actual ? "mode mismatch" : present ? "different device" : "output unavailable",
+             actual ? actual->current.width : 0, actual ? actual->current.height : 0);
+  }
+  if (!expired) {
+    command.next_check = std::min(now + kRetryMs, command.verify_until);
+    return false;
+  }
+
+  if (!command.rollback) return true;
+  if (!DesktopAllowsModeChange()) {
+    LOG_WARN("Display resolution: request={} skipping rollback on inactive desktop",
+             change.request_id);
+    return true;
+  }
+  // The saved callback checks the native identity again before restoring.
+  {
+    std::lock_guard lock(native_display_resolution_mutex);
+    const bool restored = command.rollback();
+    LOG_WARN("Display resolution: request={} rollback={}", change.request_id, restored);
+  }
+  reply.display_resolutions = QueryHostDisplayResolutions();
+  return true;
+}
+
+// Viewer rời đi khi màn hình còn đang đổi theo cửa sổ của nó, tức là chưa ai được nhớ là đang giữ chế độ này.
+// Không quay lui ở đây thì các viewer còn lại phải xem cỡ đó tới khi tất cả cùng rời đi.
+void GuiRuntime::UndoAbandonedResolution(const PendingDisplayResolution &command) {
+  // Epoch đã đổi thì RestoreHostDisplayResolutions lo mọi màn hình, và chế độ ngay trước đó đã cũ.
+  if (!command.rollback || command.change.reason != DisplayResolutionReason::kFitWindow ||
+      command.epoch != display_resolution_epoch_.load())
+    return;
+  std::lock_guard lock(native_display_resolution_mutex);
+  if (!DesktopAllowsModeChange()) return;
+  const bool restored = command.rollback();
+  LOG_INFO("Display resolution: request={} abandoned by its viewer, rollback={}",
+           command.change.request_id, restored);
+  next_display_resolution_poll_ = 0;
+}
+#endif
 
 void GuiRuntime::HandleDisplayResolutionChanges() {
   RecoverChangedDisplays();
@@ -337,43 +453,81 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
   // changes and withhold geometry polls until the isolated frame is confirmed.
   if (DeferDisplayPublication()) return;
 #endif
-  std::deque<PendingDisplayResolution> commands;
-  {
-    std::lock_guard lock(display_resolution_commands_mutex_);
-    commands.swap(display_resolution_commands_);
-  }
-  ReturnMatchedDisplays();
-  for (const auto &command : commands) {
+  // Màn hình còn đang đổi theo yêu cầu đầu hàng đợi thì chưa biết nó đang ở chế độ của ai.
+  if (!AwaitsDisplayVerification()) ReturnMatchedDisplays();
+  // Keep requests ordered while the Windows driver settles. Never sleep on
+  // the application thread or repeat a successful ChangeDisplaySettingsExW.
+  std::optional<std::vector<DisplayResolutionInfo>> latest;
+  const auto poll_epoch = display_resolution_epoch_.load();
+  for (size_t budget = kMaxDisplayResolutionCommands; budget > 0; --budget) {
+    PendingDisplayResolution command;
+    {
+      std::lock_guard lock(display_resolution_commands_mutex_);
+      if (display_resolution_commands_.empty()) break;
+      if (SDL_GetTicks() < display_resolution_commands_.front().next_check) return;
+      command = std::move(display_resolution_commands_.front());
+      display_resolution_commands_.pop_front();
+    }
     RestoreHostDisplayResolutions();
     const auto source = command.source.lock();
-    if (stopping_ || command.epoch != display_resolution_epoch_.load() ||
-        !source || !source->IsActive() ||
-        source != ControllerEvents(command.remote_id) ||
-        !IsAuthorizedController(command.remote_id))
-      continue;
+    const auto active = [&] {
+      return !stopping_ && command.epoch == display_resolution_epoch_.load() &&
+             source && source->IsActive() && source == ControllerEvents(command.remote_id) &&
+             IsAuthorizedController(command.remote_id);
+    };
+    const auto abandoned = [&] {
+      if (active()) return false;
+#ifdef _WIN32
+      UndoAbandonedResolution(command);
+#endif
+      latest.reset();
+      return true;
+    };
+    if (abandoned()) continue;
     RemoteAction reply;
     reply.type = ControlType::display_resolution_status;
-    reply.resolution_change = command.change;
-    reply.resolution_change.accepted = ApplyControllerResolution(command);
-    if (reply.resolution_change.accepted) {
-      // An explicit change wins over a remembered mode still waiting to be applied.
-      std::lock_guard lock(display_resolution_commands_mutex_);
-      for (auto &[_, startup] : initial_display_resolutions_) {
-        std::erase_if(startup.state.preferences, [&](const auto &preference) {
-          return preference.display_key == command.change.display_key;
-        });
+    auto &change = reply.resolution_change;
+    change = command.change;
+    if (!command.next_check) {
+      LOG_INFO("Display resolution: request={} slot={} requested={}x{}", change.request_id,
+               change.display_id, change.resolution.width, change.resolution.height);
+      change.accepted = ApplyControllerResolution(command);
+      if (change.accepted) {
+        // An explicit change wins over a remembered mode still waiting to be applied.
+        std::lock_guard lock(display_resolution_commands_mutex_);
+        for (auto &[_, startup] : initial_display_resolutions_) {
+          std::erase_if(startup.state.preferences, [&](const auto &preference) {
+            return preference.display_key == change.display_key;
+          });
+        }
       }
     }
     reply.display_resolutions = QueryHostDisplayResolutions();
+    if (abandoned()) continue;
+#ifdef _WIN32
+    if (command.verify_until && !VerifyWindowsDisplayResolution(command, reply)) {
+      std::lock_guard lock(display_resolution_commands_mutex_);
+      display_resolution_commands_.push_front(std::move(command));
+      return;
+    }
+#endif
+    const auto *actual = FindResolutionDisplay(reply.display_resolutions, change);
     const auto message = reply.to_json();
-    SendControllerData(command.remote_id, message.data(), message.size(),
-                       control_data_label_.c_str());
+    const int result = SendControllerData(command.remote_id, message.data(), message.size(),
+                                          control_data_label_.c_str());
+    LOG_INFO("Display resolution: request={} slot={} accepted={} present={} current={}x{} send={}",
+             change.request_id, change.display_id, change.accepted, actual != nullptr,
+             actual ? actual->current.width : 0, actual ? actual->current.height : 0, result);
+    if (result != 0)
+      LOG_WARN("Display resolution: request={} status send failed, ret={}", change.request_id, result);
+    latest = std::move(reply.display_resolutions);
     next_display_resolution_poll_ = 0;
   }
   // The transport can disconnect while a synchronous native mode switch is
   // in progress. Restore that change on this tick as well.
   RestoreHostDisplayResolutions();
   const auto now = SDL_GetTicks();
+  bool geometry_changed = false;
 #if defined(__linux__) && !defined(__OHOS__)
   const auto generation = ScreenCapturerX11::DisplayGeneration();
   if (now < next_display_resolution_poll_ && generation == last_randr_generation_)
@@ -381,7 +535,10 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
   last_randr_generation_ = generation;
   next_display_resolution_poll_ = now + 30000;
 #else
-  if (now < next_display_resolution_poll_)
+#ifdef _WIN32
+  geometry_changed = display_geometry_changed_.exchange(false);
+#endif
+  if (!geometry_changed && now < next_display_resolution_poll_)
     return;
   next_display_resolution_poll_ = now + 2000;
 #endif
@@ -391,13 +548,15 @@ void GuiRuntime::HandleDisplayResolutionChanges() {
 #ifdef _WIN32
   if (DeferDisplayPublication()) return;
 #endif
-  auto current = QueryHostDisplayResolutions();
-  if (current == last_display_resolutions_)
-    return;
+  // Polling and host information must not sample different modes during a
+  // topology transition. Reuse the verified reply when one was just sent.
+  auto current = latest && poll_epoch == display_resolution_epoch_.load()
+      ? std::move(*latest) : QueryHostDisplayResolutions();
+  if (!geometry_changed && current == last_display_resolutions_) return;
   last_display_resolutions_ = std::move(current);
   // Re-advertise after local changes/hotplug as well as remote requests. The
   // optional host-info extension is harmless to pre-feature controllers.
-  const auto message = BuildHostInformation();
+  const auto message = BuildHostInformation(false, {}, &last_display_resolutions_);
   for (const auto &id : controllers) {
     if (IsAuthorizedController(id))
       SendHostInformation(id, message);

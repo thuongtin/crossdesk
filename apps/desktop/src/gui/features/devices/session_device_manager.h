@@ -308,6 +308,9 @@ private:
   // Mỗi bit một slot, bit tắt khi bản chụp riêng của slot đó không chạy được (RefreshCapturableDisplays).
   std::atomic<uint64_t> capturable_displays_{~uint64_t{0}};
   uint64_t last_capturable_displays_ = ~uint64_t{0};
+  // Polled on the device thread. Capture workers only read the final rate.
+  std::unordered_map<std::string, int> source_frame_limits_;
+  std::chrono::steady_clock::time_point next_source_limit_poll_{};
   std::atomic<int> capture_frame_rate_{60};
   std::atomic<bool> still_refresh_requested_{false};
   std::chrono::steady_clock::time_point next_frame_deadline_{};

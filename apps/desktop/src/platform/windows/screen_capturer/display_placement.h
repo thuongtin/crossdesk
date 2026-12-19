@@ -22,21 +22,37 @@ class DisplayPlacements {
  public:
   using Locate = std::function<std::optional<DisplayPosition>(const std::wstring& device)>;
 
-  // Bắt đầu theo dõi một màn hình, ngay trước khi ứng dụng đổi chế độ của nó lần đầu.
-  void Hold(const std::wstring& device, DisplayPosition position) { held_[device] = {position, std::nullopt}; }
+  // Bắt đầu theo dõi một màn hình, ngay trước khi ứng dụng đổi chế độ của nó lần đầu. Màn hình đang được theo
+  // dõi rồi thì trả về false và giữ nguyên chỗ người ngồi ở host đã chọn.
+  bool Hold(const std::wstring& device, DisplayPosition position) {
+    return held_.try_emplace(device, Held{position, std::nullopt}).second;
+  }
   void Release(const std::wstring& device) { held_.erase(device); }
 
   // Bọc quanh mọi lần ứng dụng đổi chế độ, vì đổi một màn hình có thể dời cả những màn hình khác.
+  // settles_later: Windows nhận lệnh rồi mới đổi xong sau đó, nên chỗ lệch thấy được từ lúc này tới lần Settle
+  // hoặc Around kế tiếp là do Windows dời, không phải do người ngồi ở host xếp.
   template <typename Change>
-  bool Around(const Locate& locate, Change change) {
-    for (auto& [device, held] : held_) {
-      const auto position = locate(device);
-      if (position && !(*position == held.left)) held.chosen = position;
+  bool Around(const Locate& locate, Change change, bool settles_later = false) {
+    if (settling_) {
+      Settle(locate);
+    } else {
+      for (auto& [device, held] : held_) {
+        const auto position = locate(device);
+        if (position && !(*position == held.left)) held.chosen = position;
+      }
     }
     const bool changed = change();
+    Settle(locate);
+    settling_ = changed && settles_later;
+    return changed;
+  }
+
+  // Windows đã đổi xong: chỗ của các màn hình lúc này là chỗ ứng dụng để lại.
+  void Settle(const Locate& locate) {
+    settling_ = false;
     for (auto& [device, held] : held_)
       if (const auto position = locate(device)) held.left = *position;
-    return changed;
   }
 
   // Chỗ mà người ngồi ở host đã tự dời màn hình này tới, nếu có. Chỉ đúng khi gọi bên trong Around.
@@ -51,6 +67,7 @@ class DisplayPlacements {
     std::optional<DisplayPosition> chosen;
   };
   std::map<std::wstring, Held> held_;
+  bool settling_ = false;
 };
 
 }  // namespace crossdesk

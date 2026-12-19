@@ -364,7 +364,8 @@ class GuiRuntime : protected gui_detail::GuiState {
   void RecoverChangedDisplays();
   void RestoreHostDisplayResolutions(bool force = false);
   bool ApplyHostDisplayResolution(DisplayResolutionChange change,
-                                  std::optional<DisplayResolution> pixel_size);
+                                  std::optional<DisplayResolution> pixel_size,
+                                  DisplayResolutionRestoration::Restore* rollback = nullptr);
   void BeginDisplayResolutionStartup(const std::string& id, PeerEventHandler* source);
   void ReceiveDisplayResolutionStartup(const std::string& id, PeerEventHandler* source,
       std::vector<DisplayResolutionPreference> preferences);
@@ -486,7 +487,8 @@ class GuiRuntime : protected gui_detail::GuiState {
   static HostPlatform ClientPlatform();
   bool SupportsClipboardWriteAck() const;
   nlohmann::json BuildHostInformation(bool advertise_trust = false,
-      const std::vector<DisplayResolutionPreference>& preferences = {});
+      const std::vector<DisplayResolutionPreference>& preferences = {},
+      const std::vector<DisplayResolutionInfo>* resolutions = nullptr);
   void RefreshHostCapabilities();
   void AnnounceHostCapabilities(const std::string& id);
   void SendHostInformation(const std::string& id, nlohmann::json information);
@@ -572,9 +574,23 @@ class GuiRuntime : protected gui_detail::GuiState {
     std::weak_ptr<PeerEventHandler> source;
     DisplayResolutionChange change;
     uint64_t epoch;
+    uint64_t next_check = 0;
+    std::vector<DisplayResolutionInfo> before{};  // các màn hình ngay trước khi đổi
+#ifdef _WIN32
+    uint64_t verify_until = 0;
+    DisplayResolutionRestoration::Restore rollback;
+#endif
   };
-  bool ApplyControllerResolution(const PendingDisplayResolution& command);
+  bool ApplyControllerResolution(PendingDisplayResolution& command);
+  void RememberControllerResolution(const PendingDisplayResolution& command,
+                                    const std::vector<DisplayResolutionInfo>& after);
   void ReturnMatchedDisplays();
+  bool AwaitsDisplayVerification();
+#ifdef _WIN32
+  bool VerifyWindowsDisplayResolution(PendingDisplayResolution& command, RemoteAction& reply);
+  void UndoAbandonedResolution(const PendingDisplayResolution& command);
+#endif
+  static constexpr size_t kMaxDisplayResolutionCommands = 32;
   std::mutex display_resolution_commands_mutex_;
   std::deque<PendingDisplayResolution> display_resolution_commands_;
   struct InitialDisplayResolutions {
@@ -586,6 +602,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   uint64_t next_display_resolution_startup_ = 0;
   std::vector<DisplayResolutionInfo> last_display_resolutions_;
   uint64_t next_display_resolution_poll_ = 0;
+#ifdef _WIN32
+  std::atomic<bool> display_geometry_changed_{false};
+#endif
 #if defined(__linux__) && !defined(__OHOS__)
   uint64_t last_randr_generation_ = 0;
 #endif

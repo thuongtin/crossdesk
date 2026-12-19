@@ -56,9 +56,12 @@ class RecordedDisplayRestoration {
 
   // Đổi một màn hình từ before sang next. Không ghi được bản ghi thì không đổi: lỡ ứng dụng chết, người
   // ngồi ở host sẽ kẹt với chế độ của một phiên đã mất. pixel_size có giá trị khi viewer đòi đúng mật độ đó.
+  // rollback: hệ điều hành cần thêm thời gian mới đổi xong, nên caller tự kiểm kết quả rồi gọi Commit, hoặc
+  // chạy rollback để về chế độ ngay trước đó. Viewer xin lại chế độ gốc thì rollback để trống.
   template <typename Capture, typename Change>
   bool Apply(const DisplayResolutionPreference& before, DisplayResolution next,
-             const std::optional<DisplayResolution>& pixel_size, Capture capture, Change change) {
+             const std::optional<DisplayResolution>& pixel_size, Capture capture, Change change,
+             DisplayResolutionRestoration::Restore* rollback = nullptr) {
     // Viewer xin lại chế độ gốc: trả đúng chế độ gốc, vì nhiều chế độ cùng kích thước khác tần số quét.
     const auto held = Find(before.display_key);
     if (held != entries_.end() && !held->orphan && held->original.resolution == next &&
@@ -67,10 +70,23 @@ class RecordedDisplayRestoration {
       return true;
     }
     if (!Remember(before, next)) return false;
-    const bool accepted = restoration_.Apply(before.display_key, std::move(capture), std::move(change));
+    const bool accepted =
+        restoration_.Apply(before.display_key, std::move(capture), std::move(change), rollback);
     Settle();
+    if (accepted && rollback && *rollback) {
+      *rollback = [this, key = before.display_key, restore = std::move(*rollback)] {
+        // Chế độ gốc đã được trả trong lúc chờ: đừng đưa màn hình về chế độ của một phiên đã xong.
+        if (!restoration_.Holds(key)) return false;
+        const bool restored = restore();
+        Settle();
+        return restored;
+      };
+    }
     return accepted;
   }
+
+  // Lần đổi vừa rồi đã được xác nhận là có hiệu lực.
+  void Commit(const std::string& display_key) { restoration_.Commit(display_key); }
 
   bool RestoreAll() {
     const bool done = restoration_.RestoreAll();

@@ -21,6 +21,7 @@
 #include "display_label.h"
 #include "display_placement.h"
 #include "display_mode_record.h"
+#include "rd_log.h"
 #include <display_resolution.h>
 
 namespace crossdesk {
@@ -87,13 +88,17 @@ WindowsResolutionModes(const wchar_t *device, const DEVMODEW &current,
 inline bool ApplyWindowsResolutionMode(const wchar_t *device,
                                        DisplayResolution requested,
                                        const WindowsResolutionApi &api = {},
-                                       const BeforeDisplayModeChange &before = {}) {
+                                       const BeforeDisplayModeChange &before = {},
+                                       bool defer_verification = false) {
+  const auto label = GetDisplayLabel(device);
   if (!ValidDisplayResolution(requested))
     return false;
   DEVMODEW current{};
   current.dmSize = sizeof(current);
-  if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &current))
+  if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &current)) {
+    LOG_WARN("Display resolution: {} cannot read current mode", label);
     return false;
+  }
   for (auto mode : WindowsResolutionModes(device, current, api)) {
     if (mode.dmPelsWidth != requested.width ||
         mode.dmPelsHeight != requested.height)
@@ -101,30 +106,46 @@ inline bool ApplyWindowsResolutionMode(const wchar_t *device,
     if (current.dmPelsWidth == requested.width &&
         current.dmPelsHeight == requested.height)
       return true;
-    if (api.change(device, &mode, nullptr, CDS_TEST, nullptr) !=
-        DISP_CHANGE_SUCCESSFUL)
+    const LONG test = api.change(device, &mode, nullptr, CDS_TEST, nullptr);
+    LOG_INFO("Display resolution: {} {}x{}@{} -> {}x{}@{}, CDS_TEST={}", label,
+             current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency,
+             mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, test);
+    if (test != DISP_CHANGE_SUCCESSFUL)
       return false;
     if (before) {
-      if (!before({WindowsModeSignature(current), WindowsModeSignature(mode)})) return false;
+      if (!before({WindowsModeSignature(current), WindowsModeSignature(mode)})) {
+        LOG_WARN("Display resolution: {} recovery preparation or identity check failed", label);
+        return false;
+      }
       DEVMODEW latest{};
       latest.dmSize = sizeof(latest);
       if (!api.enumerate(device, ENUM_CURRENT_SETTINGS, &latest) ||
-          WindowsModeSignature(latest) != WindowsModeSignature(current)) return false;
+          WindowsModeSignature(latest) != WindowsModeSignature(current)) {
+        LOG_WARN("Display resolution: {} mode unavailable or changed before apply", label);
+        return false;
+      }
       KeepWindowsDisplayLayout(mode, latest);
     }
     // Dynamic change only; never persist remote choices in the user's registry.
-    if (api.change(device, &mode, nullptr, 0, nullptr) !=
-        DISP_CHANGE_SUCCESSFUL)
-      return false;
+    const LONG result = api.change(device, &mode, nullptr, 0, nullptr);
+    LOG_INFO("Display resolution: {} ChangeDisplaySettingsExW result={}", label, result);
+    if (result != DISP_CHANGE_SUCCESSFUL) return false;
+    // Live requests verify against the actual snapshot used for the reply.
+    // Startup preferences still use the synchronous path and its own retry loop.
+    if (defer_verification) return true;
     DEVMODEW applied{};
     applied.dmSize = sizeof(applied);
     if (api.enumerate(device, ENUM_CURRENT_SETTINGS, &applied) &&
         applied.dmPelsWidth == requested.width &&
         applied.dmPelsHeight == requested.height)
       return true;
-    api.change(device, &current, nullptr, 0, nullptr);
+    const LONG rollback = api.change(device, &current, nullptr, 0, nullptr);
+    LOG_WARN("Display resolution: {} verification failed, read {}x{}@{}, rollback={}",
+             label, applied.dmPelsWidth, applied.dmPelsHeight, applied.dmDisplayFrequency, rollback);
     return false;
   }
+  LOG_WARN("Display resolution: {} mode {}x{} no longer available", label,
+           requested.width, requested.height);
   return false;
 }
 
@@ -168,14 +189,12 @@ inline bool ResolveWindowsResolutionDisplay(const DisplayInfo &display,
   MONITORINFOEXW monitor{};
   monitor.cbSize = sizeof(monitor);
   if (display.handle &&
-      GetMonitorInfoW(static_cast<HMONITOR>(display.handle), &monitor)) {
-    if (GetDisplayLabel(monitor.szDevice) != display.name)
-      return false;
+      GetMonitorInfoW(static_cast<HMONITOR>(display.handle), &monitor) &&
+      GetDisplayLabel(monitor.szDevice) == display.name) {
     device = monitor.szDevice;
   } else {
-    // A mode change can invalidate HMONITOR before capture publishes its new
-    // geometry. Resolve the same native output; the interface key below still
-    // protects change requests against a different monitor occupying the slot.
+    // Windows can invalidate or recycle HMONITOR before capture updates.
+    // Resolve by name and still check the interface key before any change.
     for (DWORD index = 0; index < 256; ++index) {
       DISPLAY_DEVICEW adapter{};
       adapter.cb = sizeof(adapter);
@@ -234,13 +253,23 @@ inline bool RestoreWindowsResolutionMode(const wchar_t *device,
   if (SameWindowsResolutionMode(current, original)) return true;
   auto mode = original;
   if (chosen) mode.dmPosition = {chosen->x, chosen->y};
-  if (api.change(device, &mode, nullptr, CDS_TEST, nullptr) !=
-          DISP_CHANGE_SUCCESSFUL ||
-      api.change(device, &mode, nullptr, 0, nullptr) !=
-          DISP_CHANGE_SUCCESSFUL)
+  const LONG test = api.change(device, &mode, nullptr, CDS_TEST, nullptr);
+  if (test != DISP_CHANGE_SUCCESSFUL) {
+    LOG_WARN("Display resolution: {} restore {}x{}@{} CDS_TEST={}", GetDisplayLabel(device),
+             mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, test);
     return false;
-  return api.enumerate(device, ENUM_CURRENT_SETTINGS, &current) &&
-         SameWindowsResolutionMode(current, original);
+  }
+  const LONG result = api.change(device, &mode, nullptr, 0, nullptr);
+  LOG_INFO("Display resolution: {} restore {}x{}@{} result={}", GetDisplayLabel(device),
+           mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, result);
+  if (result != DISP_CHANGE_SUCCESSFUL) return false;
+  if (api.enumerate(device, ENUM_CURRENT_SETTINGS, &current) &&
+      SameWindowsResolutionMode(current, original))
+    return true;
+  LOG_WARN("Display resolution: {} restore verification failed, read {}x{}@{}",
+           GetDisplayLabel(device), current.dmPelsWidth, current.dmPelsHeight,
+           current.dmDisplayFrequency);
+  return false;
 }
 
 inline std::function<bool()> CaptureWindowsDisplayResolution(
@@ -257,8 +286,9 @@ inline std::function<bool()> CaptureWindowsDisplayResolution(
   DEVMODEW original{};
   original.dmSize = sizeof(original);
   if (!api.enumerate(device.c_str(), ENUM_CURRENT_SETTINGS, &original)) return {};
-  WindowsDisplayPlacements().Hold(device, {original.dmPosition.x, original.dmPosition.y});
-  return [device, key, original, api] {
+  // Gọi lại giữa phiên là để quay lui về chế độ ngay trước đó, nên chỉ lần đầu mới giữ và thả vị trí.
+  const bool baseline = WindowsDisplayPlacements().Hold(device, {original.dmPosition.x, original.dmPosition.y});
+  return [device, key, original, api, baseline] {
     std::string current_key;
     // Resolve the native output, not a capture slot or stale HMONITOR. Never
     // apply a saved mode to a different monitor plugged into the same output.
@@ -269,7 +299,7 @@ inline std::function<bool()> CaptureWindowsDisplayResolution(
       return RestoreWindowsResolutionMode(device.c_str(), original,
                                           placements.ChosenByOwner(device), api);
     });
-    if (restored) placements.Release(device);
+    if (restored && baseline) placements.Release(device);
     return restored;
   };
 }
@@ -305,19 +335,27 @@ QueryWindowsDisplayResolutions(const std::vector<DisplayInfo> &displays) {
 inline bool
 ApplyWindowsDisplayResolution(const std::vector<DisplayInfo> &displays,
                               const DisplayResolutionChange &change,
-                              bool recover = false) {
+                              bool recover = false,
+                              bool defer_verification = false) {
   if (change.display_id < 0 || change.display_id >= int(displays.size()))
     return false;
   std::wstring device;
   std::string key;
   if (!ResolveWindowsResolutionDisplay(displays[change.display_id], device,
                                        key) ||
-      key != change.display_key)
+      key != change.display_key) {
+    LOG_WARN("Display resolution: request={} slot={} target unavailable or replaced",
+             change.request_id, change.display_id);
     return false;
+  }
   return WindowsDisplayPlacements().Around(LocateWindowsDisplay(), [&] {
     return recover ? RecoverWindowsResolutionMode(device.c_str(), change.resolution)
-                   : ApplyWindowsResolutionMode(device.c_str(), change.resolution);
-  });
+                   : ApplyWindowsResolutionMode(device.c_str(), change.resolution, {},
+                                                [&](const DisplayModeRecord &) {
+                                                  return WindowsResolutionDeviceKey(device, key) &&
+                                                         key == change.display_key;
+                                                }, defer_verification);
+  }, defer_verification);
 }
 
 } // namespace crossdesk
