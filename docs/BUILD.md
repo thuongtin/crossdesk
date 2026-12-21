@@ -215,7 +215,7 @@ nếu không có thư viện này vẫn dùng được ghi hình X11 (và DRM n�
 ## Tùy chọn biên dịch chung
 
 ```text
---USE_CUDA=true/false: Bật mã hóa và giải mã phần cứng CUDA, mặc định tắt. Khi chạy, mã hóa NVENC 13.0 trực tiếp cần driver NVIDIA 570 trở lên; giải mã NVDEC được dò riêng.
+--USE_CUDA=true/false: Bật mã hóa và giải mã phần cứng CUDA, mặc định tắt. Mã hóa NVENC cần driver NVIDIA hỗ trợ giao diện Video Codec SDK 12.0.
 --USE_WAYLAND=true/false: Bật ghi hình Wayland/PipeWire trên Linux, mặc định tắt
 --USE_DRM=true/false: Bật ghi hình DRM trên Linux, mặc định tắt
 --CROSSDESK_PORTABLE=true/false: Biên dịch bản portable, mặc định tắt

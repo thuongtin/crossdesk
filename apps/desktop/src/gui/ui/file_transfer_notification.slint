@@ -18,6 +18,7 @@ export component FileTransferNotification inherits Window {
     in property <string> remote-id;
     in property <bool> completed;
     in property <bool> failed;
+    in property <string> failure-reason;
     in property <bool> transferring;
     in property <bool> cancelled;
     in property <bool> can-cancel;
@@ -89,7 +90,13 @@ export component FileTransferNotification inherits Window {
                 border-radius: Radius.control;
             }
         }
-        HorizontalLayout {
+        if root.failure-reason != "": Text {
+            x: 16px; y: 98px; width: parent.width - 32px; height: 30px;
+            text: root.failure-reason; color: Palette.danger;
+            font-size: Type.small; vertical-alignment: center;
+            wrap: word-wrap; overflow: elide;
+        }
+        if root.failure-reason == "": HorizontalLayout {
             x: 16px; y: 100px; width: parent.width - 32px; height: 24px; spacing: Space.md;
             Text {
                 text: root.entry.size; color: Palette.icon-muted;

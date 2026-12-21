@@ -278,7 +278,9 @@ void GuiRuntime::HandlePendingRejoins() {
     // cache (for example, a newly added DeskHub device). A failed presence
     // probe has no auth callback and would leave the prompt validating forever.
     ConnectTo(props->remote_id_, props->remote_password_, props->remember_password_, true,
-              {props->wall_managed_.load(), props->view_only_.load()});
+              {.background = props->wall_managed_.load(),
+               .view_only = props->view_only_.load(),
+               .recovery_from = props->recovery_from_});
   }
 }
 
@@ -984,8 +986,11 @@ void GuiRuntime::HandleSessionCleanup() {
     it = pending_reconnects_.erase(it);
   }
   for (const auto& [id, request] : reconnects) {
-    ConnectTo(id, request.password.c_str(), request.remember_password, false,
-              request.mode);
+    const auto origin = request.mode.recovery_from;
+    const int result = ConnectTo(id, request.password.c_str(), request.remember_password,
+                                 origin != 0, request.mode);
+    if (origin && result != 0)
+      reconnect_errors_[id] = {"对等连接失败", request.mode};
   }
 }
 
@@ -1087,8 +1092,13 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
                           bool remember_password, bool bypass_presence_check,
                           RemoteSession::StartMode mode) {
   const bool background = mode.background;
+  const bool interactive = !background && !mode.recovery_from;
   if (!IdConnectionsAllowed()) return -1;
   const auto stale = FindRemoteSession(remote_id);
+  if (background && stale && stale->recovery_from_) return -1;
+  if (mode.recovery_from && (!stale || stale->recovery_from_ != mode.recovery_from ||
+      exit_ || server_switching_ || !stale->stream_window_open_ || stale->wall_managed_ ||
+      stale->remote_close_pending_ || stale->remote_trust_rejected_)) return -1;
   using auto_resume::ReconnectStep;
   const auto step = stale ? auto_resume::PlanManualConnect(stale->closing_, stale->resume_.attempts(),
                                                            stale->resume_.phase(),
@@ -1098,8 +1108,8 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   // Do not recreate a failed peer, replace a given-up resume or send another
   // probe during a server cooldown.
   if (step == ReconnectStep::wait_cooldown) {
-    if (!background) connection_dialog_target_ = remote_id;
-    if (!background) show_connection_status_window_ = true;
+    if (interactive) connection_dialog_target_ = remote_id;
+    if (interactive) show_connection_status_window_ = true;
     stale->rejoin_ = false;
     return 0;
   }
@@ -1127,7 +1137,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         !stale->closing_ && stale->join_attempt_ && auth.password_required &&
         stale->history_password_revision_ == thumbnail_->PasswordRevision(remote_id);
     if (reopen_prompt) {
-      if (!background) {
+      if (interactive) {
         connection_dialog_target_ = remote_id;
         show_connection_status_window_ = true;
       }
@@ -1146,10 +1156,11 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     const auto pending = pending_reconnects_.try_emplace(remote_id, PendingReconnect{
         password ? password : "", remember_password, mode}).first;
     pending->second.mode.Share(mode);
-    if (!background) {
+    if (interactive) {
       auto& queued = pending_reconnects_.at(remote_id);
       queued.mode.background = false;
-      queued.mode.view_only = mode.view_only;
+      queued.mode.view_only = queued.mode.recovery_from
+          ? queued.mode.view_only || mode.view_only : mode.view_only;
       connection_dialog_target_ = remote_id;
       show_connection_status_window_ = true;
     }
@@ -1161,7 +1172,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   if (!HasRegistration()) return -1;
   LOG_INFO("Connecting to remote device");
   LOG_DEBUG("Connect to [{}]", remote_id);
-  if (!background) connection_dialog_target_ = remote_id;
+  if (interactive) connection_dialog_target_ = remote_id;
 
   bool exists = stale != nullptr;
   if (stale) {
@@ -1202,6 +1213,8 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     saved_password = thumbnail_->LoadConnectionPassword(
         remote_id, background ? Thumbnail::ConnectionOrigin::Background
                               : Thumbnail::ConnectionOrigin::Foreground);
+    if (mode.recovery_from && !TemporaryPassword::Normalize(saved_password).empty())
+      saved_password.clear();
     password = saved_password.c_str();
     remember_password = !saved_password.empty();
     mode.load_saved_password = remember_password;
@@ -1244,12 +1257,19 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         InitializeViewerPreferences(*props, nlohmann::json::array({"signal",
             config_center_->GetSignalServerHost(), config_center_->GetSignalServerPort(),
             remote_id}).dump());
+        if (mode.recovery_from) {
+          // Phiên thay thế của luồng phục hồi giữ quyền điều khiển và các nút đã bật (upstream).
+          props->control_mouse_ = !mode.view_only && stale->control_mouse_;
+          props->enable_mouse_control_ = props->control_mouse_;
+          props->clipboard_sync_enabled_ = stale->clipboard_sync_enabled_.load();
+          props->net_traffic_stats_button_pressed_ = stale->net_traffic_stats_button_pressed_;
+        }
         props->peer_events_ = std::make_shared<PeerEventHandler>(*this);
         props->peer_events_->BindIdViewer(remote_id);
         props->peer_ = CreateViewerPeer(*props);
 
         props->connection_status_.store(MiniRtcConnectionConnecting);
-        if (!background) show_connection_status_window_ = true;
+        if (interactive) show_connection_status_window_ = true;
 
         if (!props->peer_) {
           props->join_error_ = "对等连接失败";
@@ -1287,7 +1307,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     gui_detail::OpenControlWindow(*props);
   }
   if (!props->connection_established_) {
-    if (!background) show_connection_status_window_ = true;
+    if (interactive) show_connection_status_window_ = true;
 
     if (props->join_attempt_) return 0;  // A duplicate click shares the original deadline.
     props->remember_password_ = remember_password;

@@ -48,6 +48,9 @@ class GuiRuntime;
 class DeviceControllerFactory;
 class ScreenCapturerFactory;
 class ScreenCapturer;
+#ifdef __APPLE__
+struct MacWindowKeyMonitor;
+#endif
 
 // Owns media capture/playback and remote input devices for the active GUI
 // session. GuiRuntime supplies application intent; this class handles device
@@ -258,7 +261,6 @@ private:
 #ifdef __APPLE__
   MacHeadlessDisplay headless_display_;
   MacKeyboardInputSource mac_keyboard_source_;
-  struct MacWindowKeyMonitor;
   std::shared_ptr<MacWindowKeyMonitor> window_key_monitor_;
   void MonitorMacWindowKeys();
 #endif
@@ -308,9 +310,6 @@ private:
   // Mỗi bit một slot, bit tắt khi bản chụp riêng của slot đó không chạy được (RefreshCapturableDisplays).
   std::atomic<uint64_t> capturable_displays_{~uint64_t{0}};
   uint64_t last_capturable_displays_ = ~uint64_t{0};
-  // Polled on the device thread. Capture workers only read the final rate.
-  std::unordered_map<std::string, int> source_frame_limits_;
-  std::chrono::steady_clock::time_point next_source_limit_poll_{};
   std::atomic<int> capture_frame_rate_{60};
   std::atomic<bool> still_refresh_requested_{false};
   std::chrono::steady_clock::time_point next_frame_deadline_{};

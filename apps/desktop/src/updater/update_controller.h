@@ -47,6 +47,11 @@ class Controller {
   void Cancel();
   void ConfirmStartup();
   State state() const { return state_; }
+  bool verifying() const { return busy() && verifying_.load(); }
+  std::chrono::seconds retry_remaining(Clock::time_point now = Clock::now()) const {
+    if (state_ != State::WaitingToRetry || now >= deadline_) return {};
+    return std::chrono::ceil<std::chrono::seconds>(deadline_ - now);
+  }
   int progress() const { return progress_.load(); }
   const std::string& error() const { return error_; }
   // Stable reason code from result.json, e.g. kInstallLocationLocked.
@@ -65,6 +70,7 @@ class Controller {
   std::string candidate_, deferred_envelope_;
   std::optional<Clock::time_point> idle_since_;
   std::atomic<int> progress_{0};
+  std::atomic<bool> verifying_{false};
   std::atomic<bool> cancel_{false};
   std::future<fs::path> pending_;
   std::size_t retry_step_ = 0;

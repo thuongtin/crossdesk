@@ -20,6 +20,8 @@ MiniRtcPeerPtr* GuiRuntime::CreateViewerPeer(RemoteSession& props) {
   auto* peer = config_center_->CreateIdPeer(&props.params_, dll_log_path_.c_str(),
                                             preferred_video_codec_);
   if (!peer) return nullptr;
+  // Lỗi ICE có phân loại (vd. hết hạn consent của đường trực tiếp) thay cho Failed chung (upstream).
+  MiniRtcSetIceFailureCallback(peer, PeerEventHandler::OnIceFailure);
   MiniRtcSetDiagnosticDirectory(peer, DiagnosticDirectory().c_str());
   MiniRtcAddAudioStreamWithContentType(peer, props.audio_label_.c_str(),
                                        MiniRtcAudioContentTypeSystemAudio);

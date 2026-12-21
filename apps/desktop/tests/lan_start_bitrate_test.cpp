@@ -13,11 +13,14 @@ namespace {
 
 using crossdesk::lan::kLegacyDefaultDirectStartBitrateBps;
 using crossdesk::lan::kSameSubnetStartBitrateBps;
+using crossdesk::lan::kV1713DefaultDirectStartBitrateBps;
 using crossdesk::lan::LanSessionStartBitrate;
 using crossdesk::lan::OnPhysicalSubnet;
 
-// Mặc định của MiniRTC từ v1.7.13 (MiniRtcDefaultStartBitrateBps).
-constexpr int kDefaultDirect = 300'000;
+// Mặc định của ConfigCenter từ v1.7.13-3 (kDefaultDirectStartBitrateBps).
+constexpr int kDefaultDirect = 2'500'000;
+// Một mặc định giả định khác cả hai giá trị cũ, để mỗi giá trị cũ được kiểm riêng.
+constexpr int kOtherDefault = 4'000'000;
 
 // Cùng hình dạng với lan::Interface để test không kéo theo OpenSSL của lan_identity.h.
 struct FakeInterface {
@@ -97,12 +100,22 @@ bool StartBitrateRespectsUserSetting() {
   ok &= Expect(LanSessionStartBitrate(20'000'000, kDefaultDirect, true) == 20'000'000,
                "user-raised start was overridden on LAN");
   // config.ini của bản cài cũ đã ghi sẵn mặc định 2,5 Mbps.
-  ok &= Expect(LanSessionStartBitrate(kLegacyDefaultDirectStartBitrateBps, kDefaultDirect, true) ==
+  ok &= Expect(LanSessionStartBitrate(kLegacyDefaultDirectStartBitrateBps, kOtherDefault, true) ==
                    kSameSubnetStartBitrateBps,
                "same subnet with the pre-1.7.13 default did not start high");
-  ok &= Expect(LanSessionStartBitrate(kLegacyDefaultDirectStartBitrateBps, kDefaultDirect, false) ==
+  ok &= Expect(LanSessionStartBitrate(kLegacyDefaultDirectStartBitrateBps, kOtherDefault, false) ==
                    kLegacyDefaultDirectStartBitrateBps,
                "other network changed the pre-1.7.13 default");
+  // Bản v1.7.13 tới v1.7.13-2 ghi 300 kbps, và upstream không đổi lại giá trị đã lưu.
+  ok &= Expect(LanSessionStartBitrate(kV1713DefaultDirectStartBitrateBps, kDefaultDirect, true) ==
+                   kSameSubnetStartBitrateBps,
+               "same subnet with the stored v1.7.13 300 kbps default did not start high");
+  ok &= Expect(LanSessionStartBitrate(kV1713DefaultDirectStartBitrateBps, kOtherDefault, true) ==
+                   kSameSubnetStartBitrateBps,
+               "same subnet with the stored v1.7.13 300 kbps default did not start high");
+  ok &= Expect(LanSessionStartBitrate(kV1713DefaultDirectStartBitrateBps, kDefaultDirect, false) ==
+                   kV1713DefaultDirectStartBitrateBps,
+               "other network changed the stored v1.7.13 default");
   ok &= Expect(kSameSubnetStartBitrateBps >= 300'000 && kSameSubnetStartBitrateBps <= 20'000'000,
                "LAN start outside the MiniRTC range");
   return ok;

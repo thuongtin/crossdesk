@@ -59,7 +59,9 @@ Thiết bị không giám sát nên giữ sẵn một cách truy cập cục b�
 
 ## 3. Cấu hình tin cậy chứng chỉ
 
-Ứng dụng kết nối dịch vụ signaling qua TLS. Chứng chỉ phải bao gồm tên miền / IP đã nhập và được hệ thống ứng dụng tin cậy. Khi dùng chứng chỉ do CA đáng tin cậy cấp, cấu hình chuỗi chứng chỉ theo hướng dẫn máy chủ; khi dùng chứng chỉ tự ký, cần tin cậy chứng chỉ gốc do bạn triển khai.
+Hệ thống của máy dùng ứng dụng phải tin cậy chứng chỉ TLS của máy chủ signaling. Khi dùng chứng chỉ do CA đáng tin cậy cấp, cấu hình chuỗi chứng chỉ theo hướng dẫn máy chủ. Khi dùng chứng chỉ tự ký, hãy tin cậy chứng chỉ gốc do bạn triển khai trên máy dùng ứng dụng.
+
+Trước khi nâng cấp, hãy kiểm tra tên thay thế của chủ thể (SAN) trong chứng chỉ máy chủ. Nếu ứng dụng nhập tên miền, chứng chỉ cần có tên DNS khớp (`dNSName`). Nếu nhập địa chỉ IPv4 hoặc IPv6, chứng chỉ cần có địa chỉ IP tương ứng (`iPAddress`). Nếu chứng chỉ cũ chỉ ghi địa chỉ máy chủ trong tên chung (CN), hãy cấp lại chứng chỉ có SAN phù hợp trước.
 
 Script tạo chứng chỉ mặc định chỉ ghi `EXTERNAL_IP` vào phạm vi địa chỉ của chứng chỉ, nên trong ứng dụng hãy nhập IP đó. Chuyển sang tên miền cần cấu hình chứng chỉ chứa tên miền đó. Sau khi nâng cấp image hoặc đổi IP trong `.env`, script khởi động vẫn dùng lại chứng chỉ đã có. Nếu iOS từ chối chứng chỉ máy chủ 3650 ngày do script cũ cấp, hãy thay chứng chỉ theo hướng dẫn phía máy chủ và tin cậy chứng chỉ gốc mới trên thiết bị. [Các bước thay chứng chỉ máy chủ](https://github.com/kunkundi/crossdesk-server/blob/HEAD/docs/DEPLOYMENT.md#certificate-rotation)
 

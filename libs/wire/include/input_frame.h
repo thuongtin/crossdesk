@@ -94,6 +94,8 @@ inline std::string EncodePointer(const RemoteAction& action) {
   if (!std::isfinite(first) || !std::isfinite(second)) return {};
   const int wheel_delta = IsWheel(flag) ? mouse.wheel_delta : 0;
   if (wheel_delta < INT16_MIN || wheel_delta > INT16_MAX) return {};
+  // Giữ đúng giới hạn bước cuộn của bản JSON, để khung không chở được số bước mà JSON từ chối.
+  if (!ValidWheelSteps(mouse.s)) return {};
   const int display = action.mouse_display;
   if (display != -1 && (mouse.relative || display < 0 || display >= kMaxResolutionDisplays)) return {};
 
@@ -132,6 +134,8 @@ inline bool DecodePointer(const unsigned char* bytes, RemoteAction& output) {
   if (display != kHostDisplay && (relative || display >= kMaxResolutionDisplays)) return false;
   const int wheel_delta = static_cast<int16_t>(Get<uint16_t>(bytes + 6));
   if (wheel_delta != 0 && !IsWheel(flag)) return false;
+  const int32_t steps = static_cast<int32_t>(Get<uint32_t>(bytes + 8));
+  if (!ValidWheelSteps(steps)) return false;
   const float first = GetFloat(bytes + 12);
   const float second = GetFloat(bytes + 16);
   if (!std::isfinite(first) || !std::isfinite(second)) return false;
@@ -141,7 +145,7 @@ inline bool DecodePointer(const unsigned char* bytes, RemoteAction& output) {
   output.m.flag = static_cast<MouseFlag>(flag);
   output.m.relative = relative;
   output.m.wheel_delta = wheel_delta;
-  output.m.s = static_cast<int32_t>(Get<uint32_t>(bytes + 8));
+  output.m.s = steps;
   if (relative && flag == MouseFlag::move) {
     output.m.dx = first;
     output.m.dy = second;

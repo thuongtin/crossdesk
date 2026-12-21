@@ -171,7 +171,7 @@ Khi phiên ID đang chạy mà mạng chập chờn (đổi Wi-Fi, bật hoặc 
 | Micrô | Gửi micrô mặc định của máy điều khiển tới ứng dụng trên máy được điều khiển. Xem [Chuyển tiếp micrô](#microphone-forwarding). |
 | Thư mục | Mở cửa sổ duyệt tệp hai khung, duyệt thư mục máy này và máy từ xa, truyền tệp và thư mục hai chiều |
 | Chế độ chơi game | Nhấn biểu tượng tay cầm để bật, nhấn lại để hủy. Khi đưa con trỏ vào hình ảnh từ xa, thanh công cụ tự thu gọn và bạn có thể xoay góc nhìn liên tục. Muốn thoát, nhấn **Control+Option+Return** (macOS) hoặc **Ctrl+Alt+Enter** (Windows, Linux) trên bàn phím máy điều khiển; chuyển cửa sổ cũng thoát chế độ chơi game. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
-| Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình và độ phân giải từ xa được hỗ trợ trong phiên hiện tại |
+| Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình, độ phân giải từ xa được hỗ trợ và tùy chọn hình ảnh trong phiên hiện tại |
 | Trạng thái mạng | Xem lưu lượng, tỷ lệ mất gói, tốc độ khung hình, độ phân giải, trực tiếp / relay, trạng thái mã hóa, bộ mã hóa máy được điều khiển và bộ giải mã máy điều khiển |
 | Chế độ riêng tư | Bật hoặc tắt chế độ riêng tư của máy tính được điều khiển; di chuột để xem trạng thái hiện tại và thao tác khả dụng |
 | Toàn màn hình | Bật / tắt toàn màn hình cho cửa sổ phiên hiện tại bằng `Globe+F` trên macOS hoặc `Ctrl+Alt+F` trên Windows, kể cả ở chế độ chỉ xem. Khi điều khiển Windows từ xa, Ctrl và Alt vẫn được gửi đi bình thường, còn phím F được xử lý trên máy này. |
@@ -231,7 +231,9 @@ Dùng micrô của bạn trong ứng dụng gọi điện, ghi âm hoặc trình
 
 1. **Trên máy điều khiển**, kết nối rồi nhấn biểu tượng micrô trên thanh công cụ phiên. Trên di động, mở menu nổi của phiên và chạm **Chia sẻ micrô**. Cho phép CrossDesk dùng micrô nếu được hỏi. CrossDesk dùng đầu vào âm thanh mặc định của máy điều khiển.
 2. **Trên máy được điều khiển**, mở ứng dụng bạn muốn dùng. Khi kết nối, Windows giữ nguyên micrô mặc định ban đầu. Chỉ khi CrossDesk nhận được âm thanh micrô sau khi bật chia sẻ, micrô mặc định cho ghi âm và liên lạc mới được chuyển sang `CABLE Output`. Ứng dụng có thể dùng micrô mặc định của hệ thống, hoặc chọn thủ công thiết bị nêu trong bảng dưới đây. Hãy nói vào micrô của máy điều khiển và kiểm tra thanh mức âm đầu vào của ứng dụng trên máy được điều khiển có chuyển động hay không.
-3. **Để dừng chia sẻ**, nhấn lại biểu tượng micrô hoặc ngắt kết nối. Trên di động, chuyển ứng dụng xuống nền hoặc bật chế độ chỉ xem cũng dừng chia sẻ; chạm nút micrô để chia sẻ lại. Mỗi phiên mới đều bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. Nút loa điều khiển riêng phần âm thanh bạn nghe từ máy được điều khiển.
+3. **Ở lần kết nối sau**, máy điều khiển dùng lại trạng thái bật/tắt micrô lần trước với máy được điều khiển này. Lần kết nối đầu tiên mặc định tắt. Sau khi bạn tự bật và chia sẻ thành công, lần sau kết nối lại cùng máy đó, CrossDesk sẽ tự thử chia sẻ; khi thành công, biểu tượng micrô được tô sáng. Muốn lần kết nối sau vẫn tắt, hãy tự tắt chia sẻ trước khi ngắt kết nối.
+
+Ngắt kết nối, chuyển sang chỉ xem hoặc chuyển ứng dụng di động xuống nền đều dừng chia sẻ nhưng vẫn giữ lựa chọn lần trước. Khi lấy lại quyền điều khiển hoặc quay lại ứng dụng trong cùng phiên, bạn cần tự bật lại chia sẻ. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. Nút loa điều khiển riêng phần âm thanh bạn nghe từ máy được điều khiển.
 
 Khi tắt chia sẻ hoặc khi máy điều khiển đang chia sẻ micrô ngắt kết nối, CrossDesk khôi phục micrô mặc định từ trước khi chia sẻ của máy Windows được điều khiển, kể cả khi các máy điều khiển khác vẫn đang kết nối. Nếu bạn đã chọn micrô mặc định khác trong lúc chia sẻ, CrossDesk giữ lựa chọn của bạn.
 
@@ -280,9 +282,9 @@ Trong lúc truyền tệp và thư mục, CrossDesk theo dõi độ trễ của 
 
 ### Điều chỉnh hình ảnh trong phiên
 
-Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao và tốc độ khung hình mục tiêu. Máy được điều khiển bản mới tự điều chỉnh độ phân giải và tốc độ khung hình video theo tải mạng và tải mã hóa. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
+Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao, tốc độ khung hình mục tiêu, và Mượt / Ưu tiên chất lượng / Cân bằng. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
 
-Ứng dụng máy tính điều khiển nhớ theo từng thiết bị chất lượng hình ảnh và tốc độ khung hình mục tiêu mà máy được điều khiển đã xác nhận. Ví dụ, sau khi chọn 120 FPS cho một thiết bị, kết nối lại hoặc khởi động lại máy điều khiển đều sẽ yêu cầu lại 120 FPS. Nếu máy được điều khiển chỉ hỗ trợ 30 / 60 FPS, lần kết nối đó yêu cầu tối đa 60 FPS.
+Ứng dụng máy tính điều khiển nhớ theo từng thiết bị chất lượng hình ảnh, tốc độ khung hình mục tiêu và tùy chọn hình ảnh mà máy được điều khiển đã xác nhận. Ví dụ, sau khi chọn 120 FPS cho một thiết bị, kết nối lại hoặc khởi động lại máy điều khiển đều sẽ yêu cầu lại 120 FPS. Nếu máy được điều khiển chỉ hỗ trợ 30 / 60 FPS, lần kết nối đó yêu cầu tối đa 60 FPS.
 
 Trong **Trạng thái mạng**, **Tốc độ khung hình** cho biết mỗi giây máy điều khiển nhận được bao nhiêu khung hình video đã giải mã. Di chuột lên nhãn hoặc giá trị của mục này để xem tốc độ khung hình mục tiêu được máy được điều khiển xác nhận. Khi màn hình đứng yên, tốc độ khung hình có thể giảm xuống vài khung hình mỗi giây, thậm chí bằng 0. Khi thử tốc độ khung hình cao, hãy để hình ảnh bên máy được điều khiển thay đổi liên tục.
 
@@ -311,14 +313,14 @@ Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn c
 Bật **Cài đặt hình ảnh → Khớp với màn hình của tôi** để màn hình máy từ xa tự theo cửa sổ phiên, thay vì tự chọn độ phân giải. CrossDesk chọn chế độ được hỗ trợ gần với hình dạng và kích thước cửa sổ nhất, rồi chọn lại sau khi bạn đổi cỡ cửa sổ hoặc chuyển màn hình. Màn hình trở về chế độ trước đó khi bạn tắt công tắc, đóng cửa sổ phiên hoặc ngắt kết nối; nếu CrossDesk trên máy từ xa thoát đột ngột, nó khôi phục chế độ đó ở lần chạy kế tiếp. Công tắc mặc định tắt và được nhớ riêng cho từng thiết bị. Với máy Mac không cắm màn hình, dùng màn hình ảo do CrossDesk tạo, màn hình nền lấy đúng kích thước cửa sổ của bạn, sắc nét cả trên màn hình Retina và HiDPI, tối đa 3840 × 2160 pixel. Nếu máy Mac đó không dựng được kích thước này, CrossDesk dùng chế độ được hỗ trợ gần nhất.
 
 <p align="center">
-  <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên hiện tại, gồm độ phân giải, chất lượng hình ảnh và tốc độ khung hình ghi hình. Nền là ảnh minh họa trang công khai" />
+  <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên từ xa hiện tại: độ phân giải, chất lượng hình ảnh, tốc độ khung hình ghi hình và tùy chọn hình ảnh; nền là ảnh minh họa trang công khai" />
 </p>
 
 Ứng dụng máy tính và di động native ghi nhớ độ phân giải đã được xác nhận thành công theo thiết bị từ xa và màn hình. Khi kết nối lại, nếu màn hình đó vẫn hỗ trợ chế độ đã lưu, ứng dụng yêu cầu áp dụng lại; hành vi khôi phục chế độ hiển thị ban đầu của máy được điều khiển khi máy điều khiển cuối cùng ngắt kết nối không thay đổi.
 
 #### Bitrate tham khảo khi stream màn hình máy tính
 
-Mỗi ô ghi **ngân sách khuyến nghị / mức trần bitrate mục tiêu của video**, đơn vị Mbps, đã làm tròn. Ngân sách khuyến nghị áp dụng cho màn hình SDR có chuyển động liên tục. Với chữ tĩnh, mạng yếu hoặc bộ giải mã chậm, bitrate thực tế có thể thấp hơn. Cột 15 FPS là mức xem trước của DeskHub.
+Mỗi ô ghi **ngân sách khuyến nghị / mức trần bitrate mục tiêu của video**, đơn vị Mbps, đã làm tròn. Ngân sách khuyến nghị áp dụng cho màn hình SDR có chuyển động liên tục. Với chữ tĩnh, mạng yếu hoặc bộ giải mã chậm, bitrate thực tế có thể thấp hơn. Cột 15 FPS là mức xem trước của DeskHub; máy được điều khiển bản mới hỗ trợ cả ba tùy chọn hình ảnh.
 
 | Độ phân giải | 15 FPS | 30 FPS | 60 FPS | 120 FPS | 144 FPS |
 |---|---:|---:|---:|---:|---:|
@@ -331,7 +333,9 @@ Mỗi ô ghi **ngân sách khuyến nghị / mức trần bitrate mục tiêu c�
 | 2560 × 1440 | 8.5 / 10 | 17 / 20 | 34 / 40 | 48.1 / 56.6 | 52.7 / 62 |
 | 3840 × 2160 | 12.5 / 16 | 25 / 32 | 50 / 64 | 70.7 / 90.5 | 77.5 / 99.1 |
 
-Khi băng thông phục hồi, máy được điều khiển trước tiên tăng dần độ phân giải ở 30 FPS (hoặc ở giá trị đã đặt nếu thấp hơn 30 FPS), rồi dùng băng thông dư để tăng tốc độ khung hình. Việc tăng mức thực tế còn phụ thuộc vào hàng đợi bộ mã hóa, kích thước khung hình chính (keyframe) và phản hồi từ đường truyền. Phiên trên trình duyệt còn chịu giới hạn bộ giải mã đã thương lượng và mức trần tốc độ khung hình theo mạng. Mức trần trong bảng tính theo độ phân giải và tốc độ khung hình đã chọn; DeskHub còn bị giới hạn bởi tổng băng thông của nhiều phiên. Âm thanh, RTP và lưu lượng sửa lỗi làm giảm ngân sách còn lại cho video.
+**Ưu tiên chất lượng** cố giữ chất lượng đã chọn và độ phân giải mà khung nhìn cho phép, điều chỉnh tốc độ khung hình theo ngân sách video của từng luồng, mục tiêu thấp nhất là 5 FPS. Với kết nối native, nếu chỉ có vùng nhỏ như đồng hồ hay con trỏ thay đổi, mạng ổn định và bitrate còn dư, bên gửi sẽ thử tăng tốc độ khung hình dựa trên kích thước mã hóa thực tế gần đây; cách này chỉ tăng tới tối đa 30 FPS và không vượt giá trị đã đặt.
+
+**Mượt** giữ tốc độ khung hình mục tiêu; với màn hình thông thường, chỉ cần đạt 60% ngân sách khuyến nghị trong bảng là có thể thử độ phân giải tương ứng. **Cân bằng** khôi phục số điểm ảnh ở 30 FPS trước (dùng giá trị đã đặt nếu thấp hơn 30 FPS), rồi dùng băng thông dư để tăng tốc độ khung hình. Ở chế độ Cân bằng, màn hình thông thường thử độ phân giải khi đạt 48% ngân sách khuyến nghị của tốc độ khung hình đó; HEVC chất lượng cao trên kết nối native dùng ngân sách riêng cho chữ. Việc tăng mức thực tế còn phụ thuộc vào hàng đợi bộ mã hóa, kích thước khung hình chính (keyframe) và phản hồi từ đường truyền. Phiên trên trình duyệt còn chịu giới hạn bộ giải mã đã thương lượng và mức trần tốc độ khung hình theo mạng. Mức trần trong bảng tính theo độ phân giải và tốc độ khung hình đã chọn; DeskHub còn bị giới hạn bởi tổng băng thông của nhiều phiên. Âm thanh, RTP và lưu lượng sửa lỗi làm giảm ngân sách còn lại cho video.
 
 Để so sánh, preset chia sẻ màn hình của LiveKit dùng 1,5 Mbps cho 720p15, 2 Mbps cho 720p30 và 5 Mbps cho 1080p30. CrossDesk tính riêng ngân sách khuyến nghị cho chuyển động liên tục và ngưỡng để thử tăng độ phân giải; cả hai đều thay đổi theo tốc độ khung hình. [Preset chia sẻ màn hình của LiveKit](https://github.com/livekit/client-sdk-js/blob/main/src/room/track/options.ts#L514-L524)
 
@@ -341,7 +345,7 @@ Giá trị khuyến nghị ở 60 FPS cho 720p, 1080p, 1440p và 4K dựa theo t
 
 ## Cài đặt và cập nhật ứng dụng
 
-Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chuyển **Chung / DeskHub** ở phía trên, sau khi sửa nhấn **Lưu**. Chuyển thẻ vẫn giữ thay đổi chưa lưu; nhấn “Hủy” để bỏ thay đổi. “Chung” sắp xếp tùy chọn theo các mục giao diện, video, kết nối mạng; bạn có thể cuộn xuống để xem cài đặt còn lại. Nên điều chỉnh tùy chọn mã hóa và kết nối trước khi thiết lập kết nối; một số tùy chọn không thể sửa khi phiên đang chạy. Chất lượng hình ảnh và tốc độ khung hình của phiên thông thường được điều chỉnh trên thanh công cụ phiên từ xa.
+Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chuyển **Chung / DeskHub** ở phía trên, sau khi sửa nhấn **Lưu**. Chuyển thẻ vẫn giữ thay đổi chưa lưu; nhấn “Hủy” để bỏ thay đổi. “Chung” sắp xếp tùy chọn theo các mục giao diện, video, kết nối mạng; bạn có thể cuộn xuống để xem cài đặt còn lại. Nên điều chỉnh tùy chọn mã hóa và kết nối trước khi thiết lập kết nối; một số tùy chọn không thể sửa khi phiên đang chạy. Chất lượng hình ảnh, tốc độ khung hình và tùy chọn hình ảnh của phiên thông thường được điều chỉnh trên thanh công cụ phiên từ xa.
 
 <p align="center">
   <img src="images/desktop-settings-zh.png" width="720" alt="Cài đặt chung mới: thẻ Chung và DeskHub, ngôn ngữ, mã hóa video và cài đặt kết nối mạng" />
@@ -366,7 +370,7 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 | Proxy mạng | Trong nhóm Kết nối mạng, chọn “Dùng proxy cố định của hệ thống” hoặc “Thiết lập thủ công”. Khi thiết lập thủ công, nhập địa chỉ proxy HTTP hoặc SOCKS5, có thể nhập riêng tài khoản và mật khẩu. “Kiểm tra proxy” dùng các giá trị đang nhập để kết nối tới dịch vụ tín hiệu ID. “Lưu” áp dụng proxy cho các phiên ID đến và đi trên máy này. Chọn “Không dùng proxy” rồi lưu sẽ xóa cài đặt proxy thủ công đã lưu. |
 | Signaling server | Nhấn “Quản lý” để thêm máy chủ, chọn máy chủ đích rồi lưu |
 | Giữ máy luôn thức | Trong “Chung → Khởi động và chạy nền”, chọn “Đã tắt” (mặc định), “Chỉ khi đang cắm sạc” hoặc “Luôn luôn”. Khi bật, kể cả khi không có ai kết nối, CrossDesk vẫn yêu cầu hệ thống không cho máy ngủ khi rảnh; màn hình vẫn có thể tự tắt. Yêu cầu này được giải phóng khi thoát CrossDesk. Tính năng này không đánh thức được máy đã ngủ. |
-| Tự khởi động cùng hệ thống | Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
+| Tự khởi động cùng hệ thống | Bản cài đặt DEB trên Linux cho phép dùng cùng ID để điều khiển từ xa [màn hình đăng nhập X11](#linux-x11-login); sau khi đăng nhập cần kết nối lại. Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
 | Bật daemon | Ở chế độ máy tính Windows / macOS / Linux, lưu sẽ bật hoặc tắt ngay tự khởi động lại sau khi thoát bất thường, không cần khởi động lại chương trình; thoát bình thường hoặc đăng xuất sẽ không khởi chạy lại, chế độ console headless không bật tiến trình giám sát tích hợp |
 | Đường dẫn lưu tệp | Chọn thư mục nhận tệp |
 
@@ -404,12 +408,12 @@ Sau khi thoát ứng dụng, sửa phần `[Settings]` của `config.ini` trong 
 
 ```ini
 [Settings]
-direct_start_bitrate_bps = 300000
-relay_start_bitrate_bps = 300000
+direct_start_bitrate_bps = 2500000
+relay_start_bitrate_bps = 1500000
 disable_receiver_padding_probing = true
 ```
 
-Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Cả hai mặc định bắt đầu từ 300 kbps, phạm vi cho phép là 300000–20000000 bps. Khi nâng cấp, giá trị hợp lệ đã có được giữ nguyên; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Nếu một giá trị đã nhập không hợp lệ, cuối cửa sổ chính hiện một thông báo có thể đóng, nêu tùy chọn bị ảnh hưởng và giá trị mặc định của nó; bạn vẫn kết nối tới thiết bị được khi thông báo đang hiển thị. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
+Cả hai giá trị đều có đơn vị bps, lần lượt điều khiển ước tính khởi đầu của cơ chế kiểm soát tắc nghẽn ở bên gửi nội dung đa phương tiện native trên máy này cho đường P2P / IP trực tiếp và TURN relay. Kết nối trực tiếp mặc định bắt đầu từ 2,5 Mbps, relay mặc định bắt đầu từ 1,5 Mbps, phạm vi cho phép là 300000–20000000 bps. Khi nâng cấp, giá trị hợp lệ đã có được giữ nguyên; giá trị thiếu hoặc không hợp lệ dùng mặc định tương ứng và được ghi bổ sung vào tệp cấu hình khi khởi động. Nếu một giá trị đã nhập không hợp lệ, cuối cửa sổ chính hiện một thông báo có thể đóng, nêu tùy chọn bị ảnh hưởng và giá trị mặc định của nó; bạn vẫn kết nối tới thiết bị được khi thông báo đang hiển thị. Sau kết nối vẫn điều chỉnh động theo phản hồi mạng, ngân sách băng thông DeskHub tiếp tục có hiệu lực. Khi xem hình ảnh từ xa, nên sửa cấu hình máy được điều khiển đang gửi hình ảnh. Kết nối trình duyệt dùng cơ chế điều khiển băng thông riêng, không chịu ảnh hưởng của hai tùy chọn này.
 
 Phiên IP trực tiếp bắt đầu ở 12 Mbps thay cho giá trị trên khi máy bên kia nằm cùng subnet với một card mạng vật lý của máy này và `direct_start_bitrate_bps` vẫn là mặc định 2500000, nhờ vậy chữ nét trong khoảng nửa giây trên mạng LAN. Địa chỉ trên VPN, Tailscale hay card mạng ảo khác không bao giờ được tính là cùng subnet, và giá trị bạn tự đặt luôn được giữ nguyên. Kết nối ID vẫn dùng giá trị đã cấu hình kể cả khi hai máy cùng mạng LAN.
 
@@ -580,7 +584,7 @@ Trên điện thoại và máy tính bảng Android, iOS / iPadOS và HarmonyOS,
 - **Tệp trên máy từ xa** cho phép duyệt thư mục chính và các ổ đĩa của máy tính. Chạm vào thư mục để mở, chọn các tệp trong cùng một thư mục rồi chạm **Tải xuống**; mỗi lần chọn tối đa 256 tệp. Sau khi tải xong, lưu từng mục trong lịch sử truyền. Trên Android, hãy lưu trước khi ngắt kết nối; trên iOS / iPadOS, bạn cũng có thể chia sẻ tệp từ `Documents/Received`.
 - Ở chế độ chỉ xem, bạn không thể chủ động duyệt hoặc truyền tệp. Nếu máy tính không hỗ trợ duyệt từ xa, trên cửa sổ chính CrossDesk của máy tính, nhấn **Đang được điều khiển**, chọn điện thoại hoặc máy tính bảng, rồi nhấn **Gửi tệp**.
 
-Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh và tốc độ khung hình trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
+Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh, tốc độ khung hình và chế độ ưu tiên trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
 
 **Cài đặt → Vào chế độ hình trong hình khi chuyển ứng dụng** được bật mặc định cho mọi thiết bị từ xa. Tắt nó để ẩn màn hình từ xa khi bạn rời CrossDesk.
 
@@ -635,11 +639,43 @@ HarmonyOS PC, điện thoại và máy tính bảng đều có bản phát tri�
 
 Hiện là bản phát triển, cần dùng DevEco biên dịch và ký theo [hướng dẫn biên dịch HarmonyOS](../apps/harmony/README.md) rồi mới cài. Ghi màn hình và điều khiển nhập liệu PC cần quyền hệ thống tương ứng; việc nghiệm thu trên thiết bị thật và phiên dài hạn vẫn đang tiến hành; xem quyền cụ thể, khác biệt nền tảng và phạm vi kiểm chứng trong [tài liệu PC](../apps/harmony/desktop-port/README.md) và [tài liệu tính năng di động](../apps/harmony/MOBILE_PARITY.md).
 
+<a id="linux-x11-login"></a>
+
+## Điều khiển màn hình đăng nhập X11 của Linux sau khi khởi động
+
+Cả hai gói DEB cho Linux đều hỗ trợ tính năng này. Trên máy được điều khiển, mở **Cài đặt → Tự khởi động cùng hệ thống**, lưu lại và cấp quyền khi hệ thống hỏi. Không cần chạy lệnh hay đặt riêng mật khẩu cho thiết bị đăng nhập. Tắt chính công tắc này rồi lưu sẽ tắt cả tự khởi động trên desktop lẫn điều khiển từ xa trước khi đăng nhập của tài khoản hiện tại.
+
+1. Trên desktop, kiểm tra CrossDesk đã có ID thiết bị, ghi lại ID và mật khẩu kết nối.
+2. Sau khi khởi động lại hoặc đăng xuất, kết nối bằng ID và mật khẩu kết nối cũ, rồi tự đăng nhập Linux trên màn hình đăng nhập.
+3. Khi đăng nhập thành công hoặc chuyển phiên, kết nối sẽ bị ngắt. Chờ CrossDesk trên desktop tự khởi động, rồi kết nối lại bằng cùng ID.
+
+Khi nâng cấp, nếu chỉ có một tài khoản cục bộ thông thường bật tự khởi động của bản cài đặt, trình cài đặt sẽ tự gắn tài khoản đó. Tài khoản chưa bật vẫn giữ trạng thái tắt. Nếu nhiều tài khoản cùng bật tự khởi động, hãy tắt và lưu trong tài khoản bạn chọn, rồi bật lại và cấp quyền. Tài khoản khác không thể ghi đè tài khoản đã gắn. Muốn đổi tài khoản gắn, hãy tắt tự khởi động trong tài khoản cũ trước.
+
+**Phạm vi hỗ trợ**
+
+- Cần systemd-logind, màn hình đăng nhập X11 của `seat0` trên máy, quyền X11 mà tài khoản màn hình đăng nhập dùng được và XTEST. Trình cài đặt nhận ra LightDM, GDM và SDDM. Desktop của người dùng chọn X11 không có nghĩa màn hình đăng nhập cũng dùng X11.
+- Trước khi đăng nhập, ứng dụng dùng lại ID thiết bị, mật khẩu kết nối và giới hạn thiết bị tin cậy của máy chủ hiện tại. Chỉ hỗ trợ kết nối ID, hình ảnh và điều khiển bàn phím, chuột. Tệp, clipboard, âm thanh, chế độ riêng tư và chế độ chỉ kết nối IP trực tiếp không dùng được. Kết nối không được mở khi việc đổi mật khẩu chưa được xác nhận, khi cần thông tin đăng nhập proxy, hoặc khi lúc khởi động không đọc được cấu hình của người dùng (ví dụ thư mục home được mã hóa).
+- Dịch vụ đăng nhập chạy bằng tài khoản của trình quản lý hiển thị, chỉ lấy cấu hình kết nối hiện tại qua socket cục bộ có giới hạn sau khi màn hình đăng nhập được kích hoạt. Dữ liệu tạm lưu trong `/run` và bị xóa khi dịch vụ thoát. Mật khẩu tài khoản Linux không bao giờ được lưu.
+
+**Khi thiết bị đăng nhập ngoại tuyến**
+
+Khi màn hình đăng nhập đang hiện, bạn có thể xem phiên và log qua SSH. Lệnh dưới đây lấy LightDM làm ví dụ; hãy thay `lightdm` bằng tài khoản màn hình đăng nhập thực tế.
+
+```bash
+loginctl show-session "$(loginctl show-seat seat0 -p ActiveSession --value)" \
+  -p Name -p Class -p Type -p Active -p Remote -p Display
+sudo journalctl -u crossdesk-x11-login@lightdm.service -b
+```
+
+Kiểm tra `Class=greeter`, `Type=x11`, `Active=yes`, `Remote=no`, và `Display` là số hiệu màn hình trên máy (ví dụ `:0`). Hiện chưa hỗ trợ trường hợp không báo số hiệu màn hình, không truy cập được đường dẫn quyền X11 động, màn hình đăng nhập Wayland và màn hình giải mã ổ đĩa trước khi khởi động.
+
+Quản trị viên đã triển khai thiết bị đăng nhập riêng bằng `sudo crossdesk-x11-login lightdm enable` có thể tiếp tục dùng cấu hình cũ. Thiết bị riêng giữ ID và mật khẩu riêng, không bị bản nâng cấp ghi đè. Muốn chuyển sang dùng ID của desktop, trước tiên chạy `sudo crossdesk-x11-login lightdm disable`, rồi bật lại Tự khởi động cùng hệ thống trên desktop.
+
 ## Mở khóa Linux khi kết nối
 
 Cập nhật cả hai ứng dụng máy tính. Máy Linux được điều khiển phải có sẵn một phiên GNOME cục bộ do GDM quản lý. Chọn **Nhớ mật khẩu** trên máy điều khiển. Kết nối điều khiển ở chế độ thường tới desktop đang khóa sẽ hỏi mật khẩu tài khoản Linux. Chọn **Tự đăng nhập lần sau** để lưu mật khẩu vào kho thông tin xác thực của hệ thống trên máy điều khiển, sau khi GDM xác thực tài khoản và desktop được mở khóa. Mật khẩu đã lưu chỉ áp dụng cho thiết bị và tài khoản đó.
 
-Kết nối chỉ xem và bản xem trước chạy nền trong DeskHub không kích hoạt mở khóa. Bước xác thực bổ sung, chẳng hạn mã dùng một lần, cần hoàn tất trên màn hình đăng nhập của hệ thống. Lần đăng nhập đầu tiên sau khi khởi động, desktop ảo và các môi trường desktop khác hiện chưa nằm trong phạm vi hỗ trợ.
+Kết nối chỉ xem và bản xem trước chạy nền trong DeskHub không kích hoạt mở khóa. Bước xác thực bổ sung, chẳng hạn mã dùng một lần, cần hoàn tất trên màn hình đăng nhập của hệ thống. Tự động mở khóa không áp dụng cho lần đăng nhập đầu tiên sau khi khởi động, desktop ảo và các môi trường desktop khác.
 
 <a id="windows-service"></a>
 
