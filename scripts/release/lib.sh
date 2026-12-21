@@ -137,9 +137,12 @@ prepare_clone() {
     if [[ "$url" != "$FORK_URL" && "$url" != "$FORK_URL.git" ]]; then
         die "Build clone $dir points at $url, expected $FORK_URL"
     fi
-    git -C "$dir" fetch --force --prune origin '+refs/heads/*:refs/remotes/origin/*'
+    # Không để fetch tự kéo submodule theo mọi commit mới của các nhánh: upstream từng force-push
+    # minirtc, nên commit minirtc mà một commit cũ trong lịch sử ghim có thể không còn tải được và
+    # làm fetch trượt. Bước submodule update bên dưới chỉ lấy đúng commit mà bản build cần.
+    git -C "$dir" fetch --no-recurse-submodules --force --prune origin '+refs/heads/*:refs/remotes/origin/*'
     if ! git -C "$dir" cat-file -e "${commit}^{commit}" 2>/dev/null; then
-        git -C "$dir" fetch origin "$commit"
+        git -C "$dir" fetch --no-recurse-submodules origin "$commit"
     fi
     git -C "$dir" checkout --force --detach "$commit"
     git -C "$dir" submodule sync --recursive
