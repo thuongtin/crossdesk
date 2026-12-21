@@ -73,7 +73,7 @@ Mỗi lần gọi chỉ ghi một dòng JSON ra đầu ra chuẩn. `code` trùng
 {"ok":true,"code":0,"error":null,"data":{"device_id":"012345678","online":false,"mode":"stopped","shared":false,"ip_only":false,"password_pending":false,"server":"public","self_hosted":false,"turn":"auto"}}
 ```
 
-`device_id` là chuỗi, để trống khi chưa đăng ký. `mode` là `desktop`, `headless` (tiến trình headless trên Linux), `service` (host nền trên Windows) hoặc `stopped`. `shared` cho biết có dùng danh tính dùng chung của máy Windows hay không; trên Linux luôn là `false`. `online` cho biết đã kết nối máy chủ signaling. `server` là `public` khi dùng máy chủ signaling mặc định. Các lệnh cũ `--service-*` và `--unattended-*` giữ nguyên đầu ra và mã thoát như trước.
+`device_id` là chuỗi, để trống khi chưa đăng ký. `mode` là `desktop`, `headless` (tiến trình headless trên Linux), `service` (host nền trên Windows hoặc [dịch vụ màn hình đăng nhập X11 trên Linux](USER_GUIDE.md#linux-x11-login)) hoặc `stopped`. `shared` cho biết có dùng danh tính dùng chung của máy Windows hay không; trên Linux luôn là `false`. `online` cho biết đã kết nối máy chủ signaling. `server` là `public` khi dùng máy chủ signaling mặc định. Các lệnh cũ `--service-*` và `--unattended-*` giữ nguyên đầu ra và mã thoát như trước.
 
 | Mã thoát | `error` | Ý nghĩa |
 | --- | --- | --- |

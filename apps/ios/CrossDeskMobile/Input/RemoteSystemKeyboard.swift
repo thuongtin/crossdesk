@@ -636,19 +636,22 @@ final class RemoteTextInputView: UITextField, UITextFieldDelegate {
     private func unhandledPresses(_ presses: Set<UIPress>, down: Bool) -> Set<UIPress> {
         guard acceptingInput, isFirstResponder, window?.isKeyWindow == true,
               let keyboard = inputContext?.physicalKeyboard else { return presses }
-        let keys = Dictionary(presses.compactMap { press in press.key.map { ($0.keyCode, $0) } },
-                              uniquingKeysWith: { first, _ in first })
-        return keyboard.unhandledPresses(presses, down: down) { usage in
+        return keyboard.unhandledPresses(presses, down: down) { key in
             // Let UIKit finish marked text. Only hardware presses reach this path,
             // so software keyboard commits and dictation still use insertText.
             guard markedTextRange == nil else { return false }
+            let usage = key.keyCode
+            // Keep repeating past the end of the local text buffer. Leave
+            // modified editing commands to the usual layout and shortcut rules.
+            let plainDelete = usage.isDeleteKey &&
+                key.modifierFlags.intersection([.shift, .alternate, .control, .command]).isEmpty
             let shortcut = keyboard.shortcutHeld || usage == .keyboardLeftControl || usage == .keyboardRightControl
                 || usage == .keyboardLeftGUI || usage == .keyboardRightGUI
             let mapped = keyboard.mapped(usage)
-            guard preferImeKeys || shortcut || mapped else { return false }
+            guard preferImeKeys || plainDelete || shortcut || mapped else { return false }
             // Fork: ký tự mà phím ở vị trí này gõ ra trên host bố cục US khác ký tự bàn phím này vừa gõ thì để UIKit
             // gửi thành chữ, như `ö` của bàn phím Đức, nếu host nhận chữ (xem sendsAsText).
-            if !shortcut && !mapped, let key = keys[usage],
+            if !shortcut && !plainDelete && !mapped,
                RemotePhysicalKeyboard.sendsAsText(usage: Int(usage.rawValue), characters: key.characters,
                                                   modifiers: key.modifierFlags, hostAcceptsText: hostAcceptsText) {
                 return false

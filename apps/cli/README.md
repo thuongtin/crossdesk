@@ -70,7 +70,7 @@ Dùng `crossdesk-cli 123456789 --force-relay` để tắt P2P cho phiên ID này
 
 Trên terminal chỉ ra Internet được qua proxy, có thể dùng `crossdesk-cli 123456789 --proxy http://proxy.example:8080`. Cũng có thể đặt địa chỉ HTTP hoặc SOCKS5 qua biến môi trường `CROSSDESK_NETWORK_PROXY`. Khi proxy cần xác thực, dùng riêng `CROSSDESK_PROXY_USERNAME` và `CROSSDESK_PROXY_PASSWORD` để không đặt mật khẩu trong địa chỉ hay dòng lệnh. MCP chuyển các biến này cho client gốc. Proxy cần cho phép dịch vụ tín hiệu ID và relay TURN.
 
-Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080); chỉ số `--display` bắt đầu từ `0`. CLI tương tác mặc định nhắm đầu ra cục bộ 30 FPS, nguồn khung từ xa thích ứng theo thời gian xuất. `--fps` tường minh cố định mục tiêu và yêu cầu xem trước tương ứng. Máy được điều khiển bản mới tự điều chỉnh độ phân giải và tốc độ khung hình video theo tải mạng và tải mã hóa. Xem thêm tham số trong [README chính](../../README.md#cli) và [hướng dẫn terminal](docs/terminal-client.md).
+Mặc định yêu cầu chất lượng `high` (tối đa 1920 × 1080) và chiến lược ưu tiên chất lượng; chỉ số `--display` bắt đầu từ `0`. CLI tương tác mặc định nhắm đầu ra cục bộ 30 FPS, nguồn khung từ xa thích ứng theo thời gian xuất; `--fps` tường minh cố định mục tiêu và yêu cầu xem trước tương ứng. Ở mọi tốc độ khung hình, ứng dụng đều ưu tiên giữ độ phân giải; chất lượng và tốc độ khung hình thực tế vẫn tùy thiết bị, terminal và đường truyền. Xem thêm tham số trong [README chính](../../README.md#cli) và [hướng dẫn terminal](docs/terminal-client.md).
 
 ### Đánh thức máy đang ngủ trong cùng mạng LAN
 

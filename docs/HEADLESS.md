@@ -6,6 +6,7 @@ Máy chủ Linux không có màn hình có thể tái sử dụng màn hình X11
 
 Trước hết chọn cách theo màn hình bạn muốn thấy:
 
+- Để điều khiển [màn hình đăng nhập X11](USER_GUIDE.md#linux-x11-login), hãy bật **Tự khởi động cùng hệ thống**.
 - **Màn hình và ứng dụng đã mở hiện có:** Khởi động bình thường theo phần sau.
 - **Màn hình độc lập trên máy chủ:** Dùng [tạo màn hình ảo độc lập](#tạo-màn-hình-ảo-độc-lập).
 - **Tiếp tục chạy sau khi đóng terminal:** Xem [chạy nền](#chạy-nền).

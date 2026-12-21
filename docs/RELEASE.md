@@ -806,6 +806,11 @@ mục `android-arm64` từ lần `--publish` kế tiếp, còn trước đó tra
   home. Trỏ lại ra ngoài thư mục home, xoá `xmake/` và `packages/` trong thư mục build rồi build lại.
 - **Build một nền tảng lỗi**: xem `dist/<version>/logs/<platform>.log`. Có thể dry-run lại riêng
   nền tảng đó bằng `--platforms <platform>`. `--publish` luôn build lại cả các nền tảng được chọn.
+- **`upload-pack: not our ref` khi chuẩn bị bản clone build** (kèm `Errors during submodule fetch:
+  deps/submodules/minirtc`): upstream đã force-push minirtc, nên commit minirtc mà một commit cũ trong
+  lịch sử ghim không còn tải được. Bước fetch của bản clone build (`prepare_clone` trong `lib.sh`,
+  `windows/build.ps1`) phải giữ `--no-recurse-submodules`; `git submodule update` sau đó chỉ lấy
+  commit minirtc mà commit cần build ghim. Lỗi này xảy ra lần đầu khi sync upstream v1.7.13-4.
 - **Đọc lại draft lỗi**: release vẫn là draft (chưa có tag công khai). Kiểm tra rồi xoá bằng
   `gh release delete <version> -R thuongtin/crossdesk` và chạy lại với cùng phiên bản.
 - **Lỗi sau khi đã công bố release, trước khi cập nhật feed**: không ghi đè asset. Bản đó vẫn tải

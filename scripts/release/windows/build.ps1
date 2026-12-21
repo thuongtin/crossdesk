@@ -101,9 +101,11 @@ $origin = (& git -C $src remote get-url origin).Trim()
 if ($origin -ne $RepoUrl -and $origin -ne "$RepoUrl.git") {
   throw "Build clone $src points at $origin, expected $RepoUrl"
 }
-Invoke-Native git @("-C", $src, "fetch", "--force", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
+# Không để fetch tự kéo submodule theo mọi commit mới (xem prepare_clone trong lib.sh): commit minirtc
+# mà lịch sử cũ ghim có thể đã bị upstream force-push mất. Bước submodule update chỉ lấy commit cần build.
+Invoke-Native git @("-C", $src, "fetch", "--no-recurse-submodules", "--force", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
 if (!(Test-Native git @("-C", $src, "cat-file", "-e", "$Commit^{commit}"))) {
-  Invoke-Native git @("-C", $src, "fetch", "origin", $Commit)
+  Invoke-Native git @("-C", $src, "fetch", "--no-recurse-submodules", "origin", $Commit)
 }
 Invoke-Native git @("-C", $src, "checkout", "--force", "--detach", $Commit)
 Invoke-Native git @("-C", $src, "submodule", "sync", "--recursive")

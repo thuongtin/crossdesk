@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/crossdesk-banner.svg" width="420" alt="Logo CrossDesk: biểu tượng bên trái, chữ hai màu bên phải" />
   <p>Ứng dụng điều khiển máy tính từ xa nhẹ, đa nền tảng, hỗ trợ kết nối từ máy tính, trình duyệt, thiết bị di động và terminal; xem và điều khiển tập trung nhiều thiết bị bằng DeskHub.</p>
-  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#quick-start">Kết nối nhanh</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://www.crossdesk.cn/">Trang web chính thức</a> · <a href="https://github.com/thuongtin/crossdesk/releases">Tải ứng dụng</a> · <a href="#quick-start">Kết nối nhanh</a> · <a href="#build">Hướng dẫn biên dịch</a> · <a href="https://web.crossdesk.cn/">Mở ứng dụng Web</a> · <a href="README_EN.md">English</a> · <a href="docs/README_ZH.md">中文</a> · <a href="docs/README_RU.md">Русский</a> · <a href="docs/README_JA.md">日本語</a></p>
 </div>
 
 <div align="center">
@@ -215,7 +215,7 @@ Khi cả hai máy tính đã cập nhật, bạn cũng có thể kéo mục gi�
 
 Dùng các thẻ trên thanh tiêu đề để chuyển màn hình từ xa. Tách một thẻ để xem màn hình đó toàn màn hình trong cửa sổ riêng, đóng cửa sổ thì thẻ quay về cửa sổ chính. **Trạng thái mạng** hiển thị nền tảng và phiên bản CrossDesk ở hai đầu cùng phương thức ghi hình của máy được điều khiển. Thanh công cụ cũng cho phép bật/tắt chế độ riêng tư. Khi tự động khóa đang tắt, máy điều khiển cuối cùng có thể chọn **Khóa màn hình và ngắt kết nối** nếu máy được điều khiển hỗ trợ khóa.
 
-Để dùng micrô của bạn trong ứng dụng họp hoặc ghi âm trên máy được điều khiển, nhấn nút micrô trên thanh công cụ phiên của ứng dụng máy tính, hoặc chọn **Chia sẻ micrô** trong menu nổi trên iOS, Android hay HarmonyOS. Mỗi phiên bắt đầu với chia sẻ micrô đang tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. [Thiết lập micrô cho máy được điều khiển Windows, macOS và Linux](docs/USER_GUIDE.md#microphone-forwarding)
+Để dùng micrô của bạn trong ứng dụng họp hoặc ghi âm trên máy được điều khiển, nhấn nút micrô trên thanh công cụ phiên của ứng dụng máy tính, hoặc chọn **Chia sẻ micrô** trong menu nổi trên iOS, Android hay HarmonyOS. Lần đầu kết nối tới mỗi máy được điều khiển, chia sẻ micrô đang tắt. Sau khi bạn chia sẻ âm thanh thành công, lần kết nối sau tới máy đó ứng dụng sẽ thử chia sẻ lại, trừ khi bạn đã tắt. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. [Thiết lập micrô cho máy được điều khiển Windows, macOS và Linux](docs/USER_GUIDE.md#microphone-forwarding)
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn có thể chọn chế độ mà màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**, không cần kết nối lại. Ứng dụng máy tính và di động native ghi nhớ lựa chọn đã được máy từ xa xác nhận thành công, rồi áp dụng lại khi kết nối lại nếu vẫn được hỗ trợ; khi máy điều khiển cuối cùng ngắt kết nối, máy được điều khiển khôi phục chế độ hiển thị trước lần điều chỉnh đầu tiên của đợt kết nối này. Linux cần ghi hình X11 và RandR; Wayland / XWayland hiện chưa hỗ trợ điều chỉnh này.
 

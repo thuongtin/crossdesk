@@ -104,7 +104,7 @@ class CallSiteTest(unittest.TestCase):
         text = SYSTEM.read_text(encoding="utf-8")
         start = text.find("private func unhandledPresses(")
         body = text[start:text.find("\n    }\n", start)] if start >= 0 else ""
-        pattern = (r"if !shortcut && !mapped, let key = keys\[usage\],\s*"
+        pattern = (r"if !shortcut && !plainDelete && !mapped,\s*"
                    r"RemotePhysicalKeyboard\.sendsAsText\(usage: Int\(usage\.rawValue\), "
                    r"characters: key\.characters,\s*modifiers: key\.modifierFlags, "
                    r"hostAcceptsText: hostAcceptsText\) \{\s*return false\s*\}")

@@ -112,6 +112,10 @@ bool DesktopAllowsModeChange() {
 } // namespace
 
 std::vector<DisplayResolutionInfo> GuiRuntime::QueryHostDisplayResolutions() {
+#if defined(__linux__) && !defined(__OHOS__)
+  // Màn hình đăng nhập X11 không cho viewer đổi độ phân giải, giống upstream.
+  if (greeter_) return {};
+#endif
   std::lock_guard lock(native_display_resolution_mutex);
   auto displays = QueryNative(devices_.display_info_list());
   SettleNative(displays);
@@ -173,6 +177,9 @@ void GuiRuntime::QueueDisplayResolutionChange(
 
 void GuiRuntime::BeginDisplayResolutionStartup(const std::string &id,
                                                PeerEventHandler *source) {
+#if defined(__linux__) && !defined(__OHOS__)
+  if (greeter_) return;
+#endif
   const auto events = ControllerEvents(id);
   if (events.get() != source) return;
   std::lock_guard lock(display_resolution_commands_mutex_);
@@ -187,6 +194,9 @@ void GuiRuntime::BeginDisplayResolutionStartup(const std::string &id,
 void GuiRuntime::ReceiveDisplayResolutionStartup(
     const std::string &id, PeerEventHandler *source,
     std::vector<DisplayResolutionPreference> preferences) {
+#if defined(__linux__) && !defined(__OHOS__)
+  if (greeter_) return;
+#endif
   const auto events = ControllerEvents(id);
   if (events.get() != source) return;
   // The Windows host service owns display modes for its mirrored sessions.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace crossdesk::gui_detail {
 
 // Cách mở một phiên điều khiển máy khác.
@@ -12,6 +14,8 @@ struct SessionStartMode {
   bool hidden = false;
   // Đọc mật khẩu đã lưu ngay trước lúc Join, sau khi peer cũ đã đóng hẳn (upstream bb830a2e).
   bool load_saved_password = false;
+  // Join gốc ở foreground mà phiên này đang khôi phục, không bao giờ là thông tin đăng nhập (upstream).
+  uint64_t recovery_from = 0;
 
   bool OnWall() const { return background && !hidden; }
 

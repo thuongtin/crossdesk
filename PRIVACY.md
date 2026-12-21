@@ -1,12 +1,12 @@
 # CrossDesk Privacy Policy
 
-Last updated: December 15, 2026
+Last updated: December 20, 2026
 
 [Tiếng Việt](#tiếng-việt) | [English](#english)
 
 ## Tiếng Việt
 
-Cập nhật ngày: 15 tháng 12 năm 2026
+Cập nhật ngày: 20 tháng 12 năm 2026
 
 CrossDesk coi trọng việc bảo vệ thông tin cá nhân và quyền riêng tư của bạn. Chính sách này giải thích cách chúng tôi xử lý thông tin liên quan khi cung cấp dịch vụ máy tính từ xa, cũng như cách bạn quản lý quyền đã cấp, nội dung đã lưu và yêu cầu dữ liệu. Hãy đọc và tìm hiểu chính sách trước khi sử dụng. Bản tiếng Việt này là bản dịch của chính sách gốc tiếng Trung.
 
@@ -28,7 +28,7 @@ Nếu bạn tự triển khai hoặc dùng máy chủ do nhà vận hành khác 
 
 **Nội dung phiên từ xa.** Sau khi bạn bắt đầu hoặc chấp nhận kết nối từ xa, phần mềm truyền hình ảnh, âm thanh, thao tác bàn phím và chuột, văn bản clipboard và tệp giữa các thiết bị tham gia phiên, tùy tính năng sử dụng. Nội dung phiên có thể chứa thông tin cá nhân hoặc công việc; hãy chỉ kết nối thiết bị bạn sở hữu hoặc được phép sử dụng, quản lý nội dung chia sẻ theo nhu cầu.
 
-Chỉ khi bạn chủ động bật chuyển tiếp micrô cho một phiên, CrossDesk mới thu micrô máy này và gửi âm thanh tới thiết bị từ xa đó; tắt chuyển tiếp hoặc ngắt phiên thì dừng thu. Ứng dụng di động Android, iOS và HarmonyOS chỉ dùng micrô trong phiên điều khiển ở foreground khi bạn cho phép; chuyển về nền hoặc chuyển sang chế độ chỉ xem thì dừng chia sẻ.
+Lần đầu kết nối tới mỗi thiết bị từ xa, chuyển tiếp micrô mặc định tắt. Sau khi bạn tự bật và chia sẻ thành công, máy điều khiển ghi nhớ lựa chọn này cho thiết bị đó ngay trên máy, và ở lần kết nối sau tới thiết bị đó sẽ tự thử thu lại và gửi âm thanh micrô. Nếu bạn tự tắt chia sẻ thì lần kết nối sau vẫn giữ tắt. Ngắt kết nối hoặc chuyển sang chế độ chỉ xem sẽ dừng thu nhưng vẫn giữ lựa chọn lần trước. Ứng dụng di động Android, iOS và HarmonyOS chỉ chia sẻ khi đang ở foreground và đã được cấp quyền micrô; chuyển về nền thì dừng thu.
 
 **Kiểm tra phiên bản.** Ứng dụng máy tính lấy thông tin phiên bản sau khi khởi động; ứng dụng iOS và Android lấy thông tin phiên bản máy tính mới nhất sau khi kết nối thành công và nhận thông tin phiên bản từ xa để nhắc nâng cấp. Yêu cầu này không mang ID thiết bị hoặc số phiên bản từ xa, nhưng dịch vụ mạng xử lý thông tin mạng cần thiết để hoàn tất yêu cầu.
 
@@ -100,7 +100,7 @@ Email: [junkun.di@hotmail.com](mailto:junkun.di@hotmail.com)
 
 ## English
 
-Updated: December 15, 2026
+Updated: December 20, 2026
 
 CrossDesk respects your privacy. This policy explains how information is processed when we provide remote desktop services and how you can manage consent, locally saved content and data requests. Please read this policy before using the software.
 
@@ -122,7 +122,7 @@ If you deploy your own server or choose a server provided by another operator, t
 
 **Remote-session content.** After you initiate or accept a remote connection, the software transfers content between participating devices according to the features used. This includes screens, audio, keyboard and mouse input, clipboard text and files. Such content may contain personal or work information. Connect only to devices you own or are authorized to access, and manage shared content accordingly.
 
-The controller captures your local microphone and sends audio to the selected remote device only when you turn on microphone forwarding for that session. Capture stops when you turn forwarding off or disconnect. Android, iOS and HarmonyOS mobile controllers request microphone permission when you choose to share. Sharing stops when the app enters the background or you switch to view-only mode.
+Microphone forwarding is off the first time you connect to each device. After you turn it on and successfully share audio, the controller saves your choice locally for that device. It will try to resume capturing and sending microphone audio the next time you connect to that device. Turn sharing off to keep it off on future connections. Disconnecting or switching to view-only mode stops capture without changing your saved choice. On Android, iOS and HarmonyOS, sharing requires microphone permission and stops when the app enters the background.
 
 **Version checks.** The desktop client retrieves release information after startup. After connecting and receiving the remote host's version, the iOS and Android clients retrieve the latest desktop release information to suggest updates. These requests do not contain device IDs or the remote host's version, but the service processes network information necessary to complete the request.
 

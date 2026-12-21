@@ -98,7 +98,8 @@ RemoteAction RandomAction(Random& random) {
   }
   if (wheel) {
     if (random.Chance(50)) action.m.wheel_delta = random.Int(INT16_MIN, INT16_MAX);
-    else action.m.s = random.Chance(80) ? random.Int(-20, 20) : static_cast<int>(random.Bits32());
+    else action.m.s = random.Chance(80) ? random.Int(-20, 20)
+                                        : random.Int(-crossdesk::kMaxWheelSteps, crossdesk::kMaxWheelSteps);
   }
   if (!action.m.relative && random.Chance(60))
     action.mouse_display = random.Int(0, crossdesk::kMaxResolutionDisplays - 1);
@@ -180,6 +181,12 @@ void TestUnrepresentable() {
   json_only(with([](auto& a) { a.m.relative = true; a.m.x = 0.5f; }), "a relative move with a position");
   json_only(with([](auto& a) { a.m.flag = MouseFlag::wheel_vertical; a.m.wheel_delta = INT16_MAX + 1; }),
             "an oversized wheel delta");
+  // Quá giới hạn bước cuộn thì cả JSON lẫn khung đều không gửi, nên không có đường nào để lọt.
+  for (const int steps : {crossdesk::kMaxWheelSteps + 1, -crossdesk::kMaxWheelSteps - 1}) {
+    const RemoteAction wheel = with([steps](auto& a) { a.m.flag = MouseFlag::wheel_vertical; a.m.s = steps; });
+    Expect(frames::Encode(wheel).empty() && wheel.to_json().empty(),
+           "wheel steps beyond the limit must not be sent in either form");
+  }
   json_only(with([](auto& a) { a.mouse_display = crossdesk::kMaxResolutionDisplays; }), "an unknown display");
   json_only(with([](auto& a) { a.mouse_display = -2; }), "a negative display");
   json_only(with([](auto& a) { a.mouse_display = 0; a.m.relative = true; }), "a relative display target");
@@ -266,6 +273,8 @@ void TestMalformed(Random& random, int rounds) {
   rejects(pointer, 4, crossdesk::kMaxResolutionDisplays, "an unknown display");
   rejects(pointer, 5, 1, "a used reserved byte");
   rejects(pointer, 6, 1, "a wheel delta on a move");
+  rejects(pointer, 9, 0x05, "wheel steps beyond the limit");
+  rejects(pointer, 11, 0x80, "negative wheel steps beyond the limit");
   std::string infinite = pointer;
   infinite[14] = static_cast<char>(0x80);
   infinite[15] = 0x7F;

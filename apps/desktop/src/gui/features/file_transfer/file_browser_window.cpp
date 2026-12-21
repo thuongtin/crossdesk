@@ -513,15 +513,17 @@ ui::BrowserTask FileBrowserWindow::TaskRow(const FileInfo& task) const {
   row.failed = task.status == Status::Failed;
   row.can_cancel = !task.batch && (task.status == Status::Queued || task.status == Status::Sending || task.status == Status::Receiving);
   row.progress = task.status == Status::Completed ? 1.f : task.file_size ? std::clamp(float(task.sent_bytes) / task.file_size, 0.f, 1.f) : 0.f;
-  const auto detail = Tr("已传输 ") + Size(task.sent_bytes) +
-      (task.rate_bps ? "  ·  " + Size(task.rate_bps / 8) + "/s" : "");
-  row.detail = S(detail);
+  if (row.active)
+    row.detail = S(Tr("已传输 ") + Size(task.sent_bytes) +
+        (task.rate_bps ? "  ·  " + Size(task.rate_bps / 8) + "/s" : ""));
   switch (task.status) {
     case Status::Queued: row.status = S(Tr("排队中")); break;
     case Status::Sending: row.status = S(Tr("发送中 ") + std::to_string(int(row.progress * 100)) + "%"); break;
     case Status::Receiving: row.status = S(Tr("接收中 ") + std::to_string(int(row.progress * 100)) + "%"); break;
     case Status::Completed: row.status = S(Tr("已完成")); break;
-    case Status::Failed: row.status = S(Tr("失败 · 请重试")); break;
+    case Status::Failed:
+      row.status = S(task.receiver_at_limit ? localization::failed[language_] : Tr("失败 · 请重试"));
+      break;
     case Status::Cancelling: row.status = S(Tr("正在取消")); break;
     case Status::Cancelled: row.status = S(Tr("已取消")); break;
   }
@@ -536,6 +538,10 @@ ui::BrowserTask FileBrowserWindow::TaskRow(const FileInfo& task) const {
     row.detail = S(counts + " · " + Size(task.sent_bytes) + " / " + Size(task.file_size));
     if (!batch.error.empty()) row.detail = S(std::string(row.detail) + " · " + Error(batch.error));
     if (task.status == Status::Queued) row.status = S(Tr("正在准备"));
+  }
+  if (task.receiver_at_limit) {
+    const auto& reason = localization::file_receive_limit_reached[language_];
+    row.detail = S(task.batch ? reason + " · " + std::string(row.detail) : reason);
   }
   row.child = task.parent_id != 0;
   return row;

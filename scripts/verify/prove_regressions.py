@@ -933,12 +933,16 @@ SCENARIOS = [
      [replace(LAN_START_BITRATE, "  return kSameSubnetStartBitrateBps;\n", "  return configured_direct_bps;\n")], None),
     ("cpp/lan_start_bitrate_test", 17, "LAN start that overrides a user-set direct_start_bitrate_bps",
      [replace(LAN_START_BITRATE, "  if (configured_direct_bps != default_direct_bps &&\n"
-              "      configured_direct_bps != kLegacyDefaultDirectStartBitrateBps)\n"
+              "      configured_direct_bps != kLegacyDefaultDirectStartBitrateBps &&\n"
+              "      configured_direct_bps != kV1713DefaultDirectStartBitrateBps)\n"
               "    return configured_direct_bps;\n", "")], None),
     ("cpp/lan_start_bitrate_test", 17, "LAN start that treats the pre-1.7.13 2.5 Mbps default as user-set",
      [replace(LAN_START_BITRATE, "configured_direct_bps != default_direct_bps &&\n"
-              "      configured_direct_bps != kLegacyDefaultDirectStartBitrateBps)",
-              "configured_direct_bps != default_direct_bps)")], None),
+              "      configured_direct_bps != kLegacyDefaultDirectStartBitrateBps &&\n",
+              "configured_direct_bps != default_direct_bps &&\n")], None),
+    ("cpp/lan_start_bitrate_test", 17, "LAN start that treats the stored v1.7.13 300 kbps default as user-set",
+     [replace(LAN_START_BITRATE, " &&\n      configured_direct_bps != kV1713DefaultDirectStartBitrateBps)",
+              ")")], None),
     ("cpp/lan_start_bitrate_test", 17, "point-to-point or very wide prefix counted as the same LAN",
      [replace(LAN_START_BITRATE, "if (prefix < (local->v6 ? 48u : 8u) || prefix >= bits) return false;",
               "if (prefix > bits) return false;")], None),
