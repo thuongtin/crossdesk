@@ -1121,7 +1121,7 @@ status: plain-language summary for bug reports; IDs, passwords, tokens, IPs and 
 wake: sends a Wake-on-LAN packet on this computer's own networks (UDP 9 and 7). A device ID works
 after the CrossDesk app on this computer connected to that device once and the device trusts it.
 For a portable app, --data-dir names the data folder next to the program.
-No IP direct connection, audio playback, clipboard or file transfer support.
+Terminal view and bridge use ID connection; the agent protocol also supports LAN IP direct (connect_direct) and automation clipboard/file transfers.
 )";
 } // namespace
 int main(int argc, char **argv) {

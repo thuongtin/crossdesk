@@ -65,13 +65,9 @@ public:
     return accepted;
   }
 
-  // Trả riêng một màn hình về đúng chế độ gốc, kể cả tần số quét mà kích thước không nói lên.
-  bool RestoreOne(const std::string &key) { return RestoreOriginal(key); }
-
   void Commit(const std::string& key);
   bool RestoreAll();
   bool Empty() const { return originals_.empty() && records_.empty() && !dirty_; }
-  bool Holds(const std::string &key) const { return originals_.count(key) != 0; }
 
 private:
   bool RestoreOriginal(const std::string& key);

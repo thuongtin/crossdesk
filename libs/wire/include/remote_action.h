@@ -46,6 +46,9 @@ enum ControlType {
   display_windows = 21,
   disconnect_lock_request = 22,
   disconnect_lock_result = 23,
+  text_focus = 24,
+  create_virtual_display = 25,
+  virtual_display_result = 26,
   // Fork extensions start at 1000, so later upstream values cannot collide.
   // Send them only to peers whose host information advertises the feature.
   capture_status_request = 1000,
@@ -54,6 +57,8 @@ enum ControlType {
   // (app restart or quit), so the controller may resume the session.
   session_resume = 1002,
 };
+
+enum class TextFocusState { unknown, editable, not_editable, secure };
 
 enum class MicrophoneState { off, ready, busy, unavailable };
 struct MicrophoneControl {
@@ -252,10 +257,12 @@ struct HostInfo {
   bool supports_high_frame_rate;
   bool supports_video_codec_status;
   bool supports_text_input;
+  bool supports_text_focus;
   bool supports_relative_mouse;
   bool supports_precise_wheel;
   bool supports_side_buttons;
   bool supports_display_windows;
+  bool can_create_virtual_display;
   bool supports_display_input;
   bool supports_separate_display_cursor;
   bool display_windows_reported;  // The host explicitly advertised support or lack of it.
@@ -274,6 +281,7 @@ struct HostInfo {
   bool supports_file_clipboard;
   bool supports_clipboard_folders;
   bool supports_clipboard_images;
+  bool supports_file_paste_request;
   int file_clipboard_version;
   // Bit rich_clipboard::kFormat* mà peer nhận qua clipboard_files; 0 = chỉ text như cũ.
   uint32_t rich_clipboard_formats;
@@ -293,6 +301,7 @@ struct HostInfo {
 struct ServiceStatus {
   bool available;
   char interactive_stage[32];
+  bool elevated_input_blocked;
 };
 
 struct ServiceCommand {
@@ -393,8 +402,23 @@ struct RemoteAction {
   // Only hosts supporting a one-time lock advertise their disconnect policy.
   std::optional<bool> lock_on_disconnect;
   bool other_controllers_connected = false;
+  // A single shared capture can temporarily pin every viewer to one stream.
+  // Absent for hosts that let the viewer choose its own output.
+  std::optional<int> fixed_display;
+  // Single-capture hosts report the actual stream even when switching is
+  // allowed. Changing the capture epoch invalidates previous observations.
+  // Zero means that no session is attached during the handoff.
+  std::optional<int> active_display;
+  std::optional<uint32_t> capture_epoch;
+  uint32_t virtual_display_request = 0;
+  int virtual_display_slot = -1;  // A negative result means creation failed.
   uint32_t lock_request_id = 0;
   bool lock_accepted = false;
+
+  // An opt-in query travels with the release, ordered after its matching press.
+  uint32_t focus_request = 0;
+  int focus_display = -1;
+  TextFocusState focus_state = TextFocusState::unknown;
 
   // Optional order of pointer events across the motion and reliable streams.
   uint64_t pointer_sequence = 0;

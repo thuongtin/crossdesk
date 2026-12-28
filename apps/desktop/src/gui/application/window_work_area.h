@@ -81,6 +81,24 @@ inline Desktop QueryDesktop() {
   return desktop;
 }
 
+// Wayland không cho ứng dụng đặt vị trí cửa sổ, compositor quyết định.
+inline bool CanPosition([[maybe_unused]] const slint::Window& window) {
+#if defined(__linux__) && !defined(__OHOS__)
+  if (window.wayland_surface()) return false;
+  const char* driver = SDL_GetCurrentVideoDriver();
+  return driver && SDL_strcmp(driver, "wayland") != 0;
+#else
+  return true;
+#endif
+}
+
+// Kích thước client hiện tại, đơn vị logic.
+inline window_geometry::Size CurrentSize(const slint::Window& window) {
+  const auto size = window.size();
+  const float scale = std::max(1.0f, window.scale_factor());
+  return {size.width / scale, size.height / scale};
+}
+
 // Màn hình chứa tâm cửa sổ (kể cả cửa sổ chưa hiện, theo vị trí đã đặt).
 inline SDL_DisplayID DisplayOf(const slint::Window& window) {
   const auto position = window.position();

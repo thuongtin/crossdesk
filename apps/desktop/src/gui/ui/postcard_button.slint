@@ -78,6 +78,9 @@ export component PostcardButton inherits FlatSurface {
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
     in property <bool> tooltip-align-left: false;
+    in property <length> tooltip-width: 260px;
+    // Đẩy mép phải của tooltip ra ngoài nút, để nút nằm giữa thanh công cụ dùng hết bề rộng thanh.
+    in property <length> tooltip-right-offset: 0px;
     in property <bool> tooltip-suppressed: false;
     in property <color> icon-color: root.solid ? Palette.on-accent
         : root.destructive ? Palette.danger
@@ -237,7 +240,8 @@ export component PostcardButton inherits FlatSurface {
         }
     }
     if root.tooltip-active: PostcardTooltip {
-        x: root.tooltip-align-left ? 0px : min(0px, root.width - self.width);
+        width-limit: root.tooltip-width;
+        x: root.tooltip-align-left ? 0px : min(0px, root.width + root.tooltip-right-offset - self.width);
         y: root.tooltip-above ? -self.height - self.anchor-gap : root.height + self.anchor-gap;
         text: root.hover-label;
     }

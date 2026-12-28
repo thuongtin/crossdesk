@@ -13,8 +13,7 @@
 #include <vector>
 
 #include "display_keeper_checks.h"
-#include "gui/runtime/display_restore_record.h"
-#include "gui/runtime/matched_displays.h"
+#include "gui/runtime/display_resolution_restoration.h"
 #include "gui/runtime/parked_undos.h"
 #include "platform/windows/screen_capturer/display_placement.h"
 #include "platform/windows/screen_capturer/late_display_modes.h"
@@ -79,20 +78,10 @@ struct Monitor {
   DisplayPosition place;
   bool held = false;                    // app đang nhớ chỗ của màn hình này
   std::optional<DisplayPosition> moved;  // chỗ chủ máy dời nó tới từ lúc đó
-  // Các cửa sổ mà màn hình này đang theo, người xin sau cùng ở cuối, và kích thước trước người đầu tiên.
-  std::vector<std::pair<std::function<bool()>, DisplayResolution>> followed;
-  DisplayResolution base;
-  std::optional<DisplayResolution> picked;  // không theo cửa sổ nào: kích thước được nhận gần nhất
+  std::optional<DisplayResolution> picked;  // kích thước được nhận gần nhất
   std::optional<DisplayResolution> set_by_app;  // kích thước của lệnh gần nhất đã có hiệu lực
-  std::optional<DisplayResolution> replaced;    // kích thước ngay trước đó
   int chosen_at = 0;                            // lần gần nhất chủ máy tự chọn độ phân giải
 
-  std::optional<DisplayResolution> Wanted() const {
-    if (followed.empty()) return picked;
-    for (auto window = followed.rbegin(); window != followed.rend(); ++window)
-      if (window->first()) return window->second;
-    return base;
-  }
   std::wstring Device() const { return {key.begin(), key.end()}; }
 };
 
@@ -131,7 +120,7 @@ class Host {
     Wait(8000);
     for (const auto& monitor : monitors_) {
       ok_ &= Expect(!monitor.owed, At() + monitor.key + " was never put back for the viewers who stayed");
-      const auto wanted = monitor.Wanted();
+      const auto wanted = monitor.picked;
       ok_ &= Expect(!wanted || monitor.shown.size == *wanted,
                     At() + monitor.key + " is at " + Text(monitor.shown) + " for the viewers who stayed");
     }
@@ -142,8 +131,7 @@ class Host {
     for (const auto& monitor : monitors_)
       ok_ &= Expect(monitor.shown == monitor.owner && monitor.queue.empty(),
                     At() + monitor.key + " is stuck at " + Text(monitor.shown) + ", its owner chose " + Text(monitor.owner));
-    ok_ &= Expect(app_->Empty() && !app_->NeedsRecovery() && !late_->Any(), At() + "restore work never finished");
-    ok_ &= Expect(disk_.find("sample-monitor") == std::string::npos, At() + "a finished restore is still on disk");
+    ok_ &= Expect(app_->Empty() && !late_->Any(), At() + "restore work never finished");
     return ok_;
   }
 
@@ -152,18 +140,17 @@ class Host {
   Clock::time_point Now() const { return Clock::time_point{std::chrono::milliseconds(now_)}; }
 
   void Start() {
-    app_ = std::make_unique<RecordedDisplayRestoration>();
+    app_ = std::make_unique<DisplayResolutionRestoration>();
     late_ = std::make_unique<LateDisplayModes>();
     placements_ = std::make_unique<DisplayPlacements>();
     for (auto& monitor : monitors_) {
       monitor.held = false;
       monitor.moved.reset();
     }
-    app_->Load(disk_, [this](const std::string& text) { disk_ = text; return true; });
     Forget();
     for (auto& viewer : viewers_) viewer.connected = false;
     disconnected_ = false;
-    next_recovery_ = next_restore_ = now_;
+    next_restore_ = now_;
   }
 
   DisplayPosition Somewhere() { return {rng_.Range(-30, 30) * 64, rng_.Range(-10, 10) * 48}; }
@@ -192,19 +179,16 @@ class Host {
   void OwnerPicks() {
     if (!Quiet()) return;
     // App chưa biết mình trả xong (nó kiểm lại mỗi 2 giây) thì nó còn trả tiếp, nên ở đây họ đợi việc đó xong.
-    if (pending_ || !parked_.Empty() || late_->Any() || app_->NeedsRecovery() || (!Watched() && !app_->Empty())) return;
+    if (pending_ || !parked_.Empty() || late_->Any() || (!Watched() && !app_->Empty())) return;
     auto& monitor = monitors_[rng_.Range(0, int(monitors_.size()) - 1)];
     const auto size = rng_.Range(0, 3) == 0 ? kOwnerModes[rng_.Range(0, int(kOwnerModes.size()) - 1)].size
                                             : kSessionSizes[rng_.Range(0, int(kSessionSizes.size()) - 1)];
     if (monitor.shown.size == size || monitor.set_by_app == size || now_ - monitor.chosen_at < 2500) return;
-    // Còn một lần trả chưa tổng kết thì kích thước ngay trước nó cũng vậy: lần trả đó có thể chưa hề tới.
-    if (monitor.replaced == size && matched_.Abandoned(INT64_MAX)) return;
     monitor.shown = {size, 60};
     monitor.way_back.reset();
-    monitor.followed.clear();
     monitor.picked = size;
     monitor.chosen_at = now_;
-    if (disk_.find(monitor.key) == std::string::npos) monitor.owner = monitor.shown;
+    if (!monitor.held) monitor.owner = monitor.shown;
   }
 
   // ---- driver ----
@@ -214,7 +198,6 @@ class Host {
     monitor.set_by_app = mode.size;
     landed_at_ = now_;
     if (before == mode.size) return;
-    monitor.replaced = before;
     for (auto& other : monitors_)
       if (rng_.Range(0, 1)) other.place = Somewhere();
   }
@@ -266,7 +249,6 @@ class Host {
     info.display_key = monitor.key;
     info.display_id = int(&monitor - monitors_.data());
     info.current = monitor.shown.size;
-    info.refresh_rate = monitor.shown.rate;
     info.modes = kSessionSizes;
     for (const auto& mode : kOwnerModes) info.modes.push_back(mode.size);
     return info;
@@ -342,10 +324,9 @@ class Host {
     if (monitor.shown.size == size && !late_->Awaits(monitor.key)) return true;
     if (locked_) return false;
     return app_->Apply(
-        Info(monitor).CurrentPreference(), size, std::nullopt,
+        monitor.key,
         [&] { return Capture(monitor); },
         [&]() -> std::optional<bool> {
-          ok_ &= Expect(disk_.find(monitor.key) != std::string::npos, At() + "changed a display without a record on disk");
           if (Around([&] { return ApplyMode(monitor, size, rollback != nullptr); })) return true;
           if (late_->Awaits(monitor.key)) return std::nullopt;
           return false;
@@ -355,7 +336,6 @@ class Host {
 
   struct Viewer {
     bool connected = false;
-    int connection = 0;
   };
 
   struct Pending {
@@ -363,10 +343,7 @@ class Host {
     DisplayResolution size;
     NativeMode before;
     Viewer* viewer;
-    bool fits;  // theo cửa sổ của viewer, không phải chọn trong menu
-    std::vector<DisplayResolutionInfo> displays;
     int verify_until, undo_until = 0;
-    bool abandoned = false;
     DisplayResolutionRestoration::Restore rollback;
   };
 
@@ -376,7 +353,7 @@ class Host {
 
   Viewer& Connect() {
     auto& viewer = viewers_[rng_.Range(0, int(viewers_.size()) - 1)];
-    if (!std::exchange(viewer.connected, true)) ++viewer.connection;
+    viewer.connected = true;
     return viewer;
   }
 
@@ -385,50 +362,19 @@ class Host {
     RestoreAfterLastViewer();
     ResumeUndo();
     if (pending_) return;  // yêu cầu sau đứng chờ trong hàng đợi
-    ReturnMatched();
     auto& monitor = monitors_[rng_.Range(0, int(monitors_.size()) - 1)];
     const auto size = rng_.Range(0, 4) == 0 ? monitor.owner.size : kSessionSizes[rng_.Range(0, int(kSessionSizes.size()) - 1)];
-    Pending pending{&monitor, size, monitor.shown, &viewer, rng_.Range(0, 2) != 0, Read(), now_ + kSettle + kNotice};
+    Pending pending{&monitor, size, monitor.shown, &viewer, now_ + kSettle + kNotice};
     if (!ApplyHost(monitor, size, &pending.rollback)) return;
     pending_ = std::move(pending);
   }
 
-  // Một viewer rời đi trong khi viewer khác còn xem, có thể đúng lúc lần đổi của chính nó còn chờ kiểm.
+  // Một viewer rời đi trong khi viewer khác còn xem: màn hình ở lại chế độ mà viewer đó đã xin.
   void ViewerLeaves() {
     auto& viewer = viewers_[rng_.Range(0, int(viewers_.size()) - 1)];
-    if (!viewer.connected || (pending_ && pending_->viewer == &viewer && !pending_->fits)) return;
+    if (!viewer.connected || (pending_ && pending_->viewer == &viewer)) return;
     viewer.connected = false;
-    if (!Watched()) return LastViewerLeaves();
-    if (pending_ && pending_->viewer == &viewer) pending_->abandoned = true;
-  }
-
-  // Chế độ của yêu cầu này đã hiện ra: nhớ màn hình đang theo cửa sổ của ai.
-  void Remember(const Pending& pending) {
-    auto& monitor = *pending.monitor;
-    const auto parked = parked_.Drop(monitor.key);
-    const auto& before = parked ? *parked : pending;
-    // Còn nợ một lần quay lui thì chế độ phải trả về là chế độ của lần đó, không phải cái đang hiện lúc xin.
-    const auto base = std::exchange(monitor.owed, std::nullopt).value_or(pending.before);
-    if (!pending.fits) return Fix(monitor, pending.size);
-    const std::function<bool()> present = [viewer = pending.viewer, connection = pending.viewer->connection] {
-      return viewer->connected && viewer->connection == connection;
-    };
-    matched_.Claim(std::to_string(pending.viewer - viewers_.data()), present, monitor.key, before.displays, Read());
-    if (monitor.followed.empty()) monitor.base = base.size;
-    monitor.followed.push_back({present, pending.size});
-  }
-
-  void Fix(Monitor& monitor, DisplayResolution size) {
-    matched_.Fix(monitor.key);
-    monitor.followed.clear();
-    monitor.picked = size;
-  }
-
-  void ReturnMatched() {
-    if (pending_ || !parked_.Empty() || !matched_.Abandoned(now_) || locked_) return;
-    matched_.Return(now_, [&] { return Read(); }, [&](const DisplayResolutionChange& change, const auto&) {
-      return ApplyHost(monitors_[change.display_id], change.resolution, nullptr);
-    });
+    if (!Watched()) LastViewerLeaves();
   }
 
   void Verify() {
@@ -436,19 +382,16 @@ class Host {
     auto& monitor = *pending.monitor;
     if (pending.undo_until) return Undo();
     Read();
-    if (!pending.abandoned && monitor.shown.size == pending.size && !late_->Awaits(monitor.key)) {
+    if (monitor.shown.size == pending.size && !late_->Awaits(monitor.key)) {
       if (pending.rollback) app_->Commit(monitor.key);
-      Remember(pending);
+      parked_.Drop(monitor.key);
+      monitor.owed.reset();
+      monitor.picked = pending.size;
       pending_.reset();
       return;
     }
-    if (!pending.abandoned && now_ < pending.verify_until) return;
+    if (now_ < pending.verify_until) return;
     if (pending.rollback) return Undo();
-    // Không có đường lui là vì người vừa rời đi đã xin đúng chế độ của chủ máy: màn hình ở lại đó.
-    if (pending.abandoned && !(pending.before.size == pending.size)) {
-      monitor.followed.clear();
-      monitor.picked = pending.size;
-    }
     pending_.reset();
   }
 
@@ -490,7 +433,6 @@ class Host {
     // Viewer mới có thể đã được nhận đúng chế độ còn lại từ phiên trước, ngay trước khi nó được trả.
     for (auto& monitor : monitors_) {
       monitor.picked.reset();
-      monitor.followed.clear();
     }
   }
 
@@ -499,23 +441,12 @@ class Host {
       next_read_ = now_ + kNotice;
       Read();
     }
-    if (app_->NeedsRecovery() && now_ >= next_recovery_ && !locked_) {
-      next_recovery_ = now_ + 2000;
-      app_->Recover(Read(), [&](const DisplayResolutionChange& change, std::optional<DisplayResolution>) {
-        auto& monitor = monitors_[change.display_id];
-        return Around([&] {
-          Send(monitor, monitor.owner, false);  // registry của Windows còn giữ đúng chế độ gốc
-          return monitor.shown == monitor.owner;
-        });
-      });
-    }
     RestoreAfterLastViewer();
     if (!Watched() && !app_->Empty() && now_ >= next_restore_ && !locked_) {
       next_restore_ = now_ + 2000;
       app_->RestoreAll();
     }
     ResumeUndo();
-    ReturnMatched();
     if (pending_) Verify();
   }
 
@@ -530,11 +461,9 @@ class Host {
   void Forget() {
     pending_.reset();
     parked_.Clear();
-    matched_.Clear();
     for (auto& monitor : monitors_) {
       monitor.owed.reset();
       monitor.picked.reset();
-      monitor.followed.clear();
     }
   }
 
@@ -544,9 +473,8 @@ class Host {
     app_->RestoreAll();
   }
 
-  // Thoát app trả màn hình đúng một lần rồi đi luôn; phần còn lại là của bản ghi trên đĩa và lần chạy sau. Driver
-  // làm xong các lệnh đã nhận trước khi lần chạy sau kịp nạp bản ghi đó. Thoát lúc đang khoá thì không trả được gì,
-  // chỉ còn trông vào bản ghi như khi bị kill: đó là phần của display_restore_record_test.
+  // Thoát app trả màn hình đúng một lần rồi đi luôn, và driver làm xong các lệnh đã nhận trước khi lần chạy sau bắt
+  // đầu. Bị kill hay thoát lúc đang khoá thì chỉ còn bản ghi trên đĩa: phần đó không nằm trong test này.
   void Restart() {
     locked_ = false;
     app_->RestoreAll();
@@ -569,7 +497,7 @@ class Host {
     bool applied = false;
     for (const int end = now_ + 5000; now_ < end && !applied; Wait(250)) applied = ApplyHost(monitor, size, nullptr);
     ok_ &= Expect(applied, At() + monitor.key + " never took the remembered mode");
-    Fix(monitor, size);
+    monitor.picked = size;
     ok_ &= Expect(monitor.sent_back == sent_back, At() + monitor.key + " was sent back while its remembered mode was on its way");
   }
 
@@ -577,16 +505,14 @@ class Host {
   uint64_t seed_;
   int now_ = 10000;
   std::vector<Monitor> monitors_;
-  std::string disk_;
-  std::unique_ptr<RecordedDisplayRestoration> app_;
+  std::unique_ptr<DisplayResolutionRestoration> app_;
   std::unique_ptr<LateDisplayModes> late_;
   std::unique_ptr<DisplayPlacements> placements_;
   std::array<Viewer, 3> viewers_;
-  MatchedDisplays matched_;
   std::optional<Pending> pending_;
   ParkedUndos<Pending> parked_;
   bool disconnected_ = false, locked_ = false, ok_ = true;
-  int next_recovery_ = 0, next_restore_ = 0, next_read_ = 0, sent_at_ = 0, landed_at_ = 0, owner_moves_ = 0;
+  int next_restore_ = 0, next_read_ = 0, sent_at_ = 0, landed_at_ = 0, owner_moves_ = 0;
 };
 
 bool Examples() {

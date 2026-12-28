@@ -14,6 +14,7 @@ GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
 LAN_RUNTIME = f"{APP}/gui/runtime/lan_runtime.cpp"
 LOCAL_CLIPBOARD = f"{APP}/gui/features/clipboard/local_clipboard.h"
 RECEIVED_VIDEO_STATS = f"{APP}/gui/runtime/received_video_stats.h"
+RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 SMOKE = "scripts/verify/release_smoke.py"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
@@ -68,18 +69,16 @@ CORE_SCENARIOS = [
     ("cpp/test_release_smoke_core_test", 18, "resize check that passes once the stream is small (never grows back)",
      [replace(CORE, "step_ = step_ == Step::kShrink ? Step::kGrow : Step::kDone;", "step_ = Step::kDone;")], None),
     ("cpp/test_release_smoke_core_test", 18, "resize check that accepts a single stale frame",
-     [replace(CORE, " || same_size < kResizedFrames) return;\n    step_ = step_ == Step::kShrink",
-              " || same_size < 1) return;\n    step_ = step_ == Step::kShrink")], None),
-    ("cpp/test_release_smoke_core_test", 18, "Match my screen check that accepts a single stale frame",
-     [replace(CORE, " || same_size < kResizedFrames) return;\n    step_ = step_ == Step::kOn",
-              " || same_size < 1) return;\n    step_ = step_ == Step::kOn")], None),
-    ("cpp/test_release_smoke_core_test", 18, "Match my screen check that never switches it off",
-     [replace(CORE, "step_ = step_ == Step::kOn ? Step::kOff : ", "step_ = step_ == Step::kOn ? Step::kAgain : ")],
+     [replace(CORE, " || same_size < kResizedFrames) return;\n    step_ = step_ == Step::kShrink ? Step::kGrow : Step::kDone;",
+              " || same_size < 1) return;\n    step_ = step_ == Step::kShrink ? Step::kGrow : Step::kDone;")], None),
+    ("cpp/test_release_smoke_core_test", 18, "Match window check that accepts a single stale frame",
+     [replace(CORE, " || same_size < kResizedFrames) return;\n    step_ = step_ == Step::kShrink ? Step::kGrow : step_",
+              " || same_size < 1) return;\n    step_ = step_ == Step::kShrink ? Step::kGrow : step_")], None),
+    ("cpp/test_release_smoke_core_test", 18, "Match window check that never makes the window bigger",
+     [replace(CORE, "Step::kGrow : step_ == Step::kGrow ? Step::kAgain", "Step::kAgain : step_ == Step::kGrow ? Step::kAgain")],
      None),
-    ("cpp/test_release_smoke_core_test", 18, "exact size check that is satisfied by the nearest listed mode",
-     [replace(CORE, "return exact_ && step_ != Step::kOn ? kExactArea : matched_;", "return matched_;")], None),
-    ("cpp/test_release_smoke_core_test", 18, "exact size reported although the host never offered it",
-     [replace(CORE, "return Done() && exact_; }", "return Done(); }")], None),
+    ("cpp/test_release_smoke_core_test", 18, "Match window check that leaves with the display at its original mode",
+     [replace(CORE, "step_ == Step::kGrow ? Step::kAgain : Step::kDone;", "Step::kDone;")], None),
     ("cpp/test_release_smoke_core_test", 18, "display switch check that ignores which tab is selected",
      [replace(CORE, "if (selected != (switching ? 1 : 0) || width", "if (width")], None),
     ("cpp/test_release_smoke_core_test", 18, "display switch check that stops before the host moves back",
@@ -93,6 +92,12 @@ CORE_SCENARIOS = [
 ]
 
 WIRING_SCENARIOS = [
+    ("release-smoke-wiring", 18, "Windows host that restores a synthetic display only on a user desktop",
+     [replace(RESOLUTION_RUNTIME, "  if (!DesktopAllowsModeChange()) return;\n",
+              "  if (!IsCurrentSessionUserDesktopActive())\n    return;\n")], None),
+    ("release-smoke-wiring", 18, "desktop check that forgets the synthetic displays of the smoke",
+     [replace(RESOLUTION_RUNTIME, "return release_smoke::Active() || IsCurrentSessionUserDesktopActive();",
+              "return IsCurrentSessionUserDesktopActive();")], None),
     ("release-smoke-wiring", 18, "smoke host that streams the real screen",
      [replace(DEVICES, "    screen_capturer_ = synthetic\n        ? release_smoke::NewScreenCapturer()\n"
               "        : static_cast<ScreenCapturer *>(screen_capturer_factory_->Create());\n",
@@ -138,12 +143,12 @@ WIRING_SCENARIOS = [
     ("release-smoke-wiring", 18, "smoke controller that takes a failed display switch for an older host",
      [replace(DRIVER, "!can_switch || (report.switch_ok && report.follow_ok)", "!can_switch || report.switch_ok")], None),
     ("release-smoke-wiring", 18, "smoke controller that asks an older host for a mode of its real display",
-     [replace(DRIVER, "return !displays.empty() && displays.front().display_key == release_smoke::SyntheticDisplays::Key(0);",
-              "return !displays.empty();")], None),
-    ("release-smoke-wiring", 18, "smoke controller that passes without Match my screen",
+     [replace(DRIVER, "return display && display->display_key == release_smoke::SyntheticDisplays::Key(0);",
+              "return display != nullptr;")], None),
+    ("release-smoke-wiring", 18, "smoke controller that passes without Match window",
      [replace(DRIVER, "const bool matched = !can_match || report.match_ok;", "const bool matched = true;")], None),
-    ("release-smoke-wiring", 18, "smoke controller that never asks for the exact size of its window",
-     [replace(DRIVER, "    if (OffersExactSize(session)) check->OfferExact();\n", "")], None),
+    ("release-smoke-wiring", 18, "smoke controller that never asks the host to follow its window",
+     [replace(DRIVER, "    release_smoke::FollowsWindow() = true;\n", "")], None),
     ("release-smoke-wiring", 18, "smoke host that passes with its display still changed",
      [replace(DRIVER, "const bool restored = !state_.display_matched || report.restore_ok;",
               "const bool restored = true;")], None),
@@ -206,7 +211,7 @@ SCRIPT_SCENARIOS = [
      [replace(SMOKE, "        removed = powershell(\"Remove-NetFirewallRule -Name \" + powershell_quoted(name), "
               "timeout=60)\n", "        removed = subprocess.CompletedProcess([], 0)\n")], None),
     ("py/scripts/verify", "-", "release smoke that leaves its restore record with the owner Windows picks",
-     [replace(SMOKE, '    if sys.platform == "win32":\n        own_like_the_app(path)\n', "")], None),
+     [replace(SMOKE, '        if sys.platform == "win32":\n            own_like_the_app(path)\n', "")], None),
     ("py/scripts/verify", "-", "release smoke that runs on with a restore record the app cannot read",
      [replace(SMOKE, '        raise SmokeFailure("setup: cannot make the record of changed displays private: "\n'
               "                           + result.stderr.strip()[:300])\n", "        return\n")], None),

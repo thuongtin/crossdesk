@@ -153,7 +153,7 @@ bool RuntimeUsesLanStart() {
   ok &= Expect(runtime.find("OnPhysicalSubnet(") != std::string::npos,
                "LAN sessions do not check the physical subnet");
   const std::string identity = ReadSource("apps/desktop/src/network/lan/lan_identity.cpp");
-  ok &= Expect(identity.find("(multicast_only || physical_only) && a->ifa_netmask") != std::string::npos,
+  ok &= Expect(identity.find("(physical_only || multicast_only) && a->ifa_netmask") != std::string::npos,
                "physical interfaces do not report their prefix on POSIX");
   return ok;
 }

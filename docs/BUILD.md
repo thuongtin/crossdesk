@@ -37,7 +37,9 @@ xmake b crossdesk
 .\build\windows\x86\release\crossdesk.exe
 ```
 
-Khi phân phối, sao chép cùng lúc các tệp EXE, DLL và thư mục `usbmmidd_v2` từ cùng thư mục đầu ra. Che riêng tư ở lớp cửa sổ cao (high band) cần tiến trình x64, tiến trình x86 không hỗ trợ.
+Khi phân phối, sao chép cùng lúc các tệp EXE, DLL và thư mục `vdd` từ cùng thư mục đầu ra. Che riêng tư ở lớp cửa sổ cao (high band) cần tiến trình x64, tiến trình x86 không hỗ trợ.
+
+Thư mục driver gồm hai bộ tệp VDD đã ký cho x64 và ARM64 cùng giấy phép MIT. Kể cả khi biên dịch bản x86, hãy giữ cả hai bộ này; script đóng gói kiểm tra SHA-256 của chúng.
 
 Đóng gói bản cài đặt cần NSIS, bảo đảm `makensis` có trong `PATH`. Các lệnh dưới đây biên dịch bản x86 không portable vào một thư mục riêng, rồi tạo gói cài đặt có trình cập nhật và dịch vụ Windows:
 
@@ -47,7 +49,7 @@ xmake b crossdesk
 .\apps\desktop\scripts\windows\pkg.ps1 -Arch x86 -Version v1.7.8 -BuildRoot build/installer
 ```
 
-Sản phẩm là `apps/desktop/scripts/windows/crossdesk-win-x86-v1.7.8.exe`. Khi biên dịch bản cài đặt x64, đổi cả hai chỗ `x86` ở trên thành `x64`. Xem quy trình đầy đủ trong [script đóng gói Windows](../apps/desktop/scripts/windows/pkg.ps1) và [quy trình CI](../.github/workflows/build.yml). Triển khai thủ công cần giữ thư viện thời gian chạy, hai trình trợ giúp dịch vụ và thư mục trình điều khiển `usbmmidd_v2` (xmake sao chép vào thư mục đầu ra sau biên dịch), xem [tài liệu dịch vụ Windows](../README.md#windows-service).
+Sản phẩm là `apps/desktop/scripts/windows/crossdesk-win-x86-v1.7.8.exe`. Khi biên dịch bản cài đặt x64, đổi cả hai chỗ `x86` ở trên thành `x64`. Xem quy trình đầy đủ trong [script đóng gói Windows](../apps/desktop/scripts/windows/pkg.ps1) và [quy trình CI](../.github/workflows/build.yml). Triển khai thủ công cần giữ thư viện thời gian chạy, hai trình trợ giúp dịch vụ và thư mục trình điều khiển `vdd` (xmake sao chép vào thư mục đầu ra sau biên dịch), xem [tài liệu dịch vụ Windows](../README.md#windows-service).
 
 Sau khi biên dịch bản portable, dùng `pkg.ps1 -Arch x86 -Version v1.7.8 -Portable` để tạo tệp ZIP. Quy trình biên dịch của upstream tải lên gói cài đặt và gói portable cho cả x86 lẫn x64, chỉ x64 bật CUDA. Thẻ phiên bản máy tính phát hành cả bốn tệp lên GitHub Release và máy chủ tải xuống, đồng thời cập nhật `version.json`. Bản phát hành của fork này chỉ có gói cài đặt x64, được tạo trên máy cục bộ theo [quy trình phát hành](RELEASE.md).
 
@@ -184,6 +186,8 @@ libyuv do xmake biên dịch ở bước cấu hình đều dùng GCC 10. Nếu 
 
 Kết quả biên dịch amd64 ở `build/linux/x86_64/release/crossdesk`, arm64 ở `build/linux/arm64/release/crossdesk`.
 
+Trên Linux, H.264 và H.265 mặc định ưu tiên mã hóa và giải mã bằng VA-API, dùng được cả khi đặt `--USE_CUDA=false`. Xmake tự tải header libva. Khi chạy, CrossDesk nạp động `libva-drm.so.2` và driver VA của hệ thống; tiến trình cần quyền đọc ghi nút `/dev/dri/renderD*` tương ứng. Mã hóa và giải mã dò thiết bị khả dụng riêng. Máy có nhiều card đồ họa có thể chỉ định thiết bị bằng biến môi trường, ví dụ `MINIRTC_VAAPI_DEVICE=/dev/dri/renderD129`, hãy đổi theo đường dẫn thực tế. VA-API độc lập với công tắc ghi màn hình DRM.
+
 Bản biên dịch X11 cơ bản cũng dùng D-Bus để quản lý trạng thái nguồn điện trong lúc chia sẻ màn hình. Bật ghi hình DRM cần thêm `libdrm-dev`, bật ghi hình Wayland cần header phát triển PipeWire. Ubuntu 20.04 dùng SDK header PipeWire do kho mã cung cấp, Ubuntu 22.04 trở lên có thể dùng gói hệ thống `libpipewire-0.3-dev` và `libspa-0.2-dev`.
 
 ```bash
@@ -215,6 +219,7 @@ nếu không có thư viện này vẫn dùng được ghi hình X11 (và DRM n�
 ## Tùy chọn biên dịch chung
 
 ```text
+--USE_VAAPI=true/false: Trên Linux, ưu tiên mã hóa và giải mã H.264 và H.265 bằng VA-API, mặc định bật.
 --USE_CUDA=true/false: Bật mã hóa và giải mã phần cứng CUDA, mặc định tắt. Mã hóa NVENC cần driver NVIDIA hỗ trợ giao diện Video Codec SDK 12.0.
 --USE_WAYLAND=true/false: Bật ghi hình Wayland/PipeWire trên Linux, mặc định tắt
 --USE_DRM=true/false: Bật ghi hình DRM trên Linux, mặc định tắt

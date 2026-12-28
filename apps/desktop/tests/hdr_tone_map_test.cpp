@@ -7,6 +7,13 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+// MinGW chỉ khai báo GetDpiForMonitor (windows_thread_dpi.h) khi đích là Windows 8.1 trở lên; MSVC mặc định Windows 10.
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#ifndef WINVER
+#define WINVER _WIN32_WINNT
+#endif
 #endif
 
 #include <algorithm>

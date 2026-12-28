@@ -360,10 +360,9 @@ bool SwitchNeedsBothDisplays(std::mt19937& random) {
   return ok;
 }
 
-// Đạt khi khung tới đúng cỡ của từng trạng thái công tắc: bật (chế độ vừa cửa sổ), tắt (chế độ gốc), bật
-// lại (đúng cỡ cửa sổ nếu host dựng được, không thì chế độ vừa cửa sổ). Cỡ khung của luồng chỉ thu nhỏ theo cửa sổ
-// mà host không đổi chế độ thì không bao giờ được tính.
-bool MatchNeedsTheHostToFollowTheSwitch(std::mt19937& random) {
+// Đạt khi khung tới đúng cỡ sau từng lần cửa sổ đổi cỡ: nhỏ lại, to ra, rồi nhỏ lại. Cỡ khung của luồng chỉ thu
+// nhỏ theo cửa sổ mà host không đổi chế độ thì không bao giờ được tính.
+bool MatchNeedsTheHostToFollowTheWindow(std::mt19937& random) {
   bool ok = true;
   const std::uint64_t enough = rs::kResizedFrames;
   const auto below = [&](int bound) { return std::uniform_int_distribution<int>(0, bound - 1)(random); };
@@ -371,26 +370,18 @@ bool MatchNeedsTheHostToFollowTheSwitch(std::mt19937& random) {
   ok &= Expect(matched.width == 1024 && matched.height == 720, "the matched mode has the wrong size");
   const auto second = rs::SecondDisplay(1280, 720);
   ok &= Expect(matched.width != second.width, "the matched mode cannot be told apart from the second display");
-  // Các cỡ khung có thể tới: đúng ba trạng thái, và mỗi chế độ bị thu nhỏ cho vừa cửa sổ của trạng thái khác.
+  // Các cỡ khung có thể tới: hai chế độ của màn hình, và mỗi chế độ bị thu nhỏ cho vừa cửa sổ của chế độ kia.
   const rs::VideoArea matched_area{1024, 720}, full{1280, 720};
-  const rs::VideoArea arriving[] = {matched_area, full, rs::kExactArea, {1024, 576}, {852, 600}};
+  const rs::VideoArea arriving[] = {matched_area, full, {1024, 576}, {852, 600}};
   for (int round = 0; round < 500; ++round) {
     rs::MatchCheck check(1280, 720);
     int passed = 0;
-    bool exact = false;
     for (int step = 0; step < 32; ++step) {
-      if (below(8) == 0) {
-        check.OfferExact();
-        exact = exact || passed != 3;
-      }
-      const bool wants_match = passed != 1;
-      const auto wanted = passed == 1 ? full : passed == 0 || !exact ? matched_area : rs::kExactArea;
-      ok &= Expect(check.Enabled() == wants_match && check.Done() == (passed == 3),
-                   "the match check disagrees with its model about the switch");
-      ok &= Expect(check.ExactDone() == (passed == 3 && exact), "the match check lost track of the exact size");
+      const auto wanted = passed == 1 ? full : matched_area;
+      ok &= Expect(check.Done() == (passed == 3), "the match check disagrees with its model about being done");
       ok &= Expect(check.Area().width == wanted.width && check.Area().height == wanted.height,
                    "the match check asks for the wrong window size");
-      const auto& area = arriving[below(5)];
+      const auto& area = arriving[below(4)];
       const std::uint64_t frames = 1 + below(static_cast<int>(enough) * 2);
       check.Observe(area.width, area.height, frames);
       if (passed < 3 && area.width == wanted.width && area.height == wanted.height && frames >= enough) ++passed;
@@ -417,7 +408,7 @@ bool ReportsStayParseable() {
   for (const char* key : {"listening", "connected", "frame_width", "frame_height", "input_events", "input_ok",
                           "input_rounds", "input_frame_version", "clipboard_sent", "clipboard_ok", "elapsed_ms",
                           "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok", "match_ok",
-                          "exact_ok", "recover_ok", "restore_ok", "typing_steps", "typing_events"})
+                          "recover_ok", "restore_ok", "typing_steps", "typing_events"})
     ok &= Expect(json.find(std::string("\"") + key + "\":") != std::string::npos, std::string("report missing ") + key);
   return ok;
 }
@@ -433,7 +424,7 @@ int main(int argc, char** argv) {
   ok &= FramesCountAtOneSize(random);
   ok &= ResizeNeedsBothSizes(random);
   ok &= SwitchNeedsBothDisplays(random);
-  ok &= MatchNeedsTheHostToFollowTheSwitch(random);
+  ok &= MatchNeedsTheHostToFollowTheWindow(random);
   ok &= ClipboardTokensStayApart(random);
   ok &= ReportsStayParseable();
   if (!ok) {

@@ -106,7 +106,9 @@ Chế độ lệnh cục bộ tiếp tục sau thu phóng, di chuyển và nhấ
 
 ## Phạm vi tính năng và trợ giúp thêm
 
-CLI chỉ điều khiển máy từ xa, không phát âm thanh, truyền tệp, đồng bộ clipboard hay kết nối IP trực tiếp; cũng không kết nối được máy bật giới hạn thiết bị đáng tin cậy. Máy được điều khiển cần màn hình khả dụng; máy chủ self-host cần hỗ trợ danh tính tạm CLI.
+Trình xem terminal và `bridge` kết nối bằng ID thiết bị, không phát âm thanh, truyền tệp hay đồng bộ clipboard. Máy được điều khiển cần màn hình khả dụng; máy chủ self-host cần hỗ trợ danh tính tạm CLI. CLI hiện chưa hỗ trợ kết nối cần ghép đôi thiết bị đáng tin cậy.
+
+`agent` gốc và [CrossDesk MCP](../mcp/README.md#quy-trình-kết-nối-của-người-dùng) còn hỗ trợ kết nối IP trực tiếp trong LAN hoặc VPN. Sau khi máy được điều khiển bật kết nối IP trực tiếp, hãy dùng địa chỉ của máy đó và mật khẩu riêng sáu ký tự để kết nối, không cần signaling server. Cách tích hợp xem [giao thức tự động hóa](docs/automation-protocol.md#direct-ip).
 
 - [Hướng dẫn terminal](docs/terminal-client.md): tham số, hiển thị, nhập liệu, tiện ích Pi và khắc phục sự cố.
 - [Cài đặt và phân phối npm](docs/npm-distribution.md): yêu cầu nền tảng, chuyển đổi bản cũ, đóng gói và phát hành.

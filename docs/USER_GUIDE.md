@@ -10,7 +10,7 @@ Lần đầu sử dụng, hãy xem [tải xuống và cài đặt](../README.md#
 
 ## Thông tin cài đặt bổ sung và quyền hệ thống
 
-Bộ cài Windows chuẩn bị driver màn hình ảo Amyuni và VB-CABLE bản tiêu chuẩn, dùng lại driver đã có sẵn trên máy. CrossDesk gắn thêm một màn hình ảo khi phiên không có màn hình (headless) hoặc chế độ riêng tư cần đến. Bản portable chuẩn bị các driver này ở lần dùng đầu tiên.
+Bộ cài Windows chuẩn bị [Virtual Display Driver (VDD)](https://github.com/VirtualDrivers/Virtual-Display-Driver) và VB-CABLE bản tiêu chuẩn, dùng lại driver đã có sẵn trên máy. CrossDesk có thể gắn thêm một màn hình ảo khi phiên không có màn hình (headless), khi dùng chế độ riêng tư hoặc khi khớp cửa sổ. VDD cần Windows bản x64 hoặc ARM64. Bản portable chuẩn bị các driver này ở lần dùng đầu tiên.
 
 Khi cài VB-CABLE, Windows có thể chuyển thiết bị phát mặc định sang card âm thanh ảo. CrossDesk sẽ cố khôi phục thiết bị đầu ra đã dùng trước khi cài. Nếu driver yêu cầu khởi động lại, sau khi khởi động lại hãy mở CrossDesk bằng tài khoản ban đầu để hoàn tất kiểm tra. Nếu bạn chạy bộ cài bằng một tài khoản quản trị viên khác, hãy tự kiểm tra đầu ra âm thanh của tài khoản hiện tại.
 
@@ -137,7 +137,7 @@ Nhấn **DeskHub** ở góc trên bên trái cửa sổ chính để mở cửa 
 
 1. **Thêm thiết bị.** Nhấn **Thêm → Thêm bằng ID thiết bị**, nhập ID, mật khẩu và nhóm tùy chọn, nhấn “Thêm và kết nối”; chỉ lưu thông tin xác thực khi chọn “Nhớ mật khẩu”. Khi dùng kết nối IP trực tiếp, chọn **Thêm → Thêm bằng IP**, trong cùng hộp thoại điền địa chỉ IP hoặc tên miền (có thể kèm cổng), **Mật khẩu kết nối IP trực tiếp** 6 ký tự của máy được điều khiển và nhóm tùy chọn, rồi nhấn “Thêm và kết nối”. Bạn cũng có thể chọn **Thêm từ kết nối gần đây**, chọn nhiều bản ghi hiện có rồi nhập vào; sau đó dùng “Chọn → Kết nối” để kết nối.
 2. **Xem và sắp xếp.** Chuyển từ “Tất cả thiết bị” sang nhóm chỉ định; kéo đường phân cách lưới để điều chỉnh đồng loạt kích thước hình ảnh, kéo thiết bị lên thiết bị khác để đổi vị trí. Chế độ thu gọn ẩn tên và thanh công cụ quản lý; toàn màn hình mở rộng vùng xem; lật trang vẫn giữ kết nối.
-3. **Phóng to và điều khiển.** Nhấn hình ảnh thiết bị để vào chế độ xem phóng to chỉ xem; hình thu nhỏ phía trên cho phép chuyển thiết bị, kéo thanh phân cách giữa để điều chỉnh vùng trên và dưới. Chỉ gửi bàn phím và chuột sau khi nhấn **Tiếp quản điều khiển**. Khi điều khiển một thiết bị, chuyển sang ứng dụng khác sẽ tạm dừng gửi bàn phím và chuột; quay lại DeskHub để tiếp tục. Nhấn “Nhả điều khiển”, nhấn **Ctrl / ⌘ + Shift + Esc** hoặc chuyển thiết bị để kết thúc tiếp quản.
+3. **Phóng to và điều khiển.** Nhấn hình ảnh thiết bị để vào chế độ xem phóng to chỉ xem; hình thu nhỏ phía trên cho phép chuyển thiết bị, kéo thanh phân cách giữa để điều chỉnh vùng trên và dưới. Chỉ gửi bàn phím và chuột sau khi nhấn **Tiếp quản điều khiển**. Khi điều khiển một thiết bị, chuyển sang ứng dụng khác sẽ tạm dừng gửi bàn phím và chuột; quay lại DeskHub để tiếp tục. Nhấn “Nhả điều khiển”, nhấn phím tắt nhả điều khiển (mặc định **Ctrl / ⌘ + Shift + Esc**) hoặc chuyển thiết bị để kết thúc tiếp quản.
 4. **Thao tác hàng loạt.** Nhấn **Chọn**, chọn thiết bị hoặc “Chọn tất cả” để kết nối, ngắt kết nối, hoặc vào “Thêm” để tắt / bật tiếng, gửi tệp. “Chọn tất cả” bao phủ mọi trang của nhóm hiện tại; đổi nhóm xóa lựa chọn.
 
 Lưới, hình thu nhỏ phía trên và chế độ xem phóng to chỉ xem đều hiển thị con trỏ chuột của từng máy tính. Sau khi nhấn **Tiếp quản điều khiển**, con trỏ trong hình phóng to đi theo chuột của máy này. Sau khi nhấn **Nhả điều khiển**, con trỏ lại đi theo chuột của máy từ xa.
@@ -152,7 +152,7 @@ Lưới, hình thu nhỏ phía trên và chế độ xem phóng to chỉ xem đ�
 
 Kết nối DeskHub mặc định tắt tiếng; khi cần âm thanh, bật qua “Chọn → Thêm → Bật tiếng”. **Trạng thái mạng** phía dưới cho phép xem kết nối trực tiếp / relay, trạng thái mã hóa, tốc độ truyền nhận, độ trễ video, tỷ lệ mất gói, độ phân giải và tốc độ khung hình của tất cả thiết bị đã kết nối. Khi cần bộ công cụ đầy đủ cho một phiên như chuyển màn hình, chế độ riêng tư, bạn có thể nhấn thiết bị đã kết nối trong “Kết nối gần đây” của cửa sổ chính để mở cửa sổ phiên riêng.
 
-**Đóng DeskHub sẽ ngắt toàn bộ kết nối thiết bị từ xa và đóng các cửa sổ phiên riêng dùng chung kết nối; thu nhỏ không ngắt kết nối.** Nhóm, trang và phạm vi lựa chọn không giới hạn phạm vi ngắt khi đóng. Xem thêm thao tác, chiến lược xem trước và tương thích phiên bản trong [tài liệu DeskHub](deskhub.md).
+**Khi đóng DeskHub, các cửa sổ điều khiển từ xa riêng đang mở vẫn giữ kết nối, kể cả khi đã thu nhỏ.** Thiết bị chỉ dùng trong DeskHub đều bị ngắt kết nối, bất kể nhóm, trang hay phạm vi lựa chọn. Muốn giữ mọi kết nối, hãy thu nhỏ DeskHub. Xem thêm thao tác, chiến lược xem trước và tương thích phiên bản trong [tài liệu DeskHub](deskhub.md).
 
 <a id="session"></a>
 
@@ -164,30 +164,47 @@ Khi phiên ID đang chạy mà mạng chập chờn (đổi Wi-Fi, bật hoặc 
 
 | Mục | Công dụng |
 | --- | --- |
-| Thẻ màn hình trên thanh tiêu đề | Chọn một thẻ để chuyển màn hình. Dùng nút tách của thẻ để đưa màn hình đó ra cửa sổ riêng. Cửa sổ chính luôn giữ ít nhất một màn hình. Đóng cửa sổ đã tách để trả thẻ về. Nhấn, kéo, cuộn hoặc gõ phím trong cửa sổ đã tách để điều khiển màn hình đó. Chế độ chỉ xem áp dụng cho mọi cửa sổ của phiên. |
+| Thẻ màn hình trên thanh tiêu đề | Chọn một thẻ để chuyển màn hình. Khi cửa sổ chính có nhiều thẻ, nhấn `Ctrl+Tab` để sang thẻ kế tiếp, `Ctrl+Shift+Tab` để về thẻ trước, xoay vòng ở hai đầu; chế độ chỉ xem cũng dùng được. Khi chỉ còn một thẻ, hai tổ hợp này vẫn được chuyển tiếp như thường. Dùng nút tách của thẻ để đưa màn hình đó ra cửa sổ riêng. Cửa sổ chính luôn giữ ít nhất một màn hình. Đóng cửa sổ đã tách để trả thẻ về. Nhấn, kéo, cuộn hoặc gõ phím trong cửa sổ đã tách để điều khiển màn hình đó. Chế độ chỉ xem áp dụng cho mọi cửa sổ của phiên. |
 | Chỉ xem | Trước khi kết nối, có thể bật **Chỉ xem** trong “Máy tính từ xa”. Cũng có thể nhấn hình tam giác phát ở nửa trái của nút hai nửa dưới thẻ kết nối gần đây; khi di chuột lên sẽ hiện gợi ý **Chỉ xem**. Mũi tên ở nửa phải dùng để kết nối bình thường. Phiên khi đó không gửi thao tác bàn phím, chuột tới máy từ xa ngay từ lúc thiết lập. Trong phiên, nhấn biểu tượng màn hình có hình con mắt trên thanh công cụ phiên để chuyển chế độ. Khi chỉ xem, bạn vẫn có thể nghe âm thanh, chuyển màn hình và chỉnh chất lượng hình ảnh. |
 | Phím tắt Windows | Nhấn biểu tượng Windows để mở menu. `Ctrl+Alt+Del` mở màn hình bảo mật của Windows từ xa, cần máy được điều khiển bật dịch vụ điều khiển màn hình khóa. `Win+L` khóa máy từ xa, `Win` mở hoặc đóng menu Start của máy từ xa. Nhấn `Ctrl+Alt+Del` trên bàn phím vật lý của máy điều khiển Windows sẽ mở màn hình bảo mật của chính máy này. |
 | Loa | Phát âm thanh / tắt tiếng |
 | Micrô | Gửi micrô mặc định của máy điều khiển tới ứng dụng trên máy được điều khiển. Xem [Chuyển tiếp micrô](#microphone-forwarding). |
 | Thư mục | Mở cửa sổ duyệt tệp hai khung, duyệt thư mục máy này và máy từ xa, truyền tệp và thư mục hai chiều |
-| Chế độ chơi game | Nhấn biểu tượng tay cầm để bật, nhấn lại để hủy. Khi đưa con trỏ vào hình ảnh từ xa, thanh công cụ tự thu gọn và bạn có thể xoay góc nhìn liên tục. Muốn thoát, nhấn **Control+Option+Return** (macOS) hoặc **Ctrl+Alt+Enter** (Windows, Linux) trên bàn phím máy điều khiển; chuyển cửa sổ cũng thoát chế độ chơi game. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
-| Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình, độ phân giải từ xa được hỗ trợ và tùy chọn hình ảnh trong phiên hiện tại |
+| Chế độ con trỏ | Nhấn biểu tượng mũi tên trên thanh công cụ, chọn **Con trỏ cục bộ**, **Con trỏ từ xa** hoặc **Ẩn con trỏ**. Nhấn `Ctrl+Alt+C` (macOS là `Control+Option+C`) để chuyển lần lượt. Khi trò chơi đã có con trỏ riêng, chọn **Ẩn con trỏ** mà không cần bật chế độ chơi game. Đưa chuột tới thanh công cụ, viền đen hoặc ra ngoài cửa sổ thì con trỏ của máy này hiện lại. |
+| Chế độ chơi game | Nhấn biểu tượng tay cầm để bật, nhấn lại để hủy. Khi đưa con trỏ vào hình ảnh từ xa, thanh công cụ tự thu gọn và bạn có thể xoay góc nhìn liên tục. Phím tắt thoát mặc định là **Control+Option+Return** (macOS) hoặc **Ctrl+Alt+Enter** (Windows, Linux) trên bàn phím máy điều khiển; chuyển cửa sổ cũng thoát chế độ chơi game. Chỉ có khi máy được điều khiển hỗ trợ nhập chuột tương đối. |
+| Cài đặt hình ảnh | Điều chỉnh chất lượng hình ảnh, tốc độ khung hình ghi hình, độ phân giải từ xa, tỷ lệ DPI và tùy chọn hình ảnh trong phiên hiện tại |
 | Trạng thái mạng | Xem lưu lượng, tỷ lệ mất gói, tốc độ khung hình, độ phân giải, trực tiếp / relay, trạng thái mã hóa, bộ mã hóa máy được điều khiển và bộ giải mã máy điều khiển |
 | Chế độ riêng tư | Bật hoặc tắt chế độ riêng tư của máy tính được điều khiển; di chuột để xem trạng thái hiện tại và thao tác khả dụng |
-| Toàn màn hình | Bật / tắt toàn màn hình cho cửa sổ phiên hiện tại bằng `Globe+F` trên macOS hoặc `Ctrl+Alt+F` trên Windows, kể cả ở chế độ chỉ xem. Khi điều khiển Windows từ xa, Ctrl và Alt vẫn được gửi đi bình thường, còn phím F được xử lý trên máy này. |
+| Toàn màn hình | Bật / tắt toàn màn hình cho cửa sổ phiên hiện tại mặc định bằng `Globe+F` trên macOS hoặc `Ctrl+Alt+F` trên Windows và Linux, kể cả ở chế độ chỉ xem. Khi dùng tổ hợp mặc định trên Windows, Ctrl và Alt vẫn được gửi đi bình thường, còn phím F được xử lý trên máy này. |
 | Ngắt kết nối | Nhấn **×** trên thanh công cụ phiên để chọn hoặc bỏ chọn **Khóa máy từ xa**. Khi đóng trực tiếp cửa sổ phiên thông thường, CrossDesk dùng lựa chọn đã lưu của thiết bị đó mà không hỏi lại. Khi đã chọn và máy được điều khiển hỗ trợ khóa màn hình, kết nối chỉ ngắt sau khi máy được điều khiển xác nhận đã khóa hoặc chấp nhận yêu cầu khóa. Nếu yêu cầu thất bại hoặc hết thời gian chờ, kết nối được giữ lại; hãy khóa máy từ xa thủ công rồi mới ngắt kết nối |
 
-Máy điều khiển trên máy tính ghi nhớ lựa chọn **chế độ riêng tư, âm thanh, toàn màn hình và khóa máy từ xa** trên thanh công cụ phiên theo từng thiết bị. Khi kết nối lại, cửa sổ phiên chính khôi phục lựa chọn âm thanh và toàn màn hình lần trước. Chế độ riêng tư theo lựa chọn mà máy được điều khiển đã xác nhận. Nếu lần trước bạn chọn bật, máy điều khiển chỉ yêu cầu bật sau khi nhận được hình ảnh và xác nhận chế độ riêng tư khả dụng. Chế độ chỉ xem và xem trước DeskHub không gửi yêu cầu này. Nếu lần trước bạn chọn tắt, máy được điều khiển vẫn có thể tự bật chế độ riêng tư theo cài đặt của nó.
+Khi máy Windows được điều khiển bật màn hình riêng tư, vẫn dùng được bàn phím cảm ứng trên thanh tác vụ. Bàn phím và chuột vật lý vẫn bị chặn, nhưng phần mềm khác trên máy đó cũng có thể gửi phím mô phỏng. Nếu cho phép mở khóa tại máy, phần mềm mô phỏng đúng tổ hợp mở khóa đang đặt cũng có thể thoát màn hình riêng tư.
+
+Máy điều khiển trên máy tính ghi nhớ lựa chọn **chế độ con trỏ, chế độ riêng tư, âm thanh, toàn màn hình và khóa máy từ xa** trên thanh công cụ phiên theo từng thiết bị. Khi kết nối lại, cửa sổ phiên chính khôi phục lựa chọn chế độ con trỏ, âm thanh và toàn màn hình lần trước. Chế độ riêng tư theo lựa chọn mà máy được điều khiển đã xác nhận. Nếu lần trước bạn chọn bật, máy điều khiển chỉ yêu cầu bật sau khi nhận được hình ảnh và xác nhận chế độ riêng tư khả dụng. Chế độ chỉ xem và xem trước DeskHub không gửi yêu cầu này. Nếu lần trước bạn chọn tắt, máy được điều khiển vẫn có thể tự bật chế độ riêng tư theo cài đặt của nó.
 
 **Toàn màn hình cho cửa sổ đã tách.** Trên máy điều khiển Windows, macOS, Linux và máy tính HarmonyOS, nhấn nút toàn màn hình cạnh thẻ màn hình của cửa sổ đã tách để xem toàn màn hình trên màn hình chứa cửa sổ đó. Nút “Thoát toàn màn hình” ở giữa cạnh trên màn hình hiển thị trong 3 giây rồi thu lại thành một vạch ngắn. Đưa chuột lên vạch ngắn và giữ một lúc, rồi nhấn “Thoát toàn màn hình” để trở lại cửa sổ. Chế độ chỉ xem cũng dùng được.
+
+**Tùy chỉnh phím tắt trên máy này**
+
+Trong cửa sổ điều khiển chính, nhấn **Ctrl+Alt+H** (macOS là **Control+Option+H**) để thu nhỏ cửa sổ hiện tại mà vẫn giữ kết nối. Sau khi chuyển sang ứng dụng khác, nhấn lại để quay về đúng phiên đó. Chế độ chỉ xem cũng dùng được. Khi bạn tự khôi phục cửa sổ từ thanh tác vụ hoặc Dock, CrossDesk nhả phím tắt toàn cục này. Cửa sổ màn hình riêng và DeskHub không dùng phím tắt này.
+
+Nếu hệ thống đã chiếm tổ hợp này, hãy đổi tổ hợp khác trong cài đặt. Desktop Wayland cần hỗ trợ phím tắt toàn cục và có thể yêu cầu bạn xác nhận tổ hợp khôi phục cửa sổ.
+
+Trên máy tính, mở **☰ → Cài đặt → Phím tắt**. Ví dụ, để đổi phím chuyển con trỏ, nhấn tổ hợp phím bên phải **Máy tính từ xa → Chuyển chế độ con trỏ**. Mỗi thao tác có công tắc riêng. Khi tắt, tổ hợp cũ vẫn được giữ và bật lại là dùng tiếp; trong lúc tắt, bạn có thể gán tổ hợp đó cho thao tác khác. Nếu bị trùng, hãy sửa một trong hai trước rồi mới bật. Nhấn **Lưu** để áp dụng.
+
+Nhấn vào tổ hợp phím để ghi tổ hợp mới. Trong lúc ghi, nhấn riêng `Esc` để hủy lần sửa này, nhấn riêng phím xóa lùi (`⌫` trên Mac) để xóa gán phím. “Đặt lại” khôi phục mọi phím tắt và công tắc; nhấn **Hủy** để bỏ thay đổi chưa lưu.
+
+Có thể dùng riêng `F1–F12`, hoặc kết hợp phím bổ trợ với phím chức năng, chữ cái, chữ số, phím cách, Enter, `Tab` hay `Esc`. Phím tắt nhận theo bàn phím của máy này và áp dụng cho mọi phiên trên máy. Hãy tránh các tổ hợp hệ điều hành giữ riêng và các tổ hợp cần gửi tới máy từ xa.
+
+Muốn đổi phím thoát màn hình riêng tư tại máy, trên máy được điều khiển vào **Cài đặt → Phím tắt → Máy được điều khiển → Tắt chế độ riêng tư** để ghi rồi lưu. Windows và Linux X11 mặc định dùng `Ctrl+Alt+Shift+F12`, macOS mặc định dùng `Control+Option+Shift+Esc`. Phím này chỉ thoát được màn hình riêng tư khi đã bật **Cho phép mở khóa chế độ riêng tư khi đang được điều khiển** và phím tắt đã được gán và bật.
 
 **Bàn phím vật lý và phím tắt cục bộ.** Nhấn vào hình ảnh từ xa và giữ cửa sổ phiên ở phía trước. Khi đang bắt phím, Windows, macOS có quyền Trợ năng, và máy tính HarmonyOS có quyền chặn bàn phím có thể chặn và chuyển tiếp các phím F1–F12 tiêu chuẩn, phím điều hướng và các phím tắt được gửi tới ứng dụng. Nếu hàng phím trên cùng của máy Mac đang chỉnh độ sáng hoặc âm lượng, giữ Fn hoặc Globe để gửi phím chức năng tiêu chuẩn. Trên X11, CrossDesk không chiếm giữ bàn phím. Trên Wayland, ứng dụng chỉ nhận các phím được gửi tới cửa sổ. Super và Alt+Tab vẫn có thể tác động lên desktop Linux cục bộ.
 
 Trên macOS, toàn màn hình đưa phiên sang một Space riêng. Vuốt ba ngón sang trái hoặc phải trên trackpad để chuyển giữa Space đó và desktop.
 
-**Cài đặt → Chung → Giao diện → Toàn màn hình chìm đắm** được bật mặc định. Thanh menu và Dock của máy này luôn ẩn, thanh công cụ phiên bắt đầu ở cạnh dưới. Muốn chuyển màn hình hoặc mở cửa sổ màn hình riêng, hãy thoát chế độ toàn màn hình chìm đắm rồi dùng các thẻ màn hình trên thanh tiêu đề. Muốn dùng Split View cùng một ứng dụng trên máy này, hãy tắt toàn màn hình chìm đắm rồi lưu. Nếu phiên đang ở toàn màn hình, hãy thoát toàn màn hình trước, sau đó chọn Split View từ nút cửa sổ màu xanh lá. Thanh menu và Dock trở lại hành vi thông thường ở lần tiếp theo phiên vào toàn màn hình.
+**Cài đặt → Chung → Giao diện → Toàn màn hình chìm đắm** được bật mặc định. Thanh menu và Dock của máy này luôn ẩn, thanh công cụ phiên mặc định neo ở góc trên bên trái. Kéo biểu tượng CrossDesk để đổi vị trí; vị trí neo được giữ khi vào hoặc thoát toàn màn hình. Khi toàn màn hình, có thể dùng phím tắt để chuyển màn hình. Muốn tách màn hình ra cửa sổ riêng, hãy thoát chế độ toàn màn hình chìm đắm rồi dùng các thẻ màn hình trên thanh tiêu đề. Muốn dùng Split View cùng một ứng dụng trên máy này, hãy tắt toàn màn hình chìm đắm rồi lưu. Nếu phiên đang ở toàn màn hình, hãy thoát toàn màn hình trước, sau đó chọn Split View từ nút cửa sổ màu xanh lá. Thanh menu và Dock trở lại hành vi thông thường ở lần tiếp theo phiên vào toàn màn hình.
 
-Bật **Chỉ xem** sẽ nhả các phím và nút chuột đang giữ, dừng chuyển tiếp micrô và tạm dừng đồng bộ clipboard của kết nối này. Điều khiển lại để bật lại micrô, bắt đầu truyền tệp hoặc đổi độ phân giải màn hình từ xa.
+Bật **Chỉ xem** sẽ nhả các phím và nút chuột đang giữ, dừng chuyển tiếp micrô và tạm dừng đồng bộ clipboard của kết nối này. Điều khiển lại để bật lại micrô, bắt đầu truyền tệp hoặc đổi độ phân giải và tỷ lệ DPI của màn hình từ xa.
 
 Khi có máy điều khiển kết nối, máy tính được điều khiển hiển thị **Đang được điều khiển** và số thiết bị đang kết nối ở bên trái menu **☰** góc trên bên phải cửa sổ chính. Nhấn **Đang được điều khiển** để mở danh sách thiết bị, chọn một máy điều khiển để gửi tệp hoặc ngắt kết nối. Nhấn ra ngoài bảng hoặc nhấn Esc để thu gọn danh sách.
 
@@ -199,11 +216,13 @@ Theo mặc định, ứng dụng máy tính đồng bộ văn bản, hình ảnh
 
 Khi cả hai bên đã cập nhật, bạn có thể sao chép cùng lúc tệp và thư mục; khi dán, thư mục con và thư mục trống được giữ nguyên. Mỗi lần chọn tối đa 128 mục; sau khi mở rộng, tối đa 1024 mục và 32 cấp thư mục, danh sách tối đa 60.000 byte. Giới hạn này chỉ tính tên tệp, kích thước và các thông tin tương tự. Khi vượt giới hạn hoặc một bên còn dùng bản cũ, hãy dùng truyền tệp hai khung. Nội dung được chọn không được chứa liên kết tượng trưng (symbolic link) hoặc reparse point của Windows (kể cả directory junction). Khi dán trên Windows, đường dẫn tương đối của mỗi mục trong danh sách phải ngắn hơn 260 đơn vị mã UTF-16.
 
-Truyền qua clipboard được xử lý như sao chép, không xóa tệp nguồn; bên nhận có thể hủy cả lô. Thông báo tiến độ tự thu gọn sau khi hoàn tất hoặc hủy; bên gửi không mở hộp tiến độ gửi tệp. Hãy giữ kết nối và CrossDesk trên cả hai bên chạy cho đến khi dán xong. Bộ nhớ đệm tải xuống được dọn khi thay clipboard, ngắt kết nối hoặc thoát; dán lại cùng lô tệp có thể dùng bộ nhớ đệm. Sao chép lại văn bản hoặc tệp làm danh sách cũ mất hiệu lực, lô cũ không ghi đè clipboard mới. Phiên nền và xem trước DeskHub không nhận các tệp được sao chép trên máy này.
+**Dán tệp vào ứng dụng từ xa.** Sau khi cả hai bên đã cập nhật, sao chép một hoặc nhiều tệp trên máy này, rồi nhấn `Ctrl+V` hoặc `⌘V` một lần trong khung chat hỗ trợ dán tệp trên máy Windows hoặc macOS từ xa. CrossDesk tải tệp xuống trước, sau đó dán tệp đính kèm vào đúng cửa sổ ban đầu. Trong lúc tải, nếu bạn chuyển cửa sổ, nhấn chỗ khác hoặc gõ tiếp thì việc tự dán bị hủy; hãy nhấn lại phím dán ở cửa sổ đích, tệp đã tải được dùng lại từ bộ nhớ đệm. Với thư mục, hãy dán vào File Explorer hoặc Finder. Menu chuột phải trong ứng dụng và việc sao chép từ máy từ xa về ứng dụng trên máy này vẫn tùy ứng dụng có hỗ trợ định dạng clipboard của hệ thống hay không.
+
+Truyền qua clipboard được xử lý như sao chép, không xóa tệp nguồn; bên nhận có thể hủy cả lô. Thông báo tiến độ tự thu gọn sau khi hoàn tất hoặc hủy; bên gửi không mở hộp tiến độ gửi tệp. Hãy giữ kết nối và CrossDesk trên cả hai bên chạy cho đến khi dán xong. Sao chép lại văn bản hoặc tệp làm danh sách cũ mất hiệu lực, lô cũ không ghi đè clipboard mới. Bộ nhớ đệm tải xuống thông thường được dọn khi thay clipboard, ngắt kết nối hoặc thoát. Một số ứng dụng chỉ đọc tệp khi gửi tệp đính kèm, nên dù clipboard đã bị thay hoặc kết nối đã ngắt, bên nhận vẫn giữ bộ nhớ đệm của 16 lô dán gần nhất trong 10 phút sau khi dán. Thoát CrossDesk sẽ dọn bộ nhớ đệm. Phiên nền và xem trước DeskHub không nhận các tệp được sao chép trên máy này.
 
 Bên nhận Linux tương thích FUSE 2 và FUSE 3, dùng thư viện thời gian chạy và công cụ mount hiện có của hệ thống để cung cấp tệp đọc theo yêu cầu. Khi chạy, thử FUSE 3 trước (`libfuse3.so.3` hoặc `libfuse3.so.4`), nếu không khả dụng thì thử FUSE 2 (`libfuse.so.2`). Người dùng hiện tại vẫn cần truy cập được `/dev/fuse` và mount hệ thống tệp FUSE.
 
-Gói Debian khai báo phụ thuộc chọn một trong hai: `fuse3 (>= 3.2) | fuse (>= 2.9)`. Khi cài qua APT hoặc nâng cấp trong ứng dụng, có sẵn bất kỳ phiên bản nào đều đáp ứng phụ thuộc, không bắt buộc thay bằng phiên bản kia; nếu chưa có cả hai, trình quản lý gói cài FUSE 3 và thư viện thời gian chạy của nó. Nâng cấp trong ứng dụng giữ biện pháp bảo vệ không cho tự xóa gói. Dùng trực tiếp `dpkg -i` không tải phụ thuộc còn thiếu; nên dùng `sudo apt install ./ten-goi-cai-dat.deb`.
+Gói Debian khai báo `fuse3 (>= 3.2) | fuse (>= 2.9)` là phụ thuộc được khuyến nghị. Khi cài bằng `sudo apt install ./ten-goi-cai-dat.deb`, APT mặc định cài các phụ thuộc khuyến nghị khả dụng. Nếu dùng `dpkg -i` hoặc đã tắt phụ thuộc khuyến nghị, hãy xác nhận bên nhận đã có một trong hai phiên bản trên trước khi dán tệp. Nâng cấp trong ứng dụng vẫn không cho tự xóa gói.
 
 Nếu môi trường triển khai thủ công thiếu FUSE, hoặc container hay quyền hệ thống ngăn mount, bên nhận nhắc kiểm tra cài đặt FUSE và quyền mount, bạn vẫn có thể dùng cửa sổ truyền tệp; điều khiển từ xa, clipboard văn bản và sao chép tệp đến thiết bị khác không chịu giới hạn này.
 
@@ -230,12 +249,16 @@ Phần mềm trộn âm có thể đưa tiếng micrô tới một thiết bị 
 Dùng micrô của bạn trong ứng dụng gọi điện, ghi âm hoặc trình duyệt trên máy tính từ xa. Máy được điều khiển cần ứng dụng CrossDesk cho Windows, macOS hoặc Linux có hỗ trợ chuyển tiếp micrô. Bạn cũng có thể chia sẻ micrô từ điện thoại hoặc máy tính bảng Android, iOS hoặc HarmonyOS.
 
 1. **Trên máy điều khiển**, kết nối rồi nhấn biểu tượng micrô trên thanh công cụ phiên. Trên di động, mở menu nổi của phiên và chạm **Chia sẻ micrô**. Cho phép CrossDesk dùng micrô nếu được hỏi. CrossDesk dùng đầu vào âm thanh mặc định của máy điều khiển.
-2. **Trên máy được điều khiển**, mở ứng dụng bạn muốn dùng. Khi kết nối, Windows giữ nguyên micrô mặc định ban đầu. Chỉ khi CrossDesk nhận được âm thanh micrô sau khi bật chia sẻ, micrô mặc định cho ghi âm và liên lạc mới được chuyển sang `CABLE Output`. Ứng dụng có thể dùng micrô mặc định của hệ thống, hoặc chọn thủ công thiết bị nêu trong bảng dưới đây. Hãy nói vào micrô của máy điều khiển và kiểm tra thanh mức âm đầu vào của ứng dụng trên máy được điều khiển có chuyển động hay không.
+2. **Trên máy được điều khiển**, mở ứng dụng họp hoặc ghi âm và chọn thiết bị đầu vào mặc định của hệ thống. Windows, macOS và Linux mặc định chuyển đầu vào của hệ thống sau khi nhận khung âm thanh micrô chia sẻ đầu tiên và ghi thành công vào thiết bị ảo. Chỉ kết nối thôi thì không chuyển. Windows chuyển cùng lúc micrô mặc định cho ghi âm và cho liên lạc. Hãy nói vào micrô của máy điều khiển và kiểm tra thanh mức âm đầu vào của ứng dụng trên máy được điều khiển có chuyển động hay không.
 3. **Ở lần kết nối sau**, máy điều khiển dùng lại trạng thái bật/tắt micrô lần trước với máy được điều khiển này. Lần kết nối đầu tiên mặc định tắt. Sau khi bạn tự bật và chia sẻ thành công, lần sau kết nối lại cùng máy đó, CrossDesk sẽ tự thử chia sẻ; khi thành công, biểu tượng micrô được tô sáng. Muốn lần kết nối sau vẫn tắt, hãy tự tắt chia sẻ trước khi ngắt kết nối.
 
 Ngắt kết nối, chuyển sang chỉ xem hoặc chuyển ứng dụng di động xuống nền đều dừng chia sẻ nhưng vẫn giữ lựa chọn lần trước. Khi lấy lại quyền điều khiển hoặc quay lại ứng dụng trong cùng phiên, bạn cần tự bật lại chia sẻ. Mỗi lúc chỉ một máy điều khiển được chia sẻ micrô với một máy được điều khiển. Nút loa điều khiển riêng phần âm thanh bạn nghe từ máy được điều khiển.
 
-Khi tắt chia sẻ hoặc khi máy điều khiển đang chia sẻ micrô ngắt kết nối, CrossDesk khôi phục micrô mặc định từ trước khi chia sẻ của máy Windows được điều khiển, kể cả khi các máy điều khiển khác vẫn đang kết nối. Nếu bạn đã chọn micrô mặc định khác trong lúc chia sẻ, CrossDesk giữ lựa chọn của bạn.
+Khi tắt chia sẻ, khi máy điều khiển đang chia sẻ micrô ngắt kết nối hoặc khi máy được điều khiển thoát bình thường, CrossDesk khôi phục đầu vào ban đầu nếu đầu vào mặc định vẫn là thiết bị do CrossDesk tự chọn và thiết bị cũ còn kết nối, kể cả khi các máy điều khiển khác vẫn đang kết nối. Đầu vào bạn tự đổi trong lúc chia sẻ được giữ nguyên.
+
+**Chỉ muốn dùng micrô từ xa trong một ứng dụng?** Trên máy được điều khiển, mở **Cài đặt → Chung → Bảo vệ quyền riêng tư**, tắt **Dùng micrô từ xa làm đầu vào mặc định** rồi lưu, sau đó chọn thiết bị trong bảng dưới đây ngay trong ứng dụng. Tắt mục này không dừng chuyển tiếp micrô và không đổi lựa chọn chia sẻ của máy điều khiển.
+
+Nếu ứng dụng không chuyển theo hệ thống, hãy mở lại cài đặt âm thanh hoặc tự chọn thiết bị ảo. Khi máy này cũng đang chia sẻ micrô ra ngoài, CrossDesk tạm dừng tự chuyển để tránh gửi ngược lại âm thanh vừa nhận.
 
 | Máy được điều khiển | Micrô cần chọn trong ứng dụng trên máy được điều khiển | Thiết lập lần đầu |
 | --- | --- | --- |
@@ -247,7 +270,7 @@ Khi tắt chia sẻ hoặc khi máy điều khiển đang chia sẻ micrô ngắ
 
 #### Kiểm tra micrô ảo trên máy Mac được điều khiển
 
-Mở **Cài đặt hệ thống → Âm thanh → Đầu vào** của macOS. Nếu thấy `CrossDesk Microphone` trong danh sách, hãy chọn thiết bị này trong ứng dụng họp hoặc ghi âm. **Khi kết nối vào chính máy Mac này để thử**, hãy giữ micrô vật lý làm đầu vào mặc định của hệ thống và chỉ chọn `CrossDesk Microphone` trong ứng dụng ghi âm.
+Mở **Cài đặt hệ thống → Âm thanh → Đầu vào** của macOS. Kiểm tra trong danh sách có `CrossDesk Microphone`. **Khi kết nối vào chính máy Mac này để thử**, hãy giữ micrô vật lý làm đầu vào mặc định của hệ thống và chỉ chọn `CrossDesk Microphone` trong ứng dụng ghi âm.
 
 - **Micrô chưa được cài.** Khi khởi động, CrossDesk mở hộp thoại quyền hệ thống. Nhấn **Cài đặt** bên cạnh **Micrô ảo tích hợp** và xác nhận cho trình cài đặt. Bạn có thể chọn **Để sau** rồi quay lại **Cài đặt → Chung → Bảo vệ quyền riêng tư → Quản lý quyền hệ thống** trong CrossDesk.
 - **CrossDesk báo “Đã cài đặt” nhưng Âm thanh → Đầu vào không có thiết bị.** Hãy thử khởi động lại dịch vụ âm thanh trên máy Mac được điều khiển. Việc này làm gián đoạn mọi âm thanh trên máy Mac đó trong chốc lát, vì vậy hãy kết thúc các cuộc gọi hoặc bản ghi âm trước khi chạy lệnh sau trong Terminal.
@@ -260,11 +283,17 @@ Mở **Cài đặt hệ thống → Âm thanh → Đầu vào** của macOS. N�
 
 #### Chọn micrô trên máy Linux được điều khiển
 
-Máy được điều khiển cần có phiên PulseAudio hoặc PipeWire-Pulse đang chạy. Bắt đầu chia sẻ trên máy điều khiển, rồi chọn `CrossDesk-Microphone` trong danh sách thiết bị đầu vào của ứng dụng trên máy được điều khiển. Nếu ứng dụng đã mở từ trước, hãy làm mới danh sách thiết bị hoặc mở lại phần cài đặt âm thanh của ứng dụng.
+Máy được điều khiển cần có phiên PulseAudio hoặc PipeWire-Pulse đang chạy. Sau khi máy điều khiển bật chia sẻ, máy được điều khiển cung cấp `CrossDesk-Microphone`. Bạn có thể dùng đầu vào mặc định của hệ thống hoặc chọn trực tiếp thiết bị này trong ứng dụng.
 
 Khi dừng chia sẻ hoặc máy điều khiển ngắt kết nối, CrossDesk xóa các thiết bị mà nó đã tạo. Nếu bạn từng tự tạo micrô ảo theo hướng dẫn cũ, CrossDesk dùng lại thiết bị đó và giữ nguyên cho bạn dùng tiếp.
 
 ### Duyệt thư mục và truyền tệp
+
+**Chỉ truyền tệp.** Nhấn biểu tượng thư mục ở cuối thẻ trong **Kết nối gần đây → Kết nối đi**, hoặc đưa chuột lên thẻ của một thiết bị trong DeskHub rồi nhấn biểu tượng thư mục. Xác thực xong, cửa sổ tệp hai khung mở trực tiếp. Dùng được với cả kết nối ID lẫn IP trực tiếp. Hai bên đều phải hỗ trợ chế độ chỉ truyền tệp. Kết nối riêng này không truyền hình ảnh, âm thanh và không điều khiển được bàn phím, chuột của bên kia. Nếu bên kia là bản cũ chưa hỗ trợ, ứng dụng báo cần cập nhật và không tự chuyển sang điều khiển từ xa.
+
+Khi **truyền tệp độc lập**, đóng cửa sổ tệp ở một trong hai bên rồi nhấn **Ngắt kết nối** sẽ ngắt ngay kết nối này và hủy các tác vụ đang truyền, đang chờ. Nhấn **Hủy** hoặc Esc để truyền tiếp. Nếu chọn **Không hỏi lại** rồi xác nhận, từ lần sau đóng cửa sổ truyền tệp độc lập trên máy này sẽ ngắt ngay. Bật lại lời nhắc ở **Cài đặt → Chung → Xác nhận trước khi đóng cửa sổ truyền tệp độc lập**.
+
+Nếu thiết bị đã kết nối, cửa sổ tệp dùng lại phiên hiện tại và giữ thiết lập hình ảnh, âm thanh. Khi đang **Chỉ xem**, hãy thoát chế độ này trước. Đóng cửa sổ tệp của kết nối dùng chung vẫn giữ phiên và các tác vụ truyền.
 
 Đặt cửa sổ thư mục trên máy này cạnh cửa sổ chính của phiên CrossDesk. Ở một bên, chọn một hoặc nhiều tệp hay thư mục, nhấn giữ một mục rồi kéo sang bên kia. Thả **lên biểu tượng thư mục** để sao chép vào thư mục đó, hoặc **lên chỗ trống trong thư mục** để sao chép vào thư mục đang mở. Tệp nguồn được giữ nguyên, tệp trùng tên được lưu thành bản sao riêng. Khi kéo từ máy từ xa về máy này, nhấn trong hình ảnh từ xa, kéo ra ngoài cửa sổ phiên rồi mới thả. Nhấn Esc để hủy.
 
@@ -272,7 +301,17 @@ Kéo thả hai chiều cần cập nhật cả hai bên. Trên Windows, nếu Cr
 
 Nhấn nút thư mục trên thanh công cụ phiên để xem đồng thời danh sách tệp máy này và máy từ xa. Bạn có thể nhập đường dẫn, về thư mục cha, lọc theo tên, chọn nhiều tệp hoặc thư mục rồi nhấn **Gửi đến máy từ xa** / **Gửi đến máy này**, hoặc kéo thả giữa hai khung. Thư mục đích cần tồn tại; tệp trùng tên được lưu riêng theo quy tắc đặt tên khi xung đột; duyệt thư mục từ xa cần máy được điều khiển tương thích.
 
-Danh sách tác vụ phía dưới hiển thị trạng thái và tiến độ truyền, hỗ trợ hủy tác vụ chưa hoàn tất và xóa lịch sử đã hoàn tất. Đường dẫn, tên tệp và trạng thái hoàn tất trong hình đều là dữ liệu minh họa.
+**Gửi từ máy được điều khiển**: ở cửa sổ chính, nhấn **Đang được điều khiển**, chọn máy điều khiển rồi nhấn **Gửi tệp**. Nếu khung bên phải hiện **Đang chờ máy điều khiển mở mục Truyền tệp**, bạn có thể chọn tệp trước ở khung trái. Nhờ người ở máy điều khiển mở thanh công cụ phiên và nhấn nút thư mục **Truyền tệp**, không cần chỉ định thư mục nhận. Khung phải tự tải thư mục của máy điều khiển. Nếu máy điều khiển dùng bản cũ, nhấn **Làm mới thư mục máy điều khiển**. Xác nhận thư mục đích rồi nhấn **Gửi tới máy điều khiển**.
+
+Sau khi máy điều khiển mở cửa sổ truyền tệp, máy được điều khiển có thể duyệt thư mục của máy điều khiển trong kết nối này. Với kết nối điều khiển dùng chung, đóng cửa sổ tệp vẫn duyệt được; quyền này hết hiệu lực khi ngắt kết nối.
+
+Khi chọn nhiều tệp, các tệp cùng chiều được truyền lần lượt. **Tác vụ truyền** ở phía dưới đếm theo tệp. Ví dụ, khi gửi 5 tệp, sau khi tệp đầu bắt đầu, danh sách cho biết tổng số 5 tệp, 1 tệp đang truyền và 4 tệp đang chờ. Thu gọn danh sách vẫn thấy các con số này. Nhấn **Mở rộng** ở bên phải mỗi lô để xem tên tệp, tiến độ và trạng thái chờ, hoặc hủy từng tệp.
+
+Dòng tổng của mỗi lô hiển thị tiến độ cả lô, tốc độ hiện tại và thời gian còn lại ước tính. Với kết nối điều khiển dùng chung, sau khi đóng cửa sổ tệp, thông báo tiến độ ở góc dưới bên phải vẫn cho biết số tệp chờ, tốc độ và thời gian còn lại.
+
+Tốc độ cập nhật khoảng mỗi giây một lần. Thời gian còn lại tính theo dung lượng đã truyền, thời gian đã dùng và phần còn lại, và được ước tính lại khi tốc độ mạng thay đổi kéo dài. Khi khựng ngắn, ước tính cũ được giữ. Lúc mới bắt đầu hoặc khoảng 3 giây liền không có tiến độ, ứng dụng hiện `--:--`, có đủ dữ liệu mới thì hiện lại.
+
+Nhấn **Xóa mục đã hoàn tất** để dọn lịch sử đã xong. Đường dẫn, tên tệp và trạng thái hoàn tất trong hình đều là dữ liệu minh họa.
 
 Trong lúc truyền tệp và thư mục, CrossDesk theo dõi độ trễ của chính luồng tệp. Khi đường mạng bắt đầu nghẽn, tốc độ gửi tệp được hạ xuống để hình ảnh và thao tác chuột phím vẫn mượt; khi mạng thông trở lại, tốc độ tự tăng lên. Vì vậy trên mạng chậm, truyền tệp trong lúc điều khiển có thể lâu hơn một chút. Tệp dán qua clipboard chưa được điều tốc theo cách này.
 
@@ -283,6 +322,14 @@ Trong lúc truyền tệp và thư mục, CrossDesk theo dõi độ trễ của 
 ### Điều chỉnh hình ảnh trong phiên
 
 Sau khi kết nối thành công, nhấn **Cài đặt hình ảnh** (biểu tượng thanh trượt) trên thanh công cụ để đổi ngay trong phiên chất lượng thấp / trung bình / cao, tốc độ khung hình mục tiêu, và Mượt / Ưu tiên chất lượng / Cân bằng. Máy được điều khiển hỗ trợ tốc độ khung hình cao cho phép chọn **30 / 60 / 120 / 144 FPS**. Máy được điều khiển phiên bản cũ có hỗ trợ cài đặt hình ảnh cho phép chọn 30 / 60 FPS. Tốc độ khung hình thực tế nhìn thấy phụ thuộc vào tốc độ cập nhật hình ảnh, tần số quét màn hình hai bên, hiệu năng mã hóa và giải mã, và điều kiện mạng.
+
+Trên màn hình chính Windows hỗ trợ khớp cửa sổ, CrossDesk nhớ lựa chọn độ phân giải cố định hay **Khớp cửa sổ** theo màn hình gốc. Khi bật màn hình riêng tư hoặc đổi cỡ cửa sổ, số hiệu màn hình tạm thời do Windows cấp lại không làm đổi lựa chọn này. Phiên không có màn hình và màn hình mở rộng độc lập lưu thiết lập riêng.
+
+**Tắt màn hình vật lý** và **Khớp cửa sổ** có thể bật theo thứ tự bất kỳ và dùng chung màn hình nền ảo của màn hình chính. Khi chế độ riêng tư đang bật, chọn độ phân giải cố định sẽ dừng khớp và chuyển màn hình ảo sang cỡ đã chọn, màn hình vật lý vẫn tắt. Nếu không xác nhận được màn hình vật lý vẫn tắt sau khi thoát toàn màn hình, chế độ riêng tư báo bật thất bại.
+
+Khi tắt chế độ riêng tư mà cửa sổ vẫn đang được khớp, CrossDesk giữ màn hình nền ảo. Nếu đã chọn độ phân giải cố định, CrossDesk khôi phục màn hình vật lý. Khi máy điều khiển cuối cùng ngắt kết nối, CrossDesk khôi phục bố cục và độ phân giải trước khi kết nối. Phiên không có màn hình tiếp tục dùng màn hình ảo sẵn có.
+
+Khi máy Windows được điều khiển dùng màn hình ảo do CrossDesk tạo hoặc chế độ “Tắt màn hình vật lý”, tần số quét của màn hình ảo theo tốc độ khung hình tương tác cao nhất trong các máy điều khiển đang kết nối, và được khớp lại sau khi đổi độ phân giải. Nếu độ phân giải hiện tại không có mức tương ứng, ứng dụng ưu tiên tần số thấp nhất không dưới mục tiêu; nếu vẫn không đạt thì dùng tần số cao nhất có thể. Việc tự điều chỉnh không đổi tần số quét của màn hình vật lý hay màn hình nhân bản.
 
 Ứng dụng máy tính điều khiển nhớ theo từng thiết bị chất lượng hình ảnh, tốc độ khung hình mục tiêu và tùy chọn hình ảnh mà máy được điều khiển đã xác nhận. Ví dụ, sau khi chọn 120 FPS cho một thiết bị, kết nối lại hoặc khởi động lại máy điều khiển đều sẽ yêu cầu lại 120 FPS. Nếu máy được điều khiển chỉ hỗ trợ 30 / 60 FPS, lần kết nối đó yêu cầu tối đa 60 FPS.
 
@@ -310,13 +357,57 @@ Nhấn **Lưu** để áp dụng ngay. CrossDesk ghi nhớ thiết lập theo h�
 
 Khi máy được điều khiển dùng Windows, macOS hoặc Linux X11, bạn còn có thể chọn độ phân giải màn hình nền được màn hình hiện tại hỗ trợ trong **Cài đặt hình ảnh → Độ phân giải**. Điều chỉnh không cần kết nối lại; khi máy điều khiển cuối cùng ngắt kết nối, chế độ hiển thị trước lần điều chỉnh đầu tiên trong thời gian kết nối được khôi phục. Linux cần ghi hình X11 và máy chủ hiển thị hỗ trợ RandR; Wayland, XWayland và cấu hình hiển thị dùng thu phóng hoặc di chuyển khung nhìn tùy chỉnh hiện chưa được hỗ trợ. Độ phân giải khả dụng do màn hình hoặc máy chủ hiển thị ảo cung cấp; màn hình ảo chỉ có một chế độ sẽ không được tạo thêm chế độ.
 
-Bật **Cài đặt hình ảnh → Khớp với màn hình của tôi** để màn hình máy từ xa tự theo cửa sổ phiên, thay vì tự chọn độ phân giải. CrossDesk chọn chế độ được hỗ trợ gần với hình dạng và kích thước cửa sổ nhất, rồi chọn lại sau khi bạn đổi cỡ cửa sổ hoặc chuyển màn hình. Màn hình trở về chế độ trước đó khi bạn tắt công tắc, đóng cửa sổ phiên hoặc ngắt kết nối; nếu CrossDesk trên máy từ xa thoát đột ngột, nó khôi phục chế độ đó ở lần chạy kế tiếp. Công tắc mặc định tắt và được nhớ riêng cho từng thiết bị. Với máy Mac không cắm màn hình, dùng màn hình ảo do CrossDesk tạo, màn hình nền lấy đúng kích thước cửa sổ của bạn, sắc nét cả trên màn hình Retina và HiDPI, tối đa 3840 × 2160 pixel. Nếu máy Mac đó không dựng được kích thước này, CrossDesk dùng chế độ được hỗ trợ gần nhất.
+Trên máy tính, mở **Cài đặt hình ảnh** từ thanh công cụ; trên Android, iOS và HarmonyOS, mở từ menu nổi. Kéo thanh trượt **DPI** sang phải để phóng to chữ và giao diện trên máy từ xa, áp dụng khi thả tay. Thanh trượt chỉ hiện khi màn hình hiện tại có nhiều mức khả dụng. Chỉnh DPI trên di động không tắt “Khớp màn hình này”.
+
+Máy điều khiển trên máy tính và di động nhớ mức DPI đã áp dụng thành công theo từng thiết bị và màn hình; màn hình ảo tạm thời và màn hình vật lý tương ứng lưu riêng. Lần sau kết nối hoặc chuyển sang màn hình đó, nếu mức đã lưu còn được hỗ trợ thì máy điều khiển tự áp dụng. Khi chỉ xem, khi máy từ xa đang khóa hoặc có máy điều khiển khác cùng kết nối, việc tự áp dụng tạm dừng. Khi máy điều khiển cuối cùng ngắt kết nối, CrossDesk thử khôi phục tỷ lệ trước đó.
+
+- **Windows** dùng các mức tỷ lệ mà màn hình hiện tại hỗ trợ, giữ nguyên độ phân giải.
+- **macOS** dùng các chế độ hiển thị cùng tỷ lệ khung hình do hệ thống cung cấp. Tăng DPI làm màn hình nền logic nhỏ lại, con số độ phân giải cũng đổi theo. Nếu sau đó bạn tự chọn độ phân giải cố định, chế độ mới chọn được dùng.
+- **Linux** hỗ trợ desktop một màn hình. GNOME ưu tiên các mức tỷ lệ của hệ thống trên cả X11 và Wayland. Wayland chỉ hỗ trợ bố cục logic GNOME khớp được với màn hình đang chia sẻ, và chỉnh DPI được ngay cả khi không có menu độ phân giải. Phiên X11 của Xfce chỉnh DPI phông chữ qua dịch vụ thiết lập. Các môi trường X11 tương thích khác chỉnh DPI phông chữ qua Xft, một số ứng dụng phải mở lại mới có hiệu lực.
 
 <p align="center">
   <img src="images/desktop-stream-video-settings-zh.png" width="800" alt="Menu cài đặt hình ảnh của phiên từ xa hiện tại: độ phân giải, chất lượng hình ảnh, tốc độ khung hình ghi hình và tùy chọn hình ảnh; nền là ảnh minh họa trang công khai" />
 </p>
 
-Ứng dụng máy tính và di động native ghi nhớ độ phân giải đã được xác nhận thành công theo thiết bị từ xa và màn hình. Khi kết nối lại, nếu màn hình đó vẫn hỗ trợ chế độ đã lưu, ứng dụng yêu cầu áp dụng lại; hành vi khôi phục chế độ hiển thị ban đầu của máy được điều khiển khi máy điều khiển cuối cùng ngắt kết nối không thay đổi.
+Trong **Cài đặt hình ảnh** trên máy tính, công tắc **Khớp cửa sổ** nằm dưới ô chọn **Độ phân giải** và mặc định bật, trừ khi bạn đã lưu độ phân giải cố định cho màn hình đó. Danh sách chỉ liệt kê độ phân giải cố định; khi thu gọn, ô này hiện độ phân giải thực của máy từ xa.
+
+Trên Android, iOS và HarmonyOS, mở **Cài đặt hình ảnh** từ menu nổi rồi bật **Khớp màn hình này** dưới ô **Độ phân giải màn hình máy được điều khiển**. Công tắc này mặc định tắt. Khi xoay thiết bị hoặc đổi cỡ chia màn hình, CrossDesk chờ vùng hiển thị ổn định rồi mới khớp lại. Khi điều khiển Mac theo chiều ngang, nếu màn hình nền ảo cần tạo cao chưa tới 720 điểm, CrossDesk phóng theo đúng tỷ lệ lên 720 điểm trong phạm vi màn hình hỗ trợ để đủ chỗ cho cửa sổ, thanh menu và Dock. Chụm hai ngón chỉ đổi khung nhìn trên máy này. Khi chỉ xem, ở hình trong hình, chạy nền hoặc có máy điều khiển khác kết nối, việc tự điều chỉnh tạm dừng.
+
+Khi tắt khớp, nếu độ phân giải hiện tại có trong danh sách thì CrossDesk giữ nguyên. Nếu không, ứng dụng ưu tiên khôi phục độ phân giải màn hình vật lý dùng lần trước, hoặc chọn mức gần nhất với cỡ hiện tại. Bạn cũng có thể chọn thẳng một độ phân giải cố định trong danh sách; chuyển thành công thì công tắc khớp tự tắt.
+
+Trong lúc tự khớp hoặc tự chọn độ phân giải, phía trên hình ảnh hiện **Đang điều chỉnh kích thước màn hình**. Nếu đang mở cài đặt hình ảnh, thông báo hiện dưới mục độ phân giải và tự mất khi có hình mới.
+
+**Màn hình vật lý của máy được điều khiển có thể tạm tắt.** Khi độ phân giải sẵn có không khớp, máy được điều khiển hỗ trợ màn hình ảo có thể tạm chuyển sang màn hình ảo. Nếu không tạo được, ứng dụng khớp với mức sẵn có và hình ảnh có thể còn viền đen. Menu hiện độ phân giải thực. Di động nhớ lựa chọn khớp theo thiết bị và màn hình, khi kết nối lại sẽ khớp theo cỡ màn hình lúc đó.
+
+Khi dùng **Khớp cửa sổ** trên máy Mac điều khiển, CrossDesk khớp độ phân giải từ xa theo cỡ khả dụng của cửa sổ toàn màn hình, tránh vùng camera. Nếu tỷ lệ vẫn chưa khớp, hoặc bạn dùng độ phân giải cố định khác tỷ lệ, CrossDesk làm tối và làm mờ mép hình để lấp phần trống. Màn hình từ xa vẫn đầy đủ và phạm vi định vị chuột không đổi.
+
+**Khi điều khiển desktop Linux X11**, máy điều khiển Windows, macOS và Linux khớp màn hình hiện tại theo kích thước logic của vùng video sau khi cỡ cửa sổ ổn định. Chỉ tự điều chỉnh khi có một máy điều khiển và không mở riêng cửa sổ màn hình khác. Màn hình vật lý thông thường khớp với các mức sẵn có khi chế độ riêng tư tắt, khác tỷ lệ thì có thể còn viền đen. Nếu cỡ mới đè lên màn hình bên cạnh, CrossDesk giữ độ phân giải cũ.
+
+Desktop Xorg một màn hình có thể cấu hình thêm [màn hình ảo EVDI](LINUX_EVDI.md). Khi cần cỡ tùy ý, CrossDesk giữ các ứng dụng đang mở và tạm chuyển desktop sang đầu ra ảo, **màn hình vật lý tại máy tạm tắt**. Đầu ra ảo được dùng lại khi đổi cỡ cửa sổ và hỗ trợ chế độ riêng tư. Muốn khôi phục màn hình vật lý, tắt chế độ riêng tư rồi chọn độ phân giải cố định, hoặc ngắt máy điều khiển cuối cùng.
+
+[Desktop Xvfb do CrossDesk tự tạo](HEADLESS.md) có thể tạm dùng cỡ không chuẩn. Khi cửa sổ lớn hơn cỡ khởi động của desktop ảo, CrossDesk thu nhỏ cỡ đích theo tỷ lệ. Khi quay lại độ phân giải cố định hoặc máy điều khiển cuối cùng ngắt kết nối, chế độ tạm bị xóa. Khi Linux là máy điều khiển, cả cửa sổ X11 và Wayland đều khớp được.
+
+**Khi điều khiển màn hình chính của Mac** từ Mac, Windows hoặc Linux, nếu cả hai bên hỗ trợ khớp cửa sổ, CrossDesk chỉnh desktop từ xa theo kích thước logic của vùng video. Sau khi đổi cỡ, phóng to, chuyển toàn màn hình hoặc đưa cửa sổ sang màn hình khác, CrossDesk chờ vùng video ổn định rồi khớp lại. Màn hình Retina cố gắng dùng mật độ điểm ảnh gấp đôi. Ví dụ vùng video 1440 × 900 điểm thì desktop từ xa vẫn là 1440 × 900 và có thể ghi hình ở 2880 × 1800 điểm ảnh. Độ nét còn phụ thuộc chất lượng hình, bộ mã hóa và mạng.
+
+Khi khớp, máy Mac được điều khiển ghi lại bố cục các cửa sổ thông thường trên desktop hiện tại. Mỗi lần đổi độ phân giải, CrossDesk chỉnh vị trí và cỡ cửa sổ theo vùng khả dụng sau khi trừ thanh menu và Dock. Khi máy điều khiển cuối cùng ngắt kết nối, CrossDesk thử khôi phục bố cục cũ. Chỉnh cửa sổ của ứng dụng khác cần quyền Trợ năng. Cửa sổ cỡ cố định như cửa sổ chính của CrossDesk chỉ được đổi vị trí. Cửa sổ toàn màn hình và đã thu nhỏ được bỏ qua, cỡ nhỏ nhất do từng ứng dụng quyết định.
+
+CrossDesk ưu tiên chế độ sẵn có của Mac. Với màn hình chính trên macOS 14 trở lên không khớp được tỷ lệ, ứng dụng có thể tạm tắt màn hình vật lý và chuyển desktop sang màn hình ảo; bàn phím và chuột tại máy vẫn dùng được. Mac không cắm màn hình ưu tiên các chế độ của màn hình ảo sẵn có; nếu cần cỡ khác, CrossDesk thử tạo màn hình ảo tạm thời. Việc khớp chỉ chạy khi có một máy điều khiển và không mở riêng cửa sổ màn hình vật lý khác. Trên macOS 13 hoặc khi không có màn hình ảo, ứng dụng chỉ khớp với chế độ hệ thống hỗ trợ, có thể còn viền đen.
+
+Trong lúc khớp, khi phải tạo lại màn hình ảo, Mac cố giữ sẵn độ phân giải lần trước và tối đa 3 độ phân giải cũ hơn. Chuyển về mức đã giữ mà hệ thống hỗ trợ thì không cần tạo lại. Lần đầu sang cỡ mới, hoặc khi hệ thống không hỗ trợ mức đã giữ, hình ảnh vẫn có thể khựng ngắn. Thoát khớp hoặc ngắt kết nối thì danh sách này được xóa.
+
+Trên máy Mac được điều khiển, chọn độ phân giải cố định hoặc ngắt kết nối để thoát khớp cửa sổ. Nếu “Tắt màn hình vật lý” đang dùng cùng màn hình ảo, CrossDesk chỉnh màn hình ảo trong khi vẫn giữ màn hình vật lý tắt. Muốn khôi phục màn hình vật lý, tắt chế độ riêng tư trước rồi thoát khớp, hoặc ngắt máy điều khiển cuối cùng.
+
+**Khi điều khiển màn hình chính của Windows** có hỗ trợ màn hình ảo, CrossDesk khớp theo kích thước điểm ảnh của vùng video, không tính thanh tác vụ, Dock và thanh tiêu đề, và chờ vùng video ổn định rồi mới yêu cầu. Khi tạo màn hình ảo, CrossDesk cố giữ sẵn độ phân giải cho cửa sổ thường, phóng to và toàn màn hình, nên máy Mac điều khiển vào thẳng toàn màn hình vẫn quay về được cỡ cửa sổ cũ. Kéo cửa sổ sang cỡ mới có thể phải tạo lại màn hình ảo, hình ảnh khựng ngắn.
+
+Khi chế độ riêng tư đang bật, máy Windows ưu tiên đổi cỡ ngay trên màn hình ảo hiện tại. Gặp cỡ chưa giữ sẵn, CrossDesk giữ một màn hình ảo chứa desktop và chuẩn bị cỡ mới trên màn hình ảo khác. Nếu driver hoặc dịch vụ bản cũ không hỗ trợ màn hình ảo thứ hai, vẫn chuyển được giữa các mức sẵn có. Khi không áp dụng được cỡ mới, desktop ảo khả dụng được giữ và mép hình có thể còn viền đen.
+
+Nếu kết nối hiện tại không hỗ trợ khớp theo cửa sổ, CrossDesk khớp theo độ phân giải và tỷ lệ của màn hình chính trên máy điều khiển để hai desktop hiển thị lượng nội dung gần nhau. Đổi màn hình chính, độ phân giải hoặc tỷ lệ hiển thị thì khớp lại; đưa cửa sổ phiên sang màn hình phụ không đổi độ phân giải từ xa. macOS dùng kích thước desktop sau khi áp tỷ lệ của hệ thống; nếu màn hình chính của Mac có khuyết camera, chiều cao đích có thể nhỏ hơn chiều cao điểm ảnh của tấm nền. Windows quy đổi theo tỷ lệ của từng màn hình: desktop tại máy là 1536 × 960, Windows từ xa đặt 125% và hỗ trợ 1920 × 1200 thì CrossDesk chọn độ phân giải này. Việc khớp không sửa tỷ lệ của hệ thống. Máy Windows bản cũ không báo tỷ lệ thì tính theo 100%.
+
+**Màn hình vật lý của máy Windows được điều khiển có thể tạm tắt.** Nếu màn hình chính không hỗ trợ cỡ điểm ảnh của vùng video, CrossDesk thử tạo màn hình ảo cùng cỡ và cửa sổ ứng dụng chuyển sang đó. Khi chưa bật chế độ riêng tư, bàn phím và chuột tại máy vẫn dùng được; chọn độ phân giải cố định để về màn hình vật lý.
+
+Việc tự chuyển cần cả hai bên hỗ trợ, chỉ một máy điều khiển đang thao tác màn hình chính và không mở riêng cửa sổ màn hình vật lý khác. Máy điều khiển thứ hai kết nối vào thì màn hình vật lý được khôi phục, trừ khi chế độ riêng tư đang dùng chung màn hình ảo. Sau khi chuyển hoặc khôi phục, CrossDesk thử đưa các cửa sổ nằm hẳn ngoài màn hình về vùng nhìn thấy. Khi chế độ riêng tư tắt, nếu driver không cung cấp được độ phân giải đích hoặc ghi hình màn hình ảo thất bại, CrossDesk quay về màn hình vật lý và chọn mức theo chênh lệch kích thước và diện tích viền đen.
+
+Ứng dụng máy tính và di động native nhớ độ phân giải cố định bạn tự chọn và đã áp dụng thành công theo thiết bị và màn hình. Khi kết nối lại, nếu màn hình đó còn hỗ trợ chế độ đã lưu, ứng dụng yêu cầu áp dụng lại. Bật **Khớp cửa sổ** trên máy tính hoặc **Khớp màn hình này** trên di động để bỏ độ phân giải cố định của màn hình đó.
 
 #### Bitrate tham khảo khi stream màn hình máy tính
 
@@ -345,7 +436,7 @@ Giá trị khuyến nghị ở 60 FPS cho 720p, 1080p, 1440p và 4K dựa theo t
 
 ## Cài đặt và cập nhật ứng dụng
 
-Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chuyển **Chung / DeskHub** ở phía trên, sau khi sửa nhấn **Lưu**. Chuyển thẻ vẫn giữ thay đổi chưa lưu; nhấn “Hủy” để bỏ thay đổi. “Chung” sắp xếp tùy chọn theo các mục giao diện, video, kết nối mạng; bạn có thể cuộn xuống để xem cài đặt còn lại. Nên điều chỉnh tùy chọn mã hóa và kết nối trước khi thiết lập kết nối; một số tùy chọn không thể sửa khi phiên đang chạy. Chất lượng hình ảnh, tốc độ khung hình và tùy chọn hình ảnh của phiên thông thường được điều chỉnh trên thanh công cụ phiên từ xa.
+Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chuyển **Chung / Phím tắt / DeskHub** ở phía trên, sau khi sửa nhấn **Lưu**. Chuyển thẻ vẫn giữ thay đổi chưa lưu; nhấn “Hủy” để bỏ thay đổi. “Chung” sắp xếp tùy chọn theo các mục giao diện, video, kết nối mạng; bạn có thể cuộn xuống để xem cài đặt còn lại. Nên điều chỉnh tùy chọn mã hóa và kết nối trước khi thiết lập kết nối; một số tùy chọn không thể sửa khi phiên đang chạy. Chất lượng hình ảnh, tốc độ khung hình và tùy chọn hình ảnh của phiên thông thường được điều chỉnh trên thanh công cụ phiên từ xa.
 
 <p align="center">
   <img src="images/desktop-settings-zh.png" width="720" alt="Cài đặt chung mới: thẻ Chung và DeskHub, ngôn ngữ, mã hóa video và cài đặt kết nối mạng" />
@@ -353,7 +444,7 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 
 | Cài đặt | Giải thích |
 | --- | --- |
-| Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 13 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew và tiếng Việt, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
+| Ngôn ngữ | Bản cài đặt mới mặc định dùng tiếng Anh. Bạn có thể chọn thủ công một trong 14 ngôn ngữ: tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha Brazil, tiếng Thổ Nhĩ Kỳ, tiếng Hebrew, tiếng Việt và tiếng Ả Rập, hoặc chọn “Theo hệ thống”. Ở chế độ “Theo hệ thống”, nếu không có ngôn ngữ hệ thống phù hợp, ứng dụng dùng tiếng Việt; lựa chọn trong cấu hình hiện có được giữ nguyên. Xem [tài liệu bản địa hóa](../localization/README.md) |
 | Codec video | Chọn H.264, H.265 hoặc AV1. Mặc định là H.265, tự chuyển về H.264 khi một trong hai bên không hỗ trợ. Chọn H.264 nếu chỉ muốn dùng H.264. Khi nâng cấp, tùy chọn gộp H.264 / H.265 cũ được chuyển thành H.265, còn AV1 được giữ nguyên. Windows và Linux x86-64 bật CUDA có thể mã hóa và giải mã AV1 bằng phần cứng trên GPU tương thích. macOS mã hóa AV1 bằng SVT-AV1, các máy hỗ trợ có thể giải mã bằng phần cứng. Khi máy tính không có mã hóa hoặc giải mã AV1 phần cứng, ứng dụng dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã |
 | Mã hóa tải thấp | Mặc định bật; từ lần kết nối máy tính tiếp theo, ưu tiên dùng thiết lập tải thấp mà bộ mã hóa hỗ trợ |
 | Tạm dừng video khi thu nhỏ | Mặc định bật; thu nhỏ cửa sổ điều khiển thông thường giúp giảm tải giải mã video trên máy này. Âm thanh từ xa đang bật vẫn phát khi cửa sổ mất tiêu điểm hoặc bị thu nhỏ; muốn tắt tiếng, nhấn nút loa trên thanh công cụ của phiên |
@@ -364,13 +455,13 @@ Nhấn **☰ → Cài đặt** ở góc trên bên phải cửa sổ chính, chu
 | Chỉ phát âm thanh trên máy điều khiển | Mặc định tắt. Bật và lưu trên máy được điều khiển. Có hiệu lực khi máy điều khiển đầu tiên bắt đầu nghe, và khôi phục khi máy cuối cùng dừng nghe hoặc ngắt kết nối. Windows tắt tiếng các thiết bị phát đang hoạt động (trừ VB-CABLE tiêu chuẩn), kể cả thiết bị cắm vào trong lúc đang nghe. Các thiết bị vẫn bị tắt tiếng khi đầu ra mặc định thay đổi. Nếu bạn tự bỏ tắt tiếng trong Windows, CrossDesk sẽ tắt tiếng lại. Muốn phát đồng thời trên máy được điều khiển, hãy tắt tùy chọn này rồi lưu. Linux tắt tiếng đầu ra mặc định; ứng dụng dùng đầu ra khác vẫn có thể phát trên máy được điều khiển. macOS cần phiên bản 14.2 trở lên và quyền ghi âm thanh hệ thống. |
 | Thu mọi thiết bị phát âm thanh | Chỉ hiện trên máy Windows được điều khiển có hỗ trợ, mặc định tắt. Khi tắt, chỉ gửi âm thanh của thiết bị phát mặc định của hệ thống. Khi bật, CrossDesk thu cả các đầu ra khác, kể cả card âm thanh ảo. Tùy chọn này không thay đổi phạm vi tắt tiếng trên máy được điều khiển. |
 | Bật chế độ riêng tư khi có kết nối đến | Mặc định tắt. Khi bật, chế độ riêng tư tự bật khi máy này được kết nối từ xa. Trong phiên cũng có thể chuyển qua thanh công cụ của máy điều khiển |
-| Chế độ màn hình riêng tư | Windows x64 và macOS mặc định dùng **Màn hình thông báo riêng tư** và có thêm **Màn hình đen**. Trên macOS 13, không chọn được **Tắt màn hình vật lý**. Nếu cấu hình đã lưu đang chọn chế độ này, CrossDesk dùng **Màn hình đen** và màn hình vật lý vẫn bật. Trên máy Windows x86 được điều khiển, chỉ chọn được **Tắt màn hình vật lý**; hai chế độ còn lại bị làm mờ. Chọn **Tắt màn hình vật lý** rồi lưu để dùng chế độ này ở lần bật chế độ riêng tư tiếp theo. Windows dùng driver màn hình ảo của CrossDesk, macOS 14 trở lên dùng màn hình ảo. Tắt chế độ riêng tư hoặc ngắt kết nối thông thường sẽ khôi phục bố cục màn hình ban đầu. Trên Windows, **Tắt màn hình vật lý** vẫn dùng được khi người dùng đã đăng nhập khóa máy. Khi bật tự động chế độ riêng tư, kết nối lại vào màn hình khóa sẽ cô lập màn hình vật lý trước rồi mới đánh thức màn hình ảo. Khi máy điều khiển cuối cùng khóa máy và ngắt kết nối, máy hỗ trợ Modern Standby tiếp tục cô lập màn hình vật lý cho tới khi có thao tác tại máy, phiên được mở khóa hoặc máy điều khiển kết nối lại. Máy dùng chế độ ngủ truyền thống chờ Windows xác nhận đã khóa và tắt màn hình rồi mới khôi phục bố cục ban đầu. Nếu khóa thất bại, chờ quá hạn hoặc yêu cầu tắt màn hình bị hủy, bố cục được khôi phục và màn hình có thể sáng lên. Linux X11 luôn dùng **Màn hình đen** và không có ô chọn chế độ. Phiên Wayland hiện chưa hỗ trợ chế độ riêng tư. |
+| Chế độ màn hình riêng tư | Windows x64 và macOS mặc định dùng **Màn hình thông báo riêng tư** và có thêm **Màn hình đen**. Trên macOS 13, không chọn được **Tắt màn hình vật lý**. Nếu cấu hình đã lưu đang chọn chế độ này, CrossDesk dùng **Màn hình đen** và màn hình vật lý vẫn bật. CrossDesk bản x86 chỉ chọn được **Tắt màn hình vật lý**; hai chế độ còn lại bị làm mờ. Chế độ này cần VDD trên Windows bản x64 hoặc ARM64. Chọn **Tắt màn hình vật lý** rồi lưu để dùng chế độ này ở lần bật chế độ riêng tư tiếp theo. Windows dùng driver màn hình ảo của CrossDesk, macOS 14 trở lên dùng màn hình ảo. Tắt chế độ riêng tư hoặc ngắt kết nối thông thường sẽ khôi phục bố cục màn hình ban đầu. Trên Windows, **Tắt màn hình vật lý** vẫn dùng được khi người dùng đã đăng nhập khóa máy. Khi bật tự động chế độ riêng tư, kết nối lại vào màn hình khóa sẽ cô lập màn hình vật lý trước rồi mới đánh thức màn hình ảo. Khi máy điều khiển cuối cùng khóa máy và ngắt kết nối, máy hỗ trợ Modern Standby tiếp tục cô lập màn hình vật lý cho tới khi có thao tác tại máy, phiên được mở khóa hoặc máy điều khiển kết nối lại. Máy dùng chế độ ngủ truyền thống chờ Windows xác nhận đã khóa và tắt màn hình rồi mới khôi phục bố cục ban đầu. Nếu khóa thất bại, chờ quá hạn hoặc yêu cầu tắt màn hình bị hủy, bố cục được khôi phục và màn hình có thể sáng lên. Linux X11 mặc định dùng **Màn hình đen**. Trên desktop Xorg một màn hình đã cấu hình [màn hình ảo EVDI](LINUX_EVDI.md), cũng chọn được **Tắt màn hình vật lý** mà không cần bật khớp cửa sổ trước. Nếu khớp cửa sổ đang dùng màn hình ảo, tắt chế độ riêng tư vẫn giữ màn hình đó; chọn độ phân giải cố định hoặc ngắt máy điều khiển cuối cùng để khôi phục màn hình vật lý. Phiên Wayland hiện chưa hỗ trợ chế độ riêng tư. |
 | Cho phép mở khóa chế độ riêng tư khi đang được điều khiển | Cho phép người ngồi tại máy thoát chế độ riêng tư bằng phím tắt trên bàn phím của máy. Áp dụng cho mọi chế độ màn hình riêng tư. |
 | Khóa màn hình khi ngắt kết nối | Mặc định tắt. Khi bật, máy này yêu cầu khóa màn hình sau khi mọi máy điều khiển đã ngắt kết nối. Khi tắt, máy điều khiển trên máy tính, Android, iOS và HarmonyOS có thể chọn **Khóa màn hình và ngắt kết nối** trong hộp thoại xác nhận ngắt kết nối. Ở chế độ chỉ xem, khi máy được điều khiển không hỗ trợ khóa màn hình hoặc còn máy điều khiển khác đang kết nối, đóng trực tiếp cửa sổ phiên trên máy tính chỉ ngắt kết nối và giữ nguyên lựa chọn đã lưu. |
 | Proxy mạng | Trong nhóm Kết nối mạng, chọn “Dùng proxy cố định của hệ thống” hoặc “Thiết lập thủ công”. Khi thiết lập thủ công, nhập địa chỉ proxy HTTP hoặc SOCKS5, có thể nhập riêng tài khoản và mật khẩu. “Kiểm tra proxy” dùng các giá trị đang nhập để kết nối tới dịch vụ tín hiệu ID. “Lưu” áp dụng proxy cho các phiên ID đến và đi trên máy này. Chọn “Không dùng proxy” rồi lưu sẽ xóa cài đặt proxy thủ công đã lưu. |
 | Signaling server | Nhấn “Quản lý” để thêm máy chủ, chọn máy chủ đích rồi lưu |
 | Giữ máy luôn thức | Trong “Chung → Khởi động và chạy nền”, chọn “Đã tắt” (mặc định), “Chỉ khi đang cắm sạc” hoặc “Luôn luôn”. Khi bật, kể cả khi không có ai kết nối, CrossDesk vẫn yêu cầu hệ thống không cho máy ngủ khi rảnh; màn hình vẫn có thể tự tắt. Yêu cầu này được giải phóng khi thoát CrossDesk. Tính năng này không đánh thức được máy đã ngủ. |
-| Tự khởi động cùng hệ thống | Bản cài đặt DEB trên Linux cho phép dùng cùng ID để điều khiển từ xa [màn hình đăng nhập X11](#linux-x11-login); sau khi đăng nhập cần kết nối lại. Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
+| Tự khởi động cùng hệ thống | Bản cài đặt DEB trên Linux cho phép điều khiển từ xa [màn hình đăng nhập X11](#linux-x11-login); khi đăng nhập vào desktop X11 của tài khoản đã gắn, kết nối có thể được giữ. Bản Release đã cài đặt trên Windows: cung cấp điều khiển từ xa trước đăng nhập bằng ID, mật khẩu hiện có; sau khi người dùng đăng nhập, GUI tự khởi động và kết nối dịch vụ nền để khôi phục đầy đủ tính năng. Bản Windows di động không cần cài đặt và Debug không hỗ trợ công tắc này. Khi bật, CrossDesk tự khởi động vào khay hệ thống lúc đăng nhập màn hình, bạn có thể mở cửa sổ chính từ khay. |
 | Bật daemon | Ở chế độ máy tính Windows / macOS / Linux, lưu sẽ bật hoặc tắt ngay tự khởi động lại sau khi thoát bất thường, không cần khởi động lại chương trình; thoát bình thường hoặc đăng xuất sẽ không khởi chạy lại, chế độ console headless không bật tiến trình giám sát tích hợp |
 | Đường dẫn lưu tệp | Chọn thư mục nhận tệp |
 
@@ -506,6 +597,14 @@ Cần biết:
 - Khi máy cần đánh thức hoặc máy nhờ chuyển sang mạng khác, hoặc khi bạn đổi máy chủ trong cài đặt, hãy kết nối tới máy đó thêm một lần để CrossDesk biết nó đang ở đâu. Trước lần kết nối đó, CrossDesk chưa nhờ máy đã chuyển mạng.
 - Wake-on-LAN không có phản hồi. CrossDesk chỉ biết máy đã thức khi máy trực tuyến trở lại.
 
+<a id="wake-mobile"></a>
+
+### Đánh thức từ điện thoại hoặc máy tính bảng
+
+Trên Android, iOS và HarmonyOS, mở **Kết nối gần đây → thẻ thiết bị (…) → Bật máy từ xa**. Điện thoại phải ở cùng mạng Wi-Fi với máy cần đánh thức. Nhập địa chỉ MAC và IPv4 của card mạng trên máy đó, để trống ID trung gian rồi nhấn **Bật máy từ xa**. Giữ ứng dụng ở phía trước trong lúc chờ. Xóa bản ghi kết nối cũng xóa cấu hình này.
+
+Bản này của CrossDesk trên máy tính chưa tự gửi địa chỉ card mạng cho điện thoại và chưa làm máy trung gian cho điện thoại, nên hãy điền địa chỉ thủ công. Muốn đánh thức từ mạng khác, hãy dùng CrossDesk trên máy tính như phần trên. iPhone và iPad cần cho phép truy cập mạng nội bộ, và ứng dụng phải được ký kèm [quyền multicast của Apple](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
+
 <a id="wake-on-lan-system"></a>
 
 ### Cài đặt hệ thống cho Wake-on-LAN
@@ -531,13 +630,17 @@ Cần biết:
 
 Ứng dụng điều khiển native trên iOS, Android và HarmonyOS đều cho phép đổi cách nhập trong menu nổi của phiên.
 
+Kéo nút nổi rồi thả tay, nút sẽ bám vào cạnh gần hơn. Lần kết nối sau, CrossDesk khôi phục cạnh neo, độ cao tương đối và lựa chọn tắt tiếng lần trước.
+
 Khi bật **Chỉ xem**, nếu máy tính từ xa cung cấp vị trí con trỏ, bạn sẽ thấy chuột di chuyển trên màn hình hiện tại. Khi thu phóng hoặc kéo hình ảnh, con trỏ vẫn chỉ vào cùng một nội dung. Muốn nhấp vào nội dung từ xa, hãy tắt **Chỉ xem** trước.
 
 | Muốn làm gì | Thao tác |
 | --- | --- |
+| [Bật máy từ xa](#wake-mobile) | Trong **Kết nối gần đây → thẻ thiết bị (…) → Bật máy từ xa**, nhập hoặc kiểm tra MAC và IPv4 của máy cần đánh thức. |
 | Cập nhật mật khẩu đã lưu trên máy này | Trong **Kết nối gần đây**, mở **Thao tác khác (…)** trên thẻ thiết bị, chọn **Sửa mật khẩu kết nối** hoặc **Sửa mật khẩu màn hình khóa**, nhập mật khẩu mới rồi lưu. Thao tác này không đổi mật khẩu của máy tính từ xa. Trên di động, chỉ hỗ trợ tự mở khóa Windows. Với kết nối trực tiếp bằng tên miền, trước tiên cần kết nối thành công và chọn **Lưu mật khẩu** để xác nhận danh tính thiết bị |
 | Chỉ xem, không gửi thao tác | Nhấn thẻ kết nối gần đây để kết nối. Muốn chỉ xem, chọn **Chỉ xem** trong **Thao tác khác (…)** ở góc trên bên phải thẻ, hoặc bật công tắc **Chỉ xem** trong “Máy tính từ xa” trước khi kết nối. Trong phiên cũng có thể bật / tắt **Chỉ xem** trong menu nổi. Khi bật, CrossDesk nhả các phím và nút đang giữ, đồng thời tạm dừng gửi bàn phím, con trỏ, cảm ứng và điều khiển game. Chụm hai ngón để thu phóng hình ảnh trên máy này, khi đang phóng to có thể kéo bằng hai ngón để xem chi tiết. |
 | Di chuyển chuột hoặc nhấp vào vị trí cụ thể | Chọn **Bàn di chuột** để di chuyển con trỏ như trên touchpad. Chọn **Chạm trực tiếp** để nhấp đúng chỗ bạn chạm, kể cả khi thanh chuột đang hiển thị. |
+| Nhấp vào mép màn hình bằng chuột ngoài trên Android | Khi toàn màn hình, đưa chuột vào hình ảnh từ xa. Sau khi chuột tự được bắt, con trỏ của máy tính hiện ra và bạn có thể nhấn thẳng nút đóng ở trên hay thanh tác vụ ở dưới. Nhấn bóng nổi để mở menu của máy này, nhấn **Ctrl+Alt+Enter** hoặc dùng cử chỉ quay lại để nhả chuột. Nhấn lại phím tắt, hoặc nhấp vào hình ảnh từ xa rồi di chuyển chuột để bắt lại |
 | Nhấp chính xác vào mục tiêu nhỏ | Hiện **Chuột ảo**. Ở chế độ bàn di chuột, trượt một ngón tay trên hình ảnh để đưa mũi tên tới mục tiêu, rồi nhấn nút trái ảo. |
 | Nhấp, kéo và cuộn bằng nút giữa | Chạm nhẹ vào con lăn của chuột ảo để nhấp nút giữa. Giữ con lăn khoảng 350 mili giây rồi di chuyển ngón tay để kéo bằng nút giữa; nhấc ngón tay để kết thúc. Vuốt lên hoặc xuống trực tiếp trên con lăn để cuộn trang |
 | Ghim con trỏ, di chuyển màn hình | Trong menu nổi, bật **Ghim con trỏ**, hoặc bật **Ghim con trỏ chuột ảo** trong **Cài đặt phiên → Điều khiển chuột**. Nhấn **Chuột ảo** để mở bảng nút. Khi thu gọn hoặc mở rộng bảng, hình ảnh giữ nguyên vị trí và mức thu phóng hiện tại. Ban đầu màn hình nằm ở giữa. Khi xoay sang ngang ở mức 1× hoặc thu về 1× trong lúc đang xoay ngang, màn hình được căn giữa lại. Bảng nút nằm ở vùng dưới bên phải, mũi tên nằm phía trên bên trái, bên ngoài bảng. Kéo hình ảnh bằng một ngón để đưa mục tiêu tới đầu mũi tên cố định, rồi nhấn nút trái, nút phải hoặc vuốt con lăn. Ở mức gốc hay khi phóng to đều có thể nhắm tới bốn góc màn hình. |
@@ -555,6 +658,16 @@ Khi bật **Chỉ xem**, nếu máy tính từ xa cung cấp vị trí con trỏ
 
 Ở chế độ bàn di chuột và chạm trực tiếp, chạm một ngón để nhấp chuột trái, chạm hai lần liên tiếp để nhấp đúp, vuốt để di chuyển con trỏ. Khi kéo tệp, nhấn giữ trên mục tiêu, chờ nút trái được giữ rồi mới di chuyển, nhấc ngón tay để thả. Chạm hai ngón một lần để nhấp chuột phải, hoặc nhấn nút phải ảo. Ở chế độ bàn di chuột, nhấp phải diễn ra tại vị trí con trỏ hiện tại; ở chế độ chạm trực tiếp, nhấp phải diễn ra tại điểm giữa hai ngón. Vuốt hai ngón cùng hướng để cuộn ngang hoặc dọc nội dung từ xa, chụm để thu phóng hình ảnh trên máy này. Khi phóng to, dùng ba ngón để di chuyển; ở mức gốc cũng có thể dùng ba ngón để kéo phần bị bàn phím che ra.
 
+**Tự hiện bàn phím khi chạm vào ô nhập**
+
+Trong **Cài đặt phiên → Bàn phím**, bật **Hiện bàn phím khi chạm vào ô nhập**. Mặc định tắt, có thể đặt cho mọi phiên hoặc chỉ riêng một máy tính.
+
+Khi chạm vào ô văn bản sửa được trên máy từ xa, điện thoại hoặc máy tính bảng mở bộ gõ của hệ thống. Nhấn nút chuyển phía trên bàn phím để dùng bàn phím ảo. Chạm ô nhập khác hoặc chỗ trống thì bàn phím vẫn mở. Sau khi bạn tự thu gọn, lần chạm ô nhập kế tiếp mới mở lại.
+
+Máy được điều khiển chạy Windows, macOS và Linux hỏi thông tin trợ năng của ứng dụng trước. Với trình soạn thảo tự vẽ không xác định được, máy được điều khiển tìm con trỏ văn bản nhấp nháy gần chỗ chạm trong hình ảnh sẵn có, tối đa khoảng 2 giây. Việc nhận diện diễn ra trên máy được điều khiển và chỉ trả về kết quả.
+
+Ô mật khẩu đã nhận ra và vùng chỉ đọc không tự mở bàn phím. Chế độ chỉ xem, chế độ chơi game hoặc khi có bàn phím ngoài cũng vậy. Nếu con trỏ không nhấp nháy, ở xa chỗ chạm, hoặc máy được điều khiển dùng bản cũ, hãy tự mở bàn phím từ menu nổi.
+
 **Tùy chỉnh bàn phím ngoài**
 
 Trên điện thoại hoặc máy tính bảng Android, iOS, iPadOS và HarmonyOS, mở **menu nổi → Ánh xạ phím**, chọn phương án hoặc chỉnh từng phím bổ trợ rồi nhấn **Lưu**. Thiết bị di động mặc định dùng phím gốc và thiết lập chỉ ảnh hưởng tới bàn phím ngoài. Bàn phím trên màn hình, thanh phím tắt và nút chơi game cảm ứng giữ nguyên cài đặt riêng.
@@ -569,14 +682,16 @@ Trên Mac, sao chép và dán mặc định dùng Command+C và Command+V. Nếu
 
 Trước tiên, hãy bảo đảm **Cài đặt → Chung → Bảo vệ quyền riêng tư → Đồng bộ clipboard** trên máy tính đã bật. Mỗi lần truyền tối đa 128 KiB văn bản UTF-8.
 
-Trên iOS, iPadOS hoặc Android, mở **menu nổi → Clipboard → Tự động đồng bộ hai chiều văn bản clipboard**. Công tắc mặc định tắt, chỉ áp dụng cho phiên hiện tại và bắt đầu đồng bộ từ lần sao chép tiếp theo.
+Trên iOS, iPadOS, Android và điện thoại, máy tính bảng HarmonyOS, **Tự động đồng bộ hai chiều văn bản clipboard** mặc định bật và bắt đầu từ lần sao chép đầu tiên sau khi kết nối. Bạn có thể tắt trước khi kết nối trong **Cài đặt → Clipboard**, hoặc sau khi kết nối trong **Menu nổi → Clipboard**. Lần kết nối sau dùng lại lựa chọn của bạn.
 
-- **Sao chép từ điện thoại hoặc máy tính bảng sang Windows**: sao chép văn bản trong ứng dụng khác trước. Quay lại CrossDesk, chọn ô nhập đích trong Windows, rồi nhấn `Ctrl+V` hoặc nhấp chuột phải và chọn dán. Nếu iOS hoặc iPadOS hỏi có cho phép dán không, hãy chọn cho phép.
+- **Sao chép từ điện thoại hoặc máy tính bảng sang Windows**: sao chép văn bản trong ứng dụng khác trước. Quay lại CrossDesk, chọn ô nhập đích trong Windows, rồi nhấn `Ctrl+V` hoặc nhấp chuột phải và chọn dán. Nếu iOS hoặc iPadOS hỏi có cho phép dán không, hãy chọn cho phép. Nếu HarmonyOS hỏi quyền đọc clipboard, hãy cho phép.
 - **Sao chép từ Windows sang điện thoại hoặc máy tính bảng**: giữ CrossDesk ở tiền cảnh rồi sao chép văn bản trong Windows. Sau đó chuyển sang ứng dụng trên máy này, nhấn giữ ô nhập và chọn dán.
 
-Đồng bộ sẽ ghi đè clipboard của bên còn lại. Hãy tắt công tắc trước khi sao chép thông tin nhạy cảm như mật khẩu. Khi chạy nền hoặc ở chế độ hình trong hình, CrossDesk không tự đọc hay ghi clipboard của máy này. Khi quay lại tiền cảnh, ứng dụng kiểm tra văn bản mới sao chép trên máy này. Chuyển sang **Chỉ xem** hoặc ngắt kết nối sẽ tắt công tắc.
+Đồng bộ sẽ ghi đè clipboard của bên còn lại. Hãy tắt công tắc trước khi sao chép thông tin nhạy cảm như mật khẩu. Khi chạy nền hoặc ở chế độ hình trong hình, CrossDesk không tự đọc hay ghi clipboard của máy này. Khi quay lại tiền cảnh, ứng dụng kiểm tra văn bản mới sao chép trên máy này. Trong lúc **Chỉ xem**, đồng bộ dừng; khi khôi phục điều khiển, đồng bộ tiếp tục từ lần sao chép kế tiếp theo cài đặt đã lưu.
 
-Để **truyền thủ công**, mở **Clipboard** trong menu nổi, nhập văn bản hoặc nhấn **Dán từ máy này**, rồi nhấn **Gửi văn bản**. Chọn cửa sổ đích rồi nhấn **Dán vào máy từ xa** để nhập. Nhấn **Sao chép vào máy này** để ghi văn bản nhận từ máy từ xa vào clipboard của máy này. Điện thoại và máy tính bảng HarmonyOS dùng cách truyền thủ công.
+Khi điện thoại hoặc máy tính bảng HarmonyOS chưa có quyền đọc clipboard, văn bản của máy này phải gửi thủ công. Văn bản từ xa vẫn tự ghi vào máy này; muốn ngừng, hãy tắt đồng bộ.
+
+Để **truyền thủ công**, mở **Clipboard** trong menu nổi, nhập văn bản hoặc nhấn **Dán từ máy này**, rồi nhấn **Gửi văn bản**. Chọn cửa sổ đích rồi nhấn **Dán vào máy từ xa** để nhập. Nhấn **Sao chép vào máy này** để ghi văn bản nhận từ máy từ xa vào clipboard của máy này.
 
 Trên điện thoại và máy tính bảng Android, iOS / iPadOS và HarmonyOS, mở **Truyền tệp** trong menu nổi.
 
@@ -584,7 +699,7 @@ Trên điện thoại và máy tính bảng Android, iOS / iPadOS và HarmonyOS,
 - **Tệp trên máy từ xa** cho phép duyệt thư mục chính và các ổ đĩa của máy tính. Chạm vào thư mục để mở, chọn các tệp trong cùng một thư mục rồi chạm **Tải xuống**; mỗi lần chọn tối đa 256 tệp. Sau khi tải xong, lưu từng mục trong lịch sử truyền. Trên Android, hãy lưu trước khi ngắt kết nối; trên iOS / iPadOS, bạn cũng có thể chia sẻ tệp từ `Documents/Received`.
 - Ở chế độ chỉ xem, bạn không thể chủ động duyệt hoặc truyền tệp. Nếu máy tính không hỗ trợ duyệt từ xa, trên cửa sổ chính CrossDesk của máy tính, nhấn **Đang được điều khiển**, chọn điện thoại hoặc máy tính bảng, rồi nhấn **Gửi tệp**.
 
-Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, thay đổi về nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh, tốc độ khung hình và chế độ ưu tiên trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
+Trên điện thoại và máy tính bảng iOS, Android và HarmonyOS, mở **Cài đặt → Cài đặt phiên**, chọn một thiết bị gần đây và bật **Dùng cài đặt riêng cho thiết bị** để thiết bị đó bắt đầu với một bản sao của cài đặt chung. Từ đó, trạng thái tắt tiếng, vị trí nút nổi, công tắc đồng bộ clipboard, thiết lập nhập liệu và hình ảnh chỉ áp dụng cho thiết bị này. Tắt công tắc sẽ xóa cài đặt riêng và quay về cài đặt chung. Thay đổi chất lượng hình ảnh, tốc độ khung hình và chế độ ưu tiên trong phiên được lưu lại sau khi máy được điều khiển xác nhận.
 
 **Cài đặt → Vào chế độ hình trong hình khi chuyển ứng dụng** được bật mặc định cho mọi thiết bị từ xa. Tắt nó để ẩn màn hình từ xa khi bạn rời CrossDesk.
 
@@ -647,7 +762,7 @@ Cả hai gói DEB cho Linux đều hỗ trợ tính năng này. Trên máy đư�
 
 1. Trên desktop, kiểm tra CrossDesk đã có ID thiết bị, ghi lại ID và mật khẩu kết nối.
 2. Sau khi khởi động lại hoặc đăng xuất, kết nối bằng ID và mật khẩu kết nối cũ, rồi tự đăng nhập Linux trên màn hình đăng nhập.
-3. Khi đăng nhập thành công hoặc chuyển phiên, kết nối sẽ bị ngắt. Chờ CrossDesk trên desktop tự khởi động, rồi kết nối lại bằng cùng ID.
+3. Đăng nhập tài khoản đã bật tự khởi động cùng hệ thống và vào desktop X11. Hình ảnh dừng một lát; khi CrossDesk trên desktop khởi động xong, kết nối cũ tự khôi phục hình ảnh và điều khiển. Thao tác nhập trong lúc chuyển bị bỏ.
 
 Khi nâng cấp, nếu chỉ có một tài khoản cục bộ thông thường bật tự khởi động của bản cài đặt, trình cài đặt sẽ tự gắn tài khoản đó. Tài khoản chưa bật vẫn giữ trạng thái tắt. Nếu nhiều tài khoản cùng bật tự khởi động, hãy tắt và lưu trong tài khoản bạn chọn, rồi bật lại và cấp quyền. Tài khoản khác không thể ghi đè tài khoản đã gắn. Muốn đổi tài khoản gắn, hãy tắt tự khởi động trong tài khoản cũ trước.
 
@@ -655,7 +770,12 @@ Khi nâng cấp, nếu chỉ có một tài khoản cục bộ thông thường 
 
 - Cần systemd-logind, màn hình đăng nhập X11 của `seat0` trên máy, quyền X11 mà tài khoản màn hình đăng nhập dùng được và XTEST. Trình cài đặt nhận ra LightDM, GDM và SDDM. Desktop của người dùng chọn X11 không có nghĩa màn hình đăng nhập cũng dùng X11.
 - Trước khi đăng nhập, ứng dụng dùng lại ID thiết bị, mật khẩu kết nối và giới hạn thiết bị tin cậy của máy chủ hiện tại. Chỉ hỗ trợ kết nối ID, hình ảnh và điều khiển bàn phím, chuột. Tệp, clipboard, âm thanh, chế độ riêng tư và chế độ chỉ kết nối IP trực tiếp không dùng được. Kết nối không được mở khi việc đổi mật khẩu chưa được xác nhận, khi cần thông tin đăng nhập proxy, hoặc khi lúc khởi động không đọc được cấu hình của người dùng (ví dụ thư mục home được mã hóa).
-- Dịch vụ đăng nhập chạy bằng tài khoản của trình quản lý hiển thị, chỉ lấy cấu hình kết nối hiện tại qua socket cục bộ có giới hạn sau khi màn hình đăng nhập được kích hoạt. Dữ liệu tạm lưu trong `/run` và bị xóa khi dịch vụ thoát. Mật khẩu tài khoản Linux không bao giờ được lưu.
+- Sau khi màn hình đăng nhập kết thúc, dịch vụ nền chờ tối đa 30 giây. Đăng nhập tài khoản khác, vào Wayland, quá thời gian, đăng xuất hoặc chuyển phiên lần nữa đều kết thúc kết nối cũ. Hãy chờ CrossDesk trên desktop trực tuyến rồi kết nối lại.
+- Kết nối tiếp nối từ màn hình đăng nhập hỗ trợ hình ảnh và bàn phím, chuột, có thể ngắt từng cái hoặc tất cả trong danh sách máy điều khiển trên desktop. Trong lúc tiếp quản, máy này vẫn nhận kết nối ID nhưng tạm thời chưa chủ động kết nối tới thiết bị khác bằng ID được. IP trực tiếp đã bật không bị ảnh hưởng. Khi mọi kết nối ID tiếp nối kết thúc, ứng dụng desktop tự trực tuyến bằng ID cũ và khôi phục đầy đủ tính năng.
+- Màn hình đăng nhập không có tùy chọn khóa màn hình. Sau khi vào desktop, nếu đã bật **Khóa màn hình khi ngắt kết nối**, CrossDesk yêu cầu khóa desktop khi máy điều khiển cuối cùng ngắt. Nếu chưa bật, máy điều khiển duy nhất có thể chọn **Khóa máy từ xa** trước khi ngắt. Khi yêu cầu khóa thất bại, kết nối được giữ.
+- Khi vào desktop, danh sách màn hình được làm mới, ưu tiên giữ màn hình đã chọn trước khi đăng nhập theo tên đầu ra XRandR. Màn hình đã cắm trước nhưng chỉ bật sau khi đăng nhập cũng chuyển được. Nếu màn hình hiện tại bị ngắt, ứng dụng chuyển sang màn hình khả dụng đầu tiên; nếu không còn màn hình nào, hình ảnh và nhập liệu tạm dừng tới khi có lại. Màn hình cắm thêm sau khi kết nối có thể cần kết nối lại mới dùng được.
+- Ở màn hình đăng nhập và trong lúc tiếp quản, nhiều máy điều khiển ID dùng chung màn hình hiện tại. Khi chỉ còn một máy điều khiển ID thì có thể chuyển màn hình tiếp.
+- Dịch vụ nền chạy bằng tài khoản đã gắn, giữ danh tính thiết bị và kết nối điều khiển từ xa. Màn hình đăng nhập và desktop tự ghi hình và nhận nhập liệu cho phiên của mình. Tài khoản của trình quản lý hiển thị không nhận được khóa riêng của thiết bị hay mật khẩu kết nối. Dữ liệu tạm lưu trong `/run` và bị xóa khi dịch vụ thoát. Mật khẩu tài khoản Linux không bao giờ được lưu.
 
 **Khi thiết bị đăng nhập ngoại tuyến**
 
@@ -664,7 +784,7 @@ Khi màn hình đăng nhập đang hiện, bạn có thể xem phiên và log qu
 ```bash
 loginctl show-session "$(loginctl show-seat seat0 -p ActiveSession --value)" \
   -p Name -p Class -p Type -p Active -p Remote -p Display
-sudo journalctl -u crossdesk-x11-login@lightdm.service -b
+sudo journalctl -u crossdesk-x11-login@lightdm.service -u 'crossdesk-x11-profile@*.service' -b
 ```
 
 Kiểm tra `Class=greeter`, `Type=x11`, `Active=yes`, `Remote=no`, và `Display` là số hiệu màn hình trên máy (ví dụ `:0`). Hiện chưa hỗ trợ trường hợp không báo số hiệu màn hình, không truy cập được đường dẫn quyền X11 động, màn hình đăng nhập Wayland và màn hình giải mã ổ đĩa trước khi khởi động.
@@ -676,6 +796,36 @@ Quản trị viên đã triển khai thiết bị đăng nhập riêng bằng `s
 Cập nhật cả hai ứng dụng máy tính. Máy Linux được điều khiển phải có sẵn một phiên GNOME cục bộ do GDM quản lý. Chọn **Nhớ mật khẩu** trên máy điều khiển. Kết nối điều khiển ở chế độ thường tới desktop đang khóa sẽ hỏi mật khẩu tài khoản Linux. Chọn **Tự đăng nhập lần sau** để lưu mật khẩu vào kho thông tin xác thực của hệ thống trên máy điều khiển, sau khi GDM xác thực tài khoản và desktop được mở khóa. Mật khẩu đã lưu chỉ áp dụng cho thiết bị và tài khoản đó.
 
 Kết nối chỉ xem và bản xem trước chạy nền trong DeskHub không kích hoạt mở khóa. Bước xác thực bổ sung, chẳng hạn mã dùng một lần, cần hoàn tất trên màn hình đăng nhập của hệ thống. Tự động mở khóa không áp dụng cho lần đăng nhập đầu tiên sau khi khởi động, desktop ảo và các môi trường desktop khác.
+
+<a id="power-management"></a>
+
+## Quản lý nguồn từ xa
+
+Trong **Kết nối gần đây** trên máy tính, nhấn **…** trên thẻ thiết bị, đưa chuột tới **Quản lý nguồn** rồi chọn **Khởi động lại** hoặc **Tắt máy**. Cũng có thể mở quản lý nguồn từ thẻ thiết bị trong DeskHub. Khi chỉ xem thì không khởi động lại hay tắt máy được. Muốn bật máy đang ngủ, xem [Đánh thức máy](#wake-on-lan).
+
+### Thiết lập lần đầu
+
+1. Tại máy được điều khiển, mở **Cài đặt → Chung → Quản lý nguồn → Quản lý**, bật **Cho phép tắt và khởi động lại từ xa** rồi lưu. Công tắc này mặc định tắt và không bật được khi máy đang bị điều khiển từ xa.
+2. Trên máy điều khiển, mở **Quản lý nguồn** của thiết bị đích, chọn **Khởi động lại** hoặc **Tắt máy**. Kiểm tra thiết bị và thao tác, lưu công việc. Trước khi tắt máy, hãy chắc chắn còn cách bật lại.
+3. Khi xác nhận, CrossDesk tự dùng mật khẩu kết nối đã lưu. Nếu chưa lưu, không đọc được hoặc mật khẩu sai, hộp thoại hiện ô nhập. Hãy nhập mật khẩu cố định của cách kết nối tương ứng. Mật khẩu tạm thời không dùng được.
+
+Sau khi bật, ai có mật khẩu kết nối cố định hiện tại đều thực hiện được hai thao tác này. Nếu còn bật **Chỉ cho phép thiết bị đáng tin cậy điều khiển**, máy điều khiển cũng phải là [thiết bị đáng tin cậy](#trusted-devices). Muốn thu hồi quyền, tắt công tắc nguồn hoặc đổi mật khẩu cố định tương ứng.
+
+Ứng dụng tự kiểm tra chữ ký của thiết bị và nhớ danh tính máy đích, không cần sao chép thông tin ghép đôi. Bản ghi IP cũ chưa có danh tính thì hãy kết nối trực tiếp một lần bằng mật khẩu cố định. Khi danh tính thay đổi, hãy xác minh máy đích trước, rồi xóa bản ghi cũ và kết nối lại.
+
+Chế độ ID yêu cầu hai bên trực tuyến trên cùng một signaling server có hỗ trợ chuyển tiếp lệnh nguồn. Chế độ IP hoặc tên miền lập một kết nối mã hóa ngắn qua cổng trực tiếp đã bật, không cần ID. Cả hai đều không cần mở phiên điều khiển trước. Máy đích có thể là desktop Windows, Windows do dịch vụ quản lý và desktop Linux cho phép thao tác nguồn không cần tương tác. macOS chưa làm máy đích được.
+
+Trên bản cài đặt Windows, ứng dụng và dịch vụ nền dùng chung công tắc **Cho phép tắt và khởi động lại từ xa**. Khi đã bật [Tự khởi động cùng hệ thống](#windows-service) và dịch vụ trực tuyến, có thể tắt hoặc khởi động lại cả trước khi đăng nhập Windows. Tắt công tắc rồi lưu thì trước và sau đăng nhập đều không gửi được lệnh mới. Thoát từ khay hệ thống sẽ dừng dịch vụ cho tới khi mở lại CrossDesk hoặc bật máy lần sau.
+
+Hãy cập nhật cả ứng dụng lẫn dịch vụ trên máy được điều khiển. Khi lần đầu dùng chế độ do dịch vụ quản lý, quyền cấp cho riêng ứng dụng trước đó không tự mở rộng ra cả máy, cần bật và lưu lại một lần tại máy.
+
+### Xem kết quả và thao tác hàng loạt
+
+**Hệ thống đã nhận** nghĩa là hệ thống đã chấp nhận yêu cầu. Sau lệnh khởi động lại, máy điều khiển phải thấy thiết bị ngoại tuyến 3 lần liên tiếp, rồi trực tuyến 3 lần liên tiếp và khớp danh tính, mới hiện **Thiết bị đã trực tuyến trở lại**. Gián đoạn mạng cũng có thể gây ra chuỗi trạng thái giống vậy. Muốn kết nối lại, hãy tự bắt đầu kết nối.
+
+Việc theo dõi khởi động lại kéo dài tối đa 3 phút. Nếu thiết bị ngoại tuyến quá ngắn hoặc mạng chập chờn, có thể hiện **Hết thời gian theo dõi**. Khi quá thời gian hoặc chưa rõ kết quả, hãy kiểm tra thiết bị trước khi thử lại. Dừng chờ không rút lại được lệnh đã gửi.
+
+Sau khi chọn nhiều thiết bị trong DeskHub, chọn thao tác trong **Thêm → Quản lý nguồn**. Mỗi lô tối đa 32 máy, gửi cùng lúc tối đa 4 máy, xác nhận có hiệu lực 60 giây. Hãy xem danh sách và lý do bỏ qua. Thao tác hàng loạt cần mật khẩu đã lưu. Đóng cửa sổ khi lô đang chạy sẽ dừng các lệnh chưa gửi.
 
 <a id="windows-service"></a>
 

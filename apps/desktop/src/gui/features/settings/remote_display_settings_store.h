@@ -11,11 +11,13 @@
 #include <map>
 #include <mutex>
 #include <optional>
-#include <set>
 
 #include <remote_action.h>
 
 namespace crossdesk {
+
+// Persisted values also define the order of the control bar menu.
+enum class StreamCursorMode { Local = 0, Remote = 1, Hidden = 2 };
 
 struct ToolbarPreferences {
   bool privacy_screen = false;
@@ -23,20 +25,19 @@ struct ToolbarPreferences {
   bool microphone = false;
   bool fullscreen = false;
   bool lock_remote = false;
+  std::optional<StreamCursorMode> cursor_mode;
 };
 
 class RemoteDisplaySettingsStore {
 public:
   bool Load(const std::filesystem::path &path);
   std::vector<DisplayResolutionPreference> GetResolutions(const std::string &device) const;
+  bool FollowsController(const std::string &device, const std::string &display_key) const;
   bool RememberResolution(const std::string &device,
-                          const DisplayResolutionPreference &preference);
-
-  // "Match my screen" của từng thiết bị, mặc định tắt. Khi bật, độ phân giải đã nhớ không được gửi lúc bắt
-  // đầu phiên: cửa sổ phiên sẽ tự chọn chế độ, gửi cả hai làm màn hình host đổi hai lần.
-  bool MatchesScreen(const std::string &device) const;
-  bool RememberMatchScreen(const std::string &device, bool enabled);
-  std::vector<DisplayResolutionPreference> StartupResolutions(const std::string &device) const;
+                          const DisplayResolutionPreference &preference,
+                          bool follow_controller = false);
+  int GetScale(const std::string &device, const DisplayResolutionInfo &display) const;
+  bool RememberScale(const std::string &device, const DisplayResolutionInfo &display);
 
   std::optional<VideoSettings> GetVideoSettings(const std::string &device) const;
   bool RememberVideoSettings(const std::string &device, const VideoSettings &settings);
@@ -44,21 +45,16 @@ public:
   ToolbarPreferences GetToolbarPreferences(const std::string &device) const;
   bool RememberToolbarSetting(const std::string &device,
                               bool ToolbarPreferences::*setting, bool enabled);
+  bool RememberCursorMode(const std::string &device, StreamCursorMode mode);
 
 private:
-  using Resolutions = std::map<std::string, std::vector<DisplayResolutionPreference>>;
-  using VideoPreferences = std::map<std::string, VideoSettings>;
-  using Devices = std::set<std::string>;
-  using Toolbars = std::map<std::string, ToolbarPreferences>;
-  bool Save(const Resolutions &resolutions, const VideoPreferences &video,
-            const Devices &match_screen, const Toolbars &toolbars) const;
-
+  bool SaveToolbarLocked(const std::string &device, const ToolbarPreferences &saved);
   mutable std::mutex mutex_;
   std::filesystem::path path_;
-  Resolutions resolutions_;
-  VideoPreferences video_;
-  Devices match_screen_;
-  Toolbars toolbars_;
+  std::map<std::string, std::vector<DisplayResolutionPreference>> fixed_resolutions_;
+  std::map<std::string, std::map<std::string, int>> scales_;
+  std::map<std::string, VideoSettings> video_;
+  std::map<std::string, ToolbarPreferences> toolbars_;
 };
 
 } // namespace crossdesk

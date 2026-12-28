@@ -40,6 +40,7 @@ DRIVER = f"{APP}/gui/runtime/test_release_smoke.cpp"
 SMOKE_DEVICES = f"{APP}/gui/runtime/test_release_smoke_devices.cpp"
 GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
 LAN_RUNTIME = f"{APP}/gui/runtime/lan_runtime.cpp"
+RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 LOCAL_CLIPBOARD = f"{APP}/gui/features/clipboard/local_clipboard.h"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
@@ -85,28 +86,22 @@ REQUIRED = [
      r"const bool switched = !can_switch \|\| \(report\.switch_ok && report\.follow_ok\);"),
     (DRIVER, "the controller never asks a host for a mode of a real display",
      r"const bool can_match = OffersSyntheticModes\(\*session\);\s*"
-     r"if \(report\.follow_ok && can_match\) CheckMatchScreen\(\*session, (?:[^\n]*\n)*?"
-     r"[^\n]*displays\.front\(\)\.display_key == release_smoke::SyntheticDisplays::Key\(0\);"),
-    (DRIVER, "the controller passes a host with synthetic modes only after Match my screen worked",
+     r"if \(report\.follow_ok && can_match\) CheckMatchWindow\((?:[^\n]*\n)*?"
+     r"[^\n]*return display && display->display_key == release_smoke::SyntheticDisplays::Key\(0\);"),
+    (DRIVER, "the controller passes a host with synthetic modes only after Match window worked",
      r"const bool matched = !can_match \|\| report\.match_ok;"),
-    (DRIVER, "the controller leaves only after the host followed Match my screen on, off and on again",
-     r"check->Observe\(width, height, same_size\);\s*"
-     r"if \(check->Enabled\(\) != enabled\) release_smoke::WantedMatchScreen\(\) = check->Enabled\(\);\s*"
+    (DRIVER, "the controller leaves only after the host followed its window down, up and down again",
+     r"check->Observe\(width, height, same_size\);\s*release_smoke::FollowsWindow\(\) = true;\s*"
      r"release_smoke::SessionVideoArea\(\) = check->Area\(\);\s*state_\.report\.match_ok = check->Done\(\);"),
-    (DRIVER, "the controller asks for the exact size of its window exactly when the host offers that",
-     r"displays\.front\(\)\.custom_limit\.has_value\(\);\s*\}(?:[^\n]*\n)*?"
-     r"\s*if \(OffersExactSize\(session\)\) check->OfferExact\(\);\s*check->Observe\(width, height, same_size\);"),
-    (DRIVER, "the controller reports whether the last switch ended at the exact size",
-     r"state_\.report\.exact_ok = check->ExactDone\(\);"),
     (DRIVER, "the host passes only after it took back the display of a killed run and of this session",
      r"if \(!report\.recover_ok\) report\.recover_ok = displays\.AtOriginal\(\);\s*"
      r"else if \(connected && displays\.Matched\(\)\) state_\.display_matched = true;(?:[^\n]*\n)*?"
      r"\s*report\.restore_ok = state_\.display_matched && displays\.AtOriginal\(\);(?:[^\n]*\n){1,4}?"
      r"\s*const bool restored = !state_\.display_matched \|\| report\.restore_ok;\s*"
      r"if \(report\.input_ok && report\.clipboard_ok && report\.recover_ok && restored\)\s*Finish\("),
-    (GUI_APPLICATION, "the smoke switches Match my screen through the session window's own callback",
-     r"std::exchange\(release_smoke::WantedMatchScreen\(\), std::nullopt\)\)\s*"
-     r"for \(auto& \[_, view\] : ui_->streams\) view\.window->invoke_save_match_screen\(\*match\);"),
+    (GUI_APPLICATION, "the smoke decides by itself when a session follows the window, not the user's saved choice",
+     r"if \(release_smoke::Active\(\)\)\s*display->follow_enabled = release_smoke::FollowsWindow\(\);\s*"
+     r"else if \(!display->follow_enabled\.has_value\(\)\)"),
     (DRIVER, "the controller checks which display its tab shows, not only the size of the frames",
      r"check->Observe\(session\.selected_display_\.load\(\), width, height, same_size\);"),
     (DRIVER, "the controller reports both halves of the display switch",
@@ -124,6 +119,12 @@ REQUIRED = [
      r"state_\.next_input = now \+ kInputInterval;\s*SendInputScript\(state_\.session_key, report\.input_rounds\);"),
     (DRIVER, "the controller sends the script of the round it counts",
      r"for \(const auto& event : release_smoke::RoundInput\(round\)\) \{"),
+    # Smoke Windows chạy qua SSH, nơi không có desktop người dùng: đợt gộp v1.7.14 làm mất ngoại lệ này và host
+    # không trả màn hình tổng hợp nào nữa.
+    (RESOLUTION_RUNTIME, "the Windows host takes back a synthetic display without a user desktop",
+     r"bool DesktopAllowsModeChange\(\) \{\s*return release_smoke::Active\(\) \|\| IsCurrentSessionUserDesktopActive\(\);"
+     r"(?:[^\n]*\n)*?void GuiRuntime::RestoreHostDisplayResolutions\(bool force\) \{\n(?:(?!\}\n)[^\n]*\n)*?"
+     r"#ifdef _WIN32\n\s*if \(!DesktopAllowsModeChange\(\)\) return;\n#endif\n\s*handled_display_resolution_epoch_ = epoch;"),
     (LOCAL_CLIPBOARD, "the in-memory clipboard is used exactly when a test profile is active",
      r"inline bool InMemory\(\) \{ return platform::TestProfileActive\(\); \}"),
     (BUILD_MACOS, "build_macos.sh runs the release smoke on the packaged app and writes its report",

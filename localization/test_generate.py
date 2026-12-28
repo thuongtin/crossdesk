@@ -161,7 +161,7 @@ class LocalizationTest(unittest.TestCase):
 #include "localization.h"
 int main() {
   using namespace crossdesk::localization;
-  assert(kSystemLanguage == 13);
+  assert(kSystemLanguage == 14);
   assert(kVietnameseLanguage == 12);
   assert(kHebrewLanguage == 11);
   assert(MatchLanguage("vi-VN") == kVietnameseLanguage);
@@ -178,7 +178,9 @@ int main() {
   assert(MatchPreferredLanguages({}) == kVietnameseLanguage);
   assert(MatchPreferredLanguages({"unsupported"}) == kVietnameseLanguage);
   assert(MatchPreferredLanguages({"unsupported", "en-US"}) == 1);
-  assert(detail::ClampLanguageIndex(13) == SystemLanguage());
+  assert(MatchLanguage("ar-EG") == 13);
+  assert(detail::ClampLanguageIndex(kSystemLanguage) == SystemLanguage());
+  assert(detail::ClampLanguageIndex(13) == 13);
   assert(detail::ClampLanguageIndex(12) == 12);
   assert(detail::ClampLanguageIndex(10) == 10);
   assert(detail::ClampLanguageIndex(-1) == 12);
@@ -189,7 +191,8 @@ int main() {
   assert(!Literal("连接", 10).empty() && Literal("连接", 10) != "Kết nối");
   assert(Literal("unknown", 12).empty());
   assert(GetSupportedLanguages().size() == static_cast<size_t>(kSystemLanguage));
-  assert(GetSupportedLanguages().back().display_name == "Tiếng Việt");
+  assert(SupportedLanguage(kVietnameseLanguage).display_name == "Tiếng Việt");
+  assert(SupportedLanguage(13).code == "ar");
   assert(SupportedLanguage(kVietnameseLanguage).code == "vi");
   assert(SupportedLanguage(-1).code == "vi");
   assert(SupportedLanguage(100).code == "vi");

@@ -1,0 +1,254 @@
+import { ScrollView } from "std-widgets.slint";
+import { GalleryStrings } from "device_strings.slint";
+import { SurfaceSeparator } from "ui_surface.slint";
+import { PostcardButton } from "postcard_button.slint";
+import { PostcardInput } from "postcard_fields.slint";
+import { PostcardSwitch } from "postcard_toggles.slint";
+import { SettingsDialog } from "settings_controls.slint";
+import { Palette, Border, Space, ControlSize, Type } from "design_tokens.slint";
+
+// Khởi động lại và tắt máy từ xa. Đánh thức máy là chức năng riêng của bản này, nằm ở
+// wake_dialog.slint; hai hộp thoại không dùng chung trạng thái.
+export global PowerUi {
+    in-out property <bool> available;
+    in-out property <[string]> batch-names;
+    in-out property <[int]> batch-status;
+    in-out property <int> batch-count;
+    in-out property <bool> running;
+    // "batch" | "review" | "results" | "settings" | "home" | "confirm" | "progress"
+    in-out property <string> page;
+    in-out property <bool> can-host;
+    in-out property <bool> can-send;
+    in-out property <bool> can-cancel;
+    in-out property <bool> watching;
+    in-out property <bool> master;
+    in-out property <bool> shared-power;
+    in-out property <bool> saved-master;
+    in-out property <bool> trusted-only;
+    in-out property <bool> needs-pin;
+    in-out property <bool> has-saved;
+    in-out property <bool> restart;
+    in-out property <string> credential;
+    in-out property <string> endpoint;
+    in-out property <int> observation;
+    in-out property <bool> opened;
+    in-out property <string> device;
+    in-out property <string> name;
+    in-out property <int> feedback;
+    callback power-disabled-reason(string) -> string;
+    callback action(string, string);
+
+    public function choose-device-action(id: string, choice: string) {
+        if !self.opened { self.action("open", id); }
+        // Khi thao tác đang chạy, "open" mở trang tiến độ thay vì trang chọn.
+        if !self.opened || self.device != id || self.page != "home" { return; }
+        if self.can-send && (choice == "reboot" || choice == "shutdown") {
+            self.action(choice, "");
+        }
+    }
+}
+
+component PowerButton inherits PostcardButton {
+    focus-on-click: false;
+    width: min(400px, max(112px, self.content-width));
+    height: ControlSize.regular;
+}
+
+component PowerLabel inherits Text {
+    color: Palette.text;
+    font-size: Type.control;
+    wrap: word-wrap;
+    vertical-stretch: 0;
+}
+
+component PowerDevice inherits Rectangle {
+    private property <bool> named: PowerUi.name != "" && PowerUi.name != PowerUi.device && PowerUi.name != PowerUi.endpoint;
+    private property <bool> stacked: self.named && name.preferred-width + Space.md + endpoint.preferred-width > self.width;
+    height: endpoint.y + endpoint.height;
+    name := PowerLabel {
+        visible: root.named;
+        x: 0px; y: 0px; width: parent.width; height: self.preferred-height;
+        text: PowerUi.name; font-weight: Type.semibold; wrap: no-wrap; overflow: elide;
+    }
+    endpoint := PowerLabel {
+        x: root.named && !root.stacked ? parent.width - self.width : 0px;
+        y: root.stacked ? name.height + Space.xs : 0px;
+        width: min(self.preferred-width, parent.width); height: self.preferred-height;
+        text: PowerUi.endpoint;
+        color: root.named ? Palette.text-muted : Palette.text;
+        font-weight: root.named ? Type.regular : Type.semibold;
+    }
+}
+
+export component PowerDialog inherits Rectangle {
+    background: Palette.scrim;
+    private property <bool> single-action: PowerUi.page == "confirm" || PowerUi.page == "progress";
+    private property <bool> failed: (PowerUi.feedback >= 328 && PowerUi.feedback <= 332)
+        || PowerUi.feedback == 317 || PowerUi.feedback == 344 || (PowerUi.feedback >= 346 && PowerUi.feedback <= 348);
+    TouchArea { scroll-event(event) => { accept } }
+    // Giữ nguyên bề rộng khi chuyển từ bước nhập mật khẩu sang bước theo dõi kết quả.
+    warning-metrics := PowerLabel {
+        visible: false; wrap: no-wrap;
+        text: GalleryStrings.texts[PowerUi.restart ? 321 : 320];
+    }
+    SettingsDialog {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        private property <length> action-width: clamp(warning-metrics.preferred-width + 2 * content.x + 4px, 320px, 380px);
+        width: min(root.single-action ? self.action-width : 460px, parent.width - Space.xxl);
+        height: min(content.y + content.preferred-height + Space.xxl, parent.height - Space.lg);
+        title: GalleryStrings.texts[root.single-action ? (PowerUi.restart ? 314 : 315) : 313];
+        show-close-button: !root.single-action;
+        close-label: GalleryStrings.texts[50];
+        close => { PowerUi.action("cancel", ""); }
+        content := VerticalLayout {
+            x: Space.xxl; y: parent.content-top;
+            width: parent.width - 2 * self.x; height: self.preferred-height;
+            spacing: Space.md;
+            if PowerUi.page == "batch": VerticalLayout {
+                spacing: Space.md;
+                PowerLabel { text: GalleryStrings.texts[156] + PowerUi.batch-names.length + GalleryStrings.texts[52]; }
+                HorizontalLayout {
+                    spacing: Space.sm;
+                    private property <length> button-width: (self.width - self.spacing) / 2;
+                    PowerButton {
+                        width: parent.button-width;
+                        text: GalleryStrings.texts[314]; enabled: PowerUi.batch-names.length <= 32;
+                        clicked => { PowerUi.action("batch-reboot", ""); }
+                    }
+                    PowerButton {
+                        width: parent.button-width;
+                        text: GalleryStrings.texts[315]; destructive: true; enabled: PowerUi.batch-names.length <= 32;
+                        clicked => { PowerUi.action("batch-shutdown", ""); }
+                    }
+                }
+            }
+            if PowerUi.page == "review" || PowerUi.page == "results": VerticalLayout {
+                spacing: Space.sm;
+                PowerLabel {
+                    text: GalleryStrings.texts[PowerUi.restart ? 314 : 315] + "   " + PowerUi.batch-count + " / " + PowerUi.batch-names.length;
+                    font-weight: Type.semibold;
+                }
+                if PowerUi.page == "review": PowerLabel {
+                    text: GalleryStrings.texts[PowerUi.restart ? 321 : 320];
+                    color: Palette.danger;
+                }
+                ScrollView {
+                    height: min(226px, PowerUi.batch-names.length * 46px + 6px);
+                    VerticalLayout {
+                        spacing: Space.sm;
+                        for name[index] in PowerUi.batch-names: VerticalLayout {
+                            spacing: Space.xxs;
+                            PowerLabel { text: name; font-weight: Type.semibold; overflow: elide; wrap: no-wrap; }
+                            PowerLabel {
+                                text: (PowerUi.page == "review" && PowerUi.batch-status[index] != 355 ? GalleryStrings.texts[354] + " · " : "")
+                                    + GalleryStrings.texts[PowerUi.batch-status[index]];
+                                color: Palette.text-muted; font-size: Type.body;
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    if PowerUi.page == "review": PowerButton {
+                        text: GalleryStrings.texts[340] + "  ·  " + GalleryStrings.texts[PowerUi.restart ? 314 : 315] + "  " + PowerUi.batch-count;
+                        destructive: true;
+                        enabled: PowerUi.batch-count > 0;
+                        clicked => { PowerUi.action("batch-start", ""); }
+                    }
+                    if PowerUi.page == "results" && PowerUi.running: PowerButton {
+                        text: GalleryStrings.texts[351];
+                        clicked => { PowerUi.action("batch-stop", ""); }
+                    }
+                }
+            }
+            if PowerUi.page == "settings" && PowerUi.can-host: VerticalLayout {
+                spacing: Space.sm;
+                HorizontalLayout {
+                    spacing: Space.md;
+                    PowerLabel {
+                        text: GalleryStrings.texts[337];
+                        font-size: Type.emphasis; font-weight: Type.semibold;
+                        horizontal-stretch: 1; vertical-alignment: center;
+                    }
+                    PostcardSwitch { checked <=> PowerUi.master; label: GalleryStrings.texts[337]; }
+                }
+                PowerLabel { text: GalleryStrings.texts[PowerUi.trusted-only ? 318 : 316]; color: Palette.text-muted; }
+                if PowerUi.shared-power: PowerLabel { text: GalleryStrings.texts[356]; color: Palette.text-muted; }
+            }
+            if PowerUi.page == "settings" && !PowerUi.can-host: PowerLabel { text: GalleryStrings.texts[332]; }
+            if PowerUi.device != "": PowerDevice { }
+            if PowerUi.device != "" && PowerUi.page == "home": VerticalLayout {
+                spacing: Space.md;
+                if !PowerUi.can-send && PowerUi.feedback != 317: PowerLabel {
+                    text: GalleryStrings.texts[PowerUi.needs-pin ? 319 : 332]; color: Palette.text-muted;
+                }
+                HorizontalLayout {
+                    spacing: Space.sm;
+                    private property <length> button-width: (self.width - self.spacing) / 2;
+                    PowerButton {
+                        width: parent.button-width;
+                        text: GalleryStrings.texts[314]; enabled: PowerUi.can-send;
+                        clicked => { PowerUi.choose-device-action(PowerUi.device, "reboot"); }
+                    }
+                    PowerButton {
+                        width: parent.button-width;
+                        text: GalleryStrings.texts[315]; destructive: true; enabled: PowerUi.can-send;
+                        clicked => { PowerUi.choose-device-action(PowerUi.device, "shutdown"); }
+                    }
+                }
+            }
+            if PowerUi.device != "" && PowerUi.page == "confirm": VerticalLayout {
+                spacing: Space.md;
+                PowerLabel { text: warning-metrics.text; color: Palette.danger; }
+                if !PowerUi.has-saved: PostcardInput {
+                    text <=> PowerUi.credential; input-type: InputType.password;
+                    placeholder-text: GalleryStrings.texts[357];
+                }
+            }
+            if PowerUi.feedback > 0: PowerLabel {
+                text: GalleryStrings.texts[PowerUi.feedback];
+                color: root.failed ? Palette.danger : Palette.accent-text;
+            }
+            if PowerUi.page == "settings" && PowerUi.can-host: VerticalLayout {
+                spacing: Space.lg;
+                SurfaceSeparator { height: Border.thin; outline-color: Palette.divider; }
+                HorizontalLayout {
+                    spacing: Space.sm; alignment: end;
+                    PowerButton {
+                        text: GalleryStrings.texts[33];
+                        clicked => { PowerUi.action("cancel", ""); }
+                    }
+                    PowerButton {
+                        text: GalleryStrings.texts[34]; primary: true;
+                        enabled: PowerUi.master != PowerUi.saved-master;
+                        clicked => { PowerUi.action("apply", ""); }
+                    }
+                }
+            }
+            if PowerUi.page == "confirm": HorizontalLayout {
+                spacing: Space.sm; alignment: end;
+                PowerButton {
+                    text: GalleryStrings.texts[33];
+                    clicked => { PowerUi.action("cancel", ""); }
+                }
+                PowerButton {
+                    text: GalleryStrings.texts[340]; destructive: true;
+                    enabled: PowerUi.has-saved || PowerUi.credential != "";
+                    clicked => { PowerUi.action("submit", ""); }
+                }
+            }
+            if PowerUi.page == "progress" && PowerUi.observation > 0: PowerLabel {
+                text: GalleryStrings.texts[PowerUi.observation];
+            }
+            if PowerUi.page == "progress": HorizontalLayout {
+                spacing: Space.sm; alignment: end;
+                if PowerUi.can-cancel || PowerUi.watching: PowerButton {
+                    text: GalleryStrings.texts[PowerUi.watching ? 336 : 33];
+                    clicked => { PowerUi.action("stop", ""); }
+                }
+                PowerButton { text: GalleryStrings.texts[50]; clicked => { PowerUi.action("cancel", ""); } }
+            }
+        }
+    }
+}

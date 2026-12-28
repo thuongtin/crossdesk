@@ -57,7 +57,7 @@ scp "${SSH_OPTS[@]}" -P "$PORT" -r "$HOST:$REMOTE_ROOT_SCP/out/$VERSION" "$STAGI
 
 INSTALLER="$(asset_name windows "$VERSION")"
 [[ -s "$STAGING/$VERSION/$INSTALLER" ]] || die "Windows build did not produce $INSTALLER"
-# Bản sao gate gồm cả thư mục con usbmmidd_v2 nên phải xoá và chép cả cây.
+# Bản sao gate gồm cả thư mục con vdd nên phải xoá và chép cả cây.
 rm -rf "$DIST_DIR/gate/windows"
 mkdir -p "$DIST_DIR/gate/windows" "$DIST_DIR/gate/build-identity"
 cp -R "$STAGING/$VERSION/gate/." "$DIST_DIR/gate/windows/"

@@ -7,8 +7,8 @@
 // Controller: nối LAN, gửi từng vòng input mẫu và text clipboard theo chu kỳ, đếm khung hình
 // liền nhau đã giải mã; đủ khung đúng kích thước thì thu nhỏ rồi phóng lại vùng hình để kiểm luồng
 // nhỏ theo cửa sổ, rồi bấm tab màn hình 2 và giả một viewer khác đưa host về màn hình 1 để kiểm việc
-// đổi màn hình giữa phiên. Sau đó bật, tắt rồi bật lại "Match my screen" và rời đi khi màn hình của host
-// đang bị đổi; host chỉ đạt khi đã trả màn hình về chế độ gốc. Đạt khi xong các bước đó và nhận được câu
+// đổi màn hình giữa phiên. Sau đó bật "Match window", thu nhỏ, phóng to rồi thu nhỏ lại cửa sổ và rời đi khi
+// màn hình của host đang bị đổi; host chỉ đạt khi đã trả màn hình về chế độ gốc. Đạt khi xong các bước đó và nhận được câu
 // trả lời clipboard. Khi hồ sơ có vết gõ (test_release_smoke_typing.h), controller phát hết vết qua hàng đợi
 // của lớp bắt phím rồi mới gửi vòng input đầu, và host ghi lại phím cùng chữ nhận được để script dựng lại văn bản.
 //
@@ -307,7 +307,7 @@ class TestReleaseSmoke::Driver {
     if (report.resize_ok && can_switch) CheckDisplaySwitch(*session, video.width, video.height, video.same_size);
     const bool switched = !can_switch || (report.switch_ok && report.follow_ok);
     const bool can_match = OffersSyntheticModes(*session);
-    if (report.follow_ok && can_match) CheckMatchScreen(*session, video.width, video.height, video.same_size);
+    if (report.follow_ok && can_match) CheckMatchWindow(video.width, video.height, video.same_size);
     const bool matched = !can_match || report.match_ok;
 
     if (report.frames_ok && report.resize_ok && switched && matched && report.clipboard_ok) Finish(now, "passed", "");
@@ -318,32 +318,21 @@ class TestReleaseSmoke::Driver {
     return session.display_info_list_.size() > 1;
   }
 
-  // Host smoke bản cũ quảng bá chế độ của màn hình THẬT trên máy build: chỉ bật "Match my screen" khi khoá
+  // Host smoke bản cũ quảng bá chế độ của màn hình THẬT trên máy build: chỉ bật "Match window" khi khoá
   // màn hình đúng là của màn hình tổng hợp, nếu không lượt chạy sẽ đổi độ phân giải của chủ máy.
   static bool OffersSyntheticModes(gui_detail::RemoteSession& session) {
     std::lock_guard lock(session.display_resolution_mutex_);
-    const auto& displays = session.display_resolution_.displays;
-    return !displays.empty() && displays.front().display_key == release_smoke::SyntheticDisplays::Key(0);
+    const auto* display = session.display_resolution_.Find(0);
+    return display && display->display_key == release_smoke::SyntheticDisplays::Key(0);
   }
 
-  // Chỉ gọi sau OffersSyntheticModes, nên màn hình đầu chắc chắn có.
-  static bool OffersExactSize(gui_detail::RemoteSession& session) {
-    std::lock_guard lock(session.display_resolution_mutex_);
-    const auto& displays = session.display_resolution_.displays;
-    return !displays.empty() && displays.front().custom_limit.has_value();
-  }
-
-  void CheckMatchScreen(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {
+  void CheckMatchWindow(int width, int height, std::uint64_t same_size) {
     auto& check = state_.match;
-    const bool started = check.has_value();
-    if (!started) check.emplace(config_.width, config_.height);
-    const bool enabled = started && check->Enabled();
-    if (OffersExactSize(session)) check->OfferExact();
+    if (!check) check.emplace(config_.width, config_.height);
     check->Observe(width, height, same_size);
-    if (check->Enabled() != enabled) release_smoke::WantedMatchScreen() = check->Enabled();
+    release_smoke::FollowsWindow() = true;
     release_smoke::SessionVideoArea() = check->Area();
     state_.report.match_ok = check->Done();
-    state_.report.exact_ok = check->ExactDone();
   }
 
   void CheckDisplaySwitch(gui_detail::RemoteSession& session, int width, int height, std::uint64_t same_size) {

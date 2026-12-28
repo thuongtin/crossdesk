@@ -24,11 +24,13 @@ Thành viên, nhóm, thứ tự và bố cục cửa sổ được giữ. Sau kh
 
 ## Tiếp quản và nhả điều khiển
 
-Sau khi phóng to hình, nhấn **Tiếp quản điều khiển** thì bàn phím, chuột mới gửi đến máy từ xa. Khi điều khiển một máy, chuyển sang ứng dụng khác sẽ nhả các phím và nút chuột đang giữ trên máy từ xa; quay lại DeskHub để tiếp tục điều khiển. Nhấn **Nhả điều khiển**, nhấn **Ctrl / ⌘ + Shift + Esc** hoặc chuyển thiết bị để kết thúc tiếp quản.
+Sau khi phóng to hình, nhấn **Tiếp quản điều khiển** thì bàn phím, chuột mới gửi đến máy từ xa. Khi điều khiển một máy, chuyển sang ứng dụng khác sẽ nhả các phím và nút chuột đang giữ trên máy từ xa; quay lại DeskHub để tiếp tục điều khiển. Nhấn **Nhả điều khiển**, nhấn **Ctrl / ⌘ + Shift + Esc** (mặc định) hoặc chuyển thiết bị để kết thúc tiếp quản. Có thể đổi hoặc tắt riêng phím tắt nhả điều khiển trong **Cài đặt → Phím tắt → DeskHub**.
 
 Khi cả hai máy đều bật đồng bộ clipboard, hãy tiếp quản một thiết bị, sao chép tệp hoặc thư mục trong trình quản lý tệp của máy này, quay lại DeskHub rồi nhấn **Ctrl + V** (trong Finder trên macOS dùng **⌘ + V**) tại thư mục đích trên máy từ xa. Việc truyền chỉ bắt đầu khi dán. Xem trước chỉ đọc và điều khiển nhóm không nhận tệp sao chép từ máy này. Để gửi cho nhiều thiết bị, hãy dùng tính năng gửi tệp hàng loạt bên dưới.
 
-Khi cần đầy đủ công cụ như chuyển màn hình, chế độ riêng tư, truyền tệp, bạn có thể mở cửa sổ phiên riêng của thiết bị đã kết nối từ “Kết nối gần đây” ở cửa sổ chính. Đóng cửa sổ riêng đó không ngắt kết nối vẫn được DeskHub dùng.
+Muốn chỉ truyền tệp, đưa chuột lên thẻ thiết bị rồi nhấn biểu tượng thư mục. Nếu chưa kết nối, sau khi xác thực xong cửa sổ tệp hai khung mở trực tiếp, không truyền hình ảnh và âm thanh. Nếu đã kết nối, thiết lập xem trước và âm thanh hiện tại được giữ. Đóng DeskHub không làm gián đoạn phiên truyền tệp độc lập.
+
+Khi cần đầy đủ công cụ như chuyển màn hình, chế độ riêng tư, bạn có thể mở cửa sổ phiên riêng của thiết bị đã kết nối từ “Kết nối gần đây” ở cửa sổ chính. Đóng cửa sổ riêng đó không ngắt kết nối vẫn được DeskHub dùng.
 
 ## Phạm vi thao tác điều khiển nhóm
 
@@ -66,7 +68,9 @@ Máy được điều khiển hỗ trợ tính năng tương ứng tạm dừng 
 
 **Trạng thái mạng** phía dưới hiện trực tiếp / relay, mã hóa, tốc độ gửi nhận, độ trễ hình ảnh, tỷ lệ mất gói, độ phân giải và tốc độ khung hình của mọi thiết bị đã kết nối. Danh sách không bị giới hạn bởi nhóm và trang hiện tại. “—” nghĩa là tạm chưa có dữ liệu hợp lệ, không nhất thiết là lỗi kết nối.
 
-**Đóng DeskHub sẽ ngắt mọi kết nối thiết bị từ xa và đóng cửa sổ phiên riêng dùng chung kết nối.** Nếu chỉ tạm không xem hình ảnh, hãy thu nhỏ cửa sổ.
+**Khi đóng DeskHub, các cửa sổ điều khiển từ xa riêng đang mở vẫn giữ kết nối, kể cả khi đã thu nhỏ.** Thiết bị chỉ dùng trong DeskHub đều bị ngắt kết nối. Muốn giữ mọi kết nối, hãy thu nhỏ DeskHub.
+
+Phiên được giữ lại trở về thiết lập hình ảnh của điều khiển từ xa thông thường, không còn chia sẻ băng thông video với DeskHub. Nếu cửa sổ riêng bị tự động tắt tiếng khi mở DeskHub, âm thanh được khôi phục khi đóng DeskHub. Phiên mà bạn đã tự chỉnh âm thanh trong lúc đó giữ lựa chọn mới nhất.
 
 ## Triển khai truyền tải và giao diện
 

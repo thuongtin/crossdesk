@@ -4,7 +4,7 @@
 
 ## Biên dịch và cài đặt
 
-Cần Git, Xmake >= 3.1.1, trình biên dịch C++17, header/thư viện liên kết zlib hệ thống và công cụ hệ thống dùng khi biên dịch gói MiniRTC. macOS SDK đã có zlib; Linux cần gói phát triển tương ứng (như zlib1g-dev); Windows dùng Visual Studio C++ Build Tools, Xmake lấy zlib và liên kết tĩnh, runtime dùng MT. Phụ thuộc cần truy cập được kho gói Xmake. Linux dùng GCC/Clang; macOS dùng Xcode Command Line Tools. Không cần cài Slint, SDL, X11, PulseAudio hay SDK ghi màn hình.
+Cần Git, Xmake >= 3.1.1, trình biên dịch hỗ trợ C++20, header/thư viện liên kết zlib hệ thống và công cụ hệ thống dùng khi biên dịch gói MiniRTC. macOS SDK đã có zlib; Linux cần gói phát triển tương ứng (như zlib1g-dev); Windows dùng Visual Studio C++ Build Tools, Xmake lấy zlib và liên kết tĩnh, runtime dùng MT. Phụ thuộc cần truy cập được kho gói Xmake. Linux dùng GCC/Clang; macOS dùng Xcode Command Line Tools. Không cần cài Slint, SDL, X11, PulseAudio hay SDK ghi màn hình.
 
 Clone mã nguồn trước; nếu đã có kho, chạy chuẩn bị phụ thuộc và biên dịch từ gốc:
 

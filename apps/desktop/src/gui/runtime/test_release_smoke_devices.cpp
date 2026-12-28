@@ -262,9 +262,9 @@ int& PickedDisplayTab() {
   return tab;
 }
 
-std::optional<bool>& WantedMatchScreen() {
-  static std::optional<bool> wanted;
-  return wanted;
+bool& FollowsWindow() {
+  static bool follows = false;
+  return follows;
 }
 
 SyntheticDisplays& DisplayModes() {

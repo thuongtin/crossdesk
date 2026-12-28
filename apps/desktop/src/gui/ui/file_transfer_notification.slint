@@ -60,21 +60,28 @@ export component FileTransferNotification inherits Window {
             x: 16px; y: 40px; width: parent.width - 32px; height: 1px;
             outline-color: Palette.divider;
         }
-        Text {
-            x: 16px; y: 47px; width: parent.width - 32px; height: 18px;
-            text: root.entry.name; color: Palette.text;
-            font-size: Type.body; vertical-alignment: center; overflow: elide;
+        HorizontalLayout {
+            x: 16px; y: 47px; width: parent.width - 32px; height: 18px; spacing: Space.sm;
+            Text {
+                text: root.entry.name; color: Palette.text; horizontal-stretch: 1;
+                font-size: Type.body; vertical-alignment: center; overflow: elide;
+            }
+            if root.transferring || root.completed: Text {
+                text: round(root.entry.progress * 100) + "%";
+                color: Palette.icon-muted; font-size: Type.small;
+                horizontal-alignment: right; vertical-alignment: center;
+            }
         }
         HorizontalLayout {
             x: 16px; y: 68px; width: parent.width - 32px; height: 16px; spacing: Space.sm;
             Text {
-                text: root.entry.status;
+                text: root.entry.status; horizontal-stretch: 1;
                 color: root.failed ? Palette.danger : root.completed ? Palette.success
                     : root.transferring ? Palette.accent : Palette.icon-muted;
                 font-size: Type.small; vertical-alignment: center; overflow: elide;
             }
-            Text {
-                text: root.transferring ? round(root.entry.progress * 100) + "%  " + root.entry.speed : root.completed ? "100%" : "";
+            if root.entry.speed != "": Text {
+                text: root.entry.speed + "  ·  " + root.entry.remaining-time;
                 color: Palette.icon-muted; font-size: Type.small;
                 horizontal-alignment: right; vertical-alignment: center;
             }

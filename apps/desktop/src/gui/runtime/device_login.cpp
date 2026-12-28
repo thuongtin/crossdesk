@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+
+#include <power_protocol.h>
 #include <cstring>
 #include <utility>
 
@@ -51,7 +53,7 @@ std::optional<nlohmann::json> DeviceLogin::Rejected(const std::string& id) {
 }
 
 int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json& message,
-    const TrustedDevices* identity, char* response, size_t capacity) {
+    const TrustedDevices* identity, char* response, size_t capacity, bool power_endpoint) {
   auto output = [&](const nlohmann::json& reply) {
     const auto text = reply.dump();
     if (text.empty() || text.size() > capacity) return -1;
@@ -64,6 +66,7 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     replacing_ = false;
     replaced_identity_ = false;
     login_rejected_ = false;
+    power_instance_.clear();
     password_.clear();
     request_ = message;
     if (!identity) return -1;  // Never fall back when local key storage fails.
@@ -74,6 +77,8 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     request_["user_id"] = login.substr(0, at);
     if (at != std::string::npos) password_ = login.substr(at + 1);
     request_["device_key"] = {{"version", 1}, {"public_key", identity->PublicKey()}};
+    request_.erase("power_v");
+    if (power_endpoint && login.rfind("C-", 0) != 0) request_["power_v"] = 1;
     request_.erase("reconnect_token");
     request_.erase("reconnect_version");
     phase_ = Phase::AwaitingChallenge;
@@ -85,9 +90,6 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     if (!identity || phase_ != Phase::AwaitingChallenge || message.at("device_key_version") != 1 ||
         message.at("user_id") != request_.at("user_id")) return -1;
     const auto nonce = message.at("nonce").get<std::string>();
-    if (nonce.size() != 64 || !std::all_of(nonce.begin(), nonce.end(),
-        [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }))
-      return -1;
     const auto id = request_.at("user_id").get<std::string>();
     auto reply = request_;
     used_password_ = message.at("password_required").get<bool>();
@@ -106,10 +108,10 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
       }
       reply["user_id"] = id + "@" + password_;
     }
-    const auto transcript = nlohmann::json::array(
-        {"crossdesk.device-login.v1", id, identity->PublicKey(), nonce}).dump();
+    const auto signature = identity->SignLogin(id, nonce);
+    if (signature.empty()) return -1;
     reply["device_key"]["nonce"] = nonce;
-    reply["device_key"]["signature"] = identity->Sign(transcript);
+    reply["device_key"]["signature"] = signature;
     phase_ = Phase::AwaitingResult;
     password_.clear();
     return output(reply);
@@ -125,6 +127,9 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
         replaced_identity_ = true;
         LOG_INFO("Registered a replacement device ID");
       }
+      if (request_.contains("power_v") && power::Version(message, "power_v") &&
+          power::Hex(power::Field(message, "power_instance")))
+        power_instance_ = message.at("power_instance");
       recovery_ = Recovery::Idle;
     } else if (phase_ == Phase::AwaitingResult && used_password_ &&
                message.value("error_code", "") == "AUTHENTICATION_FAILED") {

@@ -1,3 +1,4 @@
+import { PowerDialog, PowerUi } from "power_dialog.slint";
 import { LinuxTitlebar, LinuxTitlebarStyle } from "linux_titlebar.slint";
 import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
 import { TrustedDevicesDialog, TrustedDeviceEntry, TrustStrings } from "trusted_devices.slint";
@@ -17,6 +18,7 @@ import { DeviceGroupDialog, DeviceGroupOption } from "device_group_dialog.slint"
 import { GalleryView, GalleryTile, GalleryRecentDevice, GalleryActionDevice } from "gallery_view.slint";
 import { GalleryNetworkDialog, GalleryNetworkDevice } from "gallery_network_dialog.slint";
 import { SettingsDialog, SettingsSelect, SettingsGroup, SettingsRow, SettingsToggleRow, SettingsHintArea, SettingsHintToggleRow } from "settings_controls.slint";
+import { ShortcutBinding, ShortcutSettings } from "shortcut_settings.slint";
 import { GallerySettings } from "gallery_settings.slint";
 import { TemporaryPasswordDialog } from "temporary_password_dialog.slint";
 import { GroupFilter } from "group_filter.slint";
@@ -39,6 +41,8 @@ export struct RecentConnection {
     lan: bool,
     endpoint: string,
     connected: bool,
+    files-only: bool,
+    view-only: bool,
     incoming: bool,
     source: string,
     last-connected: string,
@@ -63,7 +67,6 @@ enum CopyTarget { address, password }
 // Nút đôi ở chân thẻ gần đây theo kiểu Postcard: góc vuông, ô "Chỉ xem" nền nhạt chữ
 // màu nhấn, ô kết nối dùng nền màu nhấn như nút kết nối một ô trước đây.
 component RecentActionSegment inherits PostcardButton {
-    in property <bool> leading;
     // Ô "Chỉ xem" là nút soft nền field; ô kết nối/ngắt giữ nền đặc màu nhấn hoặc đỏ.
     soft: !self.primary && !self.destructive;
     icon-size: Type.body;
@@ -154,7 +157,6 @@ export global UiStrings {
     in-out property <string> slint-backend-hint;
     in-out property <string> desktop-rate-control-hint: "Prefer low-load encoding for new desktop connections when supported. Existing connections keep their settings.";
     in-out property <string> desktop-rate-control: "Low-load encoding";
-    in-out property <string> use-remote-cursor: "Use remote cursor";
     in-out property <string> clipboard-sync: "Clipboard sync";
     in-out property <string> clipboard-sync-hint: "Allow two-way sync of copied text and files. Use the toolbar to turn it off for individual devices.";
     in-out property <string> pause-video-when-minimized: "Pause video when minimized";
@@ -191,6 +193,7 @@ export global UiStrings {
     in-out property <string> auto-install-updates: "Install updates when idle";
     in-out property <string> auto-install-updates-hint;
     in-out property <string> save-remote-previews: "Save remote screen previews";
+    in-out property <string> confirm-file-transfer-close: "Confirm before closing standalone file transfers";
     in-out property <string> unknown-platform: "Unknown platform";
     in-out property <string> privacy-local-unlock: "Allow privacy screen unlock while controlled";
     in-out property <string> auto-virtual-display: "Create a virtual display when no monitor is connected";
@@ -198,6 +201,8 @@ export global UiStrings {
     in-out property <string> mute-local-audio: "Sound on controller only";
     in-out property <string> capture-all-audio-outputs: "Capture all audio outputs";
     in-out property <string> capture-all-audio-outputs-hint;
+    in-out property <string> auto-switch-microphone-input;
+    in-out property <string> auto-switch-microphone-input-hint;
     in-out property <string> privacy-on-connect: "Privacy screen on connect";
     in-out property <string> lock-on-disconnect: "Lock screen on disconnect";
     in-out property <string> file-save-path: "File save path";
@@ -504,6 +509,7 @@ export component MainWindow inherits Window {
     public function reset-gallery-transient() { gallery.reset-transient(); root.menu-open = false; root.gallery-network-open = false; }
     in property <bool> custom-titlebar: false;
     in property <bool> window-active: true;
+    changed window-active => { if !root.window-active { root.stop-recording(); } }
     private property <length> titlebar-height:
         root.custom-titlebar && !root.gallery-fullscreen ? LinuxTitlebarStyle.height : 0px;
     // Canvas thiết kế của Postcard. Phía host đặt fit-scale (0.25 đến 1) theo
@@ -582,6 +588,7 @@ export component MainWindow inherits Window {
     }
     in property <bool> ip-direct-enabled: true;
     in property <bool> id-connections-blocked;
+    in property <string> id-outgoing-unavailable;
     in property <int> network-mode-saved: 2;
     in property <bool> network-mode-editable: true;
     private property <bool> ip-only-saved: root.network-mode-saved == 1;
@@ -661,15 +668,24 @@ export component MainWindow inherits Window {
     }
     function submit-connection() {
         if root.connection-pending || root.lan-connecting { return; }
+        if !root.lan-mode && root.id-outgoing-unavailable != "" { return; }
         if root.lan-mode {
             root.request-lan-connection(root.remote-id-input, "", false, root.connect-view-only);
         } else { root.connect-requested(root.remote-id-input); }
     }
     private property <bool> lan-view-only;
+    out property <bool> lan-files-only;
     public function request-lan-connection(address: string, password: string, remember: bool, view-only: bool) {
+        root.prepare-lan-connection(address, password, remember, view-only, false);
+    }
+    public function request-lan-files(address: string) {
+        root.prepare-lan-connection(address, "", false, false, true);
+    }
+    function prepare-lan-connection(address: string, password: string, remember: bool, view-only: bool, files-only: bool) {
         if !root.ip-direct-enabled || root.connection-pending || root.lan-connecting || root.lan-open { return; }
         root.lan-access-password = password;
         root.lan-view-only = view-only;
+        root.lan-files-only = files-only;
         root.lan-remember-password = remember;
         let error = root.lan-prepare-connect(address, password == "");
         root.connection-input-error = error == "Invalid LAN endpoint"
@@ -952,7 +968,6 @@ export component MainWindow inherits Window {
     in-out property <bool> self-hosted-enabled: false;
     in-out property <bool> autostart-enabled: false;
     in property <bool> autostart-available: true;
-    in property <bool> service-autostart-platform: false;
     in property <string> service-autostart-hint;
     in property <bool> autostart-system-managed: false;
     in property <AutostartStatus> autostart-status: AutostartStatus.checking;
@@ -970,15 +985,17 @@ export component MainWindow inherits Window {
     in-out property <bool> auto-download-updates: true;
     in-out property <bool> auto-install-updates: false;
     in-out property <bool> save-remote-previews: true;
+    in-out property <bool> confirm-file-transfer-close: true;
     in-out property <bool> desktop-realtime-rate-control: true;
     in-out property <bool> clipboard-sync-enabled: true;
-    in-out property <bool> use-remote-cursor: true;
     in-out property <bool> pause-video-when-minimized: true;
     // Show the preference on every platform; only adapted hosts can change it.
     in property <bool> mute-local-audio-available: false;
     in-out property <bool> mute-local-audio: false;
     in property <bool> capture-all-audio-outputs-available: false;
     in-out property <bool> capture-all-audio-outputs: false;
+    in property <bool> auto-switch-microphone-input-available: false;
+    in-out property <bool> auto-switch-microphone-input: true;
     in property <bool> privacy-setting-available: false;
     in-out property <bool> privacy-on-connect-enabled: false;
     in-out property <bool> privacy-local-unlock-allowed: true;
@@ -998,6 +1015,7 @@ export component MainWindow inherits Window {
     in property <string> device-fingerprint;
     in property <string> trusted-devices-error;
     in property <string> trusted-devices-notice;
+    in property <bool> trust-update-pending;
     in property <string> trust-copy-error;
     in property <string> trust-copy-notice;
     in-out property <string> trust-pairing-input;
@@ -1044,6 +1062,7 @@ export component MainWindow inherits Window {
     callback wake-requested(string);
     callback wake-closed;
     callback wake-action;
+    callback recent-file-transfer(string);
     callback recent-disconnect(string);
     callback recent-edit-alias(string, string);
     callback recent-delete(string);
@@ -1101,6 +1120,16 @@ export component MainWindow inherits Window {
     private property <length> section-title-size: min(local-title.fitted-size, recent-heading.fitted-size);
     in-out property <bool> settings-open: false;
     in-out property <int> settings-tab: 0;
+    in property <[ShortcutBinding]> shortcut-bindings;
+    callback record-shortcut(int, string, bool, bool, bool, bool) -> int;
+    callback toggle-shortcut(int) -> int;
+    callback reset-shortcuts();
+    private property <int> recording-shortcut: -1;
+    private property <int> shortcut-error: 0;
+    function stop-recording() {
+        root.recording-shortcut = -1;
+        root.shortcut-error = 0;
+    }
     private property <length> settings-scroll-y: 0px;
     private property <string> settings-toggle-hint;
     function update-toggle-hint(hint: string, visible: bool, px: length, py: length) {
@@ -1114,7 +1143,7 @@ export component MainWindow inherits Window {
     private property <bool> settings-toggle-hint-visible: false;
     private property <length> settings-toggle-hint-x: 0px;
     private property <length> settings-toggle-hint-y: 0px;
-    changed settings-tab => { root.settings-toggle-hint-visible = false; }
+    changed settings-tab => { root.stop-recording(); root.settings-toggle-hint-visible = false; }
     changed settings-scroll-y => { root.settings-toggle-hint-visible = false; }
     in-out property <bool> self-host-settings-open: false;
     changed self-host-settings-open => {
@@ -1163,7 +1192,7 @@ export component MainWindow inherits Window {
         && !root.permission-dialog-open && !root.wayland-notice-open
         && !root.portable-service-dialog-open
         && !root.portable-service-suppressed-notice-open
-        && root.offline-warning == "" && root.untrusted-target == "" && root.lan-access-warning == "";
+        && !PowerUi.opened && root.offline-warning == "" && root.untrusted-target == "" && root.lan-access-warning == "";
     out property <bool> can-show-release-welcome: !root.release-welcome-open
         && root.main-unobstructed;
     // Background downloads use the status bar. Opening or dismissing the
@@ -1312,6 +1341,7 @@ export component MainWindow inherits Window {
     changed connection-dialog-open => { if root.connection-dialog-open { root.gallery-action("release", ""); } }
     changed permission-dialog-open => { if root.permission-dialog-open { root.gallery-action("release", ""); } }
     changed settings-open => {
+        root.stop-recording();
         root.clear-proxy-check();
         root.settings-toggle-hint-visible = false;
         if root.settings-open {
@@ -1428,6 +1458,7 @@ export component MainWindow inherits Window {
 
         focus-sink := FocusScope {
             x: 0px; y: 0px; width: 0px; height: 0px;
+            focus-lost => { root.stop-recording(); }
             key-pressed(event) => {
                 if root.feedback-open {
                     if event.text == Key.Escape { root.feedback-open = false; }
@@ -1450,6 +1481,10 @@ export component MainWindow inherits Window {
                     }
                     return accept;
                 }
+                if PowerUi.opened {
+                    if event.text == Key.Escape { PowerUi.action("cancel", ""); }
+                    return accept;
+                }
                 if root.invite-dialog-open {
                     if event.text == Key.Escape && !root.invite-pending { root.invite-dialog-open = false; }
                     return accept;
@@ -1463,6 +1498,14 @@ export component MainWindow inherits Window {
                     return accept;
                 }
                 if root.settings-open && !root.self-host-settings-open && !root.trusted-devices-open {
+                    if root.recording-shortcut >= 0 {
+                        if event.repeat { return accept; }
+                        let result = root.record-shortcut(root.recording-shortcut, event.text,
+                            event.modifiers.control, event.modifiers.alt, event.modifiers.shift, event.modifiers.meta);
+                        if result == 0 { root.stop-recording(); }
+                        else if result > 0 { root.shortcut-error = result; }
+                        return accept;
+                    }
                     if event.text == Key.Escape { root.cancel-settings(); root.settings-open = false; }
                     return accept;
                 }
@@ -2033,7 +2076,7 @@ export component MainWindow inherits Window {
                 Text {
                     x: 174px; y: 192px; width: view-option.x - 8px - self.x; height: 26px;
                     text: root.connection-input-error != "" ? root.connection-input-error
-                        : root.lan-mode ? GalleryStrings.texts[87] : "";
+                        : root.lan-mode ? GalleryStrings.texts[87] : root.id-outgoing-unavailable;
                     font-size: Type.small; color: root.connection-input-error != "" ? Palette.danger : Palette.text-muted; wrap: word-wrap;
                 }
                 connect-label-metrics := Text {
@@ -2052,7 +2095,8 @@ export component MainWindow inherits Window {
                     border-radius: 0px; text-size: Type.heading; icon-size: Type.title;
                     primary: true;
                     text: root.connection-pending || root.lan-connecting ? GalleryStrings.texts[56] : UiStrings.connect;
-                    enabled: !root.connection-pending && !root.lan-connecting;
+                    enabled: !root.connection-pending && !root.lan-connecting
+                        && (root.lan-mode || root.id-outgoing-unavailable == "");
                     clicked => { root.submit-connection(); }
                 }
             }
@@ -2264,7 +2308,7 @@ export component MainWindow inherits Window {
                                 }
                                 if !connection.incoming: Rectangle {
                                     x: 8px; y: 8px;
-                                    width: presence-label.preferred-width + 24px; height: 20px;
+                                    width: min(parent.width - 56px, presence-label.preferred-width + 24px); height: 20px;
                                     background: Palette.surface; border-radius: Radius.control;
                                     Rectangle {
                                         x: 8px; y: (parent.height - self.height) / 2;
@@ -2272,8 +2316,8 @@ export component MainWindow inherits Window {
                                         background: connection-card.available ? Palette.success : Palette.icon-muted;
                                     }
                                     presence-label := Text {
-                                        x: 17px; width: self.preferred-width; height: parent.height;
-                                        text: connection.lan ? "LAN" : connection-card.available ? UiStrings.online : UiStrings.offline;
+                                        x: 17px; width: parent.width - 22px; height: parent.height; overflow: elide;
+                                        text: connection.files-only ? GalleryStrings.texts[370] : connection.lan ? "LAN" : connection-card.available ? UiStrings.online : UiStrings.offline;
                                         color: connection-card.available ? Palette.success : Palette.text-muted;
                                         font-size: Type.caption; font-weight: 500; vertical-alignment: center;
                                     }
@@ -2327,30 +2371,45 @@ export component MainWindow inherits Window {
                                 text: GalleryStrings.texts[94];
                                 menu-width: connection.incoming ? (root.compact-language ? 116px : 156px) : (root.compact-language ? 142px : 250px);
                                 private property <[GalleryMenuItem]> incoming-actions: [
-                                    {label: GalleryStrings.texts[35], enabled: true},
-                                    {label: GalleryStrings.texts[95], enabled: true},
+                                    {label: GalleryStrings.texts[35], icon: FontAwesomeIcons.pen, enabled: true},
+                                    {label: GalleryStrings.texts[95], icon: FontAwesomeIcons.trash-can, enabled: true},
                                 ];
                                 private property <[GalleryMenuItem]> outgoing-actions: [
-                                    {label: GalleryStrings.texts[35], enabled: true},
-                                    {label: GalleryStrings.texts[30], enabled: true},
-                                    {label: GalleryStrings.texts[251], enabled: true},
-                                    {label: GalleryStrings.texts[252],
+                                    {label: GalleryStrings.texts[35], icon: FontAwesomeIcons.pen, enabled: true},
+                                    {label: GalleryStrings.texts[30], icon: FontAwesomeIcons.tags, enabled: true},
+                                    {label: GalleryStrings.texts[251], icon: FontAwesomeIcons.key, enabled: true},
+                                    {label: GalleryStrings.texts[252], icon: FontAwesomeIcons.lock,
                                      enabled: connection.platform == "windows" || connection.platform == "linux" || connection.platform == "unknown",
                                      disabled-reason: connection.platform == "macos" ? GalleryStrings.texts[255] : GalleryStrings.texts[256]},
-                                    {label: WakeStrings.wake,
-                                     enabled: connection.wakeable && !connection.lan && !connection.online && !connection.connected,
-                                     disabled-reason: connection.lan ? WakeStrings.needs-id
-                                         : connection.online || connection.connected ? WakeStrings.already-online
-                                         : WakeStrings.needs-record},
-                                    {label: GalleryStrings.texts[95], enabled: true},
+                                    {label: GalleryStrings.texts[313], icon: FontAwesomeIcons.power-off, enabled: true},
+                                    {label: GalleryStrings.texts[95], icon: FontAwesomeIcons.trash-can, enabled: true},
                                 ];
                                 items: connection.incoming ? self.incoming-actions : self.outgoing-actions;
-                                item-icons: [FontAwesomeIcons.pen,
-                                    connection.incoming ? FontAwesomeIcons.trash-can : FontAwesomeIcons.tags,
-                                    FontAwesomeIcons.key, FontAwesomeIcons.lock, FontAwesomeIcons.power-off,
-                                    FontAwesomeIcons.trash-can];
                                 destructive-index: connection.incoming ? 1 : 5;
+                                private property <string> power-disabled-reason;
+                                submenu-index: connection.incoming ? -1 : 4;
+                                submenu-width: root.compact-language ? 116px : 178px;
+                                private property <GalleryMenuItem> wake-item: {
+                                    action: "wake", label: WakeStrings.wake, icon-image: @image-url("icons/wake-on-lan.svg"),
+                                    icon-color: Palette.success,
+                                    enabled: connection.wakeable && !connection.lan && !connection.online && !connection.connected,
+                                    disabled-reason: connection.lan ? WakeStrings.needs-id
+                                        : connection.online || connection.connected ? WakeStrings.already-online
+                                        : WakeStrings.needs-record};
+                                private property <GalleryMenuItem> reboot-item: {
+                                    action: "reboot", label: GalleryStrings.texts[314], icon: FontAwesomeIcons.rotate,
+                                    enabled: self.power-disabled-reason == "", disabled-reason: self.power-disabled-reason};
+                                private property <GalleryMenuItem> shutdown-item: {
+                                    action: "shutdown", label: GalleryStrings.texts[315], icon: FontAwesomeIcons.power-off,
+                                    enabled: self.power-disabled-reason == "", disabled-reason: self.power-disabled-reason};
+                                submenu-items: [self.wake-item, self.reboot-item, self.shutdown-item];
+                                submenu-destructive-index: 2;
                                 opened => { root.recent-tooltip-visible = false; root.copy-feedback = CopyFeedback.idle; }
+                                submenu-opening => { self.power-disabled-reason = PowerUi.power-disabled-reason(connection.remote-id); }
+                                submenu-selected(index) => {
+                                    if index == 0 { root.wake-requested(connection.remote-id); }
+                                    else { PowerUi.choose-device-action(connection.remote-id, self.submenu-items[index].action); }
+                                }
                                 selected(action) => {
                                     root.copy-feedback = CopyFeedback.idle;
                                     if action == 0 {
@@ -2366,8 +2425,6 @@ export component MainWindow inherits Window {
                                         root.edit-windows-lock = action == 3 && connection.platform == "windows";
                                         root.password-device-name = connection.display-name;
                                         root.password-device-id = connection.remote-id;
-                                    } else if action == 4 && !connection.incoming {
-                                        root.wake-requested(connection.remote-id);
                                     } else if action == 1 && !connection.incoming {
                                         root.open-device-groups(connection.remote-id, connection.display-name, connection.endpoint);
                                     }
@@ -2411,10 +2468,22 @@ export component MainWindow inherits Window {
                                 visible: !connection.incoming;
                                 x: parent.width - self.width - 8px;
                                 y: root.recent-preview-height + (root.recent-card-footer-height - self.height) / 2;
-                                width: view-action.width + recent-connect-action.width; height: view-action.height;
-                                view-action := RecentActionSegment {
+                                width: file-action.width + view-action.width + recent-connect-action.width; height: view-action.height;
+                                file-action := RecentActionSegment {
                                     x: 0px; y: 0px;
-                                    leading: true;
+                                    icon: FontAwesomeIcons.folder-open;
+                                    enabled: !connection.view-only && (connection.connected || !root.connect-view-only);
+                                    tooltip: self.enabled ? GalleryStrings.file-tooltip : GalleryStrings.texts[373];
+                                    tooltip-width: connection-card.width - 18px;
+                                    tooltip-right-offset: actions.width - self.width;
+                                    clicked => {
+                                        root.copy-feedback = CopyFeedback.idle;
+                                        root.recent-tooltip-visible = false;
+                                        root.recent-file-transfer(connection.remote-id);
+                                    }
+                                }
+                                view-action := RecentActionSegment {
+                                    x: file-action.width; y: 0px;
                                     icon: FontAwesomeIcons.play;
                                     tooltip: UiStrings.view-only;
                                     clicked => {
@@ -2424,7 +2493,7 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 recent-connect-action := RecentActionSegment {
-                                    x: view-action.width; y: 0px;
+                                    x: view-action.x + view-action.width; y: 0px;
                                     primary: !connection.connected;
                                     destructive: connection.connected;
                                     icon: connection.connected ? FontAwesomeIcons.xmark : "";
@@ -2643,7 +2712,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 0;
                     font-size: Type.control; color: Palette.text-muted; vertical-alignment: center;
                 }
-                if !root.lan-mode && !status-bar.online: PostcardButton {
+                if !root.lan-mode && !status-bar.online && root.id-outgoing-unavailable == "": PostcardButton {
                     width: max(64px, reconnect-label-metrics.preferred-width + 22px);
                     height: 32px;
                     text: UiStrings.signal-reconnect;
@@ -3756,7 +3825,7 @@ export component MainWindow inherits Window {
         }
     }
 
-    // Both tabs share one draft and the same save/cancel actions.
+    // All tabs share one draft and the same save/cancel actions.
     if root.settings-open: Rectangle {
         background: Palette.scrim;
         z: 45;
@@ -3778,16 +3847,18 @@ export component MainWindow inherits Window {
                 text: UiStrings.settings; font-size: Type.title; font-weight: 600; color: Palette.text;
             }
             // Cùng segmented control dùng chung với thanh ID/IP và Outgoing/Incoming; bấm tab nào
-            // chọn tab đó.
+            // chọn tab đó. Số trang giữ nguyên (0 chung, 1 DeskHub, 2 phím tắt), chỉ thứ tự hiển thị khác.
             PostcardSegmented {
                 x: settings-dialog.content-inset; y: 63px;
                 width: parent.width - 2 * settings-dialog.content-inset;
                 first-label: GalleryStrings.texts[113];
-                second-label: GalleryStrings.texts[54];
-                current-index: root.settings-tab;
+                second-label: GalleryStrings.texts[358];
+                third-label: GalleryStrings.texts[54];
+                segment-padding: Space.sm;
+                current-index: root.settings-tab == 1 ? 2 : root.settings-tab == 2 ? 1 : 0;
                 segments-accessible: true;
                 accessible-role: tab-list;
-                activated(index) => { root.settings-tab = index; focus-sink.focus(); }
+                activated(index) => { root.settings-tab = index == 1 ? 2 : index == 2 ? 1 : 0; focus-sink.focus(); }
             }
             if root.settings-tab == 0: settings-scroll := ScrollView {
                 x: settings-dialog.content-inset; y: 108px;
@@ -3812,7 +3883,7 @@ export component MainWindow inherits Window {
                         // Nêu đúng tên các mục khóa theo phiên (không phải mọi mục xám, ví dụ
                         // LAN listener xám vì direct IP đang tắt), kèm lý do và cách đổi.
                         if root.settings-session-active: Text {
-                            text: GalleryStrings.texts[371]; wrap: word-wrap;
+                            text: GalleryStrings.texts[453]; wrap: word-wrap;
                             font-size: Type.body; color: Palette.icon-muted;
                         }
                         SettingsGroup {
@@ -3853,7 +3924,7 @@ export component MainWindow inherits Window {
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[115];
-                            rows: 4 + (root.auto-virtual-display-available ? 1 : 0);
+                            rows: 3 + (root.auto-virtual-display-available ? 1 : 0);
                             SettingsRow {
                                 label: UiStrings.codec; enabled: !root.settings-session-active;
                                 label-reserve: codec-select.width + 28px;
@@ -3873,15 +3944,11 @@ export component MainWindow inherits Window {
                             }
                             SettingsHintToggleRow {
                                 label: UiStrings.pause-video-when-minimized;
+                                divider: root.auto-virtual-display-available;
                                 checked <=> root.pause-video-when-minimized;
                                 hover-changed(show, px, py) => {
                                     root.update-toggle-hint(UiStrings.pause-video-when-minimized-hint, show, px, py);
                                 }
-                            }
-                            SettingsToggleRow {
-                                label: UiStrings.use-remote-cursor;
-                                checked <=> root.use-remote-cursor;
-                                divider: root.auto-virtual-display-available;
                             }
                             if root.auto-virtual-display-available: SettingsToggleRow {
                                 label: UiStrings.auto-virtual-display; divider: false;
@@ -3890,7 +3957,7 @@ export component MainWindow inherits Window {
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[116];
-                            rows: 6 + (root.proxy-mode-index > 0 ? (proxy-row.stacked ? 3 : 2) : 0) + (root.proxy-check-result != "" ? 2 : 0) + (root.proxy-mode-index == 2 ? (root.proxy-username != "" ? 4 : 2) : 0) + (root.can-change-ip-only ? 0 : 2);
+                            rows: 6 + (root.proxy-mode-index > 0 ? (proxy-row.stacked ? 3 : 2) : 0) + (root.proxy-check-result != "" ? 2 : 0) + (root.proxy-mode-index == 2 ? (root.proxy-username != "" ? 4 : 2) : 0);
                             SettingsRow {
                                 label: GalleryStrings.texts[257]; label-reserve: mode-select.width + 28px;
                                 mode-select := SettingsSelect {
@@ -3901,14 +3968,6 @@ export component MainWindow inherits Window {
                                         root.can-change-ip-only || root.ip-only-saved,
                                         !root.ip-only-saved || root.can-change-ip-only];
                                     current-index <=> root.network-mode-index;
-                                }
-                            }
-                            if !root.can-change-ip-only: Rectangle {
-                                height: 72px;
-                                Text {
-                                    x: 12px; width: parent.width - 24px; height: 70px;
-                                    color: Palette.text-muted; font-size: Type.small; wrap: word-wrap;
-                                    text: GalleryStrings.texts[249];
                                 }
                             }
                             SettingsToggleRow {
@@ -4024,8 +4083,9 @@ export component MainWindow inherits Window {
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[120];
-                            rows: 6 + (root.privacy-mode-options.length > 0 ? 1 : 0) + (root.mute-local-audio-available ? 1 : 0)
+                            rows: 6 + (PowerUi.available ? 1 : 0) + (root.privacy-mode-options.length > 0 ? 1 : 0) + (root.mute-local-audio-available ? 1 : 0)
                                 + (root.capture-all-audio-outputs-available ? 1 : 0)
+                                + (root.auto-switch-microphone-input-available ? 1 : 0)
                                 + (root.vb-cable-setup-visible ? 1 : 0)
                                 + (root.mac-permission-settings-visible ? 1 : 0)
                                 + (root.portable-service-settings-visible ? 1 : 0);
@@ -4042,6 +4102,13 @@ export component MainWindow inherits Window {
                                 checked <=> root.capture-all-audio-outputs;
                                 hover-changed(show, px, py) => {
                                     root.update-toggle-hint(UiStrings.capture-all-audio-outputs-hint, show, px, py);
+                                }
+                            }
+                            if root.auto-switch-microphone-input-available: SettingsHintToggleRow {
+                                label: UiStrings.auto-switch-microphone-input;
+                                checked <=> root.auto-switch-microphone-input;
+                                hover-changed(show, px, py) => {
+                                    root.update-toggle-hint(UiStrings.auto-switch-microphone-input-hint, show, px, py);
                                 }
                             }
                             if root.vb-cable-setup-visible: SettingsRow {
@@ -4071,6 +4138,17 @@ export component MainWindow inherits Window {
                             }
                             SettingsToggleRow { label: UiStrings.privacy-local-unlock; checked <=> root.privacy-local-unlock-allowed; enabled: root.privacy-setting-available; }
                             SettingsToggleRow { label: UiStrings.lock-on-disconnect; checked <=> root.lock-on-disconnect-enabled; enabled: root.lock-on-disconnect-available; }
+                            if PowerUi.available: SettingsRow {
+                                label: GalleryStrings.texts[313];
+                                label-reserve: power-manage.width + 36px;
+                                power-manage := PostcardButton {
+                                    focus-on-click: false;
+                                    x: parent.width - self.width - 12px; y: 4px;
+                                    width: max(104px, self.content-width); height: ControlSize.compact;
+                                    text: TrustStrings.manage;
+                                    clicked => { PowerUi.action("settings", ""); }
+                                }
+                            }
                             SettingsToggleRow { label: TrustStrings.only; checked <=> root.trusted-devices-only; }
                             SettingsRow {
                                 label: TrustStrings.title; divider: root.mac-permission-settings-visible || root.portable-service-settings-visible;
@@ -4113,8 +4191,9 @@ export component MainWindow inherits Window {
                             }
                         }
                         SettingsGroup {
-                            title: GalleryStrings.texts[122]; rows: 2;
+                            title: GalleryStrings.texts[122]; rows: 3;
                             SettingsToggleRow { label: UiStrings.save-remote-previews; checked <=> root.save-remote-previews; }
+                            SettingsToggleRow { label: UiStrings.confirm-file-transfer-close; checked <=> root.confirm-file-transfer-close; }
                             SettingsRow {
                                 label: UiStrings.file-save-path; enabled: !root.settings-session-active; divider: false;
                                 label-reserve: 140px;
@@ -4168,9 +4247,9 @@ export component MainWindow inherits Window {
                             }
                         }
                         // Auto Start đang tắt và bật nó sẽ ngắt phiên: thay dòng mô tả bằng lý do khóa.
-                        if root.service-autostart-platform: Text {
+                        if root.service-autostart-hint != "" || (root.autostart-handover && !root.autostart-enabled): Text {
                             text: root.autostart-handover && !root.autostart-enabled
-                                ? GalleryStrings.texts[372] : root.service-autostart-hint;
+                                ? GalleryStrings.texts[454] : root.service-autostart-hint;
                             wrap: word-wrap; font-size: Type.control;
                             color: root.autostart-handover && !root.autostart-enabled
                                 ? Palette.warning-text : Palette.text-muted;
@@ -4188,11 +4267,38 @@ export component MainWindow inherits Window {
                 bandwidth-index <=> root.gallery-bandwidth-draft;
                 error: root.gallery-settings-error;
             }
+            if root.settings-tab == 2: ShortcutSettings {
+                x: settings-dialog.content-inset; y: 108px;
+                width: parent.width - 2 * settings-dialog.content-inset + settings-dialog.scrollbar-gutter;
+                height: max(0px, parent.height - self.y - 66px - settings-dialog.error-space);
+                gutter: settings-dialog.scrollbar-gutter;
+                session-title: UiStrings.remote-desktop;
+                privacy-available: root.privacy-setting-available;
+                bindings: root.shortcut-bindings;
+                recording: root.recording-shortcut;
+                edit(i) => {
+                    focus-sink.focus();
+                    root.shortcut-error = 0;
+                    root.recording-shortcut = root.recording-shortcut == i ? -1 : i;
+                }
+                toggle(i) => {
+                    focus-sink.focus();
+                    root.stop-recording();
+                    if root.shortcut-bindings[i].text == "" {
+                        root.recording-shortcut = i;
+                    } else {
+                        root.shortcut-error = root.toggle-shortcut(i);
+                    }
+                }
+            }
             settings-error := Text {
-                visible: root.settings-save-error != "" || root.host-proxy-save-pending;
+                visible: self.text != "";
                 x: settings-dialog.content-inset; y: parent.height - 68px - self.height;
                 width: parent.width - 2 * settings-dialog.content-inset; height: self.preferred-height;
-                text: root.host-proxy-save-pending ? UiStrings.proxy-host-pending : root.settings-save-error; font-size: Type.control; color: Palette.danger; wrap: word-wrap;
+                text: root.host-proxy-save-pending ? UiStrings.proxy-host-pending
+                    : root.shortcut-error == 2 ? GalleryStrings.texts[363]
+                    : root.shortcut-error == 1 ? GalleryStrings.texts[362] : root.settings-save-error;
+                font-size: Type.control; color: Palette.danger; wrap: word-wrap;
             }
             SurfaceSeparator {
                 x: settings-dialog.content-inset; y: parent.height - 64px;
@@ -4201,6 +4307,12 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 x: settings-dialog.content-inset; y: parent.height - 52px;
                 width: parent.width - 2 * settings-dialog.content-inset; height: ControlSize.regular; spacing: Space.sm;
+                if root.settings-tab == 2: PostcardButton {
+                    focus-on-click: false;
+                    width: self.content-width;
+                    text: GalleryStrings.texts[360];
+                    clicked => { root.stop-recording(); root.reset-shortcuts(); focus-sink.focus(); }
+                }
                 Rectangle { horizontal-stretch: 1; }
                 PostcardButton {
                     focus-on-click: false;
@@ -4211,7 +4323,7 @@ export component MainWindow inherits Window {
                     focus-on-click: false;
                     width: max(92px, self.content-width); primary: true;
                     text: GalleryStrings.texts[34];
-                    enabled: !root.receive-folder-pending && !root.host-proxy-save-pending;
+                    enabled: root.recording-shortcut < 0 && !root.receive-folder-pending && !root.host-proxy-save-pending;
                     clicked => { if root.save-settings() { root.settings-open = false; root.self-host-settings-open = false; } }
                 }
             }
@@ -4295,6 +4407,7 @@ export component MainWindow inherits Window {
         local-fingerprint: root.device-fingerprint;
         error: root.trusted-devices-error;
         notice: root.trusted-devices-notice;
+        update-pending: root.trust-update-pending;
         copy-error: root.trust-copy-error;
         copy-notice: root.trust-copy-notice;
         pairing-input <=> root.trust-pairing-input;
@@ -5059,6 +5172,15 @@ export component MainWindow inherits Window {
         z: 200;
     }
     // Each explicit validation failure opens one modal, without a focus loop.
+    if PowerUi.opened: FocusScope {
+        width: parent.width; height: parent.height;
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape { PowerUi.action("cancel", ""); return accept; }
+            return reject;
+        }
+        PowerDialog { }
+    }
     if root.lan-access-warning != "": Rectangle {
         width: parent.width; height: parent.height;
         background: Palette.shadow;

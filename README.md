@@ -194,7 +194,7 @@ Chọn **Thêm → Thêm bằng ID thiết bị** hoặc **Thêm → Thêm bằn
   <img src="docs/images/desktop-deskhub-zh.png" width="960" alt="DeskHub DeskHub: hình ảnh từ xa của sáu thiết bị và thanh công cụ quản lý" />
 </p>
 
-Điều khiển nhóm gửi thao tác nhập đến tất cả thiết bị đã kết nối; đóng DeskHub sẽ ngắt toàn bộ kết nối từ xa. Xem phạm vi thao tác và cách dùng chi tiết trong [hướng dẫn DeskHub](docs/USER_GUIDE.md#deskhub).
+Điều khiển nhóm gửi thao tác nhập đến tất cả thiết bị đã kết nối; đóng DeskHub vẫn giữ kết nối của các cửa sổ điều khiển từ xa riêng và ngắt những thiết bị chỉ đang xem trong DeskHub. Xem phạm vi thao tác và cách dùng chi tiết trong [hướng dẫn DeskHub](docs/USER_GUIDE.md#deskhub).
 
 <a id="dual-pane-file-transfers"></a>
 
@@ -287,7 +287,7 @@ crossdesk-cli 123456789 --renderer ansi
 crossdesk-cli 123456789 --renderer kitty
 ```
 
-CLI kết nối bằng ID thiết bị, hiện chưa cung cấp kết nối IP trực tiếp, phát âm thanh, truyền tệp hay đồng bộ clipboard; cũng không hỗ trợ kết nối đến máy tính đang bật giới hạn thiết bị đáng tin cậy. Máy tính được điều khiển cần chạy CrossDesk và có màn hình nền khả dụng. Người dùng self-host cần dùng máy chủ hỗ trợ kết nối CLI.
+Trình xem terminal và bridge kết nối bằng ID thiết bị, không hỗ trợ phát âm thanh, truyền tệp, đồng bộ clipboard hay máy đòi ghép đôi thiết bị đáng tin cậy. [Agent](apps/cli/docs/automation-protocol.md#direct-ip) gốc và MCP còn hỗ trợ kết nối IP trực tiếp qua LAN hoặc VPN. Máy tính được điều khiển cần chạy CrossDesk và có màn hình nền khả dụng. Người dùng self-host cần dùng máy chủ hỗ trợ kết nối CLI.
 
 [Hướng dẫn CLI đầy đủ](apps/cli/README.md) · [Tham số, phần mở rộng Pi và tự biên dịch](apps/cli/docs/terminal-client.md) · [Khắc phục sự cố cài đặt](apps/cli/docs/npm-distribution.md)
 

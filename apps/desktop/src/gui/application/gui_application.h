@@ -52,6 +52,13 @@ public:
 #endif
 
 private:
+#if defined(__linux__) && !defined(__OHOS__)
+  int RunX11Host(const X11Greeter& session);
+  std::string X11LoginBinding();
+  void SyncX11Desktop(bool stopping = false);
+  std::vector<std::string> x11_controllers_;
+  std::chrono::steady_clock::time_point x11_binding_check_{};
+#endif
   struct SlintUi;
   struct StreamView;
   StreamView* FindStreamView(const std::string& id);
@@ -77,6 +84,7 @@ private:
   bool MinimizeMainWindowToTray();
   void BindMainCallbacks(bool gallery_window = false);
   void BindTrustedDeviceCallbacks(bool gallery_window = false);
+  void FinishTrustUpdate(bool gallery, bool importing, TrustUpdateResult result);
 #ifndef __OHOS__
   bool HandleFileDrag(StreamView& view, int button, int kind, VideoPoint position);
   void FinishFileDrag(StreamView& view);
@@ -103,6 +111,18 @@ private:
 #ifdef _WIN32
   bool stop_service_on_tray_exit_ = false;
   void TickLocalHost();
+  struct HostTrustUpdate {
+    nlohmann::json command;
+    std::string controller;
+    bool gallery, importing;
+    uint64_t deadline;
+    uint64_t generation = 0;
+    uint64_t retry_at = 0;
+  };
+  std::optional<HostTrustUpdate> host_trust_update_;
+  uint64_t next_trust_request_ = 0;
+  void TickHostTrustUpdate();
+  void FinishHostTrustUpdate(TrustUpdateResult result);
   // Host thread only. Preserve the original expiry across retries.
   struct DeferredRelay {
     nlohmann::json packet;
@@ -142,6 +162,18 @@ private:
   void HandlePasswordChangeResult();
   void HandleCredentialRecovery();
   void SyncMainWindow();
+  bool SendPowerSignal(const nlohmann::json& message);
+  void BindPowerCallbacks();
+  std::string PowerServer() const;
+  bool LocalPowerSettings();
+  power::Context PowerContext();
+  power::Endpoint PowerTarget(const std::string& id);
+  bool PowerControlAllowed(const std::string& id);
+  void OpenPowerSelection();
+  void PowerBatch(const std::string& action);
+  void OpenPower(const std::string& id);
+  void PowerAction(const std::string& action);
+  void TickPower();
   void ManageInvite(bool lan, const std::string& action, int minutes = 0,
                     int uses = TemporaryPassword::unlimited);
   void SyncTemporaryPassword();
@@ -166,7 +198,8 @@ private:
   bool RenameGroup(const std::string& old_name, const std::string& new_name,
                    bool gallery_window);
   bool DeleteGroup(const std::string& name);
-  void ReleasePressedInput(bool preserve_local_ui = false);
+  enum class InputReset { All, KeepLocalUi, DisplaySwitch };
+  void ReleasePressedInput(InputReset reset = InputReset::All);
   void ReleasePressedMouseButtons(bool relative = false, int only_button = 0);
   void EndGameMouse(StreamView& view);
   bool FlushGameMouseMotion(StreamView& view);
@@ -179,23 +212,26 @@ private:
   void SyncWakeDialog();
   void SyncPlatformDialogs();
   void SyncStreamWindows();
+  void ResetRemoteCapture(RemoteSession& session);
   void BindStreamSession(StreamView& view);
   void BeginStreamRecovery(StreamView& view, bool timed_out);
   void SyncStreamRecovery(StreamView& view);
   void InitializeStreamWindow(StreamView& view);
   void SetStreamFullscreen(StreamView& view, bool fullscreen);
   void SyncStreamWindow(StreamView& view);
+  void SyncStreamResolution(StreamView& view, bool other_controllers);
   void SyncStreamDisplayTabs(StreamView& view, bool connected);
   void SyncDisplayWindows(StreamView& view);
   void BindDisplayWindowInput(StreamView& view, int slot);
-  bool SwitchStreamDisplay(StreamView& view, int slot);
-  void SyncMatchScreen(StreamView& view);
-  void RequestMatchScreen(RemoteSession& session, match_screen::Session state);
-  void KeepPickedResolution(const std::string& device, const std::string& display_key);
-  void SendDisplayResolutionRequest(RemoteSession& session);
+  bool QueueDisplayTab(StreamView& view, int direction);
+  void OpenDisplayWindowForTab(StreamView& view, int tab, uint32_t target_display);
+  void HandleDisplayTabDrag(StreamView& view, int source_slot, int tab, bool drop);
+  bool SwitchStreamDisplay(StreamView& view, int slot, bool dock = false);
   void SyncSessionUnlock(StreamView& view);
   void SyncStreamCursor(StreamView& view);
-  void ShowStreamWindow(const std::shared_ptr<RemoteSession>& session);
+  bool SelectStreamCursorMode(StreamView& view, StreamCursorMode mode);
+  void ShowStreamWindow(const std::shared_ptr<RemoteSession>& session,
+                        const std::string& activation_token = {});
 #if defined(__APPLE__)
   void ShowWindowForDockReopen();
 #endif
@@ -209,7 +245,8 @@ private:
   void RequestVideoPresent();
   void UpdateVideoFrameScheduler();
   void SyncStreamKeyboardFocus();
-  bool RequestWindowFullscreen(StreamView& view);
+  void SyncStreamWindowShortcut();
+  bool RequestWindowShortcut(StreamView& view, shortcuts::Action action);
   bool WindowFullscreenKeyDown();
   void SetStreamKeyboardFocus(StreamView& view, bool focused, int slot = -1);
   void CaptureClipboard(const std::shared_ptr<RemoteSession>& viewer,
@@ -222,6 +259,9 @@ private:
   void SyncTrustedDevices();
   void SyncFileTransferNotifications();
   void SyncClipboardNotification();
+  void RequestFileTransfer(const std::string& device, bool gallery);
+  void SyncFileSessions();
+  bool HasPendingFiles(const std::string& remote);
   void OpenFileManager(const std::string& remote, bool expand_tasks = false);
   std::string SessionDisplayName(const std::string& remote);
   void CancelFileTransfer(uint32_t file_id);
@@ -285,6 +325,7 @@ private:
   void DisconnectSession(const std::string &remote_id);
   // For DeskHub: cancels what the user asked for, but leaves a session that only a wake request uses.
   void DisconnectShownSession(const std::string &remote_id);
+  void RemoveRemoteSession(const std::shared_ptr<RemoteSession>& session);
   // True defers disconnect until SyncStreamWindow consumes the lock result.
   bool TryRequestDisconnectLock(StreamView& view);
   uint32_t next_disconnect_lock_request_ = 0;

@@ -119,6 +119,12 @@ Dùng DevEco mở dự án được tạo để gỡ lỗi và ký. Hãy sửa m
 
 Đặt tài liệu ký và cấu hình cục bộ ngoài kho hoặc trong `.native` đã bỏ qua; PC dùng `--signing-config` tường minh, không kế thừa chữ ký dự án di động. MiniRTC là submodule Git riêng; khi bàn giao cần giữ các thay đổi thích ứng HarmonyOS trong đó.
 
+### Quyền clipboard trên di động
+
+Điện thoại và máy tính bảng mặc định đồng bộ văn bản hai chiều. Tự động gửi văn bản của máy này cần `ohos.permission.READ_PASTEBOARD`, thuộc nhóm [quyền mở có giới hạn](https://developer.huawei.com/consumer/cn/doc/harmonyOS-guides/restricted-permissions/). Trước khi ký, hãy [xin quyền ACL](https://developer.huawei.com/consumer/cn/doc/app/agc-help-apply-acl-0000002394212138/) cho ứng dụng di động, sau khi được duyệt thì dùng Profile có quyền này. Tạo được HAP chưa ký không có nghĩa là ứng dụng đã được cấp quyền.
+
+Trong phiên điều khiển ở foreground, CrossDesk chỉ [yêu cầu hệ thống cho đọc clipboard](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/get-pastedata-permission-guidelines/) khi phát hiện văn bản mới sao chép. Nếu người dùng từ chối, vẫn có thể gửi thủ công bằng nút dán của hệ thống. Tắt “Tự động đồng bộ hai chiều văn bản clipboard” sẽ dừng cả tự động gửi từ máy này lẫn tự động ghi từ máy từ xa.
+
 ## Mã nguồn và kiểm chứng
 
 - `desktop-port/`: dịch vụ nền tảng PC, cửa sổ, bộ gõ, thích ứng Slint và bản vá runtime; nghiệp vụ và UI biên dịch trực tiếp từ `apps/desktop`.

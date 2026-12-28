@@ -1,12 +1,12 @@
 # CrossDesk Privacy Policy
 
-Last updated: December 20, 2026
+Last updated: December 27, 2026
 
 [Tiếng Việt](#tiếng-việt) | [English](#english)
 
 ## Tiếng Việt
 
-Cập nhật ngày: 20 tháng 12 năm 2026
+Cập nhật ngày: 27 tháng 12 năm 2026
 
 CrossDesk coi trọng việc bảo vệ thông tin cá nhân và quyền riêng tư của bạn. Chính sách này giải thích cách chúng tôi xử lý thông tin liên quan khi cung cấp dịch vụ máy tính từ xa, cũng như cách bạn quản lý quyền đã cấp, nội dung đã lưu và yêu cầu dữ liệu. Hãy đọc và tìm hiểu chính sách trước khi sử dụng. Bản tiếng Việt này là bản dịch của chính sách gốc tiếng Trung.
 
@@ -72,11 +72,13 @@ HarmonyOS di động dùng Asset Store hệ thống để mã hóa và lưu danh
 
 Ứng dụng Android cũng đóng vai trò máy điều khiển nhận hình ảnh và âm thanh từ xa, không thu màn hình hay camera máy này. Gửi và lưu tệp qua trình chọn tệp hệ thống, không yêu cầu mở toàn bộ thư viện tệp.
 
-**Clipboard văn bản trên iOS, iPadOS và Android.** Mặc định truyền thủ công. Trong phiên, bạn có thể dán rồi gửi văn bản của máy này, hoặc sao chép văn bản nhận từ máy từ xa vào máy này. Bạn cũng có thể bật đồng bộ tự động hai chiều cho phiên hiện tại. Khi bật, lúc CrossDesk ở foreground, ứng dụng gửi văn bản mới sao chép trên máy này tới máy từ xa và ghi đè clipboard hệ thống của máy này bằng văn bản mới nhận được. Văn bản sao chép trong ứng dụng khác có thể chứa thông tin nhạy cảm và cũng được gửi khi bạn quay lại CrossDesk. Ở nền và khi dùng hình trong hình, ứng dụng tạm dừng tự động đọc và ghi clipboard máy này. Bạn có thể tắt đồng bộ bất cứ lúc nào; chuyển sang chế độ chỉ xem hoặc ngắt kết nối cũng tắt đồng bộ. Khi phiên kết thúc, văn bản từ xa được lưu đệm trong ứng dụng sẽ bị xóa; nội dung trong clipboard hệ thống do hệ điều hành quản lý.
+**Clipboard văn bản trên điện thoại và máy tính bảng (iOS, iPadOS, Android và HarmonyOS).** Khi điều khiển từ xa, đồng bộ tự động hai chiều mặc định bật. Bạn có thể tắt đồng bộ trước khi kết nối trong “Cài đặt → Clipboard” hoặc trong phiên qua “Menu nổi → Clipboard” để chuyển sang truyền thủ công. Ứng dụng nhớ lựa chọn của bạn trên máy này. Khi bật đồng bộ, bắt đầu từ lần sao chép kế tiếp, lúc ở foreground CrossDesk gửi văn bản mới sao chép trên máy này tới máy từ xa và ghi đè clipboard hệ thống của máy này bằng văn bản từ xa nhận được. Văn bản sao chép trong ứng dụng khác có thể chứa thông tin nhạy cảm và cũng được gửi khi bạn quay lại CrossDesk. Ở nền và khi dùng hình trong hình, ứng dụng tạm dừng tự động đọc và ghi clipboard máy này. Khi chỉ xem, đồng bộ dừng; sau khi khôi phục điều khiển, đồng bộ tiếp tục từ lần sao chép kế tiếp theo cài đặt đã lưu. Khi ngắt kết nối, đồng bộ dừng và văn bản từ xa được lưu đệm trong ứng dụng bị xóa; nội dung trong clipboard hệ thống do hệ điều hành quản lý.
 
 Phiên từ xa Android ưu tiên hình trong hình hệ thống để tiếp tục hiển thị hình ảnh khi bạn chuyển ứng dụng. Khi hình trong hình không khả dụng, dịch vụ foreground và thông báo kết nối giữ kết nối từ xa bạn đã thiết lập; ở nền, tạm dừng hiển thị hình ảnh cục bộ và phát âm thanh, không yêu cầu quyền cửa sổ nổi. Thông báo cho phép quay lại phiên hoặc ngắt kết nối; CPU wake lock giữ CPU hoạt động trong thời gian phiên ở nền, được nhả khi trở lại màn hình hoặc kết thúc phiên. Bạn có thể ngắt trong ứng dụng hoặc thông báo kết nối; xóa tác vụ ứng dụng cũng kết thúc phiên và dịch vụ duy trì kết nối.
 
-Điện thoại và máy tính bảng HarmonyOS chỉ làm máy điều khiển, không yêu cầu quyền ghi màn hình, gửi sự kiện bàn phím/chuột hay camera máy này; chọn tệp và thao tác clipboard do bạn chủ động kích hoạt. Phiên đã thiết lập ưu tiên hình trong hình hệ thống khi về nền, có điều khiển tắt tiếng; nếu không khả dụng thì yêu cầu tác vụ nền truyền dữ liệu và hiện thông báo hệ thống. Nếu hệ thống không cho phép hoặc dừng tác vụ nền trong khi hình trong hình không khả dụng, phiên sẽ ngắt. Chuyển về nền nhả phím từ xa; ứng dụng rảnh ở nền không giữ kết nối signaling. Sau khi cấp quyền kết nối mạng, ứng dụng kiểm tra phiên bản HarmonyOS máy này ở foreground và kiểm tra phiên bản từ xa sau kết nối; yêu cầu phiên bản không mang danh tính thiết bị hay phiên bản từ xa.
+Điện thoại và máy tính bảng HarmonyOS chỉ làm máy điều khiển, không yêu cầu quyền ghi màn hình, gửi sự kiện bàn phím/chuột hay camera máy này. Bạn chọn tệp qua bộ chọn tệp của hệ thống. Khi bật đồng bộ, lần đầu phát hiện văn bản mới sao chép, ứng dụng mới xin quyền đọc clipboard. Nếu chưa cấp quyền, văn bản của máy này không tự gửi đi, bạn vẫn có thể nạp thủ công bằng nút dán của hệ thống. Muốn ngăn văn bản từ xa ghi vào clipboard máy này, hãy tắt đồng bộ.
+
+Trên điện thoại và máy tính bảng HarmonyOS, phiên đã thiết lập ưu tiên hình trong hình hệ thống khi về nền, có điều khiển tắt tiếng; nếu không khả dụng thì yêu cầu tác vụ nền truyền dữ liệu và hiện thông báo hệ thống. Nếu hệ thống không cho phép hoặc dừng tác vụ nền trong khi hình trong hình không khả dụng, phiên sẽ ngắt. Chuyển về nền nhả phím từ xa; ứng dụng rảnh ở nền không giữ kết nối signaling. Sau khi cấp quyền kết nối mạng, ứng dụng kiểm tra phiên bản HarmonyOS máy này ở foreground và kiểm tra phiên bản từ xa sau kết nối; yêu cầu phiên bản không mang danh tính thiết bị hay phiên bản từ xa.
 
 Ứng dụng và thành phần liên lạc dùng siêu dữ liệu tệp cục bộ, tùy chọn ứng dụng và giao diện thời gian để truyền tệp, lưu cài đặt và đo thời gian mạng, không dùng thông tin này để tạo fingerprint thiết bị hay theo dõi quảng cáo.
 
@@ -100,7 +102,7 @@ Email: [junkun.di@hotmail.com](mailto:junkun.di@hotmail.com)
 
 ## English
 
-Updated: December 20, 2026
+Updated: December 27, 2026
 
 CrossDesk respects your privacy. This policy explains how information is processed when we provide remote desktop services and how you can manage consent, locally saved content and data requests. Please read this policy before using the software.
 
@@ -166,11 +168,13 @@ HarmonyOS mobile uses the system Asset Store to encrypt device identities and sa
 
 The Android client also receives remote screens and audio as a controller and does not capture the local screen or camera. Sending and saving files uses the system document picker without requiring access to the entire file library.
 
-**Clipboard text on iOS, iPadOS and Android.** Manual transfer is the default. You can paste and send local text or copy received text to your device. You can also enable automatic two-way sync for the current session. While CrossDesk is in the foreground, it sends newly copied text to the remote computer and replaces your system clipboard with newly received text. Text copied in another app may contain sensitive information and is sent when you return to CrossDesk. Automatic clipboard access pauses in the background and in picture-in-picture. You can turn sync off at any time. Switching to view-only mode or disconnecting also turns it off. When the session ends, CrossDesk clears the remote text cached in the app. The operating system manages the contents of the system clipboard.
+**Clipboard text on iOS, iPadOS, Android and HarmonyOS phones and tablets.** Automatic two-way sync is on by default during remote control. To use manual transfers, turn sync off in **Settings → Clipboard** before connecting or in **Clipboard** in the floating menu during a session. CrossDesk saves your choice on this device. Sync starts with the next copy. While CrossDesk is in the foreground, it sends newly copied text to the remote computer and replaces your system clipboard with newly received text. Text copied in another app may contain sensitive information and is sent when you return to CrossDesk. Automatic clipboard access pauses in the background and in picture-in-picture. View-only mode stops sync. When you resume control, your saved setting applies starting with the next copy. Disconnecting stops sync and clears the remote text cached in the app. The operating system manages the contents of the system clipboard.
 
 Android remote sessions prefer system picture-in-picture to continue displaying video when you switch apps. If picture-in-picture is unavailable, a foreground service and connection notification maintain the remote connection you have established. Local video rendering and audio playback pause in the background; no overlay permission is requested. Notification permission provides return and disconnect actions. A CPU wake lock helps maintain the connection while the session is backgrounded and is released on foreground return or session end. You can disconnect in the app or its connection notification; removing the app task also ends the session and its foreground service.
 
-HarmonyOS phones and tablets act only as controllers and do not request local screen recording, input injection or camera permissions. File selection and clipboard actions are user initiated. An established session prefers system picture-in-picture with a mute control when backgrounded. If unavailable, the app requests a data-transfer background task with a system notification. The session ends if the system disallows or stops that task while picture-in-picture is unavailable. Backgrounding releases remote keys; idle background sessions do not retain signaling. After network consent, the foreground app checks the local HarmonyOS version and checks the remote version after connection. These requests contain neither device identity nor the remote version.
+HarmonyOS phones and tablets act only as controllers and do not request local screen recording, input injection or camera permissions. You choose files through the system file picker. When sync is on, CrossDesk requests permission to read the clipboard as needed when it first detects newly copied text. Without permission, local text is not sent automatically. You can still use the system paste button to load it manually. Turn off sync to prevent incoming text from replacing your clipboard.
+
+On HarmonyOS phones and tablets, an established session prefers system picture-in-picture with a mute control when backgrounded. If unavailable, the app requests a data-transfer background task with a system notification. The session ends if the system disallows or stops that task while picture-in-picture is unavailable. Backgrounding releases remote keys; idle background sessions do not retain signaling. After network consent, the foreground app checks the local HarmonyOS version and checks the remote version after connection. These requests contain neither device identity nor the remote version.
 
 The app and its communication components use local file metadata, preferences and timing APIs for file transfer, settings and network timing, not for device fingerprinting or advertising tracking.
 
