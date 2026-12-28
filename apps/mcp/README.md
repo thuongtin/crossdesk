@@ -11,7 +11,7 @@ Cho phép Codex hoặc DeepSeek Harness xem và thao tác máy từ xa khi bạn
 Bạn cần hai máy tính:
 
 - **Máy này**: chạy Codex bản máy tính hoặc DeepSeek Harness (DSH) bản máy tính, cài CrossDesk MCP.
-- **Máy từ xa**: cài và chạy [CrossDesk](https://www.crossdesk.cn/), giữ trực tuyến, chuẩn bị ID thiết bị 9 chữ số và mật khẩu truy cập ứng dụng hiển thị. Cấp quyền ghi màn hình, trợ năng... theo lời nhắc hệ thống; xem [hướng dẫn ứng dụng](../../docs/USER_GUIDE.md).
+- **Máy từ xa**: cài và chạy [CrossDesk](https://www.crossdesk.cn/), chuẩn bị ID thiết bị 9 chữ số và mật khẩu truy cập, hoặc bật kết nối IP trực tiếp rồi chuẩn bị địa chỉ và mật khẩu của chế độ đó. Cấp quyền ghi màn hình, trợ năng... theo lời nhắc hệ thống; xem [hướng dẫn ứng dụng](../../docs/USER_GUIDE.md).
 
 | Ứng dụng bạn dùng | Cần chuẩn bị trên máy này | Hình ảnh ở đâu |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Cài đặt cần mạng để tải phụ thuộc. MCP và ứng dụng hiển 
 
 CrossDesk MCP hỗ trợ tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Nhật, tiếng Thổ Nhĩ Kỳ và tiếng Việt. Trình duyệt và bảng MCP Apps chọn ngôn ngữ theo thứ tự ngôn ngữ ưu tiên của trình duyệt; trang khởi động, màn hình terminal và lời nhắc `setup` theo ngôn ngữ của máy này. Khi không có ngôn ngữ phù hợp thì dùng tiếng Anh.
 
-MCP dùng CLI gốc để lập phiên bằng ID thiết bị; máy chủ cần hỗ trợ danh tính `cli` tạm thời. Quyền đã lưu trong bảng dùng để quản lý việc Agent truy cập thiết bị đó. Nếu máy được điều khiển bật **Chỉ cho phép thiết bị đáng tin cậy điều khiển**, MCP hiện chưa có khả năng ghép đôi thiết bị cần thiết; khi đó hãy dùng ứng dụng máy tính hoặc di động đã ghép đôi với máy được điều khiển. Xem [thiết bị đáng tin cậy và ghép đôi](../../docs/CONNECTIONS.md#trusted-devices).
+Khi kết nối bằng ID thiết bị, máy chủ cần hỗ trợ danh tính `cli` tạm thời. Kết nối IP trực tiếp cần hai máy thông nhau qua LAN hoặc VPN, không cần signaling server. Quyền đã lưu trong bảng dùng để quản lý việc Agent truy cập thiết bị đó. Nếu máy được điều khiển bật **Chỉ cho phép thiết bị đáng tin cậy điều khiển**, MCP hiện chưa có khả năng ghép đôi thiết bị cần thiết; khi đó hãy dùng ứng dụng máy tính hoặc di động đã ghép đôi với máy được điều khiển. Xem [thiết bị đáng tin cậy và ghép đôi](../../docs/CONNECTIONS.md#trusted-devices).
 
 Thanh bên hiện đã được kiểm chứng trên Codex macOS và DSH 0.2.2-rc.1; Harness bản web không hỗ trợ thanh bên này. Hình ảnh, nhập liệu và quyền hệ thống trên nền tảng khác cần theo môi trường thực tế.
 
@@ -59,7 +59,7 @@ Tên `.tgz` sau giải nén giống nhau giữa các nền tảng, hãy phân bi
 
 ### 1. Cài plugin
 
-Với DSH 0.3.x (từ 0.3.0-rc.1), hãy dùng gói nền tảng đã có [bản sửa lỗi 1099](https://github.com/kunkundi/crossdesk/issues/1099). Nếu sau khi nâng cấp báo không tìm thấy `@deepseek-ai/dsh-mcp-client`, hãy cập nhật plugin và khởi động lại Harness; không cần tự chép phụ thuộc DSH vào profile.
+DSH 0.3.x (từ 0.3.0-rc.1) và `0.4.0-alpha.1` đã nằm trong phạm vi phiên bản hỗ trợ (bản chính thức `0.4.0` mới chỉ được đối chiếu tĩnh theo điều kiện phiên bản, chưa thử thực tế). Hãy dùng gói nền tảng đã có [bản sửa lỗi 1099](https://github.com/kunkundi/crossdesk/issues/1099) và phần thích ứng phạm vi DSH 0.4. Nếu sau khi nâng cấp báo không tìm thấy `@deepseek-ai/dsh-mcp-client`, hãy cập nhật plugin và khởi động lại Harness; không cần tự chép phụ thuộc DSH vào profile.
 
 Chọn gói `.tgz` cục bộ trên trang plugin Harness, hoặc chạy trong terminal:
 
@@ -156,10 +156,14 @@ Sau khi bảng kết nối xuất hiện bên phải, cấp quyền theo các b�
 ## Quy trình kết nối của người dùng
 
 1. Chọn thiết bị đã lưu trong bảng bên phải hoặc chọn “Kết nối thiết bị mới”.
-2. Nhập **ID thiết bị** và **Mật khẩu truy cập** của máy từ xa. Chỉ điền mật khẩu trong bảng, không gửi vào cuộc trò chuyện.
+2. Khi kết nối thiết bị mới, hãy chọn cách kết nối; chỉ điền mật khẩu trong bảng, không gửi vào cuộc trò chuyện.
+   - **ID thiết bị**: dùng ID 9 chữ số và mật khẩu truy cập của máy từ xa.
+   - **Kết nối IP trực tiếp**: dùng địa chỉ và mật khẩu riêng mà máy được điều khiển hiển thị ở chế độ IP. Mật khẩu gồm 6 chữ cái tiếng Anh hoặc chữ số, phân biệt chữ hoa chữ thường. Địa chỉ có thể là `192.168.1.50`, `[2001:db8::20]:55001` hoặc `office.example.com`, cổng mặc định là `52888`. Hãy xác nhận máy được điều khiển đã [bật kết nối IP trực tiếp](../../docs/USER_GUIDE.md#lan-direct) và hai phía cho phép TCP lẫn UDP.
 3. Chọn phạm vi cấp quyền: **Chỉ xem màn hình** phù hợp quan sát và kiểm tra; nếu cần mở trang web, nhập văn bản, thao tác tệp, chọn **Cho phép Agent thao tác**.
 4. Nhấn **Cấp quyền và kết nối**. Khi kết nối thành công, bảng hiển thị màn hình từ xa, độ phân giải và tốc độ khung hình.
 5. Quay lại cuộc trò chuyện để giao nhiệm vụ. Nếu đã giao trước khi kết nối, Agent tiếp tục sau khi kết nối sẵn sàng.
+
+Chi tiết phiên hiển thị địa chỉ kết nối trực tiếp và dấu vân tay khóa công khai của chứng chỉ. Khi lưu thiết bị dùng tên miền, dấu vân tay cũng được ghi lại. Nếu khi kết nối lại có báo dấu vân tay thay đổi, hãy xác minh với chủ thiết bị trước, rồi cấp quyền riêng cho danh tính mới.
 
 ### Cách kết nối trực tiếp lần sau
 

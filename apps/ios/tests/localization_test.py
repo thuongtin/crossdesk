@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / 'apps/ios/CrossDeskMobile'
-PERMISSION = 'CrossDesk 使用局域网发现并建立原生 P2P 远程控制连接。'
+PERMISSION = 'CrossDesk 使用本地网络发现并连接局域网内的电脑。'
 
 
 def permission_strings(text):

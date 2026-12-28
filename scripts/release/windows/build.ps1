@@ -218,7 +218,7 @@ if (!(Test-Path $installer)) {
 }
 
 # Thư mục out chứa bộ cài và bản sao các file thực thi gốc để chạy fork-conformance gate. Gate quét
-# cả usbmmidd_v2 vì bộ cài nén payload: bản sao trong gate phải đủ mọi tệp mà nsis_script.nsi đóng gói,
+# cả vdd vì bộ cài nén payload: bản sao trong gate phải đủ mọi tệp mà nsis_script.nsi đóng gói,
 # trừ VBCABLE_Driver_Pack46.zip: gói driver của bên thứ ba đã nén sẵn, quét chuỗi trong đó không có nghĩa.
 if (Test-Path $out) {
   Remove-Item -Recurse -Force $out
@@ -232,7 +232,7 @@ Get-ChildItem -Path $buildDir -File | Where-Object { $_.Extension -in ".exe", ".
 if (!(Test-Path (Join-Path $gate "crossdesk.exe"))) {
   throw "Missing crossdesk.exe in $buildDir"
 }
-$driverDir = Join-Path $buildDir "usbmmidd_v2"
+$driverDir = Join-Path $buildDir "vdd"
 if (Test-Path -PathType Container $driverDir) {
   Copy-Item -Recurse $driverDir $gate
 }

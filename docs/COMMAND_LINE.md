@@ -156,7 +156,8 @@ Nếu trình cài đặt báo đăng ký dịch vụ thất bại, hãy ghi lạ
 | `--service-start` / `--service-stop` | Khởi động hoặc dừng dịch vụ. Dừng hoặc khởi động lại dịch vụ có thể làm gián đoạn kết nối từ xa |
 | `--service-uninstall` | Gỡ dịch vụ, giữ lại danh tính của máy |
 | `--service-sas` | Yêu cầu dịch vụ gửi chuỗi chú ý bảo mật (Ctrl+Alt+Del) |
-| `--install-display-driver` / `--install-audio-driver` | Cài driver màn hình ảo hoặc driver âm thanh VB-CABLE, cần quyền quản trị |
+| `--install-display-driver` / `--install-audio-driver` | Cài sẵn driver màn hình ảo VDD hoặc cài driver âm thanh VB-CABLE, cần quyền quản trị |
+| `--uninstall-display-driver` | Dọn các màn hình ảo do CrossDesk tạo và gói driver VDD do CrossDesk cài khi không còn nơi nào dùng, cần quyền quản trị |
 | `--unattended-enable` | Chỉ bản Release đã cài đặt trên Windows hỗ trợ bật chế độ không giám sát khi khởi động, cần quyền quản trị. Lần đầu bật bằng lệnh, hãy thoát ứng dụng thông thường trước; cũng có thể bật **Cài đặt → Tự khởi động cùng hệ thống** ngay trong ứng dụng đang chạy. Khi dùng kết nối ID, cần có ID thiết bị hợp lệ trước |
 | `--unattended-disable` | Tắt chế độ không giám sát khi khởi động, giữ lại danh tính của máy, cần quyền quản trị |
 | `--purge-unattended-profile` | Xóa danh tính dùng chung của máy và dữ liệu không giám sát trong `%ProgramData%\CrossDeskUnattended` |

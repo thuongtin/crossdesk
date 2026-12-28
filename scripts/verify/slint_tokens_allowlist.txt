@@ -15,7 +15,7 @@
 # Mọi màn hình đã chuyển sang token; các dòng dưới đây là ngoại lệ có chủ ý: giao diện gốc của hệ
 # điều hành (thanh tiêu đề Linux), con trỏ từ xa vẽ trên video, kích thước quang học của biểu tượng svg
 # và vài giá trị không phải kích thước thiết kế. Thêm `pending` mới là đi lùi: hãy dùng token.
-allow device_card_actions.slint token-length 104px  # toolbar width = four 26px CardAction buttons; gallery_view reads it to leave room for the toolbar
+allow device_card_actions.slint token-length 156px  # toolbar width = six 26px CardAction buttons; gallery_view reads it to leave room for the toolbar
 allow linux_titlebar.slint token-length 32px  # GNOME Adwaita header bar height
 allow linux_titlebar.slint radius 12px  # GNOME Adwaita window corner radius
 allow linux_titlebar.slint color #f6f5f4  # GNOME Adwaita header bar drawn by CrossDesk on Linux; matches the native title bars, not the Postcard palette
@@ -35,4 +35,5 @@ allow remote_cursor.slint color #202020  # remote cursor sprite drawn over remot
 allow remote_cursor.slint color white  # remote cursor sprite drawn over remote video; stays black and white so it is visible on any content
 allow remote_cursor.slint color black  # remote cursor sprite drawn over remote video; stays black and white so it is visible on any content
 allow stream_window.slint font-size 19.25px  # optical size of the monitor-eye svg icon, matched to the FontAwesome glyphs beside it
+allow stream_window.slint font-size 20px  # optical size of the cursor mode svg icon, matched to the FontAwesome glyphs beside it
 allow stream_window.slint font-size 21px  # optical size of the gamepad svg icon, matched to the FontAwesome glyphs beside it

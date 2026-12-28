@@ -7,6 +7,7 @@
 #include "slint_segmented_probe.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -221,10 +222,9 @@ bool VerifyRowButton(Fixture& fixture, const RowProbe& probe, const std::string&
   main.set_pause_video_when_minimized(false);
   main.set_autostart_enabled(false);
   main.set_daemon_enabled(false);
-  // Upstream v1.7.9-1 thêm hai toggle mặc định bật (đồng bộ clipboard, con trỏ máy từ xa);
-  // còn bật thì toggle mốc không còn là toggle bật duy nhất và hàng đo bị lệch.
+  // Đồng bộ clipboard mặc định bật; còn bật thì toggle mốc không còn là toggle bật duy nhất
+  // và hàng đo bị lệch.
   main.set_clipboard_sync_enabled(false);
-  main.set_use_remote_cursor(false);
   probe.arrange(main);
   main.set_settings_open(true);
   screen.Settle();
@@ -353,13 +353,16 @@ std::vector<slint::Rgb8Pixel> CaptureBand(ScaledWindow& screen, int top, int bot
 // dùng. Remote bằng công cụ khác thì không có phiên nên bật được. Test kiểm cả hai phía:
 // không có phiên thì bấm là bật; có phiên thì khóa, và Settings nêu lý do cùng cách đổi
 // (dòng ở đầu trang, thêm lý do riêng màu hổ phách dưới nhóm Startup trên Windows).
-// Tab Basic/Advanced: cùng hình với mọi segmented control khác ở cả hai tab, và bấm vào nửa nào
-// thì mở đúng tab đó (bấm lại nửa đang chọn không đổi tab).
+// Tab của Settings: cùng hình với mọi segmented control khác ở cả ba tab, và bấm vào đoạn nào
+// thì mở đúng tab đó (bấm lại đoạn đang chọn không đổi tab). Số trang khác thứ tự hiển thị: 0 là
+// cài đặt chung, 2 là phím tắt ở giữa, 1 là DeskHub ở cuối.
 bool VerifySettingsTabs(Fixture& fixture, const std::string& label) {
   auto& main = fixture.main();
   auto& screen = fixture.screen();
   main.set_settings_open(true);
   screen.Settle();
+  constexpr std::array<int, 3> kPages = {0, 2, 1};
+  constexpr int kSegments = int(kPages.size());
   const float unit = fixture.Physical(1.0f);
   const float top = fixture.DialogY() + kTabsTop;
   const int scan_left = int(std::floor(fixture.Physical(fixture.RowLeft() - 4.0f)));
@@ -368,21 +371,23 @@ bool VerifySettingsTabs(Fixture& fixture, const std::string& label) {
   const int bottom_px = int(std::lround(fixture.Physical(top + kTabsHeight))) - 1;
   bool ok = true;
   const float middle_y = top + kTabsHeight / 2;
-  const float first_x = fixture.RowLeft() + kRowWidth / 4;
-  const float second_x = fixture.RowRight() - kRowWidth / 4;
-  for (int tab : {0, 1}) {
-    main.set_settings_tab(tab);
+  const auto segment_x = [&](int segment) {
+    return fixture.RowLeft() + kRowWidth * (segment + 0.5f) / kSegments;
+  };
+  for (int segment = 0; segment < kSegments; ++segment) {
+    main.set_settings_tab(kPages[segment]);
     fixture.MovePointer(8.0f, fixture.DialogY() - 4.0f);
     screen.Settle();
-    const std::string where = label + " settings tab " + std::to_string(tab);
+    const std::string where = label + " settings tab " + std::to_string(segment);
     ok &= segmented_probe::Verify(screen, unit, where, scan_left, scan_right, top_px, bottom_px,
-                                  tab);
-    fixture.Click(tab == 0 ? second_x : first_x, middle_y);
-    ok &= Check(main.get_settings_tab() == 1 - tab,
-                where + ": clicking the other half must open that tab");
-    fixture.Click(tab == 0 ? second_x : first_x, middle_y);
-    ok &= Check(main.get_settings_tab() == 1 - tab,
-                where + ": clicking the selected half must keep that tab");
+                                  segment, kSegments);
+    const int next = (segment + 1) % kSegments;
+    fixture.Click(segment_x(next), middle_y);
+    ok &= Check(main.get_settings_tab() == kPages[next],
+                where + ": clicking another segment must open that tab");
+    fixture.Click(segment_x(next), middle_y);
+    ok &= Check(main.get_settings_tab() == kPages[next],
+                where + ": clicking the selected segment must keep that tab");
   }
   if (!ok) WriteFailureFrame(screen, kEvidenceEnv, label + " settings tabs");
   fixture.CloseAll();
@@ -392,7 +397,6 @@ bool VerifySettingsTabs(Fixture& fixture, const std::string& label) {
 bool VerifyStartupToggles(Fixture& fixture, const std::string& label) {
   auto& main = fixture.main();
   auto& screen = fixture.screen();
-  main.set_service_autostart_platform(true);
   main.set_autostart_available(true);
   main.set_autostart_enabled(false);
   main.set_daemon_enabled(false);
@@ -557,7 +561,7 @@ const std::vector<RowProbe>& RowProbes() {
        [](crossdesk::ui::MainWindow& main, std::function<void()> mark) {
          main.on_open_portable_service(std::move(mark));
        }},
-      {"file save path", 1, kToggleInset,
+      {"file save path", 2, kToggleInset,
        [](crossdesk::ui::MainWindow& main) { main.set_save_remote_previews(true); },
        [](crossdesk::ui::MainWindow& main, std::function<void()> mark) {
          main.on_browse_save_path(std::move(mark));
@@ -601,7 +605,6 @@ const std::vector<EvidencePage>& EvidencePages() {
          f.main().set_mac_permission_settings_visible(true);
          f.main().set_portable_service_settings_visible(true);
          f.main().set_portable_service_needs_repair(true);
-         f.main().set_service_autostart_platform(true);
          f.main().set_autostart_system_managed(true);
          f.main().set_autostart_status(Status::Enabled);
          f.main().set_settings_open(true); f.screen().Settle();
@@ -618,13 +621,11 @@ const std::vector<EvidencePage>& EvidencePages() {
          f.ScrollToTop();
        }},
       {"settings-session-active-startup", [](Fixture& f) {
-         f.main().set_service_autostart_platform(true);
          f.main().set_settings_session_active(true);
          f.main().set_settings_open(true); f.screen().Settle();
          f.Scroll(-5000.0f);
        }},
       {"settings-autostart-handover", [](Fixture& f) {
-         f.main().set_service_autostart_platform(true);
          f.main().set_settings_session_active(true);
          f.main().set_autostart_handover(true);
          f.main().set_settings_open(true); f.screen().Settle();

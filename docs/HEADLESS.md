@@ -66,11 +66,11 @@ Sau khi chương trình chạy, nhập lệnh trong cùng terminal rồi nhấn 
 
 Menu cài đặt dùng chung `config.ini` với GUI; mỗi thay đổi được lưu ngay sau khi xác minh hợp lệ, không cần lệnh lưu riêng. Nhập `cancel` để bỏ giá trị đang sửa. Trạng thái console, menu, lời nhắc mật khẩu và trợ giúp dùng ngôn ngữ giao diện đã chọn, gồm cả tiếng Việt; mọi ngôn ngữ dùng chung tên lệnh.
 
-Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ưu tiên H.265 khi cả hai bên hỗ trợ HEVC phần cứng, nếu không thì dùng H.264. Chọn `h264` để chỉ dùng H.264. Khi nâng cấp, thiết lập H.264/H.265 cũ được chuyển thành `h265`, AV1 giữ nguyên. Giá trị `h264/h265` trong lệnh cũ vẫn là bí danh của `h265`. H.264 ưu tiên mã hóa và giải mã phần cứng, quay về phần mềm nếu không khả dụng hoặc khởi tạo thất bại. Trong bản biên dịch Linux x86-64 bật CUDA, AV1 dò riêng khả năng mã hóa NVENC và giải mã NVDEC; thiếu phần cứng tương ứng thì dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
+Có thể chọn `h264`, `h265` hoặc `av1`. Giá trị mặc định `h265` ưu tiên H.265 khi cả hai bên hỗ trợ HEVC phần cứng, nếu không thì dùng H.264. Chọn `h264` để chỉ dùng H.264. Khi nâng cấp, thiết lập H.264/H.265 cũ được chuyển thành `h265`, AV1 giữ nguyên. Giá trị `h264/h265` trong lệnh cũ vẫn là bí danh của `h265`. Trên Linux, H.264 và H.265 ưu tiên mã hóa và giải mã bằng VA-API; khi không khả dụng, bản biên dịch bật CUDA thử NVENC hoặc NVDEC. H.264 còn có thể quay về OpenH264. Trong bản biên dịch Linux x86-64 bật CUDA, AV1 dò riêng khả năng mã hóa NVENC và giải mã NVDEC; thiếu phần cứng tương ứng thì dùng SVT-AV1 để mã hóa hoặc dav1d để giải mã. Tăng tốc phần cứng không còn công tắc riêng, cấu hình cũ `hardware_video_codec` được tự dọn.
 
 | Tên cài đặt | Giá trị / định dạng | Cách có hiệu lực |
 | --- | --- | --- |
-| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `tr` / `he` / `vi` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
+| `language` | `system` / `zh-CN` / `en-US` / `ru-RU` / `zh-Hant` / `ja` / `ko` / `de` / `fr` / `es` / `pt-BR` / `tr` / `he` / `vi` / `ar` | Chuyển ngôn ngữ console và GUI ngay, giữ ở lần khởi động sau |
 | `codec` | `h264` / `h265` / `av1` | Kết nối lại sau khi lưu |
 | `turn` | `off` / `auto` / `udp` / `tcp` / `relay` | Có hiệu lực từ lần kết nối từ xa tiếp theo. `udp` và `tcp` buộc relay qua giao thức tương ứng, `relay` chỉ dùng relay do máy chủ cung cấp |
 | `network_proxy` | `http://proxy:8080`, `socks5://proxy:1080`, `system` hoặc `off` | Kết nối dịch vụ ID qua proxy cố định, và truyền dữ liệu phiên điều khiển từ xa qua relay TCP đi qua proxy |
@@ -118,6 +118,8 @@ Khi ban đầu chưa có phiên đồ họa hoặc muốn mở màn hình riêng
 sudo apt install xvfb xfce4 dbus
 crossdesk --headless-size 1920x1080 --headless-session startxfce4
 ```
+
+Khi dùng **Cài đặt hình ảnh → Độ phân giải → Khớp cửa sổ**, CrossDesk có thể tạm khớp kích thước vùng video trên màn hình Xvfb do mình tạo. `--headless-size` quyết định kích thước ban đầu và giới hạn khớp. Ví dụ với giới hạn 1920×1080, vùng video 1366×758 được khớp trực tiếp, còn vùng 2160×1440 được khớp theo tỷ lệ thành 1620×1080. Khi máy điều khiển cuối cùng ngắt kết nối, màn hình trở về độ phân giải trước lần điều chỉnh đầu tiên.
 
 Độ phân giải mặc định 1920×1080, chiều rộng và cao phải là số chẵn trong phạm vi 320–8192. `--headless-session` nhận tên hoặc đường dẫn chương trình thực thi, khởi động qua `dbus-run-session` riêng. Nếu cần tham số, tạo script thực thi dùng `exec` để chạy môi trường desktop hoặc trình quản lý cửa sổ.
 

@@ -91,7 +91,7 @@ Khi cấu hình người dùng ghi đè toàn bộ `config`, cần giữ các tr
 
 Nguồn DSH ở `integrations/deepseek-harness/src/`: `plugin.js` quản lý kiểm tra chương trình native và vòng đời MCP, `host.js` bàn giao kết quả công cụ, `client.js` mở thanh bên của hội thoại tương ứng. Điểm vào biên dịch sinh `dist/harness.js` và `dist/harness-client.js`; `cordis.patch.yml` ở gốc gói đăng ký thành phần `crossdesk`. Host cung cấp MCP Client, dùng lại quyền công cụ, giữ chỗ namespace, xử lý ảnh và dọn kết nối của nó.
 
-Dòng 0.2 của DSH (từ 0.2.2-rc.1) và dòng 0.3 (từ 0.3.0-rc.1) dùng chung giao diện `Config` và `apply`. Khi kích hoạt, plugin ưu tiên tìm MCP Client do host cài trong `ctx.get("pluginPackages").resolution` và phân giải điểm vào theo manifest khai báo phụ thuộc đó. Khi host không cung cấp ánh xạ này, plugin phân giải peer theo quy tắc Node.js thông thường. Cả hai peer liên quan tới DSH đều giữ là phụ thuộc tùy chọn, nên cài stdio độc lập không cần tải Harness.
+Dòng 0.2 của DSH (từ 0.2.2-rc.1) , dòng 0.3 (từ 0.3.0-rc.1) và 0.4.0-alpha.1 (bản thử và bản chính thức 0.4.0) dùng chung giao diện `Config` và `apply`. Khi kích hoạt, plugin ưu tiên tìm MCP Client do host cài trong `ctx.get("pluginPackages").resolution` và phân giải điểm vào theo manifest khai báo phụ thuộc đó. Khi host không cung cấp ánh xạ này, plugin phân giải peer theo quy tắc Node.js thông thường. Cả hai peer liên quan tới DSH đều giữ là phụ thuộc tùy chọn, nên cài stdio độc lập không cần tải Harness.
 
 ## Gói chung và phụ thuộc native
 
@@ -130,7 +130,7 @@ Nếu dùng npm registry, trước hết xác nhận phiên bản cần dùng đ
 ## Quy trình kết nối người dùng
 
 1. Nói với Agent “Mở CrossDesk”. `crossdesk_open` tạo `view_id`, trả về lựa chọn bảng và trạng thái chờ người dùng.
-2. Chọn thiết bị đã lưu hoặc nhập ID thiết bị 9 chữ số trong bảng; mật khẩu nhập ở bảng. Bạn có thể chọn chỉ xem hoặc cho phép Agent điều khiển.
+2. Chọn thiết bị đã lưu trong bảng, hoặc chọn kết nối bằng ID thiết bị hay IP trực tiếp rồi nhập mật khẩu tương ứng. Bạn có thể chọn chỉ xem hoặc cho phép Agent điều khiển.
 3. “Lưu thiết bị”, “Nhớ mật khẩu” và “Cho phép tự kết nối sau” lần lượt điều khiển sổ thiết bị, kho xác thực hệ thống và quyền bền vững. Hai mục sau cần lưu thiết bị và mặc định đều tắt. Lưu mật khẩu không tự cấp quyền điều khiển.
 4. Khi còn tác vụ từ xa chờ thực hiện, Agent gọi ngay `crossdesk_get_session({view_id, wait_ms: 25000})` sau khi mở bảng để đợi kết nối. Khi sẵn sàng, công cụ trả trực tiếp ID phiên và quyền để Agent tiếp tục. Bạn không cần trở về hội thoại gửi xác nhận kết nối hoặc nhấn nút tiếp tục. Bảng trình duyệt và Apps dùng cùng quy trình.
 5. Agent lấy ảnh chụp riêng, dùng `observation_id` và tọa độ ảnh để gửi thao tác. Xem trước trong bảng không tiêu thụ chuỗi ảnh của mô hình.
@@ -264,7 +264,9 @@ Bạn cũng có thể chỉ tên biến môi trường mật khẩu bên ngoài 
 }
 ```
 
-Cần có cả phạm vi cấp quyền và xác thực khả dụng. Mô hình không thể đưa `device_id` tùy ý để bỏ xác nhận bảng; `crossdesk_connect` phía mô hình chỉ nhận bí danh thiết bị đã cấp quyền. Không gửi mật khẩu cho Agent hay ghi lệnh chứa mật khẩu vào cấu hình host.
+Thiết bị cũ không có `transport` được đọc theo chế độ ID, tài khoản trong kho xác thực giữ nguyên. Thiết bị kết nối trực tiếp dùng `"transport": "lan"` và `"endpoint": "192.168.1.50:52888"`, bỏ `device_id`, `server` và `port`. Bảng lưu địa chỉ theo kết quả `parse_endpoint` gốc, cùng địa chỉ thì dùng chung khóa kết nối. Thiết bị dùng tên miền còn phải lưu `expected_key`, là dấu vân tay khóa công khai 64 ký tự thập lục phân viết thường của phiên đã xác nhận. Nên hoàn tất lần cấp quyền đầu tiên trong bảng.
+
+Cần có cả phạm vi cấp quyền và xác thực khả dụng. Mô hình không thể đưa `device_id` hay `endpoint` tùy ý để bỏ xác nhận bảng; `crossdesk_connect` phía mô hình chỉ nhận bí danh thiết bị đã cấp quyền. Không gửi mật khẩu cho Agent hay ghi lệnh chứa mật khẩu vào cấu hình host.
 
 Apps phụ thuộc host tuân quy ước hiển thị app-only và `_meta` không thấy bởi mô hình. Dịch vụ kiểm thêm token năng lực UI ngẫu nhiên và generation của từng view; riêng dấu app-only không phải thông tin xác thực đáng tin cậy. Agent có thể đọc tiến trình/tệp cùng người dùng hoặc chạy mã cục bộ tùy ý thì không được cách ly bởi ranh giới này.
 
@@ -295,7 +297,7 @@ Apps phụ thuộc host tuân quy ước hiển thị app-only và `_meta` khôn
 | `crossdesk_desktop_action` | Kích cửa sổ, nhấn/tiêu điểm phần tử, đặt giá trị, khởi ứng dụng/mở HTTP(S) |
 | `crossdesk_wait_ui` | Theo chữ/vai trò đợi cửa sổ/phần tử trợ năng xuất hiện/mất |
 | `crossdesk_audio` | Bật/tắt nhận tiếng desktop, mặc định tắt |
-| `crossdesk_audio_capture` | Ghi 100–10000 mili giây, trả khối WAV đơn kênh 48 kHz |
+| `crossdesk_audio_capture` | Ghi 100–10000 mili giây, trả khối WAV hai kênh 48 kHz |
 | `crossdesk_clipboard_get` | Đọc bảng nhớ chữ từ xa, cần phiên cấp điều khiển |
 | `crossdesk_clipboard_set` | Ghi/xóa bảng nhớ chữ từ xa |
 | `crossdesk_files_list` | Phân trang thư mục/gốc hệ thống tệp |
@@ -435,7 +437,7 @@ Agent vẫn có thể quan sát khi người dùng tiếp quản. Nhập chuột
 
 `crossdesk_audio` bật/tắt nhận âm thanh desktop từ xa, mặc định tắt. Nút “Phát âm thanh” trong bảng bật cả nhận và phát cục bộ, âm lượng chỉnh riêng trong bảng. Phát dùng kênh WebSocket video đã cấp quyền; hàng PCM và độ trễ phát trình duyệt đều có trần, nghẽn sẽ bỏ âm thanh cũ. Lần phát đầu trên trình duyệt cần người dùng nhấn nút.
 
-`crossdesk_audio_capture` ghi 100 tới 10000 mili giây âm thanh tiếp theo, trả WAV đơn kênh 48 kHz qua khối nội dung âm MCP. Trong lúc ghi tạm bật nhận, kết thúc hoặc hủy thì khôi phục thiết lập cũ; thiếu âm thanh trả `AUDIO_UNAVAILABLE`. Hệ thống cần cho máy được điều khiển ghi âm desktop. Tự khôi phục kết nối sẽ phục hồi lựa chọn nhận âm thanh của người dùng.
+`crossdesk_audio_capture` ghi 100 tới 10000 mili giây âm thanh tiếp theo, trả WAV hai kênh 48 kHz qua khối nội dung âm MCP. Trong lúc ghi tạm bật nhận, kết thúc hoặc hủy thì khôi phục thiết lập cũ; thiếu âm thanh trả `AUDIO_UNAVAILABLE`. Hệ thống cần cho máy được điều khiển ghi âm desktop. Tự khôi phục kết nối sẽ phục hồi lựa chọn nhận âm thanh của người dùng.
 
 ### Cửa sổ, ứng dụng và phần tử trợ năng
 
@@ -457,6 +459,10 @@ Video trực tiếp có hai đường, mặc định `browser`; cả hai đượ
 | `minirtc` | MiniRTC giải → khung NV12 gọn thô → VideoFrame / canvas trình duyệt; trình duyệt không giải H.264 nữa |
 
 `video.decoder` mặc định `auto`: ưu tiên bộ giải mã phần cứng khả dụng, không hỗ trợ thì dùng phần mềm. `software` không cho chương trình chọn hoặc chuyển dự phòng sang phần cứng. Đường trình duyệt dùng WebCodecs `prefer-hardware` / `prefer-software`; đây là ưu tiên API mà trình duyệt có thể bỏ qua, không được coi là xác nhận backend phần cứng vật lý hay phần mềm. Đường native do factory giải mã MiniRTC chọn, macOS này dùng VideoToolbox hoặc OpenH264; nền tảng khác dùng backend MiniRTC đã hỗ trợ. `native_video_decoder` trả tên backend MiniRTC báo, rỗng trước khi có thống kê, không đại diện backend trình duyệt.
+
+Sau khi bảng trình duyệt đăng ký video, nếu trong 10 giây chưa vẽ được khung đầu thì phiên từ xa vẫn được giữ, bảng đợi ít nhất 1 giây rồi 2 giây để đăng ký lại, thử lại tối đa hai lần. Với đường `browser`, `auto` yêu cầu `prefer-software` trước khi thử lại; nếu trình duyệt không hỗ trợ cấu hình đó hoặc báo lỗi giải mã thì thử `prefer-hardware`. Tải lại hình thủ công, đổi phiên hay đổi màn hình thì khởi động lại theo cấu hình gốc. Thiết lập giải mã của đường `software` và `minirtc` được chọn tường minh không đổi.
+
+Bật nhật ký mức debug trong console trình duyệt và lọc `CrossDesk first frame` để xem lần vẽ đầu hoặc quá hạn của từng lần đăng ký. `attempt` bắt đầu từ 1, `preference` là ưu tiên giải mã của trình duyệt. `keyframeMs`, `decoderOutputMs`, `drawMs` lần lượt là số mili giây từ lúc mở WebSocket video tới khi nhận khung khóa dùng được, tới đầu ra đầu tiên của WebCodecs và tới lần vẽ canvas đầu tiên. Giai đoạn chưa tới hoặc không áp dụng hiện `null`, ví dụ đường NV12 chỉ ghi thời gian vẽ.
 
 Thêm vào đối tượng gốc của `~/.config/crossdesk/mcp/devices.json`:
 

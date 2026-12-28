@@ -128,6 +128,20 @@ inline bool OwnsFileOffer(const std::shared_ptr<ClipboardFilePromise>& offer) {
   return !InMemory() && Clipboard::OwnsFileOffer(offer);
 }
 
+#if defined(_WIN32) || defined(__APPLE__)
+// Dán tệp theo yêu cầu của máy điều khiển: bản trong bộ nhớ không có cửa sổ đích nào và không bao giờ chạm
+// tới clipboard thật.
+inline Clipboard::FilePasteTarget CaptureFilePasteTarget() {
+  if (!InMemory()) return Clipboard::CaptureFilePasteTarget();
+  return {};
+}
+
+inline bool PublishCachedFiles(const std::shared_ptr<ClipboardFilePromise>& offer,
+                               const std::vector<std::string>& paths) {
+  return !InMemory() && Clipboard::PublishCachedFiles(offer, paths);
+}
+#endif
+
 inline void ClearFileOffer() {
   if (!InMemory()) Clipboard::ClearFileOffer();
 }

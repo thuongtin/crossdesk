@@ -334,7 +334,7 @@ Bốn nền tảng build song song. Kết quả trong `dist/v1.7.7-3-20261126/`:
   đợi; trượt khi `--publish` thì dừng ngay sau khi đóng gói). Không chứa họ tên hay Team ID.
 - `gate/windows-signing.txt`: trạng thái ký gói Windows.
 - `gate/windows/`: bản sao các tệp mà bộ cài Windows đóng gói (file `.exe`, `.dll` và thư mục
-  `usbmmidd_v2`), vì bộ cài nén payload nên gate quét qua bản sao này.
+  `vdd`), vì bộ cài nén payload nên gate quét qua bản sao này.
 - `gate/build-identity/<platform>.txt`: thư mục home và tên tài khoản của máy build từng nền tảng,
   để gate tìm chúng trong artifact. Chỉ nằm trong `dist/`, không tải lên release; không dán nội
   dung tệp này vào repo, issue hay PR.
@@ -418,7 +418,7 @@ tài khoản build. Gói `.deb` thì sạch vì Linux build trong bwrap với `H
    - Gate quét mọi tệp trong gói macOS (bung bằng `pkgutil --expand-full`), bộ cài Windows cùng
      `gate/windows/`, và mọi tệp trong `control.tar`, `data.tar` của hai gói `.deb`. Thiếu tệp danh
      tính thì gate báo lỗi: build lại bằng script hiện tại.
-   - Ngoại lệ: `usbmmidd_v2` là driver dựng sẵn đã ký của nhà cung cấp, không build lại được. Nó mang
+   - Ngoại lệ: `vdd` là driver dựng sẵn đã ký của nhà cung cấp, không build lại được. Nó mang
      đường dẫn PDB trên máy build của nhà cung cấp, không phải của máy build fork, nên vẫn qua gate.
    - Tự kiểm một tệp hay thư mục bất kỳ:
      `python3 -I scripts/release/build_path_leaks.py [--identity <tệp danh tính>] <đường dẫn>...`

@@ -37,8 +37,10 @@ class DeviceLogin {
   static constexpr char kIdentityRecordFile[] = "signal_identities.json";
 
   int Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json& message,
-               const TrustedDevices* identity, char* response, size_t capacity);
+               const TrustedDevices* identity, char* response, size_t capacity,
+               bool power_endpoint = false);
   bool Pending() const { return phase_ != Phase::Idle; }
+  const std::string& PowerInstance() const { return power_instance_; }
   bool UsedPassword() const { return used_password_; }
   // Gắn sổ ghi ID theo server. Khi đã gắn, ID mà server liên tục không nhận
   // ra sẽ được thay bằng ID mới do server cấp ngay trên kết nối hiện tại.
@@ -104,7 +106,7 @@ class DeviceLogin {
   std::optional<nlohmann::json> Rejected(const std::string& id);
 
   nlohmann::json request_;
-  std::string password_;
+  std::string password_, power_instance_;
   Phase phase_ = Phase::Idle;
   bool used_password_ = false;
   std::shared_ptr<SignalIdentityRecord> record_;

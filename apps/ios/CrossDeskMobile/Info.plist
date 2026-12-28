@@ -33,7 +33,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>开启自动旋转后，CrossDesk 在本机使用加速度计判断手机方向，让远程画面随手机旋转。</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>CrossDesk sử dụng mạng cục bộ để phát hiện và thiết lập kết nối điều khiển từ xa P2P native.</string>
+	<string>CrossDesk sử dụng mạng cục bộ để tìm và kết nối với máy tính.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>

@@ -3,7 +3,7 @@ import { GalleryStrings } from "device_strings.slint";
 import { Palette, Radius, Type } from "design_tokens.slint";
 
 export global DeviceCardStyle {
-    out property <length> toolbar-width: 104px;
+    out property <length> toolbar-width: 156px;
     out property <color> offline-preview: Palette.icon-muted;
     out property <color> offline-background: Palette.preview-offline;
     out property <color> offline-border: Palette.divider;
@@ -20,12 +20,15 @@ component CardAction inherits IconButton {
     tooltip-above: true;
 }
 
-// Shared by recent connections and DeskHub; callers supply only behavior.
+// Single-device actions in the DeskHub grid.
 export component DeviceCardActions inherits Rectangle {
     in property <string> remove-label;
     in property <bool> connected: false;
+    in property <bool> view-only;
+    callback transfer-files();
     callback edit-alias();
     callback edit-groups();
+    callback power();
     callback remove-device();
     callback connect-device();
     callback disconnect-device();
@@ -44,9 +47,22 @@ export component DeviceCardActions inherits Rectangle {
             clicked => { root.edit-groups(); }
         }
         CardAction {
+            icon: FontAwesomeIcons.power-off;
+            tooltip: GalleryStrings.texts[313];
+            clicked => { root.power(); }
+        }
+        CardAction {
             icon: FontAwesomeIcons.trash-can;
             tooltip: root.remove-label;
             clicked => { root.remove-device(); }
+        }
+        CardAction {
+            icon: FontAwesomeIcons.folder-open;
+            enabled: !root.view-only;
+            tooltip: self.enabled ? GalleryStrings.file-tooltip : GalleryStrings.texts[373];
+            tooltip-width: root.width;
+            tooltip-right-offset: 26px;
+            clicked => { root.transfer-files(); }
         }
         CardAction {
             icon: root.connected ? FontAwesomeIcons.xmark : FontAwesomeIcons.arrow-right-long;

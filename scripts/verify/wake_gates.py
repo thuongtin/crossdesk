@@ -64,6 +64,8 @@ SHOWN_LOOKUPS = {
         "auto controlled = FindRemoteSession(ui_->gallery_control_id);",
         "device.endpoint.empty() ? nullptr : FindRemoteSession(",
         "device.remote_id = id;\n    const auto props = FindRemoteSession(id);",
+        "if (const auto active = FindRemoteSession(operation.id);\n"
+        "          operation.action == \"connect\" && active && active->FilesOnly()) {",
         "if (const auto active = FindRemoteSession(operation.id)) {",
         'operation.action == "connect" ? FindRemoteSession(operation.id)',
         "{.background = true, .load_saved_password = !operation.password});\n          props = FindRemoteSession(operation.id);",
@@ -143,6 +145,8 @@ def hidden_session_problems(text):
             problems.append(f"{name}: look up sessions with FindShownSession, or list the line in SHOWN_LOOKUPS")
         if signature in DISCONNECT_SHOWN and " DisconnectSession(" in body:
             problems.append(f"{name}: disconnect with DisconnectShownSession, a wake request may use the session")
+        if body.count("RemoveRemoteSession(") != body.count("if (props->ShownToUser()) RemoveRemoteSession(props);"):
+            problems.append(f"{name}: remove only sessions shown to the user, a wake request may use the others")
         if "pending_reconnects_.count(id)" in body:
             problems.append(f"{name}: a queued reconnect can belong to a wake request, check mode.hidden")
     return problems

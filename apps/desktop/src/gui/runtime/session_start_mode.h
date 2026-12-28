@@ -4,6 +4,8 @@
 
 namespace crossdesk::gui_detail {
 
+enum class SessionPurpose { Desktop, FileTransfer };
+
 // Cách mở một phiên điều khiển máy khác.
 struct SessionStartMode {
   // Không mở cửa sổ, không giành bàn phím và chuột.
@@ -16,8 +18,11 @@ struct SessionStartMode {
   bool load_saved_password = false;
   // Join gốc ở foreground mà phiên này đang khôi phục, không bao giờ là thông tin đăng nhập (upstream).
   uint64_t recovery_from = 0;
+  // Phiên chỉ truyền tệp có cửa sổ riêng, không có màn hình, chuột, bàn phím hay âm thanh (upstream).
+  SessionPurpose purpose = SessionPurpose::Desktop;
 
-  bool OnWall() const { return background && !hidden; }
+  bool FilesOnly() const { return purpose == SessionPurpose::FileTransfer; }
+  bool OnWall() const { return background && !hidden && !FilesOnly(); }
 
   // Yêu cầu tới sau dùng chung phiên đang chờ mở. Chỉ cần một yêu cầu là của người dùng thì phiên phải hiện.
   void Share(const SessionStartMode& request) { hidden = hidden && request.hidden; }

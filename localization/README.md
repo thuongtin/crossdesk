@@ -1,6 +1,6 @@
 # Bản địa hóa giao diện CrossDesk
 
-Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS hỗ trợ 13 ngôn ngữ giao diện sau:
+Ứng dụng máy tính và ứng dụng di động Android, iOS, HarmonyOS hỗ trợ 14 ngôn ngữ giao diện sau:
 
 | Ngôn ngữ | Mã định danh |
 | --- | --- |
@@ -17,6 +17,7 @@
 | Türkçe | `tr` |
 | עברית | `he` |
 | Tiếng Việt | `vi` |
+| العربية | `ar` |
 
 ## Chọn ngôn ngữ
 
@@ -47,6 +48,6 @@ Trình sinh dùng thư viện chuẩn Python, xuất bảng chuỗi C++ máy tí
 
 Bản fork không sinh chuỗi bộ cài Windows và công cụ sửa dịch vụ từ catalog: khi đồng bộ, `scripts/merge_localization_catalog.py` bỏ section `installer` và `repair` của upstream. Chuỗi bộ cài và trình gỡ cài đặt nằm trong `apps/desktop/scripts/windows/installer_strings.nsh`; thứ tự `MUI_LANGUAGE` trong `nsis_script.nsi` luôn để tiếng Anh đầu tiên vì NSIS dùng ngôn ngữ đầu tiên khi không khớp. Script sửa dịch vụ tự mang thông báo tiếng Anh và tiếng Việt trong `apps/desktop/scripts/windows/Repair-CrossDesk-Service.cmd.in`.
 
-Khi thêm chuỗi, cung cấp bản dịch mọi ngôn ngữ trong `strings` và thêm vào danh sách nền tảng tương ứng trong `platforms`. Khóa đặt tên cho máy tính cũng thêm vào `desktop`; khóa dùng bởi Slint được nối vào cuối danh sách `slint`, không được sắp xếp lại chỉ số hiện có. Thứ tự cột trong `languages` chính là chỉ số ngôn ngữ của máy tính và HarmonyOS; tiếng Việt luôn đứng cuối, nên ngôn ngữ mới chèn ngay trước `vi`, sau đó cập nhật `kVietnameseLanguage`, `kSystemLanguage` và ánh xạ giá trị cấu hình trong `ConfigCenter`. Giá trị lưu trong cấu hình máy tính không đổi khi thêm ngôn ngữ: 0–9 là chỉ số gốc, 10 là “Theo hệ thống”, 11 là tiếng Việt, 12 là tiếng Thổ Nhĩ Kỳ, 13 là tiếng Hebrew; ngôn ngữ mới dùng giá trị tiếp theo. Tài nguyên tiếng Hebrew của Android nằm trong `values-iw`, `locales_config.xml` vẫn khai báo `he`; hệ thống trả về mã cũ `iw` cũng được nhận là tiếng Hebrew.
+Khi thêm chuỗi, cung cấp bản dịch mọi ngôn ngữ trong `strings` và thêm vào danh sách nền tảng tương ứng trong `platforms`. Khóa đặt tên cho máy tính cũng thêm vào `desktop`; khóa dùng bởi Slint được nối vào cuối danh sách `slint`, không được sắp xếp lại chỉ số hiện có. Thứ tự cột trong `languages` chính là chỉ số ngôn ngữ của máy tính và HarmonyOS; ngôn ngữ mới luôn nối vào cuối `languages` như upstream (hiện `vi` là 12, `ar` là 13), sau đó cập nhật `kSystemLanguage` (hiện là 14) và ánh xạ giá trị cấu hình trong `ConfigCenter`. Giá trị lưu trong cấu hình máy tính không đổi khi thêm ngôn ngữ: 0–9 là chỉ số gốc, 10 là “Theo hệ thống”, 11 là tiếng Việt, 12 là tiếng Thổ Nhĩ Kỳ, 13 là tiếng Hebrew, 14 là tiếng Ả Rập; ngôn ngữ mới dùng giá trị tiếp theo. Tài nguyên tiếng Hebrew của Android nằm trong `values-iw`, `locales_config.xml` vẫn khai báo `he`; hệ thống trả về mã cũ `iw` cũng được nhận là tiếng Hebrew.
 
 Cần giữ đầy đủ chỗ giữ chỗ: Android/HarmonyOS dùng dạng vị trí như `{0}`; iOS dùng định dạng vị trí như `%1$@`; chuỗi máy tính hiện có dùng định dạng vốn có. Các ngôn ngữ có thể đổi vị trí chỗ giữ chỗ nhưng không được đổi số lượng hoặc kiểu. Bản dịch ban đầu của ngôn ngữ mới có phần được máy hỗ trợ; trước khi phát hành, người dùng ngôn ngữ tương ứng nên rà soát thuật ngữ, giọng văn và văn bản dài.

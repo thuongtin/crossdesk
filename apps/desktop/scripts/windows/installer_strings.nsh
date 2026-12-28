@@ -16,6 +16,7 @@ LangString CD_RunApp ${LANG_SPANISH} "Ejecutar CrossDesk"
 LangString CD_RunApp ${LANG_PORTUGUESEBR} "Executar o CrossDesk"
 LangString CD_RunApp ${LANG_TURKISH} "CrossDesk'i çalıştır"
 LangString CD_RunApp ${LANG_HEBREW} "הפעל את CrossDesk"
+LangString CD_RunApp ${LANG_ARABIC} "تشغيل CrossDesk"
 
 ; Shown when an upgrade finds too little free space. The script appends the
 ; required and available space with the NSIS directory page labels.
@@ -32,6 +33,7 @@ LangString CD_UpgradeDiskFull ${LANG_SPANISH} "No hay suficiente espacio libre e
 LangString CD_UpgradeDiskFull ${LANG_PORTUGUESEBR} "Não há espaço livre suficiente em disco para atualizar o CrossDesk em $INSTDIR. Libere espaço e execute o instalador novamente."
 LangString CD_UpgradeDiskFull ${LANG_TURKISH} "$INSTDIR konumundaki CrossDesk'i güncellemek için yeterli boş disk alanı yok. Biraz yer açın ve kurulumu yeniden çalıştırın."
 LangString CD_UpgradeDiskFull ${LANG_HEBREW} "אין מספיק שטח דיסק פנוי כדי לעדכן את CrossDesk בתיקייה $INSTDIR. יש לפנות מקום ולהפעיל את ההתקנה מחדש."
+LangString CD_UpgradeDiskFull ${LANG_ARABIC} "لا توجد مساحة حرة كافية على القرص لتحديث CrossDesk في $INSTDIR. وفّر بعض المساحة ثم شغّل برنامج التثبيت مجددًا."
 
 LangString CD_CloseRunningInstall ${LANG_ENGLISH} "CrossDesk is running. Do you want to close it and continue the installation?"
 LangString CD_CloseRunningInstall ${LANG_VIETNAMESE} "CrossDesk đang chạy. Bạn có muốn đóng ứng dụng và tiếp tục cài đặt không?"
@@ -46,6 +48,7 @@ LangString CD_CloseRunningInstall ${LANG_SPANISH} "CrossDesk se está ejecutando
 LangString CD_CloseRunningInstall ${LANG_PORTUGUESEBR} "O CrossDesk está em execução. Deseja fechá-lo e continuar a instalação?"
 LangString CD_CloseRunningInstall ${LANG_TURKISH} "CrossDesk çalışıyor. Kapatıp kuruluma devam etmek istiyor musunuz?"
 LangString CD_CloseRunningInstall ${LANG_HEBREW} "CrossDesk פועל כעת. האם לסגור אותו ולהמשיך בהתקנה?"
+LangString CD_CloseRunningInstall ${LANG_ARABIC} "برنامج CrossDesk قيد التشغيل. هل تريد إغلاقه ومتابعة التثبيت؟"
 
 LangString CD_InstallAborted ${LANG_ENGLISH} "Installation has been aborted."
 LangString CD_InstallAborted ${LANG_VIETNAMESE} "Đã hủy cài đặt."
@@ -60,6 +63,7 @@ LangString CD_InstallAborted ${LANG_SPANISH} "Se ha cancelado la instalación."
 LangString CD_InstallAborted ${LANG_PORTUGUESEBR} "A instalação foi cancelada."
 LangString CD_InstallAborted ${LANG_TURKISH} "Kurulum iptal edildi."
 LangString CD_InstallAborted ${LANG_HEBREW} "ההתקנה בוטלה."
+LangString CD_InstallAborted ${LANG_ARABIC} "تم إلغاء التثبيت."
 
 LangString CD_AutostartRetry ${LANG_ENGLISH} "CrossDesk could not update its auto-start setting yet and will retry the next time it opens."
 LangString CD_AutostartRetry ${LANG_VIETNAMESE} "CrossDesk chưa cập nhật được thiết lập tự khởi động cùng hệ thống và sẽ thử lại vào lần mở tiếp theo."
@@ -74,6 +78,7 @@ LangString CD_AutostartRetry ${LANG_SPANISH} "CrossDesk aún no pudo actualizar 
 LangString CD_AutostartRetry ${LANG_PORTUGUESEBR} "O CrossDesk ainda não conseguiu atualizar a inicialização automática e tentará novamente na próxima vez que for aberto."
 LangString CD_AutostartRetry ${LANG_TURKISH} "CrossDesk otomatik başlatma ayarını henüz güncelleyemedi ve bir sonraki açılışta yeniden deneyecek."
 LangString CD_AutostartRetry ${LANG_HEBREW} "עדיין לא ניתן לעדכן את הגדרת ההפעלה האוטומטית של CrossDesk. ניסיון נוסף יתבצע בפעם הבאה שהיישום ייפתח."
+LangString CD_AutostartRetry ${LANG_ARABIC} "تعذّر على CrossDesk تحديث إعداد التشغيل التلقائي الآن، وسيعيد المحاولة عند فتحه في المرة القادمة."
 
 LangString CD_StoppingService ${LANG_ENGLISH} "Stopping the CrossDesk service"
 LangString CD_StoppingService ${LANG_VIETNAMESE} "Đang dừng dịch vụ CrossDesk"
@@ -88,6 +93,7 @@ LangString CD_StoppingService ${LANG_SPANISH} "Deteniendo el servicio de CrossDe
 LangString CD_StoppingService ${LANG_PORTUGUESEBR} "Parando o serviço do CrossDesk"
 LangString CD_StoppingService ${LANG_TURKISH} "CrossDesk hizmeti durduruluyor"
 LangString CD_StoppingService ${LANG_HEBREW} "עוצר את השירות של CrossDesk"
+LangString CD_StoppingService ${LANG_ARABIC} "جارٍ إيقاف خدمة CrossDesk"
 
 LangString CD_StoppingServiceSc ${LANG_ENGLISH} "Stopping the CrossDesk service via Service Control Manager"
 LangString CD_StoppingServiceSc ${LANG_VIETNAMESE} "Đang dừng dịch vụ CrossDesk qua Service Control Manager"
@@ -102,6 +108,7 @@ LangString CD_StoppingServiceSc ${LANG_SPANISH} "Deteniendo el servicio de Cross
 LangString CD_StoppingServiceSc ${LANG_PORTUGUESEBR} "Parando o serviço do CrossDesk pelo Gerenciador de Controle de Serviços"
 LangString CD_StoppingServiceSc ${LANG_TURKISH} "CrossDesk hizmeti Hizmet Denetimi Yöneticisi ile durduruluyor"
 LangString CD_StoppingServiceSc ${LANG_HEBREW} "עוצר את השירות של CrossDesk באמצעות מנהל בקרת השירותים"
+LangString CD_StoppingServiceSc ${LANG_ARABIC} "جارٍ إيقاف خدمة CrossDesk عبر مدير التحكم بالخدمات"
 
 LangString CD_StopServiceFailed ${LANG_ENGLISH} "Failed to stop the existing CrossDesk service. The installation will be aborted."
 LangString CD_StopServiceFailed ${LANG_VIETNAMESE} "Không dừng được dịch vụ CrossDesk hiện có. Quá trình cài đặt sẽ bị hủy."
@@ -116,6 +123,7 @@ LangString CD_StopServiceFailed ${LANG_SPANISH} "No se pudo detener el servicio 
 LangString CD_StopServiceFailed ${LANG_PORTUGUESEBR} "Não foi possível parar o serviço do CrossDesk existente. A instalação será cancelada."
 LangString CD_StopServiceFailed ${LANG_TURKISH} "Mevcut CrossDesk hizmeti durdurulamadı. Kurulum iptal edilecek."
 LangString CD_StopServiceFailed ${LANG_HEBREW} "לא ניתן לעצור את השירות הקיים של CrossDesk. ההתקנה תבוטל."
+LangString CD_StopServiceFailed ${LANG_ARABIC} "تعذّر إيقاف خدمة CrossDesk الموجودة. سيتم إلغاء التثبيت."
 
 ; Shown when the installer cannot replace the files, or another installer or
 ; uninstaller is running. The script appends the installation folder.
@@ -132,6 +140,7 @@ LangString CD_InstallFilesFailed ${LANG_SPANISH} "No se pudieron reemplazar los 
 LangString CD_InstallFilesFailed ${LANG_PORTUGUESEBR} "Não foi possível substituir os arquivos do CrossDesk. Feche as outras instâncias do CrossDesk e do instalador, verifique o espaço livre em disco e tente novamente."
 LangString CD_InstallFilesFailed ${LANG_TURKISH} "CrossDesk dosyaları değiştirilemedi. Diğer CrossDesk ve yükleyici örneklerini kapatın, boş disk alanını kontrol edip tekrar deneyin."
 LangString CD_InstallFilesFailed ${LANG_HEBREW} "לא ניתן להחליף את קובצי CrossDesk. סגרו מופעים אחרים של CrossDesk ושל תוכנית ההתקנה, בדקו את המקום הפנוי בדיסק ונסו שוב."
+LangString CD_InstallFilesFailed ${LANG_ARABIC} "تعذّر استبدال ملفات CrossDesk. أغلق النسخ الأخرى من CrossDesk وبرنامج التثبيت، وتحقق من المساحة الحرة على القرص ثم أعد المحاولة."
 
 ; Shown when replacing the files failed and the previous files could not all
 ; be put back. The script appends the installation folder.
@@ -148,6 +157,7 @@ LangString CD_RestoreFilesFailed ${LANG_SPANISH} "No se pudieron restaurar todos
 LangString CD_RestoreFilesFailed ${LANG_PORTUGUESEBR} "Não foi possível restaurar todos os arquivos do CrossDesk. Reinstale o CrossDesk na pasta original com o instalador completo."
 LangString CD_RestoreFilesFailed ${LANG_TURKISH} "Bazı CrossDesk dosyaları geri yüklenemedi. Tam yükleyiciyi kullanarak CrossDesk’i özgün klasörüne yeniden yükleyin."
 LangString CD_RestoreFilesFailed ${LANG_HEBREW} "לא ניתן היה לשחזר את כל קובצי CrossDesk. התקינו מחדש בתיקייה המקורית באמצעות תוכנית ההתקנה המלאה."
+LangString CD_RestoreFilesFailed ${LANG_ARABIC} "تعذّرت استعادة بعض ملفات CrossDesk. شغّل برنامج التثبيت الكامل مجددًا في مجلد التثبيت الأصلي."
 
 LangString CD_RegisteringService ${LANG_ENGLISH} "Registering the CrossDesk service"
 LangString CD_RegisteringService ${LANG_VIETNAMESE} "Đang đăng ký dịch vụ CrossDesk"
@@ -162,6 +172,7 @@ LangString CD_RegisteringService ${LANG_SPANISH} "Registrando el servicio de Cro
 LangString CD_RegisteringService ${LANG_PORTUGUESEBR} "Registrando o serviço do CrossDesk"
 LangString CD_RegisteringService ${LANG_TURKISH} "CrossDesk hizmeti kaydediliyor"
 LangString CD_RegisteringService ${LANG_HEBREW} "רושם את השירות של CrossDesk"
+LangString CD_RegisteringService ${LANG_ARABIC} "جارٍ تسجيل خدمة CrossDesk"
 
 LangString CD_RegisterServiceFailed ${LANG_ENGLISH} "Could not register the CrossDesk service (exit code $0). See the installation details or the following log file:"
 LangString CD_RegisterServiceFailed ${LANG_VIETNAMESE} "Không đăng ký được dịch vụ CrossDesk (mã thoát $0). Hãy xem chi tiết cài đặt hoặc tệp nhật ký sau:"
@@ -176,6 +187,7 @@ LangString CD_RegisterServiceFailed ${LANG_SPANISH} "No se pudo registrar el ser
 LangString CD_RegisterServiceFailed ${LANG_PORTUGUESEBR} "Falha ao registrar o serviço do CrossDesk (código de saída $0). Consulte os detalhes da instalação ou o arquivo de log a seguir:"
 LangString CD_RegisterServiceFailed ${LANG_TURKISH} "CrossDesk hizmeti kaydedilemedi (çıkış kodu $0). Kurulum ayrıntılarına veya aşağıdaki günlük dosyasına bakın:"
 LangString CD_RegisterServiceFailed ${LANG_HEBREW} "רישום שירות CrossDesk נכשל (קוד יציאה $0). בדקו את פרטי ההתקנה או את קובץ היומן הבא:"
+LangString CD_RegisterServiceFailed ${LANG_ARABIC} "تعذّر تسجيل خدمة CrossDesk (رمز الخروج $0). راجع تفاصيل التثبيت أو ملف السجل التالي:"
 
 ; Shown when nsExec cannot start the service registration program at all.
 LangString CD_ServiceLaunchFailed ${LANG_ENGLISH} "Could not start crossdesk_service.exe to register the service. Check the installation files and whether Windows blocked the program."
@@ -191,6 +203,7 @@ LangString CD_ServiceLaunchFailed ${LANG_SPANISH} "No se pudo iniciar crossdesk_
 LangString CD_ServiceLaunchFailed ${LANG_PORTUGUESEBR} "Não foi possível iniciar crossdesk_service.exe para registrar o serviço. Verifique os arquivos de instalação e se o Windows bloqueou o programa."
 LangString CD_ServiceLaunchFailed ${LANG_TURKISH} "Hizmeti kaydetmek için crossdesk_service.exe başlatılamadı. Kurulum dosyalarını ve Windows'un programı engelleyip engellemediğini kontrol edin."
 LangString CD_ServiceLaunchFailed ${LANG_HEBREW} "לא ניתן היה להפעיל את crossdesk_service.exe לרישום השירות. בדקו את קובצי ההתקנה ואם Windows חסם את התוכנית."
+LangString CD_ServiceLaunchFailed ${LANG_ARABIC} "تعذّر تشغيل crossdesk_service.exe لتسجيل الخدمة. تحقق من ملفات التثبيت ومن أن Windows لم يمنع البرنامج."
 
 ; Shown when the upgraded service or unattended host fails verification.
 ; The installer exits with code 42 so the in-app updater reports it too.
@@ -207,6 +220,7 @@ LangString CD_ServiceUpgradeIncompleteLog ${LANG_SPANISH} "La actualización del
 LangString CD_ServiceUpgradeIncompleteLog ${LANG_PORTUGUESEBR} "A atualização do serviço não foi concluída. Abra “${REPAIR_TITLE}” no menu Iniciar ou clique duas vezes em $INSTDIR\${REPAIR_FILENAME}."
 LangString CD_ServiceUpgradeIncompleteLog ${LANG_TURKISH} "Hizmet yükseltmesi tamamlanmadı. Başlat menüsünden “${REPAIR_TITLE}” öğesini açın veya $INSTDIR\${REPAIR_FILENAME} dosyasına çift tıklayın."
 LangString CD_ServiceUpgradeIncompleteLog ${LANG_HEBREW} "שדרוג השירות לא הושלם. פתח את “${REPAIR_TITLE}” מתפריט התחל, או לחץ פעמיים על $INSTDIR\${REPAIR_FILENAME}."
+LangString CD_ServiceUpgradeIncompleteLog ${LANG_ARABIC} "لم تكتمل ترقية الخدمة. افتح «${REPAIR_TITLE}» من قائمة ابدأ، أو انقر نقرًا مزدوجًا على $INSTDIR\${REPAIR_FILENAME}."
 
 ; The script appends a line break and the path of the repair file.
 LangString CD_ServiceUpgradeIncomplete ${LANG_ENGLISH} "The service upgrade did not finish. Open “${REPAIR_TITLE}” from the Start menu and approve the administrator prompt. You can also double-click this file:"
@@ -222,6 +236,7 @@ LangString CD_ServiceUpgradeIncomplete ${LANG_SPANISH} "La actualización del se
 LangString CD_ServiceUpgradeIncomplete ${LANG_PORTUGUESEBR} "A atualização do serviço não foi concluída. Abra “${REPAIR_TITLE}” no menu Iniciar e aprove a solicitação de administrador. Você também pode clicar duas vezes neste arquivo:"
 LangString CD_ServiceUpgradeIncomplete ${LANG_TURKISH} "Hizmet yükseltmesi tamamlanmadı. Başlat menüsünden “${REPAIR_TITLE}” öğesini açın ve yönetici iznini onaylayın. Şu dosyaya da çift tıklayabilirsiniz:"
 LangString CD_ServiceUpgradeIncomplete ${LANG_HEBREW} "שדרוג השירות לא הושלם. פתח את “${REPAIR_TITLE}” מתפריט התחל ואשר את בקשת מנהל המערכת. אפשר גם ללחוץ פעמיים על הקובץ הבא:"
+LangString CD_ServiceUpgradeIncomplete ${LANG_ARABIC} "لم تكتمل ترقية الخدمة. افتح «${REPAIR_TITLE}» من قائمة ابدأ ووافق على طلب صلاحية المسؤول. يمكنك أيضًا النقر المزدوج على هذا الملف:"
 
 LangString CD_ServiceRegistered ${LANG_ENGLISH} "CrossDesk service registered"
 LangString CD_ServiceRegistered ${LANG_VIETNAMESE} "Đã đăng ký dịch vụ CrossDesk"
@@ -236,6 +251,7 @@ LangString CD_ServiceRegistered ${LANG_SPANISH} "Servicio de CrossDesk registrad
 LangString CD_ServiceRegistered ${LANG_PORTUGUESEBR} "Serviço do CrossDesk registrado"
 LangString CD_ServiceRegistered ${LANG_TURKISH} "CrossDesk hizmeti kaydedildi"
 LangString CD_ServiceRegistered ${LANG_HEBREW} "השירות של CrossDesk נרשם"
+LangString CD_ServiceRegistered ${LANG_ARABIC} "تم تسجيل خدمة CrossDesk"
 
 LangString CD_AddingFirewallRules ${LANG_ENGLISH} "Allowing CrossDesk through Windows Defender Firewall"
 LangString CD_AddingFirewallRules ${LANG_VIETNAMESE} "Đang cho phép CrossDesk qua Tường lửa Windows Defender"
@@ -250,6 +266,7 @@ LangString CD_AddingFirewallRules ${LANG_SPANISH} "Permitiendo CrossDesk a trav�
 LangString CD_AddingFirewallRules ${LANG_PORTUGUESEBR} "Permitindo o CrossDesk no Firewall do Windows Defender"
 LangString CD_AddingFirewallRules ${LANG_TURKISH} "CrossDesk'e Windows Defender Güvenlik Duvarı üzerinden izin veriliyor"
 LangString CD_AddingFirewallRules ${LANG_HEBREW} "מאפשר ל-CrossDesk לעבור דרך חומת האש של Windows Defender"
+LangString CD_AddingFirewallRules ${LANG_ARABIC} "جارٍ السماح لبرنامج CrossDesk عبر جدار حماية Windows Defender"
 
 LangString CD_FirewallRulesNotAdded ${LANG_ENGLISH} "Could not allow CrossDesk through Windows Defender Firewall. Windows may ask whether to allow CrossDesk the first time it accepts connections."
 LangString CD_FirewallRulesNotAdded ${LANG_VIETNAMESE} "Không cho phép được CrossDesk qua Tường lửa Windows Defender. Windows có thể hỏi có cho phép CrossDesk hay không khi ứng dụng nhận kết nối lần đầu."
@@ -264,6 +281,7 @@ LangString CD_FirewallRulesNotAdded ${LANG_SPANISH} "No se pudo permitir CrossDe
 LangString CD_FirewallRulesNotAdded ${LANG_PORTUGUESEBR} "Não foi possível permitir o CrossDesk no Firewall do Windows Defender. O Windows pode perguntar se deseja permitir o CrossDesk na primeira vez que ele aceitar conexões."
 LangString CD_FirewallRulesNotAdded ${LANG_TURKISH} "CrossDesk'e Windows Defender Güvenlik Duvarı üzerinden izin verilemedi. CrossDesk ilk kez bağlantı kabul ettiğinde Windows, izin verilip verilmeyeceğini sorabilir."
 LangString CD_FirewallRulesNotAdded ${LANG_HEBREW} "לא ניתן לאפשר ל-CrossDesk לעבור דרך חומת האש של Windows Defender. ייתכן ש-Windows תשאל אם לאפשר את CrossDesk בפעם הראשונה שהוא יקבל חיבורים."
+LangString CD_FirewallRulesNotAdded ${LANG_ARABIC} "تعذّر السماح لبرنامج CrossDesk عبر جدار حماية Windows Defender. قد يسألك Windows عن السماح له عند قبول أول اتصال."
 
 LangString CD_ServiceFilesMissing ${LANG_ENGLISH} "CrossDesk service files are missing from the installer package. The installation will be aborted."
 LangString CD_ServiceFilesMissing ${LANG_VIETNAMESE} "Gói cài đặt thiếu tệp dịch vụ CrossDesk. Quá trình cài đặt sẽ bị hủy."
@@ -278,6 +296,7 @@ LangString CD_ServiceFilesMissing ${LANG_SPANISH} "Faltan archivos del servicio 
 LangString CD_ServiceFilesMissing ${LANG_PORTUGUESEBR} "Faltam arquivos do serviço do CrossDesk no pacote de instalação. A instalação será cancelada."
 LangString CD_ServiceFilesMissing ${LANG_TURKISH} "Kurulum paketinde CrossDesk hizmet dosyaları eksik. Kurulum iptal edilecek."
 LangString CD_ServiceFilesMissing ${LANG_HEBREW} "קובצי השירות של CrossDesk חסרים בחבילת ההתקנה. ההתקנה תבוטל."
+LangString CD_ServiceFilesMissing ${LANG_ARABIC} "ملفات خدمة CrossDesk مفقودة من حزمة التثبيت. سيتم إلغاء التثبيت."
 
 LangString CD_CloseRunningUninstall ${LANG_ENGLISH} "CrossDesk is running. Do you want to close it and uninstall?"
 LangString CD_CloseRunningUninstall ${LANG_VIETNAMESE} "CrossDesk đang chạy. Bạn có muốn đóng ứng dụng và gỡ cài đặt không?"
@@ -292,6 +311,7 @@ LangString CD_CloseRunningUninstall ${LANG_SPANISH} "CrossDesk se está ejecutan
 LangString CD_CloseRunningUninstall ${LANG_PORTUGUESEBR} "O CrossDesk está em execução. Deseja fechá-lo e desinstalá-lo?"
 LangString CD_CloseRunningUninstall ${LANG_TURKISH} "CrossDesk çalışıyor. Kapatıp kaldırmak istiyor musunuz?"
 LangString CD_CloseRunningUninstall ${LANG_HEBREW} "CrossDesk פועל כעת. האם לסגור אותו ולהסיר את ההתקנה?"
+LangString CD_CloseRunningUninstall ${LANG_ARABIC} "برنامج CrossDesk قيد التشغيل. هل تريد إغلاقه وإلغاء تثبيته؟"
 
 LangString CD_UninstallAborted ${LANG_ENGLISH} "Uninstallation has been aborted."
 LangString CD_UninstallAborted ${LANG_VIETNAMESE} "Đã hủy gỡ cài đặt."
@@ -306,6 +326,7 @@ LangString CD_UninstallAborted ${LANG_SPANISH} "Se ha cancelado la desinstalaci�
 LangString CD_UninstallAborted ${LANG_PORTUGUESEBR} "A desinstalação foi cancelada."
 LangString CD_UninstallAborted ${LANG_TURKISH} "Kaldırma işlemi iptal edildi."
 LangString CD_UninstallAborted ${LANG_HEBREW} "הסרת ההתקנה בוטלה."
+LangString CD_UninstallAborted ${LANG_ARABIC} "تم إيقاف إلغاء التثبيت."
 
 LangString CD_AutostartRemoveFailed ${LANG_ENGLISH} "Could not remove CrossDesk auto-start. Remove any remaining CrossDesk Autostart tasks in Task Scheduler."
 LangString CD_AutostartRemoveFailed ${LANG_VIETNAMESE} "Không gỡ được thiết lập tự khởi động cùng hệ thống của CrossDesk. Hãy xóa các tác vụ CrossDesk Autostart còn lại trong Bộ lập lịch tác vụ (Task Scheduler)."
@@ -320,6 +341,7 @@ LangString CD_AutostartRemoveFailed ${LANG_SPANISH} "No se pudo quitar el inicio
 LangString CD_AutostartRemoveFailed ${LANG_PORTUGUESEBR} "Não foi possível remover a inicialização automática do CrossDesk. Exclua as tarefas CrossDesk Autostart restantes no Agendador de Tarefas."
 LangString CD_AutostartRemoveFailed ${LANG_TURKISH} "CrossDesk otomatik başlatması kaldırılamadı. Görev Zamanlayıcı'da kalan CrossDesk Autostart görevlerini silin."
 LangString CD_AutostartRemoveFailed ${LANG_HEBREW} "לא ניתן להסיר את ההפעלה האוטומטית של CrossDesk. מחק משימות CrossDesk Autostart שנותרו ב'מתזמן המשימות'."
+LangString CD_AutostartRemoveFailed ${LANG_ARABIC} "تعذّرت إزالة التشغيل التلقائي لبرنامج CrossDesk. احذف أي مهام CrossDesk Autostart متبقية في مجدول المهام."
 
 LangString CD_RemovingService ${LANG_ENGLISH} "Removing the CrossDesk service"
 LangString CD_RemovingService ${LANG_VIETNAMESE} "Đang gỡ dịch vụ CrossDesk"
@@ -334,6 +356,7 @@ LangString CD_RemovingService ${LANG_SPANISH} "Quitando el servicio de CrossDesk
 LangString CD_RemovingService ${LANG_PORTUGUESEBR} "Removendo o serviço do CrossDesk"
 LangString CD_RemovingService ${LANG_TURKISH} "CrossDesk hizmeti kaldırılıyor"
 LangString CD_RemovingService ${LANG_HEBREW} "מסיר את השירות של CrossDesk"
+LangString CD_RemovingService ${LANG_ARABIC} "جارٍ إزالة خدمة CrossDesk"
 
 LangString CD_RemovingServiceSc ${LANG_ENGLISH} "Removing the CrossDesk service via Service Control Manager"
 LangString CD_RemovingServiceSc ${LANG_VIETNAMESE} "Đang gỡ dịch vụ CrossDesk qua Service Control Manager"
@@ -348,6 +371,7 @@ LangString CD_RemovingServiceSc ${LANG_SPANISH} "Quitando el servicio de CrossDe
 LangString CD_RemovingServiceSc ${LANG_PORTUGUESEBR} "Removendo o serviço do CrossDesk pelo Gerenciador de Controle de Serviços"
 LangString CD_RemovingServiceSc ${LANG_TURKISH} "CrossDesk hizmeti Hizmet Denetimi Yöneticisi ile kaldırılıyor"
 LangString CD_RemovingServiceSc ${LANG_HEBREW} "מסיר את השירות של CrossDesk באמצעות מנהל בקרת השירותים"
+LangString CD_RemovingServiceSc ${LANG_ARABIC} "جارٍ إزالة خدمة CrossDesk عبر مدير التحكم بالخدمات"
 
 LangString CD_UnStopServiceFailed ${LANG_ENGLISH} "Failed to stop the CrossDesk service. Uninstall will be aborted."
 LangString CD_UnStopServiceFailed ${LANG_VIETNAMESE} "Không dừng được dịch vụ CrossDesk. Quá trình gỡ cài đặt sẽ bị hủy."
@@ -362,6 +386,7 @@ LangString CD_UnStopServiceFailed ${LANG_SPANISH} "No se pudo detener el servici
 LangString CD_UnStopServiceFailed ${LANG_PORTUGUESEBR} "Não foi possível parar o serviço do CrossDesk. A desinstalação será cancelada."
 LangString CD_UnStopServiceFailed ${LANG_TURKISH} "CrossDesk hizmeti durdurulamadı. Kaldırma işlemi iptal edilecek."
 LangString CD_UnStopServiceFailed ${LANG_HEBREW} "לא ניתן לעצור את השירות של CrossDesk. הסרת ההתקנה תבוטל."
+LangString CD_UnStopServiceFailed ${LANG_ARABIC} "تعذّر إيقاف خدمة CrossDesk. سيتم إيقاف إلغاء التثبيت."
 
 LangString CD_UnRemoveServiceFailed ${LANG_ENGLISH} "Failed to remove the CrossDesk service. Uninstall will be aborted."
 LangString CD_UnRemoveServiceFailed ${LANG_VIETNAMESE} "Không gỡ được dịch vụ CrossDesk. Quá trình gỡ cài đặt sẽ bị hủy."
@@ -376,53 +401,57 @@ LangString CD_UnRemoveServiceFailed ${LANG_SPANISH} "No se pudo quitar el servic
 LangString CD_UnRemoveServiceFailed ${LANG_PORTUGUESEBR} "Não foi possível remover o serviço do CrossDesk. A desinstalação será cancelada."
 LangString CD_UnRemoveServiceFailed ${LANG_TURKISH} "CrossDesk hizmeti kaldırılamadı. Kaldırma işlemi iptal edilecek."
 LangString CD_UnRemoveServiceFailed ${LANG_HEBREW} "לא ניתן להסיר את השירות של CrossDesk. הסרת ההתקנה תבוטל."
+LangString CD_UnRemoveServiceFailed ${LANG_ARABIC} "تعذّرت إزالة خدمة CrossDesk. سيتم إيقاف إلغاء التثبيت."
 
-LangString CD_RemovingDriver ${LANG_ENGLISH} "Removing the usbmmidd virtual display driver installed by CrossDesk"
-LangString CD_RemovingDriver ${LANG_VIETNAMESE} "Đang gỡ trình điều khiển màn hình ảo usbmmidd do CrossDesk cài đặt"
-LangString CD_RemovingDriver ${LANG_SIMPCHINESE} "正在移除 CrossDesk 安装的 usbmmidd 虚拟显示器驱动程序"
-LangString CD_RemovingDriver ${LANG_TRADCHINESE} "正在移除 CrossDesk 安裝的 usbmmidd 虛擬顯示器驅動程式"
-LangString CD_RemovingDriver ${LANG_RUSSIAN} "Удаление драйвера виртуального дисплея usbmmidd, установленного CrossDesk"
-LangString CD_RemovingDriver ${LANG_JAPANESE} "CrossDesk がインストールした usbmmidd 仮想ディスプレイ ドライバーを削除しています"
-LangString CD_RemovingDriver ${LANG_KOREAN} "CrossDesk가 설치한 usbmmidd 가상 디스플레이 드라이버를 제거하는 중"
-LangString CD_RemovingDriver ${LANG_GERMAN} "Von CrossDesk installierter virtueller Anzeigetreiber usbmmidd wird entfernt"
-LangString CD_RemovingDriver ${LANG_FRENCH} "Suppression du pilote d'écran virtuel usbmmidd installé par CrossDesk"
-LangString CD_RemovingDriver ${LANG_SPANISH} "Quitando el controlador de pantalla virtual usbmmidd instalado por CrossDesk"
-LangString CD_RemovingDriver ${LANG_PORTUGUESEBR} "Removendo o driver de monitor virtual usbmmidd instalado pelo CrossDesk"
-LangString CD_RemovingDriver ${LANG_TURKISH} "CrossDesk tarafından yüklenen usbmmidd sanal ekran sürücüsü kaldırılıyor"
-LangString CD_RemovingDriver ${LANG_HEBREW} "מסיר את מנהל ההתקן של התצוגה הווירטואלית usbmmidd שהותקן על ידי CrossDesk"
+LangString CD_RemovingDriver ${LANG_ENGLISH} "Removing the VDD virtual display driver installed by CrossDesk"
+LangString CD_RemovingDriver ${LANG_VIETNAMESE} "Đang gỡ trình điều khiển màn hình ảo VDD do CrossDesk cài đặt"
+LangString CD_RemovingDriver ${LANG_SIMPCHINESE} "正在移除 CrossDesk 安装的 VDD 虚拟显示器驱动程序"
+LangString CD_RemovingDriver ${LANG_TRADCHINESE} "正在移除 CrossDesk 安裝的 VDD 虛擬顯示器驅動程式"
+LangString CD_RemovingDriver ${LANG_RUSSIAN} "Удаление драйвера виртуального дисплея VDD, установленного CrossDesk"
+LangString CD_RemovingDriver ${LANG_JAPANESE} "CrossDesk がインストールした VDD 仮想ディスプレイ ドライバーを削除しています"
+LangString CD_RemovingDriver ${LANG_KOREAN} "CrossDesk가 설치한 VDD 가상 디스플레이 드라이버를 제거하는 중"
+LangString CD_RemovingDriver ${LANG_GERMAN} "Von CrossDesk installierter virtueller Anzeigetreiber VDD wird entfernt"
+LangString CD_RemovingDriver ${LANG_FRENCH} "Suppression du pilote d'écran virtuel VDD installé par CrossDesk"
+LangString CD_RemovingDriver ${LANG_SPANISH} "Quitando el controlador de pantalla virtual VDD instalado por CrossDesk"
+LangString CD_RemovingDriver ${LANG_PORTUGUESEBR} "Removendo o driver de monitor virtual VDD instalado pelo CrossDesk"
+LangString CD_RemovingDriver ${LANG_TURKISH} "CrossDesk tarafından yüklenen VDD sanal ekran sürücüsü kaldırılıyor"
+LangString CD_RemovingDriver ${LANG_HEBREW} "מסיר את מנהל ההתקן של התצוגה הווירטואלית VDD שהותקן על ידי CrossDesk"
+LangString CD_RemovingDriver ${LANG_ARABIC} "جارٍ إزالة برنامج تشغيل الشاشة الافتراضية VDD الذي ثبّته CrossDesk"
 
-; The script appends the exit code of deviceinstaller (remove or findall)
-; after this text.
-LangString CD_DriverRemoveFailed ${LANG_ENGLISH} "Could not remove the usbmmidd driver. If 'USB Mobile Monitor Virtual Display' remains, remove it in Device Manager. Exit code:"
-LangString CD_DriverRemoveFailed ${LANG_VIETNAMESE} "Không gỡ được trình điều khiển usbmmidd. Nếu thiết bị 'USB Mobile Monitor Virtual Display' vẫn còn, hãy gỡ nó trong Trình quản lý thiết bị (Device Manager). Mã thoát:"
-LangString CD_DriverRemoveFailed ${LANG_SIMPCHINESE} "无法移除 usbmmidd 驱动程序。如果“USB Mobile Monitor Virtual Display”仍然存在，请在设备管理器中将其删除。退出代码:"
-LangString CD_DriverRemoveFailed ${LANG_TRADCHINESE} "無法移除 usbmmidd 驅動程式。如果「USB Mobile Monitor Virtual Display」仍然存在，請在裝置管理員中將其移除。結束代碼:"
-LangString CD_DriverRemoveFailed ${LANG_RUSSIAN} "Не удалось удалить драйвер usbmmidd. Если устройство «USB Mobile Monitor Virtual Display» осталось, удалите его в диспетчере устройств. Код выхода:"
-LangString CD_DriverRemoveFailed ${LANG_JAPANESE} "usbmmidd ドライバーを削除できませんでした。「USB Mobile Monitor Virtual Display」が残っている場合は、デバイス マネージャーで削除してください。終了コード:"
-LangString CD_DriverRemoveFailed ${LANG_KOREAN} "usbmmidd 드라이버를 제거하지 못했습니다. 'USB Mobile Monitor Virtual Display'가 남아 있으면 장치 관리자에서 제거하세요. 종료 코드:"
-LangString CD_DriverRemoveFailed ${LANG_GERMAN} "Der Treiber usbmmidd konnte nicht entfernt werden. Falls „USB Mobile Monitor Virtual Display“ weiterhin vorhanden ist, entfernen Sie es im Geräte-Manager. Exitcode:"
-LangString CD_DriverRemoveFailed ${LANG_FRENCH} "Impossible de supprimer le pilote usbmmidd. Si « USB Mobile Monitor Virtual Display » est toujours présent, supprimez-le dans le Gestionnaire de périphériques. Code de sortie :"
-LangString CD_DriverRemoveFailed ${LANG_SPANISH} "No se pudo quitar el controlador usbmmidd. Si «USB Mobile Monitor Virtual Display» sigue presente, quítelo en el Administrador de dispositivos. Código de salida:"
-LangString CD_DriverRemoveFailed ${LANG_PORTUGUESEBR} "Não foi possível remover o driver usbmmidd. Se “USB Mobile Monitor Virtual Display” continuar presente, remova-o no Gerenciador de Dispositivos. Código de saída:"
-LangString CD_DriverRemoveFailed ${LANG_TURKISH} "usbmmidd sürücüsü kaldırılamadı. 'USB Mobile Monitor Virtual Display' hâlâ duruyorsa Aygıt Yöneticisi'nden kaldırın. Çıkış kodu:"
-LangString CD_DriverRemoveFailed ${LANG_HEBREW} "לא ניתן להסיר את מנהל ההתקן usbmmidd. אם 'USB Mobile Monitor Virtual Display' עדיין מופיע, הסר אותו ב'מנהל ההתקנים'. קוד יציאה:"
+; The script appends the exit code of --uninstall-display-driver after this
+; text.
+LangString CD_DriverRemoveFailed ${LANG_ENGLISH} "Could not remove the VDD driver. If 'Virtual Display Driver' remains, remove it in Device Manager. Exit code:"
+LangString CD_DriverRemoveFailed ${LANG_VIETNAMESE} "Không gỡ được trình điều khiển VDD. Nếu thiết bị 'Virtual Display Driver' vẫn còn, hãy gỡ nó trong Trình quản lý thiết bị (Device Manager). Mã thoát:"
+LangString CD_DriverRemoveFailed ${LANG_SIMPCHINESE} "无法移除 VDD 驱动程序。如果“Virtual Display Driver”仍然存在，请在设备管理器中将其删除。退出代码:"
+LangString CD_DriverRemoveFailed ${LANG_TRADCHINESE} "無法移除 VDD 驅動程式。如果「Virtual Display Driver」仍然存在，請在裝置管理員中將其移除。結束代碼:"
+LangString CD_DriverRemoveFailed ${LANG_RUSSIAN} "Не удалось удалить драйвер VDD. Если устройство «Virtual Display Driver» осталось, удалите его в диспетчере устройств. Код выхода:"
+LangString CD_DriverRemoveFailed ${LANG_JAPANESE} "VDD ドライバーを削除できませんでした。「Virtual Display Driver」が残っている場合は、デバイス マネージャーで削除してください。終了コード:"
+LangString CD_DriverRemoveFailed ${LANG_KOREAN} "VDD 드라이버를 제거하지 못했습니다. 'Virtual Display Driver'가 남아 있으면 장치 관리자에서 제거하세요. 종료 코드:"
+LangString CD_DriverRemoveFailed ${LANG_GERMAN} "Der Treiber VDD konnte nicht entfernt werden. Falls „Virtual Display Driver“ weiterhin vorhanden ist, entfernen Sie es im Geräte-Manager. Exitcode:"
+LangString CD_DriverRemoveFailed ${LANG_FRENCH} "Impossible de supprimer le pilote VDD. Si « Virtual Display Driver » est toujours présent, supprimez-le dans le Gestionnaire de périphériques. Code de sortie :"
+LangString CD_DriverRemoveFailed ${LANG_SPANISH} "No se pudo quitar el controlador VDD. Si «Virtual Display Driver» sigue presente, quítelo en el Administrador de dispositivos. Código de salida:"
+LangString CD_DriverRemoveFailed ${LANG_PORTUGUESEBR} "Não foi possível remover o driver VDD. Se “Virtual Display Driver” continuar presente, remova-o no Gerenciador de Dispositivos. Código de saída:"
+LangString CD_DriverRemoveFailed ${LANG_TURKISH} "VDD sürücüsü kaldırılamadı. 'Virtual Display Driver' hâlâ duruyorsa Aygıt Yöneticisi'nden kaldırın. Çıkış kodu:"
+LangString CD_DriverRemoveFailed ${LANG_HEBREW} "לא ניתן להסיר את מנהל ההתקן VDD. אם 'Virtual Display Driver' עדיין מופיע, הסר אותו ב'מנהל ההתקנים'. קוד יציאה:"
+LangString CD_DriverRemoveFailed ${LANG_ARABIC} "تعذّرت إزالة برنامج التشغيل VDD. إذا بقي الجهاز 'Virtual Display Driver' فأزله من إدارة الأجهزة. رمز الخروج:"
 
-; Shown when deviceinstaller reports that Windows removes the driver at
-; the next restart. After the uninstaller closes, CD_RestartToFinishUninstall
+; Shown when --uninstall-display-driver returns 3010: Windows removes the
+; driver at the next restart. After the uninstaller closes, CD_RestartToFinishUninstall
 ; asks the user to restart; the uninstaller never restarts by itself.
-LangString CD_DriverRemovedOnRestart ${LANG_ENGLISH} "Windows will finish removing the usbmmidd driver when the computer restarts."
-LangString CD_DriverRemovedOnRestart ${LANG_VIETNAMESE} "Windows sẽ gỡ xong trình điều khiển usbmmidd khi máy tính khởi động lại."
-LangString CD_DriverRemovedOnRestart ${LANG_SIMPCHINESE} "计算机重新启动后，Windows 将完成 usbmmidd 驱动程序的移除。"
-LangString CD_DriverRemovedOnRestart ${LANG_TRADCHINESE} "電腦重新啟動後，Windows 將完成 usbmmidd 驅動程式的移除。"
-LangString CD_DriverRemovedOnRestart ${LANG_RUSSIAN} "Windows завершит удаление драйвера usbmmidd после перезагрузки компьютера."
-LangString CD_DriverRemovedOnRestart ${LANG_JAPANESE} "コンピューターの再起動時に、Windows が usbmmidd ドライバーの削除を完了します。"
-LangString CD_DriverRemovedOnRestart ${LANG_KOREAN} "컴퓨터를 다시 시작하면 Windows에서 usbmmidd 드라이버 제거를 완료합니다."
-LangString CD_DriverRemovedOnRestart ${LANG_GERMAN} "Windows schließt das Entfernen des usbmmidd-Treibers beim nächsten Neustart des Computers ab."
-LangString CD_DriverRemovedOnRestart ${LANG_FRENCH} "Windows terminera la suppression du pilote usbmmidd au redémarrage de l'ordinateur."
-LangString CD_DriverRemovedOnRestart ${LANG_SPANISH} "Windows terminará de quitar el controlador usbmmidd cuando se reinicie el equipo."
-LangString CD_DriverRemovedOnRestart ${LANG_PORTUGUESEBR} "O Windows concluirá a remoção do driver usbmmidd quando o computador for reiniciado."
-LangString CD_DriverRemovedOnRestart ${LANG_TURKISH} "Windows, bilgisayar yeniden başlatıldığında usbmmidd sürücüsünü kaldırmayı tamamlayacak."
-LangString CD_DriverRemovedOnRestart ${LANG_HEBREW} "Windows תסיים להסיר את מנהל ההתקן usbmmidd כשהמחשב יופעל מחדש."
+LangString CD_DriverRemovedOnRestart ${LANG_ENGLISH} "Windows will finish removing the VDD driver when the computer restarts."
+LangString CD_DriverRemovedOnRestart ${LANG_VIETNAMESE} "Windows sẽ gỡ xong trình điều khiển VDD khi máy tính khởi động lại."
+LangString CD_DriverRemovedOnRestart ${LANG_SIMPCHINESE} "计算机重新启动后，Windows 将完成 VDD 驱动程序的移除。"
+LangString CD_DriverRemovedOnRestart ${LANG_TRADCHINESE} "電腦重新啟動後，Windows 將完成 VDD 驅動程式的移除。"
+LangString CD_DriverRemovedOnRestart ${LANG_RUSSIAN} "Windows завершит удаление драйвера VDD после перезагрузки компьютера."
+LangString CD_DriverRemovedOnRestart ${LANG_JAPANESE} "コンピューターの再起動時に、Windows が VDD ドライバーの削除を完了します。"
+LangString CD_DriverRemovedOnRestart ${LANG_KOREAN} "컴퓨터를 다시 시작하면 Windows에서 VDD 드라이버 제거를 완료합니다."
+LangString CD_DriverRemovedOnRestart ${LANG_GERMAN} "Windows schließt das Entfernen des VDD-Treibers beim nächsten Neustart des Computers ab."
+LangString CD_DriverRemovedOnRestart ${LANG_FRENCH} "Windows terminera la suppression du pilote VDD au redémarrage de l'ordinateur."
+LangString CD_DriverRemovedOnRestart ${LANG_SPANISH} "Windows terminará de quitar el controlador VDD cuando se reinicie el equipo."
+LangString CD_DriverRemovedOnRestart ${LANG_PORTUGUESEBR} "O Windows concluirá a remoção do driver VDD quando o computador for reiniciado."
+LangString CD_DriverRemovedOnRestart ${LANG_TURKISH} "Windows, bilgisayar yeniden başlatıldığında VDD sürücüsünü kaldırmayı tamamlayacak."
+LangString CD_DriverRemovedOnRestart ${LANG_HEBREW} "Windows תסיים להסיר את מנהל ההתקן VDD כשהמחשב יופעל מחדש."
+LangString CD_DriverRemovedOnRestart ${LANG_ARABIC} "سيكمل Windows إزالة برنامج التشغيل VDD عند إعادة تشغيل الكمبيوتر."
 
 LangString CD_RestartToFinishUninstall ${LANG_ENGLISH} "Restart Windows to finish uninstalling CrossDesk."
 LangString CD_RestartToFinishUninstall ${LANG_VIETNAMESE} "Hãy khởi động lại Windows để hoàn tất việc gỡ cài đặt CrossDesk."
@@ -437,6 +466,7 @@ LangString CD_RestartToFinishUninstall ${LANG_SPANISH} "Reinicie Windows para te
 LangString CD_RestartToFinishUninstall ${LANG_PORTUGUESEBR} "Reinicie o Windows para concluir a desinstalação do CrossDesk."
 LangString CD_RestartToFinishUninstall ${LANG_TURKISH} "CrossDesk'i kaldırmayı tamamlamak için Windows'u yeniden başlatın."
 LangString CD_RestartToFinishUninstall ${LANG_HEBREW} "הפעל מחדש את Windows כדי לסיים את הסרת ההתקנה של CrossDesk."
+LangString CD_RestartToFinishUninstall ${LANG_ARABIC} "أعد تشغيل Windows لإكمال إلغاء تثبيت CrossDesk."
 
 LangString CD_RemovingMachineData ${LANG_ENGLISH} "Removing CrossDesk system settings and firewall rules"
 LangString CD_RemovingMachineData ${LANG_VIETNAMESE} "Đang gỡ cấu hình hệ thống và quy tắc tường lửa của CrossDesk"
@@ -451,6 +481,7 @@ LangString CD_RemovingMachineData ${LANG_SPANISH} "Quitando la configuración de
 LangString CD_RemovingMachineData ${LANG_PORTUGUESEBR} "Removendo as configurações do sistema e as regras de firewall do CrossDesk"
 LangString CD_RemovingMachineData ${LANG_TURKISH} "CrossDesk sistem ayarları ve güvenlik duvarı kuralları kaldırılıyor"
 LangString CD_RemovingMachineData ${LANG_HEBREW} "מסיר את הגדרות המערכת וכללי חומת האש של CrossDesk"
+LangString CD_RemovingMachineData ${LANG_ARABIC} "جارٍ إزالة إعدادات النظام وقواعد جدار الحماية الخاصة ببرنامج CrossDesk"
 
 ; The script appends the path of the folder it kept after this text.
 LangString CD_MachineDataKept ${LANG_ENGLISH} "Skipped a folder whose owner or permissions were not set by CrossDesk:"
@@ -466,6 +497,7 @@ LangString CD_MachineDataKept ${LANG_SPANISH} "Se omitió una carpeta cuyo propi
 LangString CD_MachineDataKept ${LANG_PORTUGUESEBR} "Uma pasta cujo proprietário ou permissões não foram definidos pelo CrossDesk foi ignorada:"
 LangString CD_MachineDataKept ${LANG_TURKISH} "Sahibi veya izinleri CrossDesk tarafından ayarlanmamış bir klasör atlandı:"
 LangString CD_MachineDataKept ${LANG_HEBREW} "דולגה תיקייה שהבעלים או ההרשאות שלה לא הוגדרו על ידי CrossDesk:"
+LangString CD_MachineDataKept ${LANG_ARABIC} "تم تخطي مجلد لم يعيّن CrossDesk مالكه أو أذوناته:"
 
 ; The script appends the path of the folder that is still there after this text.
 LangString CD_MachineDataNotRemoved ${LANG_ENGLISH} "Could not remove:"
@@ -481,6 +513,7 @@ LangString CD_MachineDataNotRemoved ${LANG_SPANISH} "No se pudo eliminar:"
 LangString CD_MachineDataNotRemoved ${LANG_PORTUGUESEBR} "Não foi possível remover:"
 LangString CD_MachineDataNotRemoved ${LANG_TURKISH} "Kaldırılamadı:"
 LangString CD_MachineDataNotRemoved ${LANG_HEBREW} "לא ניתן להסיר:"
+LangString CD_MachineDataNotRemoved ${LANG_ARABIC} "تعذّرت إزالة:"
 
 LangString CD_BackupPrivilegesUnavailable ${LANG_ENGLISH} "Could not enable the backup and restore privileges needed to delete folders that only SYSTEM can open."
 LangString CD_BackupPrivilegesUnavailable ${LANG_VIETNAMESE} "Không bật được quyền sao lưu và khôi phục (backup/restore) cần để xóa các thư mục chỉ SYSTEM mới mở được."
@@ -495,6 +528,7 @@ LangString CD_BackupPrivilegesUnavailable ${LANG_SPANISH} "No se pudieron habili
 LangString CD_BackupPrivilegesUnavailable ${LANG_PORTUGUESEBR} "Não foi possível ativar os privilégios de backup e restauração necessários para excluir pastas que somente o SYSTEM pode abrir."
 LangString CD_BackupPrivilegesUnavailable ${LANG_TURKISH} "Yalnızca SYSTEM'in açabildiği klasörleri silmek için gereken yedekleme ve geri yükleme ayrıcalıkları etkinleştirilemedi."
 LangString CD_BackupPrivilegesUnavailable ${LANG_HEBREW} "לא ניתן להפעיל את הרשאות הגיבוי והשחזור הדרושות למחיקת תיקיות שרק SYSTEM יכול לפתוח."
+LangString CD_BackupPrivilegesUnavailable ${LANG_ARABIC} "تعذّر تفعيل امتيازات النسخ الاحتياطي والاستعادة اللازمة لحذف المجلدات التي لا يفتحها إلا SYSTEM."
 
 LangString CD_FirewallRulesNotRemoved ${LANG_ENGLISH} "Could not remove the Windows Defender Firewall rules for CrossDesk. If they remain, remove them in Windows Defender Firewall."
 LangString CD_FirewallRulesNotRemoved ${LANG_VIETNAMESE} "Không xóa được các quy tắc Tường lửa Windows Defender của CrossDesk. Nếu chúng vẫn còn, hãy xóa chúng trong Tường lửa Windows Defender (Windows Defender Firewall)."
@@ -509,6 +543,7 @@ LangString CD_FirewallRulesNotRemoved ${LANG_SPANISH} "No se pudieron quitar las
 LangString CD_FirewallRulesNotRemoved ${LANG_PORTUGUESEBR} "Não foi possível remover as regras do Firewall do Windows Defender para o CrossDesk. Se continuarem presentes, remova-as no Firewall do Windows Defender."
 LangString CD_FirewallRulesNotRemoved ${LANG_TURKISH} "CrossDesk için Windows Defender Güvenlik Duvarı kuralları kaldırılamadı. Hâlâ duruyorlarsa Windows Defender Güvenlik Duvarı'ndan kaldırın."
 LangString CD_FirewallRulesNotRemoved ${LANG_HEBREW} "לא ניתן להסיר את כללי חומת האש של Windows Defender עבור CrossDesk. אם הם עדיין קיימים, הסר אותם בחומת האש של Windows Defender."
+LangString CD_FirewallRulesNotRemoved ${LANG_ARABIC} "تعذّرت إزالة قواعد جدار حماية Windows Defender الخاصة ببرنامج CrossDesk. إذا بقيت فأزلها من جدار حماية Windows Defender."
 
 LangString CD_UninstallIncomplete ${LANG_ENGLISH} "Some CrossDesk data or components could not be removed. The details list shows what was left behind."
 LangString CD_UninstallIncomplete ${LANG_VIETNAMESE} "Không gỡ được một số dữ liệu hoặc thành phần của CrossDesk. Danh sách chi tiết cho biết những gì còn sót lại."
@@ -523,6 +558,7 @@ LangString CD_UninstallIncomplete ${LANG_SPANISH} "No se pudieron quitar algunos
 LangString CD_UninstallIncomplete ${LANG_PORTUGUESEBR} "Não foi possível remover alguns dados ou componentes do CrossDesk. A lista de detalhes mostra o que ficou para trás."
 LangString CD_UninstallIncomplete ${LANG_TURKISH} "CrossDesk'in bazı verileri veya bileşenleri kaldırılamadı. Geride kalanlar ayrıntılar listesinde gösteriliyor."
 LangString CD_UninstallIncomplete ${LANG_HEBREW} "לא ניתן היה להסיר חלק מהנתונים או מהרכיבים של CrossDesk. רשימת הפרטים מציגה מה נשאר."
+LangString CD_UninstallIncomplete ${LANG_ARABIC} "تعذّرت إزالة بعض بيانات CrossDesk أو مكوّناته. تعرض قائمة التفاصيل ما تبقّى."
 
 ; Header of the uninstaller's last page when CD_UninstallIncomplete was shown,
 ; in place of the default "Uninstallation Complete" text.
@@ -539,6 +575,7 @@ LangString CD_UninstallIncompleteTitle ${LANG_SPANISH} "Desinstalación incomple
 LangString CD_UninstallIncompleteTitle ${LANG_PORTUGUESEBR} "Desinstalação incompleta"
 LangString CD_UninstallIncompleteTitle ${LANG_TURKISH} "Kaldırma tamamlanmadı"
 LangString CD_UninstallIncompleteTitle ${LANG_HEBREW} "הסרת ההתקנה לא הושלמה"
+LangString CD_UninstallIncompleteTitle ${LANG_ARABIC} "لم يكتمل إلغاء التثبيت"
 
 LangString CD_UninstallIncompleteSubtitle ${LANG_ENGLISH} "Some items could not be removed. See the details below."
 LangString CD_UninstallIncompleteSubtitle ${LANG_VIETNAMESE} "Không gỡ được một số mục. Xem danh sách chi tiết bên dưới."
@@ -553,22 +590,24 @@ LangString CD_UninstallIncompleteSubtitle ${LANG_SPANISH} "No se pudieron quitar
 LangString CD_UninstallIncompleteSubtitle ${LANG_PORTUGUESEBR} "Não foi possível remover alguns itens. Veja os detalhes abaixo."
 LangString CD_UninstallIncompleteSubtitle ${LANG_TURKISH} "Bazı öğeler kaldırılamadı. Ayrıntılar aşağıda gösteriliyor."
 LangString CD_UninstallIncompleteSubtitle ${LANG_HEBREW} "לא ניתן היה להסיר חלק מהפריטים. הפרטים מופיעים למטה."
+LangString CD_UninstallIncompleteSubtitle ${LANG_ARABIC} "تعذّرت إزالة بعض العناصر. راجع التفاصيل أدناه."
 
 ; Welcome page text. InstallOptions turns the literal \r\n into line breaks;
 ; the NSIS escape $\r$\n would end the text at the first line break.
-LangString CD_WelcomeText ${LANG_ENGLISH} "Setup will install CrossDesk and prepare the Amyuni virtual display driver and VB-Audio's VB-CABLE virtual audio device. Existing drivers are reused.\r\n\r\nVB-CABLE is donationware; support the author or buy a license at www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_VIETNAMESE} "Trình cài đặt sẽ cài CrossDesk và chuẩn bị trình điều khiển màn hình ảo Amyuni cùng thiết bị âm thanh ảo VB-CABLE của VB-Audio. Các trình điều khiển đã có sẵn sẽ được dùng lại.\r\n\r\nVB-CABLE là phần mềm donationware; hãy ủng hộ tác giả hoặc mua giấy phép tại www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_SIMPCHINESE} "安装程序将安装 CrossDesk，并准备 Amyuni 虚拟显示驱动和 VB-Audio 的 VB-CABLE 虚拟声卡。已有驱动将直接复用。\r\n\r\nVB-CABLE 是捐赠软件，欢迎在 www.vb-cable.com 支持作者或购买许可。"
-LangString CD_WelcomeText ${LANG_TRADCHINESE} "安裝程式將安裝 CrossDesk，並準備 Amyuni 虛擬顯示驅動程式和 VB-Audio 的 VB-CABLE 虛擬音效裝置。已有的驅動程式將直接沿用。\r\n\r\nVB-CABLE 是捐贈軟體，歡迎在 www.vb-cable.com 支持作者或購買授權。"
-LangString CD_WelcomeText ${LANG_RUSSIAN} "Программа установки установит CrossDesk и подготовит драйвер виртуального дисплея Amyuni и виртуальное аудиоустройство VB-CABLE от VB-Audio. Уже установленные драйверы используются повторно.\r\n\r\nVB-CABLE распространяется как donationware: поддержите автора или купите лицензию на www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_JAPANESE} "セットアップは CrossDesk をインストールし、Amyuni 仮想ディスプレイ ドライバーと VB-Audio の VB-CABLE 仮想オーディオ デバイスを準備します。既存のドライバーはそのまま再利用されます。\r\n\r\nVB-CABLE はドネーションウェアです。www.vb-cable.com で作者を支援するか、ライセンスを購入してください。"
-LangString CD_WelcomeText ${LANG_KOREAN} "설치 프로그램은 CrossDesk를 설치하고 Amyuni 가상 디스플레이 드라이버와 VB-Audio의 VB-CABLE 가상 오디오 장치를 준비합니다. 이미 설치된 드라이버는 그대로 다시 사용합니다.\r\n\r\nVB-CABLE은 기부형 소프트웨어입니다. www.vb-cable.com에서 개발자를 후원하거나 라이선스를 구입하세요."
-LangString CD_WelcomeText ${LANG_GERMAN} "Setup installiert CrossDesk und richtet den virtuellen Anzeigetreiber von Amyuni sowie das virtuelle Audiogerät VB-CABLE von VB-Audio ein. Vorhandene Treiber werden weiterverwendet.\r\n\r\nVB-CABLE ist Donationware; unterstützen Sie den Autor oder erwerben Sie eine Lizenz unter www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_FRENCH} "Le programme d'installation va installer CrossDesk et préparer le pilote d'écran virtuel Amyuni ainsi que le périphérique audio virtuel VB-CABLE de VB-Audio. Les pilotes déjà présents sont réutilisés.\r\n\r\nVB-CABLE est un donationware ; soutenez l'auteur ou achetez une licence sur www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_SPANISH} "El programa de instalación instalará CrossDesk y preparará el controlador de pantalla virtual de Amyuni y el dispositivo de audio virtual VB-CABLE de VB-Audio. Los controladores existentes se reutilizan.\r\n\r\nVB-CABLE es donationware; apoye al autor o compre una licencia en www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_PORTUGUESEBR} "O instalador vai instalar o CrossDesk e preparar o driver de monitor virtual da Amyuni e o dispositivo de áudio virtual VB-CABLE da VB-Audio. Os drivers existentes são reaproveitados.\r\n\r\nO VB-CABLE é donationware; apoie o autor ou compre uma licença em www.vb-cable.com."
-LangString CD_WelcomeText ${LANG_TURKISH} "Kurulum, CrossDesk'i yükleyecek ve Amyuni sanal ekran sürücüsü ile VB-Audio'nun VB-CABLE sanal ses aygıtını hazırlayacak. Mevcut sürücüler yeniden kullanılır.\r\n\r\nVB-CABLE bağış yazılımıdır; www.vb-cable.com adresinden yazarı destekleyin veya lisans satın alın."
-LangString CD_WelcomeText ${LANG_HEBREW} "תוכנית ההתקנה תתקין את CrossDesk ותכין את מנהל ההתקן של התצוגה הווירטואלית של Amyuni ואת התקן השמע הווירטואלי VB-CABLE של VB-Audio. מנהלי התקנים קיימים ישמשו שוב.\r\n\r\nVB-CABLE היא תוכנת תרומה (donationware); תמוך במחבר או רכוש רישיון בכתובת www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_ENGLISH} "Setup will install CrossDesk and prepare the Virtual Display Driver (VDD) and VB-Audio's VB-CABLE virtual audio device. Existing drivers are reused.\r\n\r\nVB-CABLE is donationware; support the author or buy a license at www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_VIETNAMESE} "Trình cài đặt sẽ cài CrossDesk và chuẩn bị trình điều khiển màn hình ảo Virtual Display Driver (VDD) cùng thiết bị âm thanh ảo VB-CABLE của VB-Audio. Các trình điều khiển đã có sẵn sẽ được dùng lại.\r\n\r\nVB-CABLE là phần mềm donationware; hãy ủng hộ tác giả hoặc mua giấy phép tại www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_SIMPCHINESE} "安装程序将安装 CrossDesk，并准备 Virtual Display Driver (VDD) 虚拟显示驱动和 VB-Audio 的 VB-CABLE 虚拟声卡。已有驱动将直接复用。\r\n\r\nVB-CABLE 是捐赠软件，欢迎在 www.vb-cable.com 支持作者或购买许可。"
+LangString CD_WelcomeText ${LANG_TRADCHINESE} "安裝程式將安裝 CrossDesk，並準備 Virtual Display Driver (VDD) 虛擬顯示驅動程式和 VB-Audio 的 VB-CABLE 虛擬音效裝置。已有的驅動程式將直接沿用。\r\n\r\nVB-CABLE 是捐贈軟體，歡迎在 www.vb-cable.com 支持作者或購買授權。"
+LangString CD_WelcomeText ${LANG_RUSSIAN} "Программа установки установит CrossDesk и подготовит драйвер виртуального дисплея Virtual Display Driver (VDD) и виртуальное аудиоустройство VB-CABLE от VB-Audio. Уже установленные драйверы используются повторно.\r\n\r\nVB-CABLE распространяется как donationware: поддержите автора или купите лицензию на www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_JAPANESE} "セットアップは CrossDesk をインストールし、仮想ディスプレイ ドライバー Virtual Display Driver (VDD) と VB-Audio の VB-CABLE 仮想オーディオ デバイスを準備します。既存のドライバーはそのまま再利用されます。\r\n\r\nVB-CABLE はドネーションウェアです。www.vb-cable.com で作者を支援するか、ライセンスを購入してください。"
+LangString CD_WelcomeText ${LANG_KOREAN} "설치 프로그램은 CrossDesk를 설치하고 가상 디스플레이 드라이버 Virtual Display Driver (VDD)와 VB-Audio의 VB-CABLE 가상 오디오 장치를 준비합니다. 이미 설치된 드라이버는 그대로 다시 사용합니다.\r\n\r\nVB-CABLE은 기부형 소프트웨어입니다. www.vb-cable.com에서 개발자를 후원하거나 라이선스를 구입하세요."
+LangString CD_WelcomeText ${LANG_GERMAN} "Setup installiert CrossDesk und richtet den virtuellen Anzeigetreiber Virtual Display Driver (VDD) sowie das virtuelle Audiogerät VB-CABLE von VB-Audio ein. Vorhandene Treiber werden weiterverwendet.\r\n\r\nVB-CABLE ist Donationware; unterstützen Sie den Autor oder erwerben Sie eine Lizenz unter www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_FRENCH} "Le programme d'installation va installer CrossDesk et préparer le pilote d'écran virtuel Virtual Display Driver (VDD) ainsi que le périphérique audio virtuel VB-CABLE de VB-Audio. Les pilotes déjà présents sont réutilisés.\r\n\r\nVB-CABLE est un donationware ; soutenez l'auteur ou achetez une licence sur www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_SPANISH} "El programa de instalación instalará CrossDesk y preparará el controlador de pantalla virtual Virtual Display Driver (VDD) y el dispositivo de audio virtual VB-CABLE de VB-Audio. Los controladores existentes se reutilizan.\r\n\r\nVB-CABLE es donationware; apoye al autor o compre una licencia en www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_PORTUGUESEBR} "O instalador vai instalar o CrossDesk e preparar o driver de monitor virtual Virtual Display Driver (VDD) e o dispositivo de áudio virtual VB-CABLE da VB-Audio. Os drivers existentes são reaproveitados.\r\n\r\nO VB-CABLE é donationware; apoie o autor ou compre uma licença em www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_TURKISH} "Kurulum, CrossDesk'i yükleyecek ve Virtual Display Driver (VDD) sanal ekran sürücüsü ile VB-Audio'nun VB-CABLE sanal ses aygıtını hazırlayacak. Mevcut sürücüler yeniden kullanılır.\r\n\r\nVB-CABLE bağış yazılımıdır; www.vb-cable.com adresinden yazarı destekleyin veya lisans satın alın."
+LangString CD_WelcomeText ${LANG_HEBREW} "תוכנית ההתקנה תתקין את CrossDesk ותכין את מנהל ההתקן של התצוגה הווירטואלית Virtual Display Driver (VDD) ואת התקן השמע הווירטואלי VB-CABLE של VB-Audio. מנהלי התקנים קיימים ישמשו שוב.\r\n\r\nVB-CABLE היא תוכנת תרומה (donationware); תמוך במחבר או רכוש רישיון בכתובת www.vb-cable.com."
+LangString CD_WelcomeText ${LANG_ARABIC} "سيثبّت المعالج CrossDesk ويجهّز برنامج تشغيل الشاشة الافتراضية Virtual Display Driver (VDD) وجهاز الصوت الافتراضي VB-CABLE من VB-Audio. ستُستخدم برامج التشغيل الموجودة مسبقًا.\r\n\r\nيعتمد VB-CABLE على التبرعات؛ ادعم المطوّر أو اشترِ ترخيصًا من www.vb-cable.com."
 
 LangString CD_RequiresWindows10 ${LANG_ENGLISH} "CrossDesk requires Windows 10 or later."
 LangString CD_RequiresWindows10 ${LANG_VIETNAMESE} "CrossDesk yêu cầu Windows 10 trở lên."
@@ -583,6 +622,7 @@ LangString CD_RequiresWindows10 ${LANG_SPANISH} "CrossDesk requiere Windows 10 o
 LangString CD_RequiresWindows10 ${LANG_PORTUGUESEBR} "O CrossDesk requer o Windows 10 ou posterior."
 LangString CD_RequiresWindows10 ${LANG_TURKISH} "CrossDesk, Windows 10 veya üstünü gerektirir."
 LangString CD_RequiresWindows10 ${LANG_HEBREW} "CrossDesk דורשת Windows 10 ואילך."
+LangString CD_RequiresWindows10 ${LANG_ARABIC} "يتطلب CrossDesk نظام Windows 10 أو أحدث."
 
 ; The x64 installer refuses 32-bit Windows.
 LangString CD_UseX86Installer ${LANG_ENGLISH} "For 32-bit Windows, use the CrossDesk x86 installer."
@@ -598,8 +638,9 @@ LangString CD_UseX86Installer ${LANG_SPANISH} "Para Windows de 32 bits, use el i
 LangString CD_UseX86Installer ${LANG_PORTUGUESEBR} "No Windows de 32 bits, use o instalador x86 do CrossDesk."
 LangString CD_UseX86Installer ${LANG_TURKISH} "32 bit Windows için CrossDesk x86 yükleyicisini kullanın."
 LangString CD_UseX86Installer ${LANG_HEBREW} "עבור Windows בגרסת 32 סיביות, השתמש בתוכנית ההתקנה x86 של CrossDesk."
+LangString CD_UseX86Installer ${LANG_ARABIC} "لنظام Windows 32 بت، استخدم برنامج تثبيت CrossDesk x86."
 
-; $R1 is the driver name (Amyuni usbmmidd or VB-CABLE), $0 the exit code of
+; $R1 is the driver name (Virtual Display Driver or VB-CABLE), $0 the exit code of
 ; CrossDesk.exe --install-display-driver or --install-audio-driver.
 LangString CD_PreparingDriver ${LANG_ENGLISH} "Preparing the $R1 driver"
 LangString CD_PreparingDriver ${LANG_VIETNAMESE} "Đang chuẩn bị trình điều khiển $R1"
@@ -614,6 +655,7 @@ LangString CD_PreparingDriver ${LANG_SPANISH} "Preparando el controlador $R1"
 LangString CD_PreparingDriver ${LANG_PORTUGUESEBR} "Preparando o driver $R1"
 LangString CD_PreparingDriver ${LANG_TURKISH} "$R1 sürücüsü hazırlanıyor"
 LangString CD_PreparingDriver ${LANG_HEBREW} "מכין את מנהל ההתקן $R1"
+LangString CD_PreparingDriver ${LANG_ARABIC} "جارٍ تجهيز برنامج التشغيل $R1"
 
 LangString CD_DriverSetupFinishing ${LANG_ENGLISH} "The $R1 driver is installed; Windows is finishing device setup (3010)."
 LangString CD_DriverSetupFinishing ${LANG_VIETNAMESE} "Trình điều khiển $R1 đã được cài; Windows đang hoàn tất thiết lập thiết bị (3010)."
@@ -628,6 +670,7 @@ LangString CD_DriverSetupFinishing ${LANG_SPANISH} "El controlador $R1 está ins
 LangString CD_DriverSetupFinishing ${LANG_PORTUGUESEBR} "O driver $R1 está instalado; o Windows está concluindo a configuração do dispositivo (3010)."
 LangString CD_DriverSetupFinishing ${LANG_TURKISH} "$R1 sürücüsü yüklendi; Windows aygıt kurulumunu tamamlıyor (3010)."
 LangString CD_DriverSetupFinishing ${LANG_HEBREW} "מנהל ההתקן $R1 הותקן; Windows משלימה את הגדרת ההתקן (3010)."
+LangString CD_DriverSetupFinishing ${LANG_ARABIC} "تم تثبيت برنامج التشغيل $R1، ويكمل Windows الآن تهيئة الجهاز (3010)."
 
 LangString CD_DriverSetupPostponed ${LANG_ENGLISH} "The previous $R1 driver has not finished uninstalling, so installation was postponed (3017)."
 LangString CD_DriverSetupPostponed ${LANG_VIETNAMESE} "Trình điều khiển $R1 cũ chưa gỡ xong nên việc cài đặt đã được hoãn lại (3017)."
@@ -642,6 +685,7 @@ LangString CD_DriverSetupPostponed ${LANG_SPANISH} "El controlador $R1 anterior 
 LangString CD_DriverSetupPostponed ${LANG_PORTUGUESEBR} "O driver $R1 anterior ainda não terminou de ser desinstalado, então a instalação foi adiada (3017)."
 LangString CD_DriverSetupPostponed ${LANG_TURKISH} "Önceki $R1 sürücüsünün kaldırılması tamamlanmadığından yükleme ertelendi (3017)."
 LangString CD_DriverSetupPostponed ${LANG_HEBREW} "הסרת ההתקנה של מנהל ההתקן הקודם $R1 טרם הסתיימה, ולכן ההתקנה נדחתה (3017)."
+LangString CD_DriverSetupPostponed ${LANG_ARABIC} "أُجّل التثبيت لأن برنامج التشغيل $R1 السابق لم تكتمل إزالته بعد (3017)."
 
 LangString CD_DriverSetupFailed ${LANG_ENGLISH} "Could not prepare the $R1 driver (error $0)."
 LangString CD_DriverSetupFailed ${LANG_VIETNAMESE} "Không chuẩn bị được trình điều khiển $R1 (lỗi $0)."
@@ -656,6 +700,7 @@ LangString CD_DriverSetupFailed ${LANG_SPANISH} "No se pudo preparar el controla
 LangString CD_DriverSetupFailed ${LANG_PORTUGUESEBR} "Não foi possível preparar o driver $R1 (erro $0)."
 LangString CD_DriverSetupFailed ${LANG_TURKISH} "$R1 sürücüsü hazırlanamadı (hata $0)."
 LangString CD_DriverSetupFailed ${LANG_HEBREW} "לא ניתן היה להכין את מנהל ההתקן $R1 (שגיאה $0)."
+LangString CD_DriverSetupFailed ${LANG_ARABIC} "تعذّر تجهيز برنامج التشغيل $R1 (رمز الخطأ $0)."
 
 ; Follows CD_DriverSetupFailed in the same message box.
 LangString CD_DriverSetupRetry ${LANG_ENGLISH} "CrossDesk will continue installing. Run Setup again to retry."
@@ -671,6 +716,7 @@ LangString CD_DriverSetupRetry ${LANG_SPANISH} "La instalación de CrossDesk con
 LangString CD_DriverSetupRetry ${LANG_PORTUGUESEBR} "A instalação do CrossDesk vai continuar. Execute o instalador novamente para tentar de novo."
 LangString CD_DriverSetupRetry ${LANG_TURKISH} "CrossDesk yüklemesi devam edecek. Yeniden denemek için Kurulum'u tekrar çalıştırın."
 LangString CD_DriverSetupRetry ${LANG_HEBREW} "ההתקנה של CrossDesk תימשך. הפעל שוב את תוכנית ההתקנה כדי לנסות שוב."
+LangString CD_DriverSetupRetry ${LANG_ARABIC} "سيستمر تثبيت CrossDesk. شغّل برنامج التثبيت مجددًا لإعادة المحاولة."
 
 LangString CD_DriverInstalled ${LANG_ENGLISH} "The $R1 driver is installed."
 LangString CD_DriverInstalled ${LANG_VIETNAMESE} "Đã cài trình điều khiển $R1."
@@ -685,6 +731,7 @@ LangString CD_DriverInstalled ${LANG_SPANISH} "El controlador $R1 está instalad
 LangString CD_DriverInstalled ${LANG_PORTUGUESEBR} "O driver $R1 está instalado."
 LangString CD_DriverInstalled ${LANG_TURKISH} "$R1 sürücüsü yüklendi."
 LangString CD_DriverInstalled ${LANG_HEBREW} "מנהל ההתקן $R1 הותקן."
+LangString CD_DriverInstalled ${LANG_ARABIC} "تم تثبيت برنامج التشغيل $R1."
 
 ; Shown after setup when Windows must restart to replace crossdesk_unlock.dll
 ; (LogonUI still had it loaded) or when the component failed to install.
@@ -701,6 +748,7 @@ LangString CD_UnlockPending ${LANG_SPANISH} "CrossDesk se ha instalado. Reinicie
 LangString CD_UnlockPending ${LANG_PORTUGUESEBR} "O CrossDesk foi instalado. Reinicie o Windows quando for conveniente para concluir a atualização do componente de desbloqueio remoto."
 LangString CD_UnlockPending ${LANG_TURKISH} "CrossDesk yüklendi. Uzaktan kilit açma bileşeninin güncellemesini tamamlamak için uygun olduğunuzda Windows’u yeniden başlatın."
 LangString CD_UnlockPending ${LANG_HEBREW} "התקנת CrossDesk הושלמה. כדי להשלים את עדכון הרכיב לביטול נעילה מרחוק, הפעילו מחדש את Windows בזמן שנוח לכם."
+LangString CD_UnlockPending ${LANG_ARABIC} "تم تثبيت CrossDesk. أعد تشغيل Windows في الوقت المناسب لإكمال تحديث مكوّن فتح القفل عن بُعد."
 
 LangString CD_UnlockFailed ${LANG_ENGLISH} "CrossDesk is installed, but the remote unlock component failed to install. Check the installation details, resolve the issue and run the full installer again."
 LangString CD_UnlockFailed ${LANG_VIETNAMESE} "Đã cài đặt CrossDesk nhưng không cài được thành phần mở khóa từ xa. Hãy xem chi tiết cài đặt, khắc phục sự cố rồi chạy lại trình cài đặt đầy đủ."
@@ -715,6 +763,7 @@ LangString CD_UnlockFailed ${LANG_SPANISH} "CrossDesk se ha instalado, pero fall
 LangString CD_UnlockFailed ${LANG_PORTUGUESEBR} "O CrossDesk foi instalado, mas a instalação do componente de desbloqueio remoto falhou. Consulte os detalhes da instalação, resolva o problema e execute o instalador completo novamente."
 LangString CD_UnlockFailed ${LANG_TURKISH} "CrossDesk yüklendi ancak uzaktan kilit açma bileşeni yüklenemedi. Yükleme ayrıntılarını kontrol edin, sorunu giderin ve tam yükleyiciyi tekrar çalıştırın."
 LangString CD_UnlockFailed ${LANG_HEBREW} "CrossDesk הותקן, אך התקנת הרכיב לביטול נעילה מרחוק נכשלה. בדקו את פרטי ההתקנה, פתרו את הבעיה והפעילו שוב את תוכנית ההתקנה המלאה."
+LangString CD_UnlockFailed ${LANG_ARABIC} "تم تثبيت CrossDesk، لكن فشل تثبيت مكوّن فتح القفل عن بُعد. راجع تفاصيل التثبيت، وعالج المشكلة ثم شغّل برنامج التثبيت الكامل مجددًا."
 
 ; Details-log lines for the steps of InstallUnlockComponent; $2 is the Win32 error.
 LangString CD_UnlockStageFailed ${LANG_ENGLISH} "Could not copy crossdesk_unlock.dll into the system folder (Win32 error $2)."
@@ -730,6 +779,7 @@ LangString CD_UnlockStageFailed ${LANG_SPANISH} "No se pudo copiar crossdesk_unl
 LangString CD_UnlockStageFailed ${LANG_PORTUGUESEBR} "Não foi possível copiar o crossdesk_unlock.dll para a pasta do sistema (erro do Win32 $2)."
 LangString CD_UnlockStageFailed ${LANG_TURKISH} "crossdesk_unlock.dll sistem klasörüne kopyalanamadı (Win32 hatası $2)."
 LangString CD_UnlockStageFailed ${LANG_HEBREW} "לא ניתן להעתיק את crossdesk_unlock.dll לתיקיית המערכת (שגיאת Win32 $2)."
+LangString CD_UnlockStageFailed ${LANG_ARABIC} "تعذّر نسخ crossdesk_unlock.dll إلى مجلد النظام (خطأ Win32 رقم $2)."
 
 LangString CD_UnlockReplaceFailed ${LANG_ENGLISH} "Could not replace crossdesk_unlock.dll right away (Win32 error $2)."
 LangString CD_UnlockReplaceFailed ${LANG_VIETNAMESE} "Không thay ngay được crossdesk_unlock.dll (lỗi Win32 $2)."
@@ -744,6 +794,7 @@ LangString CD_UnlockReplaceFailed ${LANG_SPANISH} "No se pudo reemplazar crossde
 LangString CD_UnlockReplaceFailed ${LANG_PORTUGUESEBR} "Não foi possível substituir o crossdesk_unlock.dll imediatamente (erro do Win32 $2)."
 LangString CD_UnlockReplaceFailed ${LANG_TURKISH} "crossdesk_unlock.dll hemen değiştirilemedi (Win32 hatası $2)."
 LangString CD_UnlockReplaceFailed ${LANG_HEBREW} "לא ניתן להחליף את crossdesk_unlock.dll באופן מיידי (שגיאת Win32 $2)."
+LangString CD_UnlockReplaceFailed ${LANG_ARABIC} "تعذّر استبدال crossdesk_unlock.dll فورًا (خطأ Win32 رقم $2)."
 
 LangString CD_UnlockDeferFailed ${LANG_ENGLISH} "Could not schedule crossdesk_unlock.dll to be replaced at the next restart (Win32 error $2)."
 LangString CD_UnlockDeferFailed ${LANG_VIETNAMESE} "Không hẹn được việc thay crossdesk_unlock.dll ở lần khởi động lại tới (lỗi Win32 $2)."
@@ -758,6 +809,7 @@ LangString CD_UnlockDeferFailed ${LANG_SPANISH} "No se pudo programar el reempla
 LangString CD_UnlockDeferFailed ${LANG_PORTUGUESEBR} "Não foi possível agendar a substituição do crossdesk_unlock.dll na próxima reinicialização (erro do Win32 $2)."
 LangString CD_UnlockDeferFailed ${LANG_TURKISH} "crossdesk_unlock.dll dosyasının bir sonraki yeniden başlatmada değiştirilmesi zamanlanamadı (Win32 hatası $2)."
 LangString CD_UnlockDeferFailed ${LANG_HEBREW} "לא ניתן לתזמן את החלפת crossdesk_unlock.dll בהפעלה מחדש הבאה (שגיאת Win32 $2)."
+LangString CD_UnlockDeferFailed ${LANG_ARABIC} "تعذّرت جدولة استبدال crossdesk_unlock.dll عند إعادة التشغيل التالية (خطأ Win32 رقم $2)."
 
 ; The uninstaller's data page. Local data stays unless the user ticks the
 ; check box, which runs CrossDesk.exe --purge-local-data.
@@ -774,6 +826,7 @@ LangString CD_DataPageTitle ${LANG_SPANISH} "Desinstalar CrossDesk"
 LangString CD_DataPageTitle ${LANG_PORTUGUESEBR} "Desinstalar o CrossDesk"
 LangString CD_DataPageTitle ${LANG_TURKISH} "CrossDesk'i kaldır"
 LangString CD_DataPageTitle ${LANG_HEBREW} "הסרת ההתקנה של CrossDesk"
+LangString CD_DataPageTitle ${LANG_ARABIC} "إلغاء تثبيت CrossDesk"
 
 LangString CD_DataPageSubtitle ${LANG_ENGLISH} "Local data is kept by default for a reinstallation."
 LangString CD_DataPageSubtitle ${LANG_VIETNAMESE} "Theo mặc định, dữ liệu cục bộ được giữ lại để dùng khi cài đặt lại."
@@ -788,6 +841,7 @@ LangString CD_DataPageSubtitle ${LANG_SPANISH} "De forma predeterminada, los dat
 LangString CD_DataPageSubtitle ${LANG_PORTUGUESEBR} "Por padrão, os dados locais são mantidos para uma reinstalação."
 LangString CD_DataPageSubtitle ${LANG_TURKISH} "Yerel veriler varsayılan olarak yeniden kurulum için saklanır."
 LangString CD_DataPageSubtitle ${LANG_HEBREW} "כברירת מחדל, הנתונים המקומיים נשמרים לצורך התקנה מחדש."
+LangString CD_DataPageSubtitle ${LANG_ARABIC} "تُحفظ البيانات المحلية افتراضيًا لاستخدامها عند إعادة التثبيت."
 
 LangString CD_PurgeLocalData ${LANG_ENGLISH} "Also delete CrossDesk local data"
 LangString CD_PurgeLocalData ${LANG_VIETNAMESE} "Xóa luôn dữ liệu cục bộ của CrossDesk"
@@ -802,6 +856,7 @@ LangString CD_PurgeLocalData ${LANG_SPANISH} "Eliminar también los datos locale
 LangString CD_PurgeLocalData ${LANG_PORTUGUESEBR} "Excluir também os dados locais do CrossDesk"
 LangString CD_PurgeLocalData ${LANG_TURKISH} "CrossDesk yerel verilerini de sil"
 LangString CD_PurgeLocalData ${LANG_HEBREW} "מחק גם את הנתונים המקומיים של CrossDesk"
+LangString CD_PurgeLocalData ${LANG_ARABIC} "حذف بيانات CrossDesk المحلية أيضًا"
 
 LangString CD_PurgeLocalDataDetail ${LANG_ENGLISH} "Deletes this device's ID, saved passwords, trusted devices, the current user's settings and connection history, and the app and service logs. This cannot be undone."
 LangString CD_PurgeLocalDataDetail ${LANG_VIETNAMESE} "Xóa ID của thiết bị này, mật khẩu đã lưu, các thiết bị đáng tin cậy, cài đặt và lịch sử kết nối của người dùng hiện tại, cùng nhật ký của ứng dụng và dịch vụ. Không thể hoàn tác thao tác này."
@@ -816,6 +871,7 @@ LangString CD_PurgeLocalDataDetail ${LANG_SPANISH} "Elimina el ID de este dispos
 LangString CD_PurgeLocalDataDetail ${LANG_PORTUGUESEBR} "Exclui o ID deste dispositivo, as senhas salvas, os dispositivos confiáveis, as configurações e o histórico de conexões do usuário atual e os logs do aplicativo e do serviço. Esta ação não pode ser desfeita."
 LangString CD_PurgeLocalDataDetail ${LANG_TURKISH} "Bu cihazın kimliğini, kayıtlı parolaları, güvenilen cihazları, geçerli kullanıcının ayarlarını ve bağlantı geçmişini, uygulama ve hizmet günlüklerini siler. Bu işlem geri alınamaz."
 LangString CD_PurgeLocalDataDetail ${LANG_HEBREW} "מוחק את המזהה של התקן זה, סיסמאות שמורות, התקנים מהימנים, ההגדרות והיסטוריית החיבורים של המשתמש הנוכחי, ואת יומני היישום והשירות. לא ניתן לבטל פעולה זו."
+LangString CD_PurgeLocalDataDetail ${LANG_ARABIC} "يحذف معرّف هذا الجهاز وكلمات المرور المحفوظة والأجهزة الموثوقة وإعدادات المستخدم الحالي وسجل اتصالاته وسجلات التطبيق والخدمة. لا يمكن التراجع عن ذلك."
 
 ; CrossDesk.exe --purge-local-data failed; the uninstall stops so it can be retried.
 LangString CD_PurgeLocalDataFailed ${LANG_ENGLISH} "Could not delete all CrossDesk data. Close the programs using these files and run the uninstaller again."
@@ -831,19 +887,4 @@ LangString CD_PurgeLocalDataFailed ${LANG_SPANISH} "No se pudieron eliminar todo
 LangString CD_PurgeLocalDataFailed ${LANG_PORTUGUESEBR} "Não foi possível excluir todos os dados do CrossDesk. Feche os programas que estão usando esses arquivos e execute o desinstalador novamente."
 LangString CD_PurgeLocalDataFailed ${LANG_TURKISH} "CrossDesk verilerinin tümü silinemedi. Bu dosyaları kullanan programları kapatıp kaldırma programını yeniden çalıştırın."
 LangString CD_PurgeLocalDataFailed ${LANG_HEBREW} "לא ניתן היה למחוק את כל הנתונים של CrossDesk. סגור את התוכניות שמשתמשות בקבצים אלה והפעל שוב את הסרת ההתקנה."
-
-; The uninstaller records a removal attempt before it starts one; when that
-; write fails, the usbmmidd driver stays installed.
-LangString CD_DriverRemovalNotRecorded ${LANG_ENGLISH} "Could not record the pending usbmmidd driver removal, so the driver was left installed."
-LangString CD_DriverRemovalNotRecorded ${LANG_VIETNAMESE} "Không ghi lại được việc gỡ trình điều khiển usbmmidd sắp thực hiện nên trình điều khiển được giữ nguyên."
-LangString CD_DriverRemovalNotRecorded ${LANG_SIMPCHINESE} "无法记录待移除的 usbmmidd 驱动程序，因此保留了该驱动程序。"
-LangString CD_DriverRemovalNotRecorded ${LANG_TRADCHINESE} "無法記錄待移除的 usbmmidd 驅動程式，因此保留了該驅動程式。"
-LangString CD_DriverRemovalNotRecorded ${LANG_RUSSIAN} "Не удалось записать запланированное удаление драйвера usbmmidd, поэтому драйвер оставлен."
-LangString CD_DriverRemovalNotRecorded ${LANG_JAPANESE} "usbmmidd ドライバーの削除予定を記録できなかったため、ドライバーはそのまま残しました。"
-LangString CD_DriverRemovalNotRecorded ${LANG_KOREAN} "usbmmidd 드라이버 제거 예정을 기록하지 못해 드라이버를 그대로 두었습니다."
-LangString CD_DriverRemovalNotRecorded ${LANG_GERMAN} "Das ausstehende Entfernen des usbmmidd-Treibers konnte nicht vermerkt werden, daher bleibt der Treiber installiert."
-LangString CD_DriverRemovalNotRecorded ${LANG_FRENCH} "Impossible d'enregistrer la suppression prévue du pilote usbmmidd ; le pilote reste donc installé."
-LangString CD_DriverRemovalNotRecorded ${LANG_SPANISH} "No se pudo registrar la eliminación pendiente del controlador usbmmidd, por lo que el controlador sigue instalado."
-LangString CD_DriverRemovalNotRecorded ${LANG_PORTUGUESEBR} "Não foi possível registrar a remoção pendente do driver usbmmidd, então o driver foi mantido."
-LangString CD_DriverRemovalNotRecorded ${LANG_TURKISH} "Bekleyen usbmmidd sürücüsü kaldırma işlemi kaydedilemedi, bu nedenle sürücü yüklü bırakıldı."
-LangString CD_DriverRemovalNotRecorded ${LANG_HEBREW} "לא ניתן היה לרשום את ההסרה הממתינה של מנהל ההתקן usbmmidd, ולכן מנהל ההתקן נשאר מותקן."
+LangString CD_PurgeLocalDataFailed ${LANG_ARABIC} "تعذّر حذف كل بيانات CrossDesk. أغلق البرامج التي تستخدم هذه الملفات ثم شغّل برنامج إلغاء التثبيت مجددًا."

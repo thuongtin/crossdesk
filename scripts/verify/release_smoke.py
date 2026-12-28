@@ -74,7 +74,9 @@ import vietnamese_typing  # noqa: E402
 
 CONFIG_FILE = "release-smoke.conf"
 REPORT_FILE = "smoke-report.json"
-CHANGED_DISPLAYS_FILE = "changed_displays.json"
+CHANGED_DISPLAYS_FILE = "display_mode_recovery.json"
+# Tên và dạng bản ghi của host 1.7.13 trở về trước (lượt chạy với bản đã phát hành).
+OLD_CHANGED_DISPLAYS_FILE = "changed_displays.json"
 ROLES = ("host", "controller")
 FINAL_STATES = ("passed", "failed", "timeout")
 # Màn hình tổng hợp: 1280x720 chia hết cho 16 nên mọi encoder nhận nguyên khung, không cắt lề.
@@ -104,11 +106,11 @@ REPORT_FORMAT = 1
 # Trường của báo cáo app được chép sang báo cáo phát hành (không trường nào chứa IP hay chuỗi clipboard).
 REPORT_KEYS = ("state", "failure", "listening", "connected", "frames", "frame_width", "frame_height", "frames_ok",
                "resized_width", "resized_height", "resize_ok", "switch_ok", "follow_ok",
-               "match_ok", "exact_ok", "recover_ok", "restore_ok", "input_events", "input_ok", "input_rounds",
+               "match_ok", "recover_ok", "restore_ok", "input_events", "input_ok", "input_rounds",
                "input_frame_version", "typing_steps", "typing_events", "typing_ok", "clipboard_sent", "clipboard_ok",
                "elapsed_ms")
 # Bước mà app bỏ qua khi bản ở đầu kia chưa hỗ trợ (xem skipped_step_problems).
-SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok", "match_ok", "exact_ok"), "host": ("restore_ok",)}
+SKIPPABLE_STEPS = {"controller": ("switch_ok", "follow_ok", "match_ok"), "host": ("restore_ok",)}
 PLATFORM_NAMES = {"darwin": "macos", "win32": "windows"}
 # Hằng riêng (không đọc thẳng os.name trong main) để test chạy được nhánh kiểm tường lửa sau lượt chạy trên
 # mọi máy, với hai hàm PowerShell được giả lập.
@@ -253,23 +255,39 @@ def leave_changed_display(profile):
     Màn hình tổng hợp của host khởi động ở đúng chế độ đó (SyntheticDisplays, left_over), nên host không đọc
     bản ghi này thì khung hình không bao giờ ra cỡ gốc.
     """
-    record = {"version": 1, "changed_to": [[[WIDTH * 4 // 5, HEIGHT]]],
-              "displays": [{"display_key": "synthetic-1", "width": WIDTH, "height": HEIGHT}]}
-    path = profile / "cache" / CHANGED_DISPLAYS_FILE
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "w", encoding="ascii") as handle:
-        json.dump(record, handle)
-    if sys.platform == "win32":
-        own_like_the_app(path)
+    changed = [WIDTH * 4 // 5, HEIGHT]
+    records = {
+        CHANGED_DISPLAYS_FILE: {"version": 1, "displays": {"synthetic-1": {
+            "original": [WIDTH, HEIGHT], "applied": changed, "screen": [0, 0, 0, 0]}}},
+        OLD_CHANGED_DISPLAYS_FILE: {"version": 1, "changed_to": [[changed]], "displays": [
+            {"display_key": "synthetic-1", "width": WIDTH, "height": HEIGHT}]},
+    }
+    for name, record in records.items():
+        path = profile / "cache" / name
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+            json.dump(record, handle)
+        if sys.platform == "win32":
+            own_like_the_app(path)
 
 
 def unrestored_displays(profile):
-    """Vấn đề của bản ghi khôi phục sau khi host đã thoát; None khi bản ghi rỗng."""
+    """Vấn đề của bản ghi khôi phục sau khi host đã thoát; None khi mọi màn hình đã được trả.
+
+    Bản hiện tại xoá bản ghi khi trả xong màn hình cuối; bản cũ để lại một bản ghi rỗng. Host chỉ biết một
+    trong hai tệp, tệp kia giữ nguyên như lúc đặt vào, nên chỉ cần một tệp cho thấy đã trả xong.
+    """
     try:
         record = json.loads((profile / "cache" / CHANGED_DISPLAYS_FILE).read_text(encoding="utf-8"))
         kept = len(record["displays"])
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError, KeyError, TypeError) as error:
         return f"host: the record of changed displays is unreadable ({type(error).__name__})"
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+        old = json.loads((profile / "cache" / OLD_CHANGED_DISPLAYS_FILE).read_text(encoding="utf-8"))
+        if old["displays"] == []:
+            return None
     return f"host: the record still lists {kept} changed display(s) after the session" if kept else None
 
 
@@ -483,7 +501,7 @@ def describe(report):
             f"{report.get('frame_width')}x{report.get('frame_height')}, resized to "
             f"{report.get('resized_width')}x{report.get('resized_height')} and back {report.get('resize_ok')}, "
             f"switched display {report.get('switch_ok')}, followed the host back {report.get('follow_ok')}, "
-            f"host display matched to the window {report.get('match_ok')}, at its exact size {report.get('exact_ok')}, "
+            f"host display matched to the window {report.get('match_ok')}, "
             f"{report.get('input_rounds')} input "
             f"rounds{encoding}, clipboard round trip {report.get('clipboard_ok')} after {report.get('clipboard_sent')} copies")
 
@@ -676,7 +694,7 @@ def build_report(version, min_frames, reports, problems, firewall_checked):
         "frames": controller.get("frames"), "frame_width": controller.get("frame_width"),
         "frame_height": controller.get("frame_height"), "resize_ok": controller.get("resize_ok"),
         "switch_ok": controller.get("switch_ok"), "follow_ok": controller.get("follow_ok"),
-        "match_ok": controller.get("match_ok"), "exact_ok": controller.get("exact_ok"),
+        "match_ok": controller.get("match_ok"),
         "recover_ok": host.get("recover_ok"), "restore_ok": host.get("restore_ok"),
         "input_ok": host.get("input_ok"), "typing_ok": host.get("typing_ok"),
         "clipboard_to_host_ok": host.get("clipboard_ok"), "clipboard_round_trip_ok": controller.get("clipboard_ok"),

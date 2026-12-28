@@ -11,7 +11,7 @@ Tài liệu này giúp bạn chọn phương thức kết nối, quản lý thi�
 | ID thiết bị | Truy cập qua các mạng khác nhau, hoặc kết nối từ trình duyệt, điện thoại, terminal | Máy tính được điều khiển trực tuyến, hai bên kết nối cùng máy chủ, chuẩn bị ID gồm 9 chữ số và mật khẩu |
 | IP trực tiếp | Máy tính, điện thoại hoặc máy tính bảng truy cập được máy tính được điều khiển qua mạng LAN hoặc VPN | Máy tính được điều khiển bật IP trực tiếp, chuẩn bị IP hoặc tên miền, cổng và mật khẩu của chế độ này trên máy đó |
 
-Kết nối ID tự thử truyền trực tiếp giữa các thiết bị; nếu không thể kết nối trực tiếp thì có thể dùng relay. IP trực tiếp không phụ thuộc signaling server, cũng không tự xuyên qua bộ định tuyến Internet. IP trực tiếp hiện dành cho ứng dụng máy tính thông thường Windows, macOS, Linux; ứng dụng di động Android, iOS và HarmonyOS cũng có thể làm máy điều khiển. Web, CLI terminal và MCP dùng kết nối ID.
+Kết nối ID tự thử truyền trực tiếp giữa các thiết bị; nếu không thể kết nối trực tiếp thì có thể dùng relay. IP trực tiếp không phụ thuộc signaling server, cũng không tự xuyên qua bộ định tuyến Internet. IP trực tiếp hiện dành cho ứng dụng máy tính thông thường Windows, macOS, Linux; ứng dụng di động Android, iOS và HarmonyOS cũng có thể làm máy điều khiển. [Bảng cấp quyền MCP](../apps/mcp/README.md#quy-trình-kết-nối-của-người-dùng) và chế độ `agent` của CLI gốc có thể chọn ID thiết bị hoặc IP trực tiếp. Web, trình xem terminal và `bridge` dùng ID thiết bị.
 
 <a id="41-id-模式"></a>
 

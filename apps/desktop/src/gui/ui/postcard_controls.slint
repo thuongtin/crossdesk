@@ -11,6 +11,8 @@ import { Palette, Radius, Border, Space, ControlSize, Type } from "design_tokens
 export component PostcardSegmented inherits PostcardButton {
     in property <string> first-label;
     in property <string> second-label;
+    // Để trống thì thanh có hai đoạn; đặt nhãn thì thành ba đoạn (tab của Settings).
+    in property <string> third-label;
     in property <int> current-index: 0;
     in property <length> label-size: Type.control;
     in property <int> label-weight: Type.medium;
@@ -20,25 +22,33 @@ export component PostcardSegmented inherits PostcardButton {
     in property <bool> segments-accessible: false;
     out property <length> inset: Border.thin + Space.xxs;
     // Bề rộng để nhãn dài nhất vừa trong một nửa, đo bằng chính font đang chạy.
-    out property <length> preferred-track-width: 2 * (max(first-metrics.preferred-width,
-        second-metrics.preferred-width) + 2 * root.segment-padding + root.inset);
-    private property <length> segment-width: (root.width - 2 * root.inset) / 2;
+    out property <length> preferred-track-width: root.segment-count * (max(first-metrics.preferred-width,
+        second-metrics.preferred-width, third-metrics.preferred-width) + 2 * root.segment-padding + root.inset);
+    private property <int> segment-count: root.third-label == "" ? 2 : 3;
+    private property <length> segment-width: (root.width - 2 * root.inset) / root.segment-count;
     private property <length> segment-height: root.height - 2 * root.inset;
     private property <int> hovered-index: root.hovered && root.enabled
-        ? (root.pointer-x < root.width / 2 ? 0 : 1) : -1;
+        ? root.segment-at(root.pointer-x) : -1;
     callback activated(int);
+
+    pure function label-at(index: int) -> string {
+        return index == 0 ? root.first-label : index == 1 ? root.second-label : root.third-label;
+    }
+    pure function segment-at(x: length) -> int {
+        return max(0, min(root.segment-count - 1, floor((x - root.inset) / root.segment-width)));
+    }
 
     height: ControlSize.regular;
     background: Palette.canvas;
-    accessible-description: root.current-index == 0 ? root.first-label : root.second-label;
+    accessible-description: root.label-at(root.current-index);
     clicked => {
         root.activated(root.pointer-activation
-            ? (root.pointer-x < root.width / 2 ? 0 : 1)
-            : 1 - root.current-index);
+            ? root.segment-at(root.pointer-x)
+            : mod(root.current-index + 1, root.segment-count));
     }
 
     // Nửa chưa chọn đổi nền khi rê chuột, giống nút thường.
-    for index in 2: Rectangle {
+    for index in root.segment-count: Rectangle {
         x: root.inset + index * root.segment-width;
         y: root.inset;
         width: root.segment-width;
@@ -65,12 +75,16 @@ export component PostcardSegmented inherits PostcardButton {
         visible: false; accessible-role: none;
         text: root.second-label; font-size: root.label-size; font-weight: root.label-weight;
     }
-    for index in 2: Text {
+    third-metrics := Text {
+        visible: false; accessible-role: none;
+        text: root.third-label; font-size: root.label-size; font-weight: root.label-weight;
+    }
+    for index in root.segment-count: Text {
         x: root.inset + index * root.segment-width;
         y: root.inset;
         width: root.segment-width;
         height: root.segment-height;
-        text: index == 0 ? root.first-label : root.second-label;
+        text: root.label-at(index);
         font-size: root.label-size;
         font-weight: root.label-weight;
         color: index == root.current-index ? Palette.on-accent : Palette.text-muted;
@@ -80,13 +94,13 @@ export component PostcardSegmented inherits PostcardButton {
         accessible-role: none;
         animate color { duration: 180ms; }
     }
-    for index in (root.segments-accessible ? 2 : 0): Rectangle {
+    for index in (root.segments-accessible ? root.segment-count : 0): Rectangle {
         x: root.inset + index * root.segment-width;
         y: root.inset;
         width: root.segment-width;
         height: root.segment-height;
         accessible-role: tab;
-        accessible-label: index == 0 ? root.first-label : root.second-label;
+        accessible-label: root.label-at(index);
         accessible-item-selectable: true;
         accessible-item-selected: index == root.current-index;
         accessible-action-default => { if root.enabled { root.activated(index); } }

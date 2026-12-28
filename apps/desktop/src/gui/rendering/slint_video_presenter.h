@@ -73,6 +73,7 @@ public:
   void OnVisibilityChanged(bool visible);
 
   PresentResult Present(const Frame& frame);
+  void ClearFrame();
   void Detach();
 
 private:

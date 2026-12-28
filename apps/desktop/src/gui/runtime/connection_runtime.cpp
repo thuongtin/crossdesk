@@ -5,6 +5,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <string>
+#include <system_audio_stream.h>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -16,6 +17,9 @@
 #include "screen_lock.h"
 #include "runtime/device_presence_request.h"
 #include "runtime/gui_runtime.h"
+#if defined(__linux__) && !defined(__OHOS__)
+#include "platform/linux/x11_session.h"
+#endif
 #ifdef _WIN32
 #include "service_host.h"
 #include "platform/windows/gui/application/device_registration.h"
@@ -117,6 +121,9 @@ bool GuiRuntime::IdConnectionsStopped() const {
 }
 
 bool GuiRuntime::HasActiveSession() {
+#if defined(__linux__) && !defined(__OHOS__)
+  if (x11_desktop_) return true;
+#endif
 #ifdef _WIN32
   if (has_endpoint_routes_ || id_router_.HasSessions()) return true;
 #endif
@@ -149,6 +156,10 @@ bool GuiRuntime::HasSignalingController() {
 
 void GuiRuntime::InitializeViewerPreferences(RemoteSession& session, std::string device) {
   session.device_preference_key_ = std::move(device);
+  if (session.FilesOnly()) {
+    session.clipboard_sync_enabled_ = false;
+    return;
+  }
   session.clipboard_sync_enabled_ =
       config_center_->IsDeviceClipboardSyncEnabled(session.device_preference_key_);
   // Apply mute before the first audio subscription. DeskHub starts muted independently.
@@ -277,10 +288,12 @@ void GuiRuntime::HandlePendingRejoins() {
     // report its result even when this device is absent from the presence
     // cache (for example, a newly added DeskHub device). A failed presence
     // probe has no auth callback and would leave the prompt validating forever.
+    // A shared viewer still needs its stream window if Join replaces the peer.
     ConnectTo(props->remote_id_, props->remote_password_, props->remember_password_, true,
-              {.background = props->wall_managed_.load(),
+              {.background = props->wall_managed_ && !props->stream_window_open_,
                .view_only = props->view_only_.load(),
-               .recovery_from = props->recovery_from_});
+               .recovery_from = props->recovery_from_,
+               .purpose = props->purpose_});
   }
 }
 
@@ -388,6 +401,13 @@ void GuiRuntime::HandleServerControllerDisconnected(
   {
     std::unique_lock lock(connection_status_mutex_);
     connection_status_.erase(remote_id);
+    if (file_controllers_.erase(remote_id)) {
+      controller_connection_epochs_.erase(remote_id);
+      controller_hosts_.erase(remote_id);
+      controller_history_.erase(remote_id);
+      incoming_controllers_changed_ = true;
+      return;
+    }
     controller_connection_epochs_.erase(remote_id);
     controller_displays_.erase(remote_id);
     cursor_image_controllers_.erase(remote_id);
@@ -417,9 +437,7 @@ void GuiRuntime::HandleServerControllerDisconnected(
     session_resume_controllers_.erase(remote_id);
     privacy_sessions_.Disconnected(remote_id);
     for (const auto& [id, status] : connection_status_) {
-      if (status != MiniRtcConnectionConnected) {
-        continue;
-      }
+      if (status != MiniRtcConnectionConnected || file_controllers_.contains(id)) continue;
       has_connected_controller = true;
       if (remaining_controller_id.empty()) {
         remaining_controller_id = id;
@@ -468,6 +486,12 @@ void GuiRuntime::SendDisconnectLockResult(const std::string& id, uint32_t reques
 
 void GuiRuntime::QueueDisconnectLock(const std::string& id, PeerEventHandler* source, uint32_t request) {
   if (ControllerEvents(id).get() != source || !IsAuthorizedController(id)) return;
+#if defined(__linux__) && !defined(__OHOS__)
+  if (greeter_ && (!x11_host_ || !x11_host_->LockPolicy())) {
+    SendDisconnectLockResult(id, request, false);
+    return;
+  }
+#endif
 #if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   {
     std::unique_lock lock(connection_status_mutex_);
@@ -485,6 +509,10 @@ void GuiRuntime::QueueDisconnectLock(const std::string& id, PeerEventHandler* so
 
 bool GuiRuntime::PrivacyDisplaysOff() const {
 #ifdef _WIN32
+  // Automatic matching shares the output guard, but must not schedule a
+  // privacy restore hold or a display sleep on an ordinary disconnect.
+  if (virtual_follow_.phase != VirtualFollow::Phase::inactive &&
+      !WindowsPrivacyUsesVirtualFollow()) return false;
   // The GUI owns the privacy guard even when the persistent host owns the connection.
   if (unattended_host_)
     return local_gui_ready_ && GetWindowsPrivacyOutputState() == PrivacyOutputState::isolated;
@@ -506,6 +534,9 @@ void GuiRuntime::HandleScreenLock() {
     request = std::exchange(pending_disconnect_lock_, std::nullopt);
     policy = {config_center_->IsLockOnDisconnect(), HasOtherLockControllers()};
   }
+#if defined(__linux__) && !defined(__OHOS__)
+  if (x11_desktop_) x11_desktop_->PublishLockPolicy({policy.first, policy.second});
+#endif
   if (request && IsAuthorizedController(request->id)) {
     // The session bus query can block. Recheck the connection and deadline under the mutex afterwards.
     const bool already_locked = std::chrono::steady_clock::now() < request->deadline &&
@@ -825,6 +856,9 @@ void GuiRuntime::CloseServerController(const std::string& remote_id) {
     if (session && lan_) lan_->Close(session);
     return;
   }
+#if defined(__linux__) && !defined(__OHOS__)
+  if (x11_desktop_) return x11_desktop_->Disconnect(remote_id);
+#endif
   if (!HasRegistration() || remote_id.empty() || controller_cleanup_tasks_.count(remote_id))
     return;
   auto events = ControllerEvents(remote_id);
@@ -1035,18 +1069,7 @@ void GuiRuntime::ResetRemoteSessionResources(
   {
     std::lock_guard<std::mutex> lock(props->video_frame_mutex_);
     LogVideoFrameDiagnostics(props->remote_id_, props->video_latency_->Reset());
-    props->video_frame_timing_ = {};
-    props->video_frame_sequence_ = ++props->video_input_sequence_;
-    props->front_frame_.reset();
-    props->back_frame_.reset();
-    props->thumbnail_frame_.reset();
-    props->thumbnail_width_ = 0;
-    props->thumbnail_height_ = 0;
-    props->background_snapshot_time_ = {};
-    props->video_width_ = 0;
-    props->video_height_ = 0;
-    props->video_size_ = 0;
-    props->render_rect_dirty_ = true;
+    props->ResetVideoFramesLocked();
     props->stream_cleanup_pending_ = false;
   }
   {
@@ -1138,6 +1161,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         stale->history_password_revision_ == thumbnail_->PasswordRevision(remote_id);
     if (reopen_prompt) {
       if (interactive) {
+        if (!stale->FilesOnly()) gui_detail::OpenControlWindow(*stale);
         connection_dialog_target_ = remote_id;
         show_connection_status_window_ = true;
       }
@@ -1159,6 +1183,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     if (interactive) {
       auto& queued = pending_reconnects_.at(remote_id);
       queued.mode.background = false;
+      if (!queued.mode.recovery_from) queued.mode.purpose = mode.purpose;
       queued.mode.view_only = queued.mode.recovery_from
           ? queued.mode.view_only || mode.view_only : mode.view_only;
       connection_dialog_target_ = remote_id;
@@ -1299,7 +1324,14 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
 
   auto props = FindRemoteSession(remote_id);
   if (!props || props->closing_) return -1;
-  if (background) {
+  if (mode.FilesOnly()) {
+    // A wall connection may have won the race with a presence probe. In that
+    // case reuse it without promoting it to an interactive stream.
+    if (props->view_only_ || props->recovery_from_) return -1;
+    props->open_files_pending_ = true;
+  } else if (props->FilesOnly()) {
+    return -1;
+  } else if (background) {
     // This also covers reusing a foreground connection that is awaiting auth.
     if (mode.OnWall()) props->wall_managed_ = true;
     MuteRemoteAudio(props);

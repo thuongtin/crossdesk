@@ -4,9 +4,9 @@ import { PostcardButton } from "postcard_button.slint";
 import { PostcardCard } from "postcard_controls.slint";
 import { FlatSurface, SurfaceSeparator } from "ui_surface.slint";
 import { PostcardInput } from "postcard_fields.slint";
-import { FontAwesomeIcons } from "common.slint";
+import { FontAwesomeIcons, DialogSurface } from "common.slint";
 import { PostcardCheckbox } from "postcard_toggles.slint";
-import { Palette, Radius, Type, Border, Space } from "design_tokens.slint";
+import { Palette, Radius, Type, Border, Space, ControlSize } from "design_tokens.slint";
 
 export struct BrowserEntry {
     name: string, path: string, directory: bool, selected: bool,
@@ -17,8 +17,9 @@ export struct BrowserTreeEntry {
 }
 export struct BrowserTask {
     id: int, name: string, size: string, detail: string, status: string,
+    speed: string, remaining-time: string, waiting: string,
     progress: float, active: bool, failed: bool, can-cancel: bool, receiving: bool,
-    group: bool, expanded: bool, child: bool,
+    group: bool, expanded: bool, child: bool, queued: bool,
 }
 
 component BrowserButton inherits PostcardButton {
@@ -61,8 +62,8 @@ component BrowserSortHeader inherits FlatSurface {
     forward-focus: focus;
     accessible-role: button;
     accessible-enabled: root.enabled;
-    accessible-label: root.text + (root.active ? (root.descending ? (GalleryStrings.texts[294]) : (GalleryStrings.texts[295])) : "")
-        + (root.next-descending ? (GalleryStrings.texts[296]) : (GalleryStrings.texts[297]));
+    accessible-label: root.text + (root.active ? (root.descending ? (GalleryStrings.texts[375]) : (GalleryStrings.texts[376])) : "")
+        + (root.next-descending ? (GalleryStrings.texts[377]) : (GalleryStrings.texts[378]));
     accessible-action-default => { if root.enabled { root.clicked(); } }
     label := Text {
         x: root.right-aligned ? parent.width - self.width - (root.active ? 14px : 0px) : 0px;
@@ -115,6 +116,9 @@ component BrowserPane inherits PostcardCard {
     in property <bool> destination;
     in property <bool> transfer-ready;
     in property <int> selection-revision;
+    in property <bool> waiting;
+    in property <string> retry-text;
+    in property <string> retry-path;
     in property <int> drag-count;
     in property <bool> dragging;
     in property <bool> drop-hover;
@@ -153,6 +157,7 @@ component BrowserPane inherits PostcardCard {
     changed sort-column => { file-list.reset-scroll(); }
     changed sort-descending => { file-list.reset-scroll(); }
     VerticalLayout {
+        visible: !root.waiting;
         padding-left: Space.md; padding-right: Space.md;
         padding-top: Space.md; padding-bottom: Space.md; spacing: Space.xs;
         HorizontalLayout {
@@ -160,15 +165,15 @@ component BrowserPane inherits PostcardCard {
             Text { text: root.heading; color: Palette.text; font-size: Type.subtitle; font-weight: 600; vertical-alignment: center; }
             Text {
                 horizontal-stretch: 1;
-                text: root.destination ? (GalleryStrings.texts[298])
-                    : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[339]) : root.subtitle;
+                text: root.destination ? (GalleryStrings.texts[379])
+                    : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[419]) : root.subtitle;
                 color: root.destination ? Palette.accent : Palette.icon-muted;
                 font-size: Type.small; horizontal-alignment: right; vertical-alignment: center; overflow: elide;
             }
             PostcardInput {
                 width: min(164px, root.width * 0.4); height: 24px;
                 text <=> root.filter-text;
-                placeholder-text: GalleryStrings.texts[299];
+                placeholder-text: GalleryStrings.texts[380];
                 enabled: root.enabled && !root.busy && !root.dragging;
                 edited => { root.filter(self.text); }
                 accepted => { self.clear-focus(); }
@@ -178,7 +183,7 @@ component BrowserPane inherits PostcardCard {
             height: 32px; spacing: Space.xs;
             BrowserButton {
                 width: 32px; height: 32px; quiet: true; icon: FontAwesomeIcons.arrow-up;
-                tooltip: GalleryStrings.texts[300];
+                tooltip: GalleryStrings.texts[381];
                 tooltip-above: true; tooltip-align-left: true;
                 accessible-label: self.tooltip;
                 enabled: root.can-up && !root.busy && root.enabled && !root.dragging;
@@ -198,14 +203,14 @@ component BrowserPane inherits PostcardCard {
                 path-editor := PostcardInput {
                     width: parent.width; height: parent.height; text <=> root.path;
                     enabled: root.enabled && !root.dragging;
-                    placeholder-text: GalleryStrings.texts[301];
+                    placeholder-text: GalleryStrings.texts[382];
                     accepted => { root.navigate(self.text); self.clear-focus(); }
                 }
             }
             tree-trigger := BrowserButton {
                 width: 28px; height: 32px; quiet: true; icon: FontAwesomeIcons.folder-open;
                 enabled: root.enabled && !root.dragging;
-                accessible-label: GalleryStrings.texts[302];
+                accessible-label: GalleryStrings.texts[383];
                 clicked => { if directory-popup.is-open { directory-popup.close(); } else { directory-popup.show(); } }
             }
         }
@@ -224,25 +229,25 @@ component BrowserPane inherits PostcardCard {
                                 width: 24px; height: 28px; checked: root.all-selected;
                                 toggle-on-click: false; focus-on-click: true;
                                 indeterminate: root.selected-count > 0 && !root.all-selected;
-                                label: (GalleryStrings.texts[303])
-                                    + (self.indeterminate ? (GalleryStrings.texts[304]) : "");
+                                label: (GalleryStrings.texts[384])
+                                    + (self.indeterminate ? (GalleryStrings.texts[385]) : "");
                                 enabled: root.enabled && root.entries.length > 0 && !root.busy && root.error == "" && !root.dragging;
                                 toggled => { root.select-all(); }
                             }
                             BrowserSortHeader {
-                                horizontal-stretch: 1; text: GalleryStrings.texts[305]; chinese: root.chinese;
+                                horizontal-stretch: 1; text: GalleryStrings.texts[386]; chinese: root.chinese;
                                 active: root.sort-column == 0; descending: root.sort-descending;
                                 enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
                                 clicked => { root.sort(0); }
                             }
                             BrowserSortHeader {
-                                width: root.modified-column-width; text: GalleryStrings.texts[306]; chinese: root.chinese;
+                                width: root.modified-column-width; text: GalleryStrings.texts[387]; chinese: root.chinese;
                                 active: root.sort-column == 1; descending: root.sort-descending; default-descending: true; right-aligned: true;
                                 enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
                                 clicked => { root.sort(1); }
                             }
                             BrowserSortHeader {
-                                width: root.size-column-width; text: GalleryStrings.texts[307]; chinese: root.chinese;
+                                width: root.size-column-width; text: GalleryStrings.texts[388]; chinese: root.chinese;
                                 active: root.sort-column == 2; descending: root.sort-descending; default-descending: true; right-aligned: true;
                                 enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
                                 clicked => { root.sort(2); }
@@ -323,7 +328,7 @@ component BrowserPane inherits PostcardCard {
                                         clicked => { if !self.drag-started { root.select-entry(index); } }
                                         double-clicked => { if !self.drag-started { root.open-entry(index); } }
                                     }
-                                    PostcardCheckbox { x: 6px; y: (parent.height - self.height) / 2; width: 24px; height: 24px; toggle-on-click: false; focus-on-click: true; checked: entry.selected; label: (GalleryStrings.texts[308]) + entry.name; enabled: !entry.link && root.enabled && !root.busy && root.error == "" && !root.dragging; toggled => { root.select-entry(index); } }
+                                    PostcardCheckbox { x: 6px; y: (parent.height - self.height) / 2; width: 24px; height: 24px; toggle-on-click: false; focus-on-click: true; checked: entry.selected; label: (GalleryStrings.texts[389]) + entry.name; enabled: !entry.link && root.enabled && !root.busy && root.error == "" && !root.dragging; toggled => { root.select-entry(index); } }
                                 }
                             }
                         }
@@ -334,13 +339,13 @@ component BrowserPane inherits PostcardCard {
                 x: 12px; y: 34px; width: parent.width - 24px; height: parent.height - 40px;
                 alignment: center; spacing: Space.sm;
                 Text {
-                    text: root.filter-text != "" ? (GalleryStrings.texts[309])
-                        : (GalleryStrings.texts[310]);
+                    text: root.filter-text != "" ? (GalleryStrings.texts[390])
+                        : (GalleryStrings.texts[391]);
                     color: Palette.icon-muted; font-size: Type.body; horizontal-alignment: center;
                 }
                 if root.filter-text != "": HorizontalLayout {
                     alignment: center;
-                    BrowserButton { width: 112px; height: 28px; text-size: Type.body; text: GalleryStrings.texts[311]; clicked => { root.filter-text = ""; root.filter(""); } }
+                    BrowserButton { width: 112px; height: 28px; text-size: Type.body; text: GalleryStrings.texts[392]; clicked => { root.filter-text = ""; root.filter(""); } }
                 }
             }
             if root.error != "" && !root.busy: Rectangle {
@@ -348,11 +353,15 @@ component BrowserPane inherits PostcardCard {
                 TouchArea {}
                 VerticalLayout {
                     padding: Space.lg; spacing: Space.sm; alignment: center;
-                    Text { text: GalleryStrings.texts[312]; color: Palette.text; font-size: Type.body; font-weight: 600; horizontal-alignment: center; }
+                    Text { text: GalleryStrings.texts[393]; color: Palette.text; font-size: Type.body; font-weight: 600; horizontal-alignment: center; }
                     Text { text: root.error; color: Palette.icon-muted; font-size: Type.small; wrap: word-wrap; horizontal-alignment: center; }
                     HorizontalLayout {
                         alignment: center;
-                        BrowserButton { width: 128px; height: 28px; text-size: Type.body; text: GalleryStrings.texts[313]; clicked => { root.navigate(""); } }
+                        BrowserButton {
+                            width: max(128px, self.content-width); height: 28px; text-size: Type.body;
+                            text: root.retry-text != "" ? root.retry-text : GalleryStrings.texts[394];
+                            clicked => { root.navigate(root.retry-text != "" ? root.retry-path : ""); }
+                        }
                     }
                 }
             }
@@ -368,7 +377,7 @@ component BrowserPane inherits PostcardCard {
                     background: Palette.field; border-radius: Radius.control;
                     VerticalLayout {
                         padding: Space.sm; spacing: Space.xs;
-                        Text { text: GalleryStrings.texts[369] + root.drag-count + GalleryStrings.texts[370]; color: Palette.accent; font-size: Type.body; font-weight: 600; horizontal-alignment: center; }
+                        Text { text: GalleryStrings.texts[449] + root.drag-count + GalleryStrings.texts[450]; color: Palette.accent; font-size: Type.body; font-weight: 600; horizontal-alignment: center; }
                         Text { text: root.path; color: Palette.text; font-size: Type.small; overflow: elide; horizontal-alignment: center; }
                     }
                 }
@@ -377,9 +386,9 @@ component BrowserPane inherits PostcardCard {
         Text {
             height: 16px;
             text: root.busy ? root.status
-                : root.path != root.current-path ? (GalleryStrings.texts[314])
-                : root.error != "" ? (GalleryStrings.texts[315])
-                : root.filter-text != "" ? (GalleryStrings.texts[316]) + root.status : root.status;
+                : root.path != root.current-path ? (GalleryStrings.texts[395])
+                : root.error != "" ? (GalleryStrings.texts[396])
+                : root.filter-text != "" ? (GalleryStrings.texts[397]) + root.status : root.status;
             color: root.path != root.current-path ? Palette.accent : Palette.icon-muted;
             font-size: Type.small; overflow: elide;
         }
@@ -393,8 +402,8 @@ component BrowserPane inherits PostcardCard {
                 padding: Space.md; spacing: Space.sm;
                 HorizontalLayout {
                     height: 28px; spacing: Space.sm;
-                    BrowserButton { text: GalleryStrings.texts[317]; quiet: true; height: 28px; clicked => { root.navigate(""); directory-popup.close(); } }
-                    BrowserButton { text: GalleryStrings.texts[318]; quiet: true; height: 28px; clicked => { root.navigate("@roots"); directory-popup.close(); } }
+                    BrowserButton { text: GalleryStrings.texts[398]; quiet: true; height: 28px; clicked => { root.navigate(""); directory-popup.close(); } }
+                    BrowserButton { text: GalleryStrings.texts[399]; quiet: true; height: 28px; clicked => { root.navigate("@roots"); directory-popup.close(); } }
                 }
                 tree-list := Rectangle {
                     out property <length> content-gutter: 18px;
@@ -414,14 +423,15 @@ component BrowserPane inherits PostcardCard {
                         }
                     }
                 }
-                PostcardCheckbox { width: parent.width; height: 24px; toggle-on-click: false; focus-on-click: true; show-label: true; label: GalleryStrings.texts[319]; checked: root.show-hidden; toggled => { root.toggle-hidden(); } }
+                PostcardCheckbox { width: parent.width; height: 24px; toggle-on-click: false; focus-on-click: true; show-label: true; label: GalleryStrings.texts[400]; checked: root.show-hidden; toggled => { root.toggle-hidden(); } }
             }
         }
     }
+    @children
 }
 
 export component FileBrowserWindow inherits Window {
-    title: GalleryStrings.texts[320];
+    title: GalleryStrings.texts[372];
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
     // Do fork sở hữu: vùng client lớn nhất trên vùng làm việc (trừ menu bar,
     // taskbar, dock) của màn hình nơi cửa sổ mở, do phía host đặt; 0 là chưa
@@ -435,10 +445,31 @@ export component FileBrowserWindow inherits Window {
     background: Palette.canvas;
     default-font-size: Type.body;
     in property <bool> chinese: true;
-    in property <string> send-local-text: GalleryStrings.texts[321];
-    in property <string> send-remote-text: GalleryStrings.texts[322];
-    in property <string> clear-completed-text: GalleryStrings.texts[323];
-    in property <string> open-directory-text: GalleryStrings.texts[324];
+    in property <bool> waiting-for-controller;
+    in property <string> waiting-title;
+    in property <string> waiting-instruction;
+    in property <string> waiting-detail;
+    in property <string> waiting-status;
+    in property <string> still-waiting-text;
+    in property <string> refresh-controller-text;
+    in property <bool> remote-timeout;
+    in property <string> retry-text;
+    in property <string> retry-path;
+    in property <string> send-local-text: GalleryStrings.texts[401];
+    in property <string> send-remote-text: GalleryStrings.texts[402];
+    in property <string> clear-completed-text: GalleryStrings.texts[403];
+    in property <string> open-directory-text: GalleryStrings.texts[404];
+    in property <string> close-title;
+    in property <string> close-warning;
+    in property <string> dont-ask-again-text;
+    in property <string> cancel-text;
+    in property <string> disconnect-text;
+    in-out property <bool> close-prompt-open;
+    callback confirm-close(bool);
+    function dismiss-close-prompt() {
+        root.close-prompt-open = false;
+        focus.focus();
+    }
     in property <bool> connected: true;
     in property <string> peer-name;
     in property <string> local-role;
@@ -552,6 +583,7 @@ export component FileBrowserWindow inherits Window {
         content-width: max(self.visible-width, 760px);
         content-height: max(self.visible-height, 500px);
         focus := FocusScope {
+            enabled: !root.close-prompt-open;
             focus-on-click: true;
             // Window sizing is defined above. Keep its layout constraints separate
             // from children whose dimensions adapt to the current window size.
@@ -565,16 +597,16 @@ export component FileBrowserWindow inherits Window {
                 spacing: Space.md; padding: Space.lg;
                 HorizontalLayout {
                     height: 32px; spacing: Space.md;
-                    Text { text: GalleryStrings.texts[320]; font-size: Type.title; font-weight: 600; color: Palette.text; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: GalleryStrings.texts[372]; font-size: Type.title; font-weight: 600; color: Palette.text; vertical-alignment: center; horizontal-stretch: 1; }
                     Text { text: root.peer-name; color: Palette.icon-muted; vertical-alignment: center; font-size: Type.body; overflow: elide; }
-                    Rectangle {
+                    if !root.waiting-for-controller: Rectangle {
                         width: root.chinese ? 104px : 144px;
                         BrowserButton {
                             y: (parent.height - self.height) / 2;
                             width: parent.width; height: 28px; icon: FontAwesomeIcons.rotate;
-                            text: GalleryStrings.texts[325];
+                            text: GalleryStrings.texts[405];
                             text-size: Type.body;
-                            accessible-label: GalleryStrings.texts[326];
+                            accessible-label: GalleryStrings.texts[406];
                             enabled: root.connected && !root.drag-active && !root.local-busy && !root.remote-busy;
                             clicked => { root.refresh(false); root.refresh(true); }
                         }
@@ -584,7 +616,8 @@ export component FileBrowserWindow inherits Window {
                     vertical-stretch: 1; spacing: Space.md;
                     local-pane := BrowserPane {
                         width: (parent.width - 12px) / 2;
-                        horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[327]; subtitle: root.local-role;
+                        enabled: !root.close-prompt-open;
+                        horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[407]; subtitle: root.local-role;
                         path <=> root.local-path; status: root.local-status; error: root.local-error; busy: root.local-busy;
                         open-directory-text: root.open-directory-text;
                         open-directory(path) => { root.open-directory(false, path); }
@@ -608,7 +641,11 @@ export component FileBrowserWindow inherits Window {
                     }
                     remote-pane := BrowserPane {
                         width: (parent.width - 12px) / 2;
-                        horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[328]; subtitle: root.remote-role; enabled: root.connected;
+                        horizontal-stretch: 1; chinese: root.chinese; heading: GalleryStrings.texts[408]; subtitle: root.remote-role;
+                        waiting: root.waiting-for-controller;
+                        enabled: root.connected && !root.waiting-for-controller && !root.close-prompt-open;
+                        retry-text: root.remote-timeout ? root.retry-text : "";
+                        retry-path: root.retry-path;
                         path <=> root.remote-path; status: root.remote-status; error: root.remote-error; busy: root.remote-busy;
                         open-directory-text: root.open-directory-text;
                         open-directory(path) => { root.open-directory(true, path); }
@@ -617,7 +654,8 @@ export component FileBrowserWindow inherits Window {
                         show-hidden: root.remote-hidden; toggle-hidden => { root.toggle-hidden(true); }
                         sort-column: root.remote-sort-column; sort-descending: root.remote-sort-descending;
                         sort(column) => { root.sort(true, column); }
-                        selected-count: root.remote-selected; destination: root.local-selected > 0;
+                        selected-count: root.remote-selected;
+                        destination: root.local-selected > 0 && !root.waiting-for-controller && root.remote-error == "";
                         transfer-ready: root.transfer-ready; selection-revision: root.selection-revision; dragging: root.drag-active; drag-count: root.drag-count;
                         drop-hover: root.drag-active && root.drop-target == 1;
                         navigate(path) => { root.navigate(true, path); } up => { root.up(true); }
@@ -629,6 +667,59 @@ export component FileBrowserWindow inherits Window {
                         drag-move(x, y) => { root.move-drag(x, y); }
                         drag-end => { root.finish-drag(); }
                         drag-cancel => { root.cancel-drag(); }
+                        if root.waiting-for-controller: waiting-pane := VerticalLayout {
+                            private property <bool> checked;
+                            padding: Space.md; spacing: Space.xs;
+                            HorizontalLayout {
+                                height: 24px;
+                                Text { text: remote-pane.heading; font-size: Type.subtitle; font-weight: 600; color: Palette.text; vertical-alignment: center; }
+                                Text { text: root.remote-role; color: Palette.icon-muted; font-size: Type.small; horizontal-alignment: right; vertical-alignment: center; }
+                            }
+                            VerticalLayout {
+                                alignment: center; spacing: Space.sm;
+                                Rectangle {
+                                    height: 34px;
+                                    Text {
+                                        text: FontAwesomeIcons.folder-open; font-family: "Font Awesome 6 Free";
+                                        font-weight: 900; font-size: Type.heading; horizontal-alignment: center; color: Palette.accent;
+                                    }
+                                    Rectangle {
+                                        x: parent.width / 2 + 3px; y: 14px; width: 21px; height: 21px;
+                                        background: Palette.surface; border-radius: Radius.control;
+                                        Text {
+                                            text: FontAwesomeIcons.lock; font-family: "Font Awesome 6 Free"; font-weight: 900;
+                                            font-size: Type.control; horizontal-alignment: center; vertical-alignment: center; color: Palette.accent;
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: root.waiting-title; color: Palette.text; font-weight: 600;
+                                    font-size: Type.subtitle; wrap: word-wrap; horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: root.waiting-instruction; color: Palette.text;
+                                    font-size: Type.body; wrap: word-wrap; horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: root.waiting-detail; color: Palette.text-muted;
+                                    font-size: Type.small; wrap: word-wrap; horizontal-alignment: center;
+                                }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    BrowserButton {
+                                        width: max(148px, self.content-width); height: ControlSize.compact; icon: FontAwesomeIcons.rotate;
+                                        text: root.refresh-controller-text; text-size: Type.body;
+                                        enabled: root.connected && !root.remote-busy;
+                                        clicked => { waiting-pane.checked = true; root.refresh(true); }
+                                    }
+                                }
+                            }
+                            Text {
+                                height: 16px;
+                                text: root.remote-busy ? root.remote-status : waiting-pane.checked ? root.still-waiting-text : "";
+                                color: Palette.icon-muted; font-size: Type.small; horizontal-alignment: center;
+                            }
+                        }
                     }
                 }
                 PostcardCard {
@@ -640,18 +731,23 @@ export component FileBrowserWindow inherits Window {
                             VerticalLayout {
                                 alignment: center; spacing: Space.xxs; horizontal-stretch: 1;
                                 Text {
-                                    text: root.path-pending ? (GalleryStrings.texts[329])
-                                        : root.drag-active ? (GalleryStrings.texts[330])
+                                    text: root.path-pending ? (GalleryStrings.texts[409])
+                                        : root.drag-active ? (GalleryStrings.texts[410])
                                         : root.notice-error ? root.notice
-                                        : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[368] + (root.source-remote ? GalleryStrings.texts[371] : GalleryStrings.texts[372]))
+                                        : root.waiting-for-controller && root.selected-count == 0 ? root.waiting-status
+                                        : root.remote-error != "" && root.selected-count == 0 ? root.remote-error
+                                        : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[448] + (root.source-remote ? GalleryStrings.texts[451] : GalleryStrings.texts[452]))
                                         : root.notice-visible ? root.notice
-                                        : (GalleryStrings.texts[331]);
+                                        : (GalleryStrings.texts[411]);
                                     color: root.notice-error && !root.drag-active && !root.path-pending ? Palette.danger
                                         : root.selected-count > 0 ? Palette.text : Palette.icon-muted;
                                     font-size: Type.body; font-weight: 400; overflow: elide;
                                 }
                                 if root.selected-count > 0 && !root.path-pending && !root.drag-active && !root.notice-error: Text {
-                                    text: (GalleryStrings.texts[332]) + (root.source-remote ? root.local-current-path : root.remote-current-path);
+                                    text: root.waiting-for-controller ? root.waiting-status
+                                        : root.remote-error != "" ? root.remote-error
+                                        : root.remote-busy ? root.remote-status
+                                        : GalleryStrings.texts[412] + (root.source-remote ? root.local-current-path : root.remote-current-path);
                                     color: Palette.icon-muted;
                                     font-size: Type.small; overflow: elide;
                                 }
@@ -660,7 +756,7 @@ export component FileBrowserWindow inherits Window {
                                 width: root.chinese ? 76px : 100px;
                                 BrowserButton {
                                     y: (parent.height - self.height) / 2; width: parent.width; height: 28px; quiet: true;
-                                    text-size: Type.body; text: GalleryStrings.texts[333];
+                                    text-size: Type.body; text: GalleryStrings.texts[413];
                                     enabled: !root.drag-active; clicked => { root.clear-selection(); }
                                 }
                             }
@@ -689,7 +785,7 @@ export component FileBrowserWindow inherits Window {
                                     horizontal-stretch: 1;
                                     BrowserButton { x: 0px; width: min(parent.width, task-label.preferred-width + 46px); height: 32px; quiet: true; accessible-label: task-label.text; clicked => { root.tasks-expanded = !root.tasks-expanded; } }
                                     Text { x: 8px; width: 14px; height: parent.height; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: Type.body; color: Palette.icon-muted; vertical-alignment: center; text: root.tasks-expanded ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right; }
-                                    task-label := Text { x: 30px; width: parent.width - 40px; height: parent.height; font-size: Type.body; color: Palette.icon-muted; vertical-alignment: center; overflow: elide; text: (GalleryStrings.texts[334]) + " · " + (root.tasks.length == 0 ? (GalleryStrings.texts[335]) : root.task-summary != "" ? root.task-summary : root.tasks.length); }
+                                    task-label := Text { x: 30px; width: parent.width - 40px; height: parent.height; font-size: Type.body; color: Palette.icon-muted; vertical-alignment: center; overflow: elide; text: (GalleryStrings.texts[414]) + " · " + (root.tasks.length == 0 ? (GalleryStrings.texts[415]) : root.task-summary != "" ? root.task-summary : root.tasks.length); }
                                 }
                                 if root.tasks-expanded: Rectangle {
                                     width: max(100px, clear-label-measure.preferred-width + 24px);
@@ -706,7 +802,7 @@ export component FileBrowserWindow inherits Window {
                             visible: root.tasks-expanded;
                             clip: true;
                             SurfaceSeparator { x: 12px; y: 0px; width: parent.width - 24px; }
-                            if root.tasks.length == 0: Text { text: GalleryStrings.texts[336]; color: Palette.icon-muted; font-size: Type.body; horizontal-alignment: center; vertical-alignment: center; }
+                            if root.tasks.length == 0: Text { text: GalleryStrings.texts[416]; color: Palette.icon-muted; font-size: Type.body; horizontal-alignment: center; vertical-alignment: center; }
                             task-list := BrowserScrollView {
                                 x: 16px; width: parent.width - 32px; height: parent.height;
                                 visible: root.tasks.length > 0;
@@ -717,38 +813,146 @@ export component FileBrowserWindow inherits Window {
                                         HorizontalLayout {
                                             spacing: Space.md;
                                             padding-left: task.child ? Space.xxxl : 0px;
-                                            if task.group: BrowserButton {
-                                                width: 26px; height: 26px; quiet: true;
-                                                text: task.expanded ? "▾" : "▸";
-                                                accessible-label: task.name;
-                                                clicked => { root.toggle-task(task.id); }
-                                            }
                                             Text { width: 18px; text: task.receiving ? "↓" : "↑"; color: Palette.accent; font-size: Type.subtitle; vertical-alignment: center; }
                                             VerticalLayout {
                                                 padding-top: Space.xs; padding-bottom: Space.xs; spacing: Space.xxs; alignment: center; horizontal-stretch: 1;
-                                                Rectangle {
-                                                    height: 16px;
-                                                    task-name := Text {
-                                                        x: 0px;
-                                                        width: min(self.preferred-width, max(0px, parent.width - task-size.preferred-width - 8px));
-                                                        height: parent.height; text: task.name; color: Palette.text;
+                                                HorizontalLayout {
+                                                    height: 18px; spacing: Space.sm; alignment: start;
+                                                    Text {
+                                                        text: task.name; color: Palette.text;
                                                         font-size: Type.body; overflow: elide; vertical-alignment: center;
                                                     }
-                                                    task-size := Text {
-                                                        x: task-name.width + 8px; width: self.preferred-width; height: parent.height;
+                                                    Text {
                                                         text: task.size; color: Palette.icon-muted;
                                                         font-size: Type.small; vertical-alignment: center;
+                                                    }
+                                                    if task.waiting != "": Rectangle {
+                                                        width: waiting-label.preferred-width + Space.md;
+                                                        border-radius: Radius.control; background: Palette.accent-soft;
+                                                        waiting-label := Text {
+                                                            text: task.waiting; color: Palette.accent-text;
+                                                            font-size: Type.small; font-weight: 600;
+                                                            horizontal-alignment: center; vertical-alignment: center;
+                                                        }
                                                     }
                                                 }
                                                 if task.detail != "": Text { text: task.detail; color: task.failed ? Palette.danger : Palette.icon-muted; font-size: Type.small; overflow: elide; }
                                             }
-                                            Rectangle { width: root.width < 820px ? 80px : 110px; Rectangle { x: 0px; y: (parent.height - 4px) / 2; width: parent.width; height: 4px; background: Palette.border; border-radius: Radius.control; Rectangle { x: 0px; y: 0px; width: parent.width * task.progress; height: 4px; border-radius: Radius.control; background: task.failed ? Palette.danger : Palette.accent; } } }
-                                            Text { width: root.width < 820px ? 92px : 110px; text: task.status; color: task.failed ? Palette.danger : Palette.icon-muted; font-size: Type.small; vertical-alignment: center; horizontal-alignment: right; }
-                                            Rectangle { width: 56px; if task.can-cancel: BrowserButton { y: (parent.height - self.height) / 2; width: 56px; height: 26px; text: GalleryStrings.texts[33]; text-size: Type.small; quiet: true; clicked => { root.cancel-task(task.id); } } }
+                                            VerticalLayout {
+                                                width: root.width < 820px ? 184px : 232px;
+                                                spacing: Space.xxs; alignment: center;
+                                                HorizontalLayout {
+                                                    height: 16px; spacing: Space.md;
+                                                    Rectangle {
+                                                        horizontal-stretch: 1;
+                                                        if !task.queued: Rectangle {
+                                                            x: 0px; y: (parent.height - 4px) / 2;
+                                                            width: parent.width; height: 4px; background: Palette.border; border-radius: Radius.control;
+                                                            Rectangle { x: 0px; y: 0px; width: parent.width * task.progress; height: 4px; border-radius: Radius.control; background: task.failed ? Palette.danger : Palette.accent; }
+                                                        }
+                                                    }
+                                                    Text { width: root.width < 820px ? 92px : 110px; text: task.status; color: task.failed ? Palette.danger : task.queued ? Palette.accent-text : Palette.icon-muted; font-size: Type.small; vertical-alignment: center; horizontal-alignment: right; }
+                                                }
+                                                if task.speed != "": HorizontalLayout {
+                                                    height: 16px; spacing: Space.xs;
+                                                    Text { text: task.speed; color: Palette.icon-muted; font-size: Type.small; vertical-alignment: center; }
+                                                    Text { text: task.remaining-time; color: Palette.icon-muted; font-size: Type.small; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: root.chinese ? 64px : 80px;
+                                                if task.group: BrowserButton {
+                                                    y: (parent.height - self.height) / 2; width: parent.width; height: 26px;
+                                                    icon: task.expanded ? FontAwesomeIcons.angle-up : FontAwesomeIcons.angle-down;
+                                                    icon-size: Type.body; label-padding: Space.xs; quiet: true;
+                                                    text: task.expanded ? GalleryStrings.texts[456] : GalleryStrings.texts[455];
+                                                    text-size: Type.small; accessible-label: self.text + " " + task.name;
+                                                    clicked => { root.toggle-task(task.id); }
+                                                }
+                                                if task.can-cancel: BrowserButton {
+                                                    y: (parent.height - self.height) / 2; width: parent.width; height: 26px;
+                                                    text: root.cancel-text; text-size: Type.small; quiet: true;
+                                                    clicked => { root.cancel-task(task.id); }
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.close-prompt-open: Rectangle {
+        z: 110;
+        background: Palette.scrim;
+        FocusScope {
+            width: parent.width; height: parent.height;
+            focus-on-click: false;
+            TouchArea {
+                clicked => { cancel.focus(); }
+                scroll-event(event) => { accept }
+            }
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    root.dismiss-close-prompt();
+                    return accept;
+                }
+                if event.text == Key.Tab {
+                    if cancel.has-focus {
+                        if event.modifiers.shift { skip.focus(); } else { disconnect.focus(); }
+                    } else if disconnect.has-focus {
+                        if event.modifiers.shift { cancel.focus(); } else { skip.focus(); }
+                    } else {
+                        if event.modifiers.shift { disconnect.focus(); } else { cancel.focus(); }
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+            Timer {
+                interval: 1ms; running: true;
+                triggered => { self.running = false; cancel.focus(); }
+            }
+            DialogSurface {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(420px, parent.width - 40px);
+                height: content.preferred-height;
+                outline-color: Palette.border;
+                content := VerticalLayout {
+                    padding: Space.xl; spacing: Space.lg;
+                    Text {
+                        text: root.close-title; color: Palette.text;
+                        font-size: Type.title; font-weight: 600; wrap: word-wrap;
+                    }
+                    VerticalLayout {
+                        spacing: Space.xs;
+                        Text {
+                            text: root.peer-name; color: Palette.text;
+                            font-size: Type.emphasis; font-weight: 600; overflow: elide;
+                        }
+                        Text {
+                            text: root.close-warning; color: Palette.text-muted;
+                            font-size: Type.body; wrap: word-wrap;
+                        }
+                    }
+                    skip := PostcardCheckbox {
+                        width: parent.width; show-label: true;
+                        label: root.dont-ask-again-text;
+                    }
+                    HorizontalLayout {
+                        alignment: end; spacing: Space.sm;
+                        cancel := BrowserButton {
+                            text: root.cancel-text;
+                            clicked => { root.dismiss-close-prompt(); }
+                        }
+                        disconnect := BrowserButton {
+                            text: root.disconnect-text; destructive: true;
+                            width: max(112px, self.content-width);
+                            clicked => { root.confirm-close(skip.checked); }
                         }
                     }
                 }

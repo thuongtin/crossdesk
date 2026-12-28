@@ -50,11 +50,12 @@ const controller = Object.create(MobileController.prototype);
 controller.session = 7;
 controller.connection = 11;
 controller.state = { ready: true, connecting: false };
-const shown = [], ended = [];
+const shown = [], ended = [], copied = [];
 let stopped = 0;
 controller.toast = text => shown.push(text);
 controller.end = text => ended.push(text);
 controller.stopSignal = () => ++stopped;
+controller.clipboardSync = { copyRemote: (text, manual) => copied.push([text, manual]) };
 const feed = event => controller.event({ session: 7, connection: 11, ...event });
 const native = fs.readFileSync(path.resolve(root, '../../../../../native/mobile_session.cpp'), 'utf8');
 const reasons = [
@@ -79,6 +80,7 @@ feed({ type: 'feedback' });
 assert.equal(shown.at(-1), '');
 feed({ type: 'clipboard', text: '复制' });
 assert.equal(controller.state.remoteClipboard, '复制');
+assert.deepEqual(copied, [['复制', false]]);
 controller.state.transfers = new MobileTransfers();
 feed({ type: 'file', sending: false, fileId: 3, name: filename, progress: 1, path: '/data/report' });
 // File names are user data: keep them as received, with only the status localized.

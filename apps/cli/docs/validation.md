@@ -22,7 +22,7 @@ CLI hiện là bản phát triển. Dưới đây giúp xác định phù hợp 
 
 ## Giới hạn tính năng
 
-CLI điều khiển máy qua ID, mặc định chỉ đọc, tắt tiếng. Không có IP trực tiếp, phát âm thanh, truyền tệp, đồng bộ clipboard hay xác thực thiết bị đáng tin cậy. Máy được điều khiển vẫn cần phiên đồ họa ghi được.
+Trình xem terminal điều khiển máy qua ID thiết bị, mặc định chỉ đọc, tắt tiếng. Không có kết nối IP trực tiếp, phát âm thanh, truyền tệp, đồng bộ clipboard hay xác thực thiết bị đáng tin cậy. Máy được điều khiển vẫn cần phiên đồ họa ghi được. Kết nối IP trực tiếp của agent gốc xem [giao thức tự động hóa](automation-protocol.md#direct-ip).
 
 Chỉ đọc là công tắc nhập cục bộ CLI, không phải quyền chỉ đọc máy chủ riêng. Terminal thường gửi phím kiểu nhấn rồi nhả, không đảm bảo giữ phím, mọi tổ hợp, bố cục đầy đủ giống ứng dụng máy tính.
 

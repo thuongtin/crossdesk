@@ -10,8 +10,7 @@
 #include "rd_log.h"
 
 #include <algorithm>
-#include <atomic>
-#include <thread>
+#include <cmath>
 #include <vector>
 
 // Look up the classes at runtime so a macOS change cannot prevent app launch.
@@ -44,84 +43,97 @@ constexpr uint32_t kVendor = 0x4352;
 constexpr uint32_t kProduct = 1;
 constexpr uint32_t kHeadlessSerial = 1;
 constexpr uint32_t kPrivacySerial = 2;
+constexpr uint32_t kExtensionSerial = 3;
+constexpr uint32_t kAlternateExtensionSerial = 4;
+constexpr uint32_t kAlternatePrivacySerial = 5;
+constexpr uint32_t kMaxDisplayWidth = 3840;
 
 bool MatchesDisplay(CGDirectDisplayID id, uint32_t serial) {
   return CGDisplayVendorNumber(id) == kVendor && CGDisplayModelNumber(id) == kProduct &&
          CGDisplaySerialNumber(id) == serial;
 }
 
-// Màn hình headless đang sống. MacHeadlessDisplay sở hữu nó và chỉ luồng UI dùng con trỏ; luồng khác chỉ hỏi
-// id, và id chỉ có mặt khi màn hình còn dựng được kích thước bất kỳ.
-CFTypeRef live_display = nullptr;
-virtual_display::State live_state;
-std::atomic<CGDirectDisplayID> exact_display{kCGNullDirectDisplay};
+// Only install modes once, before exposing this display. WindowServer can
+// abort if an active virtual display's mode table is replaced.
+struct ViewportModes {
+  std::vector<DisplayResolution> sizes;
+  int max_width = 0;
+  int max_height = 0;
 
-// Áp danh sách chế độ lên màn hình, dùng cả lúc tạo lẫn lúc đổi. Chế độ đầu tiên là chế độ ưa dùng.
-bool OfferModes(CDVirtualDisplay* screen, const virtual_display::ModeList& list) {
-  Class mode_class = NSClassFromString(@"CGVirtualDisplayMode");
-  Class settings_class = NSClassFromString(@"CGVirtualDisplaySettings");
-  if (!screen || !mode_class || !settings_class) return false;
-  CDVirtualDisplaySettings* settings = [[settings_class alloc] init];
-  settings.hiDPI = list.hidpi;
-  NSMutableArray* modes = [NSMutableArray array];
-  NSMutableArray* standardModes = [NSMutableArray array];
-  for (const auto& size : list.sizes) {
-    for (int refresh : {60, 120, 144}) {
-      CDVirtualDisplayMode* mode = [(CDVirtualDisplayMode*)[mode_class alloc]
-          initWithWidth:size.width height:size.height refreshRate:refresh];
-      if (mode) {
-        [modes addObject:mode];
-        if (refresh == 60) [standardModes addObject:mode];
+  explicit ViewportModes(const MacViewportConfig& config) {
+    const int scale = config.scale;
+    const auto requested = config.requested;
+    if (!ValidMacViewport(requested, scale)) return;
+    const auto add = [&](DisplayResolution mode) {
+      if (!ValidMacViewport(mode, scale)) return;
+      // The framebuffer must fit the combined maxima, even across aspects.
+      const int w = std::max(max_width, mode.width * scale);
+      const int h = std::max(max_height, mode.height * scale);
+      if (w * h > kMaxMacViewportPixels) return;
+      for (auto prior : sizes) {
+        if (prior == mode) return;
+        // WindowServer generates the other density of a HiDPI timing.
+        if (scale == 2 && (prior == DisplayResolution{mode.width * 2, mode.height * 2} ||
+                           mode == DisplayResolution{prior.width * 2, prior.height * 2})) return;
+      }
+      sizes.push_back(mode);
+      max_width = w;
+      max_height = h;
+    };
+    add(requested);
+    // Only previously applied sizes may cross orientations. Keep unverified
+    // controller hints in the requested orientation.
+    for (auto hint : config.hints)
+      if ((hint.width < hint.height) == (requested.width < requested.height)) add(hint);
+    for (auto mode : config.history.modes) add(mode);
+
+    if (scale != 2) return;
+    // Small HiDPI modes can be unusable unless advertised as native. Prefer
+    // the most recent one if the requested size does not need that slot.
+    // The guard selects and verifies the request before isolating the screen.
+    constexpr DisplayResolution kDesktopMode{1024, 640};
+    const auto regular = [](DisplayResolution mode) {
+      return mode.width >= kDesktopMode.width && mode.height >= kDesktopMode.height;
+    };
+    if (regular(requested)) {
+      for (auto mode : config.history.modes) {
+        if (!mode.width || regular(mode)) continue;
+        const auto it = std::find(sizes.begin(), sizes.end(), mode);
+        if (it == sizes.end()) continue;
+        std::iter_swap(sizes.begin(), it);
+        break;
       }
     }
-  }
-  settings.modes = modes;
-  if ([screen applySettings:settings]) return true;
-  settings.modes = standardModes;
-  return [screen applySettings:settings];
-}
-
-// Phần hệ điều hành của virtual_display::Show.
-struct LiveDisplay {
-  CDVirtualDisplay* screen;
-
-  std::optional<virtual_display::Mode> Current() const {
-    MacResolutionModes modes(screen.displayID);
-    const auto size = MacDisplayResolution(modes.current);
-    const auto pixels = MacDisplayPixelSize(modes.current);
-    if (!ValidDisplayResolution(size) || !pixels) return std::nullopt;
-    return virtual_display::Mode{size, *pixels};
-  }
-  bool Select(const virtual_display::Mode& mode) const {
-    return SelectMacResolution(screen.displayID, mode.size, mode.pixels);
-  }
-  bool Offer(const virtual_display::ModeList& list) const {
-    @try {
-      return OfferModes(screen, list);
-    } @catch (NSException* exception) {
-      LOG_WARN("macOS virtual display rejected a mode list: {}", exception.name.UTF8String);
-      return false;
-    }
-  }
-  void Wait() const { std::this_thread::sleep_for(std::chrono::milliseconds(50)); }
-  std::chrono::milliseconds Now() const {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
+    // With only one regular desktop timing alongside a compact native mode,
+    // macOS can hide the regular mode (e.g. 602x1218 and 1344x720). Include
+    // a compatible timing within the existing framebuffer in that case.
+    if (!regular(sizes.front()) && std::count_if(sizes.begin(), sizes.end(), regular) == 1)
+      add(kDesktopMode);
   }
 };
 
-CDVirtualDisplay* CreateDisplay(unsigned serial) {
+CDVirtualDisplay* CreateDisplay(unsigned serial, const MacViewportConfig& config = {}) {
   Class descriptor_class = NSClassFromString(@"CGVirtualDisplayDescriptor");
+  Class mode_class = NSClassFromString(@"CGVirtualDisplayMode");
+  Class settings_class = NSClassFromString(@"CGVirtualDisplaySettings");
   Class display_class = NSClassFromString(@"CGVirtualDisplay");
-  if (!descriptor_class || !display_class || !NSClassFromString(@"CGVirtualDisplayMode") ||
-      !NSClassFromString(@"CGVirtualDisplaySettings"))
+  if (!descriptor_class || !mode_class || !settings_class || !display_class)
     return nil;
 
   @try {
     CDVirtualDisplayDescriptor* descriptor = [[descriptor_class alloc] init];
     descriptor.name = @(kCrossDeskVirtualDisplayName);
-    descriptor.maxPixelsWide = virtual_display::kLimit.width;
-    descriptor.maxPixelsHigh = virtual_display::kLimit.height;
+    descriptor.maxPixelsWide = kMaxDisplayWidth;
+    descriptor.maxPixelsHigh = kMaxDisplayWidth * 9 / 16;
     descriptor.sizeInMillimeters = CGSizeMake(509, 286);
+    const ViewportModes viewports(config);
+    if (config.scale) {
+      if (viewports.sizes.empty()) return nil;
+      descriptor.maxPixelsWide = viewports.max_width;
+      descriptor.maxPixelsHigh = viewports.max_height;
+      const auto native = viewports.sizes.front();
+      descriptor.sizeInMillimeters = CGSizeMake(native.width * 0.26, native.height * 0.26);
+    }
     // Stable identity, distinct from standalone Snug screens.
     descriptor.vendorID = kVendor;
     descriptor.productID = kProduct;
@@ -129,7 +141,40 @@ CDVirtualDisplay* CreateDisplay(unsigned serial) {
 
     CDVirtualDisplay* screen = [(CDVirtualDisplay*)[display_class alloc]
         initWithDescriptor:descriptor];
-    return OfferModes(screen, virtual_display::DefaultModes()) ? screen : nil;
+    if (!screen) return nil;
+    CDVirtualDisplaySettings* settings = [[settings_class alloc] init];
+    settings.hiDPI = config.scale == 2;
+    NSMutableArray* modes = [NSMutableArray array];
+    const auto add = [&](int width, int height, int hz) {
+      CDVirtualDisplayMode* mode = [(CDVirtualDisplayMode*)[mode_class alloc]
+          initWithWidth:width height:height refreshRate:hz];
+      if (mode) [modes addObject:mode];
+    };
+    if (config.scale) {
+      const int hz = config.refresh == 120 || config.refresh == 144 ? config.refresh : 60;
+      for (auto mode : viewports.sizes) add(mode.width, mode.height, hz);
+      // HiDPI outputs already expose two densities. A 1x window can have
+      // just one mode at its aspect ratio. Offer smaller desktops within
+      // the same pixel budget without touching the live mode table.
+      if (config.scale == 1) {
+        const auto first = config.requested;
+        for (int percent : {125, 150, 200}) {
+          const int width = int(std::lround(first.width * 50.0 / percent)) * 2;
+          const int height = int(std::lround(double(width) * first.height / first.width / 2)) * 2;
+          const DisplayResolution mode{width, height};
+          if (ValidMacViewport(mode, 1) && SameDisplayAspect(first, mode) &&
+              std::find(viewports.sizes.begin(), viewports.sizes.end(), mode) == viewports.sizes.end())
+            add(width, height, hz);
+        }
+      }
+    } else {
+      // Keep 1080p60 first as the preferred mode.
+      for (int width : {1920, int(kMaxDisplayWidth), 2560, 1600, 1280})
+        for (int refresh : {60, 120, 144}) add(width, width * 9 / 16, refresh);
+    }
+    if (!modes.count) return nil;
+    settings.modes = modes;
+    return [screen applySettings:settings] ? screen : nil;
   } @catch (NSException* exception) {
     LOG_WARN("macOS virtual display API failed: {}", exception.name.UTF8String);
     return nil;
@@ -145,8 +190,35 @@ bool IsSystemPlaceholder(CGDirectDisplayID id) {
 
 }  // namespace
 
-CFTypeRef CreateMacPrivacyVirtualDisplay(CGDirectDisplayID& id) {
-  auto* screen = CreateDisplay(kPrivacySerial);
+bool CanCreateMacVirtualDisplay() {
+  return NSClassFromString(@"CGVirtualDisplayDescriptor") &&
+         NSClassFromString(@"CGVirtualDisplayMode") &&
+         NSClassFromString(@"CGVirtualDisplaySettings") &&
+         [NSClassFromString(@"CGVirtualDisplay") instancesRespondToSelector:@selector(applySettings:)];
+}
+
+bool SetMacViewportMode(CGDirectDisplayID id, DisplayResolution size, int scale) {
+  if (!ValidMacViewport(size, scale) ||
+      (!MacHeadlessDisplay::IsPrivacyDisplay(id) && !MacHeadlessDisplay::IsExtension(id))) return false;
+  MacResolutionModes available(id);
+  const DisplayResolution pixels{size.width * scale, size.height * scale};
+  const auto matches = [&](CGDisplayModeRef mode) {
+    return MacDisplayResolution(mode) == size && MacDisplayPixelSize(mode) == pixels;
+  };
+  if (matches(available.current)) return true;
+  for (auto mode : available.Choices(pixels)) {
+    if (!matches(mode) || CGDisplaySetDisplayMode(id, mode, nullptr) != kCGErrorSuccess) continue;
+    MacResolutionModes after(id);
+    if (matches(after.current)) return true;
+    if (available.current) CGDisplaySetDisplayMode(id, available.current, nullptr);
+    return false;
+  }
+  return false;
+}
+
+CFTypeRef CreateMacPrivacyVirtualDisplay(CGDirectDisplayID& id, const MacViewportConfig& config) {
+  auto* screen = CreateDisplay(config.source && MatchesDisplay(config.source, kPrivacySerial)
+                                   ? kAlternatePrivacySerial : kPrivacySerial, config);
   if (!screen) return nullptr;
   id = screen.displayID;
   return CFBridgingRetain(screen);
@@ -159,51 +231,53 @@ const char* MacHeadlessDisplay::NameFor(CGDirectDisplayID id) {
 }
 
 bool MacHeadlessDisplay::IsPrivacyDisplay(CGDirectDisplayID id) {
-  return MatchesDisplay(id, kPrivacySerial);
+  return MatchesDisplay(id, kPrivacySerial) || MatchesDisplay(id, kAlternatePrivacySerial);
 }
 
-std::optional<DisplayResolution> MacHeadlessDisplay::CustomLimit(CGDirectDisplayID id) {
-  if (id == kCGNullDirectDisplay || id != exact_display.load()) return std::nullopt;
-  return virtual_display::kLimit;
+bool MacHeadlessDisplay::IsExtension(CGDirectDisplayID id) {
+  return MatchesDisplay(id, kExtensionSerial) || MatchesDisplay(id, kAlternateExtensionSerial);
 }
 
-bool MacHeadlessDisplay::Owns(CGDirectDisplayID id) {
-  return live_display && id != kCGNullDirectDisplay && ((__bridge CDVirtualDisplay*)live_display).displayID == id;
+bool MacHeadlessDisplay::CreateExtension() {
+  return CreateReplacement(0, {});
 }
 
-bool MacHeadlessDisplay::Show(CGDirectDisplayID id, const virtual_display::Mode& mode) {
-  if (!Owns(id) || !live_state.exact) return false;
+void MacHeadlessDisplay::Swap(MacHeadlessDisplay& other) {
+  std::swap(display_, other.display_);
+  std::swap(display_id_, other.display_id_);
+  std::swap(release_after_, other.release_after_);
+}
+
+bool MacHeadlessDisplay::CreateReplacement(CGDirectDisplayID current, const MacViewportConfig& config) {
+  if (display_ || (current && !IsExtension(current))) return false;
+  const auto serial = current && MatchesDisplay(current, kExtensionSerial)
+                          ? kAlternateExtensionSerial : kExtensionSerial;
+  std::vector<CGDirectDisplayID> online;
+  if (!GetMacOnlineDisplays(online) || std::any_of(online.begin(), online.end(),
+      [serial](auto id) { return MatchesDisplay(id, serial); })) return false;
   @autoreleasepool {
-    LiveDisplay backend{(__bridge CDVirtualDisplay*)live_display};
-    if (virtual_display::Show(backend, mode, live_state)) {
-      LOG_INFO("Headless virtual display shows {}x{} ({}x{} pixels)", mode.size.width, mode.size.height,
-               mode.pixels.width, mode.pixels.height);
-      return true;
-    }
+    auto* screen = CreateDisplay(serial, config);
+    if (!screen) return false;
+    display_ = CFBridgingRetain(screen);
+    display_id_ = screen.displayID;
+    release_after_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
+    return true;
   }
-  exact_display = kCGNullDirectDisplay;
-  LOG_WARN("Headless virtual display could not show {}x{} ({}x{} pixels); only listed modes are offered now",
-           mode.size.width, mode.size.height, mode.pixels.width, mode.pixels.height);
-  return false;
 }
 
-bool MacHeadlessDisplay::Restore(CGDirectDisplayID id, const virtual_display::Mode& original) {
-  if (!Owns(id)) return false;
-  @autoreleasepool {
-    LiveDisplay backend{(__bridge CDVirtualDisplay*)live_display};
-    return virtual_display::Restore(backend, original, live_state);
-  }
+CGDirectDisplayID MacHeadlessDisplay::ExtensionId() const {
+  if (!display_ || CGDisplayIsActive(display_id_) != 1 || CGDisplayIsInMirrorSet(display_id_) ||
+      !IsExtension(display_id_)) return kCGNullDirectDisplay;
+  return display_id_;
 }
 
 void MacHeadlessDisplay::Release() {
   if (display_) {
-    live_display = nullptr;
-    exact_display = kCGNullDirectDisplay;
     // Snug waits at least 2.5 s before retiring a newly created screen. A
     // rapid settings toggle must not tear it down mid-registration in WindowServer.
     CFTypeRef retiring = display_;
     display_ = nullptr;
-    LOG_INFO("Retiring macOS headless virtual display: id={}", display_id_);
+    LOG_INFO("Retiring macOS virtual display: id={}", display_id_);
     display_id_ = kCGNullDirectDisplay;
     const auto delay = std::chrono::duration_cast<std::chrono::nanoseconds>(
         release_after_ - std::chrono::steady_clock::now());
@@ -246,7 +320,8 @@ void MacHeadlessDisplay::Update(bool enabled, bool capturing, int frame_rate) {
   }
   if (!enabled) return;
   for (const auto id : ids) {
-    if (id == display_id_ || IsSystemPlaceholder(id)) continue;
+    // An extension can still be retiring when the last controller leaves.
+    if (id == display_id_ || IsExtension(id) || IsSystemPlaceholder(id)) continue;
     // Keep a still-online negotiated display until the last viewer leaves.
     if (display_ && !capturing) Release();
     return;
@@ -269,9 +344,6 @@ void MacHeadlessDisplay::Update(bool enabled, bool capturing, int frame_rate) {
     CDVirtualDisplay* screen = CreateDisplay(kHeadlessSerial);
     if (screen) {
       display_ = CFBridgingRetain(screen);
-      live_display = display_;
-      live_state = {};
-      exact_display = screen.displayID;
       display_id_ = screen.displayID;
       release_after_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
       LOG_INFO("Created macOS headless virtual display: id={}", display_id_);

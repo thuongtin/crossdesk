@@ -88,8 +88,7 @@ UninstPage custom un.DataPage un.LeaveDataPage
 !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "$UninstallFinishSubtitle"
 !insertmacro MUI_UNPAGE_INSTFILES
 
-; Every language the app ships, plus Turkish and Hebrew, which the app does not
-; translate yet. English must stay first: NSIS falls back to the first language
+; Every language the app ships. English must stay first: NSIS falls back to the first language
 ; when the Windows display language matches none of them.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Vietnamese"
@@ -104,6 +103,7 @@ UninstPage custom un.DataPage un.LeaveDataPage
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 !insertmacro MUI_LANGUAGE "Turkish"
 !insertmacro MUI_LANGUAGE "Hebrew"
+!insertmacro MUI_LANGUAGE "Arabic"
 !insertmacro MUI_RESERVEFILE_INSTALLOPTIONS
 ; ------ End of MUI Definition ------
 
@@ -181,10 +181,9 @@ Function un.onInit
     !insertmacro CROSSDESK_SELECT_LANGUAGE
 FunctionEnd
 
-; Asks for the restart that un.RemoveUsbmmiddDriver or the removal of the
+; Asks for the restart that --uninstall-display-driver or the removal of the
 ; credential provider DLL needs, after the user closed the uninstaller. The
-; uninstaller never restarts by itself: the NSIS
-; Reboot instruction signs out every other user by force, which loses their
+; uninstaller never restarts by itself: the NSIS Reboot instruction signs out every other user by force, which loses their
 ; unsaved work.
 Function un.onUninstSuccess
     ${If} ${RebootFlag}
@@ -277,7 +276,7 @@ installApp:
     File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
     File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
     File /x crossdesk_unlock.dll /x crossdesk_privacy_window.dll /x slint_cpp.dll "${APP_BUILD_DIR}\*.dll"
-    File /r "${APP_BUILD_DIR}\usbmmidd_v2"
+    File /r "${APP_BUILD_DIR}\vdd"
     File "${APP_BUILD_DIR}\VBCABLE_Driver_Pack46.zip"
     ClearErrors
     WriteUninstaller "$PLUGINSDIR\payload\uninstall.exe"
@@ -458,6 +457,19 @@ uninstallApp:
     !endif
 
     Call un.UnregisterInstalledService
+    ; Needs CrossDesk.exe and the vdd folder, so it runs before the files go.
+    ; Installing a version with VDD already retired the older usbmmidd driver.
+    DetailPrint "$(CD_RemovingDriver)"
+    nsExec::ExecToLog '"$INSTDIR\CrossDesk.exe" --uninstall-display-driver'
+    Pop $2
+    ${If} $2 S== "3010"
+        DetailPrint "$(CD_DriverRemovedOnRestart)"
+        SetRebootFlag true
+    ${ElseIf} $2 S!= "0"
+        DetailPrint "$(CD_DriverRemoveFailed) $2"
+        StrCpy $UninstallIncomplete 1
+    ${EndIf}
+
     ; Only after the service is gone: --purge-local-data refuses to run while
     ; it is registered. It deletes the machine profile in
     ; %ProgramData%\CrossDeskUnattended, the current user's AppData folders
@@ -472,7 +484,6 @@ uninstallApp:
             Quit
         ${EndIf}
     ${EndIf}
-    Call un.RemoveUsbmmiddDriver
     Call un.RemoveMachineData
 
     ; Delete main executable and uninstaller
@@ -621,7 +632,10 @@ FunctionEnd
 
 Function PrepareBundledDrivers
     StrCpy $DriverSetupResult 0
-    !insertmacro PrepareDriver "Amyuni usbmmidd" "--install-display-driver"
+    ; The upstream package has no native 32-bit Windows driver.
+    ${If} ${RunningX64}
+        !insertmacro PrepareDriver "Virtual Display Driver" "--install-display-driver"
+    ${EndIf}
     !insertmacro PrepareDriver "VB-CABLE" "--install-audio-driver"
 FunctionEnd
 
@@ -945,136 +959,6 @@ unregister_with_sc:
         Abort
     ${EndIf}
 FunctionEnd
-
-; The installer (PrepareBundledDrivers) or the first headless session installs
-; the bundled usbmmidd driver and records HKLM\SOFTWARE\CrossDesk\
-; UsbmmiddDriverInstalled in the 64-bit registry view: 1 when CrossDesk
-; installed the driver, 2 once an uninstall attempted to remove it. Only a
-; driver CrossDesk installed is removed here; one set up by the user for other
-; software stays. Another program may install a device with the same hardware
-; ID after that attempt, so a marker of 2 only allows the read-only query that
-; retires it. deviceinstaller resolves usbmmIdd.dll relative to the working
-; directory, so run it from the driver folder. Failures are logged, not
-; fatal: the driver can still be removed from Device Manager.
-Function un.RemoveUsbmmiddDriver
-    ${If} ${RunningX64}
-        StrCpy $3 "$INSTDIR\usbmmidd_v2\deviceinstaller64.exe"
-        SetRegView 64
-    ${Else}
-        StrCpy $3 "$INSTDIR\usbmmidd_v2\deviceinstaller.exe"
-    ${EndIf}
-    ClearErrors
-    ReadRegDWORD $0 HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled"
-    ${If} ${Errors}
-        Goto done
-    ${EndIf}
-
-    ${If} $0 == 1
-        ; Record the attempt first so an interruption cannot authorize
-        ; another removal.
-        ClearErrors
-        WriteRegDWORD HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled" 2
-        ${If} ${Errors}
-            DetailPrint "$(CD_DriverRemovalNotRecorded)"
-            StrCpy $UninstallIncomplete 1
-            Goto done
-        ${EndIf}
-    ${ElseIf} $0 != 2
-        Goto done
-    ${EndIf}
-
-    IfFileExists "$3" 0 done
-    SetOutPath "$INSTDIR\usbmmidd_v2"
-    ${If} $0 == 2
-        Goto confirm_absence
-    ${EndIf}
-
-    DetailPrint "$(CD_RemovingDriver)"
-    ; Unplug every virtual monitor first (the driver allows up to four).
-    StrCpy $1 0
-unplug_loop:
-    nsExec::ExecToLog '"$3" enableidd 0'
-    Pop $2
-    IntOp $1 $1 + 1
-    ${If} $2 = 0
-    ${AndIf} $1 < 4
-        Goto unplug_loop
-    ${EndIf}
-    nsExec::ExecToLog '"$3" stop usbmmidd'
-    Pop $2
-    ; deviceinstaller is the devcon sample: remove exits with 1 when any
-    ; device waits for the next restart, and otherwise with 0, also when
-    ; removing a device failed. The marker stays at 2 until the query below
-    ; finds no device, which a later uninstall repeats after the restart.
-    nsExec::ExecToLog '"$3" remove usbmmidd'
-    Pop $2
-    ${If} $2 == "1"
-        DetailPrint "$(CD_DriverRemovedOnRestart)"
-        SetRebootFlag true
-        Goto leave_driver_dir
-    ${ElseIf} $2 != "0"
-        DetailPrint "$(CD_DriverRemoveFailed) $2"
-        StrCpy $UninstallIncomplete 1
-        Goto leave_driver_dir
-    ${EndIf}
-
-confirm_absence:
-    ; Check all devices, including ones that are not present, and require the
-    ; tool's exact English absence message: an error, unknown or truncated
-    ; output keeps the marker.
-    nsExec::ExecToStack '"$3" findall usbmmidd'
-    Pop $2
-    Pop $4
-    ${If} $2 != "0"
-    ${OrIf} $4 S!= "No matching devices found.$\r$\n"
-        Push $4
-        Call un.PrintToolOutput
-        DetailPrint "$(CD_DriverRemoveFailed) $2"
-        StrCpy $UninstallIncomplete 1
-        Goto leave_driver_dir
-    ${EndIf}
-
-    DeleteRegValue HKLM "Software\${PRODUCT_NAME}" "UsbmmiddDriverInstalled"
-    DeleteRegKey /ifempty HKLM "Software\${PRODUCT_NAME}"
-
-leave_driver_dir:
-    SetOutPath "$TEMP"
-done:
-    SetRegView 32
-FunctionEnd
-
-; Takes the output of a command from the stack and prints it to the details
-; one line at a time, as nsExec::ExecToLog would.
-Function un.PrintToolOutput
-    Exch $0
-    Push $1
-    Push $2
-    Push $3
-    StrCpy $1 0
-    StrCpy $3 ""
-next_char:
-    StrCpy $2 $0 1 $1
-    ${If} $2 == ""
-    ${OrIf} $2 == "$\n"
-        ${If} $3 != ""
-            DetailPrint "$3"
-            StrCpy $3 ""
-        ${EndIf}
-        ${If} $2 == ""
-            Goto finished
-        ${EndIf}
-    ${ElseIf} $2 != "$\r"
-        StrCpy $3 "$3$2"
-    ${EndIf}
-    IntOp $1 $1 + 1
-    Goto next_char
-finished:
-    Pop $3
-    Pop $2
-    Pop $1
-    Pop $0
-FunctionEnd
-
 ; Removes what CrossDesk keeps outside the install folder and the user
 ; profiles, and lists in the details what stays. Upgrades never run the
 ; uninstaller, so all of this survives them. The machine profile in
@@ -1085,9 +969,11 @@ Function un.RemoveMachineData
 
     ; --service-uninstall writes Unattended\Enabled=0 again after
     ; un.UnregisterInstalledService deleted the key, so remove it only now.
-    ; Keep the usbmmidd marker that un.RemoveUsbmmiddDriver left because the
-    ; driver could not be removed or its removal waits for a restart, so that
-    ; a later uninstall still removes the driver or retires the marker.
+    ; Keep the driver markers that are still set, so that a later install or
+    ; uninstall can finish the removal: VddPublishedInf stays when VDD could
+    ; not be removed or its removal waits for a restart, and
+    ; UsbmmiddDriverInstalled when the driver of older versions was in use
+    ; while --install-display-driver tried to retire it.
     ${If} ${RunningX64}
         SetRegView 64
     ${EndIf}
@@ -1096,8 +982,10 @@ Function un.RemoveMachineData
     ${If} ${Errors}
         StrCpy $0 0
     ${EndIf}
+    ReadRegStr $1 HKLM "Software\${PRODUCT_NAME}" "VddPublishedInf"
     ${If} $0 = 1
     ${OrIf} $0 = 2
+    ${OrIf} $1 != ""
         DeleteRegKey HKLM "Software\${PRODUCT_NAME}\Unattended"
         DeleteRegValue HKLM "Software\${PRODUCT_NAME}" "LastAttachedDisplayModeV2"
         DeleteRegValue HKLM "Software\${PRODUCT_NAME}" "LastAttachedDisplayMode"

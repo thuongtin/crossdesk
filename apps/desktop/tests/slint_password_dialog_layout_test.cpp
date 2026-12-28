@@ -384,11 +384,13 @@ bool VerifyLayout(Fixture& f, const Expect& expect, const std::string& label,
   // Hộp kiểm ghi nhớ cũng tô màu nhấn như liên kết phụ, nên nhận ra nó bằng hình: chỉ ô vuông
   // tô kín mới có hàng màu nhấn liền mạch gần bằng cạnh ô; nét chữ và icon 12px của liên kết
   // không bao giờ dài tới vậy. Hàng giữa bị dấu tích cắt đôi nhưng hàng trên và dưới vẫn liền.
+  // Chữ Ả Rập nối liền thành nét ngang dài hơn cạnh ô, nhưng nằm sau icon của liên kết; ô kiểm thì
+  // luôn bắt đầu ở mép trái lưới, nên chỉ nhận đoạn bắt đầu gần mép đó.
   Box check;
   const int check_run = px(kCheckSize) - tolerance - 2;
   for (int y = below_field; y < separator_top; ++y) {
     const Span run = LongestRun(s, y, dialog.x0 + 1, dialog.x1 - 1, Accent);
-    if (run.Width() < check_run) continue;
+    if (run.Width() < check_run || run.begin > left + px(kCheckSize) / 2) continue;
     check.Add(run.begin, y);
     check.Add(run.end, y);
   }

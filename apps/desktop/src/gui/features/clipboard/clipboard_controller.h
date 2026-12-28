@@ -72,15 +72,18 @@ public:
     size_t bytes = 0;
     bool send_failed = false;
     bool image = false;
+    bool files = false;
   };
   PasteSample PreparePaste(bool sample_local = true);
+  std::shared_ptr<ClipboardWriteReceipt> RequestFilePaste();
+  bool FilePasteCurrent(const ClipboardWriteReceipt& receipt, uint64_t sequence);
   void ReportPasteFailure(const char* reason, uint64_t unread_sequence = 0);
   void ReceiveWeb(const char* data, size_t size, const std::string& remote_id,
                    PeerEventHandler* source);
   void ForgetWeb(const std::string& remote_id);
   void RevokeSessionFileOffers(const std::string& remote_id);
   void SetFileSupport(const std::string& remote_id, PeerEventHandler* source, bool supported,
-                      bool folders, bool image_ack);
+                      bool folders, bool image_ack, bool file_paste);
   void ReceiveFiles(const char* data, size_t size, const std::string& remote_id,
                     PeerEventHandler* source);
   // Do fork sở hữu. Luồng mạng: peer quảng bá các định dạng giàu (HTML, PNG) nhận được.
@@ -117,6 +120,7 @@ private:
   bool FileSessionActive(const std::string& remote_id, const std::shared_ptr<FileSession>& session);
   void SendLocalFiles(bool changed, uint64_t copy_sequence = 0);
   void ApplyPendingFiles();
+  void UpdateFilePaste();
   void ShowFilePasteFailure();
   // Called under pending_mutex_ when a manifest arrives and before publishing it.
   bool CanReceiveFileOffer(const gui_detail::RemoteSession& viewer, bool image) const;
@@ -256,6 +260,17 @@ private:
   };
   std::optional<PendingFiles> pending_files_;
   std::optional<PendingFiles> file_offer_;
+#if defined(_WIN32) || defined(__APPLE__)
+  std::shared_ptr<ClipboardWriteReceipt> file_paste_;
+  Clipboard::FilePasteTarget paste_target_;
+  std::chrono::steady_clock::time_point publish_deadline_{};
+  // Some applications open an attachment only after the user clicks Send.
+  struct CachedPaste {
+    std::chrono::steady_clock::time_point expires;
+    std::shared_ptr<ClipboardFilePromise::Files> files;
+  };
+  std::deque<CachedPaste> cached_pastes_;
+#endif
   std::mutex file_progress_mutex_;
   std::atomic<uint64_t> next_file_progress_id_{0};
   uint64_t dismissed_file_progress_id_ = 0;

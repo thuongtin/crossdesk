@@ -139,7 +139,7 @@ inline const std::vector<LanguageCase>& AllLanguages() {
         {"zh-Hans", "zh-CN"}, {"en", "en-US"}, {"ru", "ru-RU"}, {"zh-Hant", "zh-Hant"},
         {"ja", "ja"},         {"ko", "ko"},    {"de", "de"},    {"fr", "fr"},
         {"es", "es"},         {"pt-BR", "pt-BR"}, {"tr", "tr"}, {"he", "he"},
-        {"vi", "vi"}};
+        {"vi", "vi"},         {"ar", "ar"}};
     std::vector<LanguageCase> result;
     for (const auto& [name, code] : kNamesAndCodes)
       result.push_back({name, LanguageIndex(code)});

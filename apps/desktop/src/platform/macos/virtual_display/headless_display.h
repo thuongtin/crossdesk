@@ -9,12 +9,14 @@
 
 #include <CoreGraphics/CGDirectDisplay.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
-#include <optional>
-
-#include "virtual_display_modes.h"
+#include <display_resolution.h>
 
 namespace crossdesk {
+
+struct MacViewportConfig;
 
 // Owned by the desktop device manager. All operations run on its UI thread.
 class MacHeadlessDisplay {
@@ -25,21 +27,14 @@ class MacHeadlessDisplay {
   MacHeadlessDisplay& operator=(const MacHeadlessDisplay&) = delete;
 
   static const char* NameFor(CGDirectDisplayID id);
-
-  // Số pixel lớn nhất mà màn hình này dựng được cho một kích thước bất kỳ; để trống khi id không phải màn hình
-  // headless đang sống của tiến trình này, hoặc khi một lần dựng đã hỏng. Gọi được từ mọi luồng.
-  static std::optional<DisplayResolution> CustomLimit(CGDirectDisplayID id);
-  // Ba hàm dưới chỉ gọi trên luồng UI. Owns: id là màn hình headless đang sống của tiến trình này.
-  static bool Owns(CGDirectDisplayID id);
-  // Đưa màn hình sang đúng mode, kể cả khi danh sách chế độ chưa có. Không được thì màn hình về chế độ cũ và
-  // CustomLimit để trống cho tới khi màn hình được tạo lại.
-  static bool Show(CGDirectDisplayID id, const virtual_display::Mode& mode);
-  // Trả về chế độ gốc, cả khi CustomLimit đã để trống. false thì phải giữ chế độ gốc lại và thử lần nữa, kể cả khi
-  // màn hình đang ở chế độ đó: một danh sách tới muộn còn có thể kéo nó đi.
-  static bool Restore(CGDirectDisplayID id, const virtual_display::Mode& original);
-
   static bool IsPrivacyDisplay(CGDirectDisplayID id);
+  static bool IsExtension(CGDirectDisplayID id);
   void Update(bool enabled, bool capturing, int frame_rate = 60);
+  bool CreateExtension();
+  // Stage a new mode table before releasing the currently captured output.
+  bool CreateReplacement(CGDirectDisplayID current, const MacViewportConfig& config);
+  void Swap(MacHeadlessDisplay& other);
+  CGDirectDisplayID ExtensionId() const;
   void Release();
 
  private:
@@ -49,8 +44,48 @@ class MacHeadlessDisplay {
   std::chrono::steady_clock::time_point release_after_{};
 };
 
+inline constexpr int kMaxMacViewportPixels = 3840 * 2160;
+
+inline bool ValidMacViewport(DisplayResolution mode, int scale) {
+  if ((scale != 1 && scale != 2) || !ValidVirtualFollowResolution(mode) ||
+      mode.width < 480 || mode.height < 360) return false;
+  const int w = mode.width * scale, h = mode.height * scale;
+  return w <= 4096 && h <= 4096 && w <= 4 * h && h <= 4 * w &&
+         int64_t(w) * h <= kMaxMacViewportPixels;
+}
+
+// Keep the last confirmed virtual size for an immediate return, then three
+// older sizes as on Windows. Only the current follow transaction inherits it.
+struct MacViewportHistory {
+  static constexpr size_t kCapacity = 1 + 3;
+  std::array<DisplayResolution, kCapacity> modes{};
+
+  void Remember(DisplayResolution mode) {
+    if (!ValidMacViewport(mode, 1)) return;
+    auto pos = std::find(modes.begin(), modes.end(), mode);
+    if (pos == modes.end()) pos = modes.end() - 1;
+    std::move_backward(modes.begin(), pos, pos + 1);
+    modes.front() = mode;
+  }
+};
+
+// Fixed-size local guard message. A zero scale selects the standard
+// privacy display. Custom sizes are points, not framebuffer pixels.
+struct MacViewportConfig {
+  DisplayResolution requested{};
+  std::array<DisplayResolution, 2> hints{};
+  MacViewportHistory history;
+  int scale = 0;
+  int refresh = 60;
+  CGDirectDisplayID source = 0;
+  bool headless = false;
+};
+
+bool CanCreateMacVirtualDisplay();
+bool SetMacViewportMode(CGDirectDisplayID id, DisplayResolution size, int scale);
+
 // Caller owns the returned display until CFRelease.
-CFTypeRef CreateMacPrivacyVirtualDisplay(CGDirectDisplayID& id);
+CFTypeRef CreateMacPrivacyVirtualDisplay(CGDirectDisplayID& id, const MacViewportConfig& config);
 
 }  // namespace crossdesk
 

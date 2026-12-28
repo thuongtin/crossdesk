@@ -51,7 +51,8 @@ constexpr float kMenuDivider = 4.0f;
 constexpr float kMenuWidth = 250.0f;
 constexpr float kMenuCompactWidth = 142.0f;
 constexpr float kMenuLabel = 30.0f;
-constexpr int kWakeRow = 4;
+// Hàng "Quản lý nguồn"; "Đánh thức" là mục đầu trong menu con của nó.
+constexpr int kPowerRow = 4;
 constexpr int kMenuRows = 6;
 constexpr int kEdgeTolerance = 2;
 
@@ -377,6 +378,10 @@ bool VerifyMenu(Fixture& f, const DisplayCase& display, const LanguageCase& lang
     for (int i = 0; i < row; ++i) f.Key(slint::platform::key_codes::DownArrow);
     f.Key(slint::platform::key_codes::Return);
   };
+  const auto choose_wake = [&] {
+    choose(kPowerRow);  // mở menu con, mục đầu được chọn sẵn
+    f.Key(slint::platform::key_codes::Return);
+  };
   bool ok = true;
 
   // Máy ngoại tuyến đã có hồ sơ: mục "Đánh thức" bật, mọi nhãn nằm gọn trong menu.
@@ -398,7 +403,7 @@ bool VerifyMenu(Fixture& f, const DisplayCase& display, const LanguageCase& lang
   if (!ok) WriteFailureFrame(f.screen(), kEvidenceEnv, label + "-menu");
   ok &= Evidence(f, display, language, "menu-offline");
   f.requested.clear();
-  choose(kWakeRow);
+  choose_wake();
   ok &= Check(f.requested == std::vector<std::string>{kTargetId},
               label + ": choosing Wake must ask for exactly this device");
 
@@ -406,14 +411,16 @@ bool VerifyMenu(Fixture& f, const DisplayCase& display, const LanguageCase& lang
   f.requested.clear();
   for (const auto& device : {Device(true, true, false), Device(false, false, false), Device(false, true, true)}) {
     open(device);
-    choose(kWakeRow);
-    f.Key(slint::platform::key_codes::Escape);
+    choose_wake();
+    f.Key(slint::platform::key_codes::Escape);  // đóng menu con
+    f.Key(slint::platform::key_codes::Escape);  // đóng menu
   }
   auto connected = Device(false, true, false);
   connected.connected = true;
   open(connected);
-  choose(kWakeRow);
+  choose_wake();
   ok &= Evidence(f, display, language, "menu-connected");
+  f.Key(slint::platform::key_codes::Escape);
   f.Key(slint::platform::key_codes::Escape);
   ok &= Check(f.requested.empty(), label + ": a device that cannot be woken must not offer Wake");
 

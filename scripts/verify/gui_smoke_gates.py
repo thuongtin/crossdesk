@@ -131,7 +131,8 @@ FIRST_STATEMENT = [
      r"if \(platform::TestProfileActive\(\)\)"),
     (f"{APP}/platform/windows/gui/runtime/session_microphone_defaults.cpp",
      "SessionMicrophoneDefaults::{} leaves the system default microphone alone",
-     r"\nvoid SessionMicrophoneDefaults::(\w+)\([^)]*\) \{", r"if \(platform::TestProfileActive\(\)\) return;"),
+     r"\n(?:void|MicrophoneInputStatus) SessionMicrophoneDefaults::(\w+)\([^)]*\) \{",
+     r"if \(platform::TestProfileActive\(\)\) return(?: MicrophoneInputStatus::ready)?;"),
 ]
 # Số định nghĩa tối thiểu mỗi dòng FIRST_STATEMENT phải tìm thấy, để đổi tên hàm không làm cổng câm.
 MIN_DEFINITIONS = {"path_backend.cpp": 3, "path_manager.cpp": 3, "credential_store.cpp": 6,

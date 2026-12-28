@@ -74,7 +74,7 @@ def passing_reports():
         "controller": {"role": "controller", "state": "passed", "connected": True, "frames": 60,
                        "frame_width": 1280, "frame_height": 720, "frames_ok": True, "resized_width": 640,
                        "resized_height": 360, "resize_ok": True, "switch_ok": True, "follow_ok": True,
-                       "match_ok": True, "exact_ok": True, "input_rounds": 2, "typing_steps": 1900,
+                       "match_ok": True, "input_rounds": 2, "typing_steps": 1900,
                        "clipboard_sent": 1, "clipboard_ok": True, **secret},
     }
 
@@ -126,8 +126,11 @@ class ConfigAndProfileTest(unittest.TestCase):
         profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
         smoke.leave_changed_display(profile)
         record = json.loads((profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).read_text(encoding="utf-8"))
-        self.assertEqual(record, {"version": 1, "changed_to": [[[1024, 720]]],
-                                  "displays": [{"display_key": "synthetic-1", "width": 1280, "height": 720}]})
+        self.assertEqual(record, {"version": 1, "displays": {"synthetic-1": {
+            "original": [1280, 720], "applied": [1024, 720], "screen": [0, 0, 0, 0]}}})
+        old = json.loads((profile / "cache" / smoke.OLD_CHANGED_DISPLAYS_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(old, {"version": 1, "changed_to": [[[1024, 720]]],
+                               "displays": [{"display_key": "synthetic-1", "width": 1280, "height": 720}]})
         self.assertIn("still lists 1 changed display", smoke.unrestored_displays(profile))
 
     @unittest.skipUnless(sys.platform == "win32", "file owners and ACLs of Windows")
@@ -160,15 +163,22 @@ class ConfigAndProfileTest(unittest.TestCase):
             smoke.leave_changed_display(profile)
         self.assertIn(smoke.CHANGED_DISPLAYS_FILE, called.call_args.args[0])
 
-    def test_only_an_empty_record_means_the_display_was_restored(self):
+    def test_only_a_removed_or_empty_record_means_the_display_was_restored(self):
         profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
         path = profile / "cache" / smoke.CHANGED_DISPLAYS_FILE
-        for text in (None, "", "[]", "{}", '{"displays": 3}'):
-            if text is not None:
-                path.write_text(text, encoding="utf-8")
+        self.assertIsNone(smoke.unrestored_displays(profile))
+        for text in ("", "[]", "{}", '{"displays": 3}'):
+            path.write_text(text, encoding="utf-8")
             with self.subTest(text=text):
                 self.assertIn("unreadable", smoke.unrestored_displays(profile))
-        path.write_text('{"version": 1, "displays": [], "changed_to": []}', encoding="utf-8")
+        path.write_text('{"version": 1, "displays": {}}', encoding="utf-8")
+        self.assertIsNone(smoke.unrestored_displays(profile))
+
+    def test_a_host_before_1_7_14_empties_its_own_record_only(self):
+        profile = smoke.make_profile(self.root / "host-profile", "role=host\n")
+        smoke.leave_changed_display(profile)
+        (profile / "cache" / smoke.OLD_CHANGED_DISPLAYS_FILE).write_text(
+            '{"version": 1, "displays": [], "changed_to": []}', encoding="utf-8")
         self.assertIsNone(smoke.unrestored_displays(profile))
 
 
@@ -191,9 +201,9 @@ class ScrubAndReportTest(unittest.TestCase):
         self.assertEqual(set(report["host"]), set(smoke.REPORT_KEYS))
         self.assertEqual((report["ok"], report["frames"], report["input_ok"], report["typing_ok"],
                           report["clipboard_to_host_ok"], report["clipboard_round_trip_ok"], report["resize_ok"],
-                          report["switch_ok"], report["follow_ok"], report["match_ok"], report["exact_ok"],
+                          report["switch_ok"], report["follow_ok"], report["match_ok"],
                           report["recover_ok"], report["restore_ok"]),
-                         (True, 60, True, True, True, True, True, True, True, True, True, True, True))
+                         (True, 60, True, True, True, True, True, True, True, True, True, True))
         for role in smoke.ROLES:
             self.assertNotRegex(smoke.describe(reports[role]), "|".join([re.escape(FAKE_ADDRESS), *FAKE_TOKENS]))
 
@@ -428,8 +438,7 @@ class RunTest(unittest.TestCase):
         created[role] = fake
         fake.profile = profile
         if role == "host" and restores:
-            (profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).write_text(
-                '{"version": 1, "displays": [], "changed_to": []}', encoding="utf-8")
+            (profile / "cache" / smoke.CHANGED_DISPLAYS_FILE).unlink()
         return fake
 
     def run_with(self, statuses, input_frame_version=None, skipped=(), typing_log=correct_typing_log, unaware=(),
