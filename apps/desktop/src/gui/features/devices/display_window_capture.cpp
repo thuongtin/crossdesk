@@ -129,16 +129,20 @@ void SessionDeviceManager::RefreshCapturableDisplays() {
   // danh sách màn hình mỗi khung.
   const auto displays = display_info_list();
   const size_t streams = std::min<size_t>(registered_display_stream_count_.load(), 64);
-#ifdef _WIN32
   // Chế độ riêng tư (màn hình ảo chiếm luồng chính, handle của các màn hình thật bị xoá tạm thời) và màn hình
-  // khóa dừng mọi bản chụp riêng, dù các màn hình vẫn còn đó.
-  const bool physical = !owner_.DeferDisplayPublication() && PhysicalDisplayCaptureAvailable();
+  // khóa dừng bản chụp riêng, dù các màn hình vẫn còn đó. Khi cách ly, chỉ màn hình mở rộng của phiên còn chụp được.
+#ifdef _WIN32
+  const bool publishing = !owner_.DeferDisplayPublication();
 #else
-  const bool physical = true;
+  const bool publishing = true;
 #endif
+  const bool physical = publishing && IndependentCaptureAvailable(false);
+  const bool extension = publishing && IndependentCaptureAvailable(true);
+  const int extended_slot = ExtendedDisplaySlot();
   uint64_t capturable = ~uint64_t{0};
   for (size_t slot = 0; slot < streams; ++slot) {
-    if (physical && slot < displays.size() && displays[slot].handle && displays[slot].width > 0 &&
+    const bool available = int(slot) == extended_slot ? extension : physical;
+    if (available && slot < displays.size() && displays[slot].handle && displays[slot].width > 0 &&
         displays[slot].height > 0)
       continue;
     capturable &= ~(uint64_t{1} << slot);

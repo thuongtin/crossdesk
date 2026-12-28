@@ -139,10 +139,15 @@ DISPLAY_ROUTING_WIRING = {
     ],
     "apps/desktop/src/gui/features/devices/display_window_capture.cpp": [
         ("a display is judged the same way as when its own capture is dropped",
-         r"if \(physical && slot < displays\.size\(\) && displays\[slot\]\.handle && displays\[slot\]\.width > 0 &&\s*"
+         r"if \(available && slot < displays\.size\(\) && displays\[slot\]\.handle && displays\[slot\]\.width > 0 &&\s*"
          r"displays\[slot\]\.height > 0\)\s*continue;"),
-        ("Windows privacy mode and the lock screen stop every separate capture",
-         r"const bool physical = !owner_\.DeferDisplayPublication\(\) && PhysicalDisplayCaptureAvailable\(\);"),
+        ("Windows privacy mode holds back every separate capture",
+         r"const bool publishing = !owner_\.DeferDisplayPublication\(\);"),
+        ("the lock screen and an isolated desktop stop the separate captures, except the session's extension",
+         r"const bool physical = publishing && IndependentCaptureAvailable\(false\);\s*"
+         r"const bool extension = publishing && IndependentCaptureAvailable\(true\);"),
+        ("each display uses the rule of its own kind",
+         r"const bool available = int\(slot\) == extended_slot \? extension : physical;"),
         ("the capture and input threads see the result",
          r"if \(capturable_displays_\.exchange\(capturable\) != capturable\)"),
         ("the input thread reads the same result",
