@@ -92,7 +92,7 @@ CPP_TEST_LIBRARIES = {
     "udp_impairment_test": {"windows": ["-lws2_32"]},
     "lan_start_bitrate_test": {"windows": ["-lws2_32"]},
     # Trên Windows test này dựng bộ quy đổi thật bằng WARP.
-    "hdr_tone_map_test": {"windows": ["-ld3d11", "-ldxgi", "-ld3dcompiler", "-luser32"]},
+    "hdr_tone_map_test": {"windows": ["-ld3d11", "-ldxgi", "-ld3dcompiler", "-luser32", "-lshcore"]},
 }
 # Nguồn .cpp phải biên dịch cùng test (đường dẫn tính từ gốc repo).
 CPP_TEST_SOURCES = {
