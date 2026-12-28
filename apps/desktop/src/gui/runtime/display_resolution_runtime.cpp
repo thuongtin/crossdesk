@@ -32,6 +32,14 @@ auto& native_display_resolution_mutex = mac_display_mode_mutex;
 #else
 std::mutex native_display_resolution_mutex;
 #endif
+
+#ifdef _WIN32
+// Windows chỉ cho đổi chế độ khi desktop của người dùng đang hiện. Màn hình tổng hợp của smoke phát hành không
+// thuộc desktop nào, và máy build chạy smoke qua SSH, nơi không bao giờ có desktop đó.
+bool DesktopAllowsModeChange() {
+  return release_smoke::Active() || IsCurrentSessionUserDesktopActive();
+}
+#endif
 } // namespace
 
 std::vector<DisplayResolutionInfo> GuiRuntime::QueryHostDisplayResolutions() {
@@ -337,8 +345,7 @@ void GuiRuntime::RestoreHostDisplayResolutions(bool force) {
   next_display_resolution_restore_ = now + 2000;
   std::lock_guard lock(native_display_resolution_mutex);
 #ifdef _WIN32
-  if (!IsCurrentSessionUserDesktopActive())
-    return;
+  if (!DesktopAllowsModeChange()) return;
 #endif
   handled_display_resolution_epoch_ = epoch;
   if (display_resolution_restoration_.RestoreAll()) {

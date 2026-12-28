@@ -40,6 +40,7 @@ DRIVER = f"{APP}/gui/runtime/test_release_smoke.cpp"
 SMOKE_DEVICES = f"{APP}/gui/runtime/test_release_smoke_devices.cpp"
 GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
 LAN_RUNTIME = f"{APP}/gui/runtime/lan_runtime.cpp"
+RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 LOCAL_CLIPBOARD = f"{APP}/gui/features/clipboard/local_clipboard.h"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
@@ -118,6 +119,12 @@ REQUIRED = [
      r"state_\.next_input = now \+ kInputInterval;\s*SendInputScript\(state_\.session_key, report\.input_rounds\);"),
     (DRIVER, "the controller sends the script of the round it counts",
      r"for \(const auto& event : release_smoke::RoundInput\(round\)\) \{"),
+    # Smoke Windows chạy qua SSH, nơi không có desktop người dùng: đợt gộp v1.7.14 làm mất ngoại lệ này và host
+    # không trả màn hình tổng hợp nào nữa.
+    (RESOLUTION_RUNTIME, "the Windows host takes back a synthetic display without a user desktop",
+     r"bool DesktopAllowsModeChange\(\) \{\s*return release_smoke::Active\(\) \|\| IsCurrentSessionUserDesktopActive\(\);"
+     r"(?:[^\n]*\n)*?void GuiRuntime::RestoreHostDisplayResolutions\(bool force\) \{\n(?:(?!\}\n)[^\n]*\n)*?"
+     r"#ifdef _WIN32\n\s*if \(!DesktopAllowsModeChange\(\)\) return;\n#endif\n\s*handled_display_resolution_epoch_ = epoch;"),
     (LOCAL_CLIPBOARD, "the in-memory clipboard is used exactly when a test profile is active",
      r"inline bool InMemory\(\) \{ return platform::TestProfileActive\(\); \}"),
     (BUILD_MACOS, "build_macos.sh runs the release smoke on the packaged app and writes its report",

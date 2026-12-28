@@ -14,6 +14,7 @@ GUI_APPLICATION = f"{APP}/gui/application/gui_application.cpp"
 LAN_RUNTIME = f"{APP}/gui/runtime/lan_runtime.cpp"
 LOCAL_CLIPBOARD = f"{APP}/gui/features/clipboard/local_clipboard.h"
 RECEIVED_VIDEO_STATS = f"{APP}/gui/runtime/received_video_stats.h"
+RESOLUTION_RUNTIME = f"{APP}/gui/runtime/display_resolution_runtime.cpp"
 SMOKE = "scripts/verify/release_smoke.py"
 BUILD_MACOS = "scripts/release/build_macos.sh"
 BUILD_WINDOWS = "scripts/release/build_windows.sh"
@@ -91,6 +92,12 @@ CORE_SCENARIOS = [
 ]
 
 WIRING_SCENARIOS = [
+    ("release-smoke-wiring", 18, "Windows host that restores a synthetic display only on a user desktop",
+     [replace(RESOLUTION_RUNTIME, "  if (!DesktopAllowsModeChange()) return;\n",
+              "  if (!IsCurrentSessionUserDesktopActive())\n    return;\n")], None),
+    ("release-smoke-wiring", 18, "desktop check that forgets the synthetic displays of the smoke",
+     [replace(RESOLUTION_RUNTIME, "return release_smoke::Active() || IsCurrentSessionUserDesktopActive();",
+              "return IsCurrentSessionUserDesktopActive();")], None),
     ("release-smoke-wiring", 18, "smoke host that streams the real screen",
      [replace(DEVICES, "    screen_capturer_ = synthetic\n        ? release_smoke::NewScreenCapturer()\n"
               "        : static_cast<ScreenCapturer *>(screen_capturer_factory_->Create());\n",
