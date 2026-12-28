@@ -2709,7 +2709,7 @@ void GuiApplication::InitializeUi() {
 #elif defined(__linux__) && !defined(__OHOS__)
   // Query Slint's current context once. A separate GL probe can select a
   // different GPU on hybrid desktops.
-  const auto main_error = ui_->main->window().set_rendering_notifier(
+  const auto main_notifier_error = ui_->main->window().set_rendering_notifier(
       [logged = false](slint::RenderingState state, slint::GraphicsAPI api) mutable {
         if (logged || state != slint::RenderingState::AfterRendering) return;
         logged = true;
@@ -2726,10 +2726,10 @@ void GuiApplication::InitializeUi() {
                  "renderer={}, OpenGL={}",
                  gl_string(GL_VENDOR), gl_string(GL_RENDERER), gl_string(GL_VERSION));
       });
-  if (main_error == slint::SetRenderingNotifierError::Unsupported) {
+  if (main_notifier_error == slint::SetRenderingNotifierError::Unsupported) {
     LOG_INFO("Linux graphics: Slint backend does not support first draw "
              "notifications (e.g. software rendering)");
-  } else if (main_error) {
+  } else if (main_notifier_error) {
     LOG_WARN("Linux graphics: Slint main window rendering notifier already set");
   }
 #else
