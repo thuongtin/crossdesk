@@ -10,7 +10,7 @@ kiểm thử, không phải clipboard thật. Lượt chạy đạt khi:
   - bên điều khiển thu vùng hình còn một nửa thì khung giải mã nhỏ theo, trả vùng hình về thì khung về cỡ gốc;
   - bên điều khiển bấm tab màn hình 2 thì nhận khung của màn hình 2; khi một viewer khác (giả lập) đưa host
     về màn hình 1 thì tab tự đi theo và nhận khung của màn hình 1;
-  - bên điều khiển bật "Match my screen" thì màn hình của host đổi sang chế độ vừa cửa sổ, tắt thì về chế độ cũ;
+  - bên điều khiển bật "Match window" thì màn hình của host đổi sang chế độ vừa cửa sổ, tắt thì về chế độ cũ;
   - host khởi động với một màn hình đang kẹt ở chế độ mà "lần chạy trước bị kill" để lại và tự trả nó về; sau khi
     bên điều khiển rời đi lúc màn hình đang bị đổi, host lại trả nó về và bản ghi khôi phục trên đĩa thành rỗng;
   - host ghi nhận đủ một vòng input theo đúng thứ tự;
