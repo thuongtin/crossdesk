@@ -26,7 +26,7 @@ python3 scripts/version.py check --release v1.7.12
 | `v1.7.12` hoặc `v1.7.12-20261215` | `set client 1.7.12` | `1.7.12` | `1.7.12` |
 | `v1.7.12-1` hoặc `v1.7.12-1-20261215` | `set client 1.7.12-1` | `1.7.12` | `1.7.12-1` |
 
-Ngày biên dịch không ghi vào phiên bản npm. Khi chỉ tăng số bản sửa nóng, phiên bản cơ sở của ứng dụng và số bản dựng di động giữ nguyên. Theo quy tắc phát hành npm hiện có, phiên bản có hậu tố như `-1` phát hành lên `next`, phiên bản không hậu tố lên `latest`.
+Sau khi đẩy tag phiên bản chính `v*`, ứng dụng phát hành thành công thì CLI và MCP cùng phiên bản được phát hành tự động. Ngày biên dịch không ghi vào phiên bản npm. Khi chỉ tăng số bản sửa nóng, phiên bản cơ sở của ứng dụng và số bản dựng di động giữ nguyên. Phiên bản có hậu tố như `-1` phát hành lên `next`, phiên bản không hậu tố lên `latest`.
 
 ## Xem và kiểm tra
 
@@ -41,7 +41,7 @@ python3 scripts/version.py check
 
 `check` xác minh định dạng phiên bản, số bản dựng di động, trường trùng và thống nhất phiên bản nhóm. Nếu không khớp, trả mã thoát khác không và chỉ rõ thành phần; dùng `set client <phiên-bản>` để thống nhất ứng dụng và công cụ, `set cli <phiên-bản>` hoặc `set mcp <phiên-bản>` để thống nhất CLI, MCP, DSH và phụ thuộc native. Kiểm tra riêng bất kỳ ứng dụng nào cũng kiểm tra toàn bộ ứng dụng; `check cli` và `check mcp` đều kiểm tra cả nhóm công cụ.
 
-GitHub Action `Check component versions` chạy mọi kiểm tra khi push, PR và chạy thủ công. Khi đẩy tag phát hành `v*`, `android-v*` hoặc `ios-v*`, bước `check` của từng quy trình biên dịch còn đối chiếu phiên bản ứng dụng và công cụ với tag, dừng nếu không khớp. Quy trình CLI và MCP do tag ứng dụng kích hoạt chỉ tạo sản phẩm biên dịch. Phát hành npm vẫn do tag `cli-v*` và `mcp-v*` kích hoạt riêng.
+GitHub Action `Check component versions` chạy mọi kiểm tra khi push, PR và chạy thủ công. Khi đẩy tag phát hành `v*`, `android-v*` hoặc `ios-v*`, bước `check` của từng quy trình biên dịch còn đối chiếu phiên bản ứng dụng và công cụ với tag, dừng nếu không khớp. Phát hành riêng Android hoặc iOS không kích hoạt phát hành npm.
 
 ## Thành phần có thể quản lý
 
@@ -102,7 +102,11 @@ Phiên bản CLI, MCP, siêu dữ liệu tích hợp DSH và phụ thuộc nativ
 
 Gói npm MCP chung tạo phụ thuộc chính xác cho năm gói nền tảng từ `NATIVE_VERSION`. `--version` của MCP, bắt tay giao thức phía máy chủ và bảng MCP Apps đều dùng phiên bản gói. DSH phân phối cùng gói MCP, không phát hành phiên bản plugin riêng.
 
-Trước hết phát hành năm gói native theo nền tảng và đầu vào CLI cùng phiên bản qua quy trình phát hành CLI, rồi phát hành MCP. Dù chỉ sửa MCP, vẫn cần chuẩn bị cùng phiên bản mới cho cả hai và phát hành theo thứ tự này. Ví dụ cùng lần cập nhật dùng `cli-v1.7.12` và `mcp-v1.7.12`, nên trỏ cùng commit.
+Sau khi phiên bản chính phát hành thành công, [`Build and Release`](../.github/workflows/build.yml) tạo cùng lúc hai tag `cli-v<phiên-bản>` và `mcp-v<phiên-bản>` trên cùng commit. Nếu một trong hai tag đã trỏ tới commit khác, quy trình dừng và giữ nguyên tag cũ. Quy trình phát hành và kiểm chứng năm gói native theo nền tảng cùng đầu vào CLI trước, rồi cài và tự kiểm tra MCP trên cả năm nền tảng; tất cả đạt mới phát hành gói MCP chung.
+
+Tóm tắt của bước `Publish CLI and MCP to npm` trong quy trình chính có liên kết tới hai lần phát hành. Nếu phát hành npm thất bại, sửa nguyên nhân rồi chọn **Re-run failed jobs** ở quy trình chính. Quy trình dùng lại bản ghi phát hành chính thức của cùng tag và commit, bỏ qua phần đã thành công và chỉ chạy lại phần lỗi. Lần diễn tập không tính là phát hành chính thức.
+
+Các job npm này chỉ chạy trong kho upstream `kunkundi/crossdesk`. Fork không phát hành gì lên npm và phát hành bằng script trên máy, xem [quy trình phát hành](RELEASE.md).
 
 Quy trình biên dịch CLI tạo kèm gói cài `crossdesk-mcp-<nền-tảng>` cho từng nền tảng. Nếu phiên bản nguồn không khớp, biên dịch, đóng gói MCP và kiểm tra phát hành báo lỗi; gói cài nền tảng còn yêu cầu phiên bản gói gốc truyền vào khớp. Phiên bản công cụ không ảnh hưởng phiên bản ứng dụng và phần mở rộng Pi.
 
@@ -112,6 +116,6 @@ Bản fork CrossDesk Postcard không dùng `apps/desktop/resources/release-notes
 
 Phiên bản ứng dụng đồng thời điều khiển mặc định Xmake cục bộ và phiên bản mặc định khi biên dịch nhánh GitHub Actions không nhập `desktop_version`. Cấu hình Xmake hiện có có thể giữ bộ nhớ đệm, nên cấu hình lại; `--CROSSDESK_VERSION` tường minh, `desktop_version` Actions và tag phát hành tiếp tục ghi đè mặc định theo quy trình cũ. Phát hành chính thức nên khớp phiên bản cơ sở tag với phiên bản nguồn ứng dụng. Ngày và hậu tố hotfix vẫn do quy trình phát hành xử lý, script này không sửa định dạng tag hiện có. Các nền tảng có thể biên dịch và phát hành riêng nhưng dùng cùng phiên bản phát hành nguồn.
 
-Sau sửa và kiểm tra, rà soát, commit và push nguồn rồi tạo tag tương ứng phiên bản thực: CLI dùng `cli-v<phiên-bản>`, MCP dùng `mcp-v<phiên-bản>`. Di động tiếp tục dùng `android-v<phiên-bản>-YYYYMMDD`, `ios-v<phiên-bản>-YYYYMMDD`. Không ghi đè bản đã phát hành bằng nội dung khác; script sửa phiên bản không xác định hộ bạn phiên bản đã được dùng trên registry hay chưa.
+Sau khi sửa và kiểm tra, rà soát, commit và push nguồn. Khi phát hành CrossDesk ở upstream, chỉ cần đẩy tag phiên bản chính, ví dụ `v1.7.12` hoặc `v1.7.12-1`. Nếu phát hành riêng phiên bản công cụ, vẫn có thể đẩy `cli-v<phiên-bản>` trước, đợi CLI phát hành thành công rồi đẩy `mcp-v<phiên-bản>` từ cùng commit. Di động tiếp tục dùng `android-v<phiên-bản>-YYYYMMDD`, `ios-v<phiên-bản>-YYYYMMDD`. Không ghi đè bản đã phát hành bằng nội dung khác.
 
 Tài liệu liên quan: [biên dịch máy tính](BUILD.md) · [phát hành CLI](../apps/cli/docs/npm-distribution.md#ci-và-phát-hành) · [phát hành MCP](../apps/mcp/DEVELOPMENT.md#phát-hành-lên-npm-qua-github-actions).

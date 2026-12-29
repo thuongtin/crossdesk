@@ -306,7 +306,7 @@ Trình xem terminal và bridge kết nối bằng ID thiết bị, không hỗ t
 | Codex bản máy tính | [Hướng dẫn cài Codex](apps/mcp/README.md#install-codex): đăng ký MCP, không cần plugin bổ sung | Agent mở trình duyệt tích hợp bên phải |
 | DeepSeek Harness bản máy tính (DSH) | [Hướng dẫn cài DSH](apps/mcp/README.md#install-dsh): chỉ cài một gói plugin MCP tương ứng với nền tảng, tự động đăng ký dịch vụ | Plugin tự mở thanh bên của cuộc trò chuyện hiện tại |
 
-1. [Tải gói cài đặt cho nền tảng máy này](apps/mcp/README.md#install-package), rồi hoàn tất cài đặt theo bảng trên.
+1. Với Codex, chạy `npm install @chunkdash/crossdesk-mcp` trong một thư mục riêng rồi làm theo [hướng dẫn cài đặt và kiểm tra](apps/mcp/README.md#install-codex). npm cài CLI native dưới dạng phụ thuộc tùy chọn. Với DSH, tải [plugin theo nền tảng](apps/mcp/README.md#install-package).
 2. Yêu cầu Agent mở CrossDesk, chọn thiết bị trong bảng giám sát, nhập mật khẩu kết nối và chọn chỉ xem hoặc cho phép điều khiển. Mật khẩu được nhập trong bảng điều khiển cục bộ; việc lưu mật khẩu và cho phép tự động kết nối sau này được thiết lập riêng.
 3. Agent thực hiện tác vụ qua ảnh chụp màn hình, bàn phím, chuột và các công cụ màn hình có cấu trúc; người dùng có thể giám sát theo thời gian thực, tạm dừng Agent, tiếp quản thủ công hoặc ngắt kết nối.
 
@@ -330,7 +330,7 @@ claude plugin install crossdesk@crossdesk
 
 Để cài thủ công, chép bốn thư mục trong [thư mục skill của plugin](plugins/crossdesk/skills/) vào thư mục skill của Agent.
 
-Điều khiển từ xa là tùy chọn. Để bật, cài gói MCP cho nền tảng của bạn rồi đăng ký entry point Node của gói trong client. Xem [hướng dẫn cài đặt của skill MCP](plugins/crossdesk/skills/crossdesk-mcp/SKILL.md#install-packages).
+Điều khiển từ xa là tùy chọn. Để bật, cài `@chunkdash/crossdesk-mcp` rồi đăng ký entry point Node của gói trong client. Xem [hướng dẫn cài đặt của skill MCP](plugins/crossdesk/skills/crossdesk-mcp/SKILL.md#install-packages).
 
 <a id="mobile"></a>
 

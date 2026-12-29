@@ -2,7 +2,7 @@
 
 Cho phép Codex hoặc DeepSeek Harness xem và thao tác máy từ xa khi bạn cấp quyền, đồng thời hiển thị hình ảnh từ xa bên phải. Bạn có thể giao nhiệm vụ bằng ngôn ngữ tự nhiên, tạm dừng thao tác, tiếp quản chuột/bàn phím hoặc ngắt kết nối bất cứ lúc nào.
 
-[Chuẩn bị](#install) · [Tải gói cài đặt](#install-package) · [Cài DSH](#install-dsh) · [Cài Codex](#install-codex) · [Kết nối thiết bị](#quy-trình-kết-nối-của-người-dùng) · [Sử dụng thường ngày](#ví-dụ-sử-dụng) · [Câu hỏi thường gặp](#install-troubleshooting)
+[Chuẩn bị](#install) · [Cài Codex (npm)](#install-codex) · [Gói cài theo nền tảng](#install-package) · [Cài DSH](#install-dsh) · [Kết nối thiết bị](#quy-trình-kết-nối-của-người-dùng) · [Sử dụng thường ngày](#ví-dụ-sử-dụng) · [Câu hỏi thường gặp](#install-troubleshooting)
 
 <a id="install"></a>
 
@@ -16,10 +16,10 @@ Bạn cần hai máy tính:
 | Ứng dụng bạn dùng | Cần chuẩn bị trên máy này | Hình ảnh ở đâu |
 | --- | --- | --- |
 | DeepSeek Harness bản máy tính | Một gói plugin nền tảng CrossDesk MCP | Trình duyệt bên phải cuộc trò chuyện hiện tại |
-| Codex bản máy tính | Node.js 22 trở lên và gói cài nền tảng CrossDesk MCP | Trình duyệt tích hợp bên phải |
-| Codex CLI | Node.js 22 trở lên và gói cài nền tảng CrossDesk MCP | Trình duyệt hệ thống hoặc terminal riêng |
+| Codex bản máy tính | Node.js 22 trở lên và npm | Trình duyệt tích hợp bên phải |
+| Codex CLI | Node.js 22 trở lên và npm | Trình duyệt hệ thống hoặc terminal riêng |
 
-Cài đặt cần mạng để tải phụ thuộc. MCP và ứng dụng hiển thị hình ảnh nên chạy trên cùng máy cục bộ. Nếu máy từ xa dùng máy chủ tự triển khai, nhập cùng máy chủ và cổng trong “Cài đặt nâng cao” của bảng kết nối.
+Cách cài mặc định cần mạng để tải phụ thuộc. MCP và ứng dụng hiển thị hình ảnh nên chạy trên cùng máy cục bộ. Nếu máy từ xa dùng máy chủ tự triển khai, nhập cùng máy chủ và cổng trong “Cài đặt nâng cao” của bảng kết nối.
 
 CrossDesk MCP hỗ trợ tiếng Trung giản thể, tiếng Anh, tiếng Nga, tiếng Nhật, tiếng Thổ Nhĩ Kỳ và tiếng Việt. Trình duyệt và bảng MCP Apps chọn ngôn ngữ theo thứ tự ngôn ngữ ưu tiên của trình duyệt; trang khởi động, màn hình terminal và lời nhắc `setup` theo ngôn ngữ của máy này. Khi không có ngôn ngữ phù hợp thì dùng tiếng Anh.
 
@@ -27,97 +27,51 @@ Khi kết nối bằng ID thiết bị, máy chủ cần hỗ trợ danh tính `
 
 Thanh bên hiện đã được kiểm chứng trên Codex macOS và DSH 0.2.2-rc.1; Harness bản web không hỗ trợ thanh bên này. Hình ảnh, nhập liệu và quyền hệ thống trên nền tảng khác cần theo môi trường thực tế.
 
-<a id="install-package"></a>
-
-## Tải gói cài đặt
-
-DSH và Codex đều dùng **gói cài đặt nền tảng** trong bảng sau, đã chứa chương trình native cần thiết.
-
-1. Đăng nhập GitHub, mở [trang biên dịch CrossDesk](https://github.com/kunkundi/crossdesk/actions/workflows/build-cli.yml).
-2. Chọn một lần chạy thành công, tải tệp đúng máy của bạn trong vùng **Artifacts** trên trang.
-3. Giải nén `.zip` đã tải, lấy gói `.tgz` bên trong, ví dụ `chunkdash-crossdesk-mcp-0.2.0.tgz`. Giữ `.tgz` để dùng trực tiếp khi cài.
-
-GitHub yêu cầu đăng nhập mới tải được sản phẩm biên dịch; xem [tải sản phẩm biên dịch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
-
-| Máy chạy Codex / DSH | Tên sản phẩm tải xuống |
-| --- | --- |
-| Apple Silicon Mac (chip dòng M) | `crossdesk-mcp-darwin-arm64` |
-| Intel Mac | `crossdesk-mcp-darwin-x64` |
-| Linux x64（glibc） | `crossdesk-mcp-linux-x64` |
-| Linux arm64（glibc） | `crossdesk-mcp-linux-arm64` |
-| Windows x64 | `crossdesk-mcp-win32-x64` |
-
-Mac xem chip trong “About This Mac”; Windows xem loại hệ thống trong “Settings → System → About”; Linux có thể chạy `uname -m` để xem kiến trúc, `x86_64` tương ứng x64, `aarch64` tương ứng arm64.
-
-Tên `.tgz` sau giải nén giống nhau giữa các nền tảng, hãy phân biệt bằng tên sản phẩm khi tải. Nếu một lần chạy không có sản phẩm tương ứng trong bảng, chọn lần khác có cung cấp; cũng có thể tự biên dịch theo [hướng dẫn mã nguồn](DEVELOPMENT.md#chạy-từ-mã-nguồn).
-
-**Mọi `/absolute/path/...` ở dưới cần thay bằng đường dẫn đầy đủ trên máy bạn**, số phiên bản cũng nên khớp tệp tải thực tế. Giữ dấu nháy nếu đường dẫn có dấu cách.
-
-<a id="install-dsh"></a>
-
-## Cài trong DeepSeek Harness
-
-### 1. Cài plugin
-
-DSH 0.3.x (từ 0.3.0-rc.1) và `0.4.0-alpha.1` đã nằm trong phạm vi phiên bản hỗ trợ (bản chính thức `0.4.0` mới chỉ được đối chiếu tĩnh theo điều kiện phiên bản, chưa thử thực tế). Hãy dùng gói nền tảng đã có [bản sửa lỗi 1099](https://github.com/kunkundi/crossdesk/issues/1099) và phần thích ứng phạm vi DSH 0.4. Nếu sau khi nâng cấp báo không tìm thấy `@deepseek-ai/dsh-mcp-client`, hãy cập nhật plugin và khởi động lại Harness; không cần tự chép phụ thuộc DSH vào profile.
-
-Chọn gói `.tgz` cục bộ trên trang plugin Harness, hoặc chạy trong terminal:
-
-```sh
-dsh plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.12.tgz"
-```
-
-Gói plugin này tự cung cấp công cụ MCP và hình ảnh thanh bên, không cần cài riêng Node.js, CLI native hay điền cấu hình khởi động MCP.
-
-Nếu terminal macOS báo không tìm thấy `dsh`, bạn có thể dùng lệnh kèm ứng dụng:
-
-```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.12.tgz"
-```
-
-Lệnh trên tương ứng vị trí cài mặc định và cấu hình `desktop`. Nếu dùng vị trí hoặc profile tùy chỉnh, thay bằng giá trị của bạn.
-
-### 2. Mở CrossDesk
-
-Khởi động lại Harness, xác nhận CrossDesk (`@chunkdash/crossdesk-mcp`) đã bật trên trang plugin. Sau đó gửi trong cuộc trò chuyện:
-
-> Mở CrossDesk để tôi chọn máy từ xa.
-
-Khi bảng kết nối thiết bị xuất hiện bên phải, tiếp tục [kết nối thiết bị](#quy-trình-kết-nối-của-người-dùng). Bản thân cài plugin không kết nối máy từ xa nào.
-
 <a id="install-codex"></a>
 
 ## Cài trong Codex
 
-### 1. Cài vào thư mục cố định
+### 1. Cài vào thư mục cố định và tự kiểm tra
 
-Cài Node.js 22 trở lên trước. Mở terminal, chạy lệnh theo hệ thống của bạn và thay đường dẫn gói cài.
-
-macOS / Linux：
+Cài Node.js 22 trở lên, rồi chạy các lệnh sau trong thư mục dự án npm mà bạn định giữ lâu dài. macOS, Linux và Windows dùng cùng một tên gói.
 
 ```sh
-mkdir -p "$HOME/crossdesk-mcp"
-cd "$HOME/crossdesk-mcp"
-npm init -y
-npm install "/absolute/path/chunkdash-crossdesk-mcp-0.2.0.tgz"
+npm install @chunkdash/crossdesk-mcp
+npm exec --offline -- crossdesk-mcp doctor --stdio
 ```
 
-Windows PowerShell：
+Qua `optionalDependencies`, npm tự cài CLI native khớp với hệ điều hành, CPU và phiên bản MCP của máy này. Hãy giữ các phụ thuộc tùy chọn. Bạn không cần cài CLI toàn cục hay tải sản phẩm từ GitHub Actions.
 
-```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE/crossdesk-mcp"
-Set-Location "$env:USERPROFILE/crossdesk-mcp"
-npm init -y
-npm install "C:/Downloads/chunkdash-crossdesk-mcp-0.2.0.tgz"
+Nếu chưa có thư mục cài đặt, tạo bằng lệnh dưới đây rồi mới chạy lệnh cài và tự kiểm tra ở trên.
+
+| Hệ thống | Tạo và vào thư mục |
+| --- | --- |
+| macOS / Linux | `mkdir -p "$HOME/crossdesk-mcp" && cd "$HOME/crossdesk-mcp" && npm init -y` |
+| Windows PowerShell | `New-Item -ItemType Directory -Force "$env:USERPROFILE/crossdesk-mcp"`, rồi chạy `Set-Location "$env:USERPROFILE/crossdesk-mcp"` và `npm.cmd init -y` |
+
+`doctor` chỉ kiểm tra máy này. Khi thêm `--stdio`, lệnh còn khởi động một dịch vụ tạm, hoàn tất bắt tay `initialize` và gọi `tools/list`, không cần ID thiết bị hay mật khẩu. Khi thành công, kết quả có các dòng sau; số công cụ có thể thay đổi theo phiên bản.
+
+```text
+[OK] automation_protocol: crossdesk-automation/1
+[OK] stdio initialize, tools/list (31 tools)
 ```
 
-Sau khi cài xong, chạy trong cùng thư mục:
+Nếu cần báo cáo JSON, trên mọi nền tảng đều có thể chạy `node node_modules/@chunkdash/crossdesk-mcp/dist/main.js doctor --json --stdio` trong thư mục cài đặt. Kiểm tra `ok` có là `true` không; kết quả kiểm tra native nằm ở `native.doctor`. Nếu mã thoát là 1, làm theo `fix` của mục thất bại. Kho thông tin xác thực hệ thống không khả dụng chỉ tạo cảnh báo, bạn vẫn nhập mật khẩu thủ công được.
 
-```sh
-node node_modules/@chunkdash/crossdesk-mcp/dist/main.js --help
-```
+<details>
+<summary>Cách tự kiểm tra khi MCP bản cũ chưa có lệnh doctor</summary>
 
-Nếu xuất hiện trợ giúp lệnh thì điểm vào Node chạy được. Hãy giữ thư mục cài; Codex sẽ khởi động CrossDesk từ đây về sau.
+Bản 0.2.0 chưa có lệnh tự kiểm tra của MCP. Nếu `doctor` trả `INVALID_COMMAND` hoặc `doctor --json` trả `INTERNAL_ERROR`, trước hết chạy `npm exec --offline -- crossdesk-mcp --help` để xem danh sách lệnh. Có thể dùng lệnh trong bảng dưới để kiểm tra trực tiếp phụ thuộc native của gói chung bản cũ. Khi thành công, JSON có `"automation_protocol":"crossdesk-automation/1"`.
+
+| Nền tảng của máy này | Lệnh tự kiểm tra native |
+| --- | --- |
+| macOS Apple Silicon | `./node_modules/@chunkdash/crossdesk-cli-darwin-arm64/bin/crossdesk-cli doctor --json` |
+| macOS Intel | `./node_modules/@chunkdash/crossdesk-cli-darwin-x64/bin/crossdesk-cli doctor --json` |
+| Linux arm64 (glibc) | `./node_modules/@chunkdash/crossdesk-cli-linux-arm64/bin/crossdesk-cli doctor --json` |
+| Linux x64 (glibc) | `./node_modules/@chunkdash/crossdesk-cli-linux-x64/bin/crossdesk-cli doctor --json` |
+| Windows x64 (PowerShell) | `.\node_modules\@chunkdash\crossdesk-cli-windows-x64\bin\crossdesk-cli.exe doctor --json` |
+
+</details>
 
 ### 2. Thêm cấu hình MCP
 
@@ -152,6 +106,64 @@ Khởi động lại Codex, gửi trong cuộc trò chuyện:
 Sau khi bảng kết nối xuất hiện bên phải, cấp quyền theo các bước dưới. Lần cài đầu không có thiết bị đã lưu là bình thường.
 
 **Nếu dùng Codex CLI**, đổi `--browser-launch=host` trong cấu hình thành `--browser-launch=system`, hình ảnh sẽ hiện trong trình duyệt hệ thống cục bộ. Terminal không có đồ họa xem [cấu hình hiển thị](DEVELOPMENT.md#chính-sách-bảng-điều-khiển).
+
+<a id="install-package"></a>
+
+## Gói cài theo nền tảng (DSH hoặc triển khai ngoại tuyến)
+
+DSH bản máy tính dùng gói plugin kèm sẵn chương trình native trong bảng sau. Codex cũng dùng được gói này khi không lấy được phụ thuộc nền tảng từ npm: chạy `npm install "/absolute/path/chunkdash-crossdesk-mcp-1.7.14.tgz"` trong thư mục cố định, rồi tự kiểm tra và đăng ký theo [hướng dẫn cài Codex](#install-codex). Thay đường dẫn và số phiên bản bằng tệp thực tế. Khi hoàn toàn ngoại tuyến, cần lưu sẵn các phụ thuộc npm khác vào bộ nhớ đệm.
+
+1. Đăng nhập GitHub, mở [trang biên dịch CrossDesk](https://github.com/kunkundi/crossdesk/actions/workflows/build-cli.yml).
+2. Chọn một lần chạy thành công, tải tệp đúng máy của bạn trong vùng **Artifacts** trên trang.
+3. Giải nén `.zip` đã tải, lấy gói `.tgz` bên trong, ví dụ `chunkdash-crossdesk-mcp-1.7.14.tgz`. Giữ `.tgz` để dùng trực tiếp khi cài.
+
+GitHub yêu cầu đăng nhập mới tải được sản phẩm biên dịch; xem [tải sản phẩm biên dịch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+
+| Máy chạy Codex / DSH | Tên sản phẩm tải xuống |
+| --- | --- |
+| Apple Silicon Mac (chip dòng M) | `crossdesk-mcp-darwin-arm64` |
+| Intel Mac | `crossdesk-mcp-darwin-x64` |
+| Linux x64（glibc） | `crossdesk-mcp-linux-x64` |
+| Linux arm64（glibc） | `crossdesk-mcp-linux-arm64` |
+| Windows x64 | `crossdesk-mcp-win32-x64` |
+
+Mac xem chip trong “About This Mac”; Windows xem loại hệ thống trong “Settings → System → About”; Linux có thể chạy `uname -m` để xem kiến trúc, `x86_64` tương ứng x64, `aarch64` tương ứng arm64.
+
+Tên `.tgz` sau giải nén giống nhau giữa các nền tảng, hãy phân biệt bằng tên sản phẩm khi tải. Nếu một lần chạy không có sản phẩm tương ứng trong bảng, chọn lần khác có cung cấp; cũng có thể tự biên dịch theo [hướng dẫn mã nguồn](DEVELOPMENT.md#chạy-từ-mã-nguồn).
+
+**Mọi `/absolute/path/...` ở dưới cần thay bằng đường dẫn đầy đủ trên máy bạn**, số phiên bản cũng nên khớp tệp tải thực tế. Giữ dấu nháy nếu đường dẫn có dấu cách.
+
+<a id="install-dsh"></a>
+
+## Cài trong DeepSeek Harness
+
+### 1. Cài plugin
+
+DSH 0.3.x (từ 0.3.0-rc.1) và `0.4.0-alpha.1` đã nằm trong phạm vi phiên bản hỗ trợ (bản chính thức `0.4.0` mới chỉ được đối chiếu tĩnh theo điều kiện phiên bản, chưa thử thực tế). Hãy dùng gói nền tảng đã có [bản sửa lỗi 1099](https://github.com/kunkundi/crossdesk/issues/1099) và phần thích ứng phạm vi DSH 0.4. Nếu sau khi nâng cấp báo không tìm thấy `@deepseek-ai/dsh-mcp-client`, hãy cập nhật plugin và khởi động lại Harness; không cần tự chép phụ thuộc DSH vào profile.
+
+Chọn gói `.tgz` cục bộ trên trang plugin Harness, hoặc chạy trong terminal:
+
+```sh
+dsh plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.14.tgz"
+```
+
+Gói plugin này tự cung cấp công cụ MCP và hình ảnh thanh bên, không cần cài riêng Node.js, CLI native hay điền cấu hình khởi động MCP.
+
+Nếu terminal macOS báo không tìm thấy `dsh`, bạn có thể dùng lệnh kèm ứng dụng:
+
+```sh
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/absolute/path/chunkdash-crossdesk-mcp-1.7.14.tgz"
+```
+
+Lệnh trên tương ứng vị trí cài mặc định và cấu hình `desktop`. Nếu dùng vị trí hoặc profile tùy chỉnh, thay bằng giá trị của bạn.
+
+### 2. Mở CrossDesk
+
+Khởi động lại Harness, xác nhận CrossDesk (`@chunkdash/crossdesk-mcp`) đã bật trên trang plugin. Sau đó gửi trong cuộc trò chuyện:
+
+> Mở CrossDesk để tôi chọn máy từ xa.
+
+Khi bảng kết nối thiết bị xuất hiện bên phải, tiếp tục [kết nối thiết bị](#quy-trình-kết-nối-của-người-dùng). Bản thân cài plugin không kết nối máy từ xa nào.
 
 ## Quy trình kết nối của người dùng
 
@@ -221,7 +233,7 @@ Kết thúc nhiệm vụ đang chạy và ngắt kết nối từ xa trước kh
 dsh plugin --profile desktop remove @chunkdash/crossdesk-mcp
 ```
 
-**Codex:** chạy `npm install "/absolute/path/goi-cai-dat-moi.tgz"` trong thư mục cài `crossdesk-mcp` cũ rồi khởi động lại Codex. Khi tắt, đổi `enabled` thành `false` trong cấu hình; khi gỡ, bỏ phần cấu hình tương ứng và chạy `npm uninstall @chunkdash/crossdesk-mcp` tại thư mục cài.
+**Codex:** chạy `npm install @chunkdash/crossdesk-mcp@latest` trong thư mục cài đặt cũ. Nếu dùng gói theo nền tảng, cài `.tgz` bản mới thay thế. Tự kiểm tra đạt rồi khởi động lại Codex. Khi tắt, đổi `enabled` thành `false` trong cấu hình; khi gỡ, bỏ phần cấu hình tương ứng và chạy `npm uninstall @chunkdash/crossdesk-mcp` tại thư mục cài.
 
 Gỡ cài đặt không xóa cấu hình thiết bị và thông tin xác thực hệ thống đã lưu trên máy.
 
@@ -234,19 +246,22 @@ Gỡ cài đặt không xóa cấu hình thiết bị và thông tin xác thực
 | Không tìm thấy tệp tải hoặc nút tải | Đăng nhập GitHub, xác nhận Artifacts của lần chạy đã chọn có tệp `crossdesk-mcp-...` đúng nền tảng; nếu sản phẩm hết hạn, chọn lần chạy khác khả dụng |
 | DSH báo không tìm thấy `dsh` | Cài qua trang plugin; macOS cũng có thể dùng lệnh đầy đủ trong ứng dụng ở trên |
 | Không có công cụ CrossDesk sau khi cài DSH | Xác nhận plugin đã bật và khởi động lại Harness; xem lỗi trên trang plugin. Nếu báo thiếu chương trình native, cài lại gói đúng nền tảng |
-| Codex không có công cụ CrossDesk | Kiểm tra phiên bản Node và hai đường dẫn đầy đủ trong cấu hình, chạy `--help` trước rồi khởi động lại Codex. Nếu có Codex CLI, có thể xem bằng `codex mcp list` |
+| Codex không có công cụ CrossDesk | Kiểm tra phiên bản Node và hai đường dẫn đầy đủ trong cấu hình, chạy `npm exec --offline -- crossdesk-mcp doctor --stdio` trong thư mục cài đặt rồi khởi động lại Codex. Nếu có Codex CLI, có thể xem cấu hình bằng `codex mcp list` |
 | Có công cụ nhưng không có hình bên phải | Xác nhận dùng bản máy tính; Codex giữ hai tham số hiển thị ở trên. Nhờ Agent “mở lại hình ảnh kết nối CrossDesk hiện tại” |
 | Trang mở nhưng không kết nối được thiết bị | Xác nhận máy từ xa trực tuyến, ID và mật khẩu truy cập đúng; nếu tự triển khai máy chủ, kiểm tra “Cài đặt nâng cao” trong bảng |
 | Đã kết nối nhưng đen màn hình hoặc không thao tác được | Kiểm tra quyền ghi màn hình, trợ năng... của CrossDesk từ xa; nếu chỉ có quyền xem, kết nối lại và cấp quyền thao tác |
 | Kết nối được nhưng một tính năng báo không hỗ trợ | Kiểm tra phiên bản ứng dụng từ xa, cập nhật bản tương thích theo lời nhắc; thao tác cửa sổ/ứng dụng còn tùy hệ thống và hỗ trợ ứng dụng từ xa |
-| Không lưu được mật khẩu | Kiểm tra kho thông tin xác thực cục bộ khả dụng; hoặc bỏ “Nhớ mật khẩu”, nhập thủ công trong bảng mỗi lần kết nối |
+| Không lưu được mật khẩu | Mở khóa kho thông tin xác thực hệ thống, hoặc bỏ “Nhớ mật khẩu” và nhập thủ công trong bảng. Môi trường không có desktop có thể cấu hình [biến môi trường chứa mật khẩu](DEVELOPMENT.md#cấu-hình-không-bảng-và-thông-tin-xác-thực) trong `crossdesk-mcp setup` |
 | Hình ảnh giật | Nhờ Agent giảm độ phân giải hoặc chất lượng xem trước, kiểm tra mạng hai bên. Tốc độ khung hình và tốc độ quyết định Agent là hai chỉ số khác nhau |
 | Không có âm thanh | Nhấn “Phát âm thanh” trong bảng, xác nhận máy từ xa cho ghi âm thanh máy tính |
 | Máy từ xa khóa màn hình | Nhập mật khẩu khóa hệ thống theo lời nhắc mở khóa; nhập riêng với mật khẩu truy cập CrossDesk |
 | Báo kết nối hoặc điểm vào trang hết hạn | Nhờ Agent mở lại hình ảnh kết nối hiện tại, không cần tạo lại kết nối từ xa |
 | Báo `DEVICE_BUSY` | Ngắt kết nối của Agent hoặc tiến trình MCP khác với cùng thiết bị trước |
 | Báo `serverName ... already in use` | Kiểm tra cài đặt/cấu hình dịch vụ CrossDesk trùng, chỉ bật một phiên bản |
-| Báo `NATIVE_PACKAGE_MISSING` hoặc `NATIVE_PROTOCOL_MISMATCH` | Cài lại gói đầy đủ đúng nền tảng trong bảng; chạy nguồn thì kiểm tra [cấu hình chương trình native](DEVELOPMENT.md#chạy-từ-mã-nguồn) |
+| Báo `NATIVE_PACKAGE_MISSING` | Trong thư mục cài đặt cũ, chạy `npm install --include=optional @chunkdash/crossdesk-mcp` hoặc lệnh `npm install` có nền tảng và phiên bản nêu trong lỗi. `--no-optional`, `--omit=optional` hay tải thất bại đều có thể gây thiếu gói. Cài xong chạy lại `doctor --stdio` |
+| Báo `NATIVE_VERSION_MISMATCH` hoặc `NATIVE_PROTOCOL_MISMATCH` | Cài phiên bản khớp theo thông báo. Nếu đã đặt `--native-binary` hoặc `CROSSDESK_NATIVE_BINARY`, kiểm tra tệp đó hoặc bỏ cấu hình ghi đè |
+| Báo `GLIBC_REQUIRED` hoặc `GLIBC_TOO_OLD` | Chuyển sang hệ Linux dùng glibc đạt phiên bản nêu trong thông báo. Alpine / musl cần tự biên dịch chương trình native tương thích |
+| Báo `CONFIG_DIR_NOT_WRITABLE` | Dùng `--config-dir` hoặc `CROSSDESK_MCP_CONFIG_DIR` để chỉ một thư mục riêng mà người dùng hiện tại ghi được |
 | Vì sao không tự kết nối lại | Bật “Tự khôi phục khi mất kết nối” theo nhu cầu trong **Chi tiết phiên**; cần quyền tự kết nối đã lưu và thông tin xác thực khả dụng, chủ động ngắt không kích hoạt khôi phục |
 
 ### Lỗi kết nối ở bước đăng ký

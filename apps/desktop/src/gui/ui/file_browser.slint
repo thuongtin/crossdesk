@@ -377,7 +377,7 @@ component BrowserPane inherits PostcardCard {
                     background: Palette.field; border-radius: Radius.control;
                     VerticalLayout {
                         padding: Space.sm; spacing: Space.xs;
-                        Text { text: GalleryStrings.texts[449] + root.drag-count + GalleryStrings.texts[450]; color: Palette.accent; font-size: Type.body; font-weight: 600; horizontal-alignment: center; }
+                        Text { text: GalleryStrings.texts[442] + root.drag-count + GalleryStrings.texts[443]; color: Palette.accent; font-size: Type.body; font-weight: 600; horizontal-alignment: center; }
                         Text { text: root.path; color: Palette.text; font-size: Type.small; overflow: elide; horizontal-alignment: center; }
                     }
                 }
@@ -736,7 +736,7 @@ export component FileBrowserWindow inherits Window {
                                         : root.notice-error ? root.notice
                                         : root.waiting-for-controller && root.selected-count == 0 ? root.waiting-status
                                         : root.remote-error != "" && root.selected-count == 0 ? root.remote-error
-                                        : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[448] + (root.source-remote ? GalleryStrings.texts[451] : GalleryStrings.texts[452]))
+                                        : root.selected-count > 0 ? (GalleryStrings.texts[156] + root.selected-count + GalleryStrings.texts[441] + (root.source-remote ? GalleryStrings.texts[444] : GalleryStrings.texts[445]))
                                         : root.notice-visible ? root.notice
                                         : (GalleryStrings.texts[411]);
                                     color: root.notice-error && !root.drag-active && !root.path-pending ? Palette.danger
@@ -865,7 +865,7 @@ export component FileBrowserWindow inherits Window {
                                                     y: (parent.height - self.height) / 2; width: parent.width; height: 26px;
                                                     icon: task.expanded ? FontAwesomeIcons.angle-up : FontAwesomeIcons.angle-down;
                                                     icon-size: Type.body; label-padding: Space.xs; quiet: true;
-                                                    text: task.expanded ? GalleryStrings.texts[456] : GalleryStrings.texts[455];
+                                                    text: task.expanded ? GalleryStrings.texts[449] : GalleryStrings.texts[448];
                                                     text-size: Type.small; accessible-label: self.text + " " + task.name;
                                                     clicked => { root.toggle-task(task.id); }
                                                 }
