@@ -1,63 +1,63 @@
 {
-  "latest_version": "1.7.14-1-20261228",
-  "version": "1.7.14-1-20261228",
-  "releaseDate": "2026-12-28",
-  "patch": 1,
-  "releaseName": "CrossDesk v1.7.14-1-20261228",
-  "releaseNotes": "## Downloads\n\n- macOS 13 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`). It includes the CrossDesk virtual microphone.\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match) and prepares the virtual display driver (Virtual Display Driver, which replaces the Amyuni driver) and VB-Audio's VB-CABLE.\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.14-1-20261228.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Android 8.0 or later, arm64-v8a: APK signed with this fork's own key (`.apk`). It uses the fork's server by default. Android cannot install it over the official CrossDesk APK, which has another signature: uninstall that app first, which removes its saved connections.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 or later: the in-app updater offers this release. The updater does not need the signaling server, so it also works while the app shows \"Disconnected from server\".\n- macOS: the installed version performs the update. Updating from v1.7.10-3 or later never asks for an administrator password. Updating from an older version still runs that version's updater, so the notes of v1.7.10-3 apply (it may ask once for an administrator password).\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once.\n- Update both the controlling computer and the remote computer to get all the fixes below.\n- Resumable update downloads work when you update from v1.7.13-3. Older versions still download the way they did.\n- From v1.7.13-2 or earlier, the notes of v1.7.13-3 also apply (upstream CrossDesk 1.7.13-3 and 1.7.13-4: Linux login screen, picture preference, steadier video). From v1.7.13-1 or earlier, so do those of v1.7.13-2 (upstream CrossDesk 1.7.13-2: display changes, window dragging and clipboard files on Windows, clearer video). From v1.7.12-2 or earlier, so do those of v1.7.13-1 (upstream CrossDesk 1.7.13: key mapping between Mac and Windows or Linux, video that adjusts itself to the network, macOS 13), and of the earlier releases.\n\n## Changes\n\nThis release brings in upstream CrossDesk 1.7.14: file transfers without a remote session, a remote screen that follows the size of your window, remote restart and shutdown, display tabs you can drag out, shortcuts you can change, and Arabic.\n\n### New\n\n- Files only: open a file transfer window from a device card without starting remote control. Transfers show their speed, the time left and how many files are queued. Closing the window disconnects and cancels what is still running, and CrossDesk asks first.\n- Match window: the remote computer changes its resolution to fit your session window, so the picture is sharp without black bars. It is on by default on the desktop app and off on phones and tablets; the switch is below the resolution selector. It replaces Match my screen of this fork.\n- Remote scaling: change the display scaling (DPI) of the remote computer from the session. CrossDesk remembers it for each device and display.\n- Power management: restart or shut down a remote computer from the menu of its device card. Turn on Allow remote shutdown and restart on that computer first; it needs the permanent connection password. Wake is now in the same menu.\n- Display tabs: drag a tab out of the session window to open that display in its own window, for example on a second monitor, and drag it back to dock it.\n- Shortcuts: Settings has a Shortcuts tab where you can change the desktop shortcuts, including the one that turns off the privacy screen.\n- Cursor: choose the local cursor, the remote cursor or no cursor for each device, with a shortcut to switch.\n- Sound: system audio is captured and played in stereo. When you share your microphone, the remote computer can use it as its default input and switches back afterwards.\n- Arabic is a new interface language.\n\n### Windows\n\n- Virtual displays now use Virtual Display Driver instead of the old Amyuni driver, for the privacy screen and for Match window. The installer sets it up.\n- Fixed pasting files into remote apps, remote input to windows that run as administrator, Caps Lock changing when the focus moved, and simulated keystrokes being blocked while the privacy screen was on.\n\n### macOS\n\n- Image files copied in Finder arrive as the original files. Fixed a crash when CrossDesk asked for the text focus, clicks at the top edge in full screen, and windows losing their maximized size after full screen.\n\n### Linux\n\n- X11: Match window, and a privacy screen that turns the physical displays off. Both need the EVDI kernel module (the package `evdi-dkms`).\n- The session stays connected while you sign in on the X11 login screen. Video uses VA-API hardware acceleration where it is available.\n\n### Android\n\n- Clipboard sync is on by default: text you copied is sent when you return to the session, and text copied on the remote computer replaces your clipboard. Turn it off in the settings if you do not want that.\n- The keyboard can open by itself when you tap a remote text field, the picture can use the area around the camera cutout, and full screen captures an external mouse.\n\n### Known limits\n\n- If an older version of this fork stopped in the middle of a session with Match my screen on, the remote display may still have the changed resolution. This version does not restore it: set it back once in the display settings of that computer.\n- Waking a computer through another computer works between desktop apps of this fork. The wake relay of the upstream mobile apps is not supported by them.\n\n### CrossDesk Postcard\n\n- The Postcard light look, English as the default language and the Vietnamese translation stay. The new windows follow the same look, and every new text is translated into Vietnamese.\n",
-  "tagName": "v1.7.14-1-20261228",
+  "latest_version": "1.7.14-2-20261229",
+  "version": "1.7.14-2-20261229",
+  "releaseDate": "2026-12-29",
+  "patch": 2,
+  "releaseName": "CrossDesk v1.7.14-2-20261229",
+  "releaseNotes": "## Downloads\n\n- macOS 13 or later, Apple Silicon: signed, notarized and stapled Developer ID installer (`.pkg`). It includes the CrossDesk virtual microphone.\n- Windows 10/11, x64: unsigned NSIS installer (`.exe`) with optional NVIDIA CUDA support; installation is manual. The installer shows its pages in your Windows display language (English when there is no match) and prepares the virtual display driver (Virtual Display Driver, which replaces the Amyuni driver) and VB-Audio's VB-CABLE.\n- Linux x64: two `.deb` packages for Debian/Ubuntu amd64, built on Ubuntu 20.04 (glibc 2.31 or later):\n  - `crossdesk-linux-amd64-v1.7.14-2-20261229.deb`: the standard package, uses the existing desktop session.\n  - the `virtual-desktop-xfce` package: the same app, and APT also installs Xvfb, Xfce and the D-Bus session tools for hosts without a desktop.\n\n  Install only one of the two with `sudo apt install ./<package>.deb`.\n- Android 8.0 or later, arm64-v8a: APK signed with this fork's own key (`.apk`). It uses the fork's server by default. Android cannot install it over the official CrossDesk APK, which has another signature: uninstall that app first, which removes its saved connections.\n- Verify the downloads with `SHA256SUMS.txt`.\n\n## Upgrading\n\n- From v1.7.7-3 or later: the in-app updater offers this release. The updater does not need the signaling server, so it also works while the app shows \"Disconnected from server\".\n- macOS: the installed version performs the update. Updating from v1.7.10-3 or later never asks for an administrator password. Updating from an older version still runs that version's updater, so the notes of v1.7.10-3 apply (it may ask once for an administrator password).\n- From v1.7.7-1 or v1.7.7-2: those versions only trust the old feed key, so install this release by hand once.\n- Update both the controlling computer and the remote computer to get all the fixes below.\n- Match window is now off by default. If you used it with v1.7.14-1 without touching the switch, turn it on once with the switch below the resolution selector; CrossDesk then remembers it for that device and display.\n- From v1.7.13-3 or earlier, the notes of v1.7.14-1 also apply (upstream CrossDesk 1.7.14: files only, Match window, remote restart and shutdown, display tabs, shortcuts, Arabic).\n- Resumable update downloads work when you update from v1.7.13-3. Older versions still download the way they did.\n- From v1.7.13-2 or earlier, the notes of v1.7.13-3 also apply (upstream CrossDesk 1.7.13-3 and 1.7.13-4: Linux login screen, picture preference, steadier video). From v1.7.13-1 or earlier, so do those of v1.7.13-2 (upstream CrossDesk 1.7.13-2: display changes, window dragging and clipboard files on Windows, clearer video). From v1.7.12-2 or earlier, so do those of v1.7.13-1 (upstream CrossDesk 1.7.13: key mapping between Mac and Windows or Linux, video that adjusts itself to the network, macOS 13), and of the earlier releases.\n\n## Changes\n\nThis release brings in upstream CrossDesk 1.7.14-1, a small update after 1.7.14 about window matching and mouse capture.\n\n### Desktop\n\n- Match window is off by default, so connecting no longer changes the resolution of the remote computer unless you ask for it. The switch is below the resolution selector, and your choice is remembered for each device and display.\n\n### Windows\n\n- Matching the window no longer installs or changes a display driver during a session, so the remote computer does not show an administrator prompt that nobody is there to answer. If the virtual display driver is not ready, CrossDesk uses the resolutions that the physical display supports.\n\n### Android\n\n- Automatic mouse capture in full screen is now optional and off by default. Turn it on in the settings, under Mouse control. Ctrl+Alt+Enter still captures and releases an external mouse at any time.\n\n### CrossDesk Postcard\n\n- The Postcard light look, English as the default language and the Vietnamese translation stay. Every new text is translated into Vietnamese.\n",
+  "tagName": "v1.7.14-2-20261229",
   "downloads": {
     "macos-arm64": {
-      "version": "1.7.14-1-20261228",
-      "releaseDate": "2026-12-28",
-      "filename": "crossdesk-macos-arm64-v1.7.14-1-20261228.pkg",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-macos-arm64-v1.7.14-1-20261228.pkg",
+      "version": "1.7.14-2-20261229",
+      "releaseDate": "2026-12-29",
+      "filename": "crossdesk-macos-arm64-v1.7.14-2-20261229.pkg",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-macos-arm64-v1.7.14-2-20261229.pkg",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.14-1-20261228.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"0ffc5811f6ba95c5db8a64c3361a78ee1ff9210461bb90dee2208a014868279c\",\"size\":30453435,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-macos-arm64-v1.7.14-1-20261228.pkg\",\"version\":\"1.7.14-1-20261228\"}",
-        "signature": "583259bf0db4259cb3b5639258536f7812227b8ceec7a251790b691eefc9a4ed2e9ee11df3403aa1ae70cbcb03426f0f60ed921204e7a21bf146a383d210200f"
+        "payload": "{\"filename\":\"crossdesk-macos-arm64-v1.7.14-2-20261229.pkg\",\"platform\":\"macos-arm64\",\"schema\":1,\"sha256\":\"837c61b9918655853d57903857424ce3439b1f63556db35f5e878d785d3ec6e2\",\"size\":30453847,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-macos-arm64-v1.7.14-2-20261229.pkg\",\"version\":\"1.7.14-2-20261229\"}",
+        "signature": "a1fc121b1dd0c9651a9f46a5f96bc6af3a09c0461c59f8362bf176670e02293247c551d848155c042c1a7d4800002c007279e750a34c033b17f42d5ceff6c30d"
       }
     },
     "windows-x64": {
-      "version": "1.7.14-1-20261228",
-      "releaseDate": "2026-12-28",
-      "filename": "crossdesk-win-x64-v1.7.14-1-20261228.exe",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-win-x64-v1.7.14-1-20261228.exe",
+      "version": "1.7.14-2-20261229",
+      "releaseDate": "2026-12-29",
+      "filename": "crossdesk-win-x64-v1.7.14-2-20261229.exe",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-win-x64-v1.7.14-2-20261229.exe",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.14-1-20261228.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"4a9834e151731447000ab9cf1c51cc12360c55cd5254fec3c46e47cc4868e799\",\"size\":23884633,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-win-x64-v1.7.14-1-20261228.exe\",\"version\":\"1.7.14-1-20261228\"}",
-        "signature": "66eace2ac1626e4e8d0f57c4413ad10efc2e2ad9a245298016d4707523d33eabda23cd82a2b886e6c0d5a6abd6ffd54fa8b566b40855ed7033de958387e88804"
+        "payload": "{\"filename\":\"crossdesk-win-x64-v1.7.14-2-20261229.exe\",\"platform\":\"windows-x64\",\"schema\":1,\"sha256\":\"9ba875126d4f50f268a6ebe98a73886596c9f1de0444adefda969bb5a1c491d3\",\"size\":23888374,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-win-x64-v1.7.14-2-20261229.exe\",\"version\":\"1.7.14-2-20261229\"}",
+        "signature": "d7b65460ec76900cf7c09a91cca290f10b50f19eb1ee13ebb525b4747ca89eba5202472860db9fcb67aa85a332d383d22f8840aff363a2ed723ba03f2efeb000"
       }
     },
     "linux-amd64": {
-      "version": "1.7.14-1-20261228",
-      "releaseDate": "2026-12-28",
-      "filename": "crossdesk-linux-amd64-v1.7.14-1-20261228.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-linux-amd64-v1.7.14-1-20261228.deb",
+      "version": "1.7.14-2-20261229",
+      "releaseDate": "2026-12-29",
+      "filename": "crossdesk-linux-amd64-v1.7.14-2-20261229.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-linux-amd64-v1.7.14-2-20261229.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.14-1-20261228.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"754b72edf64fef0f423c06bb444173473d64396fb3485e2f06364272f4c3ace5\",\"size\":25971828,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-linux-amd64-v1.7.14-1-20261228.deb\",\"version\":\"1.7.14-1-20261228\"}",
-        "signature": "6773e8234ee308d1f4645fa194d64523160b20522cfde446cc45562da541c659e48ef5d890735d488bcc20caada63376decc84dc6051b903a628913c7544c506"
+        "payload": "{\"filename\":\"crossdesk-linux-amd64-v1.7.14-2-20261229.deb\",\"platform\":\"linux-amd64\",\"schema\":1,\"sha256\":\"e5471ac6ce50d165b96a470bcf95151d8f11ca6eeb525b3b4fd2445dbc2043df\",\"size\":25968800,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-linux-amd64-v1.7.14-2-20261229.deb\",\"version\":\"1.7.14-2-20261229\"}",
+        "signature": "c03736094de08a5e525f07a1acd5d09caa7e385351f2306a85e0b61cd41661dbdeadad57951c1b589814fda1437d3ccbda62b34db3aa33d74c8552aa407b270d"
       }
     },
     "linux-amd64-virtual-desktop-xfce": {
-      "version": "1.7.14-1-20261228",
-      "releaseDate": "2026-12-28",
-      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-1-20261228.deb",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-1-20261228.deb",
+      "version": "1.7.14-2-20261229",
+      "releaseDate": "2026-12-29",
+      "filename": "crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-2-20261229.deb",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-2-20261229.deb",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-1-20261228.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"6802ad3249e7b2d9fb926b77f026f042fe7132b293c9a769563caeb9d0293b93\",\"size\":25971884,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-1-20261228.deb\",\"version\":\"1.7.14-1-20261228\"}",
-        "signature": "0dca225ca821b21e668b83453d76b15c8c095d782409c90935c5a0f6e07b5bd17376beb5ab10d891a193b09787ae848f97b83124d0fc8901aa2b1577e4e76904"
+        "payload": "{\"filename\":\"crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-2-20261229.deb\",\"platform\":\"linux-amd64-virtual-desktop-xfce\",\"schema\":1,\"sha256\":\"c5714248eaa72cf2d591e72fb7732fb89f4dae05057af98825010d38ff4ebbca\",\"size\":25968860,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-virtual-desktop-xfce-linux-amd64-v1.7.14-2-20261229.deb\",\"version\":\"1.7.14-2-20261229\"}",
+        "signature": "d184bde90687759dc7fb33a087b61e05c21356f4ba050bfc059a32c0867c3a0d27f95b41c517082424a7550a0bb6f45ee368745e00ed32904d1981da2013e305"
       }
     },
     "android-arm64": {
-      "version": "1.7.14-1-20261228",
-      "releaseDate": "2026-12-28",
-      "filename": "crossdesk-android-arm64-v1.7.14-1-20261228.apk",
-      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-android-arm64-v1.7.14-1-20261228.apk",
+      "version": "1.7.14-2-20261229",
+      "releaseDate": "2026-12-29",
+      "filename": "crossdesk-android-arm64-v1.7.14-2-20261229.apk",
+      "url": "https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-android-arm64-v1.7.14-2-20261229.apk",
       "update": {
-        "payload": "{\"filename\":\"crossdesk-android-arm64-v1.7.14-1-20261228.apk\",\"platform\":\"android-arm64\",\"schema\":1,\"sha256\":\"f96628464e1cbda93c4b0001642eaafca058f9de7e849f6d17d6d959bab42294\",\"size\":30662932,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-1-20261228/crossdesk-android-arm64-v1.7.14-1-20261228.apk\",\"version\":\"1.7.14-1-20261228\"}",
-        "signature": "25e7de725dbe78922339ac79e9d08ca02283decba7c173b80f67369c53bb818a07b691135f026690284d15720c1f3fe9911eea247504179a1b3fe20197a5e90c"
+        "payload": "{\"filename\":\"crossdesk-android-arm64-v1.7.14-2-20261229.apk\",\"platform\":\"android-arm64\",\"schema\":1,\"sha256\":\"2f41453f073adcd389f7a07d2779e0dbec349cc5526a4bc0c67818651d8fb75e\",\"size\":30667028,\"url\":\"https://github.com/thuongtin/crossdesk/releases/download/v1.7.14-2-20261229/crossdesk-android-arm64-v1.7.14-2-20261229.apk\",\"version\":\"1.7.14-2-20261229\"}",
+        "signature": "93acb57c744803bb76c7b2eb0dd68647dcb298e73b4a0bfa0af6b41fbe00432e0dbd6db7d54752f88d93e538a080b06adc1f9c926ffb17ded7590b7f7e28c509"
       },
-      "size": 30662932,
-      "sha256": "f96628464e1cbda93c4b0001642eaafca058f9de7e849f6d17d6d959bab42294"
+      "size": 30667028,
+      "sha256": "2f41453f073adcd389f7a07d2779e0dbec349cc5526a4bc0c67818651d8fb75e"
     }
   }
 }
