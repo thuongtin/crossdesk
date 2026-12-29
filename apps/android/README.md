@@ -36,9 +36,10 @@ Tính năng này chỉ thay các sự kiện phím vật lý mà ứng dụng th
 
 ## Chuột ngoài
 
-Khi điều khiển từ xa toàn màn hình, đưa chuột ngoài vào hình ảnh từ xa thì CrossDesk tự bắt chuột, hiện con trỏ của máy tính và tạm ẩn bảng chuột ảo. Lúc này bạn có thể đưa chuột thẳng lên mép trên để nhấn nút đóng, hoặc xuống mép dưới để dùng thanh tác vụ. Chế độ desktop thông thường không yêu cầu máy được điều khiển hỗ trợ nhập chuột tương đối.
+Ở chế độ desktop thông thường, CrossDesk mặc định giữ nguyên tốc độ và gia tốc chuột của Android. Khi toàn màn hình, đưa chuột ngoài vào hình ảnh từ xa rồi nhấn **Ctrl+Alt+Enter** để bắt chuột thủ công. Khi đã bắt chuột, bạn dễ nhấn nút đóng ở mép trên và thanh tác vụ ở mép dưới hơn, nhưng tốc độ con trỏ có thể thay đổi và bảng chuột ảo tạm ẩn. Nhấn phím tắt lần nữa hoặc dùng cử chỉ quay lại của hệ thống để nhả chuột; sau đó nhấp vào hình ảnh vẫn dùng con trỏ của hệ thống.
 
-Nhấn bóng nổi để mở menu của máy này. Nhấn **Ctrl+Alt+Enter** hoặc dùng cử chỉ quay lại của hệ thống để nhả chuột. Muốn bắt lại, nhấn phím tắt lần nữa, hoặc nhấp vào hình ảnh từ xa rồi di chuyển chuột. Ở chế độ desktop thông thường, cú nhấp này vẫn được gửi tới máy tính như bình thường. Khi chia màn hình, hình trong hình, chỉ xem hoặc hệ thống không cho bắt chuột, con trỏ của Android vẫn được dùng.
+
+Nếu muốn bắt chuột ngay khi đưa chuột vào hình ảnh, bật **Tự động giữ chuột ở chế độ toàn màn hình** trong **Cài đặt → Điều khiển chuột**. Khi bật, sau khi nhả chuột mà bạn nhấp vào hình ảnh từ xa rồi di chuyển, chuột được bắt lại. Cú nhấp này vẫn được gửi tới máy tính. Tùy chọn này có thể đặt riêng cho từng thiết bị và không ảnh hưởng chế độ chơi game. Khi chia màn hình, hình trong hình, chỉ xem hoặc hệ thống không cho bắt chuột, con trỏ của Android vẫn được dùng.
 
 ## Chế độ chơi game
 

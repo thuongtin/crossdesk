@@ -3883,7 +3883,7 @@ export component MainWindow inherits Window {
                         // Nêu đúng tên các mục khóa theo phiên (không phải mọi mục xám, ví dụ
                         // LAN listener xám vì direct IP đang tắt), kèm lý do và cách đổi.
                         if root.settings-session-active: Text {
-                            text: GalleryStrings.texts[453]; wrap: word-wrap;
+                            text: GalleryStrings.texts[446]; wrap: word-wrap;
                             font-size: Type.body; color: Palette.icon-muted;
                         }
                         SettingsGroup {
@@ -4249,7 +4249,7 @@ export component MainWindow inherits Window {
                         // Auto Start đang tắt và bật nó sẽ ngắt phiên: thay dòng mô tả bằng lý do khóa.
                         if root.service-autostart-hint != "" || (root.autostart-handover && !root.autostart-enabled): Text {
                             text: root.autostart-handover && !root.autostart-enabled
-                                ? GalleryStrings.texts[454] : root.service-autostart-hint;
+                                ? GalleryStrings.texts[447] : root.service-autostart-hint;
                             wrap: word-wrap; font-size: Type.control;
                             color: root.autostart-handover && !root.autostart-enabled
                                 ? Palette.warning-text : Palette.text-muted;

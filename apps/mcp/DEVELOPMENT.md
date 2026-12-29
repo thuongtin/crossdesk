@@ -33,7 +33,7 @@ Môi trường biên dịch đầy đủ xem [hướng dẫn biên dịch nguồ
 Ví dụ, sau khi biên dịch Release macOS arm64, bạn có thể kiểm trước:
 
 ```sh
-/absolute/path/crossdesk/build/macosx/arm64/release/crossdesk-cli doctor --json
+node dist/main.js doctor --json --stdio --native-binary /absolute/path/crossdesk/build/macosx/arm64/release/crossdesk-cli
 ```
 
 Windows, Linux, x64 hoặc bản Debug dùng đường dẫn sản phẩm thực tế tương ứng. `--native-binary` bắt buộc trỏ tới tệp thực thi, không nhận lệnh shell; bạn cũng có thể dùng `CROSSDESK_NATIVE_BINARY`. Chương trình native cần cung cấp các giao thức automation, terminal và video mà MCP yêu cầu. Chỉ chạy được CLI tương tác không có nghĩa phiên bản tương thích.
@@ -95,37 +95,15 @@ Dòng 0.2 của DSH (từ 0.2.2-rc.1) , dòng 0.3 (từ 0.3.0-rc.1) và 0.4.0-al
 
 ## Gói chung và phụ thuộc native
 
-Tải/cài gói nền tảng xem [hướng dẫn cài đặt](README.md#install-package). Nếu dùng gói chung không chứa chương trình native, như `chunkdash-crossdesk-mcp-0.2.0.tgz`, hãy cài ở thư mục cố định. Bạn có thể tìm sản phẩm `mcp-package` trong lần chạy [Build MCP](https://github.com/kunkundi/crossdesk/actions/workflows/build-mcp.yml) thành công. Tệp tải từ Actions là ZIP bọc ngoài; giải nén trước rồi đưa `.tgz` bên trong cho npm, không đưa ZIP trực tiếp. Nếu chưa có gói cài phù hợp, dùng [biên dịch từ nguồn](#chạy-từ-mã-nguồn).
-
-macOS / Linux：
+Nên chạy `npm install @chunkdash/crossdesk-mcp` trong một thư mục cố định riêng và giữ các phụ thuộc tùy chọn. Gói chung khóa chính xác phiên bản native của năm nền tảng qua `optionalDependencies`, npm chọn gói đúng với máy này. Bạn cũng có thể cài sản phẩm `mcp-package` của [quy trình Build MCP](https://github.com/kunkundi/crossdesk/actions/workflows/build-mcp.yml): giải nén ZIP rồi đưa `.tgz` bên trong cho npm. DSH hoặc môi trường ngoại tuyến cần sẵn chương trình native thì xem [gói cài theo nền tảng](README.md#install-package).
 
 ```sh
-mkdir -p "$HOME/crossdesk-mcp"
-cd "$HOME/crossdesk-mcp"
-npm init -y
-npm install /absolute/path/chunkdash-crossdesk-mcp-0.2.0.tgz
-node node_modules/@chunkdash/crossdesk-mcp/dist/main.js --help
+npm exec --offline -- crossdesk-mcp doctor --json --stdio
 ```
 
-Windows PowerShell：
+`doctor` kiểm tra quyền ghi thư mục cấu hình, định dạng cấu hình, kho thông tin xác thực hệ thống và chương trình native. `--json` giữ kết quả tự kiểm tra native ở `native.doctor`, trong đó `version` là phiên bản định dạng báo cáo, `cli_version` là phiên bản phần mềm native. Nếu chương trình bản cũ không báo phiên bản phần mềm, `native.native_version` lấy phiên bản gói nền tảng đã xác minh. `--stdio` khởi động thêm dịch vụ cục bộ với cấu hình trống tạm thời để kiểm chứng bước khởi tạo và danh sách công cụ. Kho thông tin xác thực không khả dụng chỉ hiện cảnh báo; các mục bắt buộc khác thất bại thì mã thoát là 1.
 
-```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE/crossdesk-mcp"
-Set-Location "$env:USERPROFILE/crossdesk-mcp"
-npm init -y
-npm install "C:/Downloads/chunkdash-crossdesk-mcp-0.2.0.tgz"
-node node_modules/@chunkdash/crossdesk-mcp/dist/main.js --help
-```
-
-Gói cài đã chứa trang giao diện và plugin DSH đã biên dịch, không cần chạy lại `npm run build`. Sản phẩm `crossdesk-mcp-<nen-tang>` từ quy trình CLI còn chứa CLI native tương ứng, nên không cần cài riêng CLI. Các bước bổ sung dưới chỉ dành cho gói chung `mcp-package` không có chương trình native. Khi cài gói chung, hãy giữ optional dependencies: gói sẽ thử cài phụ thuộc nền tảng cố định, hỗ trợ macOS arm64/x64, glibc Linux arm64/x64 và Windows x64. MCP và gói native dùng cùng phiên bản, ví dụ dưới là 0.2.0. Nếu gói native tương ứng chưa phát hành hoặc tải thất bại, bạn cần cài gói nền tảng do nhà duy trì cung cấp vào **cùng thư mục cài đặt**, ví dụ macOS arm64:
-
-```sh
-npm install /absolute/path/chunkdash-crossdesk-cli-darwin-arm64-0.2.0.tgz
-```
-
-Bạn cũng có thể thêm `--native-binary` vào cấu hình host bên dưới, trỏ tới tệp `crossdesk-cli` tương thích đã biên dịch, trên Windows là `.exe`. MCP không tự tìm CLI cài toàn cục: khi không chỉ đường dẫn, nó ưu tiên chương trình native đúng nền tảng trong gói, nếu không thì phân giải phụ thuộc nền tảng cố định, không tìm PATH. `--help` chỉ kiểm điểm vào Node; dịch vụ stdio thông thường kiểm giao thức native khi kết nối, còn plugin DSH hợp nhất kiểm trước lúc khởi động.
-
-Nếu dùng npm registry, trước hết xác nhận phiên bản cần dùng đã phát hành, rồi thay lệnh cài trên bằng `npm install @chunkdash/crossdesk-mcp@<ban-da-phat-hanh>`. Số phiên bản trong kho không có nghĩa npm đã có gói đó.
+`serve --stdio` tự kiểm tra chương trình native trước khi nhận yêu cầu; lỗi và lệnh khắc phục chỉ ghi ra stderr. Mặc định tìm chương trình native trong gói trước, rồi phân giải phụ thuộc npm có phiên bản cố định, không tìm trong PATH. Nếu tải thất bại, chạy lệnh `npm install` đúng phiên bản nêu trong thông báo tại thư mục cài đặt cũ. Khi biên dịch từ nguồn, có thể dùng `--native-binary` hoặc `CROSSDESK_NATIVE_BINARY` để chỉ tệp thực thi tương thích. `--ignore-scripts` không bỏ qua bước kiểm tra lúc khởi động. `--verbose` hiện thêm vị trí gọi khi có lỗi nội bộ.
 
 ## Quy trình kết nối người dùng
 
@@ -523,6 +501,8 @@ Khi biên dịch lại TypeScript/bảng từ tarball phát hành, sao `build-pa
 | Thao tác | Kết quả |
 | --- | --- |
 | Commit/PR thường | `MCP package` biên dịch/tải `mcp-package`, không phát hành npm |
+| Đẩy tag phiên bản chính `v1.7.12` | Sau khi phát hành ứng dụng thành công, tự lần lượt phát hành CLI và MCP lên `latest` |
+| Đẩy tag bản sửa nóng `v1.7.12-1` | Tự lần lượt phát hành `1.7.12-1` của CLI và MCP lên `next` |
 | Actions → Publish MCP to npm → Run workflow, giữ chọn `dry_run` | Biên dịch/kiểm gói, không dùng thông tin xác thực npm, không cần duyệt environment GitHub `npm` |
 | Đẩy `mcp-v1.7.12` | Kiểm phiên bản nguồn chung `1.7.12`, biên dịch/kiểm phụ thuộc native/phát hành `latest` |
 | Đẩy `mcp-v1.8.0-rc.1` | Kiểm nguồn chung `1.8.0-rc.1`, phát hành `next` |
@@ -542,7 +522,7 @@ Trên npm, mở **Settings → Trusted Publisher** của `@chunkdash/crossdesk-m
 | Environment name | `npm` |
 | Allowed actions | Chọn **Allow npm publish** |
 
-Quy trình dùng GitHub-hosted runner, Node.js 24, npm 12.2.1 và OIDC, không cần đặt `NPM_TOKEN`. Chỉ job phát hành thật được `id-token: write`; tải lên kèm provenance. Các trường cấu hình cần khớp hoàn toàn quy trình; xem [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/).
+Job phát hành dùng GitHub-hosted runner, Node.js 24, npm 12.2.1 và OIDC, không cần đặt `NPM_TOKEN`. Chỉ job phát hành thật được `id-token: write`; tải lên kèm provenance. Các trường cấu hình cần khớp hoàn toàn quy trình; xem [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/).
 
 Nếu **Settings → Environments → npm** của kho GitHub đang chỉ cho `cli-v*`, cần cho cả `mcp-v*`. Chạy thử không vào môi trường này; phát hành thật tuân quy tắc duyệt môi trường hiện có. Cấu hình tin cậy npm của MCP và CLI lần lượt ứng với `release-mcp.yml` và `release-cli.yml`, không hoán đổi.
 
@@ -556,13 +536,16 @@ Nếu **Settings → Environments → npm** của kho GitHub đang chỉ cho `cl
    ```
 
 2. Commit và đẩy thay đổi rồi chạy một `dry_run` của quy trình phát hành MCP. Script phiên bản cũng đồng bộ cấu hình CLI, tệp khóa MCP và siêu dữ liệu tích hợp DSH; xem [quản lý phiên bản thành phần](../../docs/VERSIONING.md). Chạy thử kiểm tên, phiên bản, SHA-512, điểm vào thực thi, trang, bundle DSH và khai báo phụ thuộc native cố định trong tarball; không kiểm quyền phát hành npm hay gói native đã có trên registry chưa.
-3. Theo [phát hành CLI](../cli/docs/npm-distribution.md#ci-và-phát-hành), đẩy `cli-v1.7.12` từ commit đó để phát hành năm gói native theo nền tảng và điểm vào CLI trước. Xác nhận truy vấn được `1.7.12` của cả năm gói trong [`platforms.json`](../cli/npm/platforms.json) rồi mới MCP. Dù chỉ sửa MCP, vẫn cần phát hành CLI cùng phiên bản; bản đã phát hành không được ghi đè bằng nội dung khác.
-4. Sau khi xác nhận cấu hình tin cậy npm MCP khả dụng, tạo và đẩy nhãn MCP từ cùng commit:
+3. Sau khi xác nhận cấu hình tin cậy npm của CLI và MCP khả dụng, đẩy tag phiên bản chính. Khi ứng dụng phát hành thành công, `Build and Release` tạo `cli-v1.7.12` và `mcp-v1.7.12` trên cùng commit, đợi năm gói native theo nền tảng cùng đầu vào CLI phát hành và kiểm chứng xong rồi mới khởi động phát hành MCP.
 
    ```sh
-   git tag mcp-v1.7.12
-   git push origin mcp-v1.7.12
+   git tag v1.7.12
+   git push origin v1.7.12
    ```
+
+Khi phát hành riêng phiên bản công cụ, theo [hướng dẫn phát hành CLI](../cli/docs/npm-distribution.md#ci-và-phát-hành), đẩy `cli-v<phiên-bản>` trước, xác nhận CLI phát hành thành công rồi đẩy `mcp-v<phiên-bản>` từ cùng commit.
+
+Trước khi phát hành chính thức, mỗi nền tảng trong năm nền tảng cài gói `.tgz` chung vừa biên dịch vào thư mục mới hoàn toàn, lấy phụ thuộc native cùng phiên bản từ npm, rồi chạy `crossdesk-mcp doctor --json --stdio`. Nhờ vậy việc cài thật, giao thức native, `initialize` và `tools/list` được kiểm chứng trước khi tải gói chung lên. Bất kỳ nền tảng nào thất bại đều chặn phát hành. Lần chạy thử chỉ kiểm bản biên dịch cục bộ và nội dung gói, cho phép gói native chưa phát hành.
 
 Trước khi phát hành thật, quy trình kiểm phiên bản chính xác, trường nền tảng và thông tin phân phối của năm gói native. Thiếu bất kỳ gói nào hoặc registry lỗi quyền/mạng đều dừng phát hành. Phiên bản native không phụ thuộc dist-tag `latest` hay `next`, chỉ cần đúng phiên bản MCP tham chiếu có sẵn. Gói cài `crossdesk-mcp-<nen-tang>` bị từ chối; npm chỉ phát hành gói chung trong `mcp-package`.
 
@@ -570,17 +553,19 @@ Trước khi phát hành thật, quy trình kiểm phiên bản chính xác, tr�
 
 Job phát hành chỉ tải artifact `mcp-package` của quy trình hiện tại. Sau khi tải lên, cứ 15 giây kiểm phiên bản, SHA-512 và dist-tag đích, tối đa 15 phút; npm còn xử lý thì không tải lên lặp. Thành công sẽ hiện phiên bản phát hành, phiên bản phụ thuộc native và checksum tarball trong Actions Summary.
 
-Nếu phát hành thất bại, ưu tiên **Re-run failed jobs** để dùng lại artifact cũ. Gói đã phát hành cùng phiên bản, checksum và dist-tag khớp sẽ bỏ tải lên. Nếu cùng phiên bản khác nội dung, dist-tag trỏ bản mới hơn, dist-tag bản đã có không khớp hoặc registry chỉ có bản giữ chỗ `0.0.0-stage`, quy trình sẽ dừng và nêu nguyên nhân. Đợi xử lý xong hoặc sửa phụ thuộc/quyền rồi chạy lại, không dựng lại toàn bộ hay ghi đè bản cũ để khôi phục tải. Quy trình không tự sửa dist-tag của phiên bản hiện có.
+Khi phát hành tự động theo phiên bản chính thất bại, xem bản ghi phát hành tương ứng trong tóm tắt tác vụ của `Build and Release`. Sửa nguyên nhân rồi chọn **Re-run failed jobs**: quy trình bỏ qua phần CLI đã thành công và dùng lại artifact cũ để chạy lại tác vụ lỗi. Khi phát hành riêng công cụ, chạy lại trong quy trình phát hành tương ứng.
 
-Sau khi phát hành thành công, kiểm ngoài dự án để tránh `npx` khớp gói cùng tên trong thư mục nguồn. Ví dụ dưới đây dùng `1.7.12`.
+Gói đã phát hành cùng phiên bản, checksum và dist-tag khớp sẽ bỏ tải lên. Nếu cùng phiên bản khác nội dung, dist-tag trỏ bản mới hơn, dist-tag bản đã có không khớp hoặc registry chỉ có bản giữ chỗ `0.0.0-stage`, quy trình sẽ dừng và nêu nguyên nhân. Đợi xử lý xong hoặc sửa phụ thuộc/quyền rồi chạy lại, không dựng lại toàn bộ hay ghi đè bản cũ để khôi phục tải. Quy trình không tự sửa dist-tag của phiên bản hiện có.
+
+Sau khi phát hành thành công, kiểm ngoài dự án để tránh `npx` khớp gói cùng tên trong thư mục nguồn. Thay số phiên bản dưới đây bằng phiên bản vừa phát hành.
 
 ```sh
 cd "$(mktemp -d)"
-npm view @chunkdash/crossdesk-mcp@1.7.12 version optionalDependencies --registry=https://registry.npmjs.org/
-npx --yes --registry=https://registry.npmjs.org/ @chunkdash/crossdesk-mcp@1.7.12 --help
+npm view @chunkdash/crossdesk-mcp@1.7.14 version optionalDependencies --registry=https://registry.npmjs.org/
+npx --yes --registry=https://registry.npmjs.org/ @chunkdash/crossdesk-mcp@1.7.14 doctor --json --stdio
 ```
 
-`--help` chỉ kiểm điểm vào lệnh. Nghiệm thu đầy đủ vẫn cần theo [hướng dẫn người dùng](README.md), kết nối thiết bị đã cấp quyền trong Codex hoặc DSH.
+Nghiệm thu đầy đủ vẫn cần theo [hướng dẫn người dùng](README.md), kết nối thiết bị đã cấp quyền trong Codex hoặc DSH.
 
 ## Kiểm chứng rà soát cục bộ (2026-11-03)
 

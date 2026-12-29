@@ -89,7 +89,7 @@ Sau đó tạo gói npm:
 npm --prefix apps/cli run pack:npm
 ```
 
-Script đọc phiên bản `apps/cli/package.json` và `apps/cli/xmake.lua`, kiểm tra khớp nhau; kiểm tra định dạng nhị phân, CPU, phụ thuộc liên kết động của nền tảng hiện tại, chạy `doctor --json` ngoại tuyến. macOS chỉ nhận thư viện động hệ thống, Linux chỉ nhận thư viện nền hệ thống đã liệt kê, Windows từ chối DLL chưa xử lý trong sản phẩm và runtime MSVC động. Đóng gói Windows chạy trong môi trường phát triển Visual Studio có `dumpbin.exe`. Script kiểm tra trước hai tệp đầu ra có tồn tại không, hoàn tất cả hai gói trong thư mục tạm rồi mới ghi đầu ra; nếu ghi thất bại, dọn gói vừa ghi lần này, không ghi đè sản phẩm trùng tên có sẵn.
+Script đóng gói kiểm tra định dạng nhị phân, CPU và phụ thuộc liên kết động, rồi chạy `doctor --json` ngoại tuyến. `cli_version` do chương trình native báo phải khớp phiên bản trong `apps/cli/package.json` và `apps/cli/xmake.lua`; nếu không khớp thì cần biên dịch lại. `version` trong báo cáo là phiên bản định dạng JSON. macOS chỉ nhận thư viện động hệ thống, Linux chỉ nhận thư viện nền hệ thống đã liệt kê, Windows từ chối DLL chưa xử lý trong sản phẩm và runtime MSVC động. Đóng gói Windows chạy trong môi trường phát triển Visual Studio có `dumpbin.exe`. Script kiểm tra trước hai tệp đầu ra có tồn tại không, hoàn tất cả hai gói trong thư mục tạm rồi mới ghi đầu ra; nếu ghi thất bại, dọn gói vừa ghi lần này, không ghi đè sản phẩm trùng tên có sẵn.
 
 Mặc định đọc chương trình native từ `build/<platform>/<arch>/release/`, ghi hai `.tgz` vào `build/npm/`. Có thể chỉ định đường dẫn:
 
@@ -127,12 +127,13 @@ Cũng có thể cài hai tarball cục bộ bằng `npm install --ignore-scripts
 | Thao tác | Kết quả |
 | --- | --- |
 | Đẩy commit thường / gửi PR | Biên dịch năm nền tảng, tải artifact, không phát hành npm |
+| Đẩy tag phiên bản chính như `v1.7.12` hoặc `v1.7.12-1` | Sau khi phát hành ứng dụng thành công, tự phát hành CLI cùng phiên bản, kiểm chứng xong mới phát hành MCP |
 | Actions → Publish CLI to npm → Run workflow, giữ chọn `dry_run` | Biên dịch đầy đủ và diễn tập phát hành sáu gói, không ghi npm |
 | Đẩy `cli-v0.1.1` | Kiểm tra nguồn phiên bản `0.1.1`, biên dịch và phát hành vào `latest` |
 | Đẩy `cli-v0.2.0-rc.1` | Kiểm tra nguồn phiên bản `0.2.0-rc.1`, biên dịch và phát hành vào `next` |
 | Chạy thủ công trên nhãn `cli-v*` tương ứng, bỏ `dry_run` | Phát hành thật; trên nhánh không được tắt diễn tập |
 
-Chạy `python3 scripts/version.py set client <phiên-bản>` tại gốc kho để đồng bộ CLI, MCP, plugin DSH và phụ thuộc native của MCP. Muốn chuẩn bị riêng phiên bản công cụ thì dùng `set cli <phiên-bản>` hoặc `set mcp <phiên-bản>`, xem [quản lý phiên bản thành phần](../../../docs/VERSIONING.md). Phát hành gói nền tảng và đầu vào CLI trước, rồi MCP cùng phiên bản. Commit và đẩy mã rồi tạo nhãn cùng phiên bản. Ví dụ dưới đây dùng `1.7.12`.
+Chạy `python3 scripts/version.py set client <phiên-bản>` tại gốc kho để đồng bộ CLI, MCP, plugin DSH và phụ thuộc native của MCP. Quy trình phát hành phiên bản chính tự tạo hai tag công cụ và lần lượt khởi động phát hành, không cần tự đẩy tag công cụ. Muốn chuẩn bị riêng phiên bản công cụ thì dùng `set cli <phiên-bản>` hoặc `set mcp <phiên-bản>`, xem [quản lý phiên bản thành phần](../../../docs/VERSIONING.md). Dưới đây là ví dụ phát hành riêng CLI; sau khi CLI phát hành thành công, có thể phát hành MCP cùng phiên bản từ cùng commit.
 
 ```sh
 git tag cli-v1.7.12
@@ -168,7 +169,7 @@ Sáu gói dùng cùng cấu hình:
 | Environment name | `npm` |
 | Allowed actions | Chọn **Allow npm publish**; quy trình không cần **Allow npm dist-tag** |
 
-Quy trình dùng runner GitHub-hosted, Node.js 24 và npm 12.2.1. Tên environment `npm` của kho GitHub bắt buộc khớp chính xác cấu hình npm; có thể giới hạn chỉ nhãn `cli-v*` được triển khai trong Settings → Environments. Nếu giới hạn vậy, diễn tập nhánh cũng bị chặn, nên chọn nhãn tương ứng để diễn tập. Có thể đặt required reviewers theo nhóm; đây là phê duyệt phát hành GitHub, khác npm 2FA.
+Quy trình dùng runner GitHub-hosted, Node.js 24 và npm 12.2.1. Tên environment `npm` của kho GitHub bắt buộc khớp chính xác cấu hình npm. Nếu giới hạn tag được triển khai trong Settings → Environments, cần cho phép cả `cli-v*` lẫn `mcp-v*`, và chọn tag tương ứng để diễn tập CLI. Có thể đặt required reviewers theo nhóm; đây là phê duyệt phát hành GitHub, khác npm 2FA.
 
 Sau khi tạo Trusted Publisher, nên **phát hành thật lần đầu trong 2 ngày**; nếu không cấu hình hết hạn, cần xóa và tạo lại, diễn tập không tính là phát hành thành công. Vì vậy nên đẩy quy trình, diễn tập xong rồi tạo tin cậy npm, sau đó phát hành phiên bản mới. npm có thể yêu cầu tài khoản hiện tại xác thực trình duyệt / 2FA khi thiết lập, GitHub Secrets không thay thế được. Nếu gói đầu vào có scope chưa tồn tại, cần phát hành cục bộ một lần theo phần dưới rồi mới cấu hình Trusted Publisher. Liên kết này chỉ xử lý xác thực, không miễn duyệt tên gói và chống spam npm.
 
